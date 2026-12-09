@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resources\FeedbackFormResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\Feedback\Features\Forms\Actions\DeleteFeedbackSectionAction;
-use AIArmada\Feedback\Features\Forms\Actions\SaveFeedbackFormStructureAction;
-use AIArmada\Feedback\Features\Forms\Models\FeedbackSection;
+use AIArmada\Feedback\Features\Forms\Api\FormsApi;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -15,6 +13,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 final class SectionsRelationManager extends RelationManager
 {
@@ -39,9 +38,9 @@ final class SectionsRelationManager extends RelationManager
                         TextInput::make('order_column')->numeric()->default(0),
                     ])
                     ->action(function (array $data): void {
-                        app(SaveFeedbackFormStructureAction::class)->saveSection(
-                            formId: $this->getOwnerRecord()->getKey(),
-                            data: $data,
+                        app(FormsApi::class)->saveSection(
+                            (string) $this->getOwnerRecord()->getKey(),
+                            $data,
                         );
                     }),
             ])
@@ -52,16 +51,16 @@ final class SectionsRelationManager extends RelationManager
                         TextInput::make('key'),
                         TextInput::make('order_column')->numeric(),
                     ])
-                    ->action(function (FeedbackSection $record, array $data): void {
-                        app(SaveFeedbackFormStructureAction::class)->saveSection(
-                            formId: $this->getOwnerRecord()->getKey(),
-                            data: $data,
-                            section: $record,
+                    ->action(function (Model $record, array $data): void {
+                        app(FormsApi::class)->saveSection(
+                            (string) $this->getOwnerRecord()->getKey(),
+                            $data,
+                            (string) $record->getKey(),
                         );
                     }),
                 DeleteAction::make()
-                    ->action(function (FeedbackSection $record): void {
-                        app(DeleteFeedbackSectionAction::class)->execute($record);
+                    ->action(function (Model $record): void {
+                        app(FormsApi::class)->deleteSection((string) $record->getKey());
                     }),
             ]);
     }

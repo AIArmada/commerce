@@ -7,11 +7,8 @@ namespace AIArmada\FilamentFeedback\Features\Responses\EntryPoints\Filament\Reso
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Feedback\Enums\FeedbackResponseStatus;
-use AIArmada\Feedback\Features\Forms\Models\FeedbackForm;
-use AIArmada\Feedback\Features\Responses\Actions\MarkFeedbackResponseAsSpamAction;
-use AIArmada\Feedback\Features\Responses\Actions\RejectFeedbackResponseAction;
-use AIArmada\Feedback\Features\Responses\Actions\ReviewFeedbackResponseAction;
-use AIArmada\Feedback\Features\Responses\Models\FeedbackResponse;
+use AIArmada\Feedback\Features\Forms\Api\FormsApi;
+use AIArmada\Feedback\Features\Responses\Api\ResponsesApi;
 use AIArmada\FilamentFeedback\Features\Responses\EntryPoints\Filament\Exports\FeedbackResponsesExport;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -22,11 +19,26 @@ use Filament\Tables;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 
 final class FeedbackResponseResource extends Resource
 {
-    protected static ?string $model = FeedbackResponse::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(ResponsesApi::class)->responseModelClass();
+    }
+
+    /**
+     * @return class-string<Model>
+     */
+    private static function formModelClass(): string
+    {
+        return app(FormsApi::class)->formModelClass();
+    }
 
     public static function getNavigationGroup(): ?string
     {
@@ -48,7 +60,7 @@ final class FeedbackResponseResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         $query = OwnerUiScope::apply(parent::getEloquentQuery(), includeGlobal: false);
-        $forms = OwnerUiScope::apply(FeedbackForm::query(), includeGlobal: false)
+        $forms = OwnerUiScope::apply(self::formModelClass()::query(), includeGlobal: false)
             ->whereColumn('id', $query->getModel()->qualifyColumn('feedback_form_id'));
 
         return $query->addSelect(['form_name' => $forms->select('name')]);
@@ -60,15 +72,21 @@ final class FeedbackResponseResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('form_name')
                     ->label('Form')
-                    ->searchable(query: static fn (Builder $query, string $search): Builder => $query->whereIn(
-                        $query->getModel()->qualifyColumn('feedback_form_id'),
-                        LikeSearch::whereLike(OwnerUiScope::apply(FeedbackForm::query(), includeGlobal: false)->select('id'), 'name', LikeSearch::contains($search)),
-                    )),
+                    ->searchable(query: static function (Builder $query, string $search): Builder {
+                        return $query->whereIn(
+                            $query->getModel()->qualifyColumn('feedback_form_id'),
+                            LikeSearch::whereLike(OwnerUiScope::apply(self::formModelClass()::query(), includeGlobal: false)->select('id'), 'name', LikeSearch::contains($search)),
+                        );
+                    }),
                 Tables\Columns\TextColumn::make('subject_type')
                     ->label('Subject Type'),
                 Tables\Columns\TextColumn::make('respondent_type')
                     ->label('Respondent')
-                    ->state(fn (FeedbackResponse $record): ?string => $record->is_anonymous ? null : $record->respondent_type),
+                    ->state(function (Model $record): ?string {
+                        $respondentType = $record->getAttribute('respondent_type');
+
+                        return $record->getAttribute('is_anonymous') ? null : (is_string($respondentType) ? $respondentType : null);
+                    }),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
                     ->formatStateUsing(fn (FeedbackResponseStatus | string $state): string => $state instanceof FeedbackResponseStatus ? $state->label() : $state)
@@ -135,37 +153,37 @@ final class FeedbackResponseResource extends Resource
                     ->label('Review')
                     ->icon('heroicon-o-check')
                     ->color('success')
-                    ->action(function (FeedbackResponse $record): void {
-                        app(ReviewFeedbackResponseAction::class)->execute($record);
+                    ->action(function (Model $record): void {
+                        app(ResponsesApi::class)->reviewResponse((string) $record->getKey());
                     })
                     ->authorize('review')
-                    ->visible(fn (FeedbackResponse $record): bool => $record->status === FeedbackResponseStatus::Submitted)
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === FeedbackResponseStatus::Submitted)
                     ->requiresConfirmation(),
                 Action::make('reject')
                     ->label('Reject')
                     ->icon('heroicon-o-x-mark')
                     ->color('danger')
-                    ->action(function (FeedbackResponse $record): void {
-                        app(RejectFeedbackResponseAction::class)->execute($record);
+                    ->action(function (Model $record): void {
+                        app(ResponsesApi::class)->rejectResponse((string) $record->getKey());
                     })
                     ->authorize('reject')
-                    ->visible(fn (FeedbackResponse $record): bool => $record->status === FeedbackResponseStatus::Submitted)
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === FeedbackResponseStatus::Submitted)
                     ->requiresConfirmation(),
                 Action::make('mark_spam')
                     ->label('Mark Spam')
                     ->icon('heroicon-o-flag')
                     ->color('warning')
-                    ->action(function (FeedbackResponse $record): void {
-                        app(MarkFeedbackResponseAsSpamAction::class)->execute($record);
+                    ->action(function (Model $record): void {
+                        app(ResponsesApi::class)->markResponseAsSpam((string) $record->getKey());
                     })
                     ->authorize('markSpam')
-                    ->visible(fn (FeedbackResponse $record): bool => $record->status !== FeedbackResponseStatus::Spam)
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') !== FeedbackResponseStatus::Spam)
                     ->requiresConfirmation(),
             ])
             ->bulkActions([
                 ExportBulkAction::make()
                     ->exporter(FeedbackResponsesExport::class)
-                    ->authorize(fn (): bool => Gate::allows('export', FeedbackResponse::class)),
+                    ->authorize(fn (): bool => Gate::allows('export', app(ResponsesApi::class)->responseModelClass())),
             ]);
     }
 

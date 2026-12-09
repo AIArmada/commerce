@@ -7,9 +7,8 @@ namespace AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resource
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Feedback\Enums\FeedbackTestimonialStatus;
-use AIArmada\Feedback\Features\Responses\Models\FeedbackAnswer;
-use AIArmada\Feedback\Features\Responses\Models\FeedbackResponse;
-use AIArmada\Feedback\Features\Testimonials\Models\FeedbackTestimonial;
+use AIArmada\Feedback\Features\Responses\Api\ResponsesApi;
+use AIArmada\Feedback\Features\Testimonials\Api\TestimonialsApi;
 use AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resources\FeedbackFormResource;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
@@ -18,6 +17,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 
 final class FeedbackFormTestimonials extends Page implements HasTable
@@ -38,8 +38,10 @@ final class FeedbackFormTestimonials extends Page implements HasTable
     {
         abort_unless(static::getResource()::canView($this->getRecord()), 403);
 
-        if (Gate::getPolicyFor(FeedbackTestimonial::class) !== null) {
-            Gate::authorize('viewAny', FeedbackTestimonial::class);
+        $testimonialModel = app(TestimonialsApi::class)->testimonialModelClass();
+
+        if (Gate::getPolicyFor($testimonialModel) !== null) {
+            Gate::authorize('viewAny', $testimonialModel);
         }
     }
 
@@ -55,13 +57,13 @@ final class FeedbackFormTestimonials extends Page implements HasTable
 
     public function table(Table $table): Table
     {
-        $responseIds = OwnerUiScope::apply(FeedbackResponse::query(), includeGlobal: false)
+        $responseIds = OwnerUiScope::apply(self::responseModelClass()::query(), includeGlobal: false)
             ->where('feedback_form_id', $this->getRecord()->getKey())->select('id');
-        $answerIds = OwnerUiScope::apply(FeedbackAnswer::query(), includeGlobal: false)
+        $answerIds = OwnerUiScope::apply(self::answerModelClass()::query(), includeGlobal: false)
             ->whereIn('feedback_response_id', clone $responseIds)->select('id');
 
         return $table
-            ->query(OwnerUiScope::apply(FeedbackTestimonial::query(), includeGlobal: false)
+            ->query(OwnerUiScope::apply(self::testimonialModelClass()::query(), includeGlobal: false)
                 ->where(fn (Builder $query): Builder => $query->whereIn('feedback_response_id', $responseIds)
                     ->orWhereIn('feedback_answer_id', $answerIds)))
             ->columns([
@@ -85,5 +87,29 @@ final class FeedbackFormTestimonials extends Page implements HasTable
                 Tables\Filters\SelectFilter::make('status')
                     ->options(FeedbackTestimonialStatus::options()),
             ]);
+    }
+
+    /**
+     * @return class-string<Model>
+     */
+    private static function responseModelClass(): string
+    {
+        return app(ResponsesApi::class)->responseModelClass();
+    }
+
+    /**
+     * @return class-string<Model>
+     */
+    private static function answerModelClass(): string
+    {
+        return app(ResponsesApi::class)->answerModelClass();
+    }
+
+    /**
+     * @return class-string<Model>
+     */
+    private static function testimonialModelClass(): string
+    {
+        return app(TestimonialsApi::class)->testimonialModelClass();
     }
 }

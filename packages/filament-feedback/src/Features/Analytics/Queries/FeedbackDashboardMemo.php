@@ -7,7 +7,7 @@ namespace AIArmada\FilamentFeedback\Features\Analytics\Queries;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
-use AIArmada\Feedback\Features\Analytics\Queries\FeedbackAnalyticsQuery;
+use AIArmada\Feedback\Features\Analytics\Api\AnalyticsApi;
 
 final class FeedbackDashboardMemo
 {
@@ -28,6 +28,6 @@ final class FeedbackDashboardMemo
             $key = 'owner-disabled';
         }
 
-        return $this->dashboards[$key] ??= app(FeedbackAnalyticsQuery::class)->dashboard();
+        return $this->dashboards[$key] ??= app(AnalyticsApi::class)->dashboard();
     }
 }

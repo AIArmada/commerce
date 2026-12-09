@@ -7,16 +7,31 @@ namespace AIArmada\FilamentFeedback\Features\Invitations\EntryPoints\Filament\Re
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Feedback\Enums\FeedbackInvitationStatus;
-use AIArmada\Feedback\Features\Forms\Models\FeedbackForm;
-use AIArmada\Feedback\Features\Invitations\Models\FeedbackInvitation;
+use AIArmada\Feedback\Features\Forms\Api\FormsApi;
+use AIArmada\Feedback\Features\Invitations\Api\InvitationsApi;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class FeedbackInvitationResource extends Resource
 {
-    protected static ?string $model = FeedbackInvitation::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(InvitationsApi::class)->invitationModelClass();
+    }
+
+    /**
+     * @return class-string<Model>
+     */
+    private static function formModelClass(): string
+    {
+        return app(FormsApi::class)->formModelClass();
+    }
 
     public static function getNavigationGroup(): ?string
     {
@@ -38,7 +53,7 @@ final class FeedbackInvitationResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         $query = OwnerUiScope::apply(parent::getEloquentQuery(), includeGlobal: false);
-        $forms = OwnerUiScope::apply(FeedbackForm::query(), includeGlobal: false)
+        $forms = OwnerUiScope::apply(self::formModelClass()::query(), includeGlobal: false)
             ->whereColumn('id', $query->getModel()->qualifyColumn('feedback_form_id'));
 
         return $query->addSelect(['form_name' => $forms->select('name')]);
@@ -50,10 +65,12 @@ final class FeedbackInvitationResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('form_name')
                     ->label('Form')
-                    ->searchable(query: static fn (Builder $query, string $search): Builder => $query->whereIn(
-                        $query->getModel()->qualifyColumn('feedback_form_id'),
-                        LikeSearch::whereLike(OwnerUiScope::apply(FeedbackForm::query(), includeGlobal: false)->select('id'), 'name', LikeSearch::contains($search)),
-                    )),
+                    ->searchable(query: static function (Builder $query, string $search): Builder {
+                        return $query->whereIn(
+                            $query->getModel()->qualifyColumn('feedback_form_id'),
+                            LikeSearch::whereLike(OwnerUiScope::apply(self::formModelClass()::query(), includeGlobal: false)->select('id'), 'name', LikeSearch::contains($search)),
+                        );
+                    }),
                 Tables\Columns\TextColumn::make('email')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('phone')

@@ -6,10 +6,7 @@ namespace AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resource
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\Feedback\Enums\FeedbackQuestionType;
-use AIArmada\Feedback\Features\Forms\Actions\DeleteFeedbackQuestionAction;
-use AIArmada\Feedback\Features\Forms\Actions\SaveFeedbackFormStructureAction;
-use AIArmada\Feedback\Features\Forms\Models\FeedbackForm;
-use AIArmada\Feedback\Features\Forms\Models\FeedbackQuestion;
+use AIArmada\Feedback\Features\Forms\Api\FormsApi;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -19,6 +16,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
 final class QuestionsRelationManager extends RelationManager
@@ -54,9 +52,9 @@ final class QuestionsRelationManager extends RelationManager
                             ->options(fn (): array => $this->sectionOptions()),
                     ])
                     ->action(function (array $data): void {
-                        app(SaveFeedbackFormStructureAction::class)->saveQuestion(
-                            formId: $this->getOwnerRecord()->getKey(),
-                            data: $data,
+                        app(FormsApi::class)->saveQuestion(
+                            (string) $this->getOwnerRecord()->getKey(),
+                            $data,
                         );
                     }),
             ])
@@ -76,16 +74,16 @@ final class QuestionsRelationManager extends RelationManager
                             ->label('Section')
                             ->options(fn (): array => $this->sectionOptions()),
                     ])
-                    ->action(function (FeedbackQuestion $record, array $data): void {
-                        app(SaveFeedbackFormStructureAction::class)->saveQuestion(
-                            formId: $this->getOwnerRecord()->getKey(),
-                            data: $data,
-                            question: $record,
+                    ->action(function (Model $record, array $data): void {
+                        app(FormsApi::class)->saveQuestion(
+                            (string) $this->getOwnerRecord()->getKey(),
+                            $data,
+                            (string) $record->getKey(),
                         );
                     }),
                 DeleteAction::make()
-                    ->action(function (FeedbackQuestion $record): void {
-                        app(DeleteFeedbackQuestionAction::class)->execute($record);
+                    ->action(function (Model $record): void {
+                        app(FormsApi::class)->deleteQuestion((string) $record->getKey());
                     }),
             ]);
     }
@@ -96,14 +94,12 @@ final class QuestionsRelationManager extends RelationManager
     private function sectionOptions(): array
     {
         $form = $this->getOwnerRecord();
+        $modelClass = app(FormsApi::class)->formModelClass();
 
-        if (! $form instanceof FeedbackForm) {
+        if (! $form instanceof $modelClass) {
             throw new LogicException('The question relation manager requires a feedback form owner record.');
         }
 
-        return $form->sections()
-            ->orderBy('order_column')
-            ->pluck('title', 'id')
-            ->all();
+        return app(FormsApi::class)->sectionOptions((string) $form->getKey());
     }
 }

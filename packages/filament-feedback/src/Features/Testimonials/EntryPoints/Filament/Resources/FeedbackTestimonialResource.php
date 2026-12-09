@@ -6,11 +6,7 @@ namespace AIArmada\FilamentFeedback\Features\Testimonials\EntryPoints\Filament\R
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Feedback\Enums\FeedbackTestimonialStatus;
-use AIArmada\Feedback\Features\Testimonials\Actions\ApproveFeedbackTestimonialAction;
-use AIArmada\Feedback\Features\Testimonials\Actions\HideFeedbackTestimonialAction;
-use AIArmada\Feedback\Features\Testimonials\Actions\PublishFeedbackTestimonialAction;
-use AIArmada\Feedback\Features\Testimonials\Actions\RejectFeedbackTestimonialAction;
-use AIArmada\Feedback\Features\Testimonials\Models\FeedbackTestimonial;
+use AIArmada\Feedback\Features\Testimonials\Api\TestimonialsApi;
 use AIArmada\FilamentFeedback\Features\Testimonials\EntryPoints\Filament\Exports\FeedbackTestimonialsExport;
 use Filament\Actions\Action;
 use Filament\Actions\ExportBulkAction;
@@ -18,11 +14,18 @@ use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 
 final class FeedbackTestimonialResource extends Resource
 {
-    protected static ?string $model = FeedbackTestimonial::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(TestimonialsApi::class)->testimonialModelClass();
+    }
 
     public static function getNavigationGroup(): ?string
     {
@@ -82,47 +85,47 @@ final class FeedbackTestimonialResource extends Resource
                     ->label('Approve')
                     ->icon('heroicon-o-check')
                     ->color('success')
-                    ->action(function (FeedbackTestimonial $record): void {
-                        app(ApproveFeedbackTestimonialAction::class)->execute($record);
+                    ->action(function (Model $record): void {
+                        app(TestimonialsApi::class)->approveTestimonial((string) $record->getKey());
                     })
                     ->authorize('approve')
-                    ->visible(fn (FeedbackTestimonial $record): bool => in_array($record->status, [FeedbackTestimonialStatus::Pending, FeedbackTestimonialStatus::Hidden], true))
+                    ->visible(fn (Model $record): bool => in_array($record->getAttribute('status'), [FeedbackTestimonialStatus::Pending, FeedbackTestimonialStatus::Hidden], true))
                     ->requiresConfirmation(),
                 Action::make('reject')
                     ->label('Reject')
                     ->icon('heroicon-o-x-mark')
                     ->color('danger')
-                    ->action(function (FeedbackTestimonial $record): void {
-                        app(RejectFeedbackTestimonialAction::class)->execute($record);
+                    ->action(function (Model $record): void {
+                        app(TestimonialsApi::class)->rejectTestimonial((string) $record->getKey());
                     })
                     ->authorize('reject')
-                    ->visible(fn (FeedbackTestimonial $record): bool => $record->status === FeedbackTestimonialStatus::Pending)
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === FeedbackTestimonialStatus::Pending)
                     ->requiresConfirmation(),
                 Action::make('publish')
                     ->label('Publish')
                     ->icon('heroicon-o-globe-alt')
                     ->color('success')
-                    ->action(function (FeedbackTestimonial $record): void {
-                        app(PublishFeedbackTestimonialAction::class)->execute($record);
+                    ->action(function (Model $record): void {
+                        app(TestimonialsApi::class)->publishTestimonial((string) $record->getKey());
                     })
                     ->authorize('publish')
-                    ->visible(fn (FeedbackTestimonial $record): bool => $record->status === FeedbackTestimonialStatus::Approved && $record->permission_given_at !== null)
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === FeedbackTestimonialStatus::Approved && $record->getAttribute('permission_given_at') !== null)
                     ->requiresConfirmation(),
                 Action::make('hide')
                     ->label('Hide')
                     ->icon('heroicon-o-eye-slash')
                     ->color('warning')
-                    ->action(function (FeedbackTestimonial $record): void {
-                        app(HideFeedbackTestimonialAction::class)->execute($record);
+                    ->action(function (Model $record): void {
+                        app(TestimonialsApi::class)->hideTestimonial((string) $record->getKey());
                     })
                     ->authorize('hide')
-                    ->visible(fn (FeedbackTestimonial $record): bool => $record->status === FeedbackTestimonialStatus::Published)
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === FeedbackTestimonialStatus::Published)
                     ->requiresConfirmation(),
             ])
             ->bulkActions([
                 ExportBulkAction::make()
                     ->exporter(FeedbackTestimonialsExport::class)
-                    ->authorize(fn (): bool => Gate::allows('export', FeedbackTestimonial::class)),
+                    ->authorize(fn (): bool => Gate::allows('export', app(TestimonialsApi::class)->testimonialModelClass())),
             ]);
     }
 

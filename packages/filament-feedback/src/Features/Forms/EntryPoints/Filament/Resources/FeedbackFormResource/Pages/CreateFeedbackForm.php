@@ -8,8 +8,7 @@ use AIArmada\Feedback\Data\CreateFeedbackFormData;
 use AIArmada\Feedback\Enums\FeedbackFormPurpose;
 use AIArmada\Feedback\Enums\FeedbackFormStatus;
 use AIArmada\Feedback\Enums\FeedbackFormVisibility;
-use AIArmada\Feedback\Features\Forms\Actions\CreateFeedbackFormAction;
-use AIArmada\Feedback\Features\Forms\Models\FeedbackForm;
+use AIArmada\Feedback\Features\Forms\Api\FormsApi;
 use AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resources\FeedbackFormResource;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
@@ -17,6 +16,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 
 final class CreateFeedbackForm extends CreateRecord
 {
@@ -51,9 +51,9 @@ final class CreateFeedbackForm extends CreateRecord
             ]);
     }
 
-    protected function handleRecordCreation(array $data): FeedbackForm
+    protected function handleRecordCreation(array $data): Model
     {
-        return app(CreateFeedbackFormAction::class)->execute(
+        $form = app(FormsApi::class)->createForm(
             new CreateFeedbackFormData(
                 name: $data['name'],
                 slug: $data['slug'] ?? null,
@@ -69,6 +69,9 @@ final class CreateFeedbackForm extends CreateRecord
                 closesAt: $data['closes_at'] ?? null,
             ),
         );
+        $model = static::getResource()::getModel();
+
+        return $model::query()->findOrFail($form->id);
     }
 
     protected function afterCreate(): void

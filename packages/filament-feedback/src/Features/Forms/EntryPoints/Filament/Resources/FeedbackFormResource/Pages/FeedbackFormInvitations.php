@@ -7,7 +7,7 @@ namespace AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resource
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Feedback\Enums\FeedbackInvitationStatus;
-use AIArmada\Feedback\Features\Invitations\Models\FeedbackInvitation;
+use AIArmada\Feedback\Features\Invitations\Api\InvitationsApi;
 use AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resources\FeedbackFormResource;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
@@ -15,6 +15,7 @@ use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 
 final class FeedbackFormInvitations extends Page implements HasTable
@@ -35,8 +36,10 @@ final class FeedbackFormInvitations extends Page implements HasTable
     {
         abort_unless(static::getResource()::canView($this->getRecord()), 403);
 
-        if (Gate::getPolicyFor(FeedbackInvitation::class) !== null) {
-            Gate::authorize('viewAny', FeedbackInvitation::class);
+        $invitationModel = app(InvitationsApi::class)->invitationModelClass();
+
+        if (Gate::getPolicyFor($invitationModel) !== null) {
+            Gate::authorize('viewAny', $invitationModel);
         }
     }
 
@@ -53,7 +56,7 @@ final class FeedbackFormInvitations extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->query(OwnerUiScope::apply(FeedbackInvitation::query(), includeGlobal: false)
+            ->query(OwnerUiScope::apply(self::invitationModelClass()::query(), includeGlobal: false)
                 ->where('feedback_form_id', $this->getRecord()->getKey()))
             ->columns([
                 Tables\Columns\TextColumn::make('email'),
@@ -79,5 +82,13 @@ final class FeedbackFormInvitations extends Page implements HasTable
                 Tables\Filters\SelectFilter::make('status')
                     ->options(FeedbackInvitationStatus::options()),
             ]);
+    }
+
+    /**
+     * @return class-string<Model>
+     */
+    private static function invitationModelClass(): string
+    {
+        return app(InvitationsApi::class)->invitationModelClass();
     }
 }

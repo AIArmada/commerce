@@ -6,11 +6,11 @@ namespace AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resource
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
 use AIArmada\Feedback\Data\FeedbackAnalyticsData;
-use AIArmada\Feedback\Features\Analytics\Queries\FeedbackAnalyticsQuery;
-use AIArmada\Feedback\Features\Forms\Models\FeedbackForm;
+use AIArmada\Feedback\Features\Analytics\Api\AnalyticsApi;
 use AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resources\FeedbackFormResource;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
+use Illuminate\Database\Eloquent\Model;
 
 final class FeedbackFormAnalytics extends Page
 {
@@ -43,7 +43,7 @@ final class FeedbackFormAnalytics extends Page
 
     public function getAnalytics(): FeedbackAnalyticsData
     {
-        return app(FeedbackAnalyticsQuery::class)->summaryForForm($this->getForm()->id);
+        return app(AnalyticsApi::class)->summaryForForm((string) $this->getForm()->getKey());
     }
 
     /**
@@ -51,14 +51,15 @@ final class FeedbackFormAnalytics extends Page
      */
     public function getLatestComments(): array
     {
-        return app(FeedbackAnalyticsQuery::class)->latestComments($this->getForm()->id);
+        return app(AnalyticsApi::class)->latestComments((string) $this->getForm()->getKey());
     }
 
-    private function getForm(): FeedbackForm
+    private function getForm(): Model
     {
         $record = $this->getRecord();
+        $modelClass = static::getResource()::getModel();
 
-        abort_unless($record instanceof FeedbackForm, 404);
+        abort_unless($record instanceof $modelClass, 404);
 
         return $record;
     }

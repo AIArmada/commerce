@@ -7,19 +7,24 @@ namespace AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resource
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Feedback\Enums\FeedbackFormPurpose;
 use AIArmada\Feedback\Enums\FeedbackTemplateStatus;
-use AIArmada\Feedback\Features\Forms\Actions\CreateFeedbackFormFromTemplateAction;
-use AIArmada\Feedback\Features\Forms\Models\FeedbackForm;
-use AIArmada\Feedback\Features\Forms\Models\FeedbackTemplate;
+use AIArmada\Feedback\Features\Forms\Api\FormsApi;
 use Filament\Actions\Action;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 
 final class FeedbackTemplateResource extends Resource
 {
-    protected static ?string $model = FeedbackTemplate::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(FormsApi::class)->templateModelClass();
+    }
 
     public static function getNavigationGroup(): ?string
     {
@@ -80,10 +85,10 @@ final class FeedbackTemplateResource extends Resource
                     ->label('Create Form From Template')
                     ->icon('heroicon-o-plus')
                     ->color('success')
-                    ->action(function (FeedbackTemplate $record): void {
-                        app(CreateFeedbackFormFromTemplateAction::class)->execute($record);
+                    ->action(function (Model $record): void {
+                        app(FormsApi::class)->createFormFromTemplate((string) $record->getKey());
                     })
-                    ->authorize(fn (): bool => Gate::allows('create', FeedbackForm::class))
+                    ->authorize(fn (): bool => Gate::allows('create', app(FormsApi::class)->formModelClass()))
                     ->requiresConfirmation(),
             ]);
     }

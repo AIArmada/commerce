@@ -7,8 +7,7 @@ namespace AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resource
 use AIArmada\Feedback\Enums\FeedbackFormPurpose;
 use AIArmada\Feedback\Enums\FeedbackFormStatus;
 use AIArmada\Feedback\Enums\FeedbackFormVisibility;
-use AIArmada\Feedback\Features\Forms\Actions\UpdateFeedbackFormAction;
-use AIArmada\Feedback\Features\Forms\Models\FeedbackForm;
+use AIArmada\Feedback\Features\Forms\Api\FormsApi;
 use AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resources\FeedbackFormResource;
 use AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resources\FeedbackFormResource\RelationManagers\QuestionsRelationManager;
 use AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resources\FeedbackFormResource\RelationManagers\SectionsRelationManager;
@@ -70,8 +69,12 @@ final class EditFeedbackForm extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        abort_unless($record instanceof FeedbackForm, 404);
+        $modelClass = static::getResource()::getModel();
 
-        return app(UpdateFeedbackFormAction::class)->execute($record, $data);
+        abort_unless($record instanceof $modelClass, 404);
+
+        app(FormsApi::class)->updateForm((string) $record->getKey(), $data);
+
+        return $record->refresh();
     }
 }

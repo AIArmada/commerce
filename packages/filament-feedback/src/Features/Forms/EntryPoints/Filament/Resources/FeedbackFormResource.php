@@ -8,20 +8,32 @@ use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Feedback\Enums\FeedbackFormPurpose;
 use AIArmada\Feedback\Enums\FeedbackFormStatus;
 use AIArmada\Feedback\Enums\FeedbackFormVisibility;
-use AIArmada\Feedback\Features\Forms\Actions\ArchiveFeedbackFormAction;
-use AIArmada\Feedback\Features\Forms\Actions\CloseFeedbackFormAction;
-use AIArmada\Feedback\Features\Forms\Actions\PublishFeedbackFormAction;
-use AIArmada\Feedback\Features\Forms\Models\FeedbackForm;
-use AIArmada\Feedback\Features\Responses\Models\FeedbackResponse;
+use AIArmada\Feedback\Features\Forms\Api\FormsApi;
+use AIArmada\Feedback\Features\Responses\Api\ResponsesApi;
 use Filament\Actions\Action;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class FeedbackFormResource extends Resource
 {
-    protected static ?string $model = FeedbackForm::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(FormsApi::class)->formModelClass();
+    }
+
+    /**
+     * @return class-string<Model>
+     */
+    private static function responseModelClass(): string
+    {
+        return app(ResponsesApi::class)->responseModelClass();
+    }
 
     public static function getNavigationGroup(): ?string
     {
@@ -43,7 +55,7 @@ final class FeedbackFormResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         $query = OwnerUiScope::apply(parent::getEloquentQuery(), includeGlobal: false);
-        $responses = OwnerUiScope::apply(FeedbackResponse::query(), includeGlobal: false)
+        $responses = OwnerUiScope::apply(self::responseModelClass()::query(), includeGlobal: false)
             ->whereColumn('feedback_form_id', $query->getModel()->qualifyColumn('id'));
 
         return $query->addSelect(['responses_count' => $responses->selectRaw('count(*)')]);
@@ -94,31 +106,31 @@ final class FeedbackFormResource extends Resource
                     ->label('Publish')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
-                    ->action(function (FeedbackForm $record): void {
-                        app(PublishFeedbackFormAction::class)->execute($record);
+                    ->action(function (Model $record): void {
+                        app(FormsApi::class)->publishForm((string) $record->getKey());
                     })
                     ->authorize('publish')
-                    ->visible(fn (FeedbackForm $record): bool => $record->status === FeedbackFormStatus::Draft)
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === FeedbackFormStatus::Draft)
                     ->requiresConfirmation(),
                 Action::make('close')
                     ->label('Close')
                     ->icon('heroicon-o-x-circle')
                     ->color('warning')
-                    ->action(function (FeedbackForm $record): void {
-                        app(CloseFeedbackFormAction::class)->execute($record);
+                    ->action(function (Model $record): void {
+                        app(FormsApi::class)->closeForm((string) $record->getKey());
                     })
                     ->authorize('close')
-                    ->visible(fn (FeedbackForm $record): bool => $record->status === FeedbackFormStatus::Published)
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === FeedbackFormStatus::Published)
                     ->requiresConfirmation(),
                 Action::make('archive')
                     ->label('Archive')
                     ->icon('heroicon-o-archive-box')
                     ->color('danger')
-                    ->action(function (FeedbackForm $record): void {
-                        app(ArchiveFeedbackFormAction::class)->execute($record);
+                    ->action(function (Model $record): void {
+                        app(FormsApi::class)->archiveForm((string) $record->getKey());
                     })
                     ->authorize('archive')
-                    ->visible(fn (FeedbackForm $record): bool => $record->status !== FeedbackFormStatus::Archived)
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') !== FeedbackFormStatus::Archived)
                     ->requiresConfirmation(),
             ]);
     }
