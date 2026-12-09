@@ -16,6 +16,7 @@ use AIArmada\Cashier\Support\CartIntegrationRegistrar;
 use AIArmada\Cashier\Support\GatewayDetector;
 use AIArmada\Cashier\Support\OwnerScopedQuery;
 use AIArmada\CommerceSupport\Support\ConditionalMigrationLoader;
+use Composer\InstalledVersions;
 use Laravel\Octane\Events\RequestReceived;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -94,7 +95,7 @@ final class CashierServiceProvider extends PackageServiceProvider
             ], 'cashier-config');
 
             if (class_exists(\Laravel\Cashier\CashierServiceProvider::class)) {
-                $migrationsPath = base_path('vendor/laravel/cashier/database/migrations');
+                $migrationsPath = InstalledVersions::getInstallPath('laravel/cashier') . '/database/migrations';
 
                 if (is_dir($migrationsPath)) {
                     $this->publishes([
@@ -113,7 +114,7 @@ final class CashierServiceProvider extends PackageServiceProvider
 
         ConditionalMigrationLoader::loadDirectoryIfMissing(
             $this,
-            base_path('vendor/laravel/cashier/database/migrations')
+            InstalledVersions::getInstallPath('laravel/cashier') . '/database/migrations'
         );
     }
 
