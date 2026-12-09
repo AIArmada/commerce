@@ -15,12 +15,6 @@ use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Support\Arr;
 
-/**
- * Transition from Processing → Shipped.
- *
- * This transition is triggered when a shipment is created.
- * It records the shipping details and updates the order state.
- */
 final readonly class ShipmentCreated
 {
     use AssertsOrderOwnerBoundary;

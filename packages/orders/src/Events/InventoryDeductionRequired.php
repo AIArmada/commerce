@@ -10,11 +10,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Event dispatched when inventory deduction is required after payment.
- *
- * The inventory package should listen for this event and handle the deduction.
- */
 final class InventoryDeductionRequired
 {
     use Dispatchable;

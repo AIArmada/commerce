@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Orders\States;
 
-/**
- * Initial state when order is first created.
- */
 final class Created extends OrderStatus
 {
     public static string $name = 'created';

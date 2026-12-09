@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Orders\States;
 
-/**
- * Payment failed - terminal state.
- */
 final class PaymentFailed extends OrderStatus
 {
     public static string $name = 'payment_failed';

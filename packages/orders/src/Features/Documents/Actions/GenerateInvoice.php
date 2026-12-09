@@ -13,16 +13,10 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Support\Responsable;
 use Symfony\Component\HttpFoundation\Response;
 
-/**
- * Generate PDF invoice for an order.
- */
 final readonly class GenerateInvoice implements OrderInvoiceDownload
 {
     use BuildsOrderDocs;
 
-    /**
-     * Generate and save invoice to a path.
-     */
     public function save(Order $order, string $path): string
     {
         $order = $this->resolveOrderForDocument((string) $order->getKey());
@@ -35,9 +29,6 @@ final readonly class GenerateInvoice implements OrderInvoiceDownload
         );
     }
 
-    /**
-     * Generate and download invoice.
-     */
     public function download(string $orderId): Responsable | Response
     {
         $order = $this->resolveOrderForDocument($orderId);

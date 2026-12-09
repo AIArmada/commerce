@@ -41,6 +41,10 @@ keywords:
 - Every refund path preserves parent order → refund → payment lock order. held_at is a toggle timestamp, cleared when a hold is released.
 - Order deletion and owned-record cleanup are atomic. Paid or final orders must be cancelled/refunded rather than deleted; forced deletion is reserved for explicit retention or administrative work.
 - Stage outbox rows in the caller transaction. Terminal suppression of unrelayed rows commits atomically with cancellation or full refund. Already-claimed worker rows revalidate terminal order state before dispatch and remain fenced by the claim token.
+- Outbox relay delivery is at-least-once: the relay re-dispatches rows the live after-commit path never marked relayed (crash between commit and dispatch), so consumers must be idempotent. The sweep requeues rows stuck in relaying, purges relayed history past retention and reports dead rows for operator review; it never repairs or invents rows. Relay and sweep run cross-tenant and re-scope per row through one shared entry point.
+- Refund capacity is bounded on both dimensions of received money: by the order's remaining refundable amount (paid minus settled minus pending) and, per allocation, by the referenced payment's own remaining amount. Large refunds split FIFO across the payments that actually received money, saturating at the order bound rather than overflowing an integer sum. Completing a pending refund only settles its existing reservation; allocation happens at registration.
+- Partial payments are accepted: the order stays awaiting payment until accepted completed payments cover the order total, and only the settling payment transitions the order, stamps `paid_at` and stages fulfillment.
+- `OrderFulfillmentRequired` is emitted by both the paid (`PaymentConfirmed`) and free (`FreeOrderConfirmed`) paths and carries no payment claim; invoice creation and payment-confirmation emails stay on `OrderPaid`.
 
 ## Decide fast
 - Use when: Order lifecycle or money movement on orders.

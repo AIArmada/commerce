@@ -19,11 +19,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
 
-/**
- * Re-dispatch outbox rows the live after-commit path never marked relayed
- * (crash between commit and dispatch). Delivery is at-least-once:
- * consumers of the replayable events must be idempotent.
- */
 final readonly class RelayOrderOutbox
 {
     /**

@@ -7,66 +7,14 @@ namespace AIArmada\Orders\States;
 use Spatie\ModelStates\State;
 use Spatie\ModelStates\StateConfig;
 
-/**
- * Abstract base class for all order states.
- *
- * This class defines the complete order lifecycle state machine using
- * spatie/laravel-model-states. Each concrete state class defines its
- * appearance (color, icon, label) and capabilities (canCancel, canRefund, etc.).
- *
- * State Diagram:
- *
- *                              ┌─────────────┐
- *                              │   CREATED   │
- *                              └──────┬──────┘
- *                                     │
- *                                     ▼
- *                           ┌─────────────────┐
- *         ┌─────────────────│PENDING_PAYMENT  │─────────────────┐
- *         │                 └────────┬────────┘                 │
- *         │                          │                          │
- *         ▼                          ▼                          ▼
- *  ┌────────────┐           ┌────────────────┐          ┌────────────┐
- *  │  CANCELED  │           │   PROCESSING   │          │   FAILED   │
- *  └────────────┘           └───────┬────────┘          └────────────┘
- *         ▲                         │
- *         │          ┌──────────────┼──────────────┐
- *         │          ▼              ▼              ▼
- *         │   ┌────────────┐  ┌────────────┐  ┌────────────┐
- *         └───│  ON_HOLD   │  │  SHIPPED   │  │   FRAUD    │
- *             └─────┬──────┘  └──────┬─────┘  └────────────┘
- *                   │                │
- *                   │                ├──────────────┐
- *                   ▼                ▼              ▼
- *             ┌────────────┐  ┌────────────┐  ┌────────────┐
- *             │ PROCESSING │  │ DELIVERED  │  │  RETURNED  │
- *             └────────────┘  └──────┬─────┘  └──────┬─────┘
- *                                    │              │
- *                                    ▼              ▼
- *                             ┌────────────┐  ┌────────────┐
- *                             │ COMPLETED  │  │  REFUNDED  │
- *                             └────────────┘  └────────────┘
- */
 abstract class OrderStatus extends State
 {
-    /**
-     * Get the display color for Filament badges.
-     */
     abstract public function color(): string;
 
-    /**
-     * Get the heroicon name for display.
-     */
     abstract public function icon(): string;
 
-    /**
-     * Get the translatable label.
-     */
     abstract public function label(): string;
 
-    /**
-     * Configure all allowed state transitions.
-     */
     final public static function config(): StateConfig
     {
         return parent::config()
@@ -96,61 +44,31 @@ abstract class OrderStatus extends State
             ->allowTransition(Returned::class, Refunded::class);
     }
 
-    /**
-     * Whether the order can be canceled in this state.
-     * Override in child classes to enable cancellation.
-     */
     public function canCancel(): bool
     {
         return false;
     }
 
-    /**
-     * Whether a refund can be processed in this state.
-     * Override in child classes to enable refunds.
-     */
     public function canRefund(): bool
     {
         return false;
     }
 
-    /**
-     * Whether new payment identities may be recorded in this state.
-     *
-     * Only states that are still awaiting payment qualify: canceled,
-     * fraud, refunded, and already-processing orders must never accept a
-     * fresh payment merely because a balance field is positive.
-     * Override in child classes to enable payment receipt.
-     */
     public function canReceivePayment(): bool
     {
         return false;
     }
 
-    /**
-     * Whether the order can be modified in this state.
-     * Override in child classes to enable modification.
-     */
     public function canModify(): bool
     {
         return false;
     }
 
-    /**
-     * Whether this is a final/terminal state.
-     * Override in child classes for terminal states.
-     */
     public function isFinal(): bool
     {
         return false;
     }
 
-    /**
-     * Get the state name (e.g., 'delivered', 'processing').
-     *
-     * This method provides a convenient way to access the state name
-     * without relying on the static property directly.
-     */
     public function name(): string
     {
         return $this->getValue();

@@ -13,26 +13,14 @@ use AIArmada\Orders\States\Processing;
 use Carbon\CarbonImmutable;
 use Spatie\Health\Checks\Result;
 
-/**
- * Health check for order processing metrics.
- */
 final class OrderProcessingCheck extends CommerceHealthCheck
 {
     public ?string $name = 'Order Processing';
 
-    /**
-     * Maximum age in hours for pending orders before warning.
-     */
     protected int $maxPendingHours = 24;
 
-    /**
-     * Maximum age in hours for processing orders before warning.
-     */
     protected int $maxProcessingHours = 48;
 
-    /**
-     * Set the maximum hours for pending orders.
-     */
     public function maxPendingHours(int $hours): self
     {
         $this->maxPendingHours = $hours;
@@ -40,9 +28,6 @@ final class OrderProcessingCheck extends CommerceHealthCheck
         return $this;
     }
 
-    /**
-     * Set the maximum hours for processing orders.
-     */
     public function maxProcessingHours(int $hours): self
     {
         $this->maxProcessingHours = $hours;
@@ -50,9 +35,6 @@ final class OrderProcessingCheck extends CommerceHealthCheck
         return $this;
     }
 
-    /**
-     * Convenience method for setting both.
-     */
     public function maxAge(int $pendingHours = 24, int $processingHours = 48): self
     {
         $this->maxPendingHours = $pendingHours;
@@ -61,9 +43,6 @@ final class OrderProcessingCheck extends CommerceHealthCheck
         return $this;
     }
 
-    /**
-     * Perform the health check.
-     */
     protected function performCheck(): Result
     {
         $baseQuery = Order::query();

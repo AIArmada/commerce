@@ -12,11 +12,6 @@ use AIArmada\Orders\Support\AssertsOrderOwnerBoundary;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 
-/**
- * Transition to Fraud state (terminal).
- *
- * Records flagged_at once; Fraud is final so the timestamp is never cleared.
- */
 final readonly class OrderFlaggedAsFraud
 {
     use AssertsOrderOwnerBoundary;

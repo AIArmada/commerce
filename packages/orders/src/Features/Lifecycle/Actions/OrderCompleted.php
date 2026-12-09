@@ -11,12 +11,6 @@ use AIArmada\Orders\Support\AssertsOrderOwnerBoundary;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 
-/**
- * Transition from Processing → Completed.
- *
- * This transition is used when an order's fulfillment lifecycle is complete
- * without requiring a shipping / delivery path.
- */
 final readonly class OrderCompleted
 {
     use AssertsOrderOwnerBoundary;

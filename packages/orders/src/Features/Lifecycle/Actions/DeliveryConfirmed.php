@@ -12,11 +12,6 @@ use AIArmada\Orders\Support\AssertsOrderOwnerBoundary;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 
-/**
- * Transition from Shipped → Delivered.
- *
- * This transition is triggered when delivery is confirmed.
- */
 final readonly class DeliveryConfirmed
 {
     use AssertsOrderOwnerBoundary;

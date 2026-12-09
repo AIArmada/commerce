@@ -11,11 +11,6 @@ use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Support\AssertsOrderOwnerBoundary;
 use Carbon\CarbonImmutable;
 
-/**
- * Transition from PendingPayment → PaymentFailed.
- *
- * This transition is triggered when payment fails for an order.
- */
 final readonly class PaymentFailed
 {
     use AssertsOrderOwnerBoundary;

@@ -10,11 +10,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Event dispatched when commission attribution is required after payment.
- *
- * The affiliates package should listen for this event and handle commission.
- */
 final class CommissionAttributionRequired
 {
     use Dispatchable;

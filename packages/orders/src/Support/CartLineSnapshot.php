@@ -97,10 +97,6 @@ final readonly class CartLineSnapshot
         return $this->components !== [];
     }
 
-    /**
-     * Stable content identity used to detect cart changes without treating a
-     * display-name edit as a new composition.
-     */
     public function contentFingerprint(): string
     {
         return $this->hash([

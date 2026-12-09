@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Orders\States;
 
-/**
- * Order has been shipped and is in transit.
- */
 final class Shipped extends OrderStatus
 {
     public static string $name = 'shipped';

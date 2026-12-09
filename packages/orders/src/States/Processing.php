@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Orders\States;
 
-/**
- * Payment received, order is being prepared for fulfillment.
- */
 final class Processing extends OrderStatus
 {
     public static string $name = 'processing';

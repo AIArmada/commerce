@@ -312,10 +312,6 @@ class OrderPayment extends Model implements Auditable
         }
     }
 
-    /**
-     * Convert an insert/update race on the identity key into the same domain
-     * exception the pre-check raises, instead of leaking a raw query error.
-     */
     private function convertIdentityConflict(QueryException $e): never
     {
         if (

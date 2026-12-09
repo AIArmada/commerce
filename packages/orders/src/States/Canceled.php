@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Orders\States;
 
-/**
- * Order canceled by customer or admin - terminal state.
- */
 final class Canceled extends OrderStatus
 {
     public static string $name = 'canceled';

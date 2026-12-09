@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Orders\States;
 
-/**
- * Fraud detected - terminal state requiring investigation.
- */
 final class Fraud extends OrderStatus
 {
     public static string $name = 'fraud';

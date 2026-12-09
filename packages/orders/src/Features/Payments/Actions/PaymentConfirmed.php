@@ -20,14 +20,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use InvalidArgumentException;
 
-/**
- * Transition from PendingPayment → Processing.
- *
- * This transition is triggered when payment is confirmed. Partial payments
- * are accepted: the order stays awaiting payment until the accepted
- * completed payments cover the order total, and only the settling payment
- * transitions the order, stamps paid_at, and stages fulfillment.
- */
 final readonly class PaymentConfirmed
 {
     use AssertsOrderOwnerBoundary;

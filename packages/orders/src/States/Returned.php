@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Orders\States;
 
-/**
- * Order items have been returned by customer.
- */
 final class Returned extends OrderStatus
 {
     public static string $name = 'returned';

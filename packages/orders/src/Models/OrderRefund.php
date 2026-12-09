@@ -317,10 +317,6 @@ final class OrderRefund extends Model implements Auditable
         });
     }
 
-    /**
-     * A refund may only reference a payment on its own order, resolved
-     * through the owner-safe access path when owner scoping is enabled.
-     */
     private static function assertPaymentBelongsToOrder(OrderRefund $refund): void
     {
         if ($refund->payment_id === null) {

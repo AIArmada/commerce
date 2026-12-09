@@ -11,12 +11,6 @@ use AIArmada\Orders\Support\AssertsOrderOwnerBoundary;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 
-/**
- * Transition to OnHold state.
- *
- * Records held_at as a toggle timestamp: set here, cleared by
- * OrderHoldReleased. "Currently on hold" is therefore held_at !== null.
- */
 final readonly class OrderHeld
 {
     use AssertsOrderOwnerBoundary;

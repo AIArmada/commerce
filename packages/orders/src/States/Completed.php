@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Orders\States;
 
-/**
- * Order successfully completed - terminal state.
- */
 final class Completed extends OrderStatus
 {
     public static string $name = 'completed';

@@ -104,11 +104,6 @@ final class OrderOutboxMessage extends Model
         return $this->belongsTo(Order::class, 'order_id');
     }
 
-    /**
-     * System operations run cross-tenant and re-scope per row: the
-     * relay and sweep share this entry point instead of repeating
-     * the opt-out at every call site.
-     */
     public function scopeSystem(Builder $query): Builder
     {
         return $query->withoutGlobalScope(OwnerScope::class);

@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Orders\Features\Outbox\Support;
 
-/**
- * Retry tuning for the outbox relay, read once per run so the
- * attempt policy travels as one value instead of three loose ints.
- */
 final readonly class OutboxRelayOptions
 {
     public function __construct(

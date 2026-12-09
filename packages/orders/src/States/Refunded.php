@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Orders\States;
 
-/**
- * Order has been fully refunded - terminal state.
- */
 final class Refunded extends OrderStatus
 {
     public static string $name = 'refunded';

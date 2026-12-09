@@ -67,10 +67,6 @@ final readonly class FreeOrderConfirmed
         });
     }
 
-    /**
-     * Mirror the locked copy back onto the caller's instance so code
-     * holding the original model does not read stale state.
-     */
     private function syncCallerOrder(Order $order): void
     {
         $this->order->setRawAttributes($order->getAttributes());

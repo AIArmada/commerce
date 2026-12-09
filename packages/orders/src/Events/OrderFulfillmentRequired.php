@@ -10,14 +10,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * An order is confirmed and ready for fulfillment: passes, event
- * registrations, promotion usage, and commission attribution.
- *
- * Emitted by both the paid path (PaymentConfirmed) and the free path
- * (FreeOrderConfirmed). Unlike OrderPaid, it carries no payment claim —
- * invoice creation and payment confirmation emails stay on OrderPaid.
- */
 final class OrderFulfillmentRequired
 {
     use Dispatchable;

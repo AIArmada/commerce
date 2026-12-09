@@ -13,12 +13,6 @@ use Carbon\CarbonImmutable;
 use DomainException;
 use RuntimeException;
 
-/**
- * Transition to Returned state.
- *
- * Records returned_at once (historical fact, mirrors order_items.returned_at
- * at the order level). A subsequent refund transitions Returned → Refunded.
- */
 final readonly class OrderReturned
 {
     use AssertsOrderOwnerBoundary;

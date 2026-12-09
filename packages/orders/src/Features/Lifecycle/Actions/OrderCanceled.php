@@ -17,13 +17,6 @@ use DomainException;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Transition to Canceled state.
- *
- * This transition can happen from multiple states (Created, PendingPayment,
- * Processing, OnHold). It records the cancellation reason and optionally
- * releases inventory reservations and issues refunds.
- */
 final readonly class OrderCanceled
 {
     use AssertsOrderOwnerBoundary;

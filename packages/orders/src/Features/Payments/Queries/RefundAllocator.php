@@ -11,15 +11,6 @@ use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Models\OrderPayment;
 use InvalidArgumentException;
 
-/**
- * Enforce refund capacity on both dimensions of received money.
- *
- * A refund is bounded by the order's remaining refundable amount (paid minus
- * settled minus pending refunds) and, for every allocation row, by the
- * referenced payment's own remaining amount. Large refunds split FIFO across
- * the payments that actually received money instead of over-allocating a
- * single receipt.
- */
 final class RefundAllocator
 {
     /**
@@ -93,8 +84,6 @@ final class RefundAllocator
         $available = 0;
 
         foreach ($capacities as $capacity) {
-            // The request is already bounded by the order balance. Saturate
-            // at that bound rather than overflowing an integer sum.
             $available += min($capacity, $amount - $available);
         }
 

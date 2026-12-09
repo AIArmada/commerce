@@ -11,19 +11,10 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Support\Responsable;
 use Symfony\Component\HttpFoundation\Response;
 
-/**
- * Generate a buyer-facing receipt for an order.
- *
- * The order number is used as the stable receipt number so that repeated
- * downloads describe the same payment rather than producing new identifiers.
- */
 final readonly class GenerateReceipt
 {
     use BuildsOrderDocs;
 
-    /**
-     * Generate and save a receipt to a path.
-     */
     public function save(Order $order, string $path): string
     {
         $order = $this->resolveOrderForDocument((string) $order->getKey());
@@ -36,9 +27,6 @@ final readonly class GenerateReceipt
         );
     }
 
-    /**
-     * Generate and download a receipt.
-     */
     public function download(Order $order): Responsable | Response
     {
         $order = $this->resolveOrderForDocument((string) $order->getKey());

@@ -11,12 +11,6 @@ use AIArmada\Orders\States\Processing;
 use AIArmada\Orders\Support\AssertsOrderOwnerBoundary;
 use RuntimeException;
 
-/**
- * Release an order from OnHold back to Processing.
- *
- * Clears the held_at toggle so held_at !== null always means
- * "currently on hold".
- */
 final readonly class OrderHoldReleased
 {
     use AssertsOrderOwnerBoundary;

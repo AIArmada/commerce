@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Orders\States;
 
-/**
- * Awaiting payment confirmation from customer.
- */
 final class PendingPayment extends OrderStatus
 {
     public static string $name = 'pending_payment';

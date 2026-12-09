@@ -15,13 +15,6 @@ use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Complete a provider-confirmed pending refund.
- *
- * The refund row already carries its own per-payment allocation (created by
- * RegisterOrderRefund), so completion only settles that reservation; no
- * additional allocation or request-level metadata validation runs here.
- */
 final readonly class RefundCompleted
 {
     use AssertsOrderOwnerBoundary;

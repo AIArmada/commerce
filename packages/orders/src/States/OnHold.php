@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Orders\States;
 
-/**
- * Order is on hold pending manual review.
- */
 final class OnHold extends OrderStatus
 {
     public static string $name = 'on_hold';

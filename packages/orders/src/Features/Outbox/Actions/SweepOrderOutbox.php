@@ -8,11 +8,6 @@ use AIArmada\Orders\Data\OutboxStatus;
 use AIArmada\Orders\Features\Outbox\Models\OrderOutboxMessage;
 use Carbon\CarbonImmutable;
 
-/**
- * Reconcile the order outbox: requeue rows stuck in relaying (a relayer
- * crashed mid-row), purge relayed history past retention, and report dead
- * rows for operator review. Never repairs or invents rows.
- */
 final readonly class SweepOrderOutbox
 {
     /**

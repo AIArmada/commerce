@@ -153,12 +153,6 @@ class OrderItem extends Model implements Auditable
         return $this->morphTo();
     }
 
-    /**
-     * Calculate the line total based on quantity, price, discount, and tax.
-     *
-     * Negative inputs are rejected; a discount larger than the line subtotal
-     * floors the goods portion at zero instead of producing a negative total.
-     */
     public function calculateTotal(): int
     {
         if ($this->quantity < 0 || $this->unit_price < 0 || $this->discount_amount < 0 || $this->tax_amount < 0) {
