@@ -8,7 +8,7 @@ use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
-final class IssueCatalogToken
+final readonly class IssueCatalogToken
 {
     public function execute(AffiliateSite $site): string
     {

@@ -15,13 +15,13 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-final class AdjustConversionLeg
+final readonly class AdjustConversionLeg
 {
     public function __construct(
-        private readonly SitesApi $sites,
-        private readonly AttributionApi $attribution,
-        private readonly ResolveLegOwnerQuery $owners,
-        private readonly PropagateLedgerAdjustment $propagation,
+        private SitesApi $sites,
+        private AttributionApi $attribution,
+        private ResolveLegOwnerQuery $owners,
+        private PropagateLedgerAdjustment $propagation,
     ) {}
 
     public function execute(

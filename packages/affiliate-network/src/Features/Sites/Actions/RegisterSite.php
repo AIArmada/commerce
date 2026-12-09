@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-final class RegisterSite
+final readonly class RegisterSite
 {
     /**
      * @param  array<string, mixed>  $data

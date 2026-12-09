@@ -8,10 +8,10 @@ use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplicati
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferInvitation;
 use RuntimeException;
 
-final class AcceptOfferInvitation
+final readonly class AcceptOfferInvitation
 {
     public function __construct(
-        private readonly ApplyToOffer $applyToOffer,
+        private ApplyToOffer $applyToOffer,
     ) {}
 
     public function execute(string $token, string $affiliateId, ?string $reason = null): AffiliateOfferApplication

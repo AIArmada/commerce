@@ -10,7 +10,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
-final class VerifySite
+final readonly class VerifySite
 {
     public function execute(AffiliateSite $site, ?string $method = null): AffiliateSite
     {

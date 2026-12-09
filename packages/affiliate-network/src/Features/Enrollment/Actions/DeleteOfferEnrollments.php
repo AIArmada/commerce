@@ -8,7 +8,7 @@ use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplicati
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferDeal;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferInvitation;
 
-final class DeleteOfferEnrollments
+final readonly class DeleteOfferEnrollments
 {
     public function execute(string $offerId): void
     {

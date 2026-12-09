@@ -6,7 +6,7 @@ namespace AIArmada\AffiliateNetwork\Features\Sites\Actions;
 
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 
-final class DeleteSiteDependents
+final readonly class DeleteSiteDependents
 {
     public function execute(string $siteId): void
     {

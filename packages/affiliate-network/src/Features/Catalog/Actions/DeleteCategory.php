@@ -6,7 +6,7 @@ namespace AIArmada\AffiliateNetwork\Features\Catalog\Actions;
 
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
 
-final class DeleteCategory
+final readonly class DeleteCategory
 {
     public function execute(AffiliateOfferCategory $category): bool
     {

@@ -7,7 +7,7 @@ namespace AIArmada\AffiliateNetwork\Features\Sites\Actions;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use Illuminate\Support\Str;
 
-final class GenerateVerificationToken
+final readonly class GenerateVerificationToken
 {
     public function execute(AffiliateSite $site): string
     {

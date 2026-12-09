@@ -7,7 +7,7 @@ namespace AIArmada\AffiliateNetwork\Features\Catalog\Actions;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
 
-final class DeleteCategoryDependents
+final readonly class DeleteCategoryDependents
 {
     public function execute(string $categoryId): void
     {

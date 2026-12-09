@@ -10,7 +10,7 @@ use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Validator;
 
-final class CreateSite
+final readonly class CreateSite
 {
     use ValidatesSiteInput;
 

@@ -12,12 +12,12 @@ use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 
-final class CreateCreativeLink
+final readonly class CreateCreativeLink
 {
     public function __construct(
-        private readonly CatalogApi $catalog,
-        private readonly SitesApi $sites,
-        private readonly CreateOfferLink $createOfferLink,
+        private CatalogApi $catalog,
+        private SitesApi $sites,
+        private CreateOfferLink $createOfferLink,
     ) {}
 
     /**

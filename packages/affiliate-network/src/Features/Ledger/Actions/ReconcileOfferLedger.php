@@ -7,11 +7,11 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\LedgerReconciliationQuery;
 
-final class ReconcileOfferLedger
+final readonly class ReconcileOfferLedger
 {
     public function __construct(
-        private readonly LedgerReconciliationQuery $reconciliation,
-        private readonly AttributionApi $attribution,
+        private LedgerReconciliationQuery $reconciliation,
+        private AttributionApi $attribution,
     ) {}
 
     /**

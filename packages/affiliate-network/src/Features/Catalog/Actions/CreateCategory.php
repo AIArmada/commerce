@@ -8,7 +8,7 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
-final class CreateCategory
+final readonly class CreateCategory
 {
     /**
      * @param  array<string, mixed>  $data

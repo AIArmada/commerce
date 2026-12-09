@@ -7,10 +7,10 @@ namespace AIArmada\AffiliateNetwork\Features\Catalog\Actions;
 use AIArmada\AffiliateNetwork\Data\OfferStatus;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 
-final class PublishOffer
+final readonly class PublishOffer
 {
     public function __construct(
-        private readonly UpdateOffer $updateOffer,
+        private UpdateOffer $updateOffer,
     ) {}
 
     public function execute(AffiliateOffer $offer): AffiliateOffer

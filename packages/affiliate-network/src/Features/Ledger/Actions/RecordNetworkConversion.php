@@ -14,15 +14,15 @@ use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use InvalidArgumentException;
 
-final class RecordNetworkConversion
+final readonly class RecordNetworkConversion
 {
     public function __construct(
-        private readonly PostConversionLeg $postConversionLeg,
-        private readonly AttributionApi $attribution,
-        private readonly SitesApi $sites,
-        private readonly Fulfillment $fulfillment,
-        private readonly FulfillConversionLeg $fulfillConversionLeg,
-        private readonly AffiliateIdentityResolver $identities,
+        private PostConversionLeg $postConversionLeg,
+        private AttributionApi $attribution,
+        private SitesApi $sites,
+        private Fulfillment $fulfillment,
+        private FulfillConversionLeg $fulfillConversionLeg,
+        private AffiliateIdentityResolver $identities,
     ) {}
 
     /**

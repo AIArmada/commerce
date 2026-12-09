@@ -17,13 +17,13 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-final class ReverseConversionLeg
+final readonly class ReverseConversionLeg
 {
     public function __construct(
-        private readonly SitesApi $sites,
-        private readonly AttributionApi $attribution,
-        private readonly AffiliateIdentityResolver $identities,
-        private readonly ?NetworkLedger $ledger = null,
+        private SitesApi $sites,
+        private AttributionApi $attribution,
+        private AffiliateIdentityResolver $identities,
+        private ?NetworkLedger $ledger = null,
     ) {}
 
     public function execute(string $legId, string $reason): NetworkConversionLeg

@@ -10,7 +10,7 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
-final class UpdateCreative
+final readonly class UpdateCreative
 {
     /**
      * @param  array<string, mixed>  $data

@@ -10,11 +10,11 @@ use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\AffiliateNetwork\Platform\ExtensionRegistry;
 use RuntimeException;
 
-final class VerifySiteByStrategy
+final readonly class VerifySiteByStrategy
 {
     public function __construct(
-        private readonly VerifySite $verifySite,
-        private readonly GenerateVerificationToken $generateToken,
+        private VerifySite $verifySite,
+        private GenerateVerificationToken $generateToken,
     ) {}
 
     public function execute(AffiliateSite $site, string $method): AffiliateSite

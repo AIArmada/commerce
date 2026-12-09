@@ -8,10 +8,10 @@ use AIArmada\AffiliateNetwork\Data\OfferStatus;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use Carbon\CarbonImmutable;
 
-final class ArchiveExpiredOffers
+final readonly class ArchiveExpiredOffers
 {
     public function __construct(
-        private readonly ArchiveOffer $archiveOffer,
+        private ArchiveOffer $archiveOffer,
     ) {}
 
     public function execute(CarbonImmutable $threshold, bool $dryRun = false): int

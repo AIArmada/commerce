@@ -6,7 +6,7 @@ namespace AIArmada\AffiliateNetwork\Features\Attribution\Actions;
 
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 
-final class DeactivateOfferLink
+final readonly class DeactivateOfferLink
 {
     public function execute(string $linkId): void
     {

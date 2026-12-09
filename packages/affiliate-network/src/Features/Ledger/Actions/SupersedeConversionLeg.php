@@ -10,10 +10,10 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLegOwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Support\Facades\DB;
 
-final class SupersedeConversionLeg
+final readonly class SupersedeConversionLeg
 {
     public function __construct(
-        private readonly ResolveLegOwnerQuery $owners,
+        private ResolveLegOwnerQuery $owners,
     ) {}
 
     /**

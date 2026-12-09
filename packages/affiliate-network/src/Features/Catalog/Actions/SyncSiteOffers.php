@@ -21,13 +21,13 @@ use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
-final class SyncSiteOffers
+final readonly class SyncSiteOffers
 {
     public function __construct(
-        private readonly CreateOffer $createOffer,
-        private readonly UpdateOffer $updateOffer,
-        private readonly SyncOfferCreatives $syncCreatives,
-        private readonly SitesApi $sites,
+        private CreateOffer $createOffer,
+        private UpdateOffer $updateOffer,
+        private SyncOfferCreatives $syncCreatives,
+        private SitesApi $sites,
     ) {}
 
     /**

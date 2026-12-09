@@ -14,12 +14,12 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-final class MarkMerchantStatementPaid
+final readonly class MarkMerchantStatementPaid
 {
     public function __construct(
-        private readonly SitesApi $sites,
-        private readonly Fulfillment $fulfillment,
-        private readonly FulfillConversionLeg $fulfillConversionLeg,
+        private SitesApi $sites,
+        private Fulfillment $fulfillment,
+        private FulfillConversionLeg $fulfillConversionLeg,
     ) {}
 
     public function execute(string $statementId, ?string $paymentReference = null): MerchantStatement

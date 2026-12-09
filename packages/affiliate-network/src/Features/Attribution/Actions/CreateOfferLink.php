@@ -19,14 +19,14 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Validator;
 use RuntimeException;
 
-final class CreateOfferLink
+final readonly class CreateOfferLink
 {
     public function __construct(
-        private readonly CatalogApi $catalog,
-        private readonly SitesApi $sites,
-        private readonly EnrollmentApi $enrollments,
-        private readonly AffiliateProfileGuard $affiliateProfileGuard,
-        private readonly AffiliateIdentityResolver $identities,
+        private CatalogApi $catalog,
+        private SitesApi $sites,
+        private EnrollmentApi $enrollments,
+        private AffiliateProfileGuard $affiliateProfileGuard,
+        private AffiliateIdentityResolver $identities,
     ) {}
 
     /**

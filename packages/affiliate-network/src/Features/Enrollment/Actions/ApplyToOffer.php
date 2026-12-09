@@ -27,13 +27,13 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use RuntimeException;
 
-final class ApplyToOffer
+final readonly class ApplyToOffer
 {
     public function __construct(
-        private readonly CatalogApi $catalog,
-        private readonly SitesApi $sites,
-        private readonly AffiliateIdentityResolver $identities,
-        private readonly AffiliateProfileGuard $affiliateProfileGuard,
+        private CatalogApi $catalog,
+        private SitesApi $sites,
+        private AffiliateIdentityResolver $identities,
+        private AffiliateProfileGuard $affiliateProfileGuard,
     ) {}
 
     public function execute(

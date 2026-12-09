@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
-final class UpdateCategory
+final readonly class UpdateCategory
 {
     /**
      * @param  array<string, mixed>  $data

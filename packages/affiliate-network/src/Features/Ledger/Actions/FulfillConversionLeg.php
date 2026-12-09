@@ -15,13 +15,13 @@ use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use RuntimeException;
 
-final class FulfillConversionLeg
+final readonly class FulfillConversionLeg
 {
     public function __construct(
-        private readonly Fulfillment $fulfillment,
-        private readonly SitesApi $sites,
-        private readonly ResolveLegOwnerQuery $owners,
-        private readonly PropagateLedgerAdjustment $propagation,
+        private Fulfillment $fulfillment,
+        private SitesApi $sites,
+        private ResolveLegOwnerQuery $owners,
+        private PropagateLedgerAdjustment $propagation,
     ) {}
 
     public function execute(string $legId, ?string $reference = null): NetworkConversionLeg

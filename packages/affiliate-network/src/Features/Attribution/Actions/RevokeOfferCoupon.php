@@ -6,7 +6,7 @@ namespace AIArmada\AffiliateNetwork\Features\Attribution\Actions;
 
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
 
-final class RevokeOfferCoupon
+final readonly class RevokeOfferCoupon
 {
     public function execute(string $couponId): void
     {

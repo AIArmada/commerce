@@ -11,7 +11,7 @@ use AIArmada\Links\Actions\DeleteLinkForSubject;
 use AIArmada\Links\Models\Link;
 use LogicException;
 
-final class DeleteOfferLinks
+final readonly class DeleteOfferLinks
 {
     public function execute(string $offerId): void
     {

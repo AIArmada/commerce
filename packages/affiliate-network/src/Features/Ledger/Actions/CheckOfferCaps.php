@@ -12,11 +12,11 @@ use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
-final class CheckOfferCaps
+final readonly class CheckOfferCaps
 {
     public function __construct(
-        private readonly CatalogApi $catalog,
-        private readonly SitesApi $sites,
+        private CatalogApi $catalog,
+        private SitesApi $sites,
     ) {}
 
     public function checkReason(

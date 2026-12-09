@@ -13,12 +13,12 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
-final class ConfirmConversionLeg
+final readonly class ConfirmConversionLeg
 {
     public function __construct(
-        private readonly CatalogApi $catalog,
-        private readonly SitesApi $sites,
-        private readonly ResolveLegOwnerQuery $owners,
+        private CatalogApi $catalog,
+        private SitesApi $sites,
+        private ResolveLegOwnerQuery $owners,
     ) {}
 
     /**

@@ -12,10 +12,10 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 
-final class InviteAffiliateToOffer
+final readonly class InviteAffiliateToOffer
 {
     public function __construct(
-        private readonly CatalogApi $catalog,
+        private CatalogApi $catalog,
     ) {}
 
     /**

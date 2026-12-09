@@ -6,7 +6,7 @@ namespace AIArmada\AffiliateNetwork\Features\Sites\Actions;
 
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 
-final class DeleteSite
+final readonly class DeleteSite
 {
     public function execute(AffiliateSite $site): bool
     {

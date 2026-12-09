@@ -6,7 +6,7 @@ namespace AIArmada\AffiliateNetwork\Features\Attribution\Actions;
 
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 
-final class RecordLinkCounters
+final readonly class RecordLinkCounters
 {
     public function execute(string $linkId, int $revenueDeltaMinor, int $conversionDelta = 1): void
     {

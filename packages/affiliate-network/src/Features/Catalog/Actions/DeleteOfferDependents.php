@@ -8,11 +8,11 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 
-final class DeleteOfferDependents
+final readonly class DeleteOfferDependents
 {
     public function __construct(
-        private readonly EnrollmentApi $enrollments,
-        private readonly AttributionApi $attribution,
+        private EnrollmentApi $enrollments,
+        private AttributionApi $attribution,
     ) {}
 
     public function execute(string $offerId): void

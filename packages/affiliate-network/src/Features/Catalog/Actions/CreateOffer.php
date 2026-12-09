@@ -19,10 +19,10 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-final class CreateOffer
+final readonly class CreateOffer
 {
     public function __construct(
-        private readonly SitesApi $sites,
+        private SitesApi $sites,
     ) {}
 
     /**

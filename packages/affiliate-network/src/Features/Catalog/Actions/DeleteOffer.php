@@ -6,7 +6,7 @@ namespace AIArmada\AffiliateNetwork\Features\Catalog\Actions;
 
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 
-final class DeleteOffer
+final readonly class DeleteOffer
 {
     public function execute(AffiliateOffer $offer): bool
     {

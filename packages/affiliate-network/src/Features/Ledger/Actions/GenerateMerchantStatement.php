@@ -16,10 +16,10 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use InvalidArgumentException;
 
-final class GenerateMerchantStatement
+final readonly class GenerateMerchantStatement
 {
     public function __construct(
-        private readonly SitesApi $sites,
+        private SitesApi $sites,
     ) {}
 
     public function execute(string $siteId, string $currency, CarbonImmutable $periodStart, CarbonImmutable $periodEnd): MerchantStatement

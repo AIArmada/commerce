@@ -17,10 +17,10 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-final class UpdateOffer
+final readonly class UpdateOffer
 {
     public function __construct(
-        private readonly SitesApi $sites,
+        private SitesApi $sites,
     ) {}
 
     /**

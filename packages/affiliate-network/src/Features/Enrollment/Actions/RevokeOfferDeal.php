@@ -6,7 +6,7 @@ namespace AIArmada\AffiliateNetwork\Features\Enrollment\Actions;
 
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferDeal;
 
-final class RevokeOfferDeal
+final readonly class RevokeOfferDeal
 {
     public function execute(AffiliateOfferDeal $deal): AffiliateOfferDeal
     {

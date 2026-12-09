@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
-final class SyncOfferCreatives
+final readonly class SyncOfferCreatives
 {
     /**
      * @return array<int, array<string, mixed>>

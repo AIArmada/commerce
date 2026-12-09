@@ -13,13 +13,13 @@ use AIArmada\AffiliateNetwork\Platform\AffiliateProfileGuard;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 
-final class AssignOfferCoupon
+final readonly class AssignOfferCoupon
 {
     public function __construct(
-        private readonly CatalogApi $catalog,
-        private readonly SitesApi $sites,
-        private readonly EnrollmentApi $enrollments,
-        private readonly AffiliateProfileGuard $affiliateProfileGuard,
+        private CatalogApi $catalog,
+        private SitesApi $sites,
+        private EnrollmentApi $enrollments,
+        private AffiliateProfileGuard $affiliateProfileGuard,
     ) {}
 
     /** @param array<string, mixed>|null $metadata */

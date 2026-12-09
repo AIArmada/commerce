@@ -7,7 +7,7 @@ namespace AIArmada\AffiliateNetwork\Features\Enrollment\Actions;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferInvitation;
 use Carbon\CarbonImmutable;
 
-final class RevokeOfferInvitation
+final readonly class RevokeOfferInvitation
 {
     public function execute(AffiliateOfferInvitation $invitation): AffiliateOfferInvitation
     {

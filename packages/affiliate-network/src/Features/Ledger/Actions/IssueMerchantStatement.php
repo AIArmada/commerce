@@ -11,7 +11,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
-final class IssueMerchantStatement
+final readonly class IssueMerchantStatement
 {
     public function execute(string $statementId): MerchantStatement
     {

@@ -6,10 +6,10 @@ namespace AIArmada\AffiliateNetwork\Features\Sites\Actions;
 
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 
-final class RotateCatalogToken
+final readonly class RotateCatalogToken
 {
     public function __construct(
-        private readonly IssueCatalogToken $issueCatalogToken,
+        private IssueCatalogToken $issueCatalogToken,
     ) {}
 
     public function execute(AffiliateSite $site): string

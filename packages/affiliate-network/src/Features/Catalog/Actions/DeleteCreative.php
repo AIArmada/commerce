@@ -8,7 +8,7 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
 use RuntimeException;
 
-final class DeleteCreative
+final readonly class DeleteCreative
 {
     public function execute(AffiliateOfferCreative $creative): bool
     {

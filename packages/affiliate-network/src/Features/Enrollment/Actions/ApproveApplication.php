@@ -15,11 +15,11 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
-final class ApproveApplication
+final readonly class ApproveApplication
 {
     public function __construct(
-        private readonly CatalogApi $catalog,
-        private readonly SitesApi $sites,
+        private CatalogApi $catalog,
+        private SitesApi $sites,
     ) {}
 
     public function execute(AffiliateOfferApplication $application, ?string $reviewedBy = null): AffiliateOfferApplication

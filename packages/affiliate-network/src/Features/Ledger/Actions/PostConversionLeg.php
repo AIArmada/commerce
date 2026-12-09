@@ -19,14 +19,14 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
 
-final class PostConversionLeg
+final readonly class PostConversionLeg
 {
     public function __construct(
-        private readonly CatalogApi $catalog,
-        private readonly SitesApi $sites,
-        private readonly EnrollmentApi $enrollments,
-        private readonly AffiliateProfileGuard $affiliateProfileGuard,
-        private readonly CheckOfferCaps $caps,
+        private CatalogApi $catalog,
+        private SitesApi $sites,
+        private EnrollmentApi $enrollments,
+        private AffiliateProfileGuard $affiliateProfileGuard,
+        private CheckOfferCaps $caps,
     ) {}
 
     /**

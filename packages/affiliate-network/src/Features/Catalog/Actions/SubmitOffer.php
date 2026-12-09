@@ -9,10 +9,10 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SiteRecord;
 use Illuminate\Auth\Access\AuthorizationException;
 
-final class SubmitOffer
+final readonly class SubmitOffer
 {
     public function __construct(
-        private readonly CreateOffer $createOffer,
+        private CreateOffer $createOffer,
     ) {}
 
     /**

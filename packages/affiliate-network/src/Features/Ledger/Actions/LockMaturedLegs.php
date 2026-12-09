@@ -15,13 +15,13 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
-final class LockMaturedLegs
+final readonly class LockMaturedLegs
 {
     public function __construct(
-        private readonly SitesApi $sites,
-        private readonly Fulfillment $fulfillment,
-        private readonly FulfillConversionLeg $fulfillConversionLeg,
-        private readonly ResolveLegOwnerQuery $owners,
+        private SitesApi $sites,
+        private Fulfillment $fulfillment,
+        private FulfillConversionLeg $fulfillConversionLeg,
+        private ResolveLegOwnerQuery $owners,
     ) {}
 
     /**

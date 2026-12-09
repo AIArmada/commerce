@@ -10,7 +10,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-final class VoidMerchantStatement
+final readonly class VoidMerchantStatement
 {
     public function execute(string $statementId): MerchantStatement
     {

@@ -9,7 +9,7 @@ use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
-final class SuspendSite
+final readonly class SuspendSite
 {
     public function execute(AffiliateSite $site): AffiliateSite
     {

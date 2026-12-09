@@ -8,10 +8,10 @@ use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 
-final class IncrementLinkClicks
+final readonly class IncrementLinkClicks
 {
     public function __construct(
-        private readonly AffiliateIdentityResolver $identities,
+        private AffiliateIdentityResolver $identities,
     ) {}
 
     public function execute(string $linkId): void

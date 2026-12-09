@@ -8,7 +8,7 @@ use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferDeal;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
-final class UpsertOfferDeal
+final readonly class UpsertOfferDeal
 {
     /**
      * @param  array<string, mixed>  $data

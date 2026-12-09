@@ -9,7 +9,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-final class AdjustMerchantPrepaidBalance
+final readonly class AdjustMerchantPrepaidBalance
 {
     public function execute(string $siteId, int $deltaMinor): int
     {

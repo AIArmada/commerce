@@ -8,7 +8,7 @@ use AIArmada\AffiliateNetwork\Data\SiteSyncStatus;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use Carbon\CarbonImmutable;
 
-final class RecordSiteSyncStatus
+final readonly class RecordSiteSyncStatus
 {
     public function execute(string $siteId, SiteSyncStatus $status): void
     {
