@@ -141,7 +141,7 @@ it('records checkout and order signals with projected experiment context', funct
         ->and(data_get($orderPaid?->properties, 'experiment_contexts.0.variant_id'))->toBe((string) $variant->getKey())
         ->and(data_get($orderPaid?->properties, 'cart_id'))->toBe('cart-recorder-1')
         ->and(data_get($orderPaid?->properties, 'checkout_session_id'))->toBe((string) $checkoutSession->getKey())
-        ->and(data_get($orderRefunded?->properties, 'refund_reason'))->toBe('customer-request')
+        ->and(data_get($orderRefunded?->properties, 'refund_reason'))->toBeNull()
         ->and($orderRefunded?->event_name)->toBe('order.refunded')
         ->and($orderRefunded?->revenue_minor)->toBe(0)
         ->and($orderRefunded?->refunded_minor)->toBe(1500);

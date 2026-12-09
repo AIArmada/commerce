@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace AIArmada\Signals\Features\Ingestion\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Jobs\ReverseGeocodeSessionJob;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
-use Carbon\CarbonImmutable;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
-use AIArmada\Signals\Exceptions\SignalConsentDenied;
+use Carbon\CarbonImmutable;
 
 final readonly class CaptureSignalGeolocation
 {

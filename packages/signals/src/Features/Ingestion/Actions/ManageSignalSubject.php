@@ -42,7 +42,7 @@ final readonly class ManageSignalSubject
             $page = $rows->take($limit);
 
             return [
-                'records' => $page->map(fn ($row): array => $row->toArray())->values()->all(),
+                'records' => array_values($page->map(fn ($row): array => $row->toArray())->all()),
                 'next' => $rows->count() > $limit ? (string) $page->last()?->getKey() : null,
             ];
         });

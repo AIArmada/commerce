@@ -38,7 +38,9 @@ final class BootstrapSignalsBrowserContext
 
         /** @var Response $response */
         $response = $next($request);
-        if ($this->consent->allows($property->id)) {
+
+        // The host may withdraw consent during request handling.
+        if (app(ConsentRead::class)->allows($property->id)) {
             $this->browserContextManager->queueCookies($response, $context);
             $response->headers->set('Cache-Control', 'private, no-store');
         }

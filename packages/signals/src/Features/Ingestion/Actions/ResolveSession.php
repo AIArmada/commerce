@@ -49,12 +49,14 @@ final readonly class ResolveSession
 
         if (! app()->runningInConsole() && app()->bound('request')) {
             $request = request();
+
             if (config('signals.features.ua_parsing.enabled', true)) {
                 $parsed = $this->userAgentParser->parse($request->userAgent() ?? '');
             }
 
             if (config('signals.features.ip_tracking.enabled', true)) {
                 $ip = $this->resolveClientIp($request);
+
                 if ($ip !== null) {
                     $capturedIp = $this->anonymizeIpAddress($ip);
                 }
@@ -140,13 +142,14 @@ final readonly class ResolveSession
     }
 
     /**
-     * @param array<string, mixed> $payload
+     * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
     private function sanitize(array $payload, bool $marketing): array
     {
         $payload['path'] = $this->privacy->safePath($payload['path'] ?? null);
         $payload['referrer'] = $marketing ? $this->privacy->safeUrl($payload['referrer'] ?? null) : null;
+
         foreach (['utm_source' => 255, 'utm_medium' => 255, 'utm_campaign' => 255, 'utm_content' => 255, 'utm_term' => 255, 'device_type' => 255, 'device_brand' => 100, 'device_model' => 100, 'browser' => 255, 'browser_version' => 50, 'os' => 255, 'os_version' => 50] as $key => $max) {
             $value = $this->privacy->safeText($payload[$key] ?? null);
             $payload[$key] = $value !== null && ($marketing || ! str_starts_with($key, 'utm_')) ? mb_substr($value, 0, $max) : null;

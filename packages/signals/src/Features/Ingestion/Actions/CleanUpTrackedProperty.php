@@ -7,9 +7,9 @@ namespace AIArmada\Signals\Features\Ingestion\Actions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Alerts\Api\DetachPropertyAlerts;
 use AIArmada\Signals\Features\Ingestion\Api\TrackedPropertyDeleting;
+use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Api\DetachPropertyReports;
-use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use Illuminate\Auth\Access\AuthorizationException;
 
 final readonly class CleanUpTrackedProperty

@@ -262,7 +262,7 @@ it('blocks personal keys regardless of case or separator spelling', function ():
 });
 
 it('removes credential keys and strips URL queries and fragments in both trust modes', function (): void {
-    $filter = app(\AIArmada\Signals\Features\Ingestion\Support\SignalPropertyFilter::class);
+    $filter = app(SignalPropertyFilter::class);
     config()->set('signals.features.privacy.property_allowlist', ['*']);
 
     foreach ([false, true] as $trusted) {

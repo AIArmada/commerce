@@ -71,11 +71,10 @@ final class SignalsTrackerRenderer implements TrackerMarkup
             'data-enable-geolocation' => $this->consent->allows($trackedProperty->id, 'precise_location')
                 && (bool) config('signals.features.geolocation.enabled', false)
                 && $this->boolOverride(
-                $overrides,
-                'enableGeolocation',
-                (bool) config('signals.integrations.browser.geolocation.enabled', false)
-                    && (bool) config('signals.features.geolocation.enabled', true),
-            ) ? 'true' : 'false',
+                    $overrides,
+                    'enableGeolocation',
+                    (bool) config('signals.integrations.browser.geolocation.enabled', false),
+                ) ? 'true' : 'false',
             'data-external-id' => $this->consent->allows($trackedProperty->id, 'identity_linkage') ? $this->externalId($overrides) : null,
             'data-page-properties' => $pageProperties === [] ? null : $this->jsonEncode($pageProperties),
             'data-interaction-rules' => $interactionRules === [] ? null : $this->jsonEncode($interactionRules),

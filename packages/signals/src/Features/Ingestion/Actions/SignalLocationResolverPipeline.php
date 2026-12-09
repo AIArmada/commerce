@@ -48,7 +48,9 @@ final class SignalLocationResolverPipeline
             return;
         }
 
-        $session->getConnection()->transaction(function () use ($session): void {
+        $consentId = $session->consent_id;
+
+        $session->getConnection()->transaction(function () use ($session, $consentId): void {
             $property = TrackedProperty::query()->forOwner()->find($session->tracked_property_id);
 
             if ($property === null) {
@@ -56,7 +58,7 @@ final class SignalLocationResolverPipeline
             }
 
             try {
-                $grant = app(ReadSignalConsent::class)->lockById($property, $session->consent_id, 'precise_location');
+                $grant = app(ReadSignalConsent::class)->lockById($property, $consentId, 'precise_location');
             } catch (SignalConsentDenied) {
                 return;
             }

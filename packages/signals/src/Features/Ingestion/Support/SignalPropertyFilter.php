@@ -191,7 +191,7 @@ final class SignalPropertyFilter
             return null;
         }
 
-        return mb_substr(mb_strtolower($parts['scheme']) . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '') . ($parts['path'] ?? '/'), 0, 2048);
+        return mb_substr(mb_strtolower($parts['scheme']) . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '') . ($parts['path'] ?? ''), 0, 2048);
     }
 
     public function safePath(mixed $value): ?string

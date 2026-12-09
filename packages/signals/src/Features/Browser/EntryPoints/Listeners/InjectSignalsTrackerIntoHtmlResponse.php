@@ -51,6 +51,7 @@ final class InjectSignalsTrackerIntoHtmlResponse
 
         if (str_contains($content, 'data-signals-tracker=')) {
             $response->headers->set('Cache-Control', 'private, no-store');
+
             return;
         }
 
