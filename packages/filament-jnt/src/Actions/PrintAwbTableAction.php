@@ -16,13 +16,11 @@ use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 use Throwable;
 
-final class PrintAwbTableAction extends Action
+final readonly class PrintAwbTableAction
 {
-    protected function setUp(): void
+    public static function make(?string $name = null): Action
     {
-        parent::setUp();
-
-        $this
+        return Action::make($name ?? 'printAwb')
             ->name('printAwb')
             ->label('Print AWB')
             ->icon(Heroicon::OutlinedPrinter)
@@ -32,7 +30,7 @@ final class PrintAwbTableAction extends Action
             ->modalHeading('Print Air Waybill')
             ->modalDescription('Generate and print the shipping label for this order.')
             ->modalSubmitActionLabel('Print')
-            ->action(function (JntOrder $record, Component $livewire): void {
+            ->action(static function (JntOrder $record, Component $livewire, PrintableWaybill $waybill): void {
                 if (Filament::auth()?->user() === null) {
                     Notification::make()
                         ->title('Authentication Required')
@@ -54,7 +52,7 @@ final class PrintAwbTableAction extends Action
                 }
 
                 try {
-                    $url = app(PrintableWaybill::class)->url((string) $record->getKey(), Filament::auth()->id());
+                    $url = $waybill->url((string) $record->getKey(), Filament::auth()->id());
 
                     if ($url !== null) {
                         $livewire->js('window.open(' . json_encode($url) . ', "_blank", "noopener,noreferrer")');
@@ -84,11 +82,6 @@ final class PrintAwbTableAction extends Action
                 }
             })
             ->visible(fn (JntOrder $record): bool => $record->order_id !== '' && $record->order_id !== null);
-    }
-
-    public static function make(?string $name = null): static
-    {
-        return parent::make($name ?? 'printAwb');
     }
 
     private static function recordIsAccessible(JntOrder $record): bool

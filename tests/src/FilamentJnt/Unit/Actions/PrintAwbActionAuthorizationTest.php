@@ -76,7 +76,7 @@ it('uses safely encoded javascript when opening AWB urls', function (): void {
 
     $tableAction = PrintAwbTableAction::make()->record($order);
     $tableHandler = $tableAction->getActionFunction();
-    $tableHandler($order, $livewire);
+    $tableAction->evaluate($tableHandler, ['record' => $order, 'livewire' => $livewire]);
 
     $notifications = sent_filament_notifications();
     expect(collect($notifications)->pluck('title'))->toContain('AWB Ready');
@@ -112,7 +112,7 @@ it('does not open a download when waybill base64 payload is invalid', function (
 
     $tableAction = PrintAwbTableAction::make()->record($order);
     $tableHandler = $tableAction->getActionFunction();
-    $tableHandler($order, $livewire);
+    $tableAction->evaluate($tableHandler, ['record' => $order, 'livewire' => $livewire]);
 
     $notifications = sent_filament_notifications();
     expect(collect($notifications)->pluck('title'))->toContain('AWB Not Available');

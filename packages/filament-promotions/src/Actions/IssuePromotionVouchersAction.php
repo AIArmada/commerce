@@ -17,20 +17,20 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
-final class IssuePromotionVouchersAction extends Action
+final readonly class IssuePromotionVouchersAction
 {
-    protected function setUp(): void
+    public static function make(?string $name = null): Action
     {
-        parent::setUp();
+        $action = Action::make($name ?? self::getDefaultName());
 
-        $this->label('Issue Vouchers');
-        $this->icon(Heroicon::OutlinedTicket);
-        $this->color('primary');
-        $this->modalHeading('Issue vouchers from promotion');
-        $this->modalDescription('Create one-time-use vouchers from this promotion for targeted distribution or recovery campaigns.');
-        $this->visible(static fn (): bool => Promotion::supportsIssuedVoucherTracking());
-        $this->authorize(static fn (): bool => FilamentPermission::hasAbility('promotion.update') && FilamentPermission::hasAbility('voucher.create'));
-        $this->form([
+        $action->label('Issue Vouchers');
+        $action->icon(Heroicon::OutlinedTicket);
+        $action->color('primary');
+        $action->modalHeading('Issue vouchers from promotion');
+        $action->modalDescription('Create one-time-use vouchers from this promotion for targeted distribution or recovery campaigns.');
+        $action->visible(static fn (): bool => Promotion::supportsIssuedVoucherTracking());
+        $action->authorize(static fn (): bool => FilamentPermission::hasAbility('promotion.update') && FilamentPermission::hasAbility('voucher.create'));
+        $action->form([
             TextInput::make('count')
                 ->label('Voucher Count')
                 ->numeric()
@@ -49,11 +49,11 @@ final class IssuePromotionVouchersAction extends Action
                 })
                 ->helperText('Optional prefix for generated voucher codes.'),
         ]);
-        $this->action(function (Promotion $record, array $data): void {
+        $action->action(static function (Promotion $record, array $data): void {
             try {
-                $promotion = $this->resolvePromotion($record);
+                $promotion = self::resolvePromotion($record);
                 $count = self::clampIssueCount($data['count'] ?? 1);
-                $codePrefix = $this->normalizeCodePrefix($data['code_prefix'] ?? null);
+                $codePrefix = self::normalizeCodePrefix($data['code_prefix'] ?? null);
 
                 $issued = IssueVouchersFromPromotion::run($promotion, $count, $codePrefix);
 
@@ -72,6 +72,8 @@ final class IssuePromotionVouchersAction extends Action
                     ->send();
             }
         });
+
+        return $action;
     }
 
     public static function getDefaultName(): string
@@ -79,10 +81,6 @@ final class IssuePromotionVouchersAction extends Action
         return 'issue_vouchers';
     }
 
-    /**
-     * Server-side guard mirroring the form's 1-100 range so crafted
-     * requests cannot mass-create vouchers past the UI cap.
-     */
     public static function clampIssueCount(mixed $value): int
     {
         if (! is_int($value) && (! is_string($value) || preg_match('/^-?[0-9]+$/D', $value) !== 1)) {
@@ -92,7 +90,7 @@ final class IssuePromotionVouchersAction extends Action
         return min(max(1, (int) $value), 100);
     }
 
-    private function resolvePromotion(Promotion $record): Promotion
+    private static function resolvePromotion(Promotion $record): Promotion
     {
         if (! $record->exists || ! Str::isUuid((string) $record->getKey())) {
             throw ValidationException::withMessages(['promotion' => 'Select an existing promotion.']);
@@ -113,7 +111,7 @@ final class IssuePromotionVouchersAction extends Action
         return $promotion;
     }
 
-    private function normalizeCodePrefix(mixed $value): ?string
+    private static function normalizeCodePrefix(mixed $value): ?string
     {
         if ($value === null) {
             return null;

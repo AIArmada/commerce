@@ -12,6 +12,7 @@ use AIArmada\FilamentPromotions\Actions\IssuePromotionVouchersFromListAction;
 use AIArmada\FilamentPromotions\Resources\PromotionResource;
 use AIArmada\FilamentPromotions\Support\CachedPromotionInsights;
 use AIArmada\Promotions\Models\Promotion;
+use Filament\Actions\Action;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -192,7 +193,7 @@ describe('cached promotion insights', function (): void {
 it('rejects malformed promotion selections before querying UUID columns', function (mixed $id): void {
     $method = new ReflectionMethod(IssuePromotionVouchersFromListAction::class, 'resolvePromotion');
 
-    expect(fn () => $method->invoke(IssuePromotionVouchersFromListAction::make(), $id))
+    expect(fn () => $method->invoke(null, $id))
         ->toThrow(ModelNotFoundException::class);
 })->with([['invalid'], [123], [null], [['forged']]]);
 
@@ -202,10 +203,8 @@ it('rejects malformed voucher counts and prefixes in both issue actions', functi
             ->and(fn () => $class::clampIssueCount('1.5'))->toThrow(ValidationException::class);
 
         $method = new ReflectionMethod($class, 'normalizeCodePrefix');
-        $action = $class::make();
-
-        expect(fn () => $method->invoke($action, str_repeat('X', 41)))->toThrow(ValidationException::class)
-            ->and(fn () => $method->invoke($action, ['invalid']))->toThrow(ValidationException::class);
+        expect(fn () => $method->invoke(null, str_repeat('X', 41)))->toThrow(ValidationException::class)
+            ->and(fn () => $method->invoke(null, ['invalid']))->toThrow(ValidationException::class);
     }
 });
 
@@ -222,4 +221,12 @@ it('excludes read-only global promotions from voucher issue options', function (
 
     expect($options)->toHaveKey($owned->getKey())
         ->not->toHaveKey($global->getKey());
+});
+
+it('composes native promotion issuance actions with the existing name', function (): void {
+    foreach ([IssuePromotionVouchersAction::class, IssuePromotionVouchersFromListAction::class] as $factory) {
+        expect($factory::make())->toBeInstanceOf(Action::class)
+            ->and($factory::make()->getName())->toBe('issue_vouchers')
+            ->and($factory::make('issueSelected')->getName())->toBe('issueSelected');
+    }
 });
