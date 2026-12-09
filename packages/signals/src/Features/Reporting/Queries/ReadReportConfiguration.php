@@ -56,7 +56,7 @@ final readonly class ReadReportConfiguration implements ReportConfiguration, Seg
 
         $segment = SignalSegment::query()->forOwner()->where('is_active', true)->whereKey($id)->first();
 
-        return $segment === null ? null : new SegmentDefinition($segment->conditions, $segment->match_type);
+        return $segment === null ? null : new SegmentDefinition($segment->conditions, $segment->match_type, $segment->membership_type, $segment->lookback_days, $segment->minimum_events);
     }
 
     public function goals(?string $propertyId): array
