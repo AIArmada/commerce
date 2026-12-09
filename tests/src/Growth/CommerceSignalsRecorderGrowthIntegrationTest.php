@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Growth\Actions\AggregateExperimentMetrics;
 use AIArmada\Growth\Models\Assignment;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Models\Variant;
@@ -141,7 +142,13 @@ it('records checkout and order signals with projected experiment context', funct
         ->and(data_get($orderPaid?->properties, 'cart_id'))->toBe('cart-recorder-1')
         ->and(data_get($orderPaid?->properties, 'checkout_session_id'))->toBe((string) $checkoutSession->getKey())
         ->and(data_get($orderRefunded?->properties, 'refund_reason'))->toBe('customer-request')
-        ->and($orderRefunded?->event_name)->toBe('order.refunded');
+        ->and($orderRefunded?->event_name)->toBe('order.refunded')
+        ->and($orderRefunded?->revenue_minor)->toBe(0)
+        ->and($orderRefunded?->refunded_minor)->toBe(1500);
+
+    $metrics = OwnerContext::withOwner($owner, fn (): array => app(AggregateExperimentMetrics::class)->handle($experiment));
+
+    expect($metrics['totals']['revenue_minor'])->toBe(128400);
 });
 
 it('reads cart context from order metadata when strict missing-attribute protection is enabled', function (): void {

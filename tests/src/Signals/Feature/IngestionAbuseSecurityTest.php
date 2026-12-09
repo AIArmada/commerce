@@ -73,6 +73,12 @@ it('rejects financial values and transaction identifiers on the browser route', 
         ],
     ])->assertUnprocessable();
 
+    $this->postJson('/api/signals/collect/browser-event', [
+        'write_key' => 'browser-financial-key',
+        'event_name' => 'checkout_progressed',
+        'refunded_minor' => 100,
+    ])->assertUnprocessable();
+
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0);
 });
 
@@ -236,7 +242,8 @@ it('deduplicates separately signed trusted retries by idempotency key', function
         'event_category' => 'conversion',
         'idempotency_key' => 'refund-2002',
         'transaction_id' => 'refund-txn-2002',
-        'revenue_minor' => 9_900,
+        'revenue_minor' => 0,
+        'refunded_minor' => 9_900,
         'currency' => 'MYR',
     ];
 
@@ -244,7 +251,8 @@ it('deduplicates separately signed trusted retries by idempotency key', function
     postSignedSignalsOutcome($this, $payload, $secret, $timestamp)->assertAccepted();
     postSignedSignalsOutcome($this, $payload, $secret, $timestamp + 1)->assertAccepted();
 
-    expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
+    expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1)
+        ->and(SignalEvent::query()->withoutOwnerScope()->firstOrFail()->refunded_minor)->toBe(9_900);
 });
 
 it('rejects array write keys without failing in throttle middleware', function (): void {

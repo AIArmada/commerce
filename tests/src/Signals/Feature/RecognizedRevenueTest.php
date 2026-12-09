@@ -127,7 +127,7 @@ it('totals two partial payments at actual amounts while retries deduplicate', fu
         ->and(SignalEvent::query()->withoutOwnerScope()->where('tracked_property_id', $property->id)->count())->toBe(3);
 });
 
-it('records refunds with zero recognized revenue and a refund amount property', function (): void {
+it('records refunds separately from gross revenue and deduplicates retries', function (): void {
     $owner = User::query()->firstOrFail();
     $property = revenueTestProperty();
     $order = revenueTestOrder($owner, 24900);
@@ -137,13 +137,21 @@ it('records refunds with zero recognized revenue and a refund amount property', 
 
     expect($refund)->not->toBeNull()
         ->and($refund->revenue_minor)->toBe(0)
-        ->and($refund->properties['refund_amount_minor'] ?? null)->toBe(24900)
+        ->and($refund->refunded_minor)->toBe(24900)
+        ->and($refund->properties)->not->toHaveKey('refund_amount_minor')
         ->and($refund->properties['refund_id'] ?? null)->toBe('refund-revenue-1')
         ->and($refund->properties['order_total_minor'] ?? null)->toBe(24900);
 
     $metric = app(AggregateDailyMetrics::class)->aggregateForDate(CarbonImmutable::now(), $property->id);
 
-    expect($metric->revenue_minor)->toBe(24900);
+    expect($metric->revenue_minor)->toBe(24900)
+        ->and($metric->refunded_minor)->toBe(24900);
+
+    $retry = app(OrderSignalRecorder::class)->recordRefunded($order, 'refund-revenue-1', 24900, 'customer request');
+    expect($retry->id)->toBe($refund->id);
+
+    $metric = app(AggregateDailyMetrics::class)->aggregateForDate(CarbonImmutable::now(), $property->id);
+    expect($metric->refunded_minor)->toBe(24900);
 });
 
 it('keeps cart snapshot values out of recognized revenue', function (): void {
