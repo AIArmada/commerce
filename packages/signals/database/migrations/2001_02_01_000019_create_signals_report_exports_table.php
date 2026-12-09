@@ -27,10 +27,17 @@ return new class extends Migration
             $table->unsignedInteger('content_bytes')->nullable();
             $table->text('output')->nullable();
             $table->string('failure_code', 64)->nullable();
+            $table->string('notification_channel', 16)->nullable();
+            $table->string('notification_destination', 64)->nullable();
+            $table->string('notification_status', 16)->nullable();
+            $table->unsignedSmallInteger('notification_attempts')->default(0);
+            $table->timestampTz('notification_available_at')->nullable();
+            $table->timestampTz('notification_lease_until')->nullable();
             $table->timestampsTz();
             $table->index(['owner_scope', 'requester_type', 'requester_id', 'status'], 'signal_export_requester_idx');
             $table->index(['owner_scope', 'status', 'available_at', 'id'], 'signal_export_ready_idx');
             $table->index(['owner_scope', 'expires_at', 'id'], 'signal_export_expiry_idx');
+            $table->index(['owner_scope', 'notification_status', 'notification_available_at'], 'signal_export_notice_idx');
         });
     }
 };

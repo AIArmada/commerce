@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $tracked_property_id
  * @property string $cadence
  * @property string $format
+ * @property string|null $notification_channel
+ * @property string|null $notification_destination
  * @property CarbonImmutable $next_at
  * @property CarbonImmutable $available_at
  * @property bool $is_active
@@ -38,6 +40,7 @@ final class SignalReportSchedule extends Model
     protected $fillable = [
         'requester_type', 'requester_id', 'saved_report_id', 'tracked_property_id', 'cadence',
         'format', 'next_at', 'available_at', 'is_active', 'attempts', 'last_export_id', 'failure_code',
+        'notification_channel', 'notification_destination',
     ];
 
     protected $casts = [

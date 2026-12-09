@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Signals;
 
 use AIArmada\Signals\Contracts\AlertTransport;
+use AIArmada\Signals\Contracts\ReportReadyTransport;
 use AIArmada\Signals\Contracts\ReverseGeocoderContract;
 use AIArmada\Signals\Contracts\UserAgentParser;
 use AIArmada\Signals\Drivers\DefaultAlertTransport;
@@ -63,6 +64,7 @@ final class SignalsServiceProvider extends PackageServiceProvider
     public function packageRegistered(): void
     {
         $this->app->bind(AlertTransport::class, DefaultAlertTransport::class);
+        $this->app->bind(ReportReadyTransport::class, DefaultAlertTransport::class);
         $this->app->bind(ReverseGeocoderContract::class, NominatimGeocoder::class);
         $this->app->bind(UserAgentParser::class, MatomoUserAgentParser::class);
 

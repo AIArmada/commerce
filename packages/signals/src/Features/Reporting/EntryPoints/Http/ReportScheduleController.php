@@ -23,7 +23,7 @@ final class ReportScheduleController
         OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Report scheduling requires an owner context.');
         $rows = SignalReportSchedule::query()->forOwner()->where('requester_type', $requester->getMorphClass())
             ->where('requester_id', (string) $requester->getKey())->orderBy('id')->limit(10)
-            ->get(['id', 'saved_report_id', 'tracked_property_id', 'cadence', 'format', 'next_at', 'is_active', 'last_export_id', 'failure_code']);
+            ->get(['id', 'saved_report_id', 'tracked_property_id', 'cadence', 'format', 'notification_channel', 'notification_destination', 'next_at', 'is_active', 'last_export_id', 'failure_code']);
 
         return response()->json(['schedules' => $rows])->header('Cache-Control', 'private, no-store');
     }
@@ -31,10 +31,13 @@ final class ReportScheduleController
     public function create(Request $request, AdministerReportSchedule $schedules): JsonResponse
     {
         $requester = $this->authorize($request);
-        $data = $request->validate(['report_id' => ['required', 'uuid'], 'cadence' => ['required', 'in:daily,weekly'], 'format' => ['required', 'in:csv,json']]);
+        $data = $request->validate(['report_id' => ['required', 'uuid'], 'cadence' => ['required', 'in:daily,weekly'], 'format' => ['required', 'in:csv,json'],
+            'notification_channel' => ['nullable', 'in:email,slack,webhook', 'required_with:notification_destination'],
+            'notification_destination' => ['nullable', 'string', 'max:64', 'required_with:notification_channel'],
+        ]);
 
         try {
-            $id = $schedules->create($requester, $data['report_id'], $data['cadence'], $data['format']);
+            $id = $schedules->create($requester, $data['report_id'], $data['cadence'], $data['format'], $data['notification_channel'] ?? null, $data['notification_destination'] ?? null);
         } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages(['report_id' => $exception->getMessage()]);
         }

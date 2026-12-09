@@ -340,6 +340,7 @@ return [
     ],
 
     'reporting' => [
+        'notifications' => ['destinations' => ['email' => [], 'slack' => [], 'webhook' => []]],
         'funnel' => [
             'default_window_days' => 90,
         ],

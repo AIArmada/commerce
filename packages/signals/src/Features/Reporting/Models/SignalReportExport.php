@@ -26,6 +26,12 @@ use Illuminate\Database\Eloquent\Model;
  * @property int|null $content_bytes
  * @property string|null $output
  * @property string|null $failure_code
+ * @property string|null $notification_channel
+ * @property string|null $notification_destination
+ * @property string|null $notification_status
+ * @property int $notification_attempts
+ * @property CarbonImmutable|null $notification_available_at
+ * @property CarbonImmutable|null $notification_lease_until
  */
 final class SignalReportExport extends Model
 {
@@ -39,6 +45,8 @@ final class SignalReportExport extends Model
     protected $fillable = [
         'requester_type', 'requester_id', 'tracked_property_id', 'query_specification', 'format',
         'status', 'attempts', 'available_at', 'expires_at', 'row_count', 'content_bytes', 'output', 'failure_code',
+        'notification_channel', 'notification_destination', 'notification_status', 'notification_attempts',
+        'notification_available_at', 'notification_lease_until',
     ];
 
     protected $hidden = ['output', 'query_specification'];
@@ -51,6 +59,9 @@ final class SignalReportExport extends Model
         'content_bytes' => 'integer',
         'available_at' => 'immutable_datetime',
         'expires_at' => 'immutable_datetime',
+        'notification_attempts' => 'integer',
+        'notification_available_at' => 'immutable_datetime',
+        'notification_lease_until' => 'immutable_datetime',
     ];
 
     public function getTable(): string

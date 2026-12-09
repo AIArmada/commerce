@@ -20,6 +20,8 @@ return new class extends Migration
             $table->uuid('tracked_property_id');
             $table->string('cadence', 8);
             $table->string('format', 8);
+            $table->string('notification_channel', 16)->nullable();
+            $table->string('notification_destination', 64)->nullable();
             $table->timestampTz('next_at');
             $table->timestampTz('available_at');
             $table->boolean('is_active')->default(true);

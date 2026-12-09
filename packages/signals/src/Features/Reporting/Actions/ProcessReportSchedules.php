@@ -56,7 +56,7 @@ final readonly class ProcessReportSchedules
                         $timezone = $this->telemetry->propertyTimezone($schedule->tracked_property_id);
                         $range = ReportScheduleClock::range($schedule->next_at, $timezone, $schedule->cadence);
                         $query = AnalyticsQuery::fromSettings($range['from'], $range['until'], $schedule->tracked_property_id, $report->signal_segment_id, $report->normalizedSettings());
-                        $id = $this->exports->run($query, $schedule->format, $requester);
+                        $id = $this->exports->run($query, $schedule->format, $requester, $schedule->notification_channel, $schedule->notification_destination);
                         $next = ReportScheduleClock::next($now, $timezone, $schedule->cadence);
                         $schedule->fill(['last_export_id' => $id, 'next_at' => $next, 'available_at' => $next, 'attempts' => 0, 'failure_code' => null])->save();
 

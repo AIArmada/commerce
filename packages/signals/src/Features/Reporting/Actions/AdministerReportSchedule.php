@@ -7,6 +7,7 @@ namespace AIArmada\Signals\Features\Reporting\Actions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
+use AIArmada\Signals\Features\Reporting\Api\ReportNotificationDestination;
 use AIArmada\Signals\Features\Reporting\Api\ReportScheduleClock;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportSchedule;
@@ -18,13 +19,21 @@ final readonly class AdministerReportSchedule
 {
     public function __construct(private TelemetryRead $telemetry) {}
 
-    public function create(Model $requester, string $reportId, string $cadence, string $format): string
+    public function create(Model $requester, string $reportId, string $cadence, string $format, ?string $channel = null, ?string $destination = null): string
     {
         $owner = OwnerContext::resolve();
         OwnerContext::assertResolvedOrExplicitGlobal($owner, 'Report scheduling requires an owner context.');
 
         if (! in_array($cadence, ['daily', 'weekly'], true) || ! in_array($format, ['csv', 'json'], true)) {
             throw new InvalidArgumentException('Invalid schedule cadence or format.');
+        }
+
+        if (($channel === null) !== ($destination === null)) {
+            throw new InvalidArgumentException('Specify both notification channel and destination.');
+        }
+
+        if ($channel !== null && $destination !== null) {
+            ReportNotificationDestination::resolve($requester, $channel, $destination);
         }
 
         $report = SavedSignalReport::query()->forOwner()->where('report_type', 'event_explorer')->where('is_active', true)->whereKey($reportId)->firstOrFail();
@@ -39,7 +48,7 @@ final readonly class AdministerReportSchedule
         $range = ReportScheduleClock::range($next, $timezone, $cadence);
         AnalyticsQuery::fromSettings($range['from'], $range['until'], $propertyId, $report->signal_segment_id, $report->normalizedSettings())->assertExportable();
 
-        return (new SignalReportSchedule)->getConnection()->transaction(function () use ($owner, $requester, $reportId, $cadence, $format, $next, $propertyId): string {
+        return (new SignalReportSchedule)->getConnection()->transaction(function () use ($owner, $requester, $reportId, $cadence, $format, $next, $propertyId, $channel, $destination): string {
             $type = $requester->getMorphClass();
             $id = (string) $requester->getKey();
             $lock = json_encode(['signals:report-schedule', $owner?->getMorphClass(), $owner?->getKey(), $type, $id], JSON_THROW_ON_ERROR);
@@ -52,6 +61,7 @@ final readonly class AdministerReportSchedule
             $schedule = new SignalReportSchedule([
                 'requester_type' => $type, 'requester_id' => $id, 'saved_report_id' => $reportId,
                 'tracked_property_id' => $propertyId, 'cadence' => $cadence, 'format' => $format,
+                'notification_channel' => $channel, 'notification_destination' => $destination,
                 'next_at' => $next, 'available_at' => $next, 'is_active' => true, 'attempts' => 0,
             ]);
 
