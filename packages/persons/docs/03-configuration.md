@@ -41,9 +41,7 @@ The host application may subclass package models. `Person` is resolved through `
 ```php
 'models' => [
     'person' => env('PERSONS_MODEL_PERSON', \AIArmada\Persons\Models\Person::class),
-    'country' => env('PERSONS_MODEL_COUNTRY', class_exists(\AIArmada\Addressing\Features\Geography\Models\AddressCountry::class)
-        ? \AIArmada\Addressing\Features\Geography\Models\AddressCountry::class
-        : null),
+    'country' => env('PERSONS_MODEL_COUNTRY'),
     'institution' => env('PERSONS_MODEL_INSTITUTION'),
 ],
 ```
@@ -57,13 +55,13 @@ configured; null remains valid.
 ```php
 'integrations' => [
     'addressing' => [
-        'enabled' => (bool) env('PERSONS_ADDRESSING_ENABLED', class_exists(\AIArmada\Addressing\Features\Geography\Models\AddressCountry::class)),
+        'enabled' => (bool) env('PERSONS_ADDRESSING_ENABLED', class_exists(\AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi::class)),
     ],
 ],
 ```
 
 - **addressing** — enables nationality/title/issuer country relations. It
-  defaults on when `AddressCountry` is available and can be disabled with
+  defaults on when the addressing Geography Api is available; the country model then resolves through the Api unless `PERSONS_MODEL_COUNTRY` overrides it and can be disabled with
   `PERSONS_ADDRESSING_ENABLED=false`.
 
 When addressing is disabled, country pointers must remain null and any

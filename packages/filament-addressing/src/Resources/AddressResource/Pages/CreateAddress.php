@@ -25,7 +25,7 @@ final class CreateAddress extends CreateRecord
     {
         $modelClass = AddressResource::getModel();
 
-        if (! is_a($modelClass, AddressAdminApi::ADDRESS_MODEL, true)) {
+        if (! is_a($modelClass, app(AddressAdminApi::class)->addressModelClass(), true)) {
             throw new LogicException('Invalid addressing resource model.');
         }
         $id = app(AddressWriter::class)->execute(

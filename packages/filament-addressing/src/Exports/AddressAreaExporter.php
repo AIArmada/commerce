@@ -15,7 +15,7 @@ class AddressAreaExporter extends Exporter
 {
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.areas.model') ?? GeographyAdminApi::AREA_MODEL;
+        return config('filament-addressing.resources.areas.model') ?? app(GeographyAdminApi::class)->areaModelClass();
     }
 
     public static function getColumns(): array

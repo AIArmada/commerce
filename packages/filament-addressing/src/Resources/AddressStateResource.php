@@ -47,7 +47,7 @@ final class AddressStateResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.states.model') ?? GeographyAdminApi::STATE_MODEL;
+        return config('filament-addressing.resources.states.model') ?? app(GeographyAdminApi::class)->stateModelClass();
     }
 
     public static function table(Table $table): Table

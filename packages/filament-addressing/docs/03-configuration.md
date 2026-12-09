@@ -93,31 +93,31 @@ Enabled by default. Disable to hide the match-to-area and ignore row actions (pl
     'countries' => [
         'enabled' => true,
         'read_only' => true,
-        'model' => \AIArmada\Addressing\Features\Geography\Models\AddressCountry::class,
+        'model' => null, // Defaults to the owning Addressing feature model; set a model class-string to override.
     ],
 
     'states' => [
         'enabled' => true,
         'read_only' => false,
-        'model' => \AIArmada\Addressing\Features\Geography\Models\State::class,
+        'model' => null, // Defaults to the owning Addressing feature model; set a model class-string to override.
     ],
 
     'cities' => [
         'enabled' => true,
         'read_only' => false,
-        'model' => \AIArmada\Addressing\Features\Geography\Models\City::class,
+        'model' => null, // Defaults to the owning Addressing feature model; set a model class-string to override.
     ],
 
     'areas' => [
         'enabled' => true,
         'read_only' => false,
-        'model' => \AIArmada\Addressing\Features\Geography\Models\AddressArea::class,
+        'model' => null, // Defaults to the owning Addressing feature model; set a model class-string to override.
     ],
 
     'postal_codes' => [
         'enabled' => true,
         'read_only' => false,
-        'model' => \AIArmada\Addressing\Features\PostalCodes\Models\PostalCode::class,
+        'model' => null, // Defaults to the owning Addressing feature model; set a model class-string to override.
     ],
 
     'resolution_gaps' => [
@@ -129,7 +129,7 @@ Enabled by default. Disable to hide the match-to-area and ignore row actions (pl
     'addresses' => [
         'enabled' => false,
         'read_only' => false,
-        'model' => \AIArmada\Addressing\Features\AddressLifecycle\Models\Address::class,
+        'model' => null, // Defaults to the owning Addressing feature model; set a model class-string to override.
     ],
 
     'snapshots' => [

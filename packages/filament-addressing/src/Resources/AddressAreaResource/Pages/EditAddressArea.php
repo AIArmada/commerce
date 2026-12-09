@@ -108,7 +108,7 @@ final class EditAddressArea extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        if (! is_a($record, GeographyAdminApi::AREA_MODEL)) {
+        if (! is_a($record, app(GeographyAdminApi::class)->areaModelClass())) {
             throw new LogicException('Expected an address area record.');
         }
 

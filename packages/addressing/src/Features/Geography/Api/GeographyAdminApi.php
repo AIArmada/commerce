@@ -4,23 +4,17 @@ declare(strict_types=1);
 
 namespace AIArmada\Addressing\Features\Geography\Api;
 
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
-use AIArmada\Addressing\Features\Geography\Models\AddressAreaRole;
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
-use AIArmada\Addressing\Features\Geography\Models\City;
-use AIArmada\Addressing\Features\Geography\Models\State;
-
 interface GeographyAdminApi
 {
-    public const COUNTRY_MODEL = AddressCountry::class;
+    public function countryModelClass(): string;
 
-    public const STATE_MODEL = State::class;
+    public function stateModelClass(): string;
 
-    public const CITY_MODEL = City::class;
+    public function cityModelClass(): string;
 
-    public const AREA_MODEL = AddressArea::class;
+    public function areaModelClass(): string;
 
-    public const AREA_ROLE_MODEL = AddressAreaRole::class;
+    public function areaRoleModelClass(): string;
 
     /** @return array<string, string> */
     public function parentOptions(?string $countryId, ?string $currentAreaId = null): array;

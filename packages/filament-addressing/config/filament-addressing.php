@@ -2,11 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
-use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
-use AIArmada\Addressing\Features\PostalCodes\Api\PostalCodeAdminApi;
-use AIArmada\Addressing\Features\ResolutionGaps\Api\ResolutionGapAdminApi;
-
 return [
     'navigation' => [
         'enabled' => true,
@@ -39,48 +34,48 @@ return [
         'countries' => [
             'enabled' => true,
             'read_only' => true,
-            'model' => GeographyAdminApi::COUNTRY_MODEL,
+            'model' => null,
         ],
 
         'states' => [
             'enabled' => true,
             'read_only' => false,
-            'model' => GeographyAdminApi::STATE_MODEL,
+            'model' => null,
         ],
 
         'cities' => [
             'enabled' => true,
             'read_only' => false,
-            'model' => GeographyAdminApi::CITY_MODEL,
+            'model' => null,
         ],
 
         'areas' => [
             'enabled' => true,
             'read_only' => false,
-            'model' => GeographyAdminApi::AREA_MODEL,
+            'model' => null,
         ],
 
         'postal_codes' => [
             'enabled' => true,
             'read_only' => false,
-            'model' => PostalCodeAdminApi::POSTAL_CODE_MODEL,
+            'model' => null,
         ],
 
         'resolution_gaps' => [
             'enabled' => true,
             'read_only' => false,
-            'model' => ResolutionGapAdminApi::RESOLUTION_GAP_MODEL,
+            'model' => null,
         ],
 
         'addresses' => [
             'enabled' => false,
             'read_only' => false,
-            'model' => AddressAdminApi::ADDRESS_MODEL,
+            'model' => null,
         ],
 
         'snapshots' => [
             'enabled' => false,
-            'model' => AddressAdminApi::SNAPSHOT_MODEL,
+            'model' => null,
         ],
     ],
 ];

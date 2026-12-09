@@ -27,7 +27,7 @@ final class CreateAddressArea extends CreateRecord
 
         $modelClass = AddressAreaResource::getModel();
 
-        if (! is_a($modelClass, GeographyAdminApi::AREA_MODEL, true)) {
+        if (! is_a($modelClass, app(GeographyAdminApi::class)->areaModelClass(), true)) {
             throw new LogicException('Invalid addressing resource model.');
         }
         $id = app(AddressAreaWriter::class)->handle($data, modelClass: $modelClass);

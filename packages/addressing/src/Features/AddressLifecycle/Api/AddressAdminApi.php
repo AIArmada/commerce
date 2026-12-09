@@ -4,17 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Addressing\Features\AddressLifecycle\Api;
 
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
-use AIArmada\Addressing\Features\AddressLifecycle\Models\AddressSnapshot;
-
 interface AddressAdminApi
 {
-    public const ADDRESS_MODEL = Address::class;
+    public function addressModelClass(): string;
 
-    public const ADDRESSABLE_MODEL = Addressable::class;
+    public function addressableModelClass(): string;
 
-    public const SNAPSHOT_MODEL = AddressSnapshot::class;
+    public function snapshotModelClass(): string;
 
     /** @return array<string, string> */
     public function assignmentIdsByRole(string $addressId): array;

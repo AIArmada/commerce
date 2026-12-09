@@ -17,6 +17,31 @@ use Illuminate\Database\Eloquent\Builder;
 
 final readonly class EloquentGeographyAdminApi implements GeographyAdminApi
 {
+    public function countryModelClass(): string
+    {
+        return AddressCountry::class;
+    }
+
+    public function stateModelClass(): string
+    {
+        return State::class;
+    }
+
+    public function cityModelClass(): string
+    {
+        return City::class;
+    }
+
+    public function areaModelClass(): string
+    {
+        return AddressArea::class;
+    }
+
+    public function areaRoleModelClass(): string
+    {
+        return AddressAreaRole::class;
+    }
+
     public function parentOptions(?string $countryId, ?string $currentAreaId = null): array
     {
         return AddressAreaHierarchy::parentOptions($countryId, $currentAreaId);

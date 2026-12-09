@@ -46,7 +46,7 @@ final class AddressResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.addresses.model') ?? AddressAdminApi::ADDRESS_MODEL;
+        return config('filament-addressing.resources.addresses.model') ?? app(AddressAdminApi::class)->addressModelClass();
     }
 
     /**

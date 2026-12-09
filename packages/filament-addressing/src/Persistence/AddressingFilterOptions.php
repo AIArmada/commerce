@@ -19,7 +19,7 @@ final class AddressingFilterOptions
     /** @return array<string, string> */
     public static function areaTypes(): array
     {
-        $areaClass = config('filament-addressing.resources.areas.model') ?? GeographyAdminApi::AREA_MODEL;
+        $areaClass = config('filament-addressing.resources.areas.model') ?? app(GeographyAdminApi::class)->areaModelClass();
 
         return Cache::remember(
             self::key('area-types', $areaClass),
@@ -31,7 +31,7 @@ final class AddressingFilterOptions
     /** @return array<string, string> */
     public static function areaLevels(): array
     {
-        $areaClass = config('filament-addressing.resources.areas.model') ?? GeographyAdminApi::AREA_MODEL;
+        $areaClass = config('filament-addressing.resources.areas.model') ?? app(GeographyAdminApi::class)->areaModelClass();
 
         return Cache::remember(
             self::key('area-levels', $areaClass),
@@ -43,7 +43,7 @@ final class AddressingFilterOptions
     /** @return array<string, string> */
     public static function areaSources(): array
     {
-        $areaClass = config('filament-addressing.resources.areas.model') ?? GeographyAdminApi::AREA_MODEL;
+        $areaClass = config('filament-addressing.resources.areas.model') ?? app(GeographyAdminApi::class)->areaModelClass();
 
         return Cache::remember(
             self::key('area-sources', $areaClass),
@@ -56,7 +56,7 @@ final class AddressingFilterOptions
     public static function areaRoles(): array
     {
         return Cache::remember(
-            self::key('area-roles', GeographyAdminApi::AREA_ROLE_MODEL),
+            self::key('area-roles', app(GeographyAdminApi::class)->areaRoleModelClass()),
             self::TTL_SECONDS,
             static fn (): array => app(GeographyAdminApi::class)->areaRoles(),
         );
@@ -65,21 +65,21 @@ final class AddressingFilterOptions
     /** @return array<string, string> */
     public static function gapRoles(): array
     {
-        $gapClass = config('filament-addressing.resources.resolution_gaps.model') ?? ResolutionGapAdminApi::RESOLUTION_GAP_MODEL;
+        $gapClass = config('filament-addressing.resources.resolution_gaps.model') ?? app(ResolutionGapAdminApi::class)->resolutionGapModelClass();
         $owner = OwnerUiScope::resolveOwner($gapClass);
 
         return OwnerCache::remember(
             $owner,
             'filament-addressing.filter-options.gap-roles.' . hash('sha256', self::key('gap-roles', $gapClass)),
             self::TTL_SECONDS,
-            fn (): array => app(ResolutionGapAdminApi::class)->roleOptions($owner),
+            fn (): array => app(ResolutionGapAdminApi::class)->roleOptions($owner?->getMorphClass(), $owner !== null ? (string) $owner->getKey() : null),
         );
     }
 
     /** @return array<string, string> */
     public static function countryOptions(): array
     {
-        $countryClass = config('filament-addressing.resources.countries.model') ?? GeographyAdminApi::COUNTRY_MODEL;
+        $countryClass = config('filament-addressing.resources.countries.model') ?? app(GeographyAdminApi::class)->countryModelClass();
 
         return Cache::remember(
             self::key('country-options', $countryClass),
@@ -91,7 +91,7 @@ final class AddressingFilterOptions
     /** @return array<string, string> */
     public static function countryRegions(): array
     {
-        $countryClass = config('filament-addressing.resources.countries.model') ?? GeographyAdminApi::COUNTRY_MODEL;
+        $countryClass = config('filament-addressing.resources.countries.model') ?? app(GeographyAdminApi::class)->countryModelClass();
 
         return Cache::remember(
             self::key('country-regions', $countryClass),
@@ -102,17 +102,17 @@ final class AddressingFilterOptions
 
     public static function forgetAreaOptions(): void
     {
-        $areaClass = config('filament-addressing.resources.areas.model') ?? GeographyAdminApi::AREA_MODEL;
+        $areaClass = config('filament-addressing.resources.areas.model') ?? app(GeographyAdminApi::class)->areaModelClass();
 
         Cache::forget(self::key('area-types', $areaClass));
         Cache::forget(self::key('area-levels', $areaClass));
         Cache::forget(self::key('area-sources', $areaClass));
-        Cache::forget(self::key('area-roles', GeographyAdminApi::AREA_ROLE_MODEL));
+        Cache::forget(self::key('area-roles', app(GeographyAdminApi::class)->areaRoleModelClass()));
     }
 
     public static function forgetCountryOptions(): void
     {
-        $countryClass = config('filament-addressing.resources.countries.model') ?? GeographyAdminApi::COUNTRY_MODEL;
+        $countryClass = config('filament-addressing.resources.countries.model') ?? app(GeographyAdminApi::class)->countryModelClass();
 
         Cache::forget(self::key('country-options', $countryClass));
         Cache::forget(self::key('country-regions', $countryClass));

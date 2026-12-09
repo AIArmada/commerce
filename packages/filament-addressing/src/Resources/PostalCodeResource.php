@@ -58,7 +58,7 @@ final class PostalCodeResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.postal_codes.model') ?? PostalCodeAdminApi::POSTAL_CODE_MODEL;
+        return config('filament-addressing.resources.postal_codes.model') ?? app(PostalCodeAdminApi::class)->postalCodeModelClass();
     }
 
     public static function shouldRegisterNavigation(): bool

@@ -47,7 +47,7 @@ final class AddressCityResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.cities.model') ?? GeographyAdminApi::CITY_MODEL;
+        return config('filament-addressing.resources.cities.model') ?? app(GeographyAdminApi::class)->cityModelClass();
     }
 
     public static function table(Table $table): Table

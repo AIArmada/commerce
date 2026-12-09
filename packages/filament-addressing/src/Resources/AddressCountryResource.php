@@ -63,7 +63,7 @@ class AddressCountryResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.countries.model') ?? GeographyAdminApi::COUNTRY_MODEL;
+        return config('filament-addressing.resources.countries.model') ?? app(GeographyAdminApi::class)->countryModelClass();
     }
 
     public static function table(Table $table): Table

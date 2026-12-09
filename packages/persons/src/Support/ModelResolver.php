@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Persons\Support;
 
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Persons\Models\Person;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
@@ -31,6 +32,10 @@ final class ModelResolver
         }
 
         $modelClass = config('persons.models.country');
+
+        if ($modelClass === null && interface_exists(GeographyAdminApi::class)) {
+            $modelClass = app(GeographyAdminApi::class)->countryModelClass();
+        }
 
         return is_string($modelClass)
             && class_exists($modelClass)

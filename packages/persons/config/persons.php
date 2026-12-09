@@ -27,7 +27,7 @@ return [
     // Host application may subclass package models. Resolved through ModelResolver.
     'models' => [
         'person' => env('PERSONS_MODEL_PERSON', Person::class),
-        'country' => env('PERSONS_MODEL_COUNTRY', class_exists(GeographyAdminApi::class) ? GeographyAdminApi::COUNTRY_MODEL : null),
+        'country' => env('PERSONS_MODEL_COUNTRY'),
         'institution' => env('PERSONS_MODEL_INSTITUTION'),
     ],
 

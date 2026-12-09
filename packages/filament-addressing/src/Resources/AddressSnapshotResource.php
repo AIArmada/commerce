@@ -46,7 +46,7 @@ final class AddressSnapshotResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.snapshots.model') ?? AddressAdminApi::SNAPSHOT_MODEL;
+        return config('filament-addressing.resources.snapshots.model') ?? app(AddressAdminApi::class)->snapshotModelClass();
     }
 
     /**

@@ -24,7 +24,7 @@ final class EditPostalCode extends EditRecord
     {
         $record = $this->getRecord();
 
-        if (! is_a($record, PostalCodeAdminApi::POSTAL_CODE_MODEL)) {
+        if (! is_a($record, app(PostalCodeAdminApi::class)->postalCodeModelClass())) {
             return $data;
         }
 
@@ -35,7 +35,7 @@ final class EditPostalCode extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        if (! is_a($record, PostalCodeAdminApi::POSTAL_CODE_MODEL)) {
+        if (! is_a($record, app(PostalCodeAdminApi::class)->postalCodeModelClass())) {
             throw new LogicException('Expected a PostalCode record.');
         }
 

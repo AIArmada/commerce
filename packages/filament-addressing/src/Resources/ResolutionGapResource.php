@@ -41,7 +41,7 @@ final class ResolutionGapResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.resolution_gaps.model') ?? ResolutionGapAdminApi::RESOLUTION_GAP_MODEL;
+        return config('filament-addressing.resources.resolution_gaps.model') ?? app(ResolutionGapAdminApi::class)->resolutionGapModelClass();
     }
 
     public static function shouldRegisterNavigation(): bool

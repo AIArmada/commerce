@@ -23,7 +23,7 @@ final class EditAddress extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        if (! is_a($record, AddressAdminApi::ADDRESS_MODEL)) {
+        if (! is_a($record, app(AddressAdminApi::class)->addressModelClass())) {
             throw new LogicException('Expected an address record.');
         }
 

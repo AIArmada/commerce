@@ -6,9 +6,26 @@ namespace AIArmada\Addressing\Features\AddressLifecycle\Queries;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
+use AIArmada\Addressing\Features\AddressLifecycle\Models\AddressSnapshot;
 
 final readonly class EloquentAddressAdminApi implements AddressAdminApi
 {
+    public function addressModelClass(): string
+    {
+        return Address::class;
+    }
+
+    public function addressableModelClass(): string
+    {
+        return Addressable::class;
+    }
+
+    public function snapshotModelClass(): string
+    {
+        return AddressSnapshot::class;
+    }
+
     public function assignmentIdsByRole(string $addressId): array
     {
         $address = Address::query()->find($addressId);

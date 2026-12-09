@@ -6,9 +6,20 @@ namespace AIArmada\Addressing\Features\PostalCodes\Queries;
 
 use AIArmada\Addressing\Features\PostalCodes\Api\PostalCodeAdminApi;
 use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
+use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
 
 final readonly class EloquentPostalCodeAdminApi implements PostalCodeAdminApi
 {
+    public function postalCodeModelClass(): string
+    {
+        return PostalCode::class;
+    }
+
+    public function areaPostalCodeModelClass(): string
+    {
+        return AddressAreaPostalCode::class;
+    }
+
     public function manualCoverage(string $postalCodeId): array
     {
         return AddressAreaPostalCode::query()

@@ -23,7 +23,7 @@ class PostalCodeImporter extends Importer
 {
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.postal_codes.model') ?? PostalCodeAdminApi::POSTAL_CODE_MODEL;
+        return config('filament-addressing.resources.postal_codes.model') ?? app(PostalCodeAdminApi::class)->postalCodeModelClass();
     }
 
     public static function getColumns(): array
@@ -131,7 +131,7 @@ class PostalCodeImporter extends Importer
 
         $record = new $postalClass;
 
-        if (! is_a($record, PostalCodeAdminApi::POSTAL_CODE_MODEL)) {
+        if (! is_a($record, app(PostalCodeAdminApi::class)->postalCodeModelClass())) {
             throw new LogicException('Configured postal code model must extend PostalCode.');
         }
 
@@ -156,7 +156,7 @@ class PostalCodeImporter extends Importer
     {
         $record = $this->record;
 
-        if (! is_a($record, PostalCodeAdminApi::POSTAL_CODE_MODEL)) {
+        if (! is_a($record, app(PostalCodeAdminApi::class)->postalCodeModelClass())) {
             throw new RowImportFailedException('Expected PostalCode record');
         }
 
@@ -164,7 +164,7 @@ class PostalCodeImporter extends Importer
             ? $record->newQuery()->whereKey($record->getKey())->first()
             : $record;
 
-        if (! is_a($persistedRecord, PostalCodeAdminApi::POSTAL_CODE_MODEL)) {
+        if (! is_a($persistedRecord, app(PostalCodeAdminApi::class)->postalCodeModelClass())) {
             throw new RowImportFailedException('The postcode could not be found for import.');
         }
 

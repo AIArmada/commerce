@@ -22,7 +22,7 @@ class AddressAreaImporter extends Importer
 {
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.areas.model') ?? GeographyAdminApi::AREA_MODEL;
+        return config('filament-addressing.resources.areas.model') ?? app(GeographyAdminApi::class)->areaModelClass();
     }
 
     public static function getColumns(): array
@@ -108,7 +108,7 @@ class AddressAreaImporter extends Importer
 
         $record = new $areaClass;
 
-        if (! is_a($record, GeographyAdminApi::AREA_MODEL)) {
+        if (! is_a($record, app(GeographyAdminApi::class)->areaModelClass())) {
             throw new LogicException('Configured area model must extend AddressArea.');
         }
 
@@ -131,7 +131,7 @@ class AddressAreaImporter extends Importer
     {
         $record = $this->record;
 
-        if (! is_a($record, GeographyAdminApi::AREA_MODEL)) {
+        if (! is_a($record, app(GeographyAdminApi::class)->areaModelClass())) {
             throw new RowImportFailedException('Expected AddressArea record');
         }
 
@@ -145,7 +145,7 @@ class AddressAreaImporter extends Importer
             $areaClass = self::getModel();
             $persistedRecord = $areaClass::query()->whereKey($record->getKey())->firstOrFail();
 
-            if (! is_a($persistedRecord, GeographyAdminApi::AREA_MODEL)) {
+            if (! is_a($persistedRecord, app(GeographyAdminApi::class)->areaModelClass())) {
                 throw new LogicException('Configured area model must extend AddressArea.');
             }
 
