@@ -20,7 +20,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
-final class ManageReferenceContributors
+final readonly class ManageReferenceContributors
 {
     public static function make(): Action
     {

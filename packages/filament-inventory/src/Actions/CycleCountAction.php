@@ -18,7 +18,7 @@ use Filament\Schemas\Components\Grid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
-final class CycleCountAction
+final readonly class CycleCountAction
 {
     /**
      * Create the cycle count action for a record.

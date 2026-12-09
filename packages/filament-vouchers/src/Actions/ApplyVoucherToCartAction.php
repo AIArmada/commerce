@@ -17,7 +17,7 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-final class ApplyVoucherToCartAction
+final readonly class ApplyVoucherToCartAction
 {
     public static function make(): Action
     {

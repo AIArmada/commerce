@@ -11,7 +11,7 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
 
-final class ApproveReorderSuggestionAction
+final readonly class ApproveReorderSuggestionAction
 {
     public static function make(string $name = 'approve'): Action
     {

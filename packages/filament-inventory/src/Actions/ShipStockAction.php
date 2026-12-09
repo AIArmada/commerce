@@ -21,7 +21,7 @@ use Filament\Schemas\Components\Grid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
-final class ShipStockAction
+final readonly class ShipStockAction
 {
     /**
      * Create the ship stock action for a record.

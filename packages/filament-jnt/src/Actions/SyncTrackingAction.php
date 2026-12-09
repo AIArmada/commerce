@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Throwable;
 
-final class SyncTrackingAction
+final readonly class SyncTrackingAction
 {
     public static function make(): Action
     {

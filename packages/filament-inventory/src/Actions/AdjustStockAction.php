@@ -18,7 +18,7 @@ use Filament\Schemas\Components\Grid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
-final class AdjustStockAction
+final readonly class AdjustStockAction
 {
     /**
      * Create the adjust stock action for a record.

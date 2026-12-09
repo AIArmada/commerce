@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-final class SendEmailAction
+final readonly class SendEmailAction
 {
     /**
      * Create the send email action.

@@ -20,7 +20,7 @@ use Filament\Schemas\Components\Grid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
-final class ReceiveStockAction
+final readonly class ReceiveStockAction
 {
     /**
      * Create the receive stock action for a record.

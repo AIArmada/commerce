@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-final class DownloadTaxExemptionCertificateAction
+final readonly class DownloadTaxExemptionCertificateAction
 {
     public function execute(TaxExemption $exemption): StreamedResponse
     {

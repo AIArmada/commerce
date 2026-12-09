@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Throwable;
 
-final class CancelOrderAction
+final readonly class CancelOrderAction
 {
     public static function make(): Action
     {

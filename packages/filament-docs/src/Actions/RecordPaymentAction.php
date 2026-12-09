@@ -33,7 +33,7 @@ use Throwable;
 /**
  * Action to record a payment against a document.
  */
-final class RecordPaymentAction
+final readonly class RecordPaymentAction
 {
     public static function make(): Action
     {

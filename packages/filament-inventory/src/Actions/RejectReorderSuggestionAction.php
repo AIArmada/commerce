@@ -10,7 +10,7 @@ use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 
-final class RejectReorderSuggestionAction
+final readonly class RejectReorderSuggestionAction
 {
     public static function make(string $name = 'reject'): Action
     {

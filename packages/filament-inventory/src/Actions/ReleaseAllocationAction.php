@@ -10,7 +10,7 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 
-final class ReleaseAllocationAction
+final readonly class ReleaseAllocationAction
 {
     public static function make(string $name = 'release'): Action
     {

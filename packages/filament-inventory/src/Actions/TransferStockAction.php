@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-final class TransferStockAction
+final readonly class TransferStockAction
 {
     public static function make(string $name = 'transfer_stock'): Action
     {

@@ -12,7 +12,7 @@ use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Gate;
 use Throwable;
 
-final class DeleteRateConfigurationBulkAction
+final readonly class DeleteRateConfigurationBulkAction
 {
     public static function make(bool $zones = false): BulkAction
     {

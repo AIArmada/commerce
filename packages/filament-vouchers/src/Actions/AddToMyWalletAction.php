@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use Throwable;
 
-final class AddToMyWalletAction
+final readonly class AddToMyWalletAction
 {
     public static function make(): Action
     {
