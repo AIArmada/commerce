@@ -7,9 +7,9 @@ namespace AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Res
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Enums\ProgramVisibility;
+use AIArmada\Affiliates\Features\Programs\Api\MembershipAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramAdministration;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
@@ -37,7 +37,13 @@ use UnitEnum;
 
 final class AffiliateProgramResource extends Resource
 {
-    protected static ?string $model = AffiliateProgram::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(ProgramAdministration::class)->programModelClass();
+    }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';
 
@@ -73,10 +79,12 @@ final class AffiliateProgramResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<AffiliateProgram> $query */
         $query = parent::getEloquentQuery();
+
+        /** @var class-string<Model> $membershipClass */
+        $membershipClass = app(MembershipAdministration::class)->membershipModelClass();
         $query->addSelect([
-            'affiliates_count' => AffiliateProgramMembership::query()
+            'affiliates_count' => $membershipClass::query()
                 ->selectRaw('count(*)')
                 ->whereColumn('program_id', $query->getModel()->qualifyColumn('id')),
         ]);
@@ -88,7 +96,7 @@ final class AffiliateProgramResource extends Resource
             return $unscopedQuery;
         }
 
-        $scopedQuery = $query->forOwner();
+        $scopedQuery = OwnerUiScope::apply($query, includeGlobal: false);
 
         /** @var Builder<Model> $modelQuery */
         $modelQuery = $scopedQuery;
@@ -120,7 +128,7 @@ final class AffiliateProgramResource extends Resource
                     Forms\Components\TextInput::make('slug')
                         ->required()
                         ->maxLength(255)
-                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, AffiliateProgram::class)),
+                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, self::getModel())),
 
                     Forms\Components\Textarea::make('description')
                         ->rows(3),

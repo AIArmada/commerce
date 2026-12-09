@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources\AffiliateProgramResource\RelationManagers;
 
 use AIArmada\Affiliates\Features\Programs\Api\CreativeAdministration;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramCreative;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Support\CreativeAssetInput;
@@ -40,13 +38,16 @@ final class CreativesRelationManager extends RelationManager
     #[Unexposed]
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return $ownerRecord instanceof AffiliateProgram && FilamentPermission::hasAbility('affiliate.view');
+        return FilamentPermission::hasAbility('affiliate.view');
     }
 
     #[Unexposed]
     public function getRelationship(): Relation
     {
-        return $this->getOwnerRecord()->hasMany(AffiliateProgramCreative::class, 'program_id');
+        /** @var class-string<Model> $modelClass */
+        $modelClass = app(CreativeAdministration::class)->creativeModelClass();
+
+        return $this->getOwnerRecord()->hasMany($modelClass, 'program_id');
     }
 
     public function form(Schema $schema): Schema
@@ -121,13 +122,13 @@ final class CreativesRelationManager extends RelationManager
                     ->badge(),
 
                 TextColumn::make('asset')
-                    ->state(fn (AffiliateProgramCreative $record): ?string => $record->getAssetUrl())
+                    ->state(fn ($record): ?string => $record->getAssetUrl())
                     ->label('Asset')
                     ->url(fn (?string $state): ?string => $state, shouldOpenInNewTab: true)
                     ->limit(40),
 
                 TextColumn::make('destination_url')
-                    ->state(fn (AffiliateProgramCreative $record): ?string => $record->safeDestinationUrl())
+                    ->state(fn ($record): ?string => $record->safeDestinationUrl())
                     ->label('Destination')
                     ->url(fn (?string $state): ?string => $state, shouldOpenInNewTab: true)
                     ->limit(40),
@@ -139,23 +140,23 @@ final class CreativesRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentPermission::hasAbility('affiliate.update'))
-                    ->using(function (array $data): AffiliateProgramCreative {
+                    ->using(function (array $data): Model {
                         $id = app(CreativeAdministration::class)->create((string) $this->getOwnerRecord()->getKey(), $data, CreativeAssetInput::bytes($data['asset'] ?? null));
 
-                        return AffiliateProgramCreative::query()->findOrFail($id);
+                        return $this->relatedRecord($id);
                     }),
             ])
             ->actions([
                 EditAction::make()
                     ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentPermission::hasAbility('affiliate.update'))
-                    ->using(function (AffiliateProgramCreative $record, array $data): AffiliateProgramCreative {
+                    ->using(function (Model $record, array $data): Model {
                         app(CreativeAdministration::class)->update((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey(), $data, CreativeAssetInput::bytes($data['asset'] ?? null), (bool) ($data['remove_asset'] ?? false));
 
                         return $record->refresh();
                     }),
                 DeleteAction::make()
                     ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentPermission::hasAbility('affiliate.update'))
-                    ->using(fn (AffiliateProgramCreative $record): bool => app(CreativeAdministration::class)->delete((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey())),
+                    ->using(fn (Model $record): bool => app(CreativeAdministration::class)->delete((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey())),
             ])
             ->bulkActions([
                 BulkActionGroup::make([
@@ -168,5 +169,10 @@ final class CreativesRelationManager extends RelationManager
                         }),
                 ]),
             ]);
+    }
+
+    private function relatedRecord(string $id): Model
+    {
+        return $this->getRelationship()->getQuery()->findOrFail($id);
     }
 }

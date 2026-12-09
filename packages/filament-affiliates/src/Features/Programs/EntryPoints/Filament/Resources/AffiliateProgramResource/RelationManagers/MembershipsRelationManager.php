@@ -7,7 +7,6 @@ namespace AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Res
 use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Features\Programs\Api\MembershipAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\MembershipReviewApi;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentAffiliates\Support\AffiliateReferenceProjection;
@@ -47,7 +46,7 @@ final class MembershipsRelationManager extends RelationManager
         }
 
         try {
-            return authorize('viewAny', AffiliateProgramMembership::class, static::shouldCheckPolicyExistence())->allowed();
+            return authorize('viewAny', app(MembershipAdministration::class)->membershipModelClass(), static::shouldCheckPolicyExistence())->allowed();
         } catch (AuthorizationException $exception) {
             return $exception->toResponse()->allowed();
         }
@@ -55,7 +54,10 @@ final class MembershipsRelationManager extends RelationManager
 
     public function getRelationship(): Relation
     {
-        return $this->getOwnerRecord()->hasMany(AffiliateProgramMembership::class, 'program_id');
+        /** @var class-string<Model> $modelClass */
+        $modelClass = app(MembershipAdministration::class)->membershipModelClass();
+
+        return $this->getOwnerRecord()->hasMany($modelClass, 'program_id');
     }
 
     public function form(Schema $schema): Schema
@@ -122,10 +124,10 @@ final class MembershipsRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
-                    ->using(function (array $data): AffiliateProgramMembership {
+                    ->using(function (array $data): Model {
                         $membership = app(MembershipAdministration::class)->create((string) $data['affiliate_id'], (string) $this->getOwnerRecord()->getKey(), $data);
 
-                        return AffiliateProgramMembership::query()->findOrFail($membership->id);
+                        return $this->relatedRecord($membership->id);
                     }),
             ])
             ->actions([
@@ -134,8 +136,8 @@ final class MembershipsRelationManager extends RelationManager
                     ->color('success')
                     ->icon('heroicon-o-check-circle')
                     ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
-                    ->visible(fn (AffiliateProgramMembership $record): bool => $record->status === MembershipStatus::Pending)
-                    ->action(function (AffiliateProgramMembership $record): void {
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === MembershipStatus::Pending)
+                    ->action(function (Model $record): void {
                         $membershipId = $record->getKey();
 
                         if ($membershipId === null || ! app(MembershipReviewApi::class)->approve((string) $membershipId)) {
@@ -153,8 +155,8 @@ final class MembershipsRelationManager extends RelationManager
                     ->color('danger')
                     ->icon('heroicon-o-x-circle')
                     ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
-                    ->visible(fn (AffiliateProgramMembership $record): bool => $record->status === MembershipStatus::Pending)
-                    ->action(function (AffiliateProgramMembership $record): void {
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === MembershipStatus::Pending)
+                    ->action(function (Model $record): void {
                         $membershipId = $record->getKey();
 
                         if ($membershipId === null || ! app(MembershipReviewApi::class)->reject((string) $membershipId)) {
@@ -169,14 +171,14 @@ final class MembershipsRelationManager extends RelationManager
 
                 EditAction::make()
                     ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
-                    ->using(function (AffiliateProgramMembership $record, array $data): AffiliateProgramMembership {
+                    ->using(function (Model $record, array $data): Model {
                         app(MembershipAdministration::class)->update((string) $record->getKey(), $data);
 
                         return $record->refresh();
                     }),
                 DeleteAction::make()
                     ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
-                    ->action(fn (AffiliateProgramMembership $record) => app(MembershipAdministration::class)->delete((string) $record->getKey())),
+                    ->action(fn (Model $record) => app(MembershipAdministration::class)->delete((string) $record->getKey())),
             ])
             ->bulkActions([
                 BulkActionGroup::make([
@@ -189,5 +191,10 @@ final class MembershipsRelationManager extends RelationManager
                         }),
                 ]),
             ]);
+    }
+
+    private function relatedRecord(string $id): Model
+    {
+        return $this->getRelationship()->getQuery()->findOrFail($id);
     }
 }

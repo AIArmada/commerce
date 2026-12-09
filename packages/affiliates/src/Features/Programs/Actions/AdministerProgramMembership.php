@@ -33,6 +33,11 @@ final readonly class AdministerProgramMembership implements MembershipAdministra
         private AffiliateProfileReader $profiles,
     ) {}
 
+    public function membershipModelClass(): string
+    {
+        return AffiliateProgramMembership::class;
+    }
+
     public function create(string $affiliateId, string $programId, array $data): MembershipRecord
     {
         return (new AffiliateProgramMembership)->getConnection()->transaction(function () use ($affiliateId, $programId, $data): MembershipRecord {

@@ -6,6 +6,8 @@ namespace AIArmada\Affiliates\Features\Programs\Api;
 
 interface CreativeAdministration
 {
+    public function creativeModelClass(): string;
+
     /** @param array<string, mixed> $data */
     public function create(?string $programId, array $data, ?string $assetBytes = null): string;
 

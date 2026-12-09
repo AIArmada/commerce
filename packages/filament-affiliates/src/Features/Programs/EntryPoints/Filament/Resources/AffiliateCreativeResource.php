@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources;
 
 use AIArmada\Affiliates\Features\Programs\Api\CreativeAdministration;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramCreative;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -33,7 +32,13 @@ use UnitEnum;
 
 final class AffiliateCreativeResource extends Resource
 {
-    protected static ?string $model = AffiliateProgramCreative::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(CreativeAdministration::class)->creativeModelClass();
+    }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';
 
@@ -71,13 +76,16 @@ final class AffiliateCreativeResource extends Resource
         return static::canViewAny();
     }
 
-    /** @return Builder<AffiliateProgramCreative> */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<AffiliateProgramCreative> $query */
         $query = parent::getEloquentQuery();
+        $model = $query->getModel();
 
-        $query = $query->general()->with('media');
+        if (method_exists($model, 'scopeGeneral')) {
+            $model->scopeGeneral($query);
+        }
+
+        $query = $query->with('media');
 
         if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return $query;
@@ -196,13 +204,13 @@ final class AffiliateCreativeResource extends Resource
                     ->badge(),
 
                 TextColumn::make('asset')
-                    ->state(fn (AffiliateProgramCreative $record): ?string => $record->getAssetUrl())
+                    ->state(fn ($record): ?string => $record->getAssetUrl())
                     ->label('Asset')
                     ->limit(40)
                     ->url(fn (?string $state): ?string => $state, shouldOpenInNewTab: true),
 
                 TextColumn::make('destination_url')
-                    ->state(fn (AffiliateProgramCreative $record): ?string => $record->safeDestinationUrl())
+                    ->state(fn ($record): ?string => $record->safeDestinationUrl())
                     ->label('Destination')
                     ->limit(40)
                     ->url(fn (?string $state): ?string => $state, shouldOpenInNewTab: true),

@@ -15,6 +15,11 @@ use RuntimeException;
 
 final readonly class AdministerProgramTier implements ProgramTierAdministration
 {
+    public function programTierModelClass(): string
+    {
+        return AffiliateProgramTier::class;
+    }
+
     public function create(string $programId, array $data): string
     {
         return (new AffiliateProgramTier)->getConnection()->transaction(function () use ($programId, $data): string {

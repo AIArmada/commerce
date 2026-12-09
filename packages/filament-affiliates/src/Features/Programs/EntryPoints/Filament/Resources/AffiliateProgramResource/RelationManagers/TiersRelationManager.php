@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources\AffiliateProgramResource\RelationManagers;
 
 use AIArmada\Affiliates\Features\Programs\Api\ProgramTierAdministration;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramTier;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
@@ -42,7 +41,7 @@ final class TiersRelationManager extends RelationManager
         }
 
         try {
-            return authorize('viewAny', AffiliateProgramTier::class, static::shouldCheckPolicyExistence())->allowed();
+            return authorize('viewAny', app(ProgramTierAdministration::class)->programTierModelClass(), static::shouldCheckPolicyExistence())->allowed();
         } catch (AuthorizationException $exception) {
             return $exception->toResponse()->allowed();
         }
@@ -50,7 +49,10 @@ final class TiersRelationManager extends RelationManager
 
     public function getRelationship(): Relation
     {
-        return $this->getOwnerRecord()->hasMany(AffiliateProgramTier::class, 'program_id')->orderBy('level');
+        /** @var class-string<Model> $modelClass */
+        $modelClass = app(ProgramTierAdministration::class)->programTierModelClass();
+
+        return $this->getOwnerRecord()->hasMany($modelClass, 'program_id')->orderBy('level');
     }
 
     public function form(Schema $schema): Schema
@@ -125,23 +127,23 @@ final class TiersRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
-                    ->using(function (array $data): AffiliateProgramTier {
+                    ->using(function (array $data): Model {
                         $id = app(ProgramTierAdministration::class)->create((string) $this->getOwnerRecord()->getKey(), $data);
 
-                        return AffiliateProgramTier::query()->findOrFail($id);
+                        return $this->relatedRecord($id);
                     }),
             ])
             ->actions([
                 EditAction::make()
                     ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
-                    ->using(function (AffiliateProgramTier $record, array $data): AffiliateProgramTier {
+                    ->using(function (Model $record, array $data): Model {
                         app(ProgramTierAdministration::class)->update((string) $record->getKey(), $data);
 
                         return $record->refresh();
                     }),
                 DeleteAction::make()
                     ->authorize(fn (): bool => FilamentPermission::hasAbility('affiliate.update'))
-                    ->action(fn (AffiliateProgramTier $record) => app(ProgramTierAdministration::class)->delete((string) $record->getKey())),
+                    ->action(fn (Model $record) => app(ProgramTierAdministration::class)->delete((string) $record->getKey())),
             ])
             ->bulkActions([
                 BulkActionGroup::make([
@@ -154,5 +156,10 @@ final class TiersRelationManager extends RelationManager
                         }),
                 ]),
             ]);
+    }
+
+    private function relatedRecord(string $id): Model
+    {
+        return $this->getRelationship()->getQuery()->findOrFail($id);
     }
 }

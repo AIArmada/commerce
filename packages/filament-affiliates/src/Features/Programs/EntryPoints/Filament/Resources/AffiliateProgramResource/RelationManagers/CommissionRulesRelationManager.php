@@ -7,8 +7,6 @@ namespace AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Res
 use AIArmada\Affiliates\Enums\CommissionRuleType;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Features\Commissions\Api\ProgramCommissionAdministration;
-use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\Events\Features\Catalog\Models\Event;
@@ -46,13 +44,16 @@ final class CommissionRulesRelationManager extends RelationManager
     #[Unexposed]
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return $ownerRecord instanceof AffiliateProgram && FilamentPermission::hasAbility('affiliate.view');
+        return FilamentPermission::hasAbility('affiliate.view');
     }
 
     #[Unexposed]
     public function getRelationship(): Relation
     {
-        return $this->getOwnerRecord()->hasMany(AffiliateCommissionRule::class, 'program_id')->orderByDesc('priority');
+        /** @var class-string<Model> $modelClass */
+        $modelClass = app(ProgramCommissionAdministration::class)->commissionRuleModelClass();
+
+        return $this->getOwnerRecord()->hasMany($modelClass, 'program_id')->orderByDesc('priority');
     }
 
     public function form(Schema $schema): Schema
@@ -240,23 +241,23 @@ final class CommissionRulesRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentPermission::hasAbility('affiliate.update'))
-                    ->using(function (array $data): AffiliateCommissionRule {
+                    ->using(function (array $data): Model {
                         $id = app(ProgramCommissionAdministration::class)->createRule((string) $this->getOwnerRecord()->getKey(), $data);
 
-                        return AffiliateCommissionRule::query()->findOrFail($id);
+                        return $this->relatedRecord($id);
                     }),
             ])
             ->actions([
                 EditAction::make()
                     ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentPermission::hasAbility('affiliate.update'))
-                    ->using(function (AffiliateCommissionRule $record, array $data): AffiliateCommissionRule {
+                    ->using(function (Model $record, array $data): Model {
                         app(ProgramCommissionAdministration::class)->updateRule((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey(), $data);
 
                         return $record->refresh();
                     }),
                 DeleteAction::make()
                     ->authorize(fn (): bool => ! $this->isReadOnly() && FilamentPermission::hasAbility('affiliate.update'))
-                    ->using(fn (AffiliateCommissionRule $record): bool => app(ProgramCommissionAdministration::class)->deleteRule((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey())),
+                    ->using(fn (Model $record): bool => app(ProgramCommissionAdministration::class)->deleteRule((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey())),
             ])
             ->bulkActions([
                 BulkActionGroup::make([
@@ -269,5 +270,10 @@ final class CommissionRulesRelationManager extends RelationManager
                         }),
                 ]),
             ]);
+    }
+
+    private function relatedRecord(string $id): Model
+    {
+        return $this->getRelationship()->getQuery()->findOrFail($id);
     }
 }

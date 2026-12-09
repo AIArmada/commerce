@@ -6,6 +6,8 @@ namespace AIArmada\Affiliates\Features\Programs\Api;
 
 interface MembershipAdministration
 {
+    public function membershipModelClass(): string;
+
     /** @param array<string, mixed> $data */
     public function create(string $affiliateId, string $programId, array $data): MembershipRecord;
 

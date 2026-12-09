@@ -23,6 +23,11 @@ final readonly class AdministerCreative implements CreativeAdministration
 {
     public function __construct(private CreativeAssetRemoval $assets, private CreativeAssetReplacement $replacement) {}
 
+    public function creativeModelClass(): string
+    {
+        return AffiliateProgramCreative::class;
+    }
+
     public function create(?string $programId, array $data, ?string $assetBytes = null): string
     {
         $attributes = $this->validated($data);
