@@ -83,17 +83,18 @@ it('rolls back identity, session, and event together when ingestion fails after 
 
     $property = transactionBoundaryProperty('rollback');
 
-    $failingName = new class
-    {
-        public function __toString(): string
-        {
+    $injected = false;
+    DB::connection()->beforeExecuting(static function (string $query) use (&$injected): void {
+        if (! $injected && str_contains($query, 'insert into "signal_events"')) {
+            $injected = true;
+
             throw new RuntimeException('injected ingestion failure');
         }
-    };
+    });
 
     try {
         app(IngestSignalEvent::class)->handle($property, [
-            'event_name' => $failingName,
+            'event_name' => 'custom.rollback',
             'anonymous_id' => 'rollback-anon-1',
             'session_identifier' => 'rollback-session-1',
             'occurred_at' => '2026-10-04T10:00:00Z',
@@ -108,6 +109,7 @@ it('rolls back identity, session, and event together when ingestion fails after 
         ->and(SignalSession::query()->withoutOwnerScope()->where('tracked_property_id', $property->id)->count())->toBe(0)
         ->and(SignalIdentity::query()->withoutOwnerScope()->where('tracked_property_id', $property->id)->count())->toBe(0);
 
+    expect($injected)->toBeTrue();
     Queue::assertNotPushed(EvaluateSignalAlertsForEvent::class);
 });
 
