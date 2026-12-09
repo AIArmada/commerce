@@ -553,3 +553,48 @@ it('matches unordered funnel steps with distinct events inside the complete time
     expect(fn (): bool => $report->update(['settings' => [...$settings, 'step_window_minutes' => 5]]))
         ->toThrow(InvalidArgumentException::class, 'Unordered funnels support an overall conversion window');
 });
+
+it('keeps each actor in one entry breakdown and preserves zero-count groups', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Breakdown', 'slug' => 'breakdown', 'write_key' => 'breakdown']);
+    $converted = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'converted']);
+    $dropped = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'dropped']);
+
+    foreach ([
+        [$converted, 'visit', 'search', '09:00:00', 0],
+        [$converted, 'visit', 'email', '09:01:00', 0],
+        [$converted, 'purchase', 'email', '09:02:00', 7000],
+        [$dropped, 'visit', null, '09:00:00', 0],
+    ] as [$identity, $event, $source, $time, $revenue]) {
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id,
+            'signal_identity_id' => $identity->id,
+            'event_name' => $event,
+            'source' => $source,
+            'occurred_at' => CarbonImmutable::parse('2026-03-10 ' . $time),
+            'revenue_minor' => $revenue,
+        ]);
+    }
+
+    $report = SavedSignalReport::query()->create([
+        'tracked_property_id' => $property->id,
+        'name' => 'Breakdown',
+        'slug' => 'breakdown',
+        'report_type' => 'conversion_funnel',
+        'settings' => [
+            'funnel_breakdown' => 'source',
+            'funnel_steps' => [
+                ['label' => 'Visit', 'event_name' => 'visit'],
+                ['label' => 'Purchase', 'event_name' => 'purchase'],
+            ],
+        ],
+    ]);
+
+    $stages = app(ConversionFunnelReportService::class)->stages(from: '2026-03-10', until: '2026-03-10', savedReportId: $report->id);
+
+    expect(array_column($stages[0]['breakdown'], 'value'))->toBe([null, 'search'])
+        ->and(array_column($stages[0]['breakdown'], 'count'))->toBe([1, 1])
+        ->and(array_column($stages[1]['breakdown'], 'count'))->toBe([0, 1])
+        ->and(array_column($stages[1]['breakdown'], 'rate_from_start'))->toBe([0.0, 100.0])
+        ->and($stages[1]['breakdown'][1]['revenue'])->toBe(['MYR' => 7000])
+        ->and(array_sum(array_column($stages[1]['breakdown'], 'count')))->toBe($stages[1]['count']);
+});

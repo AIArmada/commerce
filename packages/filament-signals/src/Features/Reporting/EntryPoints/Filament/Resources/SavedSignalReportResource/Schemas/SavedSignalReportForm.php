@@ -92,6 +92,11 @@ final class SavedSignalReportForm
                     Section::make('Funnel Settings')
                         ->description('Build the journey step by step using an existing goal, a page route, a simple event name, or a detailed event rule.')
                         ->schema([
+                            Forms\Components\Select::make('settings.funnel_breakdown')
+                                ->label('Breakdown')
+                                ->options(SavedSignalReportDefinition::funnelBreakdownOptions())
+                                ->default('none')
+                                ->required(),
                             Forms\Components\Select::make('settings.funnel_order')
                                 ->label('Step ordering')
                                 ->options(['ordered' => 'Ordered', 'unordered' => 'Any order'])

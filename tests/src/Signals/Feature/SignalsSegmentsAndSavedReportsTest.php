@@ -332,6 +332,7 @@ it('normalizes structured saved report settings and rejects invalid funnel setti
             ],
             'funnel_actor' => 'visitor',
             'funnel_order' => 'ordered',
+            'funnel_breakdown' => 'none',
             'step_window_minutes' => 45,
         ])
         ->and($acquisition->fresh()?->normalizedSettings())

@@ -83,6 +83,21 @@
                                 <td class="px-4 py-3">{{ $this->formatRevenue($stage['revenue'] ?? $stage['revenue_minor'] ?? 0, $stage['currency'] ?? null) }}</td>
                                 @endif
                             </tr>
+                            @foreach ($stage['breakdown'] as $group)
+                                <tr class="bg-gray-50 text-xs dark:bg-white/5">
+                                    <td class="px-4 py-2 pl-8">{{ \AIArmada\Signals\Support\SavedSignalReportDefinition::funnelBreakdownOptions()[$stage['breakdown_dimension']] }}</td>
+                                    <td class="px-4 py-2">{{ $group['value'] ?? 'Unknown' }}</td>
+                                    <td class="px-4 py-2">{{ number_format($group['count']) }}</td>
+                                    <td class="px-4 py-2">{{ number_format($group['matched_count']) }}</td>
+                                    <td class="px-4 py-2">{{ $group['average_duration_seconds'] === null ? '—' : number_format($group['average_duration_seconds'], 2) }}</td>
+                                    <td class="px-4 py-2">{{ number_format($group['rate_from_previous'], 2) }}%</td>
+                                    <td class="px-4 py-2">{{ number_format($group['rate_from_start'], 2) }}%</td>
+                                    <td class="px-4 py-2">{{ number_format($group['drop_off']) }}</td>
+                                    @if(config('signals.features.monetary.enabled', true))
+                                        <td class="px-4 py-2">{{ $this->formatRevenue($group['revenue']) }}</td>
+                                    @endif
+                                </tr>
+                            @endforeach
                         @empty
                             <tr>
                                 <td colspan="{{ config('signals.features.monetary.enabled', true) ? '9' : '8' }}" class="px-4 py-8 text-center text-gray-500 dark:text-gray-400">

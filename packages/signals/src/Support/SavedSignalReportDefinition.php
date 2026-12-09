@@ -388,6 +388,34 @@ final class SavedSignalReportDefinition
     /**
      * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
      */
+    public static function funnelBreakdown(?array $settings): string
+    {
+        $value = self::normalizeSettingsShape($settings)['funnel_breakdown'] ?? 'none';
+
+        if (! is_string($value) || ! array_key_exists($value, self::funnelBreakdownOptions())) {
+            throw new InvalidArgumentException('Invalid funnel breakdown dimension.');
+        }
+
+        return $value;
+    }
+
+    /** @return array<string, string> */
+    public static function funnelBreakdownOptions(): array
+    {
+        return [
+            'none' => 'None',
+            'property' => 'Tracked property',
+            'source' => 'Entry source',
+            'medium' => 'Entry medium',
+            'campaign' => 'Entry campaign',
+            'path' => 'Entry path',
+            'referrer' => 'Entry referrer',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
+     */
     public static function funnelOrder(?array $settings): string
     {
         $value = self::normalizeSettingsShape($settings)['funnel_order'] ?? 'ordered';
@@ -593,6 +621,7 @@ final class SavedSignalReportDefinition
         $normalized['funnel_actor'] = self::funnelActor($settings);
         $order = self::funnelOrder($settings);
         $normalized['funnel_order'] = $order;
+        $normalized['funnel_breakdown'] = self::funnelBreakdown($settings);
         $conversionWindow = self::conversionWindowMinutes($settings);
 
         if ($conversionWindow !== null) {
