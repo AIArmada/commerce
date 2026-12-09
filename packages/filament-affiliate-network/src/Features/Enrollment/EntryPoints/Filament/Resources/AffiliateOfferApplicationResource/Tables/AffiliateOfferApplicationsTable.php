@@ -7,11 +7,7 @@ namespace AIArmada\FilamentAffiliateNetwork\Features\Enrollment\EntryPoints\Fila
 use AIArmada\AffiliateNetwork\Data\ApplicationStatus;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
-use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
-use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApproveApplication;
-use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RejectApplication;
-use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RevokeApplication;
-use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -24,6 +20,7 @@ use Filament\Tables\Table;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 
 final class AffiliateOfferApplicationsTable
 {
@@ -71,14 +68,14 @@ final class AffiliateOfferApplicationsTable
                     ->icon('heroicon-o-check')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->visible(fn (AffiliateOfferApplication $record): bool => $record->isPending())
-                    ->disabled(fn (AffiliateOfferApplication $record): bool => ! self::isOfferSiteVerified($record))
-                    ->tooltip(fn (AffiliateOfferApplication $record): ?string => self::isOfferSiteVerified($record)
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === ApplicationStatus::Pending)
+                    ->disabled(fn (Model $record): bool => ! self::isOfferSiteVerified($record))
+                    ->tooltip(fn (Model $record): ?string => self::isOfferSiteVerified($record)
                         ? null
                         : 'Verify the site before approving its applications.')
-                    ->action(function (AffiliateOfferApplication $record): void {
-                        self::withApplicationOwnerContext($record, fn (): AffiliateOfferApplication => app(ApproveApplication::class)->execute(
-                            $record,
+                    ->action(function (Model $record): void {
+                        self::withApplicationOwnerContext($record, fn (): mixed => app(EnrollmentApi::class)->approveApplication(
+                            (string) $record->getKey(),
                             self::getReviewerName(),
                         ));
 
@@ -97,10 +94,10 @@ final class AffiliateOfferApplicationsTable
                             ->required()
                             ->maxLength(2000),
                     ])
-                    ->visible(fn (AffiliateOfferApplication $record): bool => $record->isPending())
-                    ->action(function (AffiliateOfferApplication $record, array $data): void {
-                        self::withApplicationOwnerContext($record, fn (): AffiliateOfferApplication => app(RejectApplication::class)->execute(
-                            $record,
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === ApplicationStatus::Pending)
+                    ->action(function (Model $record, array $data): void {
+                        self::withApplicationOwnerContext($record, fn (): mixed => app(EnrollmentApi::class)->rejectApplication(
+                            (string) $record->getKey(),
                             (string) $data['reason'],
                             self::getReviewerName(),
                         ));
@@ -120,10 +117,10 @@ final class AffiliateOfferApplicationsTable
                             ->required()
                             ->maxLength(2000),
                     ])
-                    ->visible(fn (AffiliateOfferApplication $record): bool => $record->isApproved())
-                    ->action(function (AffiliateOfferApplication $record, array $data): void {
-                        self::withApplicationOwnerContext($record, fn (): AffiliateOfferApplication => app(RevokeApplication::class)->execute(
-                            $record,
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === ApplicationStatus::Approved)
+                    ->action(function (Model $record, array $data): void {
+                        self::withApplicationOwnerContext($record, fn (): mixed => app(EnrollmentApi::class)->revokeApplication(
+                            (string) $record->getKey(),
                             (string) $data['reason'],
                             self::getReviewerName(),
                         ));
@@ -146,10 +143,9 @@ final class AffiliateOfferApplicationsTable
                         ->action(function (Collection $records): void {
                             $reviewer = self::getReviewerName();
 
-                            /** @var AffiliateOfferApplication $record */
                             foreach ($records as $record) {
-                                if ($record->isPending()) {
-                                    self::withApplicationOwnerContext($record, fn (): AffiliateOfferApplication => app(ApproveApplication::class)->execute($record, $reviewer));
+                                if ($record->getAttribute('status') === ApplicationStatus::Pending) {
+                                    self::withApplicationOwnerContext($record, fn (): mixed => app(EnrollmentApi::class)->approveApplication((string) $record->getKey(), $reviewer));
                                 }
                             }
 
@@ -190,9 +186,9 @@ final class AffiliateOfferApplicationsTable
      * @param  callable(): TResult  $callback
      * @return TResult
      */
-    private static function withApplicationOwnerContext(AffiliateOfferApplication $record, callable $callback): mixed
+    private static function withApplicationOwnerContext(Model $record, callable $callback): mixed
     {
-        $offer = app(CatalogApi::class)->findOfferUnscoped((string) $record->offer_id);
+        $offer = app(CatalogApi::class)->findOfferUnscoped((string) $record->getAttribute('offer_id'));
         $site = $offer instanceof OfferRecord
             ? app(SitesApi::class)->findByIdUnscoped($offer->siteId)
             : null;
@@ -204,14 +200,11 @@ final class AffiliateOfferApplicationsTable
         return OwnerContext::withOwner($owner, $callback);
     }
 
-    private static function isOfferSiteVerified(AffiliateOfferApplication $record): bool
+    private static function isOfferSiteVerified(Model $record): bool
     {
-        $siteId = AffiliateOffer::query()
-            ->withoutGlobalScopes()
-            ->whereKey($record->offer_id)
-            ->value('site_id');
+        $offer = app(CatalogApi::class)->findOfferUnscoped((string) $record->getAttribute('offer_id'));
 
-        return is_string($siteId) && app(SitesApi::class)->isVerified($siteId);
+        return $offer !== null && app(SitesApi::class)->isVerified($offer->siteId);
     }
 
     private static function getReviewerName(): ?string

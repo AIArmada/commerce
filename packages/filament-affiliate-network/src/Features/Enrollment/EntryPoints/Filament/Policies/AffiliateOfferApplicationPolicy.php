@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Enrollment\EntryPoints\Filament\Policies;
 
-use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
 use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use Illuminate\Contracts\Auth\Access\Authorizable;
+use Illuminate\Database\Eloquent\Model;
 
 final class AffiliateOfferApplicationPolicy
 {
@@ -15,7 +15,7 @@ final class AffiliateOfferApplicationPolicy
         return NetworkAdminAccess::allows($user);
     }
 
-    public function view(Authorizable $user, AffiliateOfferApplication $application): bool
+    public function view(Authorizable $user, Model $application): bool
     {
         return NetworkAdminAccess::allows($user);
     }
@@ -25,12 +25,12 @@ final class AffiliateOfferApplicationPolicy
         return NetworkAdminAccess::allows($user);
     }
 
-    public function update(Authorizable $user, AffiliateOfferApplication $application): bool
+    public function update(Authorizable $user, Model $application): bool
     {
         return NetworkAdminAccess::allows($user);
     }
 
-    public function delete(Authorizable $user, AffiliateOfferApplication $application): bool
+    public function delete(Authorizable $user, Model $application): bool
     {
         return NetworkAdminAccess::allows($user);
     }
@@ -40,12 +40,12 @@ final class AffiliateOfferApplicationPolicy
         return NetworkAdminAccess::allows($user);
     }
 
-    public function restore(Authorizable $user, AffiliateOfferApplication $application): bool
+    public function restore(Authorizable $user, Model $application): bool
     {
         return NetworkAdminAccess::allows($user);
     }
 
-    public function forceDelete(Authorizable $user, AffiliateOfferApplication $application): bool
+    public function forceDelete(Authorizable $user, Model $application): bool
     {
         return NetworkAdminAccess::allows($user);
     }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Enrollment\EntryPoints\Filament\Resources;
 
-use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
 use AIArmada\FilamentAffiliateNetwork\Features\Enrollment\EntryPoints\Filament\Resources\AffiliateOfferApplicationResource\Pages\ListAffiliateOfferApplications;
 use AIArmada\FilamentAffiliateNetwork\Features\Enrollment\EntryPoints\Filament\Resources\AffiliateOfferApplicationResource\Pages\ViewAffiliateOfferApplication;
@@ -18,11 +18,18 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class AffiliateOfferApplicationResource extends Resource
 {
-    protected static ?string $model = AffiliateOfferApplication::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(EnrollmentApi::class)->applicationModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedDocumentCheck;
 
@@ -73,11 +80,11 @@ final class AffiliateOfferApplicationResource extends Resource
     }
 
     /**
-     * @return Builder<AffiliateOfferApplication>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<AffiliateOfferApplication> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery()
             ->with([
                 'offer' => fn ($builder) => $builder->withoutGlobalScope(ScopesByBelongsToOwner::class),
