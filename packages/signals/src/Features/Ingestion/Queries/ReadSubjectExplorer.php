@@ -36,7 +36,7 @@ final readonly class ReadSubjectExplorer implements SubjectExplorerRead
                 ->withCount([
                     'events as event_count' => fn (Builder $events): Builder => $this->events($events, $scope),
                     'events as outcome_count' => fn (Builder $events): Builder => $this->events($events, $scope)->where('event_category', 'conversion'),
-                    'sessions as session_count' => fn (Builder $sessions): Builder => ReportDateRange::apply($sessions, 'started_at', $scope->from, $scope->until),
+                    'sessions as session_count' => fn (Builder $sessions): Builder => $this->sessionRange($sessions, $scope),
                 ])
                 ->orderByDesc('last_seen_at')->orderByDesc('id');
 
@@ -95,6 +95,15 @@ final readonly class ReadSubjectExplorer implements SubjectExplorerRead
         }
 
         return $this->paginate($this->events($query, $scope)->select($columns)->orderByDesc('occurred_at')->orderByDesc('id'), $after, $limit);
+    }
+
+    /**
+     * @param  Builder<SignalSession>  $query
+     * @return Builder<SignalSession>
+     */
+    private function sessionRange(Builder $query, AnalyticsQuery $scope): Builder
+    {
+        return ReportDateRange::apply($query, 'started_at', $scope->from, $scope->until);
     }
 
     private function property(AnalyticsQuery $scope): TrackedProperty

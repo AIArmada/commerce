@@ -137,20 +137,21 @@ final readonly class IngestSignalEvent
                 $event->save();
 
                 if ($session instanceof SignalSession) {
-                    $fresh = SignalSession::query()->lockForUpdate()->find($session->id);
+                    if ($session->ended_at === null || $occurredAt->greaterThanOrEqualTo($session->ended_at)) {
+                        $session->exit_path = $payload['path'] ?? $session->exit_path;
+                        $session->ended_at = $occurredAt;
+                        $session->duration_milliseconds = max(0, (int) ($session->started_at?->diffInMilliseconds($occurredAt) ?? 0));
+                    }
 
-                    if ($fresh instanceof SignalSession) {
-                        if ($fresh->ended_at === null || $occurredAt->greaterThanOrEqualTo($fresh->ended_at)) {
-                            $fresh->exit_path = $payload['path'] ?? $fresh->exit_path;
-                            $fresh->ended_at = $occurredAt;
-                            $fresh->duration_milliseconds = max(0, (int) ($fresh->started_at?->diffInMilliseconds($occurredAt) ?? 0));
-                        }
+                    $session->active_duration_milliseconds = (int) $session->active_duration_milliseconds + $activeDuration;
+                    $engaged = $session->bounced_at === null
+                        || $session->active_duration_milliseconds >= 10000
+                        || $event->event_category === 'conversion'
+                        || (! $session->wasRecentlyCreated && $event->event_name !== 'custom.engagement.active' && $session->events()->whereKeyNot($event->id)->where('event_name', '!=', 'custom.engagement.active')->sharedLock()->value('id') !== null);
+                    $session->bounced_at = $engaged ? null : $session->bounced_at ?? CarbonImmutable::now();
 
-                        $hasOtherEvents = $event->event_name !== 'custom.engagement.active' && $fresh->events()->whereKeyNot($event->id)->where('event_name', '!=', 'custom.engagement.active')->sharedLock()->value('id') !== null;
-                        $fresh->active_duration_milliseconds = (int) $fresh->active_duration_milliseconds + $activeDuration;
-                        $engaged = $fresh->bounced_at === null || $hasOtherEvents || $fresh->active_duration_milliseconds >= 10000 || $event->event_category === 'conversion';
-                        $fresh->bounced_at = $engaged ? null : $fresh->bounced_at ?? CarbonImmutable::now();
-                        $fresh->save();
+                    if ($session->isDirty()) {
+                        $session->save();
                     }
                 }
 

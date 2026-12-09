@@ -70,17 +70,6 @@ final readonly class IdentifySignalIdentity
                 $this->lockAnonymousIdentifier($trackedProperty, $payload, $grant);
                 $identity = $this->resolveIdentity($trackedProperty, $payload, $grant);
 
-                if ($identity->exists) {
-                    $locked = CrossTenantQuery::identitiesForProperty($trackedProperty)
-                        ->whereKey($identity->getKey())
-                        ->lockForUpdate()
-                        ->first();
-
-                    if ($locked instanceof SignalIdentity) {
-                        $identity = $locked;
-                    }
-                }
-
                 $this->applyObservation($identity, $trackedProperty, $payload, $traits, $seenAt, $authUserType, $authUserId, $grant);
 
                 return $identity;
@@ -119,7 +108,6 @@ final readonly class IdentifySignalIdentity
                 throw $duplicate;
             }
 
-            $winner = CrossTenantQuery::identitiesForProperty($trackedProperty)->where('consent_id', $grant->id)->whereKey($winner->id)->lockForUpdate()->firstOrFail();
             $this->applyObservation($winner, $trackedProperty, $payload, $traits, $seenAt, $authUserType, $authUserId, $grant);
 
             return $winner;
@@ -185,7 +173,9 @@ final readonly class IdentifySignalIdentity
         }
 
         $this->syncOwnerFromProperty($identity, $trackedProperty);
-        $identity->save();
+        if (! $identity->exists || $identity->isDirty()) {
+            $identity->save();
+        }
     }
 
     /**
@@ -196,7 +186,7 @@ final readonly class IdentifySignalIdentity
         $query = CrossTenantQuery::identitiesForProperty($trackedProperty)->where('consent_id', $grant->id);
 
         if (($payload['external_id'] ?? null) !== null) {
-            $existing = (clone $query)->where('external_id', $payload['external_id'])->first();
+            $existing = (clone $query)->where('external_id', $payload['external_id'])->lockForUpdate()->first();
 
             if ($existing instanceof SignalIdentity) {
                 return $existing;
@@ -206,7 +196,7 @@ final readonly class IdentifySignalIdentity
         $anonymousId = $payload['anonymous_id'] ?? null;
 
         if (is_string($anonymousId)) {
-            $existing = (clone $query)->matchingAnonymousIds([$anonymousId])->first();
+            $existing = (clone $query)->matchingAnonymousIds([$anonymousId])->lockForUpdate()->first();
 
             if ($existing instanceof SignalIdentity) {
                 return $existing;

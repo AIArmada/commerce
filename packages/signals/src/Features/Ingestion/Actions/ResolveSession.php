@@ -83,21 +83,20 @@ final readonly class ResolveSession
             ): SignalSession {
                 $grant = $this->consent->lock($trackedProperty, $payload, proof: $proof);
                 $payload = $this->sanitize($payload, $grant->allows('marketing', CarbonImmutable::now()));
-                $knownId = CrossTenantQuery::sessionQuery($trackedProperty, $sessionIdentifier)->where('consent_id', $grant->id)->value('id');
+                $locked = CrossTenantQuery::sessionQuery($trackedProperty, $sessionIdentifier)
+                    ->where('consent_id', $grant->id)
+                    ->lockForUpdate()
+                    ->first();
 
-                if ($knownId !== null) {
-                    $locked = CrossTenantQuery::sessionQuery($trackedProperty, $sessionIdentifier)
-                        ->where('consent_id', $grant->id)
-                        ->lockForUpdate()
-                        ->first();
+                if ($locked instanceof SignalSession) {
+                    $this->fillSession($locked, $identity, $payload, $request, $parsed, $capturedIp, $isBot);
+                    $this->syncOwnerFromProperty($locked, $trackedProperty);
 
-                    if ($locked instanceof SignalSession) {
-                        $this->fillSession($locked, $identity, $payload, $request, $parsed, $capturedIp, $isBot);
-                        $this->syncOwnerFromProperty($locked, $trackedProperty);
+                    if ($locked->isDirty()) {
                         $locked->save();
-
-                        return $locked;
                     }
+
+                    return $locked;
                 }
 
                 $session = new SignalSession([
@@ -139,7 +138,9 @@ final readonly class ResolveSession
 
             $this->fillSession($session, $identity, $payload, $request, $parsed, $capturedIp, $isBot);
             $this->syncOwnerFromProperty($session, $trackedProperty);
-            $session->save();
+            if ($session->isDirty()) {
+                $session->save();
+            }
 
             return $session;
         }));
