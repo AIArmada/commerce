@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Collection;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class SyncVenueFacilitiesAction
+final readonly class SyncVenueFacilitiesAction
 {
     /**
      * @param  array<int, array{code: string, availability?: FacilityAvailability|string, visibility?: string}>  $facilities

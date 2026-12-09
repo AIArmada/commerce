@@ -8,7 +8,7 @@ use AIArmada\Events\Features\Venues\Models\EventLocation;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 
-final class GuardEventLocationReferenceAction
+final readonly class GuardEventLocationReferenceAction
 {
     public function handle(EventLocation $location): void
     {

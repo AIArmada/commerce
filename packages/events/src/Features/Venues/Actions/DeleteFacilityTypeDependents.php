@@ -10,7 +10,7 @@ use AIArmada\Events\Features\Venues\Models\VenueFacility;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-final class DeleteFacilityTypeDependents
+final readonly class DeleteFacilityTypeDependents
 {
     public function handle(FacilityType $type): void
     {

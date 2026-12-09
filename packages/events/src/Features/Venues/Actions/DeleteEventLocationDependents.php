@@ -8,7 +8,7 @@ use AIArmada\Events\Features\Venues\Models\EventFacility;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use Illuminate\Support\Facades\DB;
 
-final class DeleteEventLocationDependents
+final readonly class DeleteEventLocationDependents
 {
     public function handle(EventLocation $location): void
     {

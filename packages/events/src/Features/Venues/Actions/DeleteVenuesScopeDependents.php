@@ -9,7 +9,7 @@ use AIArmada\Events\Features\Venues\Models\EventLocation;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-final class DeleteVenuesScopeDependents
+final readonly class DeleteVenuesScopeDependents
 {
     public function deleteForScope(string $scopeType, string $scopeId): void
     {

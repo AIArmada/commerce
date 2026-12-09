@@ -7,7 +7,7 @@ namespace AIArmada\Events\Features\Venues\Actions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Venues\Models\FacilityType;
 
-final class SeedFacilityTypesAction
+final readonly class SeedFacilityTypesAction
 {
     /**
      * Stable default place-facility catalog.

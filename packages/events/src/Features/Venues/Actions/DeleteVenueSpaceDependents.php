@@ -8,7 +8,7 @@ use AIArmada\Events\Features\Venues\Models\VenueFacility;
 use AIArmada\Events\Features\Venues\Models\VenueSpace;
 use RuntimeException;
 
-final class DeleteVenueSpaceDependents
+final readonly class DeleteVenueSpaceDependents
 {
     public function handle(VenueSpace $space): void
     {

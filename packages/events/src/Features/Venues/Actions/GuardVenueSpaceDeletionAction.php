@@ -10,7 +10,7 @@ use AIArmada\Events\Platform\EventWriteGuard;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 
-final class GuardVenueSpaceDeletionAction
+final readonly class GuardVenueSpaceDeletionAction
 {
     public function handle(VenueSpace $space): void
     {

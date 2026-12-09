@@ -8,7 +8,7 @@ use AIArmada\Events\Features\Venues\Models\Venue;
 use AIArmada\Events\Features\Venues\Models\VenueFacility;
 use Illuminate\Support\Facades\DB;
 
-final class DeleteVenueDependents
+final readonly class DeleteVenueDependents
 {
     public function handle(Venue $venue): void
     {
