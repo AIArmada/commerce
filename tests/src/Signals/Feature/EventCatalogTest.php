@@ -38,3 +38,21 @@ it('uses the same event declaration for immediate and deferred ingestion', funct
         ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
         ->and($property->events()->count())->toBe(2);
 });
+
+it('bounds engagement payloads and strips unrelated values before immediate or deferred storage', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Engagement catalog', 'slug' => 'engagement-catalog', 'currency' => 'MYR']);
+    $ingest = app(IngestSignalEvent::class);
+    $accept = app(AcceptSignalInbox::class);
+    $payload = [
+        'event_name' => 'custom.engagement.form_start',
+        'properties' => ['interaction_key' => 'signup', 'title' => 'private form value'],
+    ];
+
+    expect($ingest->handle($property, $payload, false)->properties)->toBe(['interaction_key' => 'signup'])
+        ->and(fn () => $accept->accept($property, [...$payload, 'properties' => ['interaction_key' => 'email@example.test'], 'idempotency_key' => 'invalid-marker'], false))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $ingest->handle($property, ['event_name' => 'custom.engagement.search_empty', 'properties' => ['result_count' => 1]], false))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $ingest->handle($property, ['event_name' => 'custom.engagement.media_progress', 'properties' => ['interaction_key' => 'intro', 'depth_percent' => 32]], false))->toThrow(InvalidArgumentException::class)
+        ->and($accept->accept($property, [...$payload, 'idempotency_key' => 'engagement-marker'], false)['status'])->toBe('pending')
+        ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
+        ->and($property->events()->where('idempotency_key', 'engagement-marker')->sole()->properties)->toBe(['interaction_key' => 'signup']);
+});

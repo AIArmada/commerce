@@ -81,6 +81,8 @@ final readonly class PrepareSignalEvent
             $properties = [$field => $cell, 'viewport_class' => $viewport, 'page_version' => $version];
         }
 
+        $properties = $this->engagementProperties($name, $properties);
+
         $payload['path'] = $this->propertyFilter->safePath($payload['path'] ?? null);
         $payload['url'] = $this->propertyFilter->safeUrl($payload['url'] ?? null);
         $payload['referrer'] = $this->propertyFilter->safeUrl($payload['referrer'] ?? null);
@@ -155,6 +157,49 @@ final readonly class PrepareSignalEvent
         }
 
         return $list ? array_values($result) : $result;
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $properties
+     * @return array<string, mixed>|null
+     */
+    private function engagementProperties(string $name, ?array $properties): ?array
+    {
+        if (in_array($name, ['custom.engagement.outbound', 'custom.engagement.download'], true)) {
+            return null;
+        }
+
+        if (in_array($name, ['custom.engagement.search', 'custom.engagement.search_empty'], true)) {
+            $count = $properties['result_count'] ?? null;
+
+            if (! is_int($count) || $count < 0 || $count > 1000000 || ($name === 'custom.engagement.search_empty' && $count !== 0)) {
+                throw new InvalidArgumentException('Invalid engagement result count.');
+            }
+
+            return ['result_count' => $count];
+        }
+
+        if (! in_array($name, ['custom.engagement.impression', 'custom.engagement.form_start', 'custom.engagement.form_submit', 'custom.engagement.form_complete', 'custom.engagement.form_abandon', 'custom.engagement.media_progress', 'custom.engagement.rage_click', 'custom.engagement.dead_click'], true)) {
+            return $properties;
+        }
+
+        $key = $properties['interaction_key'] ?? null;
+
+        if (! is_string($key) || preg_match('/\\A[A-Za-z0-9._-]{1,64}\\z/', $key) !== 1) {
+            throw new InvalidArgumentException('Invalid engagement interaction identifier.');
+        }
+
+        if ($name === 'custom.engagement.media_progress') {
+            $percent = $properties['depth_percent'] ?? null;
+
+            if (! in_array($percent, [25, 50, 75, 100], true)) {
+                throw new InvalidArgumentException('Invalid media progress milestone.');
+            }
+
+            return ['interaction_key' => $key, 'depth_percent' => $percent];
+        }
+
+        return ['interaction_key' => $key];
     }
 
     /** @param array<string, mixed> $payload */
