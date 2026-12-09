@@ -8,10 +8,6 @@ use AIArmada\Persons\Runtime\CredentialRelationModel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
-/**
- * Allows any model to receive credential assignments through the polymorphic
- * `credentialable` morph.
- */
 trait HasCredentials
 {
     /**

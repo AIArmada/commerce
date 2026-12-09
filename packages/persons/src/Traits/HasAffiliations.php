@@ -8,10 +8,6 @@ use AIArmada\Persons\Runtime\AffiliationRelationModel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
-/**
- * Allows any model to be linked to institutions through the polymorphic
- * `affiliatable` morph.
- */
 trait HasAffiliations
 {
     /**

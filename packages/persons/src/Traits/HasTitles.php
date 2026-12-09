@@ -8,10 +8,6 @@ use AIArmada\Persons\Runtime\TitleRelationModel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
-/**
- * Allows any model (Person, Institution, Venue, ...) to receive title
- * assignments through the polymorphic `titleable` morph.
- */
 trait HasTitles
 {
     /**
