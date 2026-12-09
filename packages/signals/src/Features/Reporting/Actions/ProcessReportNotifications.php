@@ -8,11 +8,11 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Contracts\ReportReadyTransport;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportNotificationDestination;
+use AIArmada\Signals\Features\Reporting\Api\ReportRequester;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
 use Throwable;
@@ -36,7 +36,7 @@ final readonly class ProcessReportNotifications
                         $query->where(fn ($pending) => $pending->where('notification_status', 'pending')->where('notification_available_at', '<=', $now))
                             ->orWhere(fn ($leased) => $leased->where('notification_status', 'processing')->where('notification_lease_until', '<=', $now));
                     })->orderBy('notification_available_at')->orderBy('id')->lock('FOR UPDATE SKIP LOCKED')
-                    ->first(['id', 'requester_type', 'requester_id', 'tracked_property_id', 'notification_channel', 'notification_destination', 'notification_status', 'notification_attempts']);
+                    ->first(['id', 'owner_type', 'owner_id', 'owner_scope', 'requester_type', 'requester_id', 'tracked_property_id', 'notification_channel', 'notification_destination', 'notification_status', 'notification_attempts']);
 
                 if ($row === null) {
                     return null;
@@ -66,7 +66,7 @@ final readonly class ProcessReportNotifications
             $status = 'sent';
 
             try {
-                $requester = Auth::createUserProvider()?->retrieveById($record->requester_id);
+                $requester = ReportRequester::resolve($record->requester_type, $record->requester_id);
 
                 if (! $requester instanceof Model || $requester->getMorphClass() !== $record->requester_type
                     || ! Gate::forUser($requester)->allows('signal-report.view')
@@ -79,7 +79,9 @@ final readonly class ProcessReportNotifications
                 $this->telemetry->requirePropertyCurrency($record->tracked_property_id);
                 $destination = ReportNotificationDestination::resolve($requester, $record->notification_channel, $record->notification_destination);
 
-                if (! SignalReportExport::query()->forOwner()->whereKey($record->id)->where('status', 'ready')->where('expires_at', '>', CarbonImmutable::now())->exists()) {
+                if (! SignalReportExport::query()->forOwner()->whereKey($record->id)->where('status', 'ready')->where('notification_status', 'processing')
+                    ->where('notification_attempts', $record->notification_attempts)->where('notification_lease_until', '>', CarbonImmutable::now())
+                    ->where('expires_at', '>', CarbonImmutable::now())->exists()) {
                     throw new InvalidArgumentException('Report is unavailable.');
                 }
 

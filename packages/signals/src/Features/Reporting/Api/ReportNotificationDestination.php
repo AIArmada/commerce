@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Signals\Features\Reporting\Api;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
@@ -21,6 +22,7 @@ final class ReportNotificationDestination
 
         $owner = OwnerContext::resolve();
         OwnerContext::assertResolvedOrExplicitGlobal($owner, 'Report notification requires an owner context.');
+        $owner = SignalReportExport::ownerScopeConfig()->enabled ? $owner : null;
         $destination = config('signals.reporting.notifications.destinations.' . $channel . '.' . $key);
 
         if (! is_array($destination) || ! array_key_exists('owner_type', $destination) || ! array_key_exists('owner_id', $destination)

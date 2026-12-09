@@ -340,6 +340,7 @@ return [
     ],
 
     'reporting' => [
+        'requester_provider' => env('SIGNALS_REPORT_REQUESTER_PROVIDER'),
         'notifications' => ['destinations' => ['email' => [], 'slack' => [], 'webhook' => []]],
         'funnel' => [
             'default_window_days' => 90,

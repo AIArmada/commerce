@@ -8,12 +8,12 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportScheduleClock;
+use AIArmada\Signals\Features\Reporting\Api\ReportRequester;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportSchedule;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
 use Throwable;
@@ -42,7 +42,7 @@ final readonly class ProcessReportSchedules
 
                 try {
                     return $connection->transaction(function () use ($schedule, $now): string {
-                        $requester = Auth::createUserProvider()?->retrieveById($schedule->requester_id);
+                        $requester = ReportRequester::resolve($schedule->requester_type, $schedule->requester_id);
 
                         if (! $requester instanceof Model || $requester->getMorphClass() !== $schedule->requester_type
                             || ! Gate::forUser($requester)->allows('signal-report.view') || ! Gate::forUser($requester)->allows('signal-report.export')
