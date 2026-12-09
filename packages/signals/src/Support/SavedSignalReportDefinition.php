@@ -631,9 +631,9 @@ final class SavedSignalReportDefinition
 
     /**
      * @param  array<string, mixed>  $settings
-     * @return array<string, mixed>|null
+     * @return array<string, mixed>
      */
-    private static function normalizeRetentionSettings(array $settings): ?array
+    private static function normalizeRetentionSettings(array $settings): array
     {
         $mode = self::retentionMode($settings);
         $windows = self::retentionWindows($settings);
