@@ -35,8 +35,8 @@ Use `Features\Impersonation\Api\ImpersonationApi`. The actor must be the current
 From the commerce monorepo root:
 
 ```sh
-php packages/authz/tools/package-check.php --root=packages/authz
-./vendor/bin/phpstan analyse -c packages/authz/tools/package-phpstan.neon --autoload-file=packages/authz/tools/Architecture/PackageOwnedWriteRule.php --no-progress
+vendor/bin/dune architecture
+composer test:phpstan
 ./vendor/bin/pint --test packages/authz packages/filament-authz
 ./vendor/bin/pest tests/src/Authz tests/src/FilamentAuthz tests/src/FilamentAuthzScoped
 ```

@@ -180,3 +180,36 @@ it('keeps runtime database code free of unsupported database dialects', function
 
     expect($violations)->toBe([]);
 });
+
+it('keeps Commerce Support independent of development architecture tooling', function (): void {
+    $package = dirname(__DIR__, 4) . '/packages/commerce-support';
+    $manifest = readCommerceSupportComposerManifest($package . '/composer.json');
+
+    expect($manifest['require'] ?? [])->not->toHaveKey('aiarmada/dune')
+        ->and($manifest['require-dev'] ?? [])->not->toHaveKey('aiarmada/dune')
+        ->and($manifest['scripts'] ?? [])->not->toHaveKey('arch:writes')
+        ->and(is_dir($package . '/tools'))->toBeFalse();
+});
+
+it('delegates development architecture tooling to the root Dune dependency', function (): void {
+    $root = dirname(__DIR__, 4);
+    $manifest = readCommerceSupportComposerManifest($root . '/composer.json');
+
+    expect($manifest['require'] ?? [])->not->toHaveKey('aiarmada/dune')
+        ->and($manifest['require-dev'] ?? [])->toHaveKey('aiarmada/dune');
+
+    foreach (glob($root . '/packages/*/composer.json') ?: [] as $path) {
+        $package = readCommerceSupportComposerManifest($path);
+
+        expect($package['require'] ?? [])->not->toHaveKey('aiarmada/dune')
+            ->and($package['require-dev'] ?? [])->not->toHaveKey('aiarmada/dune')
+            ->and($package['scripts'] ?? [])->not->toHaveKey('arch:writes')
+            ->and(is_dir(dirname($path) . '/tools/Architecture'))->toBeFalse()
+            ->and(is_file(dirname($path) . '/tools/package-check.php'))->toBeFalse()
+            ->and(is_file(dirname($path) . '/tools/arch-writes.php'))->toBeFalse()
+            ->and(is_file(dirname($path) . '/tools/package-phpstan.neon'))->toBeFalse()
+            ->and(is_file(dirname($path) . '/tools/architecture.json'))->toBeFalse();
+    }
+
+    expect(is_dir($root . '/tools/dune-cutover'))->toBeFalse();
+});

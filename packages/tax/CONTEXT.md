@@ -32,7 +32,7 @@ keywords:
 
 ## Architecture
 - Single package: zones, rates, classes and exemptions are one tightly coupled tax-calculation policy; all four tables serve that policy.
-- Verify with `composer arch:check` from the package root. Package Pest architecture tests are included in the monorepo test suite.
+- Verify with `vendor/bin/dune architecture` from the Commerce monorepo root. Package Pest architecture tests are included in the monorepo test suite.
 
 ## Guardrails
 - Owns models, actions, services, events, calculations, and persistence rules.

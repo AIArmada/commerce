@@ -9,4 +9,4 @@ Organizations owns organization lifecycle and ownership invariants. Invoke Creat
 
 ## Verification
 
-From the Commerce monorepo root, run `composer --working-dir=packages/organizations arch:check`, scoped Pest, PHPStan and Pint. Update callers and tests when moving APIs; remove superseded code in the same change.
+From the Commerce monorepo root, run `vendor/bin/dune architecture`, scoped Pest, PHPStan and Pint. Update callers and tests when moving APIs; remove superseded code in the same change.

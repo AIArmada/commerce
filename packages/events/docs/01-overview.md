@@ -25,7 +25,7 @@ packages/events/
 ├── database/
 ├── docs/
 ├── resources/boost/     # downstream Laravel Boost guidelines + skill
-└── tools/               # architecture.json + package-check.php + PHPStan OwnedWriteRule
+└── tools/               # package-specific development tooling
 ```
 
 Each feature folder contains `feature.json` (manifest), `FeatureModule` (registration/boot hooks), and any of `Actions/`, `Api/`, `Queries/`, `Models/`, `Policies/`, `States/`, `Extensions/`, `EntryPoints/`.

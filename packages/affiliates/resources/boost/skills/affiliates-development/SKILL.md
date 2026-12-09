@@ -18,7 +18,7 @@ Use the modular Dune affiliate engine through feature APIs; never import another
 Verification from the commerce monorepo root:
 
 ```bash
-composer --working-dir=packages/affiliates arch:check
+vendor/bin/dune architecture
 vendor/bin/phpstan analyse packages/affiliates/src --level=6
 vendor/bin/pest --parallel tests/src/Affiliates
 ```

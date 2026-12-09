@@ -9,9 +9,6 @@
         "filament/filament": "^5.12.5",
         "php": "^8.6"
     },
-    "require-dev": {
-        "nikic/php-parser": "^5.10.0"
-    },
     "autoload": {
         "psr-4": {
             "AIArmada\\FilamentMembership\\": "src/"
@@ -21,14 +18,5 @@
         "sort-packages": true
     },
     "minimum-stability": "dev",
-    "prefer-stable": true,
-    "scripts": {
-        "arch:boundaries": "@php tools/package-check.php",
-        "arch:boundaries:diff": "@php tools/package-check.php --diff-base=main",
-        "arch:writes": "@php tools/arch-writes.php",
-        "arch:check": [
-            "@arch:boundaries",
-            "@arch:writes"
-        ]
-    }
+    "prefer-stable": true
 }

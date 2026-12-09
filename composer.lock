@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8205ba993c173d35c33b8018562bd52b",
+    "content-hash": "78dd8393f0823d1a24439d4db72d221b",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -8623,20 +8623,17 @@
     "packages-dev": [
         {
             "name": "aiarmada/authz",
-            "version": "dev-dcbcdf91eea23d8e787bbb27d2f2cf2bcc99fbf6",
+            "version": "dev-aee01720b8970f40b92bc85df7c38a317f1ea7c8",
             "dist": {
                 "type": "path",
                 "url": "packages/authz",
-                "reference": "3ee3b835f467619e852d7dc48e7cd82e66de5643"
+                "reference": "00615c78ef4c81773453876cb7ad2c19889f9e45"
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
                 "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3",
                 "spatie/laravel-permission": "^8.5.2"
-            },
-            "require-dev": {
-                "nikic/php-parser": "^5.10.0"
             },
             "suggest": {
                 "aiarmada/filament-authz": "Optional integration"
@@ -8657,21 +8654,6 @@
                     "src/helpers.php"
                 ]
             },
-            "scripts": {
-                "arch:boundaries": [
-                    "@php tools/package-check.php"
-                ],
-                "arch:boundaries:diff": [
-                    "@php tools/package-check.php --diff-base=main"
-                ],
-                "arch:writes": [
-                    "@php ../../vendor/bin/phpstan analyse -c tools/package-phpstan.neon --autoload-file=tools/Architecture/PackageOwnedWriteRule.php --no-progress"
-                ],
-                "arch:check": [
-                    "@arch:boundaries",
-                    "@arch:writes"
-                ]
-            },
             "license": [
                 "MIT"
             ],
@@ -8682,11 +8664,11 @@
         },
         {
             "name": "aiarmada/commerce-support",
-            "version": "dev-dcbcdf91eea23d8e787bbb27d2f2cf2bcc99fbf6",
+            "version": "dev-aee01720b8970f40b92bc85df7c38a317f1ea7c8",
             "dist": {
                 "type": "path",
                 "url": "packages/commerce-support",
-                "reference": "5b7083c81b1404a69920a883946c9837438edb86"
+                "reference": "4bf056a19ac4e306b83f8a0a15792127df121453"
             },
             "require": {
                 "akaunting/laravel-money": "^6.1.0",
@@ -8713,9 +8695,6 @@
                 "spatie/laravel-translatable": "^6.15.0",
                 "spatie/laravel-webhook-client": "^3.7.0"
             },
-            "require-dev": {
-                "nikic/php-parser": "^5.10.0"
-            },
             "suggest": {
                 "filament/filament": "Required to use the optional Commerce Navigation Filament plugin.",
                 "laravel/octane": "Required for high-performance Octane support"
@@ -8737,21 +8716,6 @@
                     "AIArmada\\CommerceSupport\\Database\\Seeders\\": "database/seeders/"
                 }
             },
-            "scripts": {
-                "arch:boundaries": [
-                    "@php tools/package-check.php"
-                ],
-                "arch:boundaries:diff": [
-                    "@php tools/package-check.php --diff-base=main"
-                ],
-                "arch:writes": [
-                    "@php ../../vendor/bin/phpstan analyse -c tools/package-phpstan.neon --autoload-file=tools/Architecture/PackageOwnedWriteRule.php --no-progress"
-                ],
-                "arch:check": [
-                    "@arch:boundaries",
-                    "@arch:writes"
-                ]
-            },
             "license": [
                 "MIT"
             ],
@@ -8766,12 +8730,132 @@
             }
         },
         {
+            "name": "aiarmada/dune",
+            "version": "dev-main",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/AIArmada/dune.git",
+                "reference": "bf3ed028af5ff5ab98835900a0a6884f3cd9361e2bf7dcf004d38f960d4d3aa7"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/AIArmada/dune/zipball/bf3ed028af5ff5ab98835900a0a6884f3cd9361e2bf7dcf004d38f960d4d3aa7",
+                "reference": "bf3ed028af5ff5ab98835900a0a6884f3cd9361e2bf7dcf004d38f960d4d3aa7",
+                "shasum": ""
+            },
+            "require": {
+                "ext-dom": "*",
+                "ext-libxml": "*",
+                "ext-tokenizer": "*",
+                "larastan/larastan": "^3.16.0",
+                "laravel/pint": "^1.32.3",
+                "league/commonmark": "^2.10.11",
+                "nikic/php-parser": "^5.10.0",
+                "pestphp/pest": "^5.4.0",
+                "php": "^8.6",
+                "phpstan/phpstan": "^2.4.0",
+                "rector/rector": "^2.9.3",
+                "symfony/process": "^8.2.0"
+            },
+            "require-dev": {
+                "laravel/framework": "^13.45.0"
+            },
+            "suggest": {
+                "laravel/boost": "Optional Laravel ecosystem context and integration with Dune guidelines and skills",
+                "orchestra/testbench": "Boots a Laravel application for package integration tests"
+            },
+            "default-branch": true,
+            "bin": [
+                "bin/dune"
+            ],
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "AIArmada\\Dune\\": "src/"
+                }
+            },
+            "scripts": {
+                "dune:check": [
+                    "@php bin/dune check"
+                ],
+                "test": [
+                    "Composer\\Config::disableProcessTimeout",
+                    "@dune:check",
+                    "@dune:tests"
+                ],
+                "ci": [
+                    "Composer\\Config::disableProcessTimeout",
+                    "@dune:ci"
+                ],
+                "dune:ci": [
+                    "@php bin/dune ci"
+                ],
+                "dune:architecture": [
+                    "@php bin/dune architecture"
+                ],
+                "dune:analyse": [
+                    "@php bin/dune analyse"
+                ],
+                "dune:lint": [
+                    "@php bin/dune lint"
+                ],
+                "dune:format": [
+                    "@php bin/dune format"
+                ],
+                "dune:refactor": [
+                    "@php bin/dune refactor"
+                ],
+                "dune:doctor": [
+                    "@php bin/dune doctor"
+                ],
+                "dune:sync": [
+                    "@php bin/dune sync"
+                ],
+                "dune:inventory": [
+                    "@php bin/dune inventory"
+                ],
+                "dune:rules": [
+                    "@php bin/dune rules"
+                ],
+                "dune:cache:check": [
+                    "@php bin/dune cache:check"
+                ],
+                "dune:routes:snapshot": [
+                    "@php bin/dune routes:snapshot"
+                ],
+                "dune:routes:compare": [
+                    "@php bin/dune routes:compare"
+                ],
+                "dune:coverage": [
+                    "@php bin/dune coverage"
+                ],
+                "dune:verify:map": [
+                    "@php bin/dune verify:map"
+                ],
+                "dune:tests": [
+                    "@php bin/dune tests"
+                ],
+                "dune:ci:prepare": [
+                    "@php bin/dune ci:prepare"
+                ]
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Executable Laravel Dune architecture governance and native agent resources with optional Boost integration",
+            "support": {
+                "source": "https://github.com/AIArmada/dune/tree/main",
+                "issues": "https://github.com/AIArmada/dune/issues"
+            },
+            "time": "2026-12-09T08:22:03+00:00"
+        },
+        {
             "name": "aiarmada/filament-membership",
-            "version": "dev-dcbcdf91eea23d8e787bbb27d2f2cf2bcc99fbf6",
+            "version": "dev-aee01720b8970f40b92bc85df7c38a317f1ea7c8",
             "dist": {
                 "type": "path",
                 "url": "packages/filament-membership",
-                "reference": "ed02184d07a88e124a5fe1c0069f23b13b6b6e49"
+                "reference": "2bcd20eac89cdc3c2d0ff968da4cdf650a5b5b6c"
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
@@ -8779,29 +8863,11 @@
                 "filament/filament": "^5.12.5",
                 "php": "^8.6"
             },
-            "require-dev": {
-                "nikic/php-parser": "^5.10.0"
-            },
             "type": "library",
             "autoload": {
                 "psr-4": {
                     "AIArmada\\FilamentMembership\\": "src/"
                 }
-            },
-            "scripts": {
-                "arch:boundaries": [
-                    "@php tools/package-check.php"
-                ],
-                "arch:boundaries:diff": [
-                    "@php tools/package-check.php --diff-base=main"
-                ],
-                "arch:writes": [
-                    "@php tools/arch-writes.php"
-                ],
-                "arch:check": [
-                    "@arch:boundaries",
-                    "@arch:writes"
-                ]
             },
             "license": [
                 "MIT"
@@ -8813,11 +8879,11 @@
         },
         {
             "name": "aiarmada/filament-organizations",
-            "version": "dev-dcbcdf91eea23d8e787bbb27d2f2cf2bcc99fbf6",
+            "version": "dev-aee01720b8970f40b92bc85df7c38a317f1ea7c8",
             "dist": {
                 "type": "path",
                 "url": "packages/filament-organizations",
-                "reference": "e50aceef75c773e9cf76528e1e9b6b75139d5f09"
+                "reference": "d956bf94a17ae209c4f6aa2fc802cc20ce325351"
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
@@ -8841,21 +8907,6 @@
                     "AIArmada\\FilamentOrganizations\\": "src/"
                 }
             },
-            "scripts": {
-                "arch:boundaries": [
-                    "@php tools/package-check.php"
-                ],
-                "arch:boundaries:diff": [
-                    "@php tools/package-check.php --diff-base=main"
-                ],
-                "arch:writes": [
-                    "@php tools/arch-writes.php"
-                ],
-                "arch:check": [
-                    "@arch:boundaries",
-                    "@arch:writes"
-                ]
-            },
             "license": [
                 "MIT"
             ],
@@ -8878,11 +8929,11 @@
         },
         {
             "name": "aiarmada/filament-referrals",
-            "version": "dev-dcbcdf91eea23d8e787bbb27d2f2cf2bcc99fbf6",
+            "version": "dev-aee01720b8970f40b92bc85df7c38a317f1ea7c8",
             "dist": {
                 "type": "path",
                 "url": "packages/filament-referrals",
-                "reference": "fc09eba80410c1f6f5b1b038cfd5b2b2346b209a"
+                "reference": "2c96e5daea08617302ee736b51e9626ed22024ec"
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
@@ -8890,9 +8941,6 @@
                 "filament/filament": "^5.12.5",
                 "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
-            },
-            "require-dev": {
-                "nikic/php-parser": "^5.10.0"
             },
             "type": "library",
             "extra": {
@@ -8907,21 +8955,6 @@
                     "AIArmada\\FilamentReferrals\\": "src/"
                 }
             },
-            "scripts": {
-                "arch:boundaries": [
-                    "@php tools/package-check.php"
-                ],
-                "arch:boundaries:diff": [
-                    "@php tools/package-check.php --diff-base=main"
-                ],
-                "arch:writes": [
-                    "@php ../../vendor/bin/phpstan analyse -c tools/package-phpstan.neon --autoload-file=tools/Architecture/PackageOwnedWriteRule.php --no-progress"
-                ],
-                "arch:check": [
-                    "@arch:boundaries",
-                    "@arch:writes"
-                ]
-            },
             "license": [
                 "MIT"
             ],
@@ -8932,11 +8965,11 @@
         },
         {
             "name": "aiarmada/membership",
-            "version": "dev-dcbcdf91eea23d8e787bbb27d2f2cf2bcc99fbf6",
+            "version": "dev-aee01720b8970f40b92bc85df7c38a317f1ea7c8",
             "dist": {
                 "type": "path",
                 "url": "packages/membership",
-                "reference": "dc7fdcf6ede89fd48dc8fcebe6f3d9c4b84d81ea"
+                "reference": "d4ee296f32b920e49dbf11e48597d9eaa50df50e"
             },
             "require": {
                 "aiarmada/authz": "self.version",
@@ -8958,21 +8991,6 @@
                     "AIArmada\\Membership\\": "src/"
                 }
             },
-            "scripts": {
-                "arch:boundaries": [
-                    "@php tools/package-check.php"
-                ],
-                "arch:boundaries:diff": [
-                    "@php tools/package-check.php --diff-base=main"
-                ],
-                "arch:writes": [
-                    "@php ../../vendor/bin/phpstan analyse -c tools/package-phpstan.neon --autoload-file=tools/Architecture/PackageOwnedWriteRule.php --no-progress"
-                ],
-                "arch:check": [
-                    "@arch:boundaries",
-                    "@arch:writes"
-                ]
-            },
             "license": [
                 "MIT"
             ],
@@ -8983,11 +9001,11 @@
         },
         {
             "name": "aiarmada/organizations",
-            "version": "dev-dcbcdf91eea23d8e787bbb27d2f2cf2bcc99fbf6",
+            "version": "dev-aee01720b8970f40b92bc85df7c38a317f1ea7c8",
             "dist": {
                 "type": "path",
                 "url": "packages/organizations",
-                "reference": "a0776f4cacd9a1df24486935cbadedc9404d8274"
+                "reference": "bb2221c10f147d8fa0bcd443e9a804622048bfaf"
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
@@ -9007,21 +9025,6 @@
                 "psr-4": {
                     "AIArmada\\Organizations\\": "src/"
                 }
-            },
-            "scripts": {
-                "arch:boundaries": [
-                    "@php tools/package-check.php"
-                ],
-                "arch:boundaries:diff": [
-                    "@php tools/package-check.php --diff-base=main"
-                ],
-                "arch:writes": [
-                    "@php tools/arch-writes.php"
-                ],
-                "arch:check": [
-                    "@arch:boundaries",
-                    "@arch:writes"
-                ]
             },
             "license": [
                 "MIT"
@@ -9046,20 +9049,17 @@
         },
         {
             "name": "aiarmada/referrals",
-            "version": "dev-dcbcdf91eea23d8e787bbb27d2f2cf2bcc99fbf6",
+            "version": "dev-aee01720b8970f40b92bc85df7c38a317f1ea7c8",
             "dist": {
                 "type": "path",
                 "url": "packages/referrals",
-                "reference": "9b2e7ca59fa46d54c12128a80856333cb5e151dd"
+                "reference": "796541dde455b3fda904c54539f9b1b7efc6e2d2"
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
                 "lorisleiva/laravel-actions": "^2.13.0",
                 "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
-            },
-            "require-dev": {
-                "nikic/php-parser": "^5.10.0"
             },
             "suggest": {
                 "aiarmada/affiliates": "Provides the affiliate cash fulfilment rail.",
@@ -9079,21 +9079,6 @@
                     "AIArmada\\Referrals\\": "src/",
                     "AIArmada\\Referrals\\Database\\Factories\\": "database/factories/"
                 }
-            },
-            "scripts": {
-                "arch:boundaries": [
-                    "@php tools/package-check.php"
-                ],
-                "arch:boundaries:diff": [
-                    "@php tools/package-check.php --diff-base=main"
-                ],
-                "arch:writes": [
-                    "@php ../../vendor/bin/phpstan analyse -c tools/package-phpstan.neon --autoload-file=tools/Architecture/PackageOwnedWriteRule.php --no-progress"
-                ],
-                "arch:check": [
-                    "@arch:boundaries",
-                    "@arch:writes"
-                ]
             },
             "license": [
                 "MIT"
@@ -18970,7 +18955,9 @@
     ],
     "aliases": [],
     "minimum-stability": "dev",
-    "stability-flags": {},
+    "stability-flags": {
+        "aiarmada/dune": 20
+    },
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {

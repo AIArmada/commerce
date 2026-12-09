@@ -273,10 +273,9 @@ jobs:
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -ignore 'unexpected key "queue"'
       - name: Validate CI scripts
         run: |
-          bash -n .github/scripts/check-dune.sh
           bash -n .github/scripts/configure-postgres-tests.sh
           bash -n .github/scripts/test-events-isolated.sh
-          python3 -m py_compile .github/scripts/run-dune-package.py .github/scripts/resolve-affected-packages.py .github/scripts/shard-pest-by-timing.py .github/scripts/test-ci-selection.py
+          python3 -m py_compile .github/scripts/resolve-affected-packages.py .github/scripts/shard-pest-by-timing.py .github/scripts/test-ci-selection.py
           python3 .github/scripts/test-ci-selection.py
 
   dependencies:
@@ -418,7 +417,7 @@ jobs:
           key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'stubs/phpstan/**') }}-${{ github.sha }}
 
   dune-architecture:
-    name: Dune package architecture
+    name: Dune integration
     needs: [changes, dependencies]
     if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.php == 'true' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-full-suite')) && needs.changes.outputs.affected_packages != '[]'
     runs-on: ubuntu-latest
@@ -435,28 +434,41 @@ jobs:
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
           run-scripts: 'false'
-      - name: Restore Dune architecture cache
-        id: dune-cache
-        uses: actions/cache/restore@v6
+      - name: Verify canonical Dune installation and published assets
+        run: |
+          vendor/bin/dune doctor
+          vendor/bin/dune sync
+          git diff --exit-code -- composer.json AGENTS.md .dune .agents/skills/dune-development .github/skills/dune-development
+      - name: Verify standalone responsibility
+        run: vendor/bin/pest --no-tia tests/src/CommerceSupport/Architecture/CommerceSupportArchitectureTest.php --filter='development architecture tooling'
+
+  dune-conformance:
+    name: Dune architecture conformance
+    needs: [changes, dependencies]
+    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.php == 'true' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-full-suite')) && needs.changes.outputs.affected_packages != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
         with:
-          path: build/phpstan-arch-*
-          key: ${{ runner.os }}-dune-arch-v2-${{ hashFiles('composer.lock', 'packages/*/tools/**') }}-${{ github.sha }}
-          restore-keys: ${{ runner.os }}-dune-arch-v2-${{ hashFiles('composer.lock', 'packages/*/tools/**') }}-
-      - name: Verify Dune architecture
-        id: run-dune
-        env:
-          CHANGED_PACKAGES: ${{ needs.changes.outputs.affected_packages }}
-        run: bash .github/scripts/check-dune.sh
-      - name: Trim Dune compiled containers before cache save
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.dune-cache.outputs.cache-hit != 'true' && steps.run-dune.outcome == 'success' }}
-        run: rm -rf build/phpstan-arch-*/cache
-      - name: Save Dune architecture cache
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.dune-cache.outputs.cache-hit != 'true' && steps.run-dune.outcome == 'success' }}
-        continue-on-error: true
-        uses: actions/cache/save@v6
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
         with:
-          path: build/phpstan-arch-*
-          key: ${{ runner.os }}-dune-arch-v2-${{ hashFiles('composer.lock', 'packages/*/tools/**') }}-${{ github.sha }}
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Run canonical Dune architecture
+        run: vendor/bin/dune architecture
+      - name: Run canonical Dune ownership analysis
+        if: always() && !cancelled()
+        run: vendor/bin/dune analyse
+      - name: Report outstanding conformance
+        if: failure()
+        run: |
+          echo 'Native Dune conformance remains outstanding under issue #116. This check reports its actual failure independently of substitution CI.' >> "$GITHUB_STEP_SUMMARY"
 
   tests:
     name: Pest - Shard ${{ matrix.shard }}

@@ -21,7 +21,7 @@ app(GeographyReferenceEditor::class)->city((string) $city->getKey(), $validatedD
 From the commerce monorepo root:
 
 ```sh
-composer --working-dir=packages/filament-addressing arch:check
+vendor/bin/dune architecture
 ./vendor/bin/pint --test packages/filament-addressing
 ./vendor/bin/pest tests/src/FilamentAddressing
 ```

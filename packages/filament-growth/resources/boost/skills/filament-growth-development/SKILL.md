@@ -9,4 +9,4 @@ Filament Growth provides administration and reporting for the Growth experiment 
 
 ## Verification
 
-From the Commerce monorepo root, run `composer --working-dir=packages/filament-growth arch:check`, the affected Pest tests, PHPStan and Pint. Update callers directly when public APIs move; do not introduce compatibility wrappers.
+From the Commerce monorepo root, run `vendor/bin/dune architecture`, the affected Pest tests, PHPStan and Pint. Update callers directly when public APIs move; do not introduce compatibility wrappers.

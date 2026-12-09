@@ -20,8 +20,7 @@ under `packages/events/`.
 - **Single-writer ownership**: durable writes live in the owning feature's
   `Actions`/`Persistence` classes. Cross-feature calls go through the feature's
   `Api` interface (`Features\<Feature>\Api\`). Verify with
-  `composer arch:check` (AST boundaries + Larastan OwnedWriteRule); keep
-  `tools/architecture.json` at `"exceptions": []`.
+  root `vendor/bin/dune architecture`; fix violations without suppressions.
 - **Pure boundaries**: `src/Contracts` and `src/Data` are `interface`, `enum`,
   and `final readonly class` only — zero Eloquent, zero `Illuminate\Http`, zero
   `spatie/laravel-data`. Public contracts take and return scalar IDs.
@@ -82,7 +81,7 @@ under `packages/events/`.
   (`./vendor/bin/pest --parallel tests/src/Events` from the monorepo root).
 - Static analysis: `php vendor/bin/phpstan analyse packages/events/src
   packages/filament-events/src --level=6 --no-progress` from the monorepo root.
-- Architecture: `composer --working-dir=packages/events arch:check`.
+- Architecture: `vendor/bin/dune architecture`.
 - Formatting: `./vendor/bin/pint --test` on changed files.
 
 ## Documentation

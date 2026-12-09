@@ -15,7 +15,8 @@
     "vendor",
     "docs",
     "demo",
-    "resources/boost"
+    "resources/boost",
+    ".dune"
   ],
   "rules": {
     "declare_strict_types": true,

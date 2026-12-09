@@ -1,51 +1,39 @@
 {
-  "name": "aiarmada/filament-promotions",
-  "description": "A Filament v5 plugin for administering promotions provided by the AIArmada promotions package",
-  "license": "MIT",
-  "homepage": "https://github.com/aiarmada/commerce",
-  "support": {
-    "issues": "https://github.com/aiarmada/commerce/issues",
-    "source": "https://github.com/aiarmada/commerce"
-  },
-  "require": {
-    "aiarmada/commerce-support": "self.version",
-    "aiarmada/promotions": "self.version",
-    "filament/filament": "^5.12.5",
-    "php": "^8.6"
-  },
-  "suggest": {
-    "aiarmada/filament-cart": "Enables deep linking from promotion usage to cart snapshots",
-    "aiarmada/filament-products": "Enables product-based promotion targeting",
-    "aiarmada/filament-vouchers": "Optional integration",
-    "aiarmada/vouchers": "Optional integration"
-  },
-  "autoload": {
-    "psr-4": {
-      "AIArmada\\FilamentPromotions\\": "src/"
-    }
-  },
-  "extra": {
-    "laravel": {
-      "providers": [
-        "AIArmada\\FilamentPromotions\\FilamentPromotionsServiceProvider"
-      ]
-    }
-  },
-  "config": {
-    "sort-packages": true
-  },
-  "minimum-stability": "dev",
-  "prefer-stable": true,
-  "require-dev": {
-    "nikic/php-parser": "^5.10.0"
-  },
-  "scripts": {
-    "arch:boundaries": "@php tools/package-check.php",
-    "arch:boundaries:diff": "@php tools/package-check.php --diff-base=main",
-    "arch:writes": "@php tools/arch-writes.php",
-    "arch:check": [
-      "@arch:boundaries",
-      "@arch:writes"
-    ]
-  }
+    "name": "aiarmada/filament-promotions",
+    "description": "A Filament v5 plugin for administering promotions provided by the AIArmada promotions package",
+    "license": "MIT",
+    "homepage": "https://github.com/aiarmada/commerce",
+    "support": {
+        "issues": "https://github.com/aiarmada/commerce/issues",
+        "source": "https://github.com/aiarmada/commerce"
+    },
+    "require": {
+        "aiarmada/commerce-support": "self.version",
+        "aiarmada/promotions": "self.version",
+        "filament/filament": "^5.12.5",
+        "php": "^8.6"
+    },
+    "suggest": {
+        "aiarmada/filament-cart": "Enables deep linking from promotion usage to cart snapshots",
+        "aiarmada/filament-products": "Enables product-based promotion targeting",
+        "aiarmada/filament-vouchers": "Optional integration",
+        "aiarmada/vouchers": "Optional integration"
+    },
+    "autoload": {
+        "psr-4": {
+            "AIArmada\\FilamentPromotions\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "AIArmada\\FilamentPromotions\\FilamentPromotionsServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
 }

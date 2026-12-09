@@ -103,7 +103,7 @@ and expose only `Api/*` across boundaries:
 
 Cross-feature calls use `Api\*`; writes go through `Actions`; reads use
 `Queries`. Admins/operators can prove boundaries with
-`php packages/affiliate-network/tools/package-check.php --root=packages/affiliate-network`.
+`vendor/bin/dune architecture` from the Commerce monorepo root.
 
 ## Admin surfaces
 

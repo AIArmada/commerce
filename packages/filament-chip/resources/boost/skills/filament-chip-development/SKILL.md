@@ -21,7 +21,7 @@ app(CreateSendInstruction::class)->handle('10.29', $bankAccountId, $description,
 From the commerce monorepo root:
 
 ```sh
-composer --working-dir=packages/filament-chip arch:check
+vendor/bin/dune architecture
 ./vendor/bin/pint --test packages/filament-chip
 ./vendor/bin/pest tests/src/FilamentChip
 ```

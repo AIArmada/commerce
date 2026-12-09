@@ -38,7 +38,7 @@ keywords:
 - `EventOrganizer` is an event-scoped organizer role/profile, not a tenant organization or a replacement for shared `persons.Person`.
 - `events.models.*` bindings must extend their non-final package base; `EventTemplate`, `EventTaxonomy`, `EventTerm`, `EventClassification`, approval/escalation, participant, change-log/update, search-document, walk-in/headcount models are final and use metadata or API seams. Register policies against each configured subclass because Laravel resolves policies by concrete class.
 - Form-extension fields persist through `ManageEventAction`/occurrence actions only when declared on the configured model's `$fillable`; owner/system IDs and lifecycle states/timestamps stay protected. `EventTerm` extensions use dotted `metadata.*`, merged on edit.
-- Keep `composer arch:check` (AST boundaries + Larastan `OwnedWriteRule`) green; `tools/architecture.json` must stay at `"exceptions": []`.
+- Keep root `vendor/bin/dune architecture` and root PHPStan green; do not suppress violations.
 - If admin UI changes too, audit `filament-events`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
