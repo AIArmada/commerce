@@ -17,6 +17,7 @@ use AIArmada\Signals\Features\Ingestion\Api\GoalsReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\JourneyReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\RetentionReportRead;
+use AIArmada\Signals\Features\Ingestion\EntryPoints\Console\ProcessSignalInboxCommand;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Console\PruneSignalsCommand;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Http\Middleware\VerifyTrustedSignalSignature;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Listeners\RecordCommerceSignal;
@@ -47,6 +48,7 @@ it('configures the package name, config, and migrations', function (): void {
     $package->shouldReceive('hasCommand')->once()->with(AggregateDailyMetricsCommand::class)->andReturnSelf();
     $package->shouldReceive('hasCommand')->once()->with(ProcessSignalAlertsCommand::class)->andReturnSelf();
     $package->shouldReceive('hasCommand')->once()->with(PruneSignalsCommand::class)->andReturnSelf();
+    $package->shouldReceive('hasCommand')->once()->with(ProcessSignalInboxCommand::class)->andReturnSelf();
 
     $provider = new SignalsServiceProvider(app());
     $provider->configurePackage($package);

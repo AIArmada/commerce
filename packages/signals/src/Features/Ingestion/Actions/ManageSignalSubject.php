@@ -7,6 +7,7 @@ namespace AIArmada\Signals\Features\Ingestion\Actions;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Support\SignalOwnershipGuard;
 use Carbon\CarbonImmutable;
@@ -23,6 +24,7 @@ final readonly class ManageSignalSubject
         $property = SignalOwnershipGuard::findPropertyOrFail($propertyId, $owner);
         $model = match ($kind) {
             'events' => SignalEvent::class,
+            'inbox' => SignalInbox::class,
             'identities' => SignalIdentity::class,
             'sessions' => SignalSession::class,
             default => throw new InvalidArgumentException('Unknown subject record type.'),
@@ -73,6 +75,7 @@ final readonly class ManageSignalSubject
                 'decided_at' => CarbonImmutable::now(), 'expires_at' => null,
             ]);
 
+            SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consent->id)->delete();
             SignalEvent::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consent->id)->delete();
             SignalSession::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consent->id)->delete();
             SignalIdentity::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consent->id)->delete();

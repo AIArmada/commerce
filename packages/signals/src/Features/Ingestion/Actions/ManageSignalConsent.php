@@ -7,6 +7,7 @@ namespace AIArmada\Signals\Features\Ingestion\Actions;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\SignalOwnershipGuard;
@@ -107,6 +108,13 @@ final readonly class ManageSignalConsent
                         'resolved_state' => null, 'resolved_city' => null, 'resolved_postcode' => null,
                         'resolved_formatted_address' => null, 'reverse_geocode_provider' => null,
                         'reverse_geocoded_at' => null,
+                    ]);
+            }
+
+            if ($consent->exists) {
+                SignalInbox::query()->forOwner()->where('tracked_property_id', $lockedProperty->id)
+                    ->where('consent_id', $consent->id)->where('status', 'pending')->update([
+                        'status' => 'discarded', 'payload' => null, 'failure_code' => 'consent_changed', 'processed_at' => CarbonImmutable::now(),
                     ]);
             }
 

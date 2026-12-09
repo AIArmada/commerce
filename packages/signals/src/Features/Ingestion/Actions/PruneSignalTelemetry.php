@@ -9,6 +9,7 @@ use AIArmada\Signals\Features\Alerts\Api\PruneAlertHistory;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Api\PruneRollups;
@@ -46,7 +47,14 @@ final readonly class PruneSignalTelemetry
             $consents = SignalConsent::query()->forOwner()->where('tracked_property_id', $property->id)
                 ->where('status', 'granted')->where('expires_at', '<=', $now);
             $ids = (clone $consents)->orderBy('id')->limit($limit)->lockForUpdate()->pluck('id');
+            SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)->whereIn('consent_id', $ids)->where('status', 'pending')->update([
+                'status' => 'discarded', 'payload' => null, 'failure_code' => 'consent_expired', 'processed_at' => $now,
+            ]);
             $count = $consents->whereIn('id', $ids)->update(['status' => 'expired', 'token_hash' => null, 'purposes' => '[]', 'decided_at' => $now]);
+
+            $receipts = SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)->where('status', '!=', 'pending')->where('processed_at', '<', $cutoff('events'));
+            $receiptIds = (clone $receipts)->orderBy('id')->limit($limit)->lockForUpdate()->pluck('id');
+            $receipts->whereIn('id', $receiptIds)->delete();
 
             $geo = (clone $sessions)->whereNotNull('geolocation_captured_at')
                 ->where('geolocation_captured_at', '<', $cutoff('geo'));

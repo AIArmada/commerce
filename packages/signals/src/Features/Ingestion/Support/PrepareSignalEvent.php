@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Ingestion\Support;
 
+use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Support\SignalCurrency;
@@ -62,11 +63,31 @@ final readonly class PrepareSignalEvent
             }
         }
 
-
-        $payload['occurred_at'] = $occurredAt->toIso8601String();
+        $payload['occurred_at'] = $occurredAt->toISOString();
         $payload['properties'] = $properties;
 
         return compact('payload', 'ingestionSource', 'sourceEventId', 'idempotencyKey', 'occurredAt', 'properties', 'revenueMinor', 'refundedMinor', 'activeDuration', 'currency');
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    public static function restrict(array $payload, SignalConsent $grant): array
+    {
+        $now = CarbonImmutable::now();
+
+        if (! $grant->allows('identity_linkage', $now)) {
+            unset($payload['external_id'], $payload['email'], $payload['traits']);
+        }
+
+        if (! $grant->allows('marketing', $now)) {
+            foreach (['source', 'medium', 'campaign', 'content', 'term', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'referrer'] as $field) {
+                unset($payload[$field]);
+            }
+        }
+
+        return $payload;
     }
 
     /** @param array<string, mixed> $payload */

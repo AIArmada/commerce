@@ -1,0 +1,103 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\Signals\Features\Ingestion\Actions;
+
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Signals\Exceptions\SignalConsentDenied;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Queries\CrossTenantQuery;
+use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Support\PrepareSignalEvent;
+use AIArmada\Signals\Features\Ingestion\Support\SignalPropertyFilter;
+use AIArmada\Signals\Support\SignalIdentifier;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
+
+final readonly class AcceptSignalInbox
+{
+    public function __construct(private PrepareSignalEvent $prepare, private ReadSignalConsent $consent, private SignalPropertyFilter $privacy) {}
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array{receipt_id: string|null, event_id: string|null, status: string, duplicate: bool}
+     */
+    public function accept(TrackedProperty $property, array $payload, bool $trusted): array
+    {
+        $prepared = $this->prepare->prepare($property, $payload, $trusted);
+        $key = SignalIdentifier::normalize($prepared['idempotencyKey']);
+
+        if ($key === null || $key !== $prepared['idempotencyKey']) {
+            throw new InvalidArgumentException('Deferred ingestion requires a valid idempotency key.');
+        }
+
+        $owner = OwnerContext::fromTypeAndId($property->owner_type, $property->owner_id);
+
+        if ($property->hasOwner() && $owner === null) {
+            throw new SignalConsentDenied;
+        }
+
+        return OwnerContext::withOwner($owner, fn (): array => $property->getConnection()->transaction(function () use ($property, $prepared, $payload, $key, $trusted): array {
+            $grant = $this->consent->lock($property, $payload);
+            $revision = $grant->revision();
+
+            if ($revision === null) {
+                throw new SignalConsentDenied;
+            }
+
+            $source = $prepared['ingestionSource'];
+            $existing = CrossTenantQuery::findExistingEvent($property, $source, $key);
+
+            if ($existing !== null) {
+                if ($existing->consent_id !== $grant->id) {
+                    throw new SignalConsentDenied;
+                }
+
+                return ['receipt_id' => null, 'event_id' => $existing->id, 'status' => 'processed', 'duplicate' => true];
+            }
+
+            $safe = PrepareSignalEvent::restrict($prepared['payload'], $grant);
+            $safe = array_intersect_key($safe, array_flip([
+                'event_name', 'event_category', 'external_id', 'anonymous_id', 'email', 'traits',
+                'session_identifier', 'session_started_at', 'occurred_at', 'path', 'url', 'referrer',
+                'country_code', 'device_type', 'device_brand', 'device_model', 'browser', 'browser_version',
+                'os', 'os_version', 'is_bot', 'source', 'medium', 'campaign', 'content', 'term',
+                'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'properties',
+            ]));
+            $safe['traits'] = $this->privacy->filter(is_array($safe['traits'] ?? null) ? $safe['traits'] : null);
+            $safe['idempotency_key'] = $key;
+            $safe['active_duration_milliseconds'] = $prepared['activeDuration'];
+
+            if ($trusted) {
+                $safe['source_event_id'] = $prepared['sourceEventId'];
+                $safe['revenue_minor'] = $prepared['revenueMinor'];
+                $safe['refunded_minor'] = $prepared['refundedMinor'];
+                $safe['currency'] = $prepared['currency'];
+            }
+
+            $now = CarbonImmutable::now();
+            $id = (string) Str::uuid7();
+            $inserted = SignalInbox::query()->insertOrIgnore([
+                'id' => $id, 'tracked_property_id' => $property->id,
+                'owner_type' => $property->owner_type, 'owner_id' => $property->owner_id,
+                'consent_id' => $grant->id, 'consent_revision' => $revision,
+                'ingestion_source' => $source, 'idempotency_key' => $key,
+                'payload' => json_encode($safe, JSON_THROW_ON_ERROR),
+                'status' => 'pending', 'attempts' => 0, 'available_at' => $now,
+                'created_at' => $now, 'updated_at' => $now,
+            ]);
+
+            $row = SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)
+                ->where('ingestion_source', $source)->where('idempotency_key', $key)->firstOrFail();
+
+            if ($row->consent_id !== $grant->id || $row->owner_type !== $property->owner_type || $row->owner_id !== $property->owner_id) {
+                throw new SignalConsentDenied;
+            }
+
+            return ['receipt_id' => $row->id, 'event_id' => $row->event_id, 'status' => $row->status, 'duplicate' => $inserted === 0];
+        }));
+    }
+}

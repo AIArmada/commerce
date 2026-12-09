@@ -44,6 +44,14 @@
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CleanUpTrackedProperty",
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalSubject",
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\PruneSignalTelemetry"
+    ],
+    "table:signal_inbox": [
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\AcceptSignalInbox",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ProcessSignalInbox",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalConsent",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalSubject",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CleanUpTrackedProperty",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\PruneSignalTelemetry"
     ]
   },
   "extensions": {

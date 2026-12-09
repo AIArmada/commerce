@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Alerts\Api\DetachPropertyAlerts;
 use AIArmada\Signals\Features\Ingestion\Api\TrackedPropertyDeleting;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Api\DetachPropertyReports;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -39,6 +40,7 @@ final readonly class CleanUpTrackedProperty
 
             $this->reports->detach($id);
             $this->alerts->detach($id);
+            SignalInbox::query()->forOwner()->where('tracked_property_id', $id)->delete();
             $property->events()->delete();
             $property->interactionRules()->delete();
             $property->sessions()->delete();

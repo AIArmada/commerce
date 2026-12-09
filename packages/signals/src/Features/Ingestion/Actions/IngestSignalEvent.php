@@ -51,7 +51,7 @@ final readonly class IngestSignalEvent
             'refundedMinor' => $refundedMinor,
             'activeDuration' => $activeDuration,
             'currency' => $currency,
-        ] = app(PrepareSignalEvent::class)->prepare($trackedProperty, $payload, $trusted);
+        ] = (new PrepareSignalEvent($this->propertyFilter))->prepare($trackedProperty, $payload, $trusted);
 
         $propertyTypes = $this->propertyTypeInferrer->infer($properties);
 
@@ -85,17 +85,8 @@ final readonly class IngestSignalEvent
                     }
                 }
 
-                if (! $grant->allows('identity_linkage', CarbonImmutable::now())) {
-                    unset($payload['external_id'], $payload['email'], $payload['traits']);
-                }
-
+                $payload = PrepareSignalEvent::restrict($payload, $grant);
                 $marketing = $grant->allows('marketing', CarbonImmutable::now());
-
-                if (! $marketing) {
-                    foreach (['source', 'medium', 'campaign', 'content', 'term', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'referrer'] as $field) {
-                        unset($payload[$field]);
-                    }
-                }
 
                 $identity = $this->resolveIdentity($trackedProperty, $payload, $occurredAt, $proof);
                 $session = $this->resolveSession->handle($trackedProperty, $identity, $payload, $proof);
