@@ -9,7 +9,7 @@ use Generator;
 final class ExplorerCsv
 {
     /**
-     * @param list<array{dimensions: array<string, string|null>, value: string|null}> $rows
+     * @param  list<array{dimensions: array<string, string|null>, value: string|null}>  $rows
      * @return Generator<int, string>
      */
     public static function lines(array $rows): Generator
@@ -34,7 +34,7 @@ final class ExplorerCsv
         }
     }
 
-    /** @param list<string> $cells */
+    /** @param  list<string>  $cells */
     private static function line(array $cells): string
     {
         return implode(',', array_map(static fn (string $cell): string => '"' . str_replace('"', '""', $cell) . '"', $cells)) . "\r\n";

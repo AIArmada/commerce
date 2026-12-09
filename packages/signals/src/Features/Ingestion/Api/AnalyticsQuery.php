@@ -17,9 +17,9 @@ final readonly class AnalyticsQuery
     public const array NUMERIC_FIELDS = ['active_duration_milliseconds', 'revenue_minor', 'refunded_minor', 'net_revenue_minor'];
 
     /**
-     * @param list<string> $eventNames
-     * @param list<string> $dimensions
-     * @param list<array{field: string, operator: string, value: string}> $conditions
+     * @param  list<string>  $eventNames
+     * @param  list<string>  $dimensions
+     * @param  list<array{field: string, operator: string, value: string}>  $conditions
      */
     public function __construct(
         public string $from,
@@ -121,7 +121,7 @@ final readonly class AnalyticsQuery
         return self::fromSettings($from->modify(sprintf('-%d days', $days))->format('Y-m-d'), $from->modify('-1 day')->format('Y-m-d'), $this->propertyId, $this->segmentId, $this->settings());
     }
 
-    /** @param array<string, mixed> $settings */
+    /** @param  array<string, mixed>  $settings */
     public static function fromSettings(string $from, string $until, ?string $propertyId, ?string $segmentId, array $settings): self
     {
         $allowed = ['event_names', 'metric', 'field', 'dimensions', 'conditions', 'percentile', 'limit'];

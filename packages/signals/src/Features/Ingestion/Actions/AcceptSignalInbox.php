@@ -103,6 +103,10 @@ final readonly class AcceptSignalInbox
                 'created_at' => $now, 'updated_at' => $now,
             ]);
 
+            if ($inserted === 1) {
+                return ['receipt_id' => $id, 'event_id' => null, 'status' => 'pending', 'duplicate' => false];
+            }
+
             $row = SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)
                 ->where('ingestion_source', $source)->where('idempotency_key', $key)->firstOrFail();
 
@@ -110,7 +114,7 @@ final readonly class AcceptSignalInbox
                 throw new SignalConsentDenied;
             }
 
-            return ['receipt_id' => $row->id, 'event_id' => $row->event_id, 'status' => $row->status, 'duplicate' => $inserted === 0];
+            return ['receipt_id' => $row->id, 'event_id' => $row->event_id, 'status' => $row->status, 'duplicate' => true];
         }));
     }
 }

@@ -159,6 +159,7 @@ it('discovers and resolves every built-in report extension', function (): void {
         'content_performance',
         'conversion_funnel',
         'devices',
+        'event_explorer',
         'goals',
         'journey',
         'live_activity',

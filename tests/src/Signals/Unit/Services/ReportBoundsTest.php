@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 
 uses(SignalsTestCase::class);
 
-function createBoundedReportProperty(string $suffix): TrackedProperty
+function createBoundedReportProperty(string $suffix, string $timezone = 'UTC'): TrackedProperty
 {
     /** @var User $owner */
     $owner = User::query()->create([
@@ -35,6 +35,7 @@ function createBoundedReportProperty(string $suffix): TrackedProperty
         'name' => 'Bounded Report Property ' . $suffix,
         'slug' => 'bounded-report-' . $suffix,
         'write_key' => 'bounded-report-' . $suffix,
+        'timezone' => $timezone,
     ]);
 }
 
@@ -200,8 +201,7 @@ it('counts every cohort member beyond twenty-five thousand identities', function
 });
 
 it('uses property-local half-open day ranges across raw reports and daily telemetry including daylight saving', function (): void {
-    $newYork = createBoundedReportProperty('new-york-date');
-    $newYork->update(['timezone' => 'America/New_York']);
+    $newYork = createBoundedReportProperty('new-york-date', 'America/New_York');
     $kualaLumpur = TrackedProperty::query()->create([
         'name' => 'Kuala Lumpur date',
         'slug' => 'kuala-lumpur-date',
