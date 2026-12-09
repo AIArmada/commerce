@@ -59,17 +59,14 @@ class TicketTypeComponent extends Model
         'quantity' => 1,
     ];
 
+    protected $table = 'ticket_type_components';
+
     protected $fillable = [
         'parent_ticket_type_id',
         'component_ticket_type_id',
         'quantity',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('ticketing.database.tables.ticket_type_components', 'ticket_type_components');
-    }
 
     protected function casts(): array
     {

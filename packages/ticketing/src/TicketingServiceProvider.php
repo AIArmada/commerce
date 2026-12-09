@@ -8,7 +8,6 @@ use AIArmada\Ticketing\Contracts\PassDeliveryServiceInterface;
 use AIArmada\Ticketing\Contracts\PassIssuerInterface;
 use AIArmada\Ticketing\Contracts\PassTransferServiceInterface;
 use AIArmada\Ticketing\Features\Passes\Services\DefaultPassDeliveryService;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use AIArmada\Ticketing\Platform\ExtensionRegistry;
 use AIArmada\Ticketing\Platform\FeatureCatalog;
 use AIArmada\Ticketing\Platform\FeatureModule;
@@ -34,16 +33,6 @@ final class TicketingServiceProvider extends PackageServiceProvider
 
     public function packageRegistered(): void
     {
-        $modelDefaults = [
-            'ticketing.models.ticket_type' => TicketType::class,
-        ];
-
-        foreach ($modelDefaults as $key => $model) {
-            if (! $this->app->make('config')->get($key)) {
-                $this->app->make('config')->set($key, $model);
-            }
-        }
-
         $this->app->singleton(PassDeliveryServiceInterface::class, function ($app) {
             return config('ticketing.notifications.ticket.enabled', true)
                 ? $app->make(DefaultPassDeliveryService::class)

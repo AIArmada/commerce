@@ -112,6 +112,8 @@ class TicketType extends Model
         'sort_order' => 0,
     ];
 
+    protected $table = 'ticket_types';
+
     protected $fillable = [
         'ticketable_type',
         'ticketable_id',
@@ -132,11 +134,6 @@ class TicketType extends Model
         'sort_order',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('ticketing.database.tables.ticket_types', 'ticket_types');
-    }
 
     protected function casts(): array
     {

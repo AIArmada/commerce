@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('ticketing.database.tables.ticket_types', 'ticket_types'), function (Blueprint $table): void {
+        Schema::create('ticket_types', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('ticketable_id');
             $table->string('ticketable_type');

@@ -2,27 +2,10 @@
 
 declare(strict_types=1);
 
-$tablePrefix = env('TICKETING_TABLE_PREFIX', 'ticket_');
-
 return [
-    'database' => [
-        'table_prefix' => $tablePrefix,
-        'tables' => [
-            'ticket_types' => env('TICKETING_TICKET_TYPES_TABLE', $tablePrefix . 'types'),
-            'ticket_type_components' => env('TICKETING_TICKET_TYPE_COMPONENTS_TABLE', $tablePrefix . 'type_components'),
-            'ticket_type_products' => env('TICKETING_TICKET_TYPE_PRODUCTS_TABLE', $tablePrefix . 'type_products'),
-            'ticket_type_seating_options' => env('TICKETING_TICKET_TYPE_SEATING_OPTIONS_TABLE', $tablePrefix . 'type_seating_options'),
-            'passes' => env('TICKETING_PASSES_TABLE', $tablePrefix . 'passes'),
-            'pass_holders' => env('TICKETING_PASS_HOLDERS_TABLE', $tablePrefix . 'pass_holders'),
-            'pass_transfers' => env('TICKETING_PASS_TRANSFERS_TABLE', $tablePrefix . 'pass_transfers'),
-        ],
-    ],
     'defaults' => [
         'currency' => env('TICKETING_CURRENCY', env('COMMERCE_CURRENCY', 'MYR')),
         'pass_no_prefix' => env('TICKETING_PASS_NO_PREFIX', 'PASS-'),
-    ],
-    'models' => [
-        'ticket_type' => null,
     ],
     'ticketable_types' => [],
     'allowed_ticketable_types' => [],

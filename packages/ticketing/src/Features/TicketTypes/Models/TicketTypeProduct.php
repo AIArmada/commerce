@@ -70,6 +70,8 @@ class TicketTypeProduct extends Model
         'sort_order' => 0,
     ];
 
+    protected $table = 'ticket_type_products';
+
     protected $fillable = [
         'ticket_type_id',
         'product_type',
@@ -81,11 +83,6 @@ class TicketTypeProduct extends Model
         'sort_order',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('ticketing.database.tables.ticket_type_products', 'ticket_type_products');
-    }
 
     protected function casts(): array
     {

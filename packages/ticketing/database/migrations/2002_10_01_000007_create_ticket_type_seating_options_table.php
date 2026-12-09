@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('ticketing.database.tables.ticket_type_seating_options', 'ticket_type_seating_options'), function (Blueprint $table): void {
+        Schema::create('ticket_type_seating_options', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('ticket_type_id')->index();
             $table->foreignUuid('seat_section_id')->nullable()->index();

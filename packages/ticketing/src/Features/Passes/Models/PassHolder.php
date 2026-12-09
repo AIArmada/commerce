@@ -66,6 +66,8 @@ class PassHolder extends Model
         'is_current' => true,
     ];
 
+    protected $table = 'ticket_pass_holders';
+
     protected $fillable = [
         'pass_id',
         'holder_type',
@@ -76,11 +78,6 @@ class PassHolder extends Model
         'transferred_at',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('ticketing.database.tables.pass_holders', 'ticket_pass_holders');
-    }
 
     protected function casts(): array
     {

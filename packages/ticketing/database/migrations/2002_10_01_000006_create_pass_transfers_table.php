@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('ticketing.database.tables.pass_transfers', 'ticket_pass_transfers'), function (Blueprint $table): void {
+        Schema::create('ticket_pass_transfers', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('pass_id')->index();
             $table->uuid('from_holder_id')->nullable()->index();

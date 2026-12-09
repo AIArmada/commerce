@@ -60,6 +60,8 @@ class PassTransfer extends Model
 
     protected $keyType = 'string';
 
+    protected $table = 'ticket_pass_transfers';
+
     protected $fillable = [
         'pass_id',
         'from_holder_id',
@@ -69,11 +71,6 @@ class PassTransfer extends Model
         'transferred_by_id',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('ticketing.database.tables.pass_transfers', 'ticket_pass_transfers');
-    }
 
     protected function casts(): array
     {

@@ -66,6 +66,8 @@ class TicketTypeSeatingOption extends Model
 
     protected $keyType = 'string';
 
+    protected $table = 'ticket_type_seating_options';
+
     protected $fillable = [
         'ticket_type_id',
         'seat_section_id',
@@ -74,11 +76,6 @@ class TicketTypeSeatingOption extends Model
         'allowed_quantity',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('ticketing.database.tables.ticket_type_seating_options', 'ticket_type_seating_options');
-    }
 
     protected function casts(): array
     {

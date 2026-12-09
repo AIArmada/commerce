@@ -10,43 +10,7 @@ The ticketing package configuration is located in `config/ticketing.php`.
 
 ### Tables
 
-```php
-'database' => [
-    'table_prefix' => 'ticket_',
-    'tables' => [
-        'ticket_types' => 'ticket_types',
-        'ticket_type_components' => 'ticket_type_components',
-        'ticket_type_products' => 'ticket_type_products',
-        'ticket_type_seating_options' => 'ticket_type_seating_options',
-        'passes' => 'ticket_passes',
-        'pass_holders' => 'ticket_pass_holders',
-        'pass_transfers' => 'ticket_pass_transfers',
-    ],
-],
-```
-
-> [!warning]
-> `TICKETING_TABLE_PREFIX` now applies to all seven tables. Installs that
-> customized the prefix while relying on the four type-table defaults must
-> rename those tables — or pin the previous names via
-> `TICKETING_TICKET_TYPES_TABLE`,
-> `TICKETING_TICKET_TYPE_COMPONENTS_TABLE`,
-> `TICKETING_TICKET_TYPE_PRODUCTS_TABLE`, and
-> `TICKETING_TICKET_TYPE_SEATING_OPTIONS_TABLE`. Per-table overrides keep
-> working unchanged and take precedence.
-
-Override any table name via environment variables:
-
-```
-TICKETING_TABLE_PREFIX=festival_
-TICKETING_TICKET_TYPES_TABLE=my_ticket_types
-TICKETING_TICKET_TYPE_COMPONENTS_TABLE=my_ticket_type_components
-TICKETING_TICKET_TYPE_PRODUCTS_TABLE=my_ticket_type_products
-TICKETING_TICKET_TYPE_SEATING_OPTIONS_TABLE=my_ticket_type_seating_options
-TICKETING_PASSES_TABLE=my_passes
-TICKETING_PASS_HOLDERS_TABLE=my_pass_holders
-TICKETING_PASS_TRANSFERS_TABLE=my_pass_transfers
-```
+The package owns seven fixed logical tables: `ticket_types`, `ticket_type_components`, `ticket_type_products`, `ticket_type_seating_options`, `ticket_passes`, `ticket_pass_holders`, and `ticket_pass_transfers`. Configure physical prefixes on the Laravel database connection.
 
 ### JSON Column Type
 
@@ -187,7 +151,6 @@ implicitly visible to tenants.
 
 ```bash
 # .env
-TICKETING_TABLE_PREFIX=ticket_
 TICKETING_CURRENCY=MYR
 TICKETING_PASS_NO_PREFIX=PASS-
 TICKETING_BULK_TRANSFER_MAX=100
@@ -206,19 +169,16 @@ it. Delete it from deployed `.env` files.
 // Check if auto-issue is enabled
 $autoIssue = config('ticketing.features.auto_issue_passes'); // true
 
-// Get table name
-$tableName = config('ticketing.database.tables.passes'); // 'ticket_passes'
-
 // Get transfer max size
 $maxSize = config('ticketing.transfers.bulk_max_size'); // 100
 ```
 
-Models automatically resolve table names from config:
+Models use fixed logical table names:
 
 ```php
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
 
-$table = (new Pass)->getTable(); // Uses config value
+$table = (new Pass)->getTable(); // 'ticket_passes'
 ```
 
 ## Performance Optimization

@@ -46,11 +46,7 @@ This creates the following tables:
 | `ticket_pass_holders` | Pass holder records |
 | `ticket_pass_transfers` | Pass transfer audit log |
 
-All seven tables use `ticketing.database.table_prefix` (`ticket_` by default),
-so the default type tables are `ticket_types`, `ticket_type_components`,
-`ticket_type_products`, and `ticket_type_seating_options`. Override any
-individual table with the matching `ticketing.database.tables.*` config key or
-its environment variable.
+All seven tables are fixed logical names (`ticket_types`, `ticket_type_components`, `ticket_type_products`, `ticket_type_seating_options`, `ticket_passes`, `ticket_pass_holders`, `ticket_pass_transfers`). Configure physical prefixes on the Laravel database connection.
 
 > [!warning]
 > This release is a breaking Modular Dune reorganization. Legacy namespaces

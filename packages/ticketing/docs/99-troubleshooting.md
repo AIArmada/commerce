@@ -99,19 +99,7 @@ connection.
 
 **Problem**: Existing `ticket_types` or `ticket_passes` tables conflict with the package.
 
-**Solution**: Override table names via environment variables:
-
-```bash
-# .env
-TICKETING_TICKET_TYPES_TABLE=my_ticket_types
-TICKETING_PASSES_TABLE=my_passes
-```
-
-Or set the table prefix:
-
-```bash
-TICKETING_TABLE_PREFIX=festival_
-```
+**Solution**: Ticketing tables are fixed logical names and cannot be remapped per package. Use a dedicated database or schema, or rename the conflicting existing tables before migrating.
 
 ### Missing Holder Email on New Passes
 
@@ -237,11 +225,9 @@ php artisan event:list | grep IssuePassesOnFulfillment
 
 **Problem**: `php artisan migrate` fails with "table already exists".
 
-**Solution**: If you have existing tables from a previous install, publish the config first and set custom table names before running migrations:
+**Solution**: If you have existing tables from a previous install, rename or remove them before running migrations, because ticketing table names are fixed logical names.
 
 ```bash
-php artisan vendor:publish --tag="ticketing-config"
-# Edit config/ticketing.php to set custom table names
 php artisan migrate
 ```
 

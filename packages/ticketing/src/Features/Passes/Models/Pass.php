@@ -9,7 +9,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
 use AIArmada\Ticketing\Database\Factories\PassFactory;
 use AIArmada\Ticketing\Features\Passes\Actions\DeletePassDependents;
-use AIArmada\Ticketing\Platform\ModelResolver;
+use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use AIArmada\Ticketing\States\PassState;
 use AIArmada\Ticketing\Support\TicketingOwnerGuard;
 use Carbon\CarbonImmutable;
@@ -92,6 +92,8 @@ class Pass extends Model
 
     protected $keyType = 'string';
 
+    protected $table = 'ticket_passes';
+
     protected $fillable = [
         'ticketable_type',
         'ticketable_id',
@@ -106,11 +108,6 @@ class Pass extends Model
         'status_reason',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('ticketing.database.tables.passes', 'ticket_passes');
-    }
 
     protected function casts(): array
     {
@@ -161,11 +158,11 @@ class Pass extends Model
     }
 
     /**
-     * @return BelongsTo<Model, $this>
+     * @return BelongsTo<TicketType, $this>
      */
     public function ticketType(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::ticketTypeClass());
+        return $this->belongsTo(TicketType::class);
     }
 
     /**

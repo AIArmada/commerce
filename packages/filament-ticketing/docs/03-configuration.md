@@ -147,7 +147,7 @@ Owner context comes from `commerce-support`; ticketable type registration and ti
 
 Important keys to understand before using the Filament plugin:
 
-- `ticketing.database.*` — Table names
+- Ticketing tables use fixed logical names; configure physical prefixes on the Laravel database connection
 - `ticketing.features.auto_issue_passes` — Auto-issue behavior
 - `ticketing.ticketable_types` / `ticketing.allowed_ticketable_types` — Core registry configuration
 - `ticketing.transfers.*` — Transfer limits

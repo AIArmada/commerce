@@ -10,11 +10,10 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = config('ticketing.database.tables.passes', 'ticket_passes');
         $connection = Schema::getConnection();
         $grammar = $connection->getQueryGrammar();
 
-        Schema::create($tableName, function (Blueprint $table) use ($tableName, $grammar): void {
+        Schema::create('ticket_passes', function (Blueprint $table) use ($grammar): void {
             $table->uuid('id')->primary();
             $table->uuid('ticketable_id');
             $table->string('ticketable_type');
@@ -43,8 +42,8 @@ return new class extends Migration
 
             $table->index(['ticketable_id', 'ticketable_type']);
 
-            $table->rawIndex('(' . $grammar->wrap('metadata->order_id') . ')', $tableName . '_order_id_idx');
-            $table->rawIndex('(' . $grammar->wrap('metadata->order_item_id') . ')', $tableName . '_order_item_id_idx');
+            $table->rawIndex('(' . $grammar->wrap('metadata->order_id') . ')', 'ticket_passes_order_id_idx');
+            $table->rawIndex('(' . $grammar->wrap('metadata->order_item_id') . ')', 'ticket_passes_order_item_id_idx');
         });
     }
 };
