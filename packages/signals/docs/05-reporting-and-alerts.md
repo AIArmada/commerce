@@ -22,6 +22,8 @@ Signals ships dedicated services for:
 
 These services all operate on the same owner-scoped Signals data and can be reused outside Filament.
 
+Funnel stages are calculated in PostgreSQL over the complete matching event set, with identities, sessions and anonymous events distinguished within their tracked property. Retention aggregates complete cohorts in PostgreSQL; the overall rate is weighted by cohort population rather than averaging cohort percentages.
+
 ## Currency-explicit reporting
 
 Revenue is always reported with its currency. Reports never convert or sum across currencies implicitly:

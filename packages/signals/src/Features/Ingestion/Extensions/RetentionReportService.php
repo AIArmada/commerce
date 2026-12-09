@@ -80,15 +80,7 @@ final class RetentionReportService implements ReportInterface, RetentionReportRe
 
                 return 0;
             });
-            $avgRetentionRate = $cohorts->avg(function (array $row) use ($days): float {
-                foreach ($row['windows'] as $window) {
-                    if ($window['days'] === $days) {
-                        return $window['retention_rate'];
-                    }
-                }
-
-                return 0.0;
-            }) ?? 0.0;
+            $avgRetentionRate = $this->rate($retained, (int) $cohorts->sum('cohort_size'));
 
             return [
                 'days' => $days,
@@ -123,46 +115,36 @@ final class RetentionReportService implements ReportInterface, RetentionReportRe
     {
         [$from, $until] = $this->resolveBounds($from, $until);
 
-        /** @var Collection<int, array{cohort_date: string, cohort_size: int, windows: list<array{days: int, retained: int, retention_rate: float}>}> $cohorts */
-        $cohorts = $this->baseQuery($trackedPropertyId, $from, $until, $signalSegmentId)
-            ->limit($this->maxIdentities())
-            ->get()
-            ->groupBy(function (SignalIdentity $identity): string {
-                return $identity->first_seen_at?->toDateString() ?? 'unknown';
-            })
-            ->map(function (Collection $identities, string $cohortDate) use ($retentionWindows): array {
-                $cohortSize = (int) $identities->count();
-                $windows = array_map(function (int $days) use ($identities, $cohortSize): array {
-                    $retained = (int) $identities->filter(function (SignalIdentity $identity) use ($days): bool {
-                        return $this->isRetainedAfterDays($identity, $days);
-                    })->count();
+        $query = $this->baseQuery($trackedPropertyId, $from, $until, $signalSegmentId)
+            ->reorder()
+            ->selectRaw('CAST(first_seen_at AS date) AS cohort_date')
+            ->selectRaw('COUNT(*) AS cohort_size')
+            ->groupByRaw('CAST(first_seen_at AS date)')
+            ->orderByDesc('cohort_date');
 
-                    return [
-                        'days' => $days,
-                        'retained' => $retained,
-                        'retention_rate' => $this->rate($retained, $cohortSize),
-                    ];
-                }, $retentionWindows);
-
-                return [
-                    'cohort_date' => $cohortDate,
-                    'cohort_size' => $cohortSize,
-                    'windows' => $windows,
-                ];
-            })
-            ->sortByDesc('cohort_date')
-            ->values();
-
-        return $cohorts;
-    }
-
-    private function isRetainedAfterDays(SignalIdentity $identity, int $days): bool
-    {
-        if (! $identity->first_seen_at instanceof CarbonImmutable || ! $identity->last_seen_at instanceof CarbonImmutable) {
-            return false;
+        foreach ($retentionWindows as $index => $days) {
+            $query->selectRaw("COUNT(*) FILTER (WHERE last_seen_at >= first_seen_at + (? * INTERVAL '1 day')) AS retained_" . $index, [$days]);
         }
 
-        return $identity->last_seen_at->greaterThanOrEqualTo($identity->first_seen_at->addDays($days));
+        return $query->toBase()->get()->map(function (object $row) use ($retentionWindows): array {
+            $cohortSize = (int) $row->cohort_size;
+            $windows = [];
+
+            foreach ($retentionWindows as $index => $days) {
+                $retained = (int) $row->{'retained_' . $index};
+                $windows[] = [
+                    'days' => $days,
+                    'retained' => $retained,
+                    'retention_rate' => $this->rate($retained, $cohortSize),
+                ];
+            }
+
+            return [
+                'cohort_date' => (string) $row->cohort_date,
+                'cohort_size' => $cohortSize,
+                'windows' => $windows,
+            ];
+        })->values();
     }
 
     private function rate(int $numerator, int $denominator): float
@@ -229,10 +211,5 @@ final class RetentionReportService implements ReportInterface, RetentionReportRe
             CarbonImmutable::now()->subDays($windowDays)->toDateString(),
             CarbonImmutable::now()->toDateString(),
         ];
-    }
-
-    private function maxIdentities(): int
-    {
-        return max(1, (int) config('signals.reporting.retention.max_identities', 25000));
     }
 }

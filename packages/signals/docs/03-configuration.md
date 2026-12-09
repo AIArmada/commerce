@@ -137,22 +137,20 @@ The `write_key` must travel in the JSON request body. Keys sent through the quer
 
 ## Reporting
 
-Funnel and retention reports bound their scan window and row counts:
+Funnel and retention reports use a default date window:
 
 ```php
 'reporting' => [
     'funnel' => [
         'default_window_days' => 90,
-        'max_events' => 25000,
     ],
     'retention' => [
         'default_window_days' => 90,
-        'max_identities' => 25000,
     ],
 ],
 ```
 
-When no explicit date range is passed, reports default to the trailing `default_window_days`. `max_events` / `max_identities` cap how many rows a single report scans; explicit date ranges are still honored, but the cap always applies.
+When no explicit date range is passed, reports default to the trailing `default_window_days`. Reports calculate over the complete matching dataset using PostgreSQL aggregation.
 
 ## Features
 

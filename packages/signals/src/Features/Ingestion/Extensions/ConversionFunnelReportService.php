@@ -7,7 +7,6 @@ namespace AIArmada\Signals\Features\Ingestion\Extensions;
 use AIArmada\Signals\Contracts\ReportInterface;
 use AIArmada\Signals\Features\Ingestion\Api\ConversionFunnelReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
-use AIArmada\Signals\Features\Ingestion\Queries\SignalEventConditionMatcher;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalEventConditionQueryService;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
 use AIArmada\Signals\Features\Reporting\Api\GoalDefinition;
@@ -35,7 +34,6 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
     public function __construct(
         private readonly SignalSegmentReportFilter $segmentReportFilter,
         private readonly SignalEventConditionQueryService $conditionQueryService,
-        private readonly SignalEventConditionMatcher $conditionMatcher,
         private readonly ReportConfiguration $configuration,
     ) {}
 
@@ -213,15 +211,67 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
         $revenues = array_fill(0, count($steps), []);
 
         [$from, $until] = $this->resolveBounds($from, $until);
+        $base = $this->baseQuery($trackedPropertyId, $from, $until, $signalSegmentId);
+        $ctes = [];
+        $bindings = [];
+        $summaries = [];
 
-        $events = $this->relevantEventsQuery($trackedPropertyId, $from, $until, $signalSegmentId, $steps)
-            ->limit($this->maxEvents())
-            ->get();
+        foreach ($steps as $index => $step) {
+            $query = (clone $base)->where('event_name', $step['event_name']);
 
-        $eventsByActor = $events->groupBy(fn (SignalEvent $event): string => $this->actorKey($event));
+            if ($step['event_category'] !== null) {
+                $query->where('event_category', $step['event_category']);
+            }
 
-        foreach ($eventsByActor as $actorEvents) {
-            $this->applyActorProgression(array_values($actorEvents->all()), $steps, $stepWindowMinutes, $counts, $revenues);
+            $this->conditionQueryService->apply($query, $step['conditions'], $step['condition_match_type']);
+
+            $candidates = $query->select(['tracked_property_id', 'id', 'occurred_at', 'currency', 'revenue_minor'])
+                ->selectRaw("CASE WHEN signal_identity_id IS NOT NULL THEN 'identity' WHEN signal_session_id IS NOT NULL THEN 'session' ELSE 'event' END AS actor_kind")
+                ->selectRaw('COALESCE(signal_identity_id, signal_session_id, id) AS actor_id')
+                ->toBase();
+
+            $stage = 'stage_' . $index;
+            $candidateSql = $candidates->toSql();
+            $bindings = [...$bindings, ...$candidates->getBindings()];
+
+            if ($index === 0) {
+                $ctes[] = $stage . ' AS (SELECT DISTINCT ON (tracked_property_id, actor_kind, actor_id) candidates.*'
+                    . ' FROM (' . $candidateSql . ') AS candidates'
+                    . ' ORDER BY tracked_property_id, actor_kind, actor_id, occurred_at, id)';
+            } else {
+                $previous = 'stage_' . ($index - 1);
+                $window = $stepWindowMinutes === null
+                    ? ''
+                    : " AND candidate.occurred_at <= prior.occurred_at + (? * INTERVAL '1 minute')";
+
+                if ($stepWindowMinutes !== null) {
+                    $bindings[] = $stepWindowMinutes;
+                }
+
+                $ctes[] = $stage . ' AS (SELECT next_event.* FROM ' . $previous . ' AS prior'
+                    . ' CROSS JOIN LATERAL (SELECT candidate.* FROM (' . $candidateSql . ') AS candidate'
+                    . ' WHERE candidate.tracked_property_id = prior.tracked_property_id'
+                    . ' AND candidate.actor_kind = prior.actor_kind AND candidate.actor_id = prior.actor_id'
+                    . ' AND (candidate.occurred_at, candidate.id) > (prior.occurred_at, prior.id)'
+                    . $window
+                    . ' ORDER BY candidate.occurred_at, candidate.id LIMIT 1) AS next_event)';
+            }
+
+            $summaries[] = 'SELECT ' . $index . ' AS stage_index, UPPER(currency) AS currency,'
+                . ' COUNT(*) AS event_count, SUM(revenue_minor) AS revenue_minor FROM ' . $stage . ' GROUP BY UPPER(currency)';
+        }
+
+        $sql = 'WITH ' . implode(', ', $ctes) . ' ' . implode(' UNION ALL ', $summaries);
+        $rows = $base->getModel()->getConnection()->select($sql, $bindings);
+
+        foreach ($rows as $row) {
+            $index = (int) $row->stage_index;
+            $counts[$index] += (int) $row->event_count;
+
+            if ($index === array_key_last($steps)) {
+                $currency = SignalCurrency::code($row->currency);
+                $revenues[$index][$currency] = ($revenues[$index][$currency] ?? 0) + (int) $row->revenue_minor;
+            }
         }
 
         return array_map(
@@ -232,104 +282,6 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
             $counts,
             $revenues,
         );
-    }
-
-    /**
-     * @param  list<SignalEvent>  $actorEvents
-     * @param  list<array{label:string,event_name:string,event_category:string|null,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>  $steps
-     * @param  array<int, int>  $counts
-     * @param  array<int, array<string, int>>  $revenues
-     */
-    private function applyActorProgression(array $actorEvents, array $steps, ?int $stepWindowMinutes, array &$counts, array &$revenues): void
-    {
-        $cursor = 0;
-        $previousMatchedAt = null;
-
-        foreach ($steps as $stageIndex => $step) {
-            $matchedEvent = null;
-            $latestAllowedAt = $previousMatchedAt instanceof CarbonImmutable && $stepWindowMinutes !== null
-                ? $previousMatchedAt->addMinutes($stepWindowMinutes)
-                : null;
-
-            for ($position = $cursor; $position < count($actorEvents); $position++) {
-                $event = $actorEvents[$position];
-
-                if (! $this->matchesStep($event, $step)) {
-                    continue;
-                }
-
-                if ($latestAllowedAt instanceof CarbonImmutable && $event->occurred_at->gt($latestAllowedAt)) {
-                    break;
-                }
-
-                $matchedEvent = $event;
-                $cursor = $position + 1;
-
-                break;
-            }
-
-            if (! $matchedEvent instanceof SignalEvent) {
-                break;
-            }
-
-            $counts[$stageIndex]++;
-
-            if ($stageIndex === array_key_last($steps)) {
-                $currency = SignalCurrency::code($matchedEvent->currency);
-                $revenues[$stageIndex][$currency] = ($revenues[$stageIndex][$currency] ?? 0) + (int) $matchedEvent->revenue_minor;
-            }
-
-            $previousMatchedAt = $matchedEvent->occurred_at;
-        }
-    }
-
-    /**
-     * @param  list<array{label:string,event_name:string,event_category:string|null,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>  $steps
-     * @return Builder<SignalEvent>
-     */
-    private function relevantEventsQuery(?string $trackedPropertyId, ?string $from, ?string $until, ?string $signalSegmentId, array $steps): Builder
-    {
-        return $this->baseQuery($trackedPropertyId, $from, $until, $signalSegmentId)
-            ->where(function (Builder $query) use ($steps): void {
-                foreach ($steps as $index => $step) {
-                    $method = $index === 0 ? 'where' : 'orWhere';
-
-                    $query->{$method}(function (Builder $stepQuery) use ($step): void {
-                        $stepQuery->where('event_name', $step['event_name']);
-
-                        if ($step['event_category'] !== null) {
-                            $stepQuery->where('event_category', $step['event_category']);
-                        }
-
-                        $this->conditionQueryService->apply($stepQuery, $step['conditions'], $step['condition_match_type']);
-                    });
-                }
-            })
-            ->orderBy('occurred_at')
-            ->orderBy('id');
-    }
-
-    /**
-     * @param  array{label:string,event_name:string,event_category:string|null,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}  $step
-     */
-    private function matchesStep(SignalEvent $event, array $step): bool
-    {
-        if ($event->event_name !== $step['event_name']) {
-            return false;
-        }
-
-        if ($step['event_category'] !== null && $event->event_category !== $step['event_category']) {
-            return false;
-        }
-
-        return $this->conditionMatcher->matches($event, $step['conditions'], $step['condition_match_type']);
-    }
-
-    private function actorKey(SignalEvent $event): string
-    {
-        return $event->signal_identity_id
-            ?? $event->signal_session_id
-            ?? $event->id;
     }
 
     /**
@@ -531,10 +483,5 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
             CarbonImmutable::now()->subDays($windowDays)->toDateString(),
             CarbonImmutable::now()->toDateString(),
         ];
-    }
-
-    private function maxEvents(): int
-    {
-        return max(1, (int) config('signals.reporting.funnel.max_events', 25000));
     }
 }

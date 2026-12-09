@@ -75,13 +75,12 @@ it('applies a default window to unbounded funnel reports', function (): void {
         ->and($summary['revenue_minor'])->toBe(5000);
 });
 
-it('caps the events scanned by funnel reports', function (): void {
-    $property = createBoundedReportProperty('funnel-cap');
-    config()->set('signals.reporting.funnel.max_events', 2);
+it('includes the final event in a complete funnel report', function (): void {
+    $property = createBoundedReportProperty('funnel-complete');
 
     $identity = SignalIdentity::query()->create([
         'tracked_property_id' => $property->id,
-        'external_id' => 'capped-funnel-visitor',
+        'external_id' => 'complete-funnel-visitor',
     ]);
     createBoundedFunnelJourney($property, $identity, '2026-03-10 10:00:00');
 
@@ -89,7 +88,7 @@ it('caps the events scanned by funnel reports', function (): void {
 
     expect($stages[0]['count'])->toBe(1)
         ->and($stages[1]['count'])->toBe(1)
-        ->and($stages[2]['count'])->toBe(0);
+        ->and($stages[2]['count'])->toBe(1);
 });
 
 it('applies a default window to unbounded retention reports', function (): void {
@@ -115,26 +114,25 @@ it('applies a default window to unbounded retention reports', function (): void 
         ->and($summary['identities'])->toBe(1);
 });
 
-it('caps the identities scanned by retention reports', function (): void {
-    $property = createBoundedReportProperty('retention-cap');
-    config()->set('signals.reporting.retention.max_identities', 1);
+it('includes all matching identities in retention reports', function (): void {
+    $property = createBoundedReportProperty('retention-complete');
 
     SignalIdentity::query()->create([
         'tracked_property_id' => $property->id,
-        'external_id' => 'capped-visitor-one',
+        'external_id' => 'complete-visitor-one',
         'first_seen_at' => CarbonImmutable::parse('2026-01-05 10:00:00'),
         'last_seen_at' => CarbonImmutable::parse('2026-01-06 10:00:00'),
     ]);
 
     SignalIdentity::query()->create([
         'tracked_property_id' => $property->id,
-        'external_id' => 'capped-visitor-two',
+        'external_id' => 'complete-visitor-two',
         'first_seen_at' => CarbonImmutable::parse('2026-01-06 10:00:00'),
         'last_seen_at' => CarbonImmutable::parse('2026-01-07 10:00:00'),
     ]);
 
     $summary = app(RetentionReportService::class)->summary($property->id, '2026-01-01', '2026-01-31');
 
-    expect($summary['cohorts'])->toBe(1)
-        ->and($summary['identities'])->toBe(1);
+    expect($summary['cohorts'])->toBe(2)
+        ->and($summary['identities'])->toBe(2);
 });

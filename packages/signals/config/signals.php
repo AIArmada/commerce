@@ -301,11 +301,9 @@ return [
     'reporting' => [
         'funnel' => [
             'default_window_days' => 90,
-            'max_events' => 25000,
         ],
         'retention' => [
             'default_window_days' => 90,
-            'max_identities' => 25000,
         ],
     ],
 

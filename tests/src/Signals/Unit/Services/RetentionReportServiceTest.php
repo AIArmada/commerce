@@ -100,12 +100,12 @@ it('builds an owner-safe retention cohort report', function (): void {
             [
                 'days' => 7,
                 'retained' => 2,
-                'avg_retention_rate' => 75.0,
+                'avg_retention_rate' => 66.67,
             ],
             [
                 'days' => 30,
                 'retained' => 2,
-                'avg_retention_rate' => 75.0,
+                'avg_retention_rate' => 66.67,
             ],
         ])
         ->and($rows)->toHaveCount(2)
