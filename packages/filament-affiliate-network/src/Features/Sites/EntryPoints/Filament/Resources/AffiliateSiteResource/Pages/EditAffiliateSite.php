@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Resources\AffiliateSiteResource\Pages;
 
-use AIArmada\AffiliateNetwork\Features\Sites\Actions\RotateCatalogToken;
-use AIArmada\AffiliateNetwork\Features\Sites\Actions\UpdateSite;
-use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Actions\SyncSiteCatalog;
 use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Resources\AffiliateSiteResource;
@@ -21,10 +19,16 @@ final class EditAffiliateSite extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        /** @var AffiliateSite $record */
-        $owner = OwnerContext::fromTypeAndId($record->owner_type, $record->owner_id);
+        $owner = OwnerContext::fromTypeAndId(
+            self::stringOrNull($record->getAttribute('owner_type')),
+            self::ownerIdOrNull($record->getAttribute('owner_id')),
+        );
 
-        return $this->record = OwnerContext::withOwner($owner, fn (): Model => app(UpdateSite::class)->execute($record, $data));
+        return $this->record = OwnerContext::withOwner($owner, function () use ($record, $data): Model {
+            app(SitesApi::class)->updateSite((string) $record->getKey(), $data);
+
+            return $record->refresh();
+        });
     }
 
     protected function getHeaderActions(): array
@@ -37,10 +41,13 @@ final class EditAffiliateSite extends EditRecord
                 ->color('warning')
                 ->requiresConfirmation()
                 ->modalDescription('The previous token stops working immediately. Copy the new token now — it is shown once.')
-                ->action(function (AffiliateSite $record): void {
-                    $owner = OwnerContext::fromTypeAndId($record->owner_type, $record->owner_id);
+                ->action(function (Model $record): void {
+                    $owner = OwnerContext::fromTypeAndId(
+                        self::stringOrNull($record->getAttribute('owner_type')),
+                        self::ownerIdOrNull($record->getAttribute('owner_id')),
+                    );
 
-                    $token = OwnerContext::withOwner($owner, fn (): string => app(RotateCatalogToken::class)->execute($record));
+                    $token = OwnerContext::withOwner($owner, fn (): string => app(SitesApi::class)->rotateCatalogToken((string) $record->getKey()));
 
                     Notification::make()
                         ->title('New catalog token')
@@ -50,5 +57,15 @@ final class EditAffiliateSite extends EditRecord
                 }),
             Actions\DeleteAction::make(),
         ];
+    }
+
+    private static function stringOrNull(mixed $value): ?string
+    {
+        return is_string($value) ? $value : null;
+    }
+
+    private static function ownerIdOrNull(mixed $value): string | int | null
+    {
+        return is_string($value) || is_int($value) ? $value : null;
     }
 }

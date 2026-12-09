@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Resources;
 
-use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Resources\AffiliateSiteResource\Pages\CreateAffiliateSite;
 use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Resources\AffiliateSiteResource\Pages\EditAffiliateSite;
 use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Resources\AffiliateSiteResource\Pages\ListAffiliateSites;
@@ -18,11 +19,18 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class AffiliateSiteResource extends Resource
 {
-    protected static ?string $model = AffiliateSite::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(SitesApi::class)->siteModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedGlobeAlt;
 
@@ -72,14 +80,14 @@ final class AffiliateSiteResource extends Resource
     }
 
     /**
-     * @return Builder<AffiliateSite>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<AffiliateSite> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery();
 
-        return $query->withoutOwnerScope();
+        return $query->withoutGlobalScope(OwnerScope::class);
     }
 
     public static function getPages(): array

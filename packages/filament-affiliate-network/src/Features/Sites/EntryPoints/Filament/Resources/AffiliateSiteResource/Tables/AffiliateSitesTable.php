@@ -5,14 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Resources\AffiliateSiteResource\Tables;
 
 use AIArmada\AffiliateNetwork\Data\SiteStatus;
-use AIArmada\AffiliateNetwork\Features\Sites\Actions\AdjustMerchantPrepaidBalance;
-use AIArmada\AffiliateNetwork\Features\Sites\Actions\ReinstateSite;
-use AIArmada\AffiliateNetwork\Features\Sites\Actions\RejectSite;
-use AIArmada\AffiliateNetwork\Features\Sites\Actions\RotateCatalogToken;
-use AIArmada\AffiliateNetwork\Features\Sites\Actions\SuspendSite;
-use AIArmada\AffiliateNetwork\Features\Sites\Actions\VerifySite;
-use AIArmada\AffiliateNetwork\Features\Sites\Actions\VerifySiteByStrategy;
-use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Actions\SyncSiteCatalog;
@@ -23,6 +16,7 @@ use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
 final class AffiliateSitesTable
@@ -57,9 +51,9 @@ final class AffiliateSitesTable
 
                 TextColumn::make('prepaid_balance_minor')
                     ->label('Prepaid balance')
-                    ->formatStateUsing(fn (AffiliateSite $record): ?string => $record->prepaid_balance_minor === null
+                    ->formatStateUsing(fn (Model $record): ?string => $record->getAttribute('prepaid_balance_minor') === null
                         ? null
-                        : MoneyFormatter::formatMinor((int) $record->prepaid_balance_minor, self::currency($record)))
+                        : MoneyFormatter::formatMinor((int) $record->getAttribute('prepaid_balance_minor'), self::currency($record)))
                     ->placeholder('Postpaid')
                     ->toggleable(),
 
@@ -84,15 +78,15 @@ final class AffiliateSitesTable
                     ->icon('heroicon-o-check-badge')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->visible(fn (AffiliateSite $record): bool => $record->isPending())
-                    ->action(function (AffiliateSite $record): void {
-                        self::withSiteOwner($record, fn (): AffiliateSite => app(VerifySite::class)->execute($record));
+                    ->visible(fn (Model $record): bool => self::status($record) === SiteStatus::Pending)
+                    ->action(function (Model $record): void {
+                        self::withSiteOwner($record, fn (): mixed => app(SitesApi::class)->verifySite((string) $record->getKey()));
                     }),
                 Actions\Action::make('verify_strategy')
                     ->label('Verify by Strategy')
                     ->icon('heroicon-o-shield-check')
                     ->color('success')
-                    ->visible(fn (AffiliateSite $record): bool => $record->isPending())
+                    ->visible(fn (Model $record): bool => self::status($record) === SiteStatus::Pending)
                     ->form([
                         Select::make('method')
                             ->label('Verification strategy')
@@ -103,9 +97,9 @@ final class AffiliateSitesTable
                             ])
                             ->required(),
                     ])
-                    ->action(function (AffiliateSite $record, array $data): void {
+                    ->action(function (Model $record, array $data): void {
                         try {
-                            self::withSiteOwner($record, fn (): AffiliateSite => app(VerifySiteByStrategy::class)->execute($record, (string) $data['method']));
+                            self::withSiteOwner($record, fn (): mixed => app(SitesApi::class)->verifySiteByStrategy((string) $record->getKey(), (string) $data['method']));
 
                             Notification::make()
                                 ->title('Site verified')
@@ -130,8 +124,8 @@ final class AffiliateSitesTable
                             ->required()
                             ->helperText('Positive to top up, negative to debit.'),
                     ])
-                    ->action(function (AffiliateSite $record, array $data): void {
-                        $balance = app(AdjustMerchantPrepaidBalance::class)->execute((string) $record->getKey(), (int) $data['delta_minor']);
+                    ->action(function (Model $record, array $data): void {
+                        $balance = app(SitesApi::class)->adjustPrepaidBalance((string) $record->getKey(), (int) $data['delta_minor']);
 
                         Notification::make()
                             ->title('Prepaid balance adjusted')
@@ -144,9 +138,9 @@ final class AffiliateSitesTable
                     ->icon('heroicon-o-key')
                     ->color('warning')
                     ->requiresConfirmation()
-                    ->visible(fn (AffiliateSite $record): bool => $record->isVerified())
-                    ->action(function (AffiliateSite $record): void {
-                        $token = self::withSiteOwner($record, fn (): string => app(RotateCatalogToken::class)->execute($record));
+                    ->visible(fn (Model $record): bool => self::isVerified($record))
+                    ->action(function (Model $record): void {
+                        $token = self::withSiteOwner($record, fn (): string => app(SitesApi::class)->rotateCatalogToken((string) $record->getKey()));
 
                         Notification::make()
                             ->title('New catalog token')
@@ -158,25 +152,25 @@ final class AffiliateSitesTable
                     ->icon('heroicon-o-x-mark')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->visible(fn (AffiliateSite $record): bool => $record->isPending())
-                    ->action(function (AffiliateSite $record): void {
-                        self::withSiteOwner($record, fn (): AffiliateSite => app(RejectSite::class)->execute($record));
+                    ->visible(fn (Model $record): bool => self::status($record) === SiteStatus::Pending)
+                    ->action(function (Model $record): void {
+                        self::withSiteOwner($record, fn (): mixed => app(SitesApi::class)->rejectSite((string) $record->getKey()));
                     }),
                 Actions\Action::make('suspend')
                     ->icon('heroicon-o-pause')
                     ->color('warning')
                     ->requiresConfirmation()
-                    ->visible(fn (AffiliateSite $record): bool => $record->isVerified())
-                    ->action(function (AffiliateSite $record): void {
-                        self::withSiteOwner($record, fn (): AffiliateSite => app(SuspendSite::class)->execute($record));
+                    ->visible(fn (Model $record): bool => self::isVerified($record))
+                    ->action(function (Model $record): void {
+                        self::withSiteOwner($record, fn (): mixed => app(SitesApi::class)->suspendSite((string) $record->getKey()));
                     }),
                 Actions\Action::make('reinstate')
                     ->icon('heroicon-o-play')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->visible(fn (AffiliateSite $record): bool => $record->isSuspended())
-                    ->action(function (AffiliateSite $record): void {
-                        self::withSiteOwner($record, fn (): AffiliateSite => app(ReinstateSite::class)->execute($record));
+                    ->visible(fn (Model $record): bool => self::status($record) === SiteStatus::Suspended)
+                    ->action(function (Model $record): void {
+                        self::withSiteOwner($record, fn (): mixed => app(SitesApi::class)->reinstateSite((string) $record->getKey()));
                     }),
             ])
             ->bulkActions([
@@ -200,9 +194,21 @@ final class AffiliateSitesTable
         return $options;
     }
 
-    private static function currency(AffiliateSite $record): string
+    private static function status(Model $record): ?SiteStatus
     {
-        $currency = $record->budget_currency;
+        $status = $record->getAttribute('status');
+
+        return $status instanceof SiteStatus ? $status : SiteStatus::tryFrom((string) $status);
+    }
+
+    private static function isVerified(Model $record): bool
+    {
+        return self::status($record) === SiteStatus::Verified && $record->getAttribute('verified_at') !== null;
+    }
+
+    private static function currency(Model $record): string
+    {
+        $currency = $record->getAttribute('budget_currency');
 
         if (is_string($currency) && mb_trim($currency) !== '') {
             return mb_strtoupper($currency);
@@ -217,9 +223,14 @@ final class AffiliateSitesTable
      * @param  callable(): TResult  $callback
      * @return TResult
      */
-    private static function withSiteOwner(AffiliateSite $record, callable $callback): mixed
+    private static function withSiteOwner(Model $record, callable $callback): mixed
     {
-        $owner = OwnerContext::fromTypeAndId($record->owner_type, $record->owner_id);
+        $ownerType = $record->getAttribute('owner_type');
+        $ownerId = $record->getAttribute('owner_id');
+        $owner = OwnerContext::fromTypeAndId(
+            is_string($ownerType) ? $ownerType : null,
+            is_string($ownerId) || is_int($ownerId) ? $ownerId : null,
+        );
 
         return OwnerContext::withOwner($owner, $callback);
     }

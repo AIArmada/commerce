@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Sites;
 
-use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Policies\AffiliateSitePolicy;
 use AIArmada\FilamentAffiliateNetwork\Platform\FeatureModule as FeatureModuleContract;
 use Illuminate\Contracts\Foundation\Application;
@@ -16,6 +16,6 @@ final class FeatureModule implements FeatureModuleContract
 
     public function boot(Application $app): void
     {
-        Gate::policy(AffiliateSite::class, AffiliateSitePolicy::class);
+        Gate::policy($app->make(SitesApi::class)->siteModelClass(), AffiliateSitePolicy::class);
     }
 }

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Policies;
 
-use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use Illuminate\Contracts\Auth\Access\Authorizable;
+use Illuminate\Database\Eloquent\Model;
 
 final class AffiliateSitePolicy
 {
@@ -15,7 +15,7 @@ final class AffiliateSitePolicy
         return NetworkAdminAccess::allows($user);
     }
 
-    public function view(Authorizable $user, AffiliateSite $site): bool
+    public function view(Authorizable $user, Model $site): bool
     {
         return NetworkAdminAccess::allows($user);
     }
@@ -25,12 +25,12 @@ final class AffiliateSitePolicy
         return NetworkAdminAccess::allows($user);
     }
 
-    public function update(Authorizable $user, AffiliateSite $site): bool
+    public function update(Authorizable $user, Model $site): bool
     {
         return NetworkAdminAccess::allows($user);
     }
 
-    public function delete(Authorizable $user, AffiliateSite $site): bool
+    public function delete(Authorizable $user, Model $site): bool
     {
         return NetworkAdminAccess::allows($user);
     }
@@ -40,12 +40,12 @@ final class AffiliateSitePolicy
         return NetworkAdminAccess::allows($user);
     }
 
-    public function restore(Authorizable $user, AffiliateSite $site): bool
+    public function restore(Authorizable $user, Model $site): bool
     {
         return NetworkAdminAccess::allows($user);
     }
 
-    public function forceDelete(Authorizable $user, AffiliateSite $site): bool
+    public function forceDelete(Authorizable $user, Model $site): bool
     {
         return NetworkAdminAccess::allows($user);
     }

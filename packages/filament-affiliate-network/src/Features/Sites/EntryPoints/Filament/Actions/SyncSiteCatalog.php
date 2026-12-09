@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Actions;
 
-use AIArmada\AffiliateNetwork\Features\Catalog\Actions\SyncSiteOffers;
-use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Model;
 
 final class SyncSiteCatalog
 {
@@ -20,10 +20,10 @@ final class SyncSiteCatalog
             ->color('info')
             ->requiresConfirmation()
             ->authorize(fn (): bool => NetworkAdminAccess::allows())
-            ->action(function (AffiliateSite $record): array {
+            ->action(function (Model $record): array {
                 abort_unless(NetworkAdminAccess::allows(), 403);
 
-                $result = app(SyncSiteOffers::class)->execute($record->toRecord());
+                $result = app(CatalogApi::class)->syncSiteOffers((string) $record->getKey());
 
                 $notification = Notification::make()
                     ->title('Catalog sync complete')
