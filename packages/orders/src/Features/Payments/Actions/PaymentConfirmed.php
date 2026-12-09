@@ -58,7 +58,7 @@ final readonly class PaymentConfirmed
         return $originalOrder->getConnection()->transaction(function () use ($originalOrder): Order {
             $order = $originalOrder->newQuery()
                 ->lockForUpdate()
-                ->whereKey($order->getKey())
+                ->whereKey($originalOrder->getKey())
                 ->firstOrFail();
             $this->assertOwnerBoundaryForMutation($order, __METHOD__);
 
