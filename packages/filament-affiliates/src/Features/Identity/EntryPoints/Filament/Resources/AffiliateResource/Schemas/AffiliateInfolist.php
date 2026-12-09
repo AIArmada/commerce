@@ -6,7 +6,6 @@ namespace AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Res
 
 use AIArmada\Affiliates\Features\Conversions\Api\BalanceReader;
 use AIArmada\Affiliates\Features\Conversions\Api\BalanceSnapshot;
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutHoldReader;
 use AIArmada\Affiliates\States\AffiliateStatus;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
@@ -16,11 +15,12 @@ use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 use WeakMap;
 
 final class AffiliateInfolist
 {
-    /** @var WeakMap<Affiliate, BalanceSnapshot|null>|null */
+    /** @var WeakMap<Model, BalanceSnapshot|null>|null */
     private static ?WeakMap $balances = null;
 
     public static function configure(Schema $schema): Schema
@@ -74,27 +74,27 @@ final class AffiliateInfolist
                 ->schema([
                     Grid::make(3)->schema([
                         TextEntry::make('balance_available_minor')
-                            ->state(fn (Affiliate $record): ?int => self::balance($record)?->availableMinor)
+                            ->state(fn (Model $record): ?int => self::balance($record)?->availableMinor)
                             ->label('Available')
-                            ->formatStateUsing(fn ($state, Affiliate $record): string => MoneyFormatter::formatMinor((int) $state, $record->currency))
+                            ->formatStateUsing(fn ($state, Model $record): string => MoneyFormatter::formatMinor((int) $state, (string) $record->getAttribute('currency')))
                             ->placeholder('—'),
 
                         TextEntry::make('balance_holding_minor')
-                            ->state(fn (Affiliate $record): ?int => self::balance($record)?->holdingMinor)
+                            ->state(fn (Model $record): ?int => self::balance($record)?->holdingMinor)
                             ->label('Holding')
-                            ->formatStateUsing(fn ($state, Affiliate $record): string => MoneyFormatter::formatMinor((int) $state, $record->currency))
+                            ->formatStateUsing(fn ($state, Model $record): string => MoneyFormatter::formatMinor((int) $state, (string) $record->getAttribute('currency')))
                             ->placeholder('—'),
 
                         TextEntry::make('balance_minimum_payout_minor')
-                            ->state(fn (Affiliate $record): ?int => self::balance($record)?->minimumPayoutMinor)
+                            ->state(fn (Model $record): ?int => self::balance($record)?->minimumPayoutMinor)
                             ->label('Minimum Payout')
-                            ->formatStateUsing(fn ($state, Affiliate $record): string => MoneyFormatter::formatMinor((int) $state, $record->currency))
+                            ->formatStateUsing(fn ($state, Model $record): string => MoneyFormatter::formatMinor((int) $state, (string) $record->getAttribute('currency')))
                             ->placeholder('—'),
 
                         TextEntry::make('balance_lifetime_earnings_minor')
-                            ->state(fn (Affiliate $record): ?int => self::balance($record)?->lifetimeEarningsMinor)
+                            ->state(fn (Model $record): ?int => self::balance($record)?->lifetimeEarningsMinor)
                             ->label('Lifetime Earnings')
-                            ->formatStateUsing(fn ($state, Affiliate $record): string => MoneyFormatter::formatMinor((int) $state, $record->currency))
+                            ->formatStateUsing(fn ($state, Model $record): string => MoneyFormatter::formatMinor((int) $state, (string) $record->getAttribute('currency')))
                             ->placeholder('—'),
 
                         TextEntry::make('payout_holds_count')
@@ -113,12 +113,12 @@ final class AffiliateInfolist
         ]);
     }
 
-    private static function balance(Affiliate $affiliate): ?BalanceSnapshot
+    private static function balance(Model $affiliate): ?BalanceSnapshot
     {
         self::$balances ??= new WeakMap;
 
         if (! self::$balances->offsetExists($affiliate)) {
-            self::$balances[$affiliate] = app(BalanceReader::class)->find((string) $affiliate->getKey(), $affiliate->currency);
+            self::$balances[$affiliate] = app(BalanceReader::class)->find((string) $affiliate->getKey(), (string) $affiliate->getAttribute('currency'));
         }
 
         return self::$balances[$affiliate];

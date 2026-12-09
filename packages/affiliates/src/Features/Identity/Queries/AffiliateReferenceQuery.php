@@ -106,4 +106,42 @@ final readonly class AffiliateReferenceQuery implements AffiliateReferenceReader
 
         return is_string($name) ? $name : null;
     }
+
+    /** @return array<string, string> */
+    public function commercialOptions(string $search = '', int $limit = 50): array
+    {
+        $query = Affiliate::query()->whereCommercialPurpose();
+
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
+            $query->forOwner();
+        }
+
+        $pattern = LikeSearch::contains($search);
+
+        /** @var array<string, string> $options */
+        $options = $query
+            ->where(function ($builder) use ($pattern): void {
+                LikeSearch::whereLike($builder, 'name', $pattern);
+                LikeSearch::orWhereLike($builder, 'code', $pattern);
+            })
+            ->orderBy('name')
+            ->limit($limit)
+            ->pluck('name', 'id')
+            ->toArray();
+
+        return $options;
+    }
+
+    public function commercialLabel(string $id): ?string
+    {
+        $query = Affiliate::query()->whereCommercialPurpose();
+
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
+            $query->forOwner();
+        }
+
+        $name = $query->whereKey($id)->value('name');
+
+        return is_string($name) ? $name : null;
+    }
 }

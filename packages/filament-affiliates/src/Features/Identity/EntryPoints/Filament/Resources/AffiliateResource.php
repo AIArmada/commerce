@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Resources;
 
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionHistoryReader;
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateAdministration;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAccountingReader;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
@@ -30,7 +30,13 @@ use UnitEnum;
 
 final class AffiliateResource extends Resource
 {
-    protected static ?string $model = Affiliate::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(AffiliateAdministration::class)->affiliateModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedUsers;
 
@@ -63,7 +69,6 @@ final class AffiliateResource extends Resource
     public static function canDelete(Model $record): bool
     {
         return FilamentPermission::hasAbility('affiliate.delete')
-            && $record instanceof Affiliate
             && ! app(ConversionHistoryReader::class)->hasAffiliateHistory((string) $record->getKey(), spl_object_id($record->getConnection()))
             && ! app(PayoutAccountingReader::class)->hasAffiliateHistory((string) $record->getKey(), spl_object_id($record->getConnection()));
     }

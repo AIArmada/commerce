@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Resources\AffiliateResource\Pages;
 
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAdministration;
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Resources\AffiliateResource;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -26,6 +25,8 @@ final class CreateAffiliate extends CreateRecord
             ]);
         }
 
-        return Affiliate::query()->findOrFail($id);
+        $model = static::getResource()::getModel();
+
+        return $model::query()->findOrFail($id);
     }
 }

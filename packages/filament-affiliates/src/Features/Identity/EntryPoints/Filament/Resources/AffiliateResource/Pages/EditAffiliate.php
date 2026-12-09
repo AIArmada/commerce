@@ -6,7 +6,6 @@ namespace AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Res
 
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAdministration;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateRemoval;
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Resources\AffiliateResource;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
@@ -23,9 +22,9 @@ final class EditAffiliate extends EditRecord
         return [
             Actions\ViewAction::make(),
             Actions\DeleteAction::make()
-                ->authorize(fn (Affiliate $record): bool => AffiliateResource::canDelete($record))
-                ->visible(fn (Affiliate $record): bool => AffiliateResource::canDelete($record))
-                ->using(fn (Affiliate $record): bool => app(AffiliateRemoval::class)->delete((string) $record->getKey())),
+                ->authorize(fn (Model $record): bool => AffiliateResource::canDelete($record))
+                ->visible(fn (Model $record): bool => AffiliateResource::canDelete($record))
+                ->using(fn (Model $record): bool => app(AffiliateRemoval::class)->delete((string) $record->getKey())),
         ];
     }
 

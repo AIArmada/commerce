@@ -29,6 +29,11 @@ final readonly class AdministerAffiliate implements AffiliateAdministration
         private GuardAffiliateAccess $access,
     ) {}
 
+    public function affiliateModelClass(): string
+    {
+        return Affiliate::class;
+    }
+
     public function create(array $data): string
     {
         return (new Affiliate)->getConnection()->transaction(function () use ($data): string {

@@ -8,7 +8,6 @@ use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\RegistrationApprovalMode;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycle;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateRemoval;
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\AffiliateStatus;
 use AIArmada\Affiliates\States\Pending;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
@@ -22,6 +21,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 
 final class AffiliatesTable
@@ -41,7 +41,11 @@ final class AffiliatesTable
 
                 TextColumn::make('name')
                     ->label('Name')
-                    ->description(fn (Affiliate $record): ?string => $record->default_voucher_code ? "Voucher: {$record->default_voucher_code}" : null)
+                    ->description(function (Model $record): ?string {
+                        $voucherCode = $record->getAttribute('default_voucher_code');
+
+                        return $voucherCode ? "Voucher: {$voucherCode}" : null;
+                    })
                     ->searchable()
                     ->sortable(),
 
@@ -59,16 +63,17 @@ final class AffiliatesTable
 
                 TextColumn::make('commission_rate')
                     ->label('Commission')
-                    ->state(function (Affiliate $record): string {
-                        $type = $record->commission_type instanceof CommissionType
-                            ? $record->commission_type
-                            : CommissionType::from((string) $record->commission_type);
+                    ->state(function (Model $record): string {
+                        $commissionType = $record->getAttribute('commission_type');
+                        $type = $commissionType instanceof CommissionType
+                            ? $commissionType
+                            : CommissionType::from((string) $commissionType);
 
-                        $value = (int) $record->commission_rate;
+                        $value = (int) $record->getAttribute('commission_rate');
 
                         return $type === CommissionType::Percentage
                             ? number_format($value / 100, 2) . ' %'
-                            : MoneyFormatter::formatMinor($value, $record->currency);
+                            : MoneyFormatter::formatMinor($value, (string) $record->getAttribute('currency'));
                     })
                     ->badge()
                     ->color('primary'),
@@ -94,19 +99,19 @@ final class AffiliatesTable
                     ->icon(Heroicon::OutlinedCheck)
                     ->color('success')
                     ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.update']))
-                    ->visible(fn (Affiliate $record): bool => $record->status instanceof Pending)
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') instanceof Pending)
                     ->requiresConfirmation()
-                    ->action(fn (Affiliate $record): bool => self::approveAffiliate($record)),
+                    ->action(fn (Model $record): bool => self::approveAffiliate($record)),
                 ViewAction::make(),
                 EditAction::make(),
                 DeleteAction::make()
-                    ->authorize(fn (Affiliate $record): bool => AffiliateResource::canDelete($record))
-                    ->visible(fn (Affiliate $record): bool => AffiliateResource::canDelete($record))
-                    ->using(fn (Affiliate $record): bool => app(AffiliateRemoval::class)->delete((string) $record->getKey())),
+                    ->authorize(fn (Model $record): bool => AffiliateResource::canDelete($record))
+                    ->visible(fn (Model $record): bool => AffiliateResource::canDelete($record))
+                    ->using(fn (Model $record): bool => app(AffiliateRemoval::class)->delete((string) $record->getKey())),
             ]);
     }
 
-    public static function approveAffiliate(Affiliate $record): bool
+    public static function approveAffiliate(Model $record): bool
     {
         Gate::authorize('update', $record);
 

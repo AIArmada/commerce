@@ -7,7 +7,7 @@ namespace AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Res
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionTemplateReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateDirectory;
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Upline\Api\RankDirectory;
 use AIArmada\Affiliates\States\AffiliateStatus;
 use AIArmada\Affiliates\States\Draft;
@@ -46,11 +46,11 @@ final class AffiliateForm
                             ->required()
                             ->alphaDash()
                             ->maxLength(64)
-                            ->disabled(fn (?Affiliate $record): bool => self::hasNonCommercialPurpose($record))
-                            ->dehydrated(fn (?Affiliate $record): bool => ! self::hasNonCommercialPurpose($record))
+                            ->disabled(fn (?Model $record): bool => self::hasNonCommercialPurpose($record))
+                            ->dehydrated(fn (?Model $record): bool => ! self::hasNonCommercialPurpose($record))
                             ->rule(fn (mixed $component): Closure => function (string $attribute, string $value, Closure $fail) use ($component): void {
                                 $record = is_object($component) && method_exists($component, 'getRecord') ? $component->getRecord() : null;
-                                $ignore = $record instanceof Affiliate ? (string) $record->getKey() : null;
+                                $ignore = $record instanceof Model ? (string) $record->getKey() : null;
 
                                 if (! app(AffiliateDirectory::class)->codeAvailable($value, $ignore)) {
                                     $fail('The code is invalid or has already been taken.');
@@ -62,17 +62,17 @@ final class AffiliateForm
                             ->placeholder('Assigned automatically if left empty')
                             ->rules(['nullable', ...array_slice(PublicHandle::rules(), 1)])
                             ->required(fn (string $operation): bool => $operation === 'edit')
-                            ->disabled(fn (?Affiliate $record): bool => self::hasNonCommercialPurpose($record)
+                            ->disabled(fn (?Model $record): bool => self::hasNonCommercialPurpose($record)
                                 || ! config('affiliates.handles.allow_custom', true))
-                            ->dehydrated(fn (?Affiliate $record): bool => ! self::hasNonCommercialPurpose($record)
+                            ->dehydrated(fn (?Model $record): bool => ! self::hasNonCommercialPurpose($record)
                                 && config('affiliates.handles.allow_custom', true)),
 
                         TextInput::make('name')
                             ->label('Name')
                             ->required()
                             ->maxLength(120)
-                            ->disabled(fn (?Affiliate $record): bool => self::hasNonCommercialPurpose($record))
-                            ->dehydrated(fn (?Affiliate $record): bool => ! self::hasNonCommercialPurpose($record)),
+                            ->disabled(fn (?Model $record): bool => self::hasNonCommercialPurpose($record))
+                            ->dehydrated(fn (?Model $record): bool => ! self::hasNonCommercialPurpose($record)),
 
                         Select::make('status')
                             ->label('Status')
@@ -84,16 +84,16 @@ final class AffiliateForm
                             ->label('Parent Affiliate')
                             ->relationship('parent', 'name', modifyQueryUsing: fn (Builder $query): Builder => OwnerUiScope::apply($query, includeGlobal: false))
                             ->searchable()
-                            ->disabled(fn (?Affiliate $record): bool => self::hasNonCommercialPurpose($record))
-                            ->dehydrated(fn (?Affiliate $record): bool => ! self::hasNonCommercialPurpose($record)),
+                            ->disabled(fn (?Model $record): bool => self::hasNonCommercialPurpose($record))
+                            ->dehydrated(fn (?Model $record): bool => ! self::hasNonCommercialPurpose($record)),
 
                         Select::make('rank_id')
                             ->label('Rank')
                             ->getSearchResultsUsing(fn (string $search): array => app(RankDirectory::class)->options($search))
                             ->getOptionLabelUsing(fn (mixed $value): ?string => app(RankDirectory::class)->label(is_string($value) ? $value : null))
                             ->searchable()
-                            ->disabled(fn (?Affiliate $record): bool => self::hasNonCommercialPurpose($record))
-                            ->dehydrated(fn (?Affiliate $record): bool => ! self::hasNonCommercialPurpose($record)),
+                            ->disabled(fn (?Model $record): bool => self::hasNonCommercialPurpose($record))
+                            ->dehydrated(fn (?Model $record): bool => ! self::hasNonCommercialPurpose($record)),
                     ]),
 
                     Textarea::make('description')
@@ -104,20 +104,20 @@ final class AffiliateForm
                         TextInput::make('default_voucher_code')
                             ->label('Default Voucher Code')
                             ->maxLength(64)
-                            ->disabled(fn (?Affiliate $record): bool => self::hasNonCommercialPurpose($record))
-                            ->dehydrated(fn (?Affiliate $record): bool => ! self::hasNonCommercialPurpose($record)),
+                            ->disabled(fn (?Model $record): bool => self::hasNonCommercialPurpose($record))
+                            ->dehydrated(fn (?Model $record): bool => ! self::hasNonCommercialPurpose($record)),
 
                         TextInput::make('tracking_domain')
                             ->label('Tracking Domain')
                             ->placeholder('track.example.com')
-                            ->disabled(fn (?Affiliate $record): bool => self::hasNonCommercialPurpose($record))
-                            ->dehydrated(fn (?Affiliate $record): bool => ! self::hasNonCommercialPurpose($record)),
+                            ->disabled(fn (?Model $record): bool => self::hasNonCommercialPurpose($record))
+                            ->dehydrated(fn (?Model $record): bool => ! self::hasNonCommercialPurpose($record)),
 
                         TextInput::make('payout_terms')
                             ->label('Payout Terms')
                             ->placeholder('Net-30')
-                            ->disabled(fn (?Affiliate $record): bool => self::hasNonCommercialPurpose($record))
-                            ->dehydrated(fn (?Affiliate $record): bool => ! self::hasNonCommercialPurpose($record)),
+                            ->disabled(fn (?Model $record): bool => self::hasNonCommercialPurpose($record))
+                            ->dehydrated(fn (?Model $record): bool => ! self::hasNonCommercialPurpose($record)),
                     ]),
                 ]),
 
@@ -130,7 +130,7 @@ final class AffiliateForm
                             ->getSearchResultsUsing(fn (string $search): array => app(CommissionTemplateReader::class)->search($search))
                             ->getOptionLabelUsing(fn ($value): ?string => app(CommissionTemplateReader::class)->find((string) $value)?->name)
                             ->searchable()
-                            ->disabled(fn (?Affiliate $record): bool => self::hasNonCommercialPurpose($record))
+                            ->disabled(fn (?Model $record): bool => self::hasNonCommercialPurpose($record))
                             ->afterStateUpdated(function (?string $state, Get $get, Set $set) use ($currency): void {
                                 if ($state === null || $state === '') {
                                     return;
@@ -153,8 +153,8 @@ final class AffiliateForm
                             ->required()
                             ->options(self::enumOptions(CommissionType::class))
                             ->default(CommissionType::Percentage->value)
-                            ->disabled(fn (?Affiliate $record): bool => self::hasNonCommercialPurpose($record))
-                            ->dehydrated(fn (?Affiliate $record): bool => ! self::hasNonCommercialPurpose($record)),
+                            ->disabled(fn (?Model $record): bool => self::hasNonCommercialPurpose($record))
+                            ->dehydrated(fn (?Model $record): bool => ! self::hasNonCommercialPurpose($record)),
 
                         TextInput::make('commission_rate')
                             ->label('Rate')
@@ -163,8 +163,8 @@ final class AffiliateForm
                             ->suffix(fn (Get $get): string => $get('commission_type') === CommissionType::Percentage->value ? '%' : $get('currency') ?? $currency)
                             ->formatStateUsing(fn (?int $state, Get $get): ?string => CommissionRateInput::format($state, (string) $get('commission_type'), (string) ($get('currency') ?? $currency)))
                             ->dehydrateStateUsing(fn (?string $state, Get $get): ?int => CommissionRateInput::parse($state, (string) $get('commission_type'), (string) ($get('currency') ?? $currency)))
-                            ->disabled(fn (?Affiliate $record): bool => self::hasNonCommercialPurpose($record))
-                            ->dehydrated(fn (?Affiliate $record): bool => ! self::hasNonCommercialPurpose($record)),
+                            ->disabled(fn (?Model $record): bool => self::hasNonCommercialPurpose($record))
+                            ->dehydrated(fn (?Model $record): bool => ! self::hasNonCommercialPurpose($record)),
 
                         Select::make('currency')
                             ->label('Currency')
@@ -175,8 +175,8 @@ final class AffiliateForm
                                 'IDR' => 'IDR',
                             ])
                             ->default($currency)
-                            ->disabled(fn (?Affiliate $record): bool => self::hasNonCommercialPurpose($record))
-                            ->dehydrated(fn (?Affiliate $record): bool => ! self::hasNonCommercialPurpose($record)),
+                            ->disabled(fn (?Model $record): bool => self::hasNonCommercialPurpose($record))
+                            ->dehydrated(fn (?Model $record): bool => ! self::hasNonCommercialPurpose($record)),
 
                         TextInput::make('network_depth')
                             ->label('Network Depth')
@@ -243,8 +243,8 @@ final class AffiliateForm
                                 $userModelClass = self::userModelClass();
                                 $userMorphClass = (new $userModelClass)->getMorphClass();
 
-                                if ($record instanceof Affiliate && $record->owner_type === $userMorphClass && $record->owner_id) {
-                                    $component->state($record->owner_id);
+                                if ($record instanceof Model && $record->getAttribute('owner_type') === $userMorphClass && $record->getAttribute('owner_id')) {
+                                    $component->state($record->getAttribute('owner_id'));
                                 }
                             })
                             ->afterStateUpdated(function (?string $state, Set $set): void {
@@ -257,8 +257,8 @@ final class AffiliateForm
                                     $set('owner_id', null);
                                 }
                             })
-                            ->disabled(fn (?Affiliate $record): bool => self::hasNonCommercialPurpose($record))
-                            ->dehydrated(fn (?Affiliate $record): bool => ! self::hasNonCommercialPurpose($record)),
+                            ->disabled(fn (?Model $record): bool => self::hasNonCommercialPurpose($record))
+                            ->dehydrated(fn (?Model $record): bool => ! self::hasNonCommercialPurpose($record)),
                     ]),
                 ])
                 ->collapsible(),
@@ -270,8 +270,8 @@ final class AffiliateForm
                         ->keyLabel('Key')
                         ->valueLabel('Value')
                         ->addActionLabel('Add entry')
-                        ->disabled(fn (?Affiliate $record): bool => self::hasNonCommercialPurpose($record))
-                        ->dehydrated(fn (?Affiliate $record): bool => ! self::hasNonCommercialPurpose($record)),
+                        ->disabled(fn (?Model $record): bool => self::hasNonCommercialPurpose($record))
+                        ->dehydrated(fn (?Model $record): bool => ! self::hasNonCommercialPurpose($record)),
                 ])
                 ->collapsed(),
         ]);
@@ -291,9 +291,13 @@ final class AffiliateForm
             ->toArray();
     }
 
-    private static function hasNonCommercialPurpose(?Affiliate $affiliate): bool
+    private static function hasNonCommercialPurpose(?Model $affiliate): bool
     {
-        return $affiliate !== null && ! $affiliate->isCommercialPurpose();
+        if ($affiliate === null) {
+            return false;
+        }
+
+        return ! (app(AffiliateProfileReader::class)->find((string) $affiliate->getKey(), spl_object_id($affiliate->getConnection()))->commercial ?? false);
     }
 
     /** @return class-string<Model> */
