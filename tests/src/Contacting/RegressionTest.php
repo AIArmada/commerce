@@ -26,9 +26,9 @@ use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
 use AIArmada\Contacting\Support\NormalizesUrl;
 use AIArmada\Contacting\Support\SocialProfileConfig;
 use AIArmada\Customers\Models\Customer;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
@@ -720,6 +720,8 @@ it('applies verification defaults consistently to action and direct model creati
 })->with([true, false]);
 
 it('reuses injected contact actions while keeping validation and primary writes owner scoped', function (): void {
+    config(['contacting.owner.enabled' => true]);
+
     $parent = RepairCascadeParent::query()->create([]);
     $ownerA = User::factory()->create();
     $ownerB = User::factory()->create();
@@ -738,10 +740,10 @@ it('reuses injected contact actions while keeping validation and primary writes 
     });
 
     OwnerContext::withOwner($ownerB, function () use ($parent, $contactA, $profileA, $createContact, $updateContact, $primaryContact, $createProfile, $updateProfile, $primaryProfile): void {
-        expect(fn () => $updateContact->execute($contactA, ContactMethodData::email('forged@example.com')))->toThrow(ModelNotFoundException::class)
-            ->and(fn () => $primaryContact->execute($contactA))->toThrow(ModelNotFoundException::class)
-            ->and(fn () => $updateProfile->execute($profileA, new SocialProfileData(platform: 'facebook', handle: 'forged')))->toThrow(ModelNotFoundException::class)
-            ->and(fn () => $primaryProfile->execute($profileA))->toThrow(ModelNotFoundException::class)
+        expect(fn () => $updateContact->execute($contactA, ContactMethodData::email('forged@example.com')))->toThrow(AuthorizationException::class)
+            ->and(fn () => $primaryContact->execute($contactA))->toThrow(AuthorizationException::class)
+            ->and(fn () => $updateProfile->execute($profileA, new SocialProfileData(platform: 'facebook', handle: 'forged')))->toThrow(AuthorizationException::class)
+            ->and(fn () => $primaryProfile->execute($profileA))->toThrow(AuthorizationException::class)
             ->and(fn () => $createContact->execute($parent, ContactMethodData::email('invalid-email')))->toThrow(ValidationException::class);
 
         $contactB = $createContact->execute($parent, ContactMethodData::email('owner-b@example.com'));
