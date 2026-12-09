@@ -14,6 +14,8 @@ use Spatie\Permission\PermissionRegistrar;
 
 final readonly class RevokeUserRole
 {
+    public function __construct(private PermissionRegistrar $registrar) {}
+
     public function execute(Model $user, string $roleName): void
     {
         if (! method_exists($user, 'removeRole')) {
@@ -27,8 +29,8 @@ final readonly class RevokeUserRole
         }
 
         $connection->transaction(function () use ($user, $roleName, $connection): void {
-            if (app(PermissionRegistrar::class)->teams) {
-                ManagedScopeLock::acquire($connection, [getPermissionsTeamId()]);
+            if ($this->registrar->teams) {
+                ManagedScopeLock::acquire($connection, [$this->registrar->getPermissionsTeamId()]);
             }
 
             $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();

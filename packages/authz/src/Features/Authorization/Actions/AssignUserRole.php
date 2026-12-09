@@ -14,6 +14,8 @@ use Spatie\Permission\PermissionRegistrar;
 
 final readonly class AssignUserRole
 {
+    public function __construct(private PermissionRegistrar $registrar) {}
+
     public function execute(Model $user, string $roleId): void
     {
         if (! method_exists($user, 'assignRole')) {
@@ -24,7 +26,7 @@ final readonly class AssignUserRole
             throw new AuthorizationException('Invalid authorization identifier.');
         }
 
-        $registrar = app(PermissionRegistrar::class);
+        $registrar = $this->registrar;
         $connection = (new Role)->getConnection();
 
         if ($user->getConnection() !== $connection) {

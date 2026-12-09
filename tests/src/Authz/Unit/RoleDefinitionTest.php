@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Authz\Features\Authorization\Actions\AssignUserRole;
 use AIArmada\Authz\Features\Authorization\Actions\EnsurePermissions;
+use AIArmada\Authz\Features\Authorization\Actions\PersistRole;
 use AIArmada\Authz\Features\Authorization\Actions\RevokeUserRole;
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
 use AIArmada\Authz\Features\Authorization\Models\Permission;
@@ -244,4 +245,36 @@ it('refuses role mutations on a different database connection', function (): voi
         ->toThrow(AuthorizationException::class, 'Authorization mutations require a shared database connection.');
 
     expect(DB::table('model_has_roles')->where('role_id', $role->getKey())->exists())->toBeFalse();
+});
+
+it('reuses injected role actions across active team changes without granting a foreign role', function (): void {
+    $registrar = app(PermissionRegistrar::class);
+    $persist = new PersistRole($registrar);
+    $assign = new AssignUserRole($registrar);
+    $revoke = new RevokeUserRole($registrar);
+    $user = User::factory()->create();
+    $teamA = (string) Str::uuid();
+    $teamB = (string) Str::uuid();
+    $previous = $registrar->getPermissionsTeamId();
+
+    try {
+        $registrar->setPermissionsTeamId($teamA);
+        $role = $persist->execute(['name' => 'injected-team-role', 'guard_name' => 'web', $registrar->teamsKey => $teamA]);
+
+        $registrar->setPermissionsTeamId($teamB);
+
+        expect(fn () => $assign->execute($user, (string) $role->getKey()))
+            ->toThrow(AuthorizationException::class, 'The selected role does not belong to the current team.');
+
+        $registrar->setPermissionsTeamId($teamA);
+        $assign->execute($user, (string) $role->getKey());
+
+        expect($user->fresh()->hasRole('injected-team-role'))->toBeTrue();
+
+        $revoke->execute($user, 'injected-team-role');
+
+        expect($user->fresh()->hasRole('injected-team-role'))->toBeFalse();
+    } finally {
+        $registrar->setPermissionsTeamId($previous);
+    }
 });

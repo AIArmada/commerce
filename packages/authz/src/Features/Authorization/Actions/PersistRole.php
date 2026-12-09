@@ -11,11 +11,13 @@ use Spatie\Permission\PermissionRegistrar;
 
 final readonly class PersistRole
 {
+    public function __construct(private PermissionRegistrar $registrar) {}
+
     /** @param array<string, mixed> $attributes */
     public function execute(array $attributes): Role
     {
         $connection = (new Role)->getConnection();
-        $registrar = app(PermissionRegistrar::class);
+        $registrar = $this->registrar;
 
         return $connection->transaction(function () use ($attributes, $connection, $registrar): Role {
             if ($registrar->teams) {
