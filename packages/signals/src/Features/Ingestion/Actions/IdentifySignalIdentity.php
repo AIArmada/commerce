@@ -203,8 +203,10 @@ final readonly class IdentifySignalIdentity
             }
         }
 
-        if (($payload['anonymous_id'] ?? null) !== null) {
-            $existing = (clone $query)->matchingAnonymousIds([$payload['anonymous_id']])->first();
+        $anonymousId = $payload['anonymous_id'] ?? null;
+
+        if (is_string($anonymousId)) {
+            $existing = (clone $query)->matchingAnonymousIds([$anonymousId])->first();
 
             if ($existing instanceof SignalIdentity) {
                 return $existing;

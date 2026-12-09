@@ -195,8 +195,8 @@ final readonly class CalculateEventMetric implements EventMetricQuery
                 $this->eventCategories($rule) !== [],
                 fn (Builder $query): Builder => $query->whereIn('event_category', $this->eventCategories($rule)),
             )
-            ->where('occurred_at', '>=', $from)
-            ->where('occurred_at', '<', $until);
+            ->where('occurred_at', '>=', $from->format('Y-m-d H:i:s.uP'))
+            ->where('occurred_at', '<', $until->format('Y-m-d H:i:s.uP'));
     }
 
     /**

@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
-use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Support\Facades\Gate;
@@ -28,9 +29,8 @@ it('requires opt-in authentication and authorization and isolates owner-scoped q
     $this->postJson($url, [...$payload, 'settings' => ['sql' => 'SELECT 1']])->assertUnprocessable();
 
     $other = User::query()->create(['name' => 'Other', 'email' => 'other-analytics-api@example.test', 'password' => 'secret']);
-    OwnerContext::withOwner($other, function () use ($payload, $url, $other): void {
-        $this->actingAs($other)->postJson($url, $payload)->assertNotFound();
-    });
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($other));
+    $this->actingAs($other)->postJson($url, $payload)->assertNotFound();
 });
 
 it('discovers the configured event catalog without accessing telemetry', function (): void {

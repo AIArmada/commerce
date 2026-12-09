@@ -177,10 +177,14 @@ it('removes previously collected identity linkage and attribution when consent i
     expect($before->source)->toBe('campaign')
         ->and($property->identities()->firstOrFail()->external_id)->toBe('customer-1');
 
+    $ingest->handle($property, array_replace($payload, ['anonymous_id' => 'visitor-2', 'session_identifier' => 'session-2', 'consent_token' => $token]), true);
+    expect($property->identities()->firstOrFail()->anonymous_aliases)->toBe(['visitor-2']);
+
     $new = $manage->grant($property->id, 'subject', ['analytics'], CarbonImmutable::now()->addDay());
     expect($before->fresh()->source)->toBeNull()
         ->and($property->identities()->firstOrFail()->email)->toBeNull()
         ->and($property->identities()->firstOrFail()->external_id)->toBeNull()
+        ->and($property->identities()->firstOrFail()->anonymous_aliases)->toBeNull()
         ->and($property->sessions()->firstOrFail()->utm_source)->toBeNull();
 
     $after = $ingest->handle($property, $payload + ['consent_token' => $new], true);
@@ -214,7 +218,7 @@ it('requires experience consent, suppresses small heatmap cells and removes revo
         $grant = $manage->grant($property->id, 'subject-' . $i, ['analytics', 'experience_recording'], CarbonImmutable::now()->addDay());
         $event = $ingest->handle($property, $payload + ['consent_token' => $grant, 'anonymous_id' => 'visitor-' . $i], false);
 
-        expect($event->properties)->toBe($payload['properties']);
+        expect($event->properties)->toEqual($payload['properties']);
 
         if ($i < 5) {
             expect($read->query($query)['rows'])->toBe([]);
