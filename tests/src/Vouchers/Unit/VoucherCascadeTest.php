@@ -349,3 +349,29 @@ it('rejects a different connection instance masquerading as the named voucher co
             ->and($second->table($reference->getTable())->where('voucher_id', $voucher->id)->count())->toBe(1);
     });
 });
+
+it('rolls back voucher deletion and restores the model when dependent cleanup fails', function (): void {
+    withVoucherDeletionConnections(function (Connection $first, Connection $second): void {
+        $voucher = createVoucherForDeletionConcurrency();
+        $usage = createVoucherDeletionReference('voucher_first', $voucher->id, 'usage');
+        $wallet = createVoucherDeletionReference('voucher_first', $voucher->id, 'wallet');
+
+        $cleanup = Mockery::mock(DeletedVoucherWalletCleanup::class);
+        $cleanup->shouldReceive('purgeDeletedVoucher')
+            ->once()
+            ->with($voucher->id, 'voucher_first')
+            ->andThrow(new RuntimeException('Dependent cleanup failed.'));
+        app()->instance(DeletedVoucherWalletCleanup::class, $cleanup);
+
+        $cache = Mockery::mock(VoucherLookupInvalidation::class);
+        $cache->shouldNotReceive('forgetIdentity');
+        app()->instance(VoucherLookupInvalidation::class, $cache);
+
+        expect(fn () => $voucher->deleteQuietly())->toThrow(RuntimeException::class, 'Dependent cleanup failed.')
+            ->and($voucher->exists)->toBeTrue()
+            ->and($first->transactionLevel())->toBe(0)
+            ->and(Voucher::on('voucher_second')->whereKey($voucher->id)->exists())->toBeTrue()
+            ->and($second->table($usage->getTable())->where('voucher_id', $voucher->id)->count())->toBe(1)
+            ->and($second->table($wallet->getTable())->where('voucher_id', $voucher->id)->count())->toBe(1);
+    });
+});

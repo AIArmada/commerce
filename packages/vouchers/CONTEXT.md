@@ -54,6 +54,9 @@ keywords:
 - Cashback credits after order completion rather than reducing the checkout total. Example: `{"rate":500,"rate_type":"percentage","max_cashback":5000,"min_order_value":10000,"credit_to":"wallet","credit_delay_hours":168,"requires_order_completion":true}`.
 - Tiered vouchers apply different discount levels at cart value thresholds. Example: `{"tiers":[{"min_value":10000,"discount":"-5%","label":"Bronze"},{"min_value":20000,"discount":"-10%","label":"Silver"},{"min_value":50000,"discount":"-15%","label":"Gold"}],"calculation_base":"subtotal","apply_highest_only":true}`.
 
+## Deletion atomicity
+- The Lifecycle deletion Action owns the transaction, owner/connection checks, parent lock and after-commit cache invalidation. Native Eloquent deletion and quiet deletion must keep the same model instance, veto semantics and dependent cleanup. The actual native mutation remains explicitly declared until it can be represented without compromising Dune ownership proof.
+
 ## Decide fast
 - Use when: Coupons, wallets, or stacking rules.
 - Skip when: Auto discounts — see promotions.
