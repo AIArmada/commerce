@@ -255,7 +255,8 @@ it('persists a full property batch in one rollup write', function (): void {
         DB::flushQueryLog();
     }
 
+    // One additional property-batch advisory lock serializes projection writers.
     expect($count)->toBe(100)
-        ->and(count($queries))->toBeLessThanOrEqual(6)
+        ->and(count($queries))->toBeLessThanOrEqual(7)
         ->and(SignalDailyMetric::query()->count())->toBe(100);
 });
