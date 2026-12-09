@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Pages;
 
+use AIArmada\Affiliates\Features\Fraud\Api\FraudReviewApi;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSeverity;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
-use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Actions\BulkFraudReviewAction;
 use AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Actions\UpdateAffiliateFraudSignalStatus;
@@ -24,6 +24,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class FraudReviewPage extends Page implements HasForms, HasTable
@@ -60,9 +61,12 @@ final class FraudReviewPage extends Page implements HasForms, HasTable
 
     public function table(Table $table): Table
     {
+        /** @var class-string<Model> $fraudSignalClass */
+        $fraudSignalClass = app(FraudReviewApi::class)->fraudSignalModelClass();
+
         return $table
             ->query(
-                AffiliateReferenceProjection::apply(AffiliateFraudSignal::query(), includeGlobal: true)
+                AffiliateReferenceProjection::apply($fraudSignalClass::query(), includeGlobal: true)
                     ->where('status', FraudSignalStatus::Detected)
                     ->latest()
             )
@@ -123,7 +127,7 @@ final class FraudReviewPage extends Page implements HasForms, HasTable
                     ->color('success')
                     ->requiresConfirmation()
                     ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.approve', 'affiliates.fraud.update']))
-                    ->action(fn (AffiliateFraudSignal $record): AffiliateFraudSignal => UpdateAffiliateFraudSignalStatus::run(
+                    ->action(fn (Model $record): Model => UpdateAffiliateFraudSignalStatus::run(
                         $record,
                         FraudSignalStatus::Dismissed,
                     )),
@@ -139,7 +143,7 @@ final class FraudReviewPage extends Page implements HasForms, HasTable
                             ->label('Review Notes')
                             ->required(),
                     ])
-                    ->action(fn (AffiliateFraudSignal $record, array $data): AffiliateFraudSignal => UpdateAffiliateFraudSignalStatus::run(
+                    ->action(fn (Model $record, array $data): Model => UpdateAffiliateFraudSignalStatus::run(
                         $record,
                         FraudSignalStatus::Confirmed,
                         $data['notes'] ?? null,
@@ -184,7 +188,9 @@ final class FraudReviewPage extends Page implements HasForms, HasTable
 
     public function getViewData(): array
     {
-        $base = AffiliateReferenceProjection::apply(AffiliateFraudSignal::query(), includeGlobal: true)
+        /** @var class-string<Model> $fraudSignalClass */
+        $fraudSignalClass = app(FraudReviewApi::class)->fraudSignalModelClass();
+        $base = AffiliateReferenceProjection::apply($fraudSignalClass::query(), includeGlobal: true)
             ->where('status', FraudSignalStatus::Detected);
 
         return [

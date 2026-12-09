@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Actions;
 
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
-use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use Filament\Actions\BulkAction;
 use Filament\Forms;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
 final class BulkFraudReviewAction extends BulkAction
@@ -49,7 +49,7 @@ final class BulkFraudReviewAction extends BulkAction
             $reviewNotes = is_string($reviewNotes) && $reviewNotes !== '' ? $reviewNotes : null;
 
             $records->each(function ($record) use ($status, $reviewNotes): void {
-                if (! $record instanceof AffiliateFraudSignal) {
+                if (! $record instanceof Model) {
                     return;
                 }
 

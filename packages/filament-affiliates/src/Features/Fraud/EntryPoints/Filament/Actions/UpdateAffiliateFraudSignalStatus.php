@@ -6,8 +6,9 @@ namespace AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Action
 
 use AIArmada\Affiliates\Features\Fraud\Api\FraudReviewApi;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
-use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
+use AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Resources\AffiliateFraudSignalResource;
 use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -16,11 +17,11 @@ final class UpdateAffiliateFraudSignalStatus
     use AsAction;
 
     public function handle(
-        AffiliateFraudSignal $record,
+        Model $record,
         FraudSignalStatus $status,
         ?string $reviewNotes = null,
         bool $rejectLinkedConversion = false,
-    ): AffiliateFraudSignal {
+    ): Model {
         Gate::authorize('update', $record);
 
         $reviewedBy = auth()->user()?->getAuthIdentifier();
@@ -41,6 +42,8 @@ final class UpdateAffiliateFraudSignalStatus
                 ->send();
         }
 
-        return AffiliateFraudSignal::query()->findOrFail($result->signalId);
+        $model = AffiliateFraudSignalResource::getModel();
+
+        return $model::query()->findOrFail($result->signalId);
     }
 }

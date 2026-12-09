@@ -25,6 +25,11 @@ final readonly class ReviewFraudSignal implements FraudReviewApi
         private AffiliateLifecycleReader $affiliates,
     ) {}
 
+    public function fraudSignalModelClass(): string
+    {
+        return AffiliateFraudSignal::class;
+    }
+
     public function execute(string $signalId, FraudSignalStatus $status, ?string $reviewedBy, ?string $reviewNotes = null, bool $rejectLinkedConversion = false): FraudReviewResult
     {
         if ($status === FraudSignalStatus::Detected) {

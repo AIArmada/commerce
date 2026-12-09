@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Policies;
 
-use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 
 class AffiliateFraudSignalPolicy
@@ -16,7 +15,7 @@ class AffiliateFraudSignalPolicy
             || $user->can('affiliate.approve');
     }
 
-    public function view(Authorizable $user, AffiliateFraudSignal $signal): bool
+    public function view(Authorizable $user, mixed $signal): bool
     {
         return $user->can('affiliates.fraud.view')
             || $user->can('affiliate.view')
@@ -28,12 +27,12 @@ class AffiliateFraudSignalPolicy
         return $user->can('affiliates.fraud.create');
     }
 
-    public function update(Authorizable $user, AffiliateFraudSignal $signal): bool
+    public function update(Authorizable $user, mixed $signal): bool
     {
         return $user->can('affiliates.fraud.update') || $user->can('affiliate.approve');
     }
 
-    public function delete(Authorizable $user, AffiliateFraudSignal $signal): bool
+    public function delete(Authorizable $user, mixed $signal): bool
     {
         return $user->can('affiliates.fraud.delete');
     }
@@ -43,7 +42,7 @@ class AffiliateFraudSignalPolicy
         return $user->can('affiliates.fraud.delete-any');
     }
 
-    public function forceDelete(Authorizable $user, AffiliateFraudSignal $signal): bool
+    public function forceDelete(Authorizable $user, mixed $signal): bool
     {
         return $user->can('affiliates.fraud.force-delete');
     }
@@ -53,7 +52,7 @@ class AffiliateFraudSignalPolicy
         return $user->can('affiliates.fraud.force-delete-any');
     }
 
-    public function restore(Authorizable $user, AffiliateFraudSignal $signal): bool
+    public function restore(Authorizable $user, mixed $signal): bool
     {
         return $user->can('affiliates.fraud.restore');
     }

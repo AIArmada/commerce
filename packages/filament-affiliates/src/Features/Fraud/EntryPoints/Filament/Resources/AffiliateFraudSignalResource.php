@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Resources;
 
+use AIArmada\Affiliates\Features\Fraud\Api\FraudReviewApi;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSeverity;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
-use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -28,7 +28,13 @@ use UnitEnum;
 
 final class AffiliateFraudSignalResource extends Resource
 {
-    protected static ?string $model = AffiliateFraudSignal::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(FraudReviewApi::class)->fraudSignalModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-shield-exclamation';
 
@@ -102,7 +108,7 @@ final class AffiliateFraudSignalResource extends Resource
 
                 Tables\Columns\TextColumn::make('description')
                     ->limit(40)
-                    ->tooltip(fn ($record) => $record->description),
+                    ->tooltip(fn (Model $record): string => (string) $record->getAttribute('description')),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('status')
@@ -128,8 +134,8 @@ final class AffiliateFraudSignalResource extends Resource
                     ->color('gray')
                     ->requiresConfirmation()
                     ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.approve', 'affiliates.fraud.update']))
-                    ->visible(fn ($record) => $record->status === FraudSignalStatus::Detected)
-                    ->action(fn (AffiliateFraudSignal $record): AffiliateFraudSignal => UpdateAffiliateFraudSignalStatus::run(
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === FraudSignalStatus::Detected)
+                    ->action(fn (Model $record): Model => UpdateAffiliateFraudSignalStatus::run(
                         $record,
                         FraudSignalStatus::Dismissed,
                     )),
@@ -138,8 +144,8 @@ final class AffiliateFraudSignalResource extends Resource
                     ->color('danger')
                     ->requiresConfirmation()
                     ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.approve', 'affiliates.fraud.update']))
-                    ->visible(fn ($record) => $record->status === FraudSignalStatus::Detected)
-                    ->action(fn (AffiliateFraudSignal $record): AffiliateFraudSignal => UpdateAffiliateFraudSignalStatus::run(
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === FraudSignalStatus::Detected)
+                    ->action(fn (Model $record): Model => UpdateAffiliateFraudSignalStatus::run(
                         $record,
                         FraudSignalStatus::Confirmed,
                     )),
@@ -151,7 +157,7 @@ final class AffiliateFraudSignalResource extends Resource
                     ->requiresConfirmation()
                     ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.approve', 'affiliates.fraud.update']))
                     ->action(function ($records): void {
-                        $records->each(fn (AffiliateFraudSignal $record) => UpdateAffiliateFraudSignalStatus::run(
+                        $records->each(fn (Model $record) => UpdateAffiliateFraudSignalStatus::run(
                             $record,
                             FraudSignalStatus::Dismissed,
                         ));
@@ -160,12 +166,8 @@ final class AffiliateFraudSignalResource extends Resource
             ->defaultSort('detected_at', 'desc');
     }
 
-    /**
-     * @return Builder<AffiliateFraudSignal>
-     */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<AffiliateFraudSignal> $query */
         $query = parent::getEloquentQuery();
 
         return AffiliateReferenceProjection::apply($query, includeGlobal: true);

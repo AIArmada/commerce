@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Widgets;
 
+use AIArmada\Affiliates\Features\Fraud\Api\FraudReviewApi;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSeverity;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
-use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Actions\UpdateAffiliateFraudSignalStatus;
 use AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Resources\AffiliateFraudSignalResource;
@@ -16,6 +16,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class FraudAlertWidget extends BaseWidget
 {
@@ -34,9 +35,12 @@ final class FraudAlertWidget extends BaseWidget
 
     public function table(Table $table): Table
     {
+        /** @var class-string<Model> $fraudSignalClass */
+        $fraudSignalClass = app(FraudReviewApi::class)->fraudSignalModelClass();
+
         return $table
             ->query(
-                AffiliateReferenceProjection::apply(AffiliateFraudSignal::query(), includeGlobal: true)
+                AffiliateReferenceProjection::apply($fraudSignalClass::query(), includeGlobal: true)
                     ->where('status', FraudSignalStatus::Detected)
                     ->latest()
                     ->limit(10)
@@ -75,7 +79,7 @@ final class FraudAlertWidget extends BaseWidget
             ->actions([
                 Action::make('review')
                     ->icon('heroicon-o-eye')
-                    ->url(fn (AffiliateFraudSignal $record): string => AffiliateFraudSignalResource::getUrl('view', ['record' => $record]))
+                    ->url(fn (Model $record): string => AffiliateFraudSignalResource::getUrl('view', ['record' => $record]))
                     ->openUrlInNewTab(),
 
                 Action::make('dismiss')
@@ -83,7 +87,7 @@ final class FraudAlertWidget extends BaseWidget
                     ->color('gray')
                     ->requiresConfirmation()
                     ->authorize(fn (): bool => FilamentPermission::hasAnyAbility(['affiliate.approve', 'affiliates.fraud.update']))
-                    ->action(fn (AffiliateFraudSignal $record): AffiliateFraudSignal => UpdateAffiliateFraudSignalStatus::run(
+                    ->action(fn (Model $record): Model => UpdateAffiliateFraudSignalStatus::run(
                         $record,
                         FraudSignalStatus::Dismissed,
                     )),
