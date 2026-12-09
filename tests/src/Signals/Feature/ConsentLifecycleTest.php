@@ -1,0 +1,134 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Signals\Exceptions\SignalConsentDenied;
+use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
+use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalSubject;
+use AIArmada\Signals\Features\Ingestion\Actions\PruneSignalTelemetry;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
+use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
+use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
+
+uses(SignalsTestCase::class);
+
+beforeEach(function (): void {
+    app()->bind(ConsentTokenResolver::class, RequestConsentTokenResolver::class);
+});
+
+function consentProperty(string $slug): TrackedProperty
+{
+    return TrackedProperty::query()->create(['name' => $slug, 'slug' => $slug, 'currency' => 'MYR']);
+}
+
+it('rejects absent, forged, expired, withdrawn and cross-property consent tokens', function (): void {
+    $property = consentProperty('consent-primary');
+    $other = consentProperty('consent-other');
+    $action = app(IngestSignalEvent::class);
+    $manage = app(ManageSignalConsent::class);
+    $payload = ['event_name' => 'custom.consent', 'session_identifier' => 'consent-session'];
+
+    expect(fn () => $action->handle($property, $payload, false))->toThrow(SignalConsentDenied::class);
+    expect(fn () => $action->handle($property, $payload + ['consent_token' => str_repeat('a', 64)], true))->toThrow(SignalConsentDenied::class);
+
+    $token = $manage->grant($property->id, 'subject-a', ['analytics'], CarbonImmutable::now()->addDay());
+    $payload['consent_token'] = $token;
+    expect($action->handle($property, $payload, false)->consent_id)->not->toBeNull();
+    expect(fn () => $action->handle($other, $payload, false))->toThrow(SignalConsentDenied::class);
+
+    $manage->withdraw($property->id, 'subject-a');
+    expect(fn () => $action->handle($property, $payload, true))->toThrow(SignalConsentDenied::class);
+
+    $payload['consent_token'] = $manage->grant($property->id, 'subject-a', ['analytics'], CarbonImmutable::now()->addDay());
+    $manage->expire($property->id, 'subject-a');
+    expect(fn () => $action->handle($property, $payload, false))->toThrow(SignalConsentDenied::class);
+
+    $manage->reject($property->id, 'subject-a');
+    expect(fn () => $action->handle($property, $payload, false))->toThrow(SignalConsentDenied::class);
+    expect(SignalEvent::query()->where('tracked_property_id', $property->id)->count())->toBe(1);
+});
+
+it('keeps analytics-only consent anonymous and excludes marketing attribution', function (): void {
+    $property = consentProperty('consent-purposes');
+    $token = app(ManageSignalConsent::class)->grant($property->id, 'subject-b', ['analytics'], CarbonImmutable::now()->addDay());
+    $event = app(IngestSignalEvent::class)->handle($property, [
+        'event_name' => 'custom.purpose',
+        'consent_token' => $token,
+        'external_id' => 'private-user',
+        'anonymous_id' => 'opaque-visitor',
+        'email' => 'private@example.test',
+        'utm_source' => 'campaign',
+        'referrer' => 'https://example.test/private?secret=1',
+        'path' => '/pricing?secret=2',
+        'url' => 'https://example.test/pricing?token=3#private',
+        'session_identifier' => 'opaque-session',
+    ], true);
+
+    $identity = $property->identities()->firstOrFail();
+    expect($identity->external_id)->toBeNull()
+        ->and($identity->email)->toBeNull()
+        ->and($event->source)->toBeNull()
+        ->and($event->referrer)->toBeNull()
+        ->and($event->path)->toBe('/pricing')
+        ->and($event->url)->toBe('https://example.test/pricing');
+});
+
+it('exports only the requested subject and permanently removes its raw telemetry and token', function (): void {
+    $property = consentProperty('consent-erasure');
+    $manage = app(ManageSignalConsent::class);
+    $subjects = app(ManageSignalSubject::class);
+    $ingest = app(IngestSignalEvent::class);
+    $token = $manage->grant($property->id, 'subject-a', ['analytics'], CarbonImmutable::now()->addDay());
+    $other = $manage->grant($property->id, 'subject-b', ['analytics'], CarbonImmutable::now()->addDay());
+    $payload = ['event_name' => 'custom.erase', 'session_identifier' => 'session-a', 'anonymous_id' => 'anon-a', 'consent_token' => $token];
+    $ingest->handle($property, $payload, false);
+    $ingest->handle($property, ['event_name' => 'custom.other', 'consent_token' => $other], false);
+
+    expect($subjects->export($property->id, 'subject-a', 'events')['records'])->toHaveCount(1);
+
+    $subjects->delete($property->id, 'subject-a');
+    expect($subjects->export($property->id, 'subject-a', 'events')['records'])->toBeEmpty()
+        ->and($property->sessions()->count())->toBe(0)
+        ->and($property->identities()->count())->toBe(0)
+        ->and($property->events()->count())->toBe(1);
+    expect(fn () => $ingest->handle($property, $payload, false))->toThrow(SignalConsentDenied::class);
+
+    $manage->grant($property->id, 'subject-a', ['analytics'], CarbonImmutable::now()->addDay());
+    expect(fn () => $ingest->handle($property, $payload, false))->toThrow(SignalConsentDenied::class);
+});
+
+it('prunes bounded expired raw events repeatably without touching recent records', function (): void {
+    $property = consentProperty('consent-prune');
+    $token = app(ManageSignalConsent::class)->grant($property->id, 'subject-a', ['analytics'], CarbonImmutable::now()->addDay());
+    $ingest = app(IngestSignalEvent::class);
+    $payload = ['event_name' => 'custom.prune', 'consent_token' => $token];
+
+    $ingest->handle($property, $payload + ['occurred_at' => CarbonImmutable::now()->subDays(100)->toIso8601String()], false);
+    $ingest->handle($property, $payload + ['occurred_at' => CarbonImmutable::now()->subDays(101)->toIso8601String()], false);
+    $ingest->handle($property, $payload, false);
+
+    $prune = app(PruneSignalTelemetry::class);
+    expect($prune->run(1))->toBe(1)
+        ->and($prune->run(1))->toBe(1)
+        ->and($prune->run(1))->toBe(0)
+        ->and($property->events()->count())->toBe(1);
+});
+
+it('does not permit a second owner to export or withdraw another owners subject', function (): void {
+    $property = consentProperty('consent-owner');
+    $manage = app(ManageSignalConsent::class);
+    $manage->grant($property->id, 'subject-a', ['analytics'], CarbonImmutable::now()->addDay());
+    $other = User::query()->create(['name' => 'Other', 'email' => 'other-consent@example.test', 'password' => 'secret']);
+
+    OwnerContext::withOwner($other, function () use ($property, $manage): void {
+        expect(fn () => $manage->withdraw($property->id, 'subject-a'))->toThrow(AuthorizationException::class);
+        expect(fn () => app(ManageSignalSubject::class)->export($property->id, 'subject-a', 'events'))->toThrow(AuthorizationException::class);
+    });
+});
