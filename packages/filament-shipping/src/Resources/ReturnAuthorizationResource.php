@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentShipping\Resources;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource\Pages;
 use AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource\RelationManagers;
 use AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource\Schemas\ReturnAuthorizationForm;
@@ -26,7 +27,7 @@ class ReturnAuthorizationResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(ReturnsApi::class)->returnAuthorizationModelClass();
+        return ModelClassGuard::assertModelClass(app(ReturnsApi::class)->returnAuthorizationModelClass()());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedArrowUturnLeft;

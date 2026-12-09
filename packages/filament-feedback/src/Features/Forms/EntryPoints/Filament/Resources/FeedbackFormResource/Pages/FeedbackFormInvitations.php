@@ -6,6 +6,7 @@ namespace AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resource
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Feedback\Enums\FeedbackInvitationStatus;
 use AIArmada\Feedback\Features\Invitations\Api\InvitationsApi;
 use AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resources\FeedbackFormResource;
@@ -89,6 +90,6 @@ final class FeedbackFormInvitations extends Page implements HasTable
      */
     private static function invitationModelClass(): string
     {
-        return app(InvitationsApi::class)->invitationModelClass();
+        return ModelClassGuard::assertModelClass(app(InvitationsApi::class)->invitationModelClass()());
     }
 }

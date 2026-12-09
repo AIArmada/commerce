@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentFeedback\Features\Responses\EntryPoints\Filament\Exports;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Feedback\Features\Forms\Api\FormsApi;
 use AIArmada\Feedback\Features\Responses\Api\ResponsesApi;
 use BackedEnum;
@@ -21,7 +22,7 @@ final class FeedbackResponsesExport extends Exporter
      */
     public static function getModel(): string
     {
-        return app(ResponsesApi::class)->responseModelClass();
+        return ModelClassGuard::assertModelClass(app(ResponsesApi::class)->responseModelClass()());
     }
 
     public static function getColumns(): array
@@ -92,6 +93,6 @@ final class FeedbackResponsesExport extends Exporter
      */
     private static function formModelClass(): string
     {
-        return app(FormsApi::class)->formModelClass();
+        return ModelClassGuard::assertModelClass(app(FormsApi::class)->formModelClass()());
     }
 }

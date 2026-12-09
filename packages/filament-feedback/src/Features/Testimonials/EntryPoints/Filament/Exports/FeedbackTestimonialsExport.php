@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentFeedback\Features\Testimonials\EntryPoints\Filament\Exports;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Feedback\Features\Testimonials\Api\TestimonialsApi;
 use BackedEnum;
 use Filament\Actions\Exports\ExportColumn;
@@ -20,7 +21,7 @@ final class FeedbackTestimonialsExport extends Exporter
      */
     public static function getModel(): string
     {
-        return app(TestimonialsApi::class)->testimonialModelClass();
+        return ModelClassGuard::assertModelClass(app(TestimonialsApi::class)->testimonialModelClass()());
     }
 
     public static function getColumns(): array

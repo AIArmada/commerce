@@ -6,6 +6,7 @@ namespace AIArmada\FilamentFeedback\Features\Responses\EntryPoints\Filament\Reso
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Feedback\Enums\FeedbackResponseStatus;
 use AIArmada\Feedback\Features\Forms\Api\FormsApi;
 use AIArmada\Feedback\Features\Responses\Api\ResponsesApi;
@@ -29,7 +30,7 @@ final class FeedbackResponseResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(ResponsesApi::class)->responseModelClass();
+        return ModelClassGuard::assertModelClass(app(ResponsesApi::class)->responseModelClass()());
     }
 
     /**
@@ -37,7 +38,7 @@ final class FeedbackResponseResource extends Resource
      */
     private static function formModelClass(): string
     {
-        return app(FormsApi::class)->formModelClass();
+        return ModelClassGuard::assertModelClass(app(FormsApi::class)->formModelClass()());
     }
 
     public static function getNavigationGroup(): ?string

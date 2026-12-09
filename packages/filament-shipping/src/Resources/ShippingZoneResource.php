@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentShipping\Resources;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentShipping\Resources\ShippingZoneResource\Pages;
 use AIArmada\FilamentShipping\Resources\ShippingZoneResource\RelationManagers;
 use AIArmada\FilamentShipping\Resources\ShippingZoneResource\Schemas\ShippingZoneForm;
@@ -26,7 +27,7 @@ class ShippingZoneResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(RatesApi::class)->zoneModelClass();
+        return ModelClassGuard::assertModelClass(app(RatesApi::class)->zoneModelClass()());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedMap;

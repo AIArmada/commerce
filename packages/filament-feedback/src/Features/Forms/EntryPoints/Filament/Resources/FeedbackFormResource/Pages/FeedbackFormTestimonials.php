@@ -6,6 +6,7 @@ namespace AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resource
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Feedback\Enums\FeedbackTestimonialStatus;
 use AIArmada\Feedback\Features\Responses\Api\ResponsesApi;
 use AIArmada\Feedback\Features\Testimonials\Api\TestimonialsApi;
@@ -94,7 +95,7 @@ final class FeedbackFormTestimonials extends Page implements HasTable
      */
     private static function responseModelClass(): string
     {
-        return app(ResponsesApi::class)->responseModelClass();
+        return ModelClassGuard::assertModelClass(app(ResponsesApi::class)->responseModelClass()());
     }
 
     /**
@@ -102,7 +103,7 @@ final class FeedbackFormTestimonials extends Page implements HasTable
      */
     private static function answerModelClass(): string
     {
-        return app(ResponsesApi::class)->answerModelClass();
+        return ModelClassGuard::assertModelClass(app(ResponsesApi::class)->answerModelClass()());
     }
 
     /**
@@ -110,6 +111,6 @@ final class FeedbackFormTestimonials extends Page implements HasTable
      */
     private static function testimonialModelClass(): string
     {
-        return app(TestimonialsApi::class)->testimonialModelClass();
+        return ModelClassGuard::assertModelClass(app(TestimonialsApi::class)->testimonialModelClass()());
     }
 }

@@ -6,6 +6,7 @@ namespace AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resource
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Feedback\Enums\FeedbackResponseStatus;
 use AIArmada\Feedback\Features\Responses\Api\ResponsesApi;
 use AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resources\FeedbackFormResource;
@@ -91,6 +92,6 @@ final class FeedbackFormResponses extends Page implements HasTable
      */
     private static function responseModelClass(): string
     {
-        return app(ResponsesApi::class)->responseModelClass();
+        return ModelClassGuard::assertModelClass(app(ResponsesApi::class)->responseModelClass()());
     }
 }

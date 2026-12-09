@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentFeedback\Features\Responses\EntryPoints\Filament\Exports;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Feedback\Features\Forms\Api\FormsApi;
 use AIArmada\Feedback\Features\Responses\Api\ResponsesApi;
 use Filament\Actions\Exports\ExportColumn;
@@ -20,7 +21,7 @@ final class FeedbackAnswersExport extends Exporter
      */
     public static function getModel(): string
     {
-        return app(ResponsesApi::class)->answerModelClass();
+        return ModelClassGuard::assertModelClass(app(ResponsesApi::class)->answerModelClass()());
     }
 
     public static function getColumns(): array
@@ -105,7 +106,7 @@ final class FeedbackAnswersExport extends Exporter
      */
     private static function responseModelClass(): string
     {
-        return app(ResponsesApi::class)->responseModelClass();
+        return ModelClassGuard::assertModelClass(app(ResponsesApi::class)->responseModelClass()());
     }
 
     /**
@@ -113,7 +114,7 @@ final class FeedbackAnswersExport extends Exporter
      */
     private static function formModelClass(): string
     {
-        return app(FormsApi::class)->formModelClass();
+        return ModelClassGuard::assertModelClass(app(FormsApi::class)->formModelClass()());
     }
 
     /**
@@ -121,6 +122,6 @@ final class FeedbackAnswersExport extends Exporter
      */
     private static function questionModelClass(): string
     {
-        return app(FormsApi::class)->questionModelClass();
+        return ModelClassGuard::assertModelClass(app(FormsApi::class)->questionModelClass()());
     }
 }

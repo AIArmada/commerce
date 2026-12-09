@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentShipping\Resources;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentShipping\Resources\ShippingRateResource\Pages;
 use AIArmada\FilamentShipping\Resources\ShippingRateResource\Schemas\ShippingRateForm;
 use AIArmada\FilamentShipping\Resources\ShippingRateResource\Tables\ShippingRatesTable;
@@ -25,7 +26,7 @@ class ShippingRateResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(RatesApi::class)->rateModelClass();
+        return ModelClassGuard::assertModelClass(app(RatesApi::class)->rateModelClass()());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedCurrencyDollar;

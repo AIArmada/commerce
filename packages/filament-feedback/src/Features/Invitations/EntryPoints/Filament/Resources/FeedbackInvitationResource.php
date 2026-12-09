@@ -6,6 +6,7 @@ namespace AIArmada\FilamentFeedback\Features\Invitations\EntryPoints\Filament\Re
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Feedback\Enums\FeedbackInvitationStatus;
 use AIArmada\Feedback\Features\Forms\Api\FormsApi;
 use AIArmada\Feedback\Features\Invitations\Api\InvitationsApi;
@@ -22,7 +23,7 @@ final class FeedbackInvitationResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(InvitationsApi::class)->invitationModelClass();
+        return ModelClassGuard::assertModelClass(app(InvitationsApi::class)->invitationModelClass()());
     }
 
     /**
@@ -30,7 +31,7 @@ final class FeedbackInvitationResource extends Resource
      */
     private static function formModelClass(): string
     {
-        return app(FormsApi::class)->formModelClass();
+        return ModelClassGuard::assertModelClass(app(FormsApi::class)->formModelClass()());
     }
 
     public static function getNavigationGroup(): ?string

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentShipping\Resources;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentShipping\Resources\ShipmentResource\Pages;
 use AIArmada\FilamentShipping\Resources\ShipmentResource\RelationManagers;
 use AIArmada\FilamentShipping\Resources\ShipmentResource\Schemas\ShipmentForm;
@@ -26,7 +27,7 @@ class ShipmentResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(ShipmentsApi::class)->shipmentModelClass();
+        return ModelClassGuard::assertModelClass(app(ShipmentsApi::class)->shipmentModelClass()());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedTruck;

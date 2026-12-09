@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Feedback\Enums\FeedbackFormPurpose;
 use AIArmada\Feedback\Enums\FeedbackTemplateStatus;
 use AIArmada\Feedback\Features\Forms\Api\FormsApi;
@@ -23,7 +24,7 @@ final class FeedbackTemplateResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(FormsApi::class)->templateModelClass();
+        return ModelClassGuard::assertModelClass(app(FormsApi::class)->templateModelClass()());
     }
 
     public static function getNavigationGroup(): ?string

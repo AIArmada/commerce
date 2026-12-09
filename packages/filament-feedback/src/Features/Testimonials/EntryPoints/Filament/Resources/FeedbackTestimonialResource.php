@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentFeedback\Features\Testimonials\EntryPoints\Filament\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Feedback\Enums\FeedbackTestimonialStatus;
 use AIArmada\Feedback\Features\Testimonials\Api\TestimonialsApi;
 use AIArmada\FilamentFeedback\Features\Testimonials\EntryPoints\Filament\Exports\FeedbackTestimonialsExport;
@@ -24,7 +25,7 @@ final class FeedbackTestimonialResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(TestimonialsApi::class)->testimonialModelClass();
+        return ModelClassGuard::assertModelClass(app(TestimonialsApi::class)->testimonialModelClass()());
     }
 
     public static function getNavigationGroup(): ?string
