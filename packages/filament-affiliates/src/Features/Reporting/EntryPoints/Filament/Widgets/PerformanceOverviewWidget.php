@@ -96,10 +96,14 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
         $lastMonthStart = $now->subMonth()->startOfMonth();
         $lastMonthEnd = $lastMonthStart->endOfMonth();
 
-        $baseConversionQuery = fn () => (new AffiliateConversion)->getConnection()->query()
-            ->fromSub(AffiliateConversion::query()->forOwner($owner), 'conversion_rows');
+        $baseConversionQuery = fn () => AffiliateConversion::query()
+            ->when(
+                OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled,
+                fn ($query) => $query->forOwner($owner),
+            );
 
         $thisMonthRows = $baseConversionQuery()
+            ->toBase()
             ->where('occurred_at', '>=', $startOfMonth)
             ->selectRaw('commission_currency as currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) as conversions')
             ->selectRaw('COALESCE(SUM(COALESCE(NULLIF(value_minor, 0), 0)), 0) as revenue')
@@ -108,6 +112,7 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
             ->get();
 
         $lastMonthRows = $baseConversionQuery()
+            ->toBase()
             ->whereBetween('occurred_at', [$lastMonthStart, $lastMonthEnd])
             ->selectRaw('commission_currency as currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) as conversions')
             ->selectRaw('COALESCE(SUM(COALESCE(NULLIF(value_minor, 0), 0)), 0) as revenue')
@@ -116,8 +121,12 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
 
         $activeStatus = AffiliateStatus::normalize(Active::class);
 
-        $affiliates = (new Affiliate)->getConnection()->query()
-            ->fromSub(Affiliate::query()->forOwner($owner), 'affiliate_rows')
+        $affiliates = Affiliate::query()
+            ->when(
+                OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled,
+                fn ($query) => $query->forOwner($owner),
+            )
+            ->toBase()
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as active', [$activeStatus])
             ->selectRaw('SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as monthly_new', [$startOfMonth])
             ->first();

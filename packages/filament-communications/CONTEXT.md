@@ -29,7 +29,6 @@ keywords:
 6. `docs/02-installation.md` when setup or publishing changes are involved
 
 ## Guardrails
-- `CommunicationFilterOptions` supplies shared display labels for the domain's string-valued channels and providers.
 - Adapter only: no domain models/actions/calculations. Keep all business rules in `communications`.
 - Filament tenancy is not a security boundary; revalidate every submitted ID server-side (owner scope).
 - If behavior or calculations change, move them to `communications` and keep this package UI-only.

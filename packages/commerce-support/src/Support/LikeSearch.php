@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\CommerceSupport\Support;
 
-use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 
@@ -40,9 +39,9 @@ final class LikeSearch
      * @param  EloquentBuilder<*>|QueryBuilder  $query
      * @return EloquentBuilder<*>|QueryBuilder
      */
-    public static function whereLike(EloquentBuilder | QueryBuilder $query, string | Expression $column, string $pattern, string $boolean = 'and'): EloquentBuilder | QueryBuilder
+    public static function whereLike(EloquentBuilder | QueryBuilder $query, string $column, string $pattern, string $boolean = 'and'): EloquentBuilder | QueryBuilder
     {
-        $query->whereLike($column, $pattern, boolean: $boolean);
+        $query->whereRaw(new IdentifierExpression('%s ILIKE ? ' . self::escapeClause(), [$column]), [$pattern], $boolean);
 
         return $query;
     }
@@ -51,7 +50,7 @@ final class LikeSearch
      * @param  EloquentBuilder<*>|QueryBuilder  $query
      * @return EloquentBuilder<*>|QueryBuilder
      */
-    public static function orWhereLike(EloquentBuilder | QueryBuilder $query, string | Expression $column, string $pattern): EloquentBuilder | QueryBuilder
+    public static function orWhereLike(EloquentBuilder | QueryBuilder $query, string $column, string $pattern): EloquentBuilder | QueryBuilder
     {
         return self::whereLike($query, $column, $pattern, 'or');
     }

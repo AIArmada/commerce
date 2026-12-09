@@ -8,13 +8,11 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Growth\Actions\DeletePropertyExperiments;
 use AIArmada\Growth\Actions\ProjectExperimentContextIntoSignalProperties;
 use AIArmada\Growth\Actions\ResolveExperimentPreset;
-use AIArmada\Growth\Actions\UpdateGrowthSettings;
 use AIArmada\Growth\EntryPoints\Commands\ArchiveExperimentsCommand;
 use AIArmada\Growth\EntryPoints\Commands\RecomputeExperimentAssignmentsCommand;
 use AIArmada\Growth\EntryPoints\Http\DefaultRequestExperimentSubjectResolver;
 use AIArmada\Growth\EntryPoints\Http\Middleware\ResolveExperiment;
 use AIArmada\Growth\EntryPoints\Http\RequestExperimentSubjectResolver;
-use AIArmada\Growth\Settings\GrowthSettings;
 use AIArmada\Growth\Support\Context\ExperimentContextManager;
 use AIArmada\Signals\Features\Browser\Api\BrowserPageProperties;
 use AIArmada\Signals\Features\Browser\Queries\BrowserPagePropertyRegistry;
@@ -46,7 +44,6 @@ final class GrowthServiceProvider extends PackageServiceProvider
     {
         require_once __DIR__ . '/helpers.php';
 
-        $this->app->bind(UpdateGrowthSettings::class, static fn (): UpdateGrowthSettings => new UpdateGrowthSettings(static fn (): GrowthSettings => app(GrowthSettings::class)));
         $this->app->singleton(ResolveExperimentPreset::class);
         $this->app->singleton(ProjectExperimentContextIntoSignalProperties::class);
         $this->app->singleton(ExperimentContextManager::class);

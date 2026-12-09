@@ -5,16 +5,12 @@ declare(strict_types=1);
 use AIArmada\Links\Actions\CreateLink;
 use AIArmada\Links\Actions\GenerateLinkUrl;
 use AIArmada\Links\Actions\RecordLinkClick;
-use AIArmada\Links\Actions\ResolveLink;
 use AIArmada\Links\Contracts\LinkGateInterface;
 use AIArmada\Links\Data\LinkGateContext;
 use AIArmada\Links\Events\LinkBlocked;
 use AIArmada\Links\Events\LinkExpired;
 use AIArmada\Links\Models\Link;
 use AIArmada\Links\Models\LinkClick;
-use AIArmada\Links\Support\CurrentLinkRequest;
-use Illuminate\Container\Container;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
@@ -209,43 +205,4 @@ test('oversized ad click ids are neither forwarded nor stored', function (): voi
     $this->get('/go/bounded-click-id?gclid=' . str_repeat('a', 501))->assertRedirect('https://merchant.example/bounded');
 
     expect(LinkClick::query()->sole()->properties)->toBeNull();
-});
-
-test('click request resolution follows request rebinding without retaining a stale request', function (): void {
-    $container = new Container;
-    $resolver = new CurrentLinkRequest($container);
-
-    expect($resolver->resolve())->toBeNull();
-
-    $first = Request::create('/first');
-    $container->instance('request', $first);
-    expect($resolver->resolve())->toBe($first);
-
-    $second = Request::create('/second');
-    $container->instance('request', $second);
-    expect($resolver->resolve())->toBe($second);
-
-    $container->forgetInstance('request');
-    expect($resolver->resolve())->toBeNull();
-});
-
-test('link resolution uses the current gate binding even after the action has been resolved', function (): void {
-    $link = CreateLink::run([
-        'name' => 'Gate binding',
-        'slug' => 'gate-binding',
-        'destination_url' => 'https://merchant.example/gate',
-    ]);
-    $resolver = app(ResolveLink::class);
-
-    expect($resolver->blockedReasonFor($link))->toBeNull();
-
-    app()->instance(LinkGateInterface::class, new class implements LinkGateInterface
-    {
-        public function blockedReason(LinkGateContext $link): ?string
-        {
-            return 'custom_block';
-        }
-    });
-
-    expect($resolver->blockedReasonFor($link))->toBe('custom_block');
 });

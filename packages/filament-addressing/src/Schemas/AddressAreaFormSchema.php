@@ -238,6 +238,12 @@ class AddressAreaFormSchema
             ->all();
     }
 
+    /**
+     * The hierarchy to pre-select when there is only one sensible value:
+     * the area's single existing contains-hierarchy, else the sole
+     * configured hierarchy for its country. Anything ambiguous stays
+     * empty so the operator picks explicitly.
+     */
     public static function defaultHierarchyType(?AddressArea $area, mixed $countryId): ?string
     {
         return self::currentHierarchyType($area)

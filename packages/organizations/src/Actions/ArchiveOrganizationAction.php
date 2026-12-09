@@ -13,13 +13,13 @@ use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final readonly class ArchiveOrganizationAction
+final class ArchiveOrganizationAction
 {
     use AsAction;
 
     public function __construct(
-        private OrganizationAuthorization $authorization,
-        private OrganizationLifecycleHook $lifecycleHook,
+        private readonly OrganizationAuthorization $authorization,
+        private readonly OrganizationLifecycleHook $lifecycleHook,
     ) {}
 
     public function handle(Organization $organization, Model $actor): Organization

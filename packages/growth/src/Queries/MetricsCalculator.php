@@ -11,6 +11,9 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 
+/**
+ * Pure experiment metric calculation. It performs no persistence or queries.
+ */
 final class MetricsCalculator
 {
     /**

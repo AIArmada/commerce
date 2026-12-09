@@ -2,16 +2,32 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\CommerceSupport\Actions;
+namespace AIArmada\CommerceSupport\Persistence;
 
 use AIArmada\CommerceSupport\Contracts\SlugRedirectRecorder;
-use AIArmada\CommerceSupport\Persistence\CanonicalSlugStorage;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-final readonly class CanonicalSlug
+/**
+ * Persist canonical slugs and record redirects on change.
+ *
+ * Complements `spatie/laravel-sluggable` self-healing URLs (which need
+ * ID-bearing URLs): for pure-slug public URLs, old slugs must keep
+ * resolving, so every canonical change records a redirect from the previous
+ * slug through a host-provided {@see SlugRedirectRecorder}.
+ */
+final class CanonicalSlug
 {
+    /**
+     * Set the model's canonical slug, recording a redirect when it changes.
+     *
+     * Any unsaved slug edit on the model is discarded in favor of the stored
+     * value first; the write itself is quiet and timestamp-preserving.
+     *
+     * @return bool Whether a redirect was recorded. False when the slug was
+     *              unchanged, and also when the slug changed but recording failed.
+     */
     public static function persist(Model $model, string $slug, SlugRedirectRecorder $recorder): bool
     {
         return $model->getConnection()->transaction(function () use ($model, $slug, $recorder): bool {
@@ -32,14 +48,20 @@ final readonly class CanonicalSlug
                 if ($previous === $target) {
                     return false;
                 }
-            }
 
-            CanonicalSlugStorage::write($model, $target);
+                $model->newQuery()->whereKey($model->getKey())->toBase()->update(['slug' => $target]);
+                $model->forceFill(['slug' => $target])->syncOriginalAttribute('slug');
+            } else {
+                $model::withoutTimestamps(static fn () => $model->forceFill(['slug' => $target])->saveQuietly());
+            }
 
             return self::syncChanged($model, $previous, $recorder);
         });
     }
 
+    /**
+     * Record a redirect for a slug the caller already changed.
+     */
     public static function syncChanged(Model $model, mixed $previousSlug, SlugRedirectRecorder $recorder): bool
     {
         $reference = EloquentRecordReference::fromModel($model);

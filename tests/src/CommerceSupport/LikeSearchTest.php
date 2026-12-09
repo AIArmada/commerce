@@ -78,35 +78,12 @@ it('matches prefixes and suffixes on PostgreSQL', function (): void {
         ->and($suffixed)->toBe(['100% cotton', '1000 thread cotton']);
 });
 
-it('uses the native PostgreSQL case-insensitive predicate with bound escaped input', function (): void {
-    $pattern = LikeSearch::contains('100%');
-    $query = LikeSearch::whereLike(DB::table('like_search_probe'), 'name', $pattern);
+it('emits ILIKE with a single-backslash escape literal on PostgreSQL', function (): void {
+    $sql = LikeSearch::whereLike(DB::table('like_search_probe'), 'name', LikeSearch::contains('100%'))->toSql();
 
-    expect(mb_strtolower($query->toSql()))->toContain('ilike ?')
-        ->and($query->getBindings())->toBe([$pattern])
-        ->and($query->pluck('name')->all())->toBe(['100% cotton']);
-});
-
-it('matches escaped backslashes and case-insensitive input on PostgreSQL', function (): void {
-    DB::table('like_search_probe')->insert([
-        ['name' => 'Back\\slash Academy'],
-        ['name' => 'Backslash Academy'],
-    ]);
-
-    $names = LikeSearch::whereLike(DB::table('like_search_probe'), 'name', LikeSearch::contains('BACK\\SLASH'))
-        ->pluck('name')
-        ->all();
-
-    expect($names)->toBe(['Back\\slash Academy']);
-});
-
-it('supports grammar-quoted cast expressions with bound search patterns', function (): void {
-    $id = DB::table('like_search_probe')->where('name', 'plain')->value('id');
-    $pattern = LikeSearch::contains((string) $id);
-    $query = LikeSearch::whereLike(DB::table('like_search_probe'), new IdentifierExpression('CAST(%s AS TEXT)', ['like_search_probe.id']), $pattern);
-
-    expect($query->getBindings())->toBe([$pattern])
-        ->and($query->pluck('name')->all())->toBe(['plain']);
+    expect($sql)->toContain('ILIKE')
+        ->and($sql)->toContain("ESCAPE '\\'")
+        ->and($sql)->not->toContain("ESCAPE '\\\\'");
 });
 
 it('exposes the escape clause for expression predicates', function (): void {

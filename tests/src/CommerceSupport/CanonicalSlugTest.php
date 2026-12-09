@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use AIArmada\CommerceSupport\Actions\CanonicalSlug;
 use AIArmada\CommerceSupport\Contracts\SlugRedirectRecorder;
 use AIArmada\CommerceSupport\Data\RecordReference;
+use AIArmada\CommerceSupport\Persistence\CanonicalSlug;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
@@ -96,20 +96,4 @@ it('propagates the recorder result and syncs caller-changed slugs', function ():
     expect(CanonicalSlug::persist($record, 'new-slug', $this->recorder))->toBeFalse()
         ->and(CanonicalSlug::syncChanged($record, '  old-slug  ', $this->recorder))->toBeFalse()
         ->and($this->recorder->calls)->toHaveCount(2);
-});
-
-it('rolls back the persisted slug when redirect recording throws', function (): void {
-    $class = $this->probe::class;
-    $record = $class::query()->create(['slug' => 'old-slug']);
-    $recorder = new class implements SlugRedirectRecorder
-    {
-        public function record(RecordReference $record, ?string $previousSlug, string $currentSlug): bool
-        {
-            throw new RuntimeException('Redirect recording failed.');
-        }
-    };
-
-    expect(fn () => CanonicalSlug::persist($record, 'new-slug', $recorder))
-        ->toThrow(RuntimeException::class, 'Redirect recording failed.')
-        ->and($record->fresh()->getAttribute('slug'))->toBe('old-slug');
 });

@@ -44,11 +44,6 @@ keywords:
 - Actions/Services: `AIArmada\Ticketing\Support\TicketableTypeRegistry` (registry owned by core)
 - Config `filament-ticketing.php`: `navigation`, `resources`, and `navigation_sort`; ticketable types belong to core `ticketing.php`
 
-## Ticket type UI contracts
-- Register `TicketTypesRelationManager` through the host resource's `getRelations()` (including the Filament Events config seam) for owners with a `ticketTypes` relationship. It shares resource form and table definitions scoped to the owner record.
-- A fixed ticketable owner passed to `TicketTypeFormSchema` omits the ticketable picker and scopes code uniqueness to that owner instead of form state.
-- Empty purchase-quantity bounds are acceptable; reject inverted bounds. `TicketMoney` displays core integer minor units and returns null for unparseable input rather than silently turning it into a zero price.
-
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`
 - Deep dives: none — the five canonical docs cover this package

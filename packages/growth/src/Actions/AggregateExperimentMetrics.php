@@ -18,7 +18,6 @@ use AIArmada\Growth\Queries\MetricsCalculator;
 use AIArmada\Growth\Queries\ScopeSignalQueryToOwner;
 use AIArmada\Growth\Queries\SignalEventQuery;
 use AIArmada\Growth\Queries\VariantQuery;
-use AIArmada\Growth\Support\ExperimentMetricsRequestMemo;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -29,18 +28,17 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
-final readonly class AggregateExperimentMetrics
+final class AggregateExperimentMetrics
 {
     private const string BATCH_CACHE_ATTRIBUTE = 'growth.aggregate_metrics.batch';
 
     public function __construct(
-        private ExperimentResolver $experimentResolver,
-        private VariantQuery $variantQuery,
-        private AssignmentQuery $assignmentQuery,
-        private SignalEventQuery $signalEventQuery,
-        private MetricsCalculator $metricsCalculator,
-        private ScopeSignalQueryToOwner $scopeSignalQueryToOwner,
-        private ExperimentMetricsRequestMemo $requestMemo,
+        private readonly ExperimentResolver $experimentResolver,
+        private readonly VariantQuery $variantQuery,
+        private readonly AssignmentQuery $assignmentQuery,
+        private readonly SignalEventQuery $signalEventQuery,
+        private readonly MetricsCalculator $metricsCalculator,
+        private readonly ScopeSignalQueryToOwner $scopeSignalQueryToOwner,
     ) {}
 
     /**
@@ -351,6 +349,7 @@ final readonly class AggregateExperimentMetrics
         $variantTable = (new Variant)->getTable();
         $assignmentTable = (new Assignment)->getTable();
         $experimentIds = $experiments->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all();
+        $casts = $this->unionNullCasts();
         $variantConfig = Variant::ownerScopeConfig();
         $variantQuery = Variant::query()->withoutGlobalScope(OwnerScope::class);
 
@@ -370,16 +369,16 @@ final readonly class AggregateExperimentMetrics
                 DB::raw("'variant' AS record_type"),
                 $variantTable . '.id AS record_id',
                 $variantTable . '.experiment_id',
-                DB::raw('CAST(NULL AS uuid) AS tracked_property_id'),
-                DB::raw('CAST(NULL AS uuid) AS variant_id'),
-                DB::raw('CAST(NULL AS text) AS subject_key'),
-                DB::raw('CAST(NULL AS timestamptz) AS assigned_at'),
-                DB::raw('CAST(NULL AS timestamptz) AS occurred_at'),
-                DB::raw('CAST(NULL AS text) AS event_name'),
-                DB::raw('CAST(NULL AS text) AS event_category'),
-                DB::raw('CAST(NULL AS bigint) AS revenue_minor'),
-                DB::raw('CAST(NULL AS text) AS currency'),
-                DB::raw('CAST(NULL AS jsonb) AS properties'),
+                DB::raw("{$casts['uuid']} AS tracked_property_id"),
+                DB::raw('NULL AS variant_id'),
+                DB::raw('NULL AS subject_key'),
+                DB::raw('NULL AS assigned_at'),
+                DB::raw("{$casts['timestamptz']} AS occurred_at"),
+                DB::raw('NULL AS event_name'),
+                DB::raw('NULL AS event_category'),
+                DB::raw("{$casts['bigint']} AS revenue_minor"),
+                DB::raw('NULL AS currency'),
+                DB::raw("{$casts['json']} AS properties"),
                 $variantTable . '.code',
                 $variantTable . '.name',
                 $variantTable . '.position',
@@ -403,26 +402,26 @@ final readonly class AggregateExperimentMetrics
                 DB::raw("'assignment' AS record_type"),
                 $assignmentTable . '.id AS record_id',
                 $assignmentTable . '.experiment_id',
-                DB::raw('CAST(NULL AS uuid) AS tracked_property_id'),
+                DB::raw("{$casts['uuid']} AS tracked_property_id"),
                 $assignmentTable . '.variant_id',
                 $assignmentTable . '.subject_key',
                 $assignmentTable . '.assigned_at',
-                DB::raw('CAST(NULL AS timestamptz) AS occurred_at'),
-                DB::raw('CAST(NULL AS text) AS event_name'),
-                DB::raw('CAST(NULL AS text) AS event_category'),
-                DB::raw('CAST(NULL AS bigint) AS revenue_minor'),
-                DB::raw('CAST(NULL AS text) AS currency'),
-                DB::raw('CAST(NULL AS jsonb) AS properties'),
-                DB::raw('CAST(NULL AS text) AS code'),
-                DB::raw('CAST(NULL AS text) AS name'),
-                DB::raw('CAST(NULL AS integer) AS position'),
+                DB::raw("{$casts['timestamptz']} AS occurred_at"),
+                DB::raw('NULL AS event_name'),
+                DB::raw('NULL AS event_category'),
+                DB::raw("{$casts['bigint']} AS revenue_minor"),
+                DB::raw('NULL AS currency'),
+                DB::raw("{$casts['json']} AS properties"),
+                DB::raw('NULL AS code'),
+                DB::raw('NULL AS name'),
+                DB::raw('NULL AS position'),
             ])
+            // Oldest-first explicit window; Laravel parenthesizes UNION legs so
+            // the limit binds to this leg on every supported driver.
             ->orderBy($assignmentTable . '.assigned_at')
             ->orderBy($assignmentTable . '.id')
             ->limit($this->maxAssignmentRows() + 1);
-        $query = $variantQuery->getModel()->getConnection()->query()
-            ->fromSub($variantQuery, 'variant_rows')
-            ->unionAll($assignmentQuery);
+        $query = $variantQuery->toBase()->unionAll($assignmentQuery->toBase());
 
         $mapRow = static fn (stdClass $row): ExperimentMetricBatchRow => new ExperimentMetricBatchRow(
             recordType: (string) $row->record_type,
@@ -468,26 +467,26 @@ final readonly class AggregateExperimentMetrics
             ->select([
                 DB::raw("'event' AS record_type"),
                 $eventTable . '.id AS record_id',
-                DB::raw('CAST(NULL AS uuid) AS experiment_id'),
+                DB::raw('NULL AS experiment_id'),
                 $eventTable . '.tracked_property_id',
-                DB::raw('CAST(NULL AS uuid) AS variant_id'),
-                DB::raw('CAST(NULL AS text) AS subject_key'),
-                DB::raw('CAST(NULL AS timestamptz) AS assigned_at'),
+                DB::raw('NULL AS variant_id'),
+                DB::raw('NULL AS subject_key'),
+                DB::raw('NULL AS assigned_at'),
                 $eventTable . '.occurred_at',
                 $eventTable . '.event_name',
                 $eventTable . '.event_category',
                 $eventTable . '.revenue_minor',
                 $eventTable . '.currency',
                 $eventTable . '.properties',
-                DB::raw('CAST(NULL AS text) AS code'),
-                DB::raw('CAST(NULL AS text) AS name'),
-                DB::raw('CAST(NULL AS integer) AS position'),
+                DB::raw('NULL AS code'),
+                DB::raw('NULL AS name'),
+                DB::raw('NULL AS position'),
             ])
             ->orderBy($eventTable . '.occurred_at')
             ->orderBy($eventTable . '.id')
             ->limit($this->maxEventRows() + 1);
 
-        $query->unionAll($eventQuery);
+        $query->unionAll($eventQuery->toBase());
 
         return $query->get()->map($mapRow);
     }
@@ -712,10 +711,20 @@ final readonly class AggregateExperimentMetrics
      */
     private function cachedBatchResults(string $cacheKey): ?array
     {
-        /** @var array{results: array<string, array<string, mixed>>, variant_count: int, assignment_count: int}|null $results */
-        $results = $this->requestMemo->get(self::BATCH_CACHE_ATTRIBUTE, $cacheKey);
+        if (app()->runningInConsole() || ! app()->bound('request')) {
+            return null;
+        }
 
-        return $results;
+        $cache = request()->attributes->get(self::BATCH_CACHE_ATTRIBUTE, []);
+
+        if (! is_array($cache)) {
+            return null;
+        }
+
+        /** @var array{results: array<string, array<string, mixed>>, variant_count: int, assignment_count: int}|null $results */
+        $results = $cache[$cacheKey] ?? null;
+
+        return is_array($results) ? $results : null;
     }
 
     /**
@@ -723,7 +732,27 @@ final readonly class AggregateExperimentMetrics
      */
     private function storeCachedBatchResults(string $cacheKey, array $batch): void
     {
-        $this->requestMemo->put(self::BATCH_CACHE_ATTRIBUTE, $cacheKey, $batch);
+        if (app()->runningInConsole() || ! app()->bound('request')) {
+            return;
+        }
+
+        $cache = request()->attributes->get(self::BATCH_CACHE_ATTRIBUTE, []);
+        $cache = is_array($cache) ? $cache : [];
+        $cache[$cacheKey] = $batch;
+        request()->attributes->set(self::BATCH_CACHE_ATTRIBUTE, $cache);
+    }
+
+    /**
+     * @return array{uuid: literal-string, timestamptz: literal-string, bigint: literal-string, json: literal-string}
+     */
+    private function unionNullCasts(): array
+    {
+        return [
+            'uuid' => 'CAST(NULL AS uuid)',
+            'timestamptz' => 'CAST(NULL AS timestamptz)',
+            'bigint' => 'CAST(NULL AS bigint)',
+            'json' => 'CAST(NULL AS jsonb)',
+        ];
     }
 
     private function resolveExperimentForCurrentScope(Experiment $experiment): Experiment
@@ -793,10 +822,20 @@ final readonly class AggregateExperimentMetrics
      */
     private function cachedResults(string $cacheKey): ?array
     {
-        /** @var array{experiment_id: string, currency: string, winner_metric: string, truncated: bool, winner_variant_id: string|null, totals: array{assignments: int, checkout_starts: int, purchases: int, refunds: int, revenue_minor: int, excluded_revenue_minor: int, excluded_events: int}, variants: array<int, array<string, float|int|string|null>>}|null $cachedResults */
-        $cachedResults = $this->requestMemo->get('growth.aggregate_metrics', $cacheKey);
+        if (app()->runningInConsole() || ! app()->bound('request')) {
+            return null;
+        }
 
-        return $cachedResults;
+        $cache = request()->attributes->get('growth.aggregate_metrics', []);
+
+        if (! is_array($cache)) {
+            return null;
+        }
+
+        /** @var array{experiment_id: string, currency: string, winner_metric: string, truncated: bool, winner_variant_id: string|null, totals: array{assignments: int, checkout_starts: int, purchases: int, refunds: int, revenue_minor: int, excluded_revenue_minor: int, excluded_events: int}, variants: array<int, array<string, float|int|string|null>>}|null $cachedResults */
+        $cachedResults = $cache[$cacheKey] ?? null;
+
+        return is_array($cachedResults) ? $cachedResults : null;
     }
 
     /**
@@ -804,6 +843,13 @@ final readonly class AggregateExperimentMetrics
      */
     private function storeCachedResults(string $cacheKey, array $results): void
     {
-        $this->requestMemo->put('growth.aggregate_metrics', $cacheKey, $results);
+        if (app()->runningInConsole() || ! app()->bound('request')) {
+            return;
+        }
+
+        $cache = request()->attributes->get('growth.aggregate_metrics', []);
+        $cache = is_array($cache) ? $cache : [];
+        $cache[$cacheKey] = $results;
+        request()->attributes->set('growth.aggregate_metrics', $cache);
     }
 }

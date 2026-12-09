@@ -21,12 +21,12 @@ Callers retain their own candidate fields, comparability rules, minimum scores, 
 
 ## LikeSearch
 
-`LikeSearch` builds LIKE predicates for user-supplied search input with explicit escaping. Never interpolate `%{$search}%` by hand: unescaped input lets `%` and `_` act as wildcards. The builder helpers use Laravel's native case-insensitive `whereLike` predicate and PostgreSQL's default backslash escape character. The explicit escape clause remains available for specialized raw SQL expressions:
+`LikeSearch` builds LIKE predicates for user-supplied search input with explicit escaping. Never interpolate `%{$search}%` by hand: unescaped input lets `%` and `_` act as wildcards. These helpers keep the escaping and the `ESCAPE` declaration in one place:
 
 ```php
 use AIArmada\CommerceSupport\Support\LikeSearch;
 
-// On an Eloquent or query builder (adds a bound, escaped pattern)
+// On an Eloquent or query builder (adds the pattern binding + ESCAPE clause)
 $query = LikeSearch::whereLike(User::query(), 'name', LikeSearch::contains($search));
 $query = LikeSearch::orWhereLike($query, 'email', LikeSearch::contains($search));
 
@@ -43,7 +43,7 @@ $escape = LikeSearch::escapeClause();
 $query->whereRaw("LOWER(name) LIKE ? {$escape}", [mb_strtolower(LikeSearch::contains($search))]);
 ```
 
-The builder helpers emit PostgreSQL `ILIKE` for case-insensitive search. A grammar-quoted `IdentifierExpression` may be supplied as the column operand when a text cast is required; the pattern remains a separate binding.
+The builder helpers emit PostgreSQL `ILIKE` for case-insensitive search.
 
 ## Contract Test Traits
 
@@ -610,20 +610,20 @@ Guests hash to `sha256(ip|user-agent)`: repeat submitters stay recognizable with
 
 ```php
 use AIArmada\CommerceSupport\Contracts\SlugRedirectRecorder;
-use AIArmada\CommerceSupport\Actions\CanonicalSlug;
+use AIArmada\CommerceSupport\Persistence\CanonicalSlug;
 
 $changed = CanonicalSlug::persist($venue, $slug, app(SlugRedirectRecorder::class));
 ```
 
-Unsaved slug edits on the model are discarded in favor of the stored value first; the write itself is quiet and timestamp-preserving. `CanonicalSlug::persist()` returns whether a redirect was recorded: false for an unchanged slug or a recorder returning false. `CanonicalSlug::syncChanged()` records a redirect for a slug the caller already changed.
+Unsaved slug edits on the model are discarded in favor of the stored value first; the write itself is quiet and timestamp-preserving. `CanonicalSlug::syncChanged()` records a redirect for a slug the caller already changed.
 
 ## Cross-connection transactions
 
-`AIArmada\CommerceSupport\Actions\CrossConnectionTransaction` serializes a
+`AIArmada\CommerceSupport\Support\CrossConnectionTransaction` serializes a
 child write against a lock row on another connection:
 
 ```php
-use AIArmada\CommerceSupport\Actions\CrossConnectionTransaction;
+use AIArmada\CommerceSupport\Support\CrossConnectionTransaction;
 
 app(CrossConnectionTransaction::class)->run(
     $orderConnection,

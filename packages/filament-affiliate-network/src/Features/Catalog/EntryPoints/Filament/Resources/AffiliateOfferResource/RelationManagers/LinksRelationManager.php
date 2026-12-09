@@ -14,6 +14,13 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
+/**
+ * Read-only link ledger with ledger reconciliation.
+ *
+ * Links are issued by the application flow, so operators cannot create or
+ * edit them here — but they can prove every counted conversion posted to
+ * the affiliates ledger exactly once.
+ */
 final class LinksRelationManager extends RelationManager
 {
     use VerifiesRelationManagerOwnerContext;

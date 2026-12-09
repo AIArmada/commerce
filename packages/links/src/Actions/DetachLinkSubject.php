@@ -11,16 +11,14 @@ use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final readonly class DetachLinkSubject
+final class DetachLinkSubject
 {
     use AsAction;
-
-    public function __construct(private LockOwnedLink $lockOwnedLink) {}
 
     public function handle(Link $link, string $subjectType, string $subjectId): Link
     {
         $detached = $link->getConnection()->transaction(function () use ($link, $subjectType, $subjectId): Link {
-            $resolved = $this->lockOwnedLink->handle($link);
+            $resolved = app(LockOwnedLink::class)->handle($link);
 
             if ($subjectType === '' || $subjectId === '' || $resolved->subject_type !== $subjectType || $resolved->subject_id !== $subjectId) {
                 throw ValidationException::withMessages(['subject_id' => 'The tracked link does not belong to the expected subject.']);

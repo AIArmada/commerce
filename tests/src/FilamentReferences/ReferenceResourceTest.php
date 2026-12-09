@@ -68,7 +68,7 @@ it('rejects unconfigured contributor model types', function (): void {
     $this->actingAs(User::factory()->create());
     $reference = Reference::create(['type' => ReferenceType::Book, 'title' => 'Work']);
 
-    expect(fn () => app(ManageReferenceContributors::class)->sync($reference, [
+    expect(fn () => ManageReferenceContributors::sync($reference, [
         'role' => 'author',
         'type' => User::class,
         'ids' => [],

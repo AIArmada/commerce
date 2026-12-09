@@ -215,6 +215,12 @@ class RewardAwardsTable
             ]);
     }
 
+    /**
+     * Fail-closed handler boundary for every award decision. `visible()` only
+     * decides whether the button renders; a crafted Livewire request can still
+     * resolve and call a hidden record action, so the staff role and the Gate
+     * ability are re-checked here before any state change.
+     */
     private static function authorize(RewardAward $record, string $ability): Authenticatable
     {
         $staff = RewardAdminPresenter::staffActor();

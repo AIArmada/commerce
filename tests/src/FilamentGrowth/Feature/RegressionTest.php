@@ -207,8 +207,7 @@ it('requires explicit global context to manage growth settings in Filament', fun
     OwnerContext::withOwner($owner, function (): void {
         expect(ManageGrowthSettings::canAccess())->toBeFalse()
             ->and(fn () => (new ManageGrowthSettings)->save())->toThrow(HttpException::class)
-            ->and(fn () => app(UpdateGrowthSettings::class)->handle(true))->toThrow(AuthorizationException::class)
-            ->and(fn () => (new UpdateGrowthSettings(fn (): never => throw new RuntimeException('Settings resolved before authorization')))->handle(true))->toThrow(AuthorizationException::class);
+            ->and(fn () => app(UpdateGrowthSettings::class)->handle(true))->toThrow(AuthorizationException::class);
     });
 
     OwnerContext::withOwner(null, function (): void {

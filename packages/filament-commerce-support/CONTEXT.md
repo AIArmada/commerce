@@ -46,13 +46,6 @@ keywords:
 - Actions/Services: `Support/NavigationConfigurator`, `Settings/CommerceNavigationSettings`, `Concerns/AuditsRelatedStateChanges`
 - Config `filament-commerce-support.php`: `navigation`, `enabled`, `group`, `settings_group`, `sort`, `permission`, `icons`, `exchange_rates`, `currencies`, `languages`, `timezones`
 
-## Navigation and audit contracts
-- Related-state audit captures page-defined flattened scalar snapshots before edits and records only changes on auditable records, keeping relation traversal out of the audit layer.
-- The reserved `__ungrouped__` key and empty group keys persist items without a group; the sentinel is never persisted as a group.
-- Navigation labels may call static methods only on panel-registered components, never on arbitrary persisted override keys.
-- Explicitly changed numeric sort inputs take precedence over drag position; untouched inputs follow drag order. Sort values are clamped to 0–9999.
-- Restore genuine file defaults before applying newly saved navigation settings. Reset captured defaults when runtime configuration changes in a long-lived worker or for test isolation. Refresh each request from genuine defaults and current persisted settings to prevent stale overrides crossing requests.
-
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`
 - Deep dives: none — the five canonical docs cover this package

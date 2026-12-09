@@ -9,6 +9,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
+/**
+ * Stateless request-based organization resolver for Octane-safe tenancy.
+ */
 final readonly class RequestCurrentOrganizationResolver implements CurrentOrganizationResolver
 {
     public function resolve(): ?Organization

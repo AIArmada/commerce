@@ -15,13 +15,13 @@ use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final readonly class MakeOrganizationPublicAction
+final class MakeOrganizationPublicAction
 {
     use AsAction;
 
     public function __construct(
-        private OrganizationVisibilityTransitionAuthorizer $authorization,
-        private OrganizationLifecycleHook $lifecycleHook,
+        private readonly OrganizationVisibilityTransitionAuthorizer $authorization,
+        private readonly OrganizationLifecycleHook $lifecycleHook,
     ) {}
 
     public function handle(Organization $organization, Model $actor): Organization

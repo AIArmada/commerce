@@ -7,8 +7,6 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Growth\Models\Assignment;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Models\Variant;
-use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
@@ -87,31 +85,4 @@ it('growth models do not mass assign owner tuples', function (): void {
         expect($model->owner_type)->toBeNull()
             ->and($model->owner_id)->toBeNull();
     }
-});
-
-it('delegates default tracked property creation and reuses an explicitly supplied property', function (): void {
-    $owner = growthFactoryOwner();
-
-    OwnerContext::withOwner($owner, function () use ($owner): void {
-        $propertyId = app(PropertyAdministration::class)->create([
-            'name' => 'Existing Property',
-            'slug' => 'existing-' . Str::lower(Str::random(8)),
-            'type' => 'website',
-            'timezone' => 'UTC',
-            'currency' => 'MYR',
-            'is_active' => true,
-        ]);
-        $count = TrackedProperty::query()->count();
-
-        $experiment = Experiment::factory()->create(['tracked_property_id' => $propertyId]);
-
-        expect($experiment->tracked_property_id)->toBe($propertyId)
-            ->and(TrackedProperty::query()->count())->toBe($count);
-
-        $generated = Experiment::factory()->create();
-
-        expect($generated->tracked_property_id)->not->toBe($propertyId)
-            ->and(TrackedProperty::query()->count())->toBe($count + 1)
-            ->and($generated->trackedProperty->belongsToOwner($owner))->toBeTrue();
-    });
 });

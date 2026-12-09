@@ -10,6 +10,17 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Processes bulk-action selections in bounded ID chunks.
+ *
+ * Filament hydrates the full selection before the bulk callback runs. This
+ * processor immediately reduces the selection to IDs (freeing the hydrated
+ * models) and re-reads each chunk through an owner-scoped query, so memory
+ * stays flat no matter how many rows were selected.
+ *
+ * Missing or inaccessible rows fail closed: a chunk that does not resolve
+ * every requested ID throws instead of silently skipping rows.
+ */
 final class BulkRecordProcessor
 {
     /**

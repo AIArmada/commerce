@@ -29,7 +29,6 @@ keywords:
 6. `docs/02-installation.md` when setup or publishing changes are involved
 
 ## Guardrails
-- Contact-method and social-profile imports are insert-only, not match-and-update; core uniqueness backstops reject exact duplicates where applicable. Every row requires both an enabled write surface and an authorized registered create policy.
 - Adapter only: no domain models/actions/calculations. Keep all business rules in `contacting`.
 - Filament tenancy is not a security boundary; revalidate every submitted ID server-side (owner scope).
 - If behavior or calculations change, move them to `contacting` and keep this package UI-only.

@@ -25,6 +25,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rules\Unique;
 use InvalidArgumentException;
 
+/**
+ * Shared ticket-type form, used by the resource and relation managers alike.
+ *
+ * Pass the owning record when the form manages types for a fixed ticketable
+ * (relation-manager context): the ticketable picker is omitted and the code
+ * uniqueness rule scopes to the owner instead of the form state.
+ */
 final class TicketTypeFormSchema
 {
     /**

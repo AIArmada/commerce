@@ -8,18 +8,14 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Links\Contracts\LinkGateInterface;
 use AIArmada\Links\Data\LinkGateContext;
 use AIArmada\Links\Models\Link;
-use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final readonly class ResolveLink
+final class ResolveLink
 {
     use AsAction;
-
-    /** @param Closure(): LinkGateInterface $gate */
-    public function __construct(private Closure $gate) {}
 
     public function handle(string $slug): ?Link
     {
@@ -36,6 +32,12 @@ final readonly class ResolveLink
         return $link;
     }
 
+    /**
+     * Why a slug does not resolve. Null when the slug is missing or resolves fine.
+     *
+     * Core reasons are 'deactivated', 'expired' and 'limit_reached'; anything
+     * else comes from the bound link gate.
+     */
     public function blockedReason(string $slug): ?string
     {
         $link = $this->findBySlug($slug);
@@ -67,7 +69,7 @@ final readonly class ResolveLink
             return 'limit_reached';
         }
 
-        return OwnerContext::withOwner($owner, fn (): ?string => ($this->gate)()->blockedReason(new LinkGateContext((string) $link->getKey(), $link->slug, $link->subject_type, $link->subject_id)));
+        return OwnerContext::withOwner($owner, fn (): ?string => app(LinkGateInterface::class)->blockedReason(new LinkGateContext((string) $link->getKey(), $link->slug, $link->subject_type, $link->subject_id)));
     }
 
     public function findUnbrandedPublicSubject(string $slug, string $subjectType): ?Link

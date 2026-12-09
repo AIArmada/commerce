@@ -18,13 +18,13 @@ use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final readonly class CreateOrganizationAction
+final class CreateOrganizationAction
 {
     use AsAction;
 
     public function __construct(
-        private AddMemberAction $addMember,
-        private OrganizationLifecycleHook $lifecycleHook,
+        private readonly AddMemberAction $addMember,
+        private readonly OrganizationLifecycleHook $lifecycleHook,
     ) {}
 
     /**

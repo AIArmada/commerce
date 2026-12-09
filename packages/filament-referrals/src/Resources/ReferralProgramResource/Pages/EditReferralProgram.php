@@ -62,6 +62,12 @@ class EditReferralProgram extends EditRecord
         }
     }
 
+    /**
+     * Attaches a core rejection to the form field the operator can fix. The
+     * normalizer tags the offending attribute; immutable attributes (status,
+     * owner tuples) have no field of their own, so they fall back to the
+     * program name to keep the refusal visible.
+     */
     private static function validationKey(InvalidArgumentException $exception): string
     {
         $attribute = $exception instanceof ReferralProgramAttributeException

@@ -35,13 +35,6 @@ keywords:
 - If admin UI changes too, audit `filament-growth`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
-## Metrics and assignment contracts
-- Each bounded metrics UNION leg keeps its own oldest-first ordering and limit; Laravel parenthesizes the legs so their limits apply individually.
-- `MetricsCalculator` performs pure calculation without queries or persistence.
-- Assignment resolution memo state is transient per resolver, flushes when the owner scope changes, and invalidates variant weights before each new assignment. Never register the memo as a singleton.
-- The settings writer resolves settings only after the global-context authorization check, including when the configured repository is missing settings.
-- `AnonymousSubjectKey` is the canonical normalization shared by assignment persistence and attribution: short identifiers remain inline, while long identifiers are hashed to preserve attribution within the storage limit.
-
 ## Decide fast
 - Use when: A/B tests and winner measurement.
 - Skip when: Raw analytics — see signals; admin UI — see filament-growth.

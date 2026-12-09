@@ -94,6 +94,9 @@ final class FilamentCashierPlugin implements Plugin
         return $this;
     }
 
+    /**
+     * Enable customer portal mode (hides admin-only features).
+     */
     public function customerPortalMode(bool $enabled = true): static
     {
         $this->customerPortalMode = $enabled;

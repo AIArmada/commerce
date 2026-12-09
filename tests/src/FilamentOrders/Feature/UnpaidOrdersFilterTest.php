@@ -44,22 +44,3 @@ it('excludes free processing orders from the unpaid filter', function (): void {
 
     expect($ids)->toBe([(string) $unpaid->getKey()]);
 });
-
-it('applies independent inclusive start and exclusive next-day end date bounds', function (): void {
-    $filter = OrderResource::table(makeUnpaidFilterTable())->getFilter('created_at');
-
-    $query = Order::query()->where('currency', 'USD');
-    $from = '2026-01-01';
-    $until = '2026-01-03';
-    $start = CarbonImmutable::parse($from)->startOfDay();
-    $end = CarbonImmutable::parse($until)->addDay()->startOfDay();
-
-    expect($filter->apply(clone $query, ['from' => $from, 'until' => $until])->getQuery()->getBindings())
-        ->toEqual(['USD', $start, $end])
-        ->and($filter->apply(clone $query, ['from' => $from, 'until' => null])->getQuery()->getBindings())
-        ->toEqual(['USD', $start])
-        ->and($filter->apply(clone $query, ['from' => null, 'until' => $until])->getQuery()->getBindings())
-        ->toEqual(['USD', $end])
-        ->and($filter->apply(clone $query, ['from' => null, 'until' => null])->getQuery()->getBindings())
-        ->toBe(['USD']);
-});

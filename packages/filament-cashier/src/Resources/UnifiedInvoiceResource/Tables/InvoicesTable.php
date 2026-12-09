@@ -162,6 +162,9 @@ class InvoicesTable
         }
     }
 
+    /**
+     * Neutralize spreadsheet formula injection in exported cells.
+     */
     public static function escapeCsvValue(mixed $value): string
     {
         $string = (string) $value;

@@ -52,9 +52,3 @@ keywords:
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`
 - Deep dives: `05-widgets.md`, `06-portal.md`
-
-## Portal and payout export invariants
-
-Register `AIArmada\FilamentAffiliates\AffiliatePanelProvider` in the host application for the affiliate self-service dashboard, links, conversions and payout history. The phone-input integration is optional; registration uses a native telephone input if the optional plugin is absent.
-
-Payout completion gate refusals surface as danger notifications with the gate's message. Settlement CSV exports include one row per payout, per-currency legs and a labeled converted total with rate provenance. XLSX exports use OpenSpout, and PDF exports use the configured Spatie Laravel PDF driver. Formula-triggering CSV/XLSX cells are prefixed with a single quote to preserve plain-text interpretation. Payout status serialization accepts model states, enums and strings. Portal amount formatting uses the affiliate currency, falling back to the configured default.

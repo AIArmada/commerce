@@ -89,15 +89,10 @@ class AddressAreaTable
                     ->options(fn (): array => AddressingFilterOptions::areaSources()),
                 SelectFilter::make('role')
                     ->options(fn (): array => AddressingFilterOptions::areaRoles())
-                    ->query(function (Builder $query, array $data): Builder {
-                        $role = $data['value'] ?? null;
-
-                        if ($role) {
-                            $query->whereHas('roles', fn (Builder $roles): Builder => $roles->where('role', (string) $role));
-                        }
-
-                        return $query;
-                    }),
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        $data['value'] ?? null,
+                        fn (Builder $areas, string $role): Builder => $areas->whereHas('roles', fn (Builder $roles): Builder => $roles->where('role', $role)),
+                    )),
                 TernaryFilter::make('is_active')->label('Active'),
             ])
             ->defaultSort('country_code')

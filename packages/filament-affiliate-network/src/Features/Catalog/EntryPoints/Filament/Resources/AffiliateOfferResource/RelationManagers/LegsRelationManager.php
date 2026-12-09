@@ -21,6 +21,13 @@ use Filament\Tables\Table;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
+/**
+ * Read-only money legs with reversal and adjustment.
+ *
+ * Legs are posted by conversion flows, so operators cannot create or
+ * edit them here — but they can reverse a posted leg (refund,
+ * chargeback) with a reason, or adjust a pending/posted leg's revenue.
+ */
 final class LegsRelationManager extends RelationManager
 {
     use VerifiesRelationManagerOwnerContext;

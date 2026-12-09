@@ -67,7 +67,7 @@ class AffiliationsRelationManager extends RelationManager
 
             $query->where(static function (Builder $builder) use ($model, $pattern, $searchColumns): void {
                 foreach ($searchColumns as $index => $column) {
-                    $builder->whereLike(new IdentifierExpression('CAST(%s AS TEXT)', [$model->qualifyColumn($column)]), $pattern, boolean: $index === 0 ? 'and' : 'or');
+                    $builder->whereRaw(new IdentifierExpression('CAST(%s AS TEXT) ILIKE ? ' . LikeSearch::escapeClause(), [$model->qualifyColumn($column)]), [$pattern], $index === 0 ? 'and' : 'or');
                 }
             });
         }

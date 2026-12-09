@@ -21,6 +21,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
+/**
+ * Manage seat maps on any owner with a `seatMaps` relationship.
+ *
+ * Register it from the host resource's `getRelations()` (for example through
+ * the `filament-events` relation-manager config seam). The form and table
+ * reuse the seat-map resource definitions.
+ */
 class SeatMapsRelationManager extends RelationManager
 {
     use VerifiesRelationManagerOwnerContext;

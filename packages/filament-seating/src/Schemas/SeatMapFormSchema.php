@@ -13,6 +13,9 @@ use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
 use Illuminate\Validation\Rules\Unique;
 
+/**
+ * Shared seat-map form sections, used by the resource and relation managers alike.
+ */
 final class SeatMapFormSchema
 {
     /**

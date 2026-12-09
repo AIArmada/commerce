@@ -29,7 +29,6 @@ keywords:
 6. ../referrals/CONTEXT.md for domain rules and core Actions
 
 ## Guardrails
-- Program edit validation maps rejected attributes to the editable form field; status and owner-tuple refusals fall back to `name` so they remain visible.
 - Adapter only: core referrals owns persistence, qualification, and reward transitions.
 - Programs use the core ReferralProgram OwnerScope. Invite and reward queries, relation managers, filters, and widget counts constrain through ReferralFilamentScope.
 - Re-resolve action records through ReferralProgramGuard and invoke the core invite/reward Actions. Never render invite token hashes or decrypted invitee contacts.

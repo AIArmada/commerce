@@ -82,39 +82,6 @@ jobs:
         env:
           CHANGED_PACKAGES: '["commerce-support"]'
         run: bash .github/scripts/check-dune.sh
-      - name: Verify immutable organization lifecycle actions load and retain entrypoints
-        if: always() && steps.install.outcome == 'success'
-        run: |
-          php <<'PHP'
-          <?php
-          require 'vendor/autoload.php';
-
-          $actions = [
-              'ArchiveOrganizationAction',
-              'CreateOrganizationAction',
-              'MakeOrganizationPrivateAction',
-              'MakeOrganizationPublicAction',
-              'RestoreOrganizationAction',
-              'SuspendOrganizationAction',
-              'TransferOrganizationOwnershipAction',
-          ];
-          foreach ($actions as $name) {
-              $class = new ReflectionClass('AIArmada\\Organizations\\Actions\\'.$name);
-              if (! $class->isFinal() || ! $class->isReadOnly() || ! $class->hasMethod('handle') || ! $class->hasMethod('run') || ! $class->getMethod('run')->isStatic()) {
-                  throw new RuntimeException('Unexpected action shape: '.$class->getName());
-              }
-          }
-          PHP
-          vendor/bin/pint --test packages/organizations/src/Actions packages/organizations/src/Models/Organization.php packages/organizations/src/Resolvers/RequestCurrentOrganizationResolver.php
-      - name: Verify request-bound Growth metrics memoization
-        if: always() && steps.install.outcome == 'success'
-        run: |
-          vendor/bin/phpunit tests/src/Growth/ExperimentMetricsRequestMemoTest.php
-          vendor/bin/pint --test packages/growth/src/Actions/AggregateExperimentMetrics.php packages/growth/src/Actions/BuildExperimentSignalProperties.php packages/growth/src/Actions/ProjectExperimentContextIntoSignalProperties.php packages/growth/src/Actions/ResolveExperimentPreset.php packages/growth/src/Support/ExperimentMetricsRequestMemo.php tests/src/Growth/ExperimentMetricsRequestMemoTest.php
-      - name: Verify Growth action and addressing filter formatting
-        if: always() && steps.install.outcome == 'success'
-        run: |
-          vendor/bin/pint --test packages/growth/src/Actions/ResolveExperimentAssignment.php packages/growth/src/Actions/UpdateGrowthSettings.php packages/growth/src/Support/AssignmentResolutionMemo.php packages/growth/src/GrowthServiceProvider.php packages/filament-addressing/src/Tables/AddressAreaTable.php tests/src/Growth/ResolveExperimentAssignmentTest.php tests/src/FilamentGrowth/Feature/RegressionTest.php
       - name: Inspect native Commerce Support ownership independently
         if: always() && steps.install.outcome == 'success'
         run: |

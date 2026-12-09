@@ -64,15 +64,10 @@ final class ContactSnapshotTable
                             ->label('Reason')
                             ->maxLength(255),
                     ])
-                    ->query(function (Builder $query, array $data): Builder {
-                        $value = $data['value'] ?? null;
-
-                        if ($value) {
-                            $query->where('reason', (string) $value);
-                        }
-
-                        return $query;
-                    }),
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        $data['value'] ?? null,
+                        fn (Builder $query, string $value): Builder => $query->where('reason', $value),
+                    )),
 
                 Tables\Filters\SelectFilter::make('channel')
                     ->options(fn (): array => ContactMethodType::options(config('contacting.contact_methods.types', [])) + SocialPlatform::options()),

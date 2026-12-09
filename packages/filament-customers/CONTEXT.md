@@ -30,7 +30,6 @@ keywords:
 6. `docs/02-installation.md` when setup or publishing changes are involved
 
 ## Guardrails
-- The address-validation page reports current failures without stamping records. `PrimaryEmailResolver` uses the loaded contact relation, with normalized value, validity window, primary flag and sort order matching core contact resolution.
 - Adapter only: no domain models/actions/calculations. Keep all business rules in `customers`.
 - Filament tenancy is not a security boundary; revalidate every submitted ID server-side (owner scope).
 - If behavior or calculations change, move them to `customers` and keep this package UI-only.

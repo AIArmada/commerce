@@ -7,6 +7,15 @@ namespace AIArmada\FilamentCustomers\Support;
 use AIArmada\Customers\Models\Customer;
 use Carbon\CarbonImmutable;
 
+/**
+ * Resolve a customer's primary email from the already-loaded
+ * `contactMethods` relation instead of issuing a fresh query per row
+ * (Customer::resolveEmail() always queries).
+ *
+ * Mirrors HasContactMethods::resolveContact('email') semantics: email type,
+ * normalized value present, within the validity window, primary first then
+ * lowest sort order.
+ */
 final class PrimaryEmailResolver
 {
     public static function resolve(Customer $customer): ?string

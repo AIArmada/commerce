@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Links;
 
-use AIArmada\Links\Actions\ResolveLink;
 use AIArmada\Links\Contracts\BotDetectorInterface;
 use AIArmada\Links\Contracts\LinkGateInterface;
 use AIArmada\Links\Contracts\SlugGeneratorInterface;
@@ -36,8 +35,5 @@ final class LinksServiceProvider extends PackageServiceProvider
         $this->app->bind(BotDetectorInterface::class, DefaultBotDetector::class);
         $this->app->bind(UserAgentParserInterface::class, DeviceDetectorUserAgentParser::class);
         $this->app->bindIf(LinkGateInterface::class, DefaultLinkGate::class);
-        $this->app->bind(ResolveLink::class, fn (): ResolveLink => new ResolveLink(
-            fn (): LinkGateInterface => $this->app->make(LinkGateInterface::class),
-        ));
     }
 }

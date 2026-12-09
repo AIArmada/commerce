@@ -19,6 +19,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use UnitEnum;
 
+/**
+ * Stateless validation report: lists customer addresses that currently fail
+ * their country validation profile. Nothing is stamped or persisted; fixing
+ * the address data removes it from this page.
+ */
 class AddressValidationPage extends Page
 {
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedMapPin;

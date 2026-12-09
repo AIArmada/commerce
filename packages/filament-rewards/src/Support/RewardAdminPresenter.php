@@ -18,6 +18,9 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 
+/**
+ * Staff admin labels, colors, options, and decision gating for rewards.
+ */
 final class RewardAdminPresenter
 {
     /**

@@ -30,7 +30,6 @@ keywords:
 6. `docs/02-installation.md` when setup or publishing changes are involved
 
 ## Guardrails
-- `AddressingFilterOptions` caches distinct area/country dropdown scans for five minutes. Area writes and completed imports invalidate those options through `forgetAreaOptions()`. Default the hierarchy only when the area has one contains-hierarchy or the country has one configured hierarchy; ambiguous choices remain empty.
 - Adapter only: no domain models/actions/calculations. Keep all business rules in `addressing`.
 - Filament tenancy is not a security boundary; revalidate every submitted ID server-side (owner scope).
 - If behavior or calculations change, move them to `addressing` and keep this package UI-only.

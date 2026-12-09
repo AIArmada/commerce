@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\CommerceSupport;
 
-use AIArmada\CommerceSupport\Actions\CrossConnectionTransaction;
 use AIArmada\CommerceSupport\Contracts\ExchangeRateProvider;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentSubjectResolverInterface;
@@ -36,7 +35,6 @@ use Filament\Support\Assets\Js;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Tables\Table;
 use Filament\Widgets\Widget;
-use Illuminate\Database\DatabaseTransactionsManager;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 use Laravel\Octane\Events\RequestReceived;
@@ -95,9 +93,6 @@ final class SupportServiceProvider extends PackageServiceProvider
 
     public function packageRegistered(): void
     {
-        $this->app->bind(CrossConnectionTransaction::class, fn ($app): CrossConnectionTransaction => new CrossConnectionTransaction(
-            fn (): DatabaseTransactionsManager => $app->make('db.transactions'),
-        ));
         $this->app->scoped(OwnerModelLookup::class);
         $this->app->scoped(PaymentTimestampColumns::class);
         $this->registerOwnerResolver();

@@ -9,13 +9,11 @@ use AIArmada\Growth\Enums\ExperimentStatus;
 use AIArmada\Growth\Models\Assignment;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Models\Variant;
-use AIArmada\Growth\Support\AssignmentResolutionMemo;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -789,39 +787,4 @@ it('returns validated assignment relations without extra refresh queries', funct
     expect($relatedExperiment)->toBeInstanceOf(Experiment::class)
         ->and($relatedVariant)->toBeInstanceOf(Variant::class)
         ->and($queries)->toBe([]);
-});
-
-it('keeps assignment memo state within one instance and flushes it on owner changes', function (): void {
-    $ownerA = growthCreateOwner();
-    $ownerB = growthCreateOwner();
-    $experimentA = growthCreateExperiment($ownerA);
-    $experimentB = growthCreateExperiment($ownerB);
-    $memo = app(AssignmentResolutionMemo::class);
-    $otherMemo = app(AssignmentResolutionMemo::class);
-
-    OwnerContext::withOwner($ownerA, function () use ($memo, $otherMemo, $experimentA): void {
-        $variants = $experimentA->variants;
-        $replacement = new EloquentCollection;
-
-        expect($memo->experiment('shared', fn (): Experiment => $experimentA))->toBe($experimentA)
-            ->and($memo->experiment('shared', fn (): never => throw new RuntimeException('Expected cached experiment')))->toBe($experimentA)
-            ->and($memo->variants('shared', fn (): EloquentCollection => $variants))->toBe($variants)
-            ->and($otherMemo->variants('shared', fn (): EloquentCollection => $replacement))->toBe($replacement);
-
-        $memo->forgetVariants('shared');
-
-        expect($memo->variants('shared', fn (): EloquentCollection => $replacement))->toBe($replacement);
-    });
-
-    OwnerContext::withOwner($ownerB, function () use ($memo, $experimentB): void {
-        $variants = $experimentB->variants;
-
-        expect($memo->experiment('shared', fn (): Experiment => $experimentB))->toBe($experimentB)
-            ->and($memo->variants('shared', fn (): EloquentCollection => $variants))->toBe($variants);
-    });
-
-    OwnerContext::withOwner($ownerA, function () use ($memo, $experimentA): void {
-        expect($memo->experiment('shared', fn (): Experiment => $experimentA))->toBe($experimentA)
-            ->and($memo->variants('shared', fn (): EloquentCollection => $experimentA->variants))->toBe($experimentA->variants);
-    });
 });

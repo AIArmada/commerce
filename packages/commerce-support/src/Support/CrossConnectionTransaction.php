@@ -2,21 +2,16 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\CommerceSupport\Actions;
+namespace AIArmada\CommerceSupport\Support;
 
-use AIArmada\CommerceSupport\Support\DeferredDatabaseTransactionsManager;
 use Closure;
 use Illuminate\Database\Connection;
 use Illuminate\Database\ConnectionInterface;
-use Illuminate\Database\DatabaseTransactionsManager;
 use LogicException;
 use Throwable;
 
-final readonly class CrossConnectionTransaction
+final class CrossConnectionTransaction
 {
-    /** @param Closure(): DatabaseTransactionsManager $transactionManager */
-    public function __construct(private Closure $transactionManager) {}
-
     /**
      * Run the child write while a lock transaction on the lock connection is open.
      *
@@ -51,7 +46,7 @@ final readonly class CrossConnectionTransaction
             ));
         }
 
-        $transactionManager = ($this->transactionManager)();
+        $transactionManager = app('db.transactions');
         $deferredManager = new DeferredDatabaseTransactionsManager;
         $childConnection->setTransactionManager($deferredManager);
 

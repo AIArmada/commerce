@@ -108,15 +108,10 @@ final class ContactMethodTable
                             ->label('Country Code')
                             ->maxLength(2),
                     ])
-                    ->query(function (Builder $query, array $data): Builder {
-                        $value = $data['value'] ?? null;
-
-                        if ($value) {
-                            $query->where('country_code', mb_strtoupper((string) $value));
-                        }
-
-                        return $query;
-                    }),
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        $data['value'] ?? null,
+                        fn (Builder $query, string $value): Builder => $query->where('country_code', mb_strtoupper($value)),
+                    )),
             ])
             ->defaultSort('created_at', 'desc')
             ->paginationPageOptions($config->paginationPageOptions())

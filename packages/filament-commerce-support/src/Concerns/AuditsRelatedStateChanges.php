@@ -8,6 +8,14 @@ use Illuminate\Database\Eloquent\Model;
 use Livewire\Attributes\Locked;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 
+/**
+ * Audit related-state edits from Livewire pages.
+ *
+ * Capture a snapshot before the edit and audit the differences after it;
+ * records that are not auditable, or snapshots without changes, record
+ * nothing. The snapshot shape is page-defined (related rows flattened to
+ * scalar state), keeping relation traversal out of the audit layer.
+ */
 trait AuditsRelatedStateChanges
 {
     /**

@@ -7,7 +7,7 @@ namespace AIArmada\Growth\Database\Factories;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Growth\Enums\ExperimentStatus;
 use AIArmada\Growth\Models\Experiment;
-use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
@@ -25,7 +25,20 @@ final class ExperimentFactory extends Factory
         $slug = Str::slug($name);
 
         return [
-            'tracked_property_id' => fn (): string => $this->createTrackedProperty('Experiment Property ', 'experiment-property-'),
+            'tracked_property_id' => function (): string {
+                /** @var TrackedProperty $trackedProperty */
+                $trackedProperty = TrackedProperty::query()->create([
+                    'name' => 'Experiment Property ' . Str::random(6),
+                    'slug' => 'experiment-property-' . Str::lower(Str::random(8)),
+                    'write_key' => Str::random(40),
+                    'type' => 'website',
+                    'timezone' => 'UTC',
+                    'currency' => 'MYR',
+                    'is_active' => true,
+                ]);
+
+                return (string) $trackedProperty->getKey();
+            },
             'name' => $name,
             'slug' => $slug,
             'description' => $this->faker->sentence(),
@@ -44,25 +57,24 @@ final class ExperimentFactory extends Factory
     public function global(): static
     {
         return $this->state([
-            'tracked_property_id' => fn (): string => OwnerContext::withOwner(
-                null,
-                fn (): string => $this->createTrackedProperty('Global Property ', 'global-property-'),
-            ),
+            'tracked_property_id' => function (): string {
+                /** @var TrackedProperty $trackedProperty */
+                $trackedProperty = OwnerContext::withOwner(null, fn (): TrackedProperty => TrackedProperty::query()->create([
+                    'name' => 'Global Property ' . Str::random(6),
+                    'slug' => 'global-property-' . Str::lower(Str::random(8)),
+                    'write_key' => Str::random(40),
+                    'type' => 'website',
+                    'timezone' => 'UTC',
+                    'currency' => 'MYR',
+                    'is_active' => true,
+                    'owner_type' => null,
+                    'owner_id' => null,
+                ]));
+
+                return (string) $trackedProperty->getKey();
+            },
             'owner_type' => null,
             'owner_id' => null,
-        ]);
-    }
-
-    private function createTrackedProperty(string $namePrefix, string $slugPrefix): string
-    {
-        return app(PropertyAdministration::class)->create([
-            'name' => $namePrefix . Str::random(6),
-            'slug' => $slugPrefix . Str::lower(Str::random(8)),
-            'write_key' => Str::random(40),
-            'type' => 'website',
-            'timezone' => 'UTC',
-            'currency' => 'MYR',
-            'is_active' => true,
         ]);
     }
 }

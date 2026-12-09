@@ -124,6 +124,12 @@ final class AffiliatePayoutsTable
             ->bulkActions([]);
     }
 
+    /**
+     * Complete a payout from the Mark Completed row action.
+     *
+     * Completion-gate refusals surface as a danger notification
+     * carrying the gate message instead of a raw exception.
+     */
     public static function markCompleted(AffiliatePayout $record): void
     {
         Gate::authorize('update', $record);

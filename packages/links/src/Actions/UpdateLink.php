@@ -13,11 +13,9 @@ use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final readonly class UpdateLink
+final class UpdateLink
 {
     use AsAction;
-
-    public function __construct(private LockOwnedLink $lockOwnedLink) {}
 
     /**
      * @param  array<string, mixed>  $attributes
@@ -26,7 +24,7 @@ final readonly class UpdateLink
     public function handle(Link $link, array $attributes, ?bool $requireHttps = null, ?array $allowedHosts = null): Link
     {
         $updated = $link->getConnection()->transaction(function () use ($link, $attributes, $requireHttps, $allowedHosts): Link {
-            $link = $this->lockOwnedLink->handle($link);
+            $link = app(LockOwnedLink::class)->handle($link);
             $validated = Validator::make($attributes, LinkAttributes::updateRules($link, $requireHttps, $allowedHosts))->validate();
 
             foreach (['subject_type', 'subject_id'] as $identity) {

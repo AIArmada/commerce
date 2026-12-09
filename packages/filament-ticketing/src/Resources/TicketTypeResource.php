@@ -30,6 +30,10 @@ final class TicketTypeResource extends Resource
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-rectangle-stack';
 
+    /**
+     * Whether the purchase-quantity bounds are inverted. Empty bounds are
+     * always acceptable.
+     */
     public static function minQuantityExceedsMax(mixed $min, mixed $max): bool
     {
         if ($min === null || $min === '' || $max === null || $max === '') {

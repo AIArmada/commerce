@@ -97,15 +97,15 @@ class OrdersTable
                             ->label('Until'),
                     ])
                     ->query(function (Builder $query, array $data): Builder {
-                        if ($data['from']) {
-                            $query->where('created_at', '>=', CarbonImmutable::parse($data['from'])->startOfDay());
-                        }
-
-                        if ($data['until']) {
-                            $query->where('created_at', '<', CarbonImmutable::parse($data['until'])->addDay()->startOfDay());
-                        }
-
-                        return $query;
+                        return $query
+                            ->when(
+                                $data['from'],
+                                fn (Builder $query, $date) => $query->where('created_at', '>=', CarbonImmutable::parse($date)->startOfDay())
+                            )
+                            ->when(
+                                $data['until'],
+                                fn (Builder $query, $date) => $query->where('created_at', '<', CarbonImmutable::parse($date)->addDay()->startOfDay())
+                            );
                     }),
             ])
             ->actions([

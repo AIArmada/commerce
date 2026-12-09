@@ -14,6 +14,15 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
 
+/**
+ * Short-TTL caches for table filter dropdowns over large reference tables.
+ *
+ * Area datasets can be large, so the distinct scans behind the area and
+ * country filters are cached for a few minutes instead of running on every
+ * table render. Callers mutate through the Filament UI should call
+ * forgetAreaOptions() after writes; imports do so when the completion
+ * notification is built.
+ */
 final class AddressingFilterOptions
 {
     private const int TTL_SECONDS = 300;

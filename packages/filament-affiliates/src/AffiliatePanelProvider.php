@@ -20,6 +20,22 @@ use Illuminate\Support\Facades\Vite;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Throwable;
 
+/**
+ * Affiliate Portal Panel Provider for affiliate self-service portal.
+ *
+ * This panel provides affiliates access to manage their:
+ * - Dashboard with stats and summary
+ * - Affiliate links management
+ * - Conversion history
+ * - Payout history
+ *
+ * To use this panel, register it in your application:
+ *
+ * ```php
+ * // In config/app.php providers array or AppServiceProvider
+ * AIArmada\FilamentAffiliates\AffiliatePanelProvider::class,
+ * ```
+ */
 class AffiliatePanelProvider extends PanelProvider
 {
     /**

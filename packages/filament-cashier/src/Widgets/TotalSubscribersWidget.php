@@ -26,6 +26,11 @@ final class TotalSubscribersWidget extends StatsOverviewWidget
      */
     protected ?array $stats = null;
 
+    /**
+     * Get subscriber counts, memoized on the widget instance (request-bound)
+     * instead of once() so owner switches within a long-lived process never
+     * leak cached totals.
+     */
     protected function getStats(): array
     {
         if ($this->stats === null) {

@@ -10,16 +10,14 @@ use AIArmada\Links\Persistence\LockOwnedLink;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final readonly class ReactivateLink
+final class ReactivateLink
 {
     use AsAction;
-
-    public function __construct(private LockOwnedLink $lockOwnedLink) {}
 
     public function handle(Link $link): Link
     {
         [$resolved, $changed] = $link->getConnection()->transaction(function () use ($link): array {
-            $resolved = $this->lockOwnedLink->handle($link);
+            $resolved = app(LockOwnedLink::class)->handle($link);
 
             if ($resolved->deactivated_at === null) {
                 return [$resolved, false];

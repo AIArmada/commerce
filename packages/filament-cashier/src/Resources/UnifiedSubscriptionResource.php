@@ -88,6 +88,9 @@ final class UnifiedSubscriptionResource extends Resource
         ];
     }
 
+    /**
+     * Disable Eloquent binding - we use DTOs.
+     */
     public static function resolveRecordRouteBinding(int | string $key, ?Closure $modifyQuery = null): ?Model
     {
         return null;

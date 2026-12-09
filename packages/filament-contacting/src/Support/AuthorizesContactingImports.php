@@ -9,6 +9,9 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 
+/**
+ * Enforces read-only UI guards and registered Laravel policies for contacting import rows.
+ */
 trait AuthorizesContactingImports
 {
     protected function authorizeContactingCreate(bool $readOnly): void

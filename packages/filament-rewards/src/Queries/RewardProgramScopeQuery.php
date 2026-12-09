@@ -13,6 +13,14 @@ use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Program-boundary scoping for admin table queries.
+ *
+ * The program is the tenant boundary and carries the owner scope; ledger
+ * tables carry no owner columns, so admin queries constrain through the
+ * program instead. Programs visible in the current owner scope (plus
+ * global programs where included) define the visible ledger rows.
+ */
 final class RewardProgramScopeQuery
 {
     /**

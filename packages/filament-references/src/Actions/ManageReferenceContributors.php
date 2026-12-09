@@ -9,7 +9,6 @@ use AIArmada\References\Actions\SyncReferenceContributors;
 use AIArmada\References\Enums\ReferenceContributorRole;
 use AIArmada\References\Enums\ReferenceRecordKind;
 use AIArmada\References\Models\Reference;
-use Closure;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
@@ -21,12 +20,9 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
-final readonly class ManageReferenceContributors
+final class ManageReferenceContributors
 {
-    /** @param Closure(): SyncReferenceContributors $resolveSync */
-    public function __construct(private Closure $resolveSync) {}
-
-    public function make(): Action
+    public static function make(): Action
     {
         return Action::make('syncContributors')
             ->label('Replace contributor role')
@@ -42,7 +38,7 @@ final readonly class ManageReferenceContributors
             ])
             ->action(function (Action $action, Reference $record, array $data): void {
                 try {
-                    $this->sync($record, $data);
+                    self::sync($record, $data);
                 } catch (ValidationException $exception) {
                     Notification::make()->title('Contributors not updated')->body($exception->getMessage())->danger()->send();
                     $action->halt();
@@ -70,7 +66,7 @@ final readonly class ManageReferenceContributors
     }
 
     /** @param array<string, mixed> $data */
-    public function sync(Reference $record, array $data): void
+    public static function sync(Reference $record, array $data): void
     {
         abort_if(ReferenceResource::isReadOnly(), 403);
         Gate::forUser(Filament::auth()->user())->authorize('update', $record);
@@ -97,7 +93,7 @@ final readonly class ManageReferenceContributors
         ])->validate();
 
         try {
-            $this->resolveSync->__invoke()->handle(
+            app(SyncReferenceContributors::class)->handle(
                 $record,
                 ReferenceContributorRole::from($data['role']),
                 $data['type'],

@@ -19,6 +19,13 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Manage ticket types on any owner with a `ticketTypes` relationship.
+ *
+ * Register it from the host resource's `getRelations()` (for example through
+ * the `filament-events` relation-manager config seam). The form and table
+ * reuse the ticket-type resource definitions, scoped to the owner record.
+ */
 class TicketTypesRelationManager extends RelationManager
 {
     use VerifiesRelationManagerOwnerContext;

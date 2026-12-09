@@ -10,13 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('commerce-support.database.tables.notification_preferences', 'notification_preferences');
-
-        if (Schema::hasTable($tableName)) {
-            return;
-        }
-
-        Schema::create($tableName, function (Blueprint $table): void {
+        commerce_schema_create_if_missing(config('commerce-support.database.tables.notification_preferences', 'notification_preferences'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('user_type')->index();
             $table->string('user_id')->index();

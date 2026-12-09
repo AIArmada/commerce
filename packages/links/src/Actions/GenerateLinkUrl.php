@@ -9,7 +9,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\URL;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final readonly class GenerateLinkUrl
+final class GenerateLinkUrl
 {
     use AsAction;
 

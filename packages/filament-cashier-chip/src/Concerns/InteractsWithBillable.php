@@ -7,8 +7,22 @@ namespace AIArmada\FilamentCashierChip\Concerns;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
+/**
+ * Shared functionality for billing portal pages.
+ *
+ * Provides common methods for resolving the billable model
+ * and accessing billing-related data.
+ */
 trait InteractsWithBillable
 {
+    /**
+     * Get the billable model for the current user.
+     *
+     * Resolves the billable in the following order:
+     * 1. If user matches configured billable_model, return user
+     * 2. If user has currentTeam method, return the team
+     * 3. Fall back to the user
+     */
     protected function getBillable(): ?Model
     {
         $user = filament()->auth()->user();
@@ -48,6 +62,9 @@ trait InteractsWithBillable
         return $billable->paymentMethods();
     }
 
+    /**
+     * Get the default payment method for the billable.
+     */
     protected function getDefaultPaymentMethod(): mixed
     {
         $billable = $this->getBillable();
@@ -59,6 +76,9 @@ trait InteractsWithBillable
         return $billable->defaultPaymentMethod();
     }
 
+    /**
+     * Check if the billable has a specific method.
+     */
     protected function billableHasMethod(string $method): bool
     {
         $billable = $this->getBillable();
@@ -66,6 +86,9 @@ trait InteractsWithBillable
         return $billable !== null && method_exists($billable, $method);
     }
 
+    /**
+     * Get the billing panel ID from config.
+     */
     protected function getBillingPanelId(): string
     {
         $panel = filament()->getCurrentPanel();
