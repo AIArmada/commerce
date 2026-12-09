@@ -53,3 +53,6 @@ keywords:
 
 ## Collect transport contract
 - Resource identifiers accept only nonempty ASCII letters, digits, underscores and hyphens before endpoint construction; slashes, dots, encoded slashes and whitespace fail before transport. This intentionally allows non-UUID identifiers while preserving endpoint isolation. Collect API actions share one immutable transport dependency and retain their existing request and response contracts.
+
+## Webhook retry contract
+- Retry backoff is an immutable per-manager schedule. An explicitly derived manager uses the same dispatch and retry dependencies with a validated consecutive, non-negative delay schedule; it never changes another manager. The retry command applies its limit across owners and dry-run never claims a delivery.

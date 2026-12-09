@@ -16,25 +16,20 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
 
-class WebhookRetryManager
+final readonly class WebhookRetryManager
 {
     private const STALE_PROCESSING_MINUTES = 30;
 
-    /**
-     * @var array<int, int> Backoff schedule in seconds: [attempt => delay]
-     */
-    protected array $backoffSchedule = [
-        1 => 60,
-        2 => 300,
-        3 => 900,
-        4 => 3600,
-        5 => 14400,
-    ];
-
+    /** @param array<int, int> $backoffSchedule */
     public function __construct(
-        protected DispatchChipWebhookAction $dispatchAction,
-        private readonly WebhookRetries $retries,
-    ) {}
+        private DispatchChipWebhookAction $dispatchAction,
+        private WebhookRetries $retries,
+        private array $backoffSchedule = [1 => 60, 2 => 300, 3 => 900, 4 => 3600, 5 => 14400],
+    ) {
+        if ($backoffSchedule === [] || array_keys($backoffSchedule) !== range(1, count($backoffSchedule)) || min($backoffSchedule) < 0) {
+            throw new InvalidArgumentException('Webhook retry backoff must contain consecutive attempts with non-negative delays.');
+        }
+    }
 
     public function shouldRetry(Webhook $webhook): bool
     {
@@ -57,7 +52,7 @@ class WebhookRetryManager
     {
         $nextAttempt = $webhook->retry_count + 1;
 
-        return $this->backoffSchedule[$nextAttempt] ?? (int) end($this->backoffSchedule);
+        return $this->backoffSchedule[$nextAttempt] ?? $this->backoffSchedule[count($this->backoffSchedule)];
     }
 
     public function retry(Webhook $webhook): WebhookResult
@@ -134,7 +129,7 @@ class WebhookRetryManager
                         $query->whereNull('last_retry_at');
 
                         for ($retryCount = 0; $retryCount < $maxAttempts; $retryCount++) {
-                            $delay = $backoffSchedule[$retryCount + 1] ?? end($backoffSchedule);
+                            $delay = $backoffSchedule[$retryCount + 1];
                             $cutoff = $now->subSeconds(max(0, (int) $delay));
 
                             $query->orWhere(function ($query) use ($retryCount, $cutoff): void {
@@ -154,18 +149,10 @@ class WebhookRetryManager
             ->get();
     }
 
-    /**
-     * @param  array<int, int>  $schedule
-     */
-    public function setBackoffSchedule(array $schedule): self
+    /** @param array<int, int> $schedule */
+    public function withBackoffSchedule(array $schedule): self
     {
-        if ($schedule === [] || array_keys($schedule) !== range(1, count($schedule)) || min($schedule) < 0) {
-            throw new InvalidArgumentException('Webhook retry backoff must contain consecutive attempts with non-negative delays.');
-        }
-
-        $this->backoffSchedule = $schedule;
-
-        return $this;
+        return new self($this->dispatchAction, $this->retries, $schedule);
     }
 
     private function isStaleProcessingClaim(Webhook $webhook): bool

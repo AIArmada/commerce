@@ -216,7 +216,7 @@ describe('WebhookRetryManager', function (): void {
         expect($webhook->refresh()->retry_count)->toBe(1);
     });
 
-    describe('setBackoffSchedule', function (): void {
+    describe('withBackoffSchedule', function (): void {
         it('allows setting custom backoff schedule', function (): void {
             $customSchedule = [
                 1 => 30,
@@ -224,9 +224,9 @@ describe('WebhookRetryManager', function (): void {
                 3 => 600,
             ];
 
-            $result = $this->manager->setBackoffSchedule($customSchedule);
+            $result = $this->manager->withBackoffSchedule($customSchedule);
 
-            expect($result)->toBe($this->manager);
+            expect($result)->not->toBe($this->manager);
 
             $webhook = Webhook::forceCreate([
                 'title' => 'Test Webhook',
@@ -240,7 +240,11 @@ describe('WebhookRetryManager', function (): void {
                 'callback' => 'http://example.com/webhook',
             ]);
 
-            expect($this->manager->getNextRetryDelay($webhook))->toBe(30);
+            expect($result->getNextRetryDelay($webhook))->toBe(30)
+                ->and($this->manager->getNextRetryDelay($webhook))->toBe(60)
+                ->and(fn () => $this->manager->withBackoffSchedule([]))->toThrow(InvalidArgumentException::class)
+                ->and(fn () => $this->manager->withBackoffSchedule([2 => 60]))->toThrow(InvalidArgumentException::class)
+                ->and(fn () => $this->manager->withBackoffSchedule([1 => -1]))->toThrow(InvalidArgumentException::class);
         });
     });
 
@@ -249,7 +253,7 @@ describe('WebhookRetryManager', function (): void {
             $now = CarbonImmutable::parse('2026-04-22 12:00:00');
             CarbonImmutable::setTestNow($now);
 
-            $this->manager->setBackoffSchedule([
+            $manager = $this->manager->withBackoffSchedule([
                 1 => 60,
             ]);
 
@@ -292,7 +296,7 @@ describe('WebhookRetryManager', function (): void {
                 'callback' => 'http://example.com/webhook',
             ]);
 
-            $retryable = $this->manager->getRetryableWebhooks();
+            $retryable = $manager->getRetryableWebhooks();
 
             expect($retryable->pluck('id')->all())->toBe([$eligibleWebhook->id]);
         });

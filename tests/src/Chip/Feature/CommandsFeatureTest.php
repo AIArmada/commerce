@@ -13,7 +13,6 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Spatie\WebhookClient\Models\WebhookCall;
 
 describe('CleanWebhooksCommand', function (): void {
@@ -128,62 +127,51 @@ describe('RetryWebhooksCommand', function (): void {
     });
 
     it('shows message when no webhooks are eligible', function (): void {
-        $retryManager = Mockery::mock(WebhookRetryManager::class);
-        $retryManager->shouldReceive('getRetryableWebhooks')
-            ->once()
-            ->andReturn(new EloquentCollection);
-
-        $this->app->instance(WebhookRetryManager::class, $retryManager);
+        config()->set('chip.owner.enabled', false);
 
         $this->artisan(RetryWebhooksCommand::class)
             ->expectsOutput('No webhooks are eligible for retry.')
             ->assertSuccessful();
     });
 
-    it('shows table in dry-run mode', function (): void {
-        $mockWebhook = new Webhook([
-            'id' => 'webhook-123',
+    it('shows table in dry-run mode without claiming the delivery', function (): void {
+        config()->set('chip.owner.enabled', false);
+
+        $webhook = Webhook::forceCreate([
             'title' => 'Test Webhook',
             'event_type' => 'purchase.paid',
             'retry_count' => 2,
             'last_error' => 'Connection timeout',
             'payload' => [],
-            'created_on' => time(),
-            'updated_on' => time(),
-            'callback' => 'http://example.com/webhook',
-            'events' => ['purchase.paid'],
+            'status' => 'failed',
         ]);
-
-        $retryManager = Mockery::mock(WebhookRetryManager::class);
-        $retryManager->shouldReceive('getRetryableWebhooks')
-            ->once()
-            ->andReturn(new EloquentCollection([$mockWebhook]));
-
-        $this->app->instance(WebhookRetryManager::class, $retryManager);
 
         $this->artisan(RetryWebhooksCommand::class, ['--dry-run' => true])
             ->expectsOutputToContain('Found 1 webhook(s) eligible for retry')
             ->expectsOutput('Dry run mode - no webhooks will be processed.')
             ->assertSuccessful();
+
+        expect($webhook->refresh()->retry_count)->toBe(2)
+            ->and($webhook->status)->toBe('failed');
     });
 
     it('respects limit option', function (): void {
-        $webhooks = collect([
-            new Webhook(['id' => 'w1', 'title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'retry_count' => 1, 'payload' => [], 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']),
-            new Webhook(['id' => 'w2', 'title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'retry_count' => 1, 'payload' => [], 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']),
-            new Webhook(['id' => 'w3', 'title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'retry_count' => 1, 'payload' => [], 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']),
-        ]);
+        config()->set('chip.owner.enabled', false);
 
-        $retryManager = Mockery::mock(WebhookRetryManager::class);
-        $retryManager->shouldReceive('getRetryableWebhooks')
-            ->once()
-            ->andReturn(new EloquentCollection($webhooks->all()));
-
-        $this->app->instance(WebhookRetryManager::class, $retryManager);
+        for ($i = 0; $i < 3; $i++) {
+            Webhook::forceCreate([
+                'event_type' => 'purchase.paid',
+                'payload' => ['id' => 'retry-' . $i],
+                'status' => 'failed',
+                'retry_count' => 0,
+            ]);
+        }
 
         $this->artisan(RetryWebhooksCommand::class, ['--limit' => 2, '--dry-run' => true])
             ->expectsOutputToContain('Found 2 webhook(s) eligible for retry')
             ->assertSuccessful();
+
+        expect(Webhook::query()->where('status', 'failed')->count())->toBe(3);
     });
 
     it('does not switch tenant context when asked to retry another owner delivery', function (): void {
@@ -216,6 +204,7 @@ describe('RetryWebhooksCommand', function (): void {
 
     it('treats limit as a global cap across owners', function (): void {
         config()->set('chip.owner.enabled', true);
+        app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(null));
 
         $ownerA = User::query()->create([
             'name' => 'Retry Owner A',
@@ -229,51 +218,27 @@ describe('RetryWebhooksCommand', function (): void {
             'password' => 'secret',
         ]);
 
-        OwnerContext::withOwner($ownerA, function (): void {
-            Webhook::forceCreate([
-                'title' => 'Owner A webhook',
-                'event_type' => 'purchase.paid',
-                'events' => ['purchase.paid'],
-                'payload' => ['test' => 'owner-a'],
-                'status' => 'failed',
-                'created_on' => time(),
-                'updated_on' => time(),
-                'callback' => 'http://example.com/webhook',
-            ]);
-        });
-
-        OwnerContext::withOwner($ownerB, function (): void {
-            Webhook::forceCreate([
-                'title' => 'Owner B webhook',
-                'event_type' => 'purchase.paid',
-                'events' => ['purchase.paid'],
-                'payload' => ['test' => 'owner-b'],
-                'status' => 'failed',
-                'created_on' => time(),
-                'updated_on' => time(),
-                'callback' => 'http://example.com/webhook',
-            ]);
-        });
-
-        $retryManager = Mockery::mock(WebhookRetryManager::class);
-        $retryManager->shouldReceive('getRetryableWebhooks')
-            ->once()
-            ->andReturnUsing(function (): EloquentCollection {
-                $owner = OwnerContext::resolve();
-
-                expect($owner)->not->toBeNull();
-
-                return new EloquentCollection([
-                    new Webhook(['id' => 'w-owner-1', 'title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'retry_count' => 1, 'payload' => [], 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']),
-                    new Webhook(['id' => 'w-owner-2', 'title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'retry_count' => 1, 'payload' => [], 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']),
-                ]);
+        foreach ([$ownerA, $ownerB] as $owner) {
+            OwnerContext::withOwner($owner, function (): void {
+                for ($i = 0; $i < 2; $i++) {
+                    Webhook::forceCreate([
+                        'event_type' => 'purchase.paid',
+                        'payload' => ['id' => 'owner-retry-' . $i],
+                        'status' => 'failed',
+                        'retry_count' => 0,
+                    ]);
+                }
             });
+        }
 
-        $this->app->instance(WebhookRetryManager::class, $retryManager);
-
-        $this->artisan(RetryWebhooksCommand::class, ['--limit' => 2, '--dry-run' => true])
+        $this->artisan(RetryWebhooksCommand::class, ['--limit' => 3, '--dry-run' => true])
             ->expectsOutputToContain('Found 2 webhook(s) eligible for retry')
+            ->expectsOutputToContain('Found 1 webhook(s) eligible for retry')
             ->assertSuccessful();
+
+        foreach ([$ownerA, $ownerB] as $owner) {
+            expect(OwnerContext::withOwner($owner, fn (): int => Webhook::query()->forOwner()->where('status', 'failed')->where('retry_count', 0)->count()))->toBe(2);
+        }
     });
 });
 
