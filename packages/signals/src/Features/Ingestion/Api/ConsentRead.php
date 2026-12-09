@@ -6,5 +6,7 @@ namespace AIArmada\Signals\Features\Ingestion\Api;
 
 interface ConsentRead
 {
+    public function revision(string $propertyId): ?string;
+
     public function allows(string $propertyId, string $purpose = 'analytics'): bool;
 }

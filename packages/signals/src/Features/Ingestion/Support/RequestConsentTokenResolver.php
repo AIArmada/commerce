@@ -16,7 +16,13 @@ final class RequestConsentTokenResolver implements ConsentTokenResolver
             return null;
         }
 
-        $token = $payload['consent_token'] ?? ($request instanceof Request ? $request->attributes->get('signals.consent_token') : null);
+        $explicit = $payload['consent_token'] ?? null;
+
+        if ($explicit === null && $request instanceof Request && $request->routeIs('signals.collect.*') && ! is_string($payload['consent_revision'] ?? null)) {
+            return null;
+        }
+
+        $token = $explicit ?? ($request instanceof Request ? $request->attributes->get('signals.consent_token') : null);
 
         return is_string($token) && preg_match('/\A[a-f0-9]{64}\z/', $token) === 1 ? $token : null;
     }

@@ -10,6 +10,7 @@ final readonly class TrustedSignalOutcomeData
     public function __construct(
         public string $writeKey,
         public ?string $consentToken,
+        public ?string $consentRevision,
         public string $eventName,
         public string $eventCategory,
         public string $idempotencyKey,
@@ -30,6 +31,7 @@ final readonly class TrustedSignalOutcomeData
         return new self(
             writeKey: (string) $payload['write_key'],
             consentToken: self::nullableString($payload['consent_token'] ?? null),
+            consentRevision: self::nullableString($payload['consent_revision'] ?? null),
             eventName: (string) $payload['event_name'],
             eventCategory: (string) $payload['event_category'],
             idempotencyKey: (string) $payload['idempotency_key'],
@@ -52,6 +54,7 @@ final readonly class TrustedSignalOutcomeData
 
         return [
             'consent_token' => $this->consentToken,
+            'consent_revision' => $this->consentRevision,
             'event_name' => $this->eventName,
             'event_category' => $this->eventCategory,
             'idempotency_key' => $this->idempotencyKey,

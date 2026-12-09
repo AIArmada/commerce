@@ -16,17 +16,31 @@ final readonly class ReadSignalConsent implements ConsentRead
 {
     public function __construct(private ConsentTokenResolver $tokens) {}
 
+    public function revision(string $propertyId): ?string
+    {
+        $consent = $this->current($propertyId);
+
+        return $consent !== null && $consent->allows('analytics', CarbonImmutable::now()) && $consent->token_hash !== null
+            ? hash('sha256', 'signals-browser-revision:' . $consent->token_hash)
+            : null;
+    }
+
     public function allows(string $propertyId, string $purpose = 'analytics'): bool
     {
-        $property = TrackedProperty::query()->forOwner()->whereKey($propertyId)->first();
-
-        if ($property === null) {
-            return false;
-        }
-
-        $consent = $this->query($property, [])->first();
+        $consent = $this->current($propertyId);
 
         return $consent !== null && $consent->allows($purpose, CarbonImmutable::now());
+    }
+
+    private function current(string $propertyId): ?SignalConsent
+    {
+        $property = TrackedProperty::query()->forOwner()->whereKey($propertyId)->where('is_active', true)->first();
+
+        if ($property === null) {
+            return null;
+        }
+
+        return $this->query($property, [])->first();
     }
 
     /** @param array<string, mixed> $payload */
@@ -85,6 +99,13 @@ final readonly class ReadSignalConsent implements ConsentRead
             return $query->whereRaw('1 = 0');
         }
 
-        return $query->where('token_hash', hash('sha256', $token));
+        $tokenHash = hash('sha256', $token);
+        $revision = $payload['consent_revision'] ?? null;
+
+        if ($revision !== null && (! is_string($revision) || ! hash_equals(hash('sha256', 'signals-browser-revision:' . $tokenHash), $revision))) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where('token_hash', $tokenHash);
     }
 }

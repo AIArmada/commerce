@@ -146,3 +146,18 @@ it('denies public collection without a grant and accepts only the live token', f
 
     expect($property->events()->count())->toBe(1);
 });
+
+
+it('rejects a queued browser revision after the host regrants consent', function (): void {
+    $property = consentProperty('consent-browser-revision');
+    $manage = app(ManageSignalConsent::class);
+    $old = $manage->grant($property->id, 'browser-subject', ['analytics'], CarbonImmutable::now()->addDay());
+    $revision = hash('sha256', 'signals-browser-revision:' . hash('sha256', $old));
+    $manage->withdraw($property->id, 'browser-subject');
+    $new = $manage->grant($property->id, 'browser-subject', ['analytics'], CarbonImmutable::now()->addDay());
+    $payload = ['write_key' => $property->write_key, 'event_name' => 'custom.revision', 'consent_token' => $new];
+
+    $this->postJson('/api/signals/collect/browser-event', $payload + ['consent_revision' => $revision])->assertForbidden();
+    $this->postJson('/api/signals/collect/browser-event', $payload + ['consent_revision' => hash('sha256', 'signals-browser-revision:' . hash('sha256', $new))])->assertAccepted();
+    expect($property->events()->count())->toBe(1);
+});

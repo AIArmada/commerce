@@ -46,7 +46,13 @@ final class SignalsTrackerRenderer implements TrackerMarkup
 
         $trackedProperty = $this->trackedPropertyResolver->resolve();
 
-        if (! $trackedProperty instanceof BrowserProperty || ! $this->consent->allows($trackedProperty->id)) {
+        if (! $trackedProperty instanceof BrowserProperty) {
+            return '';
+        }
+
+        $revision = $this->consent->revision($trackedProperty->id);
+
+        if ($revision === null) {
             return '';
         }
 
@@ -60,6 +66,7 @@ final class SignalsTrackerRenderer implements TrackerMarkup
             'src' => $this->signalUrl((string) config('signals.http.tracker_script', 'tracker.js')),
             'data-signals-tracker' => '1',
             'data-write-key' => $trackedProperty->writeKey,
+            'data-consent-revision' => $revision,
             'data-endpoint' => $this->signalUrl('collect/pageview'),
             'data-event-endpoint' => $this->signalUrl('collect/browser-event'),
             'data-identify-endpoint' => $this->signalUrl('collect/identify'),

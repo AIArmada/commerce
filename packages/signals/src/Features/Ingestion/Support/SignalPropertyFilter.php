@@ -61,6 +61,7 @@ final class SignalPropertyFilter
         'refundreason',
         'fieldvalue',
         'consenttoken',
+        'consentrevision',
         'writekey',
         'authorizationheader',
         'elementtext',

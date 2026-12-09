@@ -22,12 +22,13 @@ final class TrackerScriptController
   }
 
   var writeKey = script.dataset.writeKey;
+  var consentRevision = script.dataset.consentRevision;
   var anonymousId = script.dataset.anonymousId || null;
   var sessionId = script.dataset.sessionId || null;
   var sessionStartedAt = script.dataset.sessionStartedAt || new Date().toISOString();
 
-  if (!writeKey || !anonymousId || !sessionId) {
-    console.warn('Signals tracker requires data-write-key, data-anonymous-id, and data-session-id attributes.');
+  if (!writeKey || !consentRevision || !anonymousId || !sessionId) {
+    console.warn('Signals tracker requires write key, consent revision and identifiers.');
     return;
   }
 
@@ -41,6 +42,7 @@ final class TrackerScriptController
   var marketing = script.dataset.enableMarketing === 'true';
   window.addEventListener('signals:consent-withdrawn', function () {
     enabled = false;
+    consentRevision = null;
     externalId = null;
     anonymousId = null;
     sessionId = null;
@@ -143,6 +145,7 @@ final class TrackerScriptController
       return;
     }
 
+    data.consent_revision = consentRevision;
     var body = JSON.stringify(data);
 
     if (navigator.sendBeacon && navigator.sendBeacon(endpointUrl, new Blob([body], { type: 'application/json' }))) {
