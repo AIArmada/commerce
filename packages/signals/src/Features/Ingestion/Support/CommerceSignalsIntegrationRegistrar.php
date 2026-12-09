@@ -20,6 +20,12 @@ final class CommerceSignalsIntegrationRegistrar
         $this->bootVoucherIntegration();
         $this->bootLinksIntegration();
 
+        foreach (SignalEventMap::lifecycle() as $eventClass => $definition) {
+            if (config('signals.integrations.' . $definition['integration'] . '.enabled', false)) {
+                $this->listenIfAvailable($eventClass);
+            }
+        }
+
         if (config('signals.integrations.customers.enabled', false)) {
             $this->listenIfAvailable('AIArmada\\Customers\\Events\\CustomerCreated');
         }

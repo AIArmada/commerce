@@ -11,6 +11,7 @@ use AIArmada\Signals\Features\Ingestion\Actions\Recorders\AffiliateNetworkSignal
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\AffiliateSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\CartSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\CheckoutSignalRecorder;
+use AIArmada\Signals\Features\Ingestion\Actions\Recorders\DomainLifecycleSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\FilamentCartSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\LinkSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\OrderSignalRecorder;
@@ -47,6 +48,8 @@ final class CommerceSignalsRecorder
 
     private readonly SignalRecorderSupport $support;
 
+    private readonly DomainLifecycleSignalRecorder $lifecycle;
+
     public function __construct(ResolveTrackedProperty $trackedPropertyResolver, IngestSignalEvent $ingestSignalEvent)
     {
         $this->support = new SignalRecorderSupport($trackedPropertyResolver, $ingestSignalEvent);
@@ -58,6 +61,7 @@ final class CommerceSignalsRecorder
         $this->affiliates = new AffiliateSignalRecorder($this->support);
         $this->affiliateNetwork = new AffiliateNetworkSignalRecorder($this->support);
         $this->links = new LinkSignalRecorder($this->support);
+        $this->lifecycle = new DomainLifecycleSignalRecorder($this->support);
     }
 
     public function recordCheckoutCompleted(Model $session): ?SignalEvent
@@ -190,6 +194,11 @@ final class CommerceSignalsRecorder
     public function recordLinkClicked(Model $link, Model $click): ?SignalEvent
     {
         return $this->links->recordClicked($link, $click);
+    }
+
+    public function recordDomainLifecycle(object $event): ?SignalEvent
+    {
+        return $this->lifecycle->record($event);
     }
 
     public function recordCustomerCreated(Model $customer): ?SignalEvent
