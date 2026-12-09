@@ -7,6 +7,8 @@ use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
+use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 
 uses(SignalsTestCase::class);
 
@@ -46,4 +48,18 @@ it('rejects arbitrary analytics expressions and ambiguous currency totals', func
         ->and(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', metric: 'sum', field: 'revenue_minor'))->toThrow(InvalidArgumentException::class)
         ->and(fn () => new AnalyticsQuery('2026-02-30', '2026-10-02'))->toThrow(InvalidArgumentException::class)
         ->and(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', metric: 'sum', field: 'properties.x)'))->toThrow(InvalidArgumentException::class);
+});
+
+it('round trips explorer definitions through the existing saved report and registry', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Saved explorer', 'slug' => 'saved-explorer', 'currency' => 'MYR']);
+    $report = SavedSignalReport::query()->create([
+        'tracked_property_id' => $property->id, 'name' => 'Events by day', 'slug' => 'events-by-day',
+        'report_type' => 'event_explorer', 'settings' => ['metric' => 'count', 'dimensions' => ['day'], 'event_names' => ['custom.explorer']],
+    ]);
+    $settings = $report->normalizedSettings();
+
+    expect($settings['dimensions'])->toBe(['day'])
+        ->and($settings['event_names'])->toBe(['custom.explorer'])
+        ->and(app(DashboardRead::class)->availableReports())->toHaveKey('event_explorer')
+        ->and(AnalyticsQuery::fromSettings('2026-10-01', '2026-10-02', $property->id, null, $settings)->settings())->toBe($settings);
 });

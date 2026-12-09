@@ -30,9 +30,8 @@ final readonly class ReadAnalytics implements AnalyticsRead
             $query->whereIn('event_name', $specification->eventNames);
         }
 
-        $query = SignalCondition::applyToQuery($query, $specification->conditions);
         $query = ReportDateRange::apply($query, 'occurred_at', $specification->from, $specification->until);
-        $base = $query->toBase();
+        $base = SignalCondition::applyToQuery($query, $specification->conditions)->toBase();
 
         foreach ($specification->dimensions as $index => $dimension) {
             $alias = $index === 0 ? 'dimension_0' : 'dimension_1';

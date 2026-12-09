@@ -312,6 +312,14 @@ return [
     ],
 
     'ingestion' => [
+        'unknown_event_policy' => 'allow',
+        'event_definitions' => [
+            'page_view' => ['producer' => 'signals', 'sources' => ['browser', 'trusted'], 'properties' => []],
+            'product.viewed' => ['producer' => 'products', 'sources' => ['browser', 'trusted'], 'properties' => []],
+            'checkout_progressed' => ['producer' => 'checkout', 'sources' => ['browser', 'trusted'], 'properties' => []],
+            'order.paid' => ['producer' => 'orders', 'sources' => ['trusted'], 'properties' => []],
+            'order.refunded' => ['producer' => 'orders', 'sources' => ['trusted'], 'properties' => []],
+        ],
         'batch' => ['max_events' => 100, 'max_bytes' => 262144, 'worker_limit' => 100, 'max_attempts' => 8],
         'browser' => [
             'event_allowlist' => [

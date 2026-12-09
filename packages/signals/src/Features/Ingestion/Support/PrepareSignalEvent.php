@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Ingestion\Support;
 
+use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
@@ -15,7 +16,7 @@ use InvalidArgumentException;
 
 final readonly class PrepareSignalEvent
 {
-    public function __construct(private SignalPropertyFilter $propertyFilter) {}
+    public function __construct(private SignalPropertyFilter $propertyFilter, private EventCatalog $catalog) {}
 
     /** @param array<string, mixed> $payload
      * @return array{payload: array<string,mixed>, ingestionSource: string, sourceEventId: ?string, idempotencyKey: ?string, occurredAt: CarbonImmutable, properties: array<string,mixed>|null, revenueMinor: int, refundedMinor: int, activeDuration: int, currency: string}
@@ -24,7 +25,7 @@ final readonly class PrepareSignalEvent
     {
         $name = $payload['event_name'] ?? null;
 
-        if (! is_string($name) || SignalIdentifier::normalize($name) === null) {
+        if (! is_string($name) || SignalIdentifier::normalize($name) !== $name) {
             throw new InvalidArgumentException('A valid event name is required.');
         }
 
@@ -57,7 +58,9 @@ final readonly class PrepareSignalEvent
 
         $occurredAt = $this->resolveOccurredAt($payload);
         $rawProperties = is_array($payload['properties'] ?? null) ? $payload['properties'] : null;
+        $this->catalog->assertPayload($name, $ingestionSource, $rawProperties ?? []);
         $properties = $this->propertyFilter->filter($rawProperties, $trusted);
+        $this->catalog->assertPayload($name, $ingestionSource, $properties ?? []);
         $payload['path'] = $this->propertyFilter->safePath($payload['path'] ?? null);
         $payload['url'] = $this->propertyFilter->safeUrl($payload['url'] ?? null);
         $payload['referrer'] = $this->propertyFilter->safeUrl($payload['referrer'] ?? null);
@@ -94,6 +97,10 @@ final readonly class PrepareSignalEvent
 
             if (is_array($payload['properties'] ?? null)) {
                 $payload['properties'] = self::stripMarketing($payload['properties']);
+
+                if (is_string($payload['event_name'] ?? null)) {
+                    $payload['properties'] = app(EventCatalog::class)->withoutMarketing($payload['event_name'], $payload['properties']);
+                }
             }
         }
 

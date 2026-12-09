@@ -34,6 +34,7 @@ final readonly class IngestSignalEvent
         private SignalEventPropertyTypeInferrer $propertyTypeInferrer,
         private ResolveSession $resolveSession,
         private SignalPropertyFilter $propertyFilter,
+        private PrepareSignalEvent $prepare,
         private AlertEventEvaluation $alertEvaluation,
         private ReadSignalConsent $consent,
     ) {}
@@ -53,7 +54,7 @@ final readonly class IngestSignalEvent
             'refundedMinor' => $refundedMinor,
             'activeDuration' => $activeDuration,
             'currency' => $currency,
-        ] = (new PrepareSignalEvent($this->propertyFilter))->prepare($trackedProperty, $payload, $trusted);
+        ] = $this->prepare->prepare($trackedProperty, $payload, $trusted);
 
         try {
             $event = $this->withTrackedPropertyOwner($trackedProperty, fn (): SignalEvent => RecordingTransaction::run(function () use (

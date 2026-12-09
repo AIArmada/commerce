@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\Signals\Features\Ingestion\Actions\AcceptSignalInbox;
+use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
+use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+
+uses(SignalsTestCase::class);
+
+it('uses the same event declaration for immediate and deferred ingestion', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Catalog', 'slug' => 'catalog', 'currency' => 'MYR']);
+    config()->set('signals.ingestion.event_definitions', [
+        'custom.video.completed' => [
+            'producer' => 'video', 'sources' => ['trusted'],
+            'properties' => [
+                'duration' => ['type' => 'integer', 'sensitivity' => 'analytics', 'required' => true],
+                'campaign_label' => ['type' => 'string', 'sensitivity' => 'marketing'],
+                'secret_value' => ['type' => 'string', 'sensitivity' => 'prohibited'],
+            ],
+        ],
+    ]);
+    config()->set('signals.ingestion.unknown_event_policy', 'reject');
+    $payload = ['event_name' => 'custom.video.completed', 'properties' => ['duration' => 12]];
+    $ingest = app(IngestSignalEvent::class);
+    $accept = app(AcceptSignalInbox::class);
+
+    expect(app(EventCatalog::class)->definitions())->toHaveKey('custom.video.completed')
+        ->and(fn () => $ingest->handle($property, $payload, false))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $accept->accept($property, ['event_name' => 'custom.unknown', 'idempotency_key' => 'bad'], true))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $ingest->handle($property, [...$payload, 'properties' => ['duration' => '12']], true))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $accept->accept($property, [...$payload, 'properties' => ['duration' => 12, 'secret_value' => 'private'], 'idempotency_key' => 'bad'], true))->toThrow(InvalidArgumentException::class)
+        ->and($ingest->handle($property, $payload, true)->properties)->toBe(['duration' => 12])
+        ->and($accept->accept($property, [...$payload, 'idempotency_key' => 'good'], true)['status'])->toBe('pending')
+        ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
+        ->and($property->events()->count())->toBe(2);
+});

@@ -18,7 +18,7 @@ final class ExplorerFields
     /** @return list<Component> */
     public static function schema(string $prefix = ''): array
     {
-        $options = static fn (array $values): array => array_combine($values, array_map(static fn (string $value): string => Str::headline($value), $values));
+        $options = self::options(...);
 
         return [
             TagsInput::make($prefix . 'event_names')->label('Event names')->helperText('Leave empty for all events.'),
@@ -33,5 +33,13 @@ final class ExplorerFields
                 TextInput::make('value')->required()->maxLength(1024),
             ])->maxItems(20)->columns(3)->columnSpanFull(),
         ];
+    }
+
+    /** @param list<string> $values
+     * @return array<string, string>
+     */
+    private static function options(array $values): array
+    {
+        return array_combine($values, array_map(static fn (string $value): string => Str::headline($value), $values));
     }
 }
