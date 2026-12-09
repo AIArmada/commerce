@@ -66,9 +66,6 @@ final class TaxClassPolicy
 
     private static function hasPermission(Authorizable $user, string $permission): bool
     {
-        // Gate abilities are the package convention (table/page actions, settings
-        // page, and HasPageAuthz all check `$user->can('tax.*')`). Spatie's
-        // hasPermissionTo() throws for unseeded permissions instead of denying.
         return $user->can($permission);
     }
 }

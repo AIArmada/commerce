@@ -19,60 +19,39 @@ final class PricePolicy
         return $this->canAccess($price);
     }
 
-    /**
-     * Determine whether the user can view any prices.
-     */
     public function viewAny(mixed $user): bool
     {
         return $this->allowed($user, 'price.viewAny');
     }
 
-    /**
-     * Determine whether the user can view the price.
-     */
     public function view(mixed $user, Price $price): bool
     {
         return $this->allowed($user, 'price.view')
             && $this->canAccessPrice($price);
     }
 
-    /**
-     * Determine whether the user can create prices.
-     */
     public function create(mixed $user): bool
     {
         return $this->allowed($user, 'price.create');
     }
 
-    /**
-     * Determine whether the user can update the price.
-     */
     public function update(mixed $user, Price $price): bool
     {
         return $this->allowed($user, 'price.update')
             && $this->canMutate($price);
     }
 
-    /**
-     * Determine whether the user can update any prices.
-     */
     public function updateAny(mixed $user): bool
     {
         return $this->allowed($user, 'price.update');
     }
 
-    /**
-     * Determine whether the user can delete the price.
-     */
     public function delete(mixed $user, Price $price): bool
     {
         return $this->allowed($user, 'price.delete')
             && $this->canMutate($price);
     }
 
-    /**
-     * Determine whether the user can duplicate the price.
-     */
     public function duplicate(mixed $user, Price $price): bool
     {
         return $this->allowed($user, 'price.update')

@@ -19,9 +19,6 @@ use Filament\Schemas\Schema;
 use Illuminate\Validation\ValidationException;
 use UnitEnum;
 
-/**
- * Filament settings page for managing pricing configuration.
- */
 final class ManagePricingSettings extends Page
 {
     /** @var array<string, mixed>|null */

@@ -18,9 +18,6 @@ use Filament\Pages\Page;
 use Filament\Schemas\Schema;
 use UnitEnum;
 
-/**
- * Filament settings page for managing tax configuration.
- */
 final class ManageTaxSettings extends Page
 {
     use HasPageAuthz;

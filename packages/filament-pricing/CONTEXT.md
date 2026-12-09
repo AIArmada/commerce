@@ -50,3 +50,8 @@ keywords:
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`
 - Deep dives: `05-resources.md`, `06-pages-widgets.md`, `07-multitenancy.md`
+
+## Server-side UI boundaries
+- Price simulation validates input on the server even when the Livewire form is bypassed. Invalid input produces no result and never reaches the calculator.
+- Catalog morph references (priceable and tierable type/id pairs) submitted by relation managers require an allowed type and an owner-scoped existing target; revalidate on submission.
+- Pricing settings are a single global Spatie settings row, shared by all tenants. The configured global ability is required both when opening and saving the settings page.

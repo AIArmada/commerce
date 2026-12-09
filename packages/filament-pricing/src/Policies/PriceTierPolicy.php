@@ -19,60 +19,39 @@ final class PriceTierPolicy
         return $this->canAccess($tier);
     }
 
-    /**
-     * Determine whether the user can view any price tiers.
-     */
     public function viewAny(mixed $user): bool
     {
         return $this->allowed($user, 'price-tier.viewAny');
     }
 
-    /**
-     * Determine whether the user can view the price tier.
-     */
     public function view(mixed $user, PriceTier $tier): bool
     {
         return $this->allowed($user, 'price-tier.view')
             && $this->canAccessTier($tier);
     }
 
-    /**
-     * Determine whether the user can create price tiers.
-     */
     public function create(mixed $user): bool
     {
         return $this->allowed($user, 'price-tier.create');
     }
 
-    /**
-     * Determine whether the user can update the price tier.
-     */
     public function update(mixed $user, PriceTier $tier): bool
     {
         return $this->allowed($user, 'price-tier.update')
             && $this->canMutate($tier);
     }
 
-    /**
-     * Determine whether the user can update any price tiers.
-     */
     public function updateAny(mixed $user): bool
     {
         return $this->allowed($user, 'price-tier.update');
     }
 
-    /**
-     * Determine whether the user can delete the price tier.
-     */
     public function delete(mixed $user, PriceTier $tier): bool
     {
         return $this->allowed($user, 'price-tier.delete')
             && $this->canMutate($tier);
     }
 
-    /**
-     * Determine whether the user can duplicate the price tier.
-     */
     public function duplicate(mixed $user, PriceTier $tier): bool
     {
         return $this->allowed($user, 'price-tier.update')

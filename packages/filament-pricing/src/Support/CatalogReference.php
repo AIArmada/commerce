@@ -13,11 +13,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 
-/**
- * Validate catalog morph references (priceable/tierable pairs) submitted
- * through relation-manager forms: type allowlist plus owner-scoped
- * existence of the referenced row.
- */
 final class CatalogReference
 {
     /**

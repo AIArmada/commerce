@@ -7,12 +7,6 @@ namespace AIArmada\FilamentPricing\Support;
 use Filament\Facades\Filament;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 
-/**
- * Gate the global pricing settings page behind a configurable ability.
- *
- * Pricing settings are Spatie settings: a single global row shared by every
- * tenant. Only holders of the configured ability may open or save the page.
- */
 final class PricingSettingsAccess
 {
     public static function allows(?Authorizable $user = null): bool

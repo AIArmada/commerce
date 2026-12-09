@@ -55,3 +55,6 @@ keywords:
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`
 - Deep dives: `05-widgets.md`, `06-settings.md`, `07-customization.md`
+
+## Authorization contract
+- Tax class, exemption, rate and zone policies use Gate abilities consistently with Filament page/table actions and settings access. Use `$user->can('tax.*')` ability checks so an unseeded permission denies rather than raising the Spatie `hasPermissionTo()` exception.

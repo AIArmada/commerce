@@ -307,9 +307,6 @@ final class PriceSimulator extends Page
         /** @var array<string, mixed> $data */
         $data = $this->data ?? [];
 
-        // Server-side validation: the form rules are bypassable through
-        // direct Livewire calls, so invalid input yields no result instead
-        // of reaching the calculator.
         $input = self::validatedSimulationInput($data);
 
         if ($input === null) {
