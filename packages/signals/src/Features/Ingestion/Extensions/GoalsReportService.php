@@ -8,6 +8,7 @@ use AIArmada\Signals\Contracts\ReportInterface;
 use AIArmada\Signals\Features\Ingestion\Api\GoalsReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalEventConditionQueryService;
+use AIArmada\Signals\Features\Ingestion\Queries\ReportDateRange;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
 use AIArmada\Signals\Features\Reporting\Api\GoalDefinition;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
@@ -153,12 +154,8 @@ final class GoalsReportService implements GoalsReportRead, ReportInterface
                 fn (Builder $query): Builder => $query->where('tracked_property_id', $goal->trackedPropertyId)
             )
             ->when(
-                filled($from),
-                fn (Builder $query): Builder => $query->whereDate('occurred_at', '>=', (string) $from)
-            )
-            ->when(
-                filled($until),
-                fn (Builder $query): Builder => $query->whereDate('occurred_at', '<=', (string) $until)
+                filled($from) || filled($until),
+                fn (Builder $query): Builder => ReportDateRange::apply($query, 'occurred_at', $from, $until)
             );
 
         return $this->conditionQueryService->apply($query, $goal->conditions, 'all');

@@ -8,6 +8,7 @@ use AIArmada\Signals\Contracts\ReportInterface;
 use AIArmada\Signals\Features\Ingestion\Api\ConversionFunnelReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalEventConditionQueryService;
+use AIArmada\Signals\Features\Ingestion\Queries\ReportDateRange;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
 use AIArmada\Signals\Features\Reporting\Api\GoalDefinition;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
@@ -450,12 +451,8 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
                 fn (Builder $query): Builder => $query->where('tracked_property_id', $trackedPropertyId)
             )
             ->when(
-                filled($from),
-                fn (Builder $query): Builder => $query->whereDate('occurred_at', '>=', (string) $from)
-            )
-            ->when(
-                filled($until),
-                fn (Builder $query): Builder => $query->whereDate('occurred_at', '<=', (string) $until)
+                filled($from) || filled($until),
+                fn (Builder $query): Builder => ReportDateRange::apply($query, 'occurred_at', $from, $until)
             );
     }
 

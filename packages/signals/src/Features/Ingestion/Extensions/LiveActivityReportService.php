@@ -7,6 +7,7 @@ namespace AIArmada\Signals\Features\Ingestion\Extensions;
 use AIArmada\Signals\Contracts\ReportInterface;
 use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Queries\ReportDateRange;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
 use AIArmada\Signals\Support\SignalReportRevenue;
 use Illuminate\Database\Eloquent\Builder;
@@ -61,12 +62,8 @@ final class LiveActivityReportService implements LiveActivityReportRead, ReportI
                 fn (Builder $query): Builder => $query->where('tracked_property_id', $trackedPropertyId)
             )
             ->when(
-                filled($from),
-                fn (Builder $query): Builder => $query->whereDate('occurred_at', '>=', (string) $from)
-            )
-            ->when(
-                filled($until),
-                fn (Builder $query): Builder => $query->whereDate('occurred_at', '<=', (string) $until)
+                filled($from) || filled($until),
+                fn (Builder $query): Builder => ReportDateRange::apply($query, 'occurred_at', $from, $until)
             );
     }
 }

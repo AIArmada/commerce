@@ -11,6 +11,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
 use AIArmada\Signals\Features\Ingestion\Actions\CleanUpTrackedProperty;
 use AIArmada\Signals\Support\SignalCurrency;
+use DateTimeZone;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -137,6 +138,8 @@ final class TrackedProperty extends Model implements Auditable
     {
         static::creating(function (TrackedProperty $trackedProperty): void {
             $trackedProperty->currency = SignalCurrency::code($trackedProperty->currency);
+            $trackedProperty->timezone ??= (string) config('signals.defaults.timezone', 'UTC');
+            self::assertTimezone($trackedProperty->timezone);
 
             if (is_string($trackedProperty->write_key ?? null) && $trackedProperty->write_key !== '') {
                 return;
@@ -146,6 +149,8 @@ final class TrackedProperty extends Model implements Auditable
         });
 
         static::updating(function (TrackedProperty $trackedProperty): void {
+            self::assertTimezone($trackedProperty->timezone);
+
             if ($trackedProperty->isDirty('currency')) {
                 throw new InvalidArgumentException('The tracked property reporting currency is immutable once created.');
             }
@@ -154,6 +159,13 @@ final class TrackedProperty extends Model implements Auditable
         static::deleting(function (TrackedProperty $trackedProperty): void {
             app(CleanUpTrackedProperty::class)->handle($trackedProperty);
         });
+    }
+
+    private static function assertTimezone(string $timezone): void
+    {
+        if (! in_array($timezone, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true)) {
+            throw new InvalidArgumentException('Tracked property timezone must be a valid IANA timezone.');
+        }
     }
 
     /**

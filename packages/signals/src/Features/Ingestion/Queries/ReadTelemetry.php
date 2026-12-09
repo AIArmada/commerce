@@ -74,7 +74,7 @@ final readonly class ReadTelemetry implements TelemetryRead
     public function counts(?string $propertyId, CarbonImmutable $startAt, CarbonImmutable $endAt): array
     {
         $properties = TrackedProperty::query();
-        $identities = SignalIdentity::query()->whereBetween('last_seen_at', [$startAt, $endAt]);
+        $identities = ReportDateRange::apply(SignalIdentity::query(), 'last_seen_at', $startAt->toDateString(), $endAt->toDateString());
 
         if ($propertyId !== null) {
             $properties->whereKey($propertyId);

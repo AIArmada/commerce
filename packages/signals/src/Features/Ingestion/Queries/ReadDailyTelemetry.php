@@ -53,13 +53,9 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
     private function readChunk(CarbonImmutable $date, Collection $properties): array
     {
         $ids = $properties->pluck('id')->all();
-        $start = $date->startOfDay();
-        $end = $start->addDay();
+        $day = $date->toDateString();
 
-        $events = SignalEvent::query()->forOwner()
-            ->whereIn('tracked_property_id', $ids)
-            ->where('occurred_at', '>=', $start)
-            ->where('occurred_at', '<', $end);
+        $events = ReportDateRange::apply(SignalEvent::query()->forOwner()->whereIn('tracked_property_id', $ids), 'occurred_at', $day, $day);
 
         $counts = (clone $events)
             ->select('tracked_property_id')
@@ -76,10 +72,7 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
             ->groupBy('tracked_property_id')->groupByRaw('UPPER(currency)')
             ->toBase()->get()->groupBy('tracked_property_id');
 
-        $sessions = SignalSession::query()->forOwner()
-            ->whereIn('tracked_property_id', $ids)
-            ->where('started_at', '>=', $start)
-            ->where('started_at', '<', $end)
+        $sessions = ReportDateRange::apply(SignalSession::query()->forOwner()->whereIn('tracked_property_id', $ids), 'started_at', $day, $day)
             ->select('tracked_property_id')
             ->selectRaw('COUNT(*) as sessions')
             ->selectRaw('SUM(CASE WHEN bounced_at IS NOT NULL THEN 1 ELSE 0 END) as bounced_sessions')

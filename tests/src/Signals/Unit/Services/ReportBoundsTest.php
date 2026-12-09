@@ -6,7 +6,10 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
+use AIArmada\Signals\Features\Ingestion\Api\DailyTelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Extensions\ConversionFunnelReportService;
+use AIArmada\Signals\Features\Ingestion\Extensions\LiveActivityReportService;
+use AIArmada\Signals\Features\Ingestion\Extensions\PageViewReportService;
 use AIArmada\Signals\Features\Ingestion\Extensions\RetentionReportService;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
@@ -193,4 +196,37 @@ it('counts every cohort member beyond twenty-five thousand identities', function
         ->and($summary['windows'][0]['eligible'])->toBe(25001)
         ->and($summary['windows'][0]['retained'])->toBe(25001)
         ->and($summary['windows'][0]['retention_rate'])->toBe(100.0);
+});
+
+it('uses property-local half-open day ranges across raw reports and daily telemetry including daylight saving', function (): void {
+    $newYork = createBoundedReportProperty('new-york-date');
+    $newYork->update(['timezone' => 'America/New_York']);
+    $kualaLumpur = TrackedProperty::query()->create([
+        'name' => 'Kuala Lumpur date',
+        'slug' => 'kuala-lumpur-date',
+        'write_key' => 'kuala-lumpur-date-key',
+        'timezone' => 'Asia/Kuala_Lumpur',
+    ]);
+
+    foreach ([$newYork, $kualaLumpur] as $property) {
+        foreach (['2026-03-08 04:59:59+00', '2026-03-08 05:00:00+00', '2026-03-09 03:59:59+00', '2026-03-09 04:00:00+00'] as $time) {
+            SignalEvent::query()->create([
+                'tracked_property_id' => $property->id,
+                'occurred_at' => CarbonImmutable::parse($time),
+                'event_name' => 'page_view',
+                'event_category' => 'page_view',
+            ]);
+        }
+    }
+
+    $pageViews = app(PageViewReportService::class);
+    $live = app(LiveActivityReportService::class);
+    $daily = app(DailyTelemetryRead::class);
+
+    expect($pageViews->summary($newYork->id, '2026-03-08', '2026-03-08')['total_page_views'])->toBe(2)
+        ->and($pageViews->summary($kualaLumpur->id, '2026-03-08', '2026-03-08')['total_page_views'])->toBe(2)
+        ->and($pageViews->summary(null, '2026-03-08', '2026-03-08')['total_page_views'])->toBe(4)
+        ->and($live->summary($newYork->id, '2026-03-08', '2026-03-08')['events'])->toBe(2)
+        ->and($daily->forProperty(CarbonImmutable::parse('2026-03-08'), $newYork->id)->pageViews)->toBe(2)
+        ->and($daily->forProperty(CarbonImmutable::parse('2026-03-08'), $kualaLumpur->id)->pageViews)->toBe(2);
 });

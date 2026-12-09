@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Signals\Contracts\ReportInterface;
 use AIArmada\Signals\Features\Ingestion\Api\AcquisitionReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Queries\ReportDateRange;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
@@ -157,12 +158,8 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
                 fn (Builder $query): Builder => $query->where('tracked_property_id', $trackedPropertyId)
             )
             ->when(
-                filled($from),
-                fn (Builder $query): Builder => $query->whereDate('occurred_at', '>=', (string) $from)
-            )
-            ->when(
-                filled($until),
-                fn (Builder $query): Builder => $query->whereDate('occurred_at', '<=', (string) $until)
+                filled($from) || filled($until),
+                fn (Builder $query): Builder => ReportDateRange::apply($query, 'occurred_at', $from, $until)
             );
     }
 
@@ -176,7 +173,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
         $partition = 'tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id)';
         $history = SignalEvent::query()
             ->when(filled($trackedPropertyId), fn (Builder $history): Builder => $history->where('tracked_property_id', $trackedPropertyId))
-            ->when(filled($until), fn (Builder $history): Builder => $history->whereDate('occurred_at', '<=', (string) $until))
+            ->when(filled($until), fn (Builder $history): Builder => ReportDateRange::apply($history, 'occurred_at', null, $until))
             ->select($table . '.*')
             ->toBase();
 

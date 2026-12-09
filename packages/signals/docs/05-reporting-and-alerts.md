@@ -24,6 +24,10 @@ These services all operate on the same owner-scoped Signals data and can be reus
 
 Funnel stages are calculated in PostgreSQL over the complete matching event set, with identities, sessions and anonymous events distinguished within their tracked property. Each stage admits any valid ordered attempt, including a later attempt after a previous conversion window expires. Each actor counts once per stage; the earliest reachable final event supplies its revenue. Retention aggregates complete cohorts in PostgreSQL. Cohorts begin on the property's local calendar date of first observation. Return activity is measured from persisted events, never a mutable last-seen timestamp, and is bounded by the requested report end (or current time, whichever is earlier). Only identities whose entire evaluation window has elapsed enter the denominator; rates are null when no members are eligible. The overall rate is retained divided by eligible population. Saved retention definitions support rolling (on or after day N), exact day N, interval (N through N + interval length - 1), and daily recurring (activity on every day 1 through N), with an optional named return event. Dates are interpreted in each property's timezone.
 
+## Reporting dates
+
+Calendar report filters are inclusive local dates for each tracked property, implemented as half-open UTC timestamp ranges. A multi-property report applies the same calendar labels separately in each property's IANA timezone. Daylight-saving days may contain 23 or 25 hours. Raw report reads and daily telemetry use the same range calculation; retention observation windows use local calendar-day boundaries as well.
+
 ## Currency-explicit reporting
 
 Revenue is always reported with its currency. Reports never convert or sum across currencies implicitly:

@@ -6,6 +6,7 @@ namespace AIArmada\Signals\Features\Ingestion\Extensions;
 
 use AIArmada\Signals\Contracts\ReportInterface;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Queries\ReportDateRange;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -48,12 +49,8 @@ final class PageViewReportService implements ReportInterface
                 fn (Builder $query): Builder => $query->where('tracked_property_id', $trackedPropertyId)
             )
             ->when(
-                $from,
-                fn (Builder $query, CarbonImmutable $date): Builder => $query->where('occurred_at', '>=', $date->startOfDay())
-            )
-            ->when(
-                $until,
-                fn (Builder $query, CarbonImmutable $date): Builder => $query->where('occurred_at', '<', $date->startOfDay()->addDay())
+                $from !== null || $until !== null,
+                fn (Builder $query): Builder => ReportDateRange::apply($query, 'occurred_at', $from?->toDateString(), $until?->toDateString())
             )
             ->with('trackedProperty')
             ->groupBy('tracked_property_id')
@@ -87,7 +84,6 @@ final class PageViewReportService implements ReportInterface
         return $this->segmentReportFilter->applyToEventQuery(SignalEvent::query(), null)
             ->where('event_category', 'page_view')
             ->when($trackedPropertyId !== null, fn (Builder $q): Builder => $q->where('tracked_property_id', $trackedPropertyId))
-            ->when($from !== null, fn (Builder $q): Builder => $q->where('occurred_at', '>=', $from))
-            ->when($until !== null, fn (Builder $q): Builder => $q->where('occurred_at', '<=', $until));
+            ->when($from !== null || $until !== null, fn (Builder $q): Builder => ReportDateRange::apply($q, 'occurred_at', $from, $until));
     }
 }

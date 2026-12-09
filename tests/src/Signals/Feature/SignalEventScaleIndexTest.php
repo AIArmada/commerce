@@ -16,7 +16,7 @@ it('indexes event session and identity relation lookups', function (): void {
     $tableName = (new SignalEvent)->getTable();
 
     expect(Schema::hasIndex($tableName, $tableName . '_signal_session_id_id_index'))->toBeTrue()
-        ->and(Schema::hasIndex($tableName, $tableName . '_signal_identity_id_index'))->toBeTrue();
+        ->and(Schema::hasIndex($tableName, $tableName . '_signal_identity_id_occurred_at_id_index'))->toBeTrue();
 });
 
 it('uses the event category and occurred at index for a large page view read', function (): void {
