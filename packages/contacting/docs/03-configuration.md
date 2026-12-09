@@ -8,28 +8,7 @@ The package publishes a config file at `config/contacting.php`.
 
 ## Table Names
 
-```php
-'database' => [
-    'table_prefix' => env('CONTACTING_TABLE_PREFIX', ''),
-    'tables' => [
-        'contact_methods' => env('CONTACTING_TABLE_CONTACT_METHODS', $tablePrefix . 'contact_methods'),
-        'social_profiles' => env('CONTACTING_TABLE_SOCIAL_PROFILES', $tablePrefix . 'social_profiles'),
-        'contact_snapshots' => env('CONTACTING_TABLE_CONTACT_SNAPSHOTS', $tablePrefix . 'contact_snapshots'),
-    ],
-],
-```
-
-All three keys sit under `contacting.database`. `table_prefix` is the shared
-fallback for the three table names; each table can be overridden individually.
-
-Override with environment variables:
-
-```env
-CONTACTING_TABLE_CONTACT_METHODS=custom_contact_methods
-CONTACTING_TABLE_SOCIAL_PROFILES=custom_social_profiles
-CONTACTING_TABLE_CONTACT_SNAPSHOTS=custom_snapshots
-CONTACTING_TABLE_PREFIX=org_
-```
+Contacting owns the canonical logical tables `contact_methods`, `social_profiles` and `contact_snapshots`. Configure physical prefixes on the Laravel database connection.
 
 ## JSONB columns
 

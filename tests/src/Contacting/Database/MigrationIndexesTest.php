@@ -87,7 +87,7 @@ it('reports dirty primary contact data without deleting it during preflight', fu
         'first_name' => 'Preflight',
         'last_name' => 'Contactable',
     ]);
-    $tableName = (string) config('contacting.database.tables.contact_methods', 'contact_methods');
+    $tableName = 'contact_methods';
     Schema::table($tableName, function (Blueprint $table): void {
         $table->dropIndex('contact_methods_primary_owner_unique');
         $table->dropIndex('contact_methods_primary_unique');

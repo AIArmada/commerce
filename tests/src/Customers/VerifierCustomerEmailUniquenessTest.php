@@ -10,22 +10,24 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 it('adds owner-aware customer email indexes to canonical contact methods', function (): void {
-    $tableName = 'verifier_contact_methods_' . Str::lower(Str::random(8));
-
-    Schema::create($tableName, function (Blueprint $table): void {
-        $table->uuid('id')->primary();
-        $table->string('owner_type')->nullable();
-        $table->uuid('owner_id')->nullable();
-        $table->string('contactable_type');
-        $table->uuid('contactable_id')->nullable();
-        $table->string('type');
-        $table->text('value')->nullable();
-        $table->text('normalized_value')->nullable();
-    });
-
-    config()->set('contacting.database.tables.contact_methods', $tableName);
+    $connection = DB::connection();
+    $originalPrefix = $connection->getTablePrefix();
+    $prefix = 'verify_' . Str::lower(Str::random(8)) . '_';
+    $tableName = 'contact_methods';
+    $connection->setTablePrefix($prefix);
 
     try {
+        Schema::create($tableName, function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->string('owner_type')->nullable();
+            $table->uuid('owner_id')->nullable();
+            $table->string('contactable_type');
+            $table->uuid('contactable_id')->nullable();
+            $table->string('type');
+            $table->text('value')->nullable();
+            $table->text('normalized_value')->nullable();
+        });
+
         $migration = require dirname(__DIR__, 3) . '/packages/customers/database/migrations/2002_01_01_000007_add_owner_email_uniqueness_to_contact_methods_table.php';
         $migration->up();
 
@@ -34,8 +36,8 @@ it('adds owner-aware customer email indexes to canonical contact methods', funct
             ->pluck('name')
             ->all();
 
-        expect($indexNames)->toContain($tableName . '_customer_email_owner_unique')
-            ->and($indexNames)->toContain($tableName . '_customer_email_global_unique');
+        expect($indexNames)->toContain($prefix . $tableName . '_customer_email_owner_unique')
+            ->and($indexNames)->toContain($prefix . $tableName . '_customer_email_global_unique');
 
         $customerMorph = (new Customer)->getMorphClass();
         $ownerType = 'VerifierOwner';
@@ -82,7 +84,10 @@ it('adds owner-aware customer email indexes to canonical contact methods', funct
             'type' => 'phone',
         ]);
     } finally {
-        Schema::dropIfExists($tableName);
-        config()->set('contacting.database.tables.contact_methods', 'contact_methods');
+        try {
+            Schema::dropIfExists($tableName);
+        } finally {
+            $connection->setTablePrefix($originalPrefix);
+        }
     }
 });

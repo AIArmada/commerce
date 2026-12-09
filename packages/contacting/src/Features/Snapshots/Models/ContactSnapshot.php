@@ -48,6 +48,8 @@ final class ContactSnapshot extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'contact_snapshots';
+
     protected $fillable = [
         'snapshotable_type',
         'snapshotable_id',
@@ -65,11 +67,6 @@ final class ContactSnapshot extends Model
     ];
 
     protected static string $ownerScopeConfigKey = 'contacting.owner';
-
-    public function getTable(): string
-    {
-        return config('contacting.database.tables.contact_snapshots', 'contact_snapshots');
-    }
 
     protected function casts(): array
     {

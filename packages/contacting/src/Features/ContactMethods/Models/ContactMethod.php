@@ -52,6 +52,8 @@ final class ContactMethod extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'contact_methods';
+
     protected $fillable = [
         'contactable_type',
         'contactable_id',
@@ -78,11 +80,6 @@ final class ContactMethod extends Model
     ];
 
     protected static string $ownerScopeConfigKey = 'contacting.owner';
-
-    public function getTable(): string
-    {
-        return config('contacting.database.tables.contact_methods', 'contact_methods');
-    }
 
     protected function casts(): array
     {

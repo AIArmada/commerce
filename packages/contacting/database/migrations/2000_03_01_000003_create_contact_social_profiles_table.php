@@ -10,15 +10,13 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = config('contacting.database.tables.social_profiles', 'social_profiles');
-        $connection = Schema::getConnection();
-        $validityIndexName = str_replace(['.', '-', ' '], '_', $tableName) . '_socialable_validity_index';
+        $validityIndexName = Schema::getConnection()->getTablePrefix() . 'social_profiles_socialable_validity_index';
         $validityIndexColumns = [
             'socialable_type', 'socialable_id', 'platform', 'purpose',
             'is_primary', 'valid_from', 'valid_until', 'sort_order',
         ];
 
-        Schema::create($tableName, function (Blueprint $table) use ($tableName, $validityIndexColumns, $validityIndexName): void {
+        Schema::create('social_profiles', function (Blueprint $table) use ($validityIndexColumns, $validityIndexName): void {
             $table->uuid('id')->primary();
 
             $table->nullableUuidMorphs('owner');
@@ -54,20 +52,20 @@ return new class extends Migration
             $table->index(['is_verified']);
             $table->index(
                 ['socialable_type', 'socialable_id', 'is_primary'],
-                str_replace(['.', '-', ' '], '_', $tableName) . '_socialable_primary_index',
+                Schema::getConnection()->getTablePrefix() . 'social_profiles_socialable_primary_index',
             );
 
             $table->index($validityIndexColumns, $validityIndexName);
         });
 
-        $this->createPrimaryUniqueIndexes($tableName);
+        $this->createPrimaryUniqueIndexes();
     }
 
-    private function createPrimaryUniqueIndexes(string $tableName): void
+    private function createPrimaryUniqueIndexes(): void
     {
         $connection = Schema::getConnection();
         $grammar = $connection->getQueryGrammar();
-        $base = str_replace(['.', '-', ' '], '_', $tableName);
+        $base = $connection->getTablePrefix() . 'social_profiles';
 
         $isPrimary = $grammar->wrap('is_primary') . ' IS TRUE';
         $socialablePresent = $grammar->wrap('socialable_type') . ' IS NOT NULL AND '
@@ -75,7 +73,7 @@ return new class extends Migration
         $connection->statement(sprintf(
             'CREATE UNIQUE INDEX %s ON %s (%s) WHERE %s AND %s AND %s IS NOT NULL AND %s IS NOT NULL',
             $grammar->wrap($base . '_primary_owner_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrapTable('social_profiles'),
             implode(', ', array_map($grammar->wrap(...), ['owner_type', 'owner_id', 'socialable_type', 'socialable_id', 'platform', 'purpose'])),
             $isPrimary,
             $socialablePresent,
@@ -85,7 +83,7 @@ return new class extends Migration
         $connection->statement(sprintf(
             'CREATE UNIQUE INDEX %s ON %s (%s) WHERE %s AND %s AND %s IS NULL AND %s IS NULL',
             $grammar->wrap($base . '_primary_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrapTable('social_profiles'),
             implode(', ', array_map($grammar->wrap(...), ['socialable_type', 'socialable_id', 'platform', 'purpose'])),
             $isPrimary,
             $socialablePresent,

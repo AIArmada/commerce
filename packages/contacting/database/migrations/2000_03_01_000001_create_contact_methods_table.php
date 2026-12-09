@@ -10,14 +10,13 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = config('contacting.database.tables.contact_methods', 'contact_methods');
-        $validityIndexName = str_replace(['.', '-', ' '], '_', $tableName) . '_contactable_validity_index';
+        $validityIndexName = Schema::getConnection()->getTablePrefix() . 'contact_methods_contactable_validity_index';
         $validityIndexColumns = [
             'contactable_type', 'contactable_id', 'type', 'purpose',
             'is_primary', 'valid_from', 'valid_until', 'sort_order',
         ];
 
-        Schema::create($tableName, function (Blueprint $table) use ($tableName, $validityIndexColumns, $validityIndexName): void {
+        Schema::create('contact_methods', function (Blueprint $table) use ($validityIndexColumns, $validityIndexName): void {
             $table->uuid('id')->primary();
 
             $table->nullableUuidMorphs('owner');
@@ -54,19 +53,19 @@ return new class extends Migration
             $table->index(['country_code']);
             $table->index(
                 ['contactable_type', 'contactable_id', 'is_primary'],
-                str_replace(['.', '-', ' '], '_', $tableName) . '_contactable_primary_index',
+                Schema::getConnection()->getTablePrefix() . 'contact_methods_contactable_primary_index',
             );
             $table->index($validityIndexColumns, $validityIndexName);
         });
 
-        $this->createPrimaryUniqueIndexes($tableName);
+        $this->createPrimaryUniqueIndexes();
     }
 
-    private function createPrimaryUniqueIndexes(string $tableName): void
+    private function createPrimaryUniqueIndexes(): void
     {
         $connection = Schema::getConnection();
         $grammar = $connection->getQueryGrammar();
-        $base = str_replace(['.', '-', ' '], '_', $tableName);
+        $base = $connection->getTablePrefix() . 'contact_methods';
 
         $isPrimary = $grammar->wrap('is_primary') . ' IS TRUE';
         $contactablePresent = $grammar->wrap('contactable_type') . ' IS NOT NULL AND '
@@ -74,7 +73,7 @@ return new class extends Migration
         $connection->statement(sprintf(
             'CREATE UNIQUE INDEX %s ON %s (%s) WHERE %s AND %s AND %s IS NOT NULL AND %s IS NOT NULL',
             $grammar->wrap($base . '_primary_owner_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrapTable('contact_methods'),
             implode(', ', array_map($grammar->wrap(...), ['owner_type', 'owner_id', 'contactable_type', 'contactable_id', 'type', 'purpose'])),
             $isPrimary,
             $contactablePresent,
@@ -84,7 +83,7 @@ return new class extends Migration
         $connection->statement(sprintf(
             'CREATE UNIQUE INDEX %s ON %s (%s) WHERE %s AND %s AND %s IS NULL AND %s IS NULL',
             $grammar->wrap($base . '_primary_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrapTable('contact_methods'),
             implode(', ', array_map($grammar->wrap(...), ['contactable_type', 'contactable_id', 'type', 'purpose'])),
             $isPrimary,
             $contactablePresent,

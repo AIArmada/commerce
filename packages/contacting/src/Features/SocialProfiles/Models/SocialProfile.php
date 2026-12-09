@@ -55,6 +55,8 @@ final class SocialProfile extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'social_profiles';
+
     protected $fillable = [
         'socialable_type',
         'socialable_id',
@@ -77,11 +79,6 @@ final class SocialProfile extends Model
     ];
 
     protected static string $ownerScopeConfigKey = 'contacting.owner';
-
-    public function getTable(): string
-    {
-        return config('contacting.database.tables.social_profiles', 'social_profiles');
-    }
 
     protected function casts(): array
     {

@@ -36,6 +36,8 @@ keywords:
 - If admin UI changes too, audit `filament-contacting`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- The three Contacting models and base migrations own fixed logical tables `contact_methods`, `social_profiles` and `contact_snapshots`. Native connection prefixes determine physical names, including primary-uniqueness and Customer-owned email-extension indexes.
+
 ## Decide fast
 - Use when: Storing contact points or social handles on any model.
 - Skip when: Message sending history — see communications.
@@ -47,7 +49,7 @@ keywords:
 ## Key surfaces
 - Models: `ContactMethod`, `ContactSnapshot`, `SocialProfile`
 - Actions/Services: `Features/ContactMethods/Actions/BuildContactLinksAction`, `Features/ContactMethods/Actions/CreateContactMethodAction`, `Features/Snapshots/Actions/CreateContactSnapshotAction`, `Features/SocialProfiles/Actions/CreateSocialProfileAction`, `Features/ContactMethods/Actions/NormalizeContactMethodAction`, `Features/SocialProfiles/Actions/NormalizeSocialProfileAction`, `Features/ContactMethods/Actions/SetPrimaryContactMethodAction`, `Features/SocialProfiles/Actions/SetPrimarySocialProfileAction`, `Features/ContactMethods/Actions/UpdateContactMethodAction`, `Features/SocialProfiles/Actions/UpdateSocialProfileAction`
-- Config `contacting.php`: `database` (`table_prefix`, `tables.contact_methods`, `tables.social_profiles`, `tables.contact_snapshots`), `defaults` (`country_code`, `public_by_default`, `verified_by_default`), `features` (`owner.enabled`, `owner.include_global`, `owner.auto_assign_on_create`, `contact_snapshots`, `strict_social_platforms`, `strict_contact_types`), `contact_methods` (`types`, `purposes`), `social_profiles.platforms`
+- Config `contacting.php`: `defaults` (`country_code`, `public_by_default`, `verified_by_default`), `features` (`owner.enabled`, `owner.include_global`, `owner.auto_assign_on_create`, `contact_snapshots`, `strict_social_platforms`, `strict_contact_types`), `contact_methods` (`types`, `purposes`), `social_profiles.platforms`
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

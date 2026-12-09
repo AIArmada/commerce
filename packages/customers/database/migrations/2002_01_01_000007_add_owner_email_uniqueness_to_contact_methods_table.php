@@ -12,20 +12,20 @@ return new class extends Migration
 
     public function up(): void
     {
-        $tableName = (string) config('contacting.database.tables.contact_methods', 'contact_methods');
+        $indexPrefix = DB::connection()->getTablePrefix() . 'contact_methods';
 
-        $ownedIndexName = $this->indexPrefix($tableName) . '_customer_email_owner_unique';
-        $globalIndexName = $this->indexPrefix($tableName) . '_customer_email_global_unique';
+        $ownedIndexName = $indexPrefix . '_customer_email_owner_unique';
+        $globalIndexName = $indexPrefix . '_customer_email_global_unique';
 
-        $this->createOwnedIndex($tableName, $ownedIndexName);
-        $this->createGlobalIndex($tableName, $globalIndexName);
+        $this->createOwnedIndex($ownedIndexName);
+        $this->createGlobalIndex($globalIndexName);
     }
 
-    private function createOwnedIndex(string $tableName, string $indexName): void
+    private function createOwnedIndex(string $indexName): void
     {
 
         $grammar = DB::connection()->getQueryGrammar();
-        $wrappedTable = $grammar->wrapTable($tableName);
+        $wrappedTable = $grammar->wrapTable('contact_methods');
         $wrappedIndex = $grammar->wrap($indexName);
         $ownerType = $grammar->wrap('owner_type');
         $ownerId = $grammar->wrap('owner_id');
@@ -50,11 +50,11 @@ return new class extends Migration
         ));
     }
 
-    private function createGlobalIndex(string $tableName, string $indexName): void
+    private function createGlobalIndex(string $indexName): void
     {
 
         $grammar = DB::connection()->getQueryGrammar();
-        $wrappedTable = $grammar->wrapTable($tableName);
+        $wrappedTable = $grammar->wrapTable('contact_methods');
         $wrappedIndex = $grammar->wrap($indexName);
         $email = $this->normalizedEmailExpression();
         $customerType = $this->quotedCustomerMorphClass();
@@ -96,10 +96,5 @@ return new class extends Migration
     private function quotedCustomerMorphClass(): string
     {
         return DB::connection()->getPdo()->quote($this->customerMorphClass());
-    }
-
-    private function indexPrefix(string $tableName): string
-    {
-        return str_replace(['.', '-', ' '], '_', $tableName);
     }
 };

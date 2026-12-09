@@ -2,19 +2,7 @@
 
 declare(strict_types=1);
 
-$tablePrefix = env('CONTACTING_TABLE_PREFIX', '');
-
 return [
-    'database' => [
-        'table_prefix' => $tablePrefix,
-
-        'tables' => [
-            'contact_methods' => env('CONTACTING_TABLE_CONTACT_METHODS', $tablePrefix . 'contact_methods'),
-            'social_profiles' => env('CONTACTING_TABLE_SOCIAL_PROFILES', $tablePrefix . 'social_profiles'),
-            'contact_snapshots' => env('CONTACTING_TABLE_CONTACT_SNAPSHOTS', $tablePrefix . 'contact_snapshots'),
-        ],
-    ],
-
     'defaults' => [
         'country_code' => env('CONTACTING_DEFAULT_COUNTRY_CODE', 'MY'),
         'public_by_default' => true,

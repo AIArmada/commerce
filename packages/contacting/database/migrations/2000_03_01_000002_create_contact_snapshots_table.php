@@ -10,8 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = config('contacting.database.tables.contact_snapshots', 'contact_snapshots');
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('contact_snapshots', function (Blueprint $table): void {
             $table->uuid('id')->primary();
 
             $table->nullableUuidMorphs('owner');
