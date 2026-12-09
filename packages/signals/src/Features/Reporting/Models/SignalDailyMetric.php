@@ -19,6 +19,7 @@ use InvalidArgumentException;
  * @property string|null $owner_id
  * @property string $date
  * @property int $unique_identities
+ * @property int $unique_visitors
  * @property int $sessions
  * @property int $bounced_sessions
  * @property int $page_views
@@ -43,6 +44,7 @@ final class SignalDailyMetric extends Model
         'tracked_property_id',
         'date',
         'unique_identities',
+        'unique_visitors',
         'sessions',
         'bounced_sessions',
         'page_views',
@@ -58,6 +60,7 @@ final class SignalDailyMetric extends Model
     /** @var array<string, string> */
     protected $casts = [
         'unique_identities' => 'integer',
+        'unique_visitors' => 'integer',
         'sessions' => 'integer',
         'bounced_sessions' => 'integer',
         'page_views' => 'integer',

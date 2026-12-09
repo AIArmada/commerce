@@ -74,17 +74,22 @@ final readonly class ReadTelemetry implements TelemetryRead
     public function counts(?string $propertyId, CarbonImmutable $startAt, CarbonImmutable $endAt): array
     {
         $properties = TrackedProperty::query();
-        $identities = ReportDateRange::apply(SignalEvent::query(), 'occurred_at', $startAt->toDateString(), $endAt->toDateString())
-            ->whereNotNull('signal_identity_id');
+        $events = ReportDateRange::apply(SignalEvent::query(), 'occurred_at', $startAt->toDateString(), $endAt->toDateString());
 
         if ($propertyId !== null) {
             $properties->whereKey($propertyId);
-            $identities->where('tracked_property_id', $propertyId);
+            $events->where('tracked_property_id', $propertyId);
         }
+
+        $counts = $events->toBase()
+            ->selectRaw('COUNT(DISTINCT (tracked_property_id, signal_identity_id)) FILTER (WHERE signal_identity_id IS NOT NULL) AS identities')
+            ->selectRaw('COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ')) AS visitors')
+            ->firstOrFail();
 
         return [
             'tracked_properties' => $properties->count(),
-            'identities' => (int) $identities->toBase()->selectRaw('COUNT(DISTINCT (tracked_property_id, signal_identity_id)) AS identities')->firstOrFail()->identities,
+            'identities' => (int) $counts->identities,
+            'visitors' => (int) $counts->visitors,
         ];
     }
 }

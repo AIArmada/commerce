@@ -348,6 +348,7 @@ it('reads additive dashboard totals and trends from daily rollups', function ():
         'tracked_property_id' => $property->id,
         'date' => '2026-03-10',
         'unique_identities' => 3,
+        'unique_visitors' => 4,
         'sessions' => 5,
         'bounced_sessions' => 1,
         'page_views' => 12,
@@ -403,6 +404,8 @@ it('reads additive dashboard totals and trends from daily rollups', function ():
         ->and($trend[0]['bounced_sessions'])->toBe(1)
         ->and($trend[0]['page_views'])->toBe(12)
         ->and($trend[0]['screen_views'])->toBe(2)
+        ->and($trend[0]['visitors'])->toBe(4)
+        ->and($summary['visitors'])->toBe(1)
         ->and($sql)->toContain('signal_daily_metrics')
         ->and($sql)->toContain('count(distinct (tracked_property_id, signal_identity_id))')
         ->and(collect($queries)->filter(static fn (array $query): bool => str_contains(mb_strtolower($query['query']), 'signal_events'))->count())->toBe(1);
@@ -444,5 +447,38 @@ it('counts historical identified activity once even when the identity returns la
         CarbonImmutable::parse('2026-03-11'),
     );
 
-    expect($report['identities'])->toBe(1);
+    expect($report['identities'])->toBe(1)
+        ->and($report['visitors'])->toBe(1);
+
+    $anonymousSession = SignalSession::query()->create([
+        'tracked_property_id' => $property->id,
+        'session_identifier' => 'anonymous-returning',
+        'started_at' => CarbonImmutable::parse('2026-03-10 10:00:00'),
+    ]);
+
+    foreach (['2026-03-10 11:00:00', '2026-03-11 11:00:00'] as $date) {
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id,
+            'signal_session_id' => $anonymousSession->id,
+            'event_name' => 'page_view',
+            'event_category' => 'page_view',
+            'occurred_at' => CarbonImmutable::parse($date),
+        ]);
+    }
+
+    SignalEvent::query()->create([
+        'tracked_property_id' => $property->id,
+        'event_name' => 'page_view',
+        'event_category' => 'page_view',
+        'occurred_at' => CarbonImmutable::parse('2026-03-10 12:00:00'),
+    ]);
+
+    $report = app(DashboardRead::class)->summary(
+        $property->id,
+        CarbonImmutable::parse('2026-03-10'),
+        CarbonImmutable::parse('2026-03-11'),
+    );
+
+    expect($report['identities'])->toBe(1)
+        ->and($report['visitors'])->toBe(3);
 });

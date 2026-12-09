@@ -76,6 +76,7 @@ final readonly class AggregateDailyMetrics
                 'owner_type' => $row->ownerType,
                 'owner_id' => $row->ownerId,
                 'unique_identities' => $row->identities,
+                'unique_visitors' => $row->visitors,
                 'sessions' => $row->sessions,
                 'bounced_sessions' => $row->bouncedSessions,
                 'page_views' => $row->pageViews,
@@ -102,7 +103,7 @@ final readonly class AggregateDailyMetrics
         SignalDailyMetric::query()->upsert(
             $values,
             ['tracked_property_id', 'date'],
-            ['unique_identities', 'sessions', 'bounced_sessions', 'page_views', 'screen_views', 'events', 'conversions', 'revenue_minor', 'currency', 'updated_at'],
+            ['unique_identities', 'unique_visitors', 'sessions', 'bounced_sessions', 'page_views', 'screen_views', 'events', 'conversions', 'revenue_minor', 'currency', 'updated_at'],
         );
     }
 

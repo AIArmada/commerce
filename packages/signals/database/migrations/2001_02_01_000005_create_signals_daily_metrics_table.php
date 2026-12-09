@@ -16,6 +16,7 @@ return new class extends Migration
             $table->nullableUuidMorphs('owner');
             $table->date('date');
             $table->unsignedInteger('unique_identities')->default(0);
+            $table->unsignedInteger('unique_visitors')->default(0);
             $table->unsignedInteger('sessions')->default(0);
             $table->unsignedInteger('bounced_sessions')->default(0);
             $table->unsignedInteger('page_views')->default(0);

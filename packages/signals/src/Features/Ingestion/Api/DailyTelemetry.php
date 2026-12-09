@@ -13,6 +13,7 @@ final readonly class DailyTelemetry
         public ?string $ownerId,
         public string $currency,
         public int $identities,
+        public int $visitors,
         public int $sessions,
         public int $bouncedSessions,
         public int $pageViews,

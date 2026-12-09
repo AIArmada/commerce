@@ -27,6 +27,6 @@ interface TelemetryRead
 
     public function propertyCurrencyForWrite(string $id): string;
 
-    /** @return array{tracked_properties:int,identities:int} */
+    /** @return array{tracked_properties:int,identities:int,visitors:int} */
     public function counts(?string $propertyId, CarbonImmutable $startAt, CarbonImmutable $endAt): array;
 }

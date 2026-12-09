@@ -24,7 +24,7 @@ final class SignalsDashboardService implements DashboardRead
     ) {}
 
     /**
-     * @return array{tracked_properties:int,identities:int,sessions:int,bounced_sessions:int,page_views:int,screen_views:int,events:int,conversions:int,active_alert_rules:int,unread_alerts:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>}
+     * @return array{tracked_properties:int,identities:int,visitors:int,sessions:int,bounced_sessions:int,page_views:int,screen_views:int,events:int,conversions:int,active_alert_rules:int,unread_alerts:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>}
      */
     public function summary(?string $trackedPropertyId = null, ?CarbonImmutable $startAt = null, ?CarbonImmutable $endAt = null): array
     {
@@ -110,7 +110,7 @@ final class SignalsDashboardService implements DashboardRead
     }
 
     /**
-     * @return list<array{date:string,sessions:int,bounced_sessions:int,page_views:int,screen_views:int,events:int,conversions:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>}>
+     * @return list<array{date:string,visitors:int,sessions:int,bounced_sessions:int,page_views:int,screen_views:int,events:int,conversions:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>}>
      */
     public function trend(?string $trackedPropertyId = null, ?CarbonImmutable $startAt = null, ?CarbonImmutable $endAt = null): array
     {
@@ -123,6 +123,7 @@ final class SignalsDashboardService implements DashboardRead
                 ->whereBetween('date', [$startAt->toDateString(), $endAt->toDateString()])
                 ->selectRaw('date as period')
                 ->selectRaw('UPPER(currency) as currency')
+                ->selectRaw('SUM(unique_visitors) as visitors')
                 ->selectRaw('SUM(sessions) as sessions')
                 ->selectRaw('SUM(bounced_sessions) as bounced_sessions')
                 ->selectRaw('SUM(page_views) as page_views')
@@ -151,7 +152,8 @@ final class SignalsDashboardService implements DashboardRead
 
             foreach ($rows as $row) {
                 $period = (string) $row->period;
-                $periods[$period] ??= ['sessions' => 0, 'bounced_sessions' => 0, 'page_views' => 0, 'screen_views' => 0, 'events' => 0, 'conversions' => 0, 'revenue' => []];
+                $periods[$period] ??= ['visitors' => 0, 'sessions' => 0, 'bounced_sessions' => 0, 'page_views' => 0, 'screen_views' => 0, 'events' => 0, 'conversions' => 0, 'revenue' => []];
+                $periods[$period]['visitors'] += (int) $row->visitors;
                 $periods[$period]['sessions'] += (int) $row->sessions;
                 $periods[$period]['bounced_sessions'] += (int) $row->bounced_sessions;
                 $periods[$period]['page_views'] += (int) $row->page_views;
@@ -172,6 +174,7 @@ final class SignalsDashboardService implements DashboardRead
                 ksort($totals['revenue']);
                 $result[] = [
                     'date' => $period,
+                    'visitors' => $totals['visitors'],
                     'sessions' => $totals['sessions'],
                     'bounced_sessions' => $totals['bounced_sessions'],
                     'page_views' => $totals['page_views'],

@@ -12,7 +12,7 @@ title: Usage
 
 Depending on feature flags, it mounts:
 
-- `SignalsStatsWidget` — tracked properties, identities, sessions, events, outcomes, alerts, and monetary totals
+- `SignalsStatsWidget` — tracked properties, observed identities, unique visitors, page views, screen views, sessions, bounced sessions, events, outcomes, alerts, and monetary totals
 - `EventTrendWidget` — event and outcome trend lines
 - `PendingSignalAlertsWidget` — unread alerts table with quick mark-read actions
 

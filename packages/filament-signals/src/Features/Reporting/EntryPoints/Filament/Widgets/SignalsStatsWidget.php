@@ -40,8 +40,20 @@ final class SignalsStatsWidget extends StatsOverviewWidget
                 ->description('Signals needing operator attention')
                 ->color('danger'),
             Stat::make('Identities', number_format($summary['identities']))
-                ->description('Known or anonymous people')
+                ->description('Identities with recorded activity')
                 ->color('success'),
+            Stat::make('Visitors', number_format($summary['visitors']))
+                ->description('Distinct property-scoped visitor actors')
+                ->color('success'),
+            Stat::make('Page Views', number_format($summary['page_views']))
+                ->description('Recorded web page views')
+                ->color('info'),
+            Stat::make('Screen Views', number_format($summary['screen_views']))
+                ->description('Recorded application screen views')
+                ->color('info'),
+            Stat::make('Bounced Sessions', number_format($summary['bounced_sessions']))
+                ->description('Sessions with a recorded bounce marker')
+                ->color('warning'),
             Stat::make('Sessions', number_format($summary['sessions']))
                 ->description('Sessions in the active range')
                 ->color('warning'),

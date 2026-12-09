@@ -137,7 +137,8 @@ it('renders stats and chart data for the current owner', function (): void {
         'sessions' => 1,
         'bounced_sessions' => 0,
         'page_views' => 0,
-        'events' => 1,
+        'screen_views' => 2,
+        'events' => 3,
         'conversions' => 1,
         'revenue_minor' => 5000,
     ]);
@@ -152,7 +153,8 @@ it('renders stats and chart data for the current owner', function (): void {
         'sessions' => 1,
         'bounced_sessions' => 0,
         'page_views' => 1,
-        'events' => 1,
+        'screen_views' => 4,
+        'events' => 5,
         'conversions' => 0,
         'revenue_minor' => 0,
     ]);
@@ -235,18 +237,24 @@ it('renders stats and chart data for the current owner', function (): void {
     $statsWidget = app(SignalsStatsWidget::class);
     $stats = filamentSignals_invokeProtected($statsWidget, 'getStats');
 
-    expect($stats)->toHaveCount(8)
-        ->and($stats[6]->getLabel())->toBe('Registrations')
-        ->and($stats[7]->getLabel())->toBe('Donations')
-        ->and($stats[0]->getValue())->toBe('1')
-        ->and($stats[1]->getValue())->toBe('1')
-        ->and($stats[2]->getValue())->toBe('1')
-        ->and($stats[7]->getValue())->toBe('MYR 50.00');
+    $values = collect($stats)->mapWithKeys(fn ($stat): array => [$stat->getLabel() => $stat->getValue()]);
+
+    expect($stats)->toHaveCount(12)
+        ->and($values['Tracked Properties'])->toBe('1')
+        ->and($values['Active Alert Rules'])->toBe('1')
+        ->and($values['Unread Alerts'])->toBe('1')
+        ->and($values['Identities'])->toBe('1')
+        ->and($values['Visitors'])->toBe('1')
+        ->and($values['Page Views'])->toBe('0')
+        ->and($values['Screen Views'])->toBe('2')
+        ->and($values['Bounced Sessions'])->toBe('0')
+        ->and($values['Registrations'])->toBe('1')
+        ->and($values['Donations'])->toBe('MYR 50.00');
 
     $chartWidget = app(EventTrendWidget::class);
     $data = filamentSignals_invokeProtected($chartWidget, 'getData');
 
-    expect($data['datasets'][0]['data'])->toBe([1])
+    expect($data['datasets'][0]['data'])->toBe([3])
         ->and($data['datasets'][1]['label'])->toBe('Registrations')
         ->and($data['datasets'][1]['data'])->toBe([1])
         ->and(filamentSignals_invokeProtected($chartWidget, 'getType'))->toBe('line');

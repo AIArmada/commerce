@@ -88,6 +88,7 @@ it('aggregates daily metrics from raw records', function (): void {
 
     expect($metric)->not()->toBeNull()
         ->and($metric?->unique_identities)->toBe(1)
+        ->and($metric?->unique_visitors)->toBe(1)
         ->and($metric?->sessions)->toBe(1)
         ->and($metric?->page_views)->toBe(1)
         ->and($metric?->screen_views)->toBe(1)
@@ -230,6 +231,8 @@ it('keeps repeated daily rollups idempotent for the same property and date', fun
     expect($second->id)->toBe($first->id)
         ->and(mb_substr($second->id, 14, 1))->toBe('7')
         ->and($second->events)->toBe(1)
+        ->and($second->unique_visitors)->toBe(1)
+        ->and($second->unique_identities)->toBe(0)
         ->and(SignalDailyMetric::query()->where('tracked_property_id', $property->id)->where('date', '2026-03-11')->count())->toBe(1);
 });
 
