@@ -125,3 +125,71 @@ it('serializes competing immediate and deferred producers under the same event k
         ->and($property->events()->sole()->event_name)->toBe($results['immediate']['reserved'] ? 'custom.deferred' : 'custom.immediate')
         ->and(SignalProjectionWork::query()->count())->toBe(1);
 });
+
+it('recovers a committed receipt after the worker is killed before its transaction commits', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Inbox process crash');
+    $token = app(ManageSignalConsent::class)->grant($property->id, 'crash-subject', ['analytics'], CarbonImmutable::now()->addDay());
+    $receipt = app(AcceptSignalInbox::class)->accept($property, [
+        'event_name' => 'custom.crash', 'idempotency_key' => 'crash-event', 'consent_token' => $token,
+        'anonymous_id' => 'crash-visitor', 'session_identifier' => 'crash-session',
+    ], false);
+
+    foreach (DB::getConnections() as $name => $connection) {
+        expect($connection->transactionLevel())->toBe(0);
+        DB::disconnect((string) $name);
+    }
+
+    $pid = pcntl_fork();
+    expect($pid)->not->toBe(-1);
+
+    if ($pid === 0) {
+        foreach (array_keys(config('database.connections', [])) as $connection) {
+            DB::purge((string) $connection);
+        }
+
+        DB::connection()->beforeExecuting(static function (string $query, array $bindings): void {
+            if (str_contains($query, 'signal_inbox') && str_starts_with($query, 'update') && in_array('processed', $bindings, true)) {
+                posix_kill(getmypid(), SIGKILL);
+            }
+        });
+
+        app(ProcessSignalInbox::class)->run();
+        exit(2);
+    }
+
+    $status = 0;
+    $deadline = microtime(true) + 30;
+
+    while (pcntl_waitpid($pid, $status, WNOHANG) === 0) {
+        if (microtime(true) > $deadline) {
+            posix_kill($pid, SIGKILL);
+            pcntl_waitpid($pid, $status);
+
+            throw new RuntimeException('Crash worker did not reach the receipt commit boundary.');
+        }
+
+        usleep(10000);
+    }
+
+    expect(pcntl_wifsignaled($status))->toBeTrue()
+        ->and(pcntl_wtermsig($status))->toBe(SIGKILL);
+
+    $pending = DB::transaction(static fn (): SignalInbox => SignalInbox::query()->whereKey($receipt['receipt_id'])->lockForUpdate()->firstOrFail());
+    expect($pending->status)->toBe('pending')
+        ->and($pending->attempts)->toBe(0)
+        ->and($pending->payload)->not->toBeNull()
+        ->and($property->events()->count())->toBe(0)
+        ->and($property->identities()->count())->toBe(0)
+        ->and($property->sessions()->count())->toBe(0)
+        ->and(SignalProjectionWork::query()->count())->toBe(0);
+
+    expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
+        ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(0)
+        ->and($property->events()->count())->toBe(1)
+        ->and($property->identities()->count())->toBe(1)
+        ->and($property->sessions()->count())->toBe(1)
+        ->and(app(ProcessSignalProjections::class)->run()['processed'])->toBe(1)
+        ->and(SignalDailyMetric::query()->sole()->events)->toBe(1)
+        ->and(SignalInbox::query()->sole()->status)->toBe('processed');
+});

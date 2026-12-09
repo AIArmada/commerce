@@ -9,6 +9,7 @@ use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Actions\AggregateDailyMetrics;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
 use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
@@ -26,6 +27,29 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
     $propertyId = $property->id;
     $token = app(ManageSignalConsent::class)->grant($propertyId, 'load-profile-subject', ['analytics'], CarbonImmutable::now()->addDay());
     $seconds = max(5, min(300, (int) (getenv('SIGNALS_ENGINE_LOAD_SECONDS') ?: 5)));
+    $resident = max(0, min(100000000, (int) (getenv('SIGNALS_ENGINE_RESIDENT_EVENTS') ?: 0)));
+    $fixtureStarted = hrtime(true);
+
+    if ($resident > 0) {
+        $hour = CarbonImmutable::now()->utc()->subDay()->startOfHour();
+        $table = DB::connection()->getQueryGrammar()->wrapTable((new SignalEvent)->getTable());
+        $consentId = $property->consents()->where('status', 'granted')->where('subject_hash', app(ManageSignalConsent::class)->subjectHash($propertyId, 'load-profile-subject'))->sole()->id;
+
+        for ($offset = 0; $offset < $resident; $offset += 100000) {
+            DB::insert(
+                "INSERT INTO {$table} (id, tracked_property_id, owner_type, owner_id, consent_id, occurred_at, event_name, event_category, ingestion_source, idempotency_key, path, currency, created_at, updated_at)
+                SELECT uuidv7(), ?, ?, ?, ?, CAST(? AS timestamptz), 'page_view', 'page_view', 'browser', 'resident-' || n, '/load-profile', ?, CAST(? AS timestamptz), CAST(? AS timestamptz)
+                FROM generate_series(CAST(? AS bigint), CAST(? AS bigint)) AS n",
+                [$propertyId, $property->owner_type, $property->owner_id, $consentId, $hour->toIso8601String(), $property->currency, $hour->toIso8601String(), $hour->toIso8601String(), $offset + 1, min($resident, $offset + 100000)],
+            );
+        }
+
+        $metrics = app(AggregateDailyMetrics::class);
+        $metrics->aggregateForDate($hour, $propertyId);
+        $metrics->aggregateForHour($hour, $propertyId);
+    }
+
+    $fixtureElapsed = (hrtime(true) - $fixtureStarted) / 1_000_000_000;
     $producers = 4;
     $rate = $dailyRate / 86400;
     $perProducer = (int) ceil($rate * $seconds / $producers);
@@ -193,6 +217,8 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
         'dashboard_readers' => 1,
         'burst_events' => $burstPerProducer * $producers,
         'accepted_events' => $total,
+        'resident_fixture_events' => $resident,
+        'resident_fixture_elapsed_seconds' => round($fixtureElapsed, 3),
         'producer_elapsed_seconds' => round($elapsed, 3),
         'profile_elapsed_seconds' => round($profileElapsed, 3),
         'acceptance_samples' => count($acceptance),
@@ -214,7 +240,7 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
     ];
     fwrite(STDOUT, 'SIGNALS_LOAD_PROFILE ' . json_encode($profile, JSON_THROW_ON_ERROR) . PHP_EOL);
 
-    expect($counts)->toBe(array_fill_keys(array_keys($counts), $total))
+    expect($counts)->toBe(['receipts' => $total, 'processed' => $total, 'events' => $total + $resident, 'daily' => $total + $resident, 'hourly' => $total + $resident])
         ->and($results['consumer-0'] + $results['consumer-1'])->toBe($total)
         ->and($results['projection'])->toBe($total)
         ->and($pending())->toBeFalse()
