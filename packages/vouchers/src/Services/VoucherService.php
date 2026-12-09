@@ -157,9 +157,6 @@ class VoucherService implements VoucherServiceInterface
         return app(WalletClaim::class)->handle($code, EloquentRecordReference::fromModel($holder) ?? throw new InvalidArgumentException('Wallet holder must be persisted.'), $metadata);
     }
 
-    /**
-     * Remove a voucher from the owner's wallet (if not redeemed).
-     */
     public function removeFromWallet(string $code, Model $holder): bool
     {
         return app(WalletRemoval::class)->handle(
@@ -169,12 +166,6 @@ class VoucherService implements VoucherServiceInterface
         );
     }
 
-    /**
-     * Reserve a voucher for a checkout session.
-     *
-     * Reservations track checkout intent; the locked redemption operation
-     * enforces usage limits and records committed usage.
-     */
     public function reserve(string $code, string $sessionId, ?string $voucherId = null): void
     {
         app(VoucherReservations::class)->reserve($code, $sessionId, $voucherId);

@@ -21,9 +21,6 @@ use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-/**
- * Create a new voucher.
- */
 final class CreateVoucher implements VoucherCreator
 {
     use AsAction;

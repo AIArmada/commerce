@@ -7,23 +7,6 @@ namespace AIArmada\Vouchers\Compound\Conditions;
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Conditions\Enums\ConditionPhase;
 
-/**
- * Cashback voucher condition.
- *
- * Unlike other vouchers, cashback doesn't reduce cart total at checkout.
- * Instead, it credits the user's wallet after order completion.
- *
- * Configuration example:
- * {
- *   "rate": 500,
- *   "rate_type": "percentage",
- *   "max_cashback": 5000,
- *   "min_order_value": 10000,
- *   "credit_to": "wallet",
- *   "credit_delay_hours": 168,
- *   "requires_order_completion": true
- * }
- */
 class CashbackVoucherCondition extends CompoundVoucherCondition
 {
     public function calculateDiscount(Cart $cart): int
@@ -31,9 +14,6 @@ class CashbackVoucherCondition extends CompoundVoucherCondition
         return 0;
     }
 
-    /**
-     * Calculate the cashback amount that will be credited.
-     */
     public function calculateCashback(Cart $cart): int
     {
         if (! $this->meetsRequirements($cart)) {
@@ -107,33 +87,21 @@ class CashbackVoucherCondition extends CompoundVoucherCondition
         return true;
     }
 
-    /**
-     * Get the credit destination.
-     */
     public function getCreditDestination(): string
     {
         return (string) $this->getConfig('credit_to', 'wallet');
     }
 
-    /**
-     * Get the credit delay in hours.
-     */
     public function getCreditDelayHours(): int
     {
         return (int) $this->getConfig('credit_delay_hours', 0);
     }
 
-    /**
-     * Check if order completion is required before crediting.
-     */
     public function requiresOrderCompletion(): bool
     {
         return (bool) $this->getConfig('requires_order_completion', true);
     }
 
-    /**
-     * Get the minimum order value required.
-     */
     public function getMinOrderValue(): ?int
     {
         $value = $this->getConfig('min_order_value');
@@ -141,9 +109,6 @@ class CashbackVoucherCondition extends CompoundVoucherCondition
         return $value !== null ? (int) $value : null;
     }
 
-    /**
-     * Get the maximum cashback amount.
-     */
     public function getMaxCashback(): ?int
     {
         $value = $this->getConfig('max_cashback');
@@ -168,9 +133,6 @@ class CashbackVoucherCondition extends CompoundVoucherCondition
         ];
     }
 
-    /**
-     * Get the base value for cashback calculation.
-     */
     protected function getCashbackBaseValue(Cart $cart): int
     {
         $base = $this->getConfig('calculation_base', 'subtotal');

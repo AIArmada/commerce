@@ -10,18 +10,6 @@ use AIArmada\Vouchers\Stacking\Enums\StackingMode;
 use AIArmada\Vouchers\Stacking\Enums\StackingRuleType;
 use Illuminate\Support\Collection;
 
-/**
- * Default stacking policy implementation.
- *
- * This is the canonical entry point for stacking logic. Clients create a policy
- * via static factories or the constructor, then use:
- *
- *     $policy->canAdd($newVoucher, $existingVouchers, $context)  // StackingDecision
- *     $policy->resolveConflict($vouchers, $context)              // Collection
- *     $policy->getApplicationOrder($vouchers, $context)          // Collection
- *
- * StackingPolicy evaluates configured rules in priority order.
- */
 class StackingPolicy implements StackingPolicyInterface
 {
     /**
@@ -178,9 +166,6 @@ class StackingPolicy implements StackingPolicyInterface
         return $this;
     }
 
-    /**
-     * Set the stacking mode.
-     */
     public function withMode(StackingMode $mode): self
     {
         $this->mode = $mode;
@@ -188,9 +173,6 @@ class StackingPolicy implements StackingPolicyInterface
         return $this;
     }
 
-    /**
-     * Enable or disable auto-optimization.
-     */
     public function withAutoOptimize(bool $enabled): self
     {
         $this->autoOptimize = $enabled;
@@ -198,9 +180,6 @@ class StackingPolicy implements StackingPolicyInterface
         return $this;
     }
 
-    /**
-     * Enable or disable auto-replacement.
-     */
     public function withAutoReplace(bool $enabled): self
     {
         $this->autoReplace = $enabled;

@@ -47,6 +47,13 @@ keywords:
 - Bundle discounts require the configured products together. A bundle-specific discount applies to bundle items, while a cart-wide discount can be unlocked by a qualifying bundle. Example bundle configuration: `{"required_products":[{"sku":"LAPTOP-001","quantity":1},{"sku":"MOUSE-001","quantity":1},{"sku":"KEYBOARD-001","quantity":1}],"discount":"-20%","discount_applies_to":"bundle","allow_multiples":false,"bundle_name":"Work From Home Kit"}`.
 - Voucher cart integration supports applying, removing and checking vouchers through the cart condition system and preserves the stacking policy.
 
+## Additional compound and redemption contracts
+- Percentage redemption recomputes the discount from the order subtotal if no allocated checkout amount was supplied, rather than recording zero. Reservations track checkout intent; locked redemption enforces usage limits and records committed usage. Wallet removal is only allowed for unredeemed entries.
+- StackingPolicy is the canonical rule evaluator in priority order; use its canAdd, resolveConflict and getApplicationOrder operations rather than separate stacking logic.
+- BOGO supports buy-two-get-one-free, buy-one-get-one-half-off and cheapest-item selection. Example: `{"buy":{"quantity":2,"product_matcher":{"type":"category","categories":["shirts"]}},"get":{"quantity":1,"discount":"100%","selection":"cheapest","product_matcher":{"type":"same_as_buy"}},"max_applications":3}`.
+- Cashback credits after order completion rather than reducing the checkout total. Example: `{"rate":500,"rate_type":"percentage","max_cashback":5000,"min_order_value":10000,"credit_to":"wallet","credit_delay_hours":168,"requires_order_completion":true}`.
+- Tiered vouchers apply different discount levels at cart value thresholds. Example: `{"tiers":[{"min_value":10000,"discount":"-5%","label":"Bronze"},{"min_value":20000,"discount":"-10%","label":"Silver"},{"min_value":50000,"discount":"-15%","label":"Gold"}],"calculation_base":"subtotal","apply_highest_only":true}`.
+
 ## Decide fast
 - Use when: Coupons, wallets, or stacking rules.
 - Skip when: Auto discounts — see promotions.

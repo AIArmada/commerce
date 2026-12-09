@@ -7,22 +7,6 @@ namespace AIArmada\Vouchers\Compound\Conditions;
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Conditions\Enums\ConditionPhase;
 
-/**
- * Tiered discount voucher condition.
- *
- * Applies different discount levels based on cart value thresholds.
- *
- * Configuration example:
- * {
- *   "tiers": [
- *     { "min_value": 10000, "discount": "-5%", "label": "Bronze" },
- *     { "min_value": 20000, "discount": "-10%", "label": "Silver" },
- *     { "min_value": 50000, "discount": "-15%", "label": "Gold" }
- *   ],
- *   "calculation_base": "subtotal",
- *   "apply_highest_only": true
- * }
- */
 class TieredVoucherCondition extends CompoundVoucherCondition
 {
     public function calculateDiscount(Cart $cart): int
@@ -137,9 +121,6 @@ class TieredVoucherCondition extends CompoundVoucherCondition
         return null;
     }
 
-    /**
-     * Get the amount needed to unlock the next tier.
-     */
     public function getAmountToNextTier(Cart $cart): int
     {
         $nextTier = $this->getNextTier($cart);
@@ -154,9 +135,6 @@ class TieredVoucherCondition extends CompoundVoucherCondition
         return max(0, $minValue - $baseValue);
     }
 
-    /**
-     * Get the calculation base value from the cart.
-     */
     protected function getCalculationBaseValue(Cart $cart): int
     {
         $base = $this->getConfig('calculation_base', 'subtotal');

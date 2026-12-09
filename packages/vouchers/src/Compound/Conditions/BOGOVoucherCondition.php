@@ -10,29 +10,6 @@ use AIArmada\Vouchers\Compound\Enums\ItemSelectionStrategy;
 use AIArmada\Vouchers\Runtime\ProductMatcherInterface;
 use Illuminate\Support\Collection;
 
-/**
- * Buy X Get Y (BOGO) voucher condition.
- *
- * Supports configurations like:
- * - Buy 2 Get 1 Free
- * - Buy 1 Get 1 50% Off
- * - Buy Any 3, Cheapest Free
- *
- * Configuration example:
- * {
- *   "buy": {
- *     "quantity": 2,
- *     "product_matcher": { "type": "category", "categories": ["shirts"] }
- *   },
- *   "get": {
- *     "quantity": 1,
- *     "discount": "100%",
- *     "selection": "cheapest",
- *     "product_matcher": { "type": "same_as_buy" }
- *   },
- *   "max_applications": 3
- * }
- */
 class BOGOVoucherCondition extends CompoundVoucherCondition
 {
     public function calculateDiscount(Cart $cart): int
@@ -153,9 +130,6 @@ class BOGOVoucherCondition extends CompoundVoucherCondition
         return $applications;
     }
 
-    /**
-     * Get the buy product matcher.
-     */
     protected function getBuyMatcher(): ProductMatcherInterface
     {
         $config = $this->getConfig('buy.product_matcher', ['type' => 'all']);
@@ -163,9 +137,6 @@ class BOGOVoucherCondition extends CompoundVoucherCondition
         return $this->createMatcher($config);
     }
 
-    /**
-     * Get the get product matcher.
-     */
     protected function getGetMatcher(): ProductMatcherInterface
     {
         $config = $this->getConfig('get.product_matcher', ['type' => 'same_as_buy']);
@@ -177,9 +148,6 @@ class BOGOVoucherCondition extends CompoundVoucherCondition
         return $this->createMatcher($config);
     }
 
-    /**
-     * Get the item selection strategy.
-     */
     protected function getSelectionStrategy(): ItemSelectionStrategy
     {
         $strategy = $this->getConfig('get.selection', 'cheapest');

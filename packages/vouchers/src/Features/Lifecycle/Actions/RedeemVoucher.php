@@ -68,9 +68,6 @@ final class RedeemVoucher implements VoucherRedemption
         );
     }
 
-    /**
-     * Redeem a voucher after successful order completion.
-     */
     public function redeem(
         string $code,
         string $orderId,
@@ -143,11 +140,6 @@ final class RedeemVoucher implements VoucherRedemption
         return $normalized;
     }
 
-    /**
-     * Recompute a percentage discount from the order subtotal when the
-     * caller did not supply the allocated checkout amount, so the usage
-     * row records the real discount instead of zero.
-     */
     private function percentageRedeemDiscount(VoucherModel $voucher, ?Order $order): int
     {
         $subtotal = $order?->getAttribute('subtotal');
