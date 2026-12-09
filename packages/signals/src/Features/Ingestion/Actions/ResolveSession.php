@@ -214,7 +214,7 @@ final readonly class ResolveSession
         }
 
         try {
-            return CarbonImmutable::parse($value);
+            return CarbonImmutable::parse($value)->utc();
         } catch (InvalidFormatException) {
             return null;
         }
