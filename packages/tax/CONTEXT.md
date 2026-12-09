@@ -39,6 +39,10 @@ keywords:
 - If admin UI changes too, audit `filament-tax`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- India UTGST territory constants use canonical Addressing state codes.
+- Tax rates expose percentage (6.00 means 6%), decimal (0.06 means 6%) and formatted display (6.00%); calculation/extraction use minor-unit integer amounts. Tax exemption state transitions record lifecycle timestamps.
+- `TaxSettings` controls enablement, default rate percentage/name, inclusive prices, shipping-address resolution, digital goods/shipping taxability, tax ID label/validation and B2B exemption certificate requirement. `TaxZoneSettings` controls multi-zone enablement, default zone, address auto-detection, unresolved-zone fallback (`default`, `zero`, `error`), compound taxation and zone breakdown display.
+
 ## Decide fast
 - Use when: Tax rules or exemptions.
 - Skip when: Admin UI — see filament-tax.

@@ -171,17 +171,11 @@ class TaxClass extends Model implements Auditable
         }
     }
 
-    /**
-     * Create a new factory instance for the model.
-     */
     protected static function newFactory(): TaxClassFactory
     {
         return TaxClassFactory::new();
     }
 
-    /**
-     * Get the default tax class.
-     */
     public static function getDefault(): ?self
     {
         /** @var self|null $class */
@@ -192,9 +186,6 @@ class TaxClass extends Model implements Auditable
         return $class;
     }
 
-    /**
-     * Get a tax class by slug.
-     */
     public static function findBySlug(string $slug): ?self
     {
         /** @var self|null $class */

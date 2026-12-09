@@ -116,9 +116,6 @@ class TaxZone extends TaxZoneDeletionModel implements Auditable
         ];
     }
 
-    /**
-     * Create a new factory instance for the model.
-     */
     protected static function newFactory(): TaxZoneFactory
     {
         return TaxZoneFactory::new();

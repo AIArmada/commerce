@@ -177,9 +177,6 @@ class TaxRate extends TaxModel implements Auditable
         }
     }
 
-    /**
-     * Create a new factory instance for the model.
-     */
     protected static function newFactory(): TaxRateFactory
     {
         return TaxRateFactory::new();
@@ -301,33 +298,21 @@ class TaxRate extends TaxModel implements Auditable
         return $this->rate ?? throw new LogicException('A tax rate value must be set before calculation.');
     }
 
-    /**
-     * Get the rate as a percentage (e.g., 6.00 for 6%).
-     */
     public function getRatePercentage(): float
     {
         return $this->requiredRate() / 100;
     }
 
-    /**
-     * Get the rate as a decimal (e.g., 0.06 for 6%).
-     */
     public function getRateDecimal(): float
     {
         return $this->requiredRate() / 10000;
     }
 
-    /**
-     * Calculate tax for an amount.
-     */
     public function calculateTax(int $amountInCents): int
     {
         return (int) round($amountInCents * $this->getRateDecimal());
     }
 
-    /**
-     * Extract tax from a tax-inclusive amount.
-     */
     public function extractTax(int $amountWithTaxInCents): int
     {
         $divisor = 1 + $this->getRateDecimal();
@@ -336,9 +321,6 @@ class TaxRate extends TaxModel implements Auditable
         return (int) round($amountWithTaxInCents - $amountWithoutTax);
     }
 
-    /**
-     * Get the formatted rate display (e.g., "6.00%").
-     */
     public function getFormattedRate(): string
     {
         return number_format($this->getRatePercentage(), is_int($this->requiredRate()) ? 2 : 3) . '%';

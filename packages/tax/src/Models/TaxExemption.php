@@ -211,9 +211,6 @@ class TaxExemption extends TaxModel implements Auditable
         TaxReferenceLock::lockZones([(string) $zoneId], $this->getConnectionName());
     }
 
-    /**
-     * Create a new factory instance for the model.
-     */
     protected static function newFactory(): TaxExemptionFactory
     {
         return TaxExemptionFactory::new();
@@ -360,9 +357,6 @@ class TaxExemption extends TaxModel implements Auditable
         return $this->status instanceof RejectedState;
     }
 
-    /**
-     * Check if exemption applies to a specific zone.
-     */
     public function appliesToZone(?string $zoneId): bool
     {
         if ($this->tax_zone_id === null) {

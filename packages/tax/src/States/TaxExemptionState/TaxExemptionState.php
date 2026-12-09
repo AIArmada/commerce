@@ -49,9 +49,6 @@ abstract class TaxExemptionState extends State
         return $options;
     }
 
-    /**
-     * Called after state transition to auto-set lifecycle timestamps.
-     */
     public function recordTransition(): void
     {
         $model = $this->getModel();

@@ -14,7 +14,6 @@ use InvalidArgumentException;
 
 final class IndiaTaxSystem extends DataCountryTaxSystem
 {
-    /** Union territories subject to UTGST, expressed in canonical Addressing state codes. */
     private const array UTGST_STATES = ['AN', 'CH', 'DH', 'LA', 'LD'];
 
     public function __construct()
