@@ -18,7 +18,7 @@ export function createSignalsTransport(options) {
   var terminal = new Set(['pending', 'processed', 'discarded', 'quarantined', 'rejected']);
 
   function schedule(delay) {
-    if (closed || timer !== null || running || !queue.length) return;
+    if (closed || timer !== null || running || !queue.length || (options.online && !options.online())) return;
     timer = options.schedule(function () {
       timer = null;
       flush();
@@ -52,7 +52,7 @@ export function createSignalsTransport(options) {
 
   function flush() {
     if (timer !== null) { options.cancel(timer); timer = null; }
-    if (closed || running) return running || Promise.resolve();
+    if (closed || running || (options.online && !options.online())) return running || Promise.resolve();
     queue = queue.filter(function (item) { return item.expiresAt > options.now() && item.attempts < 6; });
     if (!queue.length) { notify(); return Promise.resolve(); }
     selected = [];

@@ -81,7 +81,7 @@ final readonly class PrepareSignalEvent
             $properties = [$field => $cell, 'viewport_class' => $viewport, 'page_version' => $version];
         }
 
-        $properties = $this->engagementProperties($name, $properties);
+        $properties = $this->mobileProperties($name, $this->engagementProperties($name, $properties));
 
         $payload['path'] = $this->propertyFilter->safePath($payload['path'] ?? null);
         $payload['url'] = $this->propertyFilter->safeUrl($payload['url'] ?? null);
@@ -200,6 +200,50 @@ final readonly class PrepareSignalEvent
         }
 
         return ['interaction_key' => $key];
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $properties
+     * @return array<string, mixed>|null
+     */
+    private function mobileProperties(string $name, ?array $properties): ?array
+    {
+        if (! str_starts_with($name, 'custom.mobile.')) {
+            return $properties;
+        }
+
+        $platform = $properties['client_platform'] ?? null;
+        $version = $properties['app_version'] ?? null;
+        $build = $properties['app_build'] ?? null;
+
+        if (($properties['client_origin'] ?? null) !== 'mobile' || ! in_array($platform, ['ios', 'android'], true)
+            || ! is_string($version) || preg_match('/\\A[A-Za-z0-9._-]{1,64}\\z/', $version) !== 1
+            || ! is_string($build) || preg_match('/\\A[A-Za-z0-9._-]{1,64}\\z/', $build) !== 1) {
+            throw new InvalidArgumentException('Invalid mobile telemetry metadata.');
+        }
+
+        $result = ['client_origin' => 'mobile', 'client_platform' => $platform, 'app_version' => $version, 'app_build' => $build];
+        $field = match ($name) {
+            'custom.mobile.install', 'custom.mobile.launch', 'custom.mobile.foreground', 'custom.mobile.background' => null,
+            'custom.mobile.screen' => 'screen',
+            'custom.mobile.deep_link', 'custom.mobile.push_opened' => 'interaction_key',
+            'custom.mobile.error' => 'error_kind',
+            'custom.mobile.network' => 'network_type',
+            default => throw new InvalidArgumentException('Unknown reserved mobile event.'),
+        };
+
+        if ($field !== null) {
+            $value = $properties[$field] ?? null;
+
+            if (! is_string($value) || preg_match('/\\A[A-Za-z0-9._-]{1,64}\\z/', $value) !== 1
+                || ($field === 'network_type' && ! in_array($value, ['wifi', 'cellular', 'ethernet', 'other', 'unknown'], true))) {
+                throw new InvalidArgumentException('Invalid mobile telemetry property.');
+            }
+
+            $result[$field] = $value;
+        }
+
+        return $result;
     }
 
     /** @param array<string, mixed> $payload */

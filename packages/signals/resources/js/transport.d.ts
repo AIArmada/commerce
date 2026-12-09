@@ -11,6 +11,7 @@ export function createSignalsTransport(options: {
     cancel: (timer: ReturnType<typeof setTimeout>) => void;
     identifier: () => string | null;
     consentToken?: () => string | null;
+    online?: () => boolean;
     onConsentDenied?: () => void;
     initialQueue?: QueuedSignal[];
     onQueueChanged?: (queue: QueuedSignal[]) => void;
