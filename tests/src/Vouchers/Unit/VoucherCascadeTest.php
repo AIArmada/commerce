@@ -337,3 +337,15 @@ it('rolls back a voucher deletion veto without removing dependent records or inv
             ->and($second->table($wallet->getTable())->where('voucher_id', $voucher->id)->count())->toBe(1);
     });
 });
+
+it('rejects a different connection instance masquerading as the named voucher connection', function (): void {
+    withVoucherDeletionConnections(function (Connection $first, Connection $second): void {
+        $voucher = createVoucherForDeletionConcurrency();
+        $reference = createVoucherDeletionReference('voucher_first', $voucher->id, 'usage');
+        $unresolved = clone $first;
+
+        expect(fn () => app(DeleteVoucher::class)->purgeDeletedReferences($voucher->id, $unresolved))
+            ->toThrow(LogicException::class, 'same resolved database connection')
+            ->and($second->table($reference->getTable())->where('voucher_id', $voucher->id)->count())->toBe(1);
+    });
+});

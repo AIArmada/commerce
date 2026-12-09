@@ -25,6 +25,10 @@ final readonly class DeleteVoucher implements VoucherDeletion
     public function purgeDeletedReferences(string $voucherId, Connection $connection): void
     {
         $connectionName = $connection->getName() ?? throw new LogicException('Voucher requires a named connection.');
+        if ($connection !== (new Voucher)->setConnection($connectionName)->getConnection()) {
+            throw new LogicException('Voucher cleanup requires the same resolved database connection.');
+        }
+
         $this->referenceLock->assertAbsent($voucherId, $connectionName);
 
         $connection->table((new VoucherUsage)->getTable())
