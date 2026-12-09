@@ -105,6 +105,13 @@ it('keeps every signals index name within the engine identifier bound', function
     expect($interactionMatch)->not->toBeNull()
         ->and($interactionMatch['columns'] ?? [])->toEqualCanonicalizing(['owner_scope', 'tracked_property_id', 'is_active', 'sort_order', 'created_at']);
 
+    $inboxIndexes = collect(Schema::getIndexes((new SignalInbox)->getTable()));
+    $projectionIndexes = collect(Schema::getIndexes((new SignalProjectionWork)->getTable()));
+
+    expect($inboxIndexes->firstWhere('name', 'signal_inbox_global_ready_idx')['columns'] ?? [])->toBe(['status', 'available_at', 'id'])
+        ->and($inboxIndexes->firstWhere('name', 'signal_inbox_owner_ready_idx')['columns'] ?? [])->toBe(['owner_type', 'owner_id', 'status', 'available_at', 'id'])
+        ->and($projectionIndexes->firstWhere('name', 'signal_projection_owner_ready_idx')['columns'] ?? [])->toBe(['owner_type', 'owner_id', 'id']);
+
     foreach (engineSignalsTables() as $signalsTable) {
         foreach (Schema::getIndexes($signalsTable) as $index) {
             expect(mb_strlen((string) $index['name']))->toBeLessThanOrEqual($bound, 'index too long: ' . $index['name']);

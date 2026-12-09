@@ -28,6 +28,8 @@ return new class extends Migration
             $table->timestampsTz();
             $table->unique(['tracked_property_id', 'ingestion_source', 'idempotency_key'], 'signal_inbox_idem_unique');
             $table->index(['tracked_property_id', 'status', 'available_at', 'id'], 'signal_inbox_ready_idx');
+            $table->index(['status', 'available_at', 'id'], 'signal_inbox_global_ready_idx');
+            $table->index(['owner_type', 'owner_id', 'status', 'available_at', 'id'], 'signal_inbox_owner_ready_idx');
         });
     }
 };

@@ -18,6 +18,7 @@ return new class extends Migration
             $table->timestampTz('session_started_at')->nullable();
             $table->timestampsTz();
             $table->index(['tracked_property_id', 'id']);
+            $table->index(['owner_type', 'owner_id', 'id'], 'signal_projection_owner_ready_idx');
         });
     }
 };
