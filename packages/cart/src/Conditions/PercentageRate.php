@@ -7,17 +7,8 @@ namespace AIArmada\Cart\Conditions;
 use AIArmada\Cart\Exceptions\InvalidCartConditionException;
 use InvalidArgumentException;
 
-/**
- * Represents a percentage rate using basis points for integer-only arithmetic.
- *
- * 1 basis point (bp) = 0.01% = 1/10000
- * Examples: 10% = 1000bp, 10.50% = 1050bp, 0.25% = 25bp
- */
 final readonly class PercentageRate
 {
-    /**
-     * Scale factor for basis points (1% = 100 basis points).
-     */
     public const SCALE = 10000;
 
     /**
@@ -27,9 +18,6 @@ final readonly class PercentageRate
         public int $basisPoints
     ) {}
 
-    /**
-     * Create from a percentage string like "-10.5%", "+8%", "12.5%", or "%10".
-     */
     public static function fromPercentString(string $value): self
     {
         $value = mb_trim($value);
@@ -79,17 +67,11 @@ final readonly class PercentageRate
         return new self($basisPoints);
     }
 
-    /**
-     * Create from an integer representing basis points.
-     */
     public static function fromBasisPoints(int $basisPoints): self
     {
         return new self($basisPoints);
     }
 
-    /**
-     * Create from a decimal rate (e.g., 0.10 for 10%).
-     */
     public static function fromDecimal(float $decimal): self
     {
         return new self((int) round($decimal * self::SCALE));
@@ -123,26 +105,16 @@ final readonly class PercentageRate
         return $amountCents + $adjustment;
     }
 
-    /**
-     * Get the decimal representation (for display purposes only).
-     */
     public function toDecimal(): float
     {
         return $this->basisPoints / self::SCALE;
     }
 
-    /**
-     * Get the percentage value (for display purposes only).
-     * e.g., 1050bp → 10.50
-     */
     public function toPercent(): float
     {
         return $this->basisPoints / 100;
     }
 
-    /**
-     * Convert to a display string like "10.50%", "-10.50%".
-     */
     public function toPercentString(bool $includeSign = false): string
     {
         $percent = abs($this->basisPoints) / 100;
@@ -159,33 +131,21 @@ final readonly class PercentageRate
         return $formatted . '%';
     }
 
-    /**
-     * Check if this is a discount (negative percentage).
-     */
     public function isDiscount(): bool
     {
         return $this->basisPoints < 0;
     }
 
-    /**
-     * Check if this is a charge (positive percentage).
-     */
     public function isCharge(): bool
     {
         return $this->basisPoints > 0;
     }
 
-    /**
-     * Check if this is zero.
-     */
     public function isZero(): bool
     {
         return $this->basisPoints === 0;
     }
 
-    /**
-     * Perform integer division with specified rounding mode.
-     */
     private function roundDivide(int $numerator, int $denominator, string $mode): int
     {
         if ($denominator === 0) {
@@ -201,9 +161,6 @@ final readonly class PercentageRate
         };
     }
 
-    /**
-     * Round half up (commercial rounding).
-     */
     private function roundHalfUp(int $numerator, int $denominator): int
     {
         $sign = ($numerator >= 0) === ($denominator >= 0) ? 1 : -1;
@@ -213,9 +170,6 @@ final readonly class PercentageRate
         return $sign * intdiv($absNum + intdiv($absDen, 2), $absDen);
     }
 
-    /**
-     * Round half to even (banker's rounding).
-     */
     private function roundHalfEven(int $numerator, int $denominator): int
     {
         $quotient = intdiv($numerator, $denominator);

@@ -11,73 +11,46 @@ use Illuminate\Support\Collection;
 
 final class CartCollection extends Collection
 {
-    /**
-     * Add a cart item to the collection
-     */
     public function addItem(CartItem $item): static
     {
         return $this->put($item->id, $item);
     }
 
-    /**
-     * Remove a cart item from the collection
-     */
     public function removeItem(string $id): static
     {
         return $this->forget($id);
     }
 
-    /**
-     * Get cart item by ID
-     */
     public function getItem(string $id): ?CartItem
     {
         return $this->get($id);
     }
 
-    /**
-     * Check if cart item exists
-     */
     public function hasItem(string $id): bool
     {
         return $this->has($id);
     }
 
-    /**
-     * Get total quantity of all items
-     */
     public function getTotalQuantity(): int
     {
         return $this->sum('quantity');
     }
 
-    /**
-     * Get subtotal of all items (with item-level conditions applied)
-     */
     public function subtotal(): mixed
     {
         return $this->getSubtotal();
     }
 
-    /**
-     * Get subtotal without any conditions (raw base prices)
-     */
     public function subtotalWithoutConditions(): mixed
     {
         return $this->getSubtotalWithoutConditions();
     }
 
-    /**
-     * Get total (alias for subtotal since collections only have item-level conditions)
-     */
     public function total(): mixed
     {
         return $this->subtotal();
     }
 
-    /**
-     * Get total without any conditions (alias for subtotalWithoutConditions)
-     */
     public function totalWithoutConditions(): mixed
     {
         return $this->subtotalWithoutConditions();
@@ -101,17 +74,11 @@ final class CartCollection extends Collection
         ];
     }
 
-    /**
-     * Filter items by a condition
-     */
     public function filterByCondition(string $conditionName): static
     {
         return $this->filter(fn (CartItem $item) => $item->hasCondition($conditionName));
     }
 
-    /**
-     * Filter items by condition type
-     */
     public function filterByConditionType(string $type): static
     {
         return $this->filter(function (CartItem $item) use ($type) {
@@ -136,9 +103,6 @@ final class CartCollection extends Collection
         });
     }
 
-    /**
-     * Filter items by condition value
-     */
     public function filterByConditionValue(string | int $value): static
     {
         return $this->filter(function (CartItem $item) use ($value) {
@@ -146,9 +110,6 @@ final class CartCollection extends Collection
         });
     }
 
-    /**
-     * Get items with specific attribute
-     */
     public function filterByAttribute(string $attribute, mixed $value = null): static
     {
         return $this->filter(function (CartItem $item) use ($attribute, $value) {
@@ -160,17 +121,11 @@ final class CartCollection extends Collection
         });
     }
 
-    /**
-     * Get items associated with a specific model
-     */
     public function filterByModel(string $modelClass): static
     {
         return $this->filter(fn (CartItem $item) => $item->isAssociatedWith($modelClass));
     }
 
-    /**
-     * Search items by name
-     */
     public function searchByName(string $query): static
     {
         return $this->filter(fn (CartItem $item) => str_contains(
@@ -179,9 +134,6 @@ final class CartCollection extends Collection
         ));
     }
 
-    /**
-     * Sort items by price
-     */
     public function sortByPrice(string $direction = 'asc'): static
     {
         return $direction === 'desc'
@@ -189,9 +141,6 @@ final class CartCollection extends Collection
             : $this->sortBy('price');
     }
 
-    /**
-     * Sort items by quantity
-     */
     public function sortByQuantity(string $direction = 'asc'): static
     {
         return $direction === 'desc'
@@ -199,9 +148,6 @@ final class CartCollection extends Collection
             : $this->sortBy('quantity');
     }
 
-    /**
-     * Sort items by name
-     */
     public function sortByName(string $direction = 'asc'): static
     {
         return $direction === 'desc'
@@ -209,9 +155,6 @@ final class CartCollection extends Collection
             : $this->sortBy('name');
     }
 
-    /**
-     * Get unique items by a specific property
-     */
     public function uniqueBy(string $property): static
     {
         return $this->unique($property);
@@ -227,41 +170,26 @@ final class CartCollection extends Collection
         return $this->groupBy($property);
     }
 
-    /**
-     * Get items with quantity greater than specified amount
-     */
     public function whereQuantityGreaterThan(int $quantity): static
     {
         return $this->filter(fn (CartItem $item) => $item->quantity > $quantity);
     }
 
-    /**
-     * Get items with quantity less than specified amount
-     */
     public function whereQuantityLessThan(int $quantity): static
     {
         return $this->filter(fn (CartItem $item) => $item->quantity < $quantity);
     }
 
-    /**
-     * Get items with price between range (in cents)
-     */
     public function wherePriceBetween(int $min, int $max): static
     {
         return $this->filter(fn (CartItem $item) => $item->price >= $min && $item->price <= $max);
     }
 
-    /**
-     * Check if collection contains items with conditions
-     */
     public function hasItemsWithConditions(): bool
     {
         return $this->contains(fn (CartItem $item) => $item->hasConditions());
     }
 
-    /**
-     * Get total discount amount from all items (in cents)
-     */
     public function getTotalDiscount(): int
     {
         return (int) $this->sum(function (CartItem $item) {
@@ -290,9 +218,6 @@ final class CartCollection extends Collection
         ];
     }
 
-    /**
-     * Get items where quantity is above threshold
-     */
     public function whereQuantityAbove(int $threshold): static
     {
         return $this->filter(fn (CartItem $item) => $item->quantity > $threshold);
@@ -308,9 +233,6 @@ final class CartCollection extends Collection
         return $this->groupBy(fn (CartItem $item) => $item->getAttribute($attribute));
     }
 
-    /**
-     * Find items by model type (if associated)
-     */
     public function whereModel(string $modelClass): static
     {
         return $this->filter(fn (CartItem $item) => $item->isAssociatedWith($modelClass));

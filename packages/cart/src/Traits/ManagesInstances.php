@@ -11,33 +11,21 @@ use AIArmada\Cart\Storage\StorageInterface;
 
 trait ManagesInstances
 {
-    /**
-     * Get the current instance name
-     */
     public function instance(): string
     {
         return $this->instanceName;
     }
 
-    /**
-     * Alias for instance() - provides consistent API naming.
-     */
     public function getInstanceName(): string
     {
         return $this->instance();
     }
 
-    /**
-     * Get the storage interface
-     */
     public function storage(): StorageInterface
     {
         return $this->storage;
     }
 
-    /**
-     * Set the current cart instance
-     */
     public function setInstance(string $name): static
     {
         if (isset($this->cartFactory)) {
@@ -96,14 +84,6 @@ trait ManagesInstances
         ));
     }
 
-    /**
-     * Destroy the cart only while the committed revision is still current.
-     *
-     * Used by automatic empty-cart handling: the emptying mutation committed
-     * at this revision must not destroy a newer write from an event listener
-     * or a concurrent request. The CartDestroyed event is only dispatched
-     * when the guarded removal actually applied.
-     */
     private function destroyIfUnchanged(CartRevision $revision): void
     {
         $identifier = $this->getIdentifier();
@@ -162,14 +142,6 @@ trait ManagesInstances
         return true;
     }
 
-    /**
-     * Clear the cart only while the committed revision is still current.
-     *
-     * Used by automatic empty-cart handling: the emptying mutation committed
-     * at this revision must not clear a newer write from an event listener or
-     * a concurrent request. The CartCleared event is only dispatched when the
-     * guarded clear actually applied.
-     */
     public function clearIfUnchanged(CartRevision $revision): void
     {
         if (! $this->storage->clearAllIfUnchanged($this->getIdentifier(), $this->instance(), $revision)) {

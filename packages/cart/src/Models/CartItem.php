@@ -55,9 +55,6 @@ final readonly class CartItem implements Arrayable, Jsonable, JsonSerializable, 
         $this->validateCartItem();
     }
 
-    /**
-     * Set item quantity
-     */
     public function setQuantity(int $quantity): static
     {
         if ($quantity < 1) {
@@ -75,9 +72,6 @@ final readonly class CartItem implements Arrayable, Jsonable, JsonSerializable, 
         );
     }
 
-    /**
-     * Check if two cart items are equal
-     */
     public function equals(self $other): bool
     {
         return $this->id === $other->id;
@@ -161,15 +155,6 @@ final readonly class CartItem implements Arrayable, Jsonable, JsonSerializable, 
         );
     }
 
-    /**
-     * Normalize the cart price boundary to integer minor units.
-     *
-     * Integer inputs are already minor units. Decimal float/string inputs are
-     * major units and use explicit half-up rounding at this boundary.
-     * Thousand separators (`,` or digit-grouping spaces, US-style) always imply
-     * major units, so '1,000' and '1,000.00' both mean 100000 minor units.
-     * Decimal-comma locales are not supported.
-     */
     private function normalizeToInt(int | float | string $price): int
     {
         if (is_int($price)) {

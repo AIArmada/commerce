@@ -69,9 +69,6 @@ class CartModel extends Model implements Auditable
         'merged_into_id',
     ];
 
-    /**
-     * Get the table associated with the model.
-     */
     public function getTable(): string
     {
         return config('cart.database.table', 'carts');
@@ -115,9 +112,6 @@ class CartModel extends Model implements Auditable
         return new CartConditionCollection($cartConditions);
     }
 
-    /**
-     * Check if cart has expired.
-     */
     public function isExpired(): bool
     {
         if ($this->expired_at !== null) {
@@ -131,49 +125,31 @@ class CartModel extends Model implements Auditable
         return CarbonImmutable::now()->isAfter($this->expires_at);
     }
 
-    /**
-     * Check if cart has been converted to an order.
-     */
     public function isConverted(): bool
     {
         return $this->checked_out_at !== null;
     }
 
-    /**
-     * Check if cart has been marked as abandoned.
-     */
     public function isAbandoned(): bool
     {
         return $this->abandoned_at !== null;
     }
 
-    /**
-     * Check if cart has been merged into another cart.
-     */
     public function isMerged(): bool
     {
         return $this->merged_into_id !== null;
     }
 
-    /**
-     * Check if cart is empty.
-     */
     public function isEmpty(): bool
     {
         return empty($this->items);
     }
 
-    /**
-     * Get the number of items in the cart.
-     */
     public function getItemCount(): int
     {
         return count($this->items ?? []);
     }
 
-    /**
-     * Get total quantity of all items.
-     */
     public function getTotalQuantity(): int
     {
         $items = $this->items ?? [];
@@ -188,17 +164,11 @@ class CartModel extends Model implements Auditable
         return $total;
     }
 
-    /**
-     * Get metadata value by key.
-     */
     public function getMetadataValue(string $key, mixed $default = null): mixed
     {
         return $this->metadata[$key] ?? $default;
     }
 
-    /**
-     * Application-level cascade delete.
-     */
     protected static function booted(): void {}
 
     /**

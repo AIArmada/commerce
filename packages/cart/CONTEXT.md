@@ -59,6 +59,13 @@ keywords:
 - Snapshot cleanup belongs to the dedicated synchronization manager, not database cascade deletes.
 - Condition numeric floats denote major units converted to minor units; operator/percentage strings retain their syntax. Multipliers and divisors are numeric factors, not money. Percentage computation uses integer arithmetic through `PercentageRate`; rounding is configured. Rule presets retain boot-time defaults across Octane request boundaries.
 
+## Line totals and lazy evaluation
+- Collection subtotal and total are equivalent because collections apply only item-level conditions; the corresponding without-condition methods use raw base prices. Cart subtotal also includes subtotal-targeted conditions, while cart total includes all phases. Savings is the raw subtotal minus the adjusted total. Raw amounts are minor units for events, storage and rule evaluation; rule evaluation uses the without-condition total to avoid recursion. Cart count counts total quantity, whereas item count counts distinct lines.
+- Gateway line prices include item conditions. Effective unit price rounds down; use `getRawSubtotal()` for exact line totals and `getRawSubtotalForQuantity()` for an exact allocated quantity slice. The money trait implements the gateway line-item contract. Snapshot decimal condition display uses configured cart rounding; integer strings are already minor units.
+- `PercentageRate` uses signed integer basis points (scale 10000, 10.50% = 1050); decimal and percent float conversions are for display only. Supported percentage string forms include signed suffix percentages and prefix percent notation. Preserve configured half-up and half-even rounding.
+- Lazy subtotal evaluates only through CART_SUBTOTAL, whereas total/full result evaluates all phases; both reuse memoized results and the canonical eager pipeline phase processors and scope resolvers. Invalidate on item or condition modification; intermediate phase results are available without unnecessary full computation.
+- Guarded empty-cart destroy/clear emits CartDestroyed/CartCleared only if the committed revision still matches and removal/clear actually applied. Application-level cleanup remains responsible for cart deletion rather than database cascade.
+
 ## Decide fast
 - Use when: Cart CRUD, totals/conditions, guest→user migration.
 - Skip when: Checkout orchestration or order lifecycle — see checkout/orders.

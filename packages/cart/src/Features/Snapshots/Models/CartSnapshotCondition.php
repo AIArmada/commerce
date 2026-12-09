@@ -49,14 +49,8 @@ final class CartSnapshotCondition extends Model
 
     use HasUuids;
 
-    /**
-     * Indicates if the model should be timestamped.
-     */
     public $timestamps = true;
 
-    /**
-     * The attributes that are mass assignable.
-     */
     protected $fillable = [
         'cart_id',
         'cart_item_id',
@@ -78,9 +72,6 @@ final class CartSnapshotCondition extends Model
         'rules',
     ];
 
-    /**
-     * The attributes that should be cast.
-     */
     protected $casts = [
         'value' => 'string',
         'parsed_value' => 'string',
@@ -127,73 +118,46 @@ final class CartSnapshotCondition extends Model
         return $this->belongsTo(CartSnapshotItem::class, 'cart_item_id');
     }
 
-    /**
-     * Check if this is a cart-level condition.
-     */
     public function isCartLevel(): bool
     {
         return $this->cart_item_id === null && $this->item_id === null;
     }
 
-    /**
-     * Check if this is an item-level condition.
-     */
     public function isItemLevel(): bool
     {
         return $this->cart_item_id !== null || $this->item_id !== null;
     }
 
-    /**
-     * Check if condition is a discount.
-     */
     public function isDiscount(): bool
     {
         return $this->type === 'discount';
     }
 
-    /**
-     * Check if condition is a tax.
-     */
     public function isTax(): bool
     {
         return $this->type === 'tax';
     }
 
-    /**
-     * Check if condition is a fee.
-     */
     public function isFee(): bool
     {
         return $this->type === 'fee';
     }
 
-    /**
-     * Check if condition is shipping.
-     */
     public function isShipping(): bool
     {
         return $this->type === 'shipping';
     }
 
-    /**
-     * Check if value is a percentage.
-     */
     public function isPercentage(): bool
     {
         return str_contains($this->value, '%');
     }
 
-    /**
-     * Get the condition level label.
-     */
     public function getLevelAttribute(): string
     {
         return $this->isItemLevel() ? 'Item' : 'Cart';
     }
 
-    /**
-     * Get formatted value for display.
-     */
     public function getFormattedValueAttribute(): string
     {
         if ($this->isPercentage()) {
@@ -212,11 +176,6 @@ final class CartSnapshotCondition extends Model
             : $formatted;
     }
 
-    /**
-     * Convert the condition's decimal major-unit display syntax to minor units.
-     * Integer strings already represent minor units; decimal strings use the
-     * configured cart rounding mode.
-     */
     private function fixedValueToMinor(string $value): int
     {
         if (! str_contains($value, '.')) {
@@ -226,9 +185,6 @@ final class CartSnapshotCondition extends Model
         return CartMoney::minorFromDecimal($value, $this->resolveCurrency());
     }
 
-    /**
-     * Get attributes count.
-     */
     public function getAttributesCountAttribute(): int
     {
         return ! empty($this->attributes) && is_array($this->attributes) ? count($this->attributes) : 0;

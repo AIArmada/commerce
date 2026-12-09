@@ -33,19 +33,10 @@ final class LazyConditionPipeline
      */
     private array $memoizedAmounts = [];
 
-    /**
-     * Whether the cache is stale and needs recomputation.
-     */
     private bool $isStale = true;
 
-    /**
-     * The underlying eager pipeline for actual computation.
-     */
     private ConditionPipeline $pipeline;
 
-    /**
-     * Full pipeline result (populated only when full evaluation is needed).
-     */
     private ?ConditionPipelineResult $fullResult = null;
 
     public function __construct(
@@ -73,38 +64,21 @@ final class LazyConditionPipeline
         return new self($context, $pipeline);
     }
 
-    /**
-     * Get subtotal - only evaluates phases up to CART_SUBTOTAL.
-     *
-     * This is more efficient than getting full total when you only
-     * need the subtotal (common in cart displays).
-     */
     public function getSubtotal(): int
     {
         return $this->evaluateUpToPhase(ConditionPhase::CART_SUBTOTAL);
     }
 
-    /**
-     * Get total - evaluates all phases, but reuses memoized results.
-     */
     public function getTotal(): int
     {
         return $this->evaluateUpToPhase(ConditionPhase::GRAND_TOTAL);
     }
 
-    /**
-     * Get amount after a specific phase.
-     *
-     * Useful for getting intermediate values like "subtotal after discounts".
-     */
     public function getAmountAfterPhase(ConditionPhase $phase): int
     {
         return $this->evaluateUpToPhase($phase);
     }
 
-    /**
-     * Get the phase result for a specific phase.
-     */
     public function getPhaseResult(ConditionPhase $phase): ?ConditionPhaseResult
     {
         $this->evaluateUpToPhase($phase);
@@ -124,19 +98,11 @@ final class LazyConditionPipeline
         return $this->memoizedPhases;
     }
 
-    /**
-     * Get the full pipeline result (triggers full evaluation).
-     */
     public function getFullResult(): ConditionPipelineResult
     {
         return $this->evaluateFully();
     }
 
-    /**
-     * Mark pipeline as stale (call when cart changes).
-     *
-     * This should be called whenever items or conditions are modified.
-     */
     public function invalidate(): void
     {
         $this->isStale = true;
@@ -146,9 +112,6 @@ final class LazyConditionPipeline
         $this->context->invalidate();
     }
 
-    /**
-     * Check if the pipeline cache is currently valid.
-     */
     public function isCached(): bool
     {
         return ! $this->isStale && ! empty($this->memoizedAmounts);
@@ -168,9 +131,6 @@ final class LazyConditionPipeline
         ];
     }
 
-    /**
-     * Lazy evaluation with memoization.
-     */
     private function evaluateUpToPhase(ConditionPhase $targetPhase): int
     {
         $targetKey = $targetPhase->value;
@@ -195,10 +155,6 @@ final class LazyConditionPipeline
         return $targetPhase !== ConditionPhase::GRAND_TOTAL;
     }
 
-    /**
-     * Evaluate only up to the target phase, delegating to the eager pipeline's
-     * resolver stack (phase processors + scope resolvers).
-     */
     private function evaluatePartially(ConditionPhase $targetPhase): int
     {
         $conditionsByPhase = $this->context->conditions()->groupByPhase();
@@ -248,9 +204,6 @@ final class LazyConditionPipeline
         return $amount;
     }
 
-    /**
-     * Perform full pipeline evaluation and cache result.
-     */
     private function evaluateFully(): ConditionPipelineResult
     {
         if (! $this->isStale && $this->fullResult !== null) {
@@ -280,9 +233,6 @@ final class LazyConditionPipeline
         return $this->fullResult;
     }
 
-    /**
-     * Extract amount from full result for a specific phase.
-     */
     private function extractAmountFromFullResult(ConditionPhase $phase): int
     {
         $result = $this->evaluateFully();

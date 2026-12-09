@@ -41,14 +41,8 @@ final class CartSnapshotItem extends Model
 
     use HasUuids;
 
-    /**
-     * Indicates if the model should be timestamped.
-     */
     public $timestamps = true;
 
-    /**
-     * The attributes that are mass assignable.
-     */
     protected $fillable = [
         'cart_id',
         'item_id',
@@ -60,9 +54,6 @@ final class CartSnapshotItem extends Model
         'associated_model',
     ];
 
-    /**
-     * The attributes that should be cast.
-     */
     protected $casts = [
         'price' => 'integer',
         'quantity' => 'integer',
@@ -82,9 +73,6 @@ final class CartSnapshotItem extends Model
         return (string) config('cart.database.tables.snapshot_items', 'cart_snapshot_items');
     }
 
-    /**
-     * Get the computed subtotal (price × quantity).
-     */
     public function getSubtotalAttribute(): int
     {
         return $this->price * $this->quantity;
@@ -100,57 +88,36 @@ final class CartSnapshotItem extends Model
         return $this->belongsTo(CartSnapshot::class, 'cart_id');
     }
 
-    /**
-     * Get price in dollars (converted from cents).
-     */
     public function getPriceInDollarsAttribute(): float
     {
         return CartMoney::majorFromMinor($this->price, $this->cart?->currency);
     }
 
-    /**
-     * Get subtotal in dollars (converted from cents).
-     */
     public function getSubtotalInDollarsAttribute(): float
     {
         return CartMoney::majorFromMinor($this->subtotal, $this->cart?->currency);
     }
 
-    /**
-     * Get formatted price.
-     */
     public function getFormattedPriceAttribute(): string
     {
         return $this->formatMoney($this->price);
     }
 
-    /**
-     * Get formatted subtotal.
-     */
     public function getFormattedSubtotalAttribute(): string
     {
         return $this->formatMoney($this->subtotal);
     }
 
-    /**
-     * Check if item has conditions.
-     */
     public function hasConditions(): bool
     {
         return ! empty($this->conditions) && is_array($this->conditions) && count($this->conditions) > 0;
     }
 
-    /**
-     * Get conditions count.
-     */
     public function getConditionsCountAttribute(): int
     {
         return count($this->conditions ?? []);
     }
 
-    /**
-     * Get attributes count.
-     */
     public function getAttributesCountAttribute(): int
     {
         $attributes = $this->getAttribute('attributes');
