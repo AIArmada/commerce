@@ -52,19 +52,19 @@ return new class extends Migration
         $prefix = $connection->getTablePrefix();
 
         $connection->statement(sprintf(
-            "CREATE INDEX %s ON %s (owner_type, owner_id, identifier, instance) INCLUDE (id, version, updated_at, expires_at)",
+            'CREATE INDEX %s ON %s (owner_type, owner_id, identifier, instance) INCLUDE (id, version, updated_at, expires_at)',
             $grammar->wrap($prefix . 'carts_lookup_covering'),
             $table,
         ));
 
         $connection->statement(sprintf(
-            "CREATE INDEX %s ON %s (owner_type, owner_id, expires_at, identifier, instance)",
+            'CREATE INDEX %s ON %s (owner_type, owner_id, expires_at, identifier, instance)',
             $grammar->wrap($prefix . 'carts_active'),
             $table,
         ));
 
         $connection->statement(sprintf(
-            "CREATE INDEX %s ON %s (owner_type, owner_id, expires_at) WHERE expires_at IS NOT NULL",
+            'CREATE INDEX %s ON %s (owner_type, owner_id, expires_at) WHERE expires_at IS NOT NULL',
             $grammar->wrap($prefix . 'carts_expired'),
             $table,
         ));
