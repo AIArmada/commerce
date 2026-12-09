@@ -22,7 +22,7 @@ class InventoryBatchFactory extends Factory
         $receivedAt = $this->faker->dateTimeBetween('-6 months', 'now');
 
         return [
-            'inventoryable_type' => 'App\\Models\\Product',
+            'inventoryable_type' => static fn (): string => InventoryableFactoryType::resolve(),
             'inventoryable_id' => $this->faker->uuid(),
             'batch_number' => mb_strtoupper($this->faker->unique()->bothify('BATCH-####-??')),
             'lot_number' => $this->faker->optional(0.7)->bothify('LOT-####'),

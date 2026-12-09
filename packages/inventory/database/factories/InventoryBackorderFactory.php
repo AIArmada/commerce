@@ -25,7 +25,7 @@ class InventoryBackorderFactory extends Factory
         $requested = $this->faker->numberBetween(1, 100);
 
         return [
-            'inventoryable_type' => 'App\\Models\\Product',
+            'inventoryable_type' => static fn (): string => InventoryableFactoryType::resolve(),
             'inventoryable_id' => $this->faker->uuid(),
             'location_id' => InventoryLocation::factory(),
             'order_id' => $this->faker->optional(0.8)->uuid(),

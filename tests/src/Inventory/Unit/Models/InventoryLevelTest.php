@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Inventory\Fixtures\InventoryItem;
 use AIArmada\Inventory\Data\AllocationStrategy;
 use AIArmada\Inventory\Enums\AlertStatus;
+use AIArmada\Inventory\Features\Backorders\Models\InventoryBackorder;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
 use AIArmada\Inventory\Features\Stock\Actions\DeleteInventoryLevel;
 use AIArmada\Inventory\Features\Stock\Actions\UpdateInventoryLevel;
@@ -13,6 +14,10 @@ use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
 use AIArmada\Inventory\Features\Stock\Persistence\ReservationStockStore;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
+use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
+use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
+use AIArmada\Inventory\Features\Valuation\Models\InventoryCostLayer;
+use AIArmada\Inventory\Features\Valuation\Models\InventoryStandardCost;
 
 describe('InventoryLevel', function (): void {
     beforeEach(function (): void {
@@ -527,4 +532,33 @@ it('normalizes a numeric on-hand string and records its adjustment', function ()
     expect($updated->quantity_on_hand)->toBe(80)
         ->and($level->fresh()->quantity_on_hand)->toBe(80)
         ->and(InventoryMovement::query()->count())->toBe($movements + 1);
+});
+
+it('resolves inventory factory types from the configured model without host namespace assumptions', function (): void {
+    config()->set('inventory.models.product', InventoryItem::class);
+    $location = InventoryLocation::factory()->create();
+
+    foreach ([
+        InventoryAllocation::class,
+        InventoryBackorder::class,
+        InventoryBatch::class,
+        InventoryCostLayer::class,
+        InventoryLevel::class,
+        InventoryMovement::class,
+        InventorySerial::class,
+        InventoryStandardCost::class,
+    ] as $model) {
+        $record = $model::factory()->make();
+
+        expect($record->inventoryable_type)->toBe((new InventoryItem)->getMorphClass());
+    }
+
+    config()->set('inventory.models.product', 'MissingInventoryModel');
+
+    expect(fn () => InventoryLevel::factory()->make(['location_id' => $location->id]))
+        ->toThrow(LogicException::class)
+        ->and(InventoryLevel::factory()->make([
+            'location_id' => $location->id,
+            'inventoryable_type' => (new InventoryItem)->getMorphClass(),
+        ])->inventoryable_type)->toBe((new InventoryItem)->getMorphClass());
 });

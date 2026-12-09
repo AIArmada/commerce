@@ -23,7 +23,7 @@ class InventorySerialFactory extends Factory
     public function definition(): array
     {
         return [
-            'inventoryable_type' => 'App\\Models\\Product',
+            'inventoryable_type' => static fn (): string => InventoryableFactoryType::resolve(),
             'inventoryable_id' => $this->faker->uuid(),
             'serial_number' => mb_strtoupper($this->faker->unique()->bothify('SN-????-####-????')),
             'sku' => $this->faker->optional(0.8)->bothify('SKU-####'),

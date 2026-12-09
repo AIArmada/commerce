@@ -20,7 +20,7 @@ class InventoryMovementFactory extends Factory
     public function definition(): array
     {
         return [
-            'inventoryable_type' => 'App\\Models\\Product',
+            'inventoryable_type' => static fn (): string => InventoryableFactoryType::resolve(),
             'inventoryable_id' => $this->faker->uuid(),
             'from_location_id' => null,
             'to_location_id' => InventoryLocation::factory(),

@@ -17,7 +17,7 @@ class InventoryStandardCostFactory extends Factory
     public function definition(): array
     {
         return [
-            'inventoryable_type' => 'App\\Models\\Product',
+            'inventoryable_type' => static fn (): string => InventoryableFactoryType::resolve(),
             'inventoryable_id' => $this->faker->uuid(),
             'standard_cost_minor' => $this->faker->numberBetween(100, 10000),
             'currency' => 'MYR',

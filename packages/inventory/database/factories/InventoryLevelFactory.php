@@ -19,7 +19,7 @@ class InventoryLevelFactory extends Factory
     public function definition(): array
     {
         return [
-            'inventoryable_type' => 'App\\Models\\Product',
+            'inventoryable_type' => static fn (): string => InventoryableFactoryType::resolve(),
             'inventoryable_id' => $this->faker->uuid(),
             'location_id' => InventoryLocation::factory(),
             'quantity_on_hand' => $this->faker->numberBetween(10, 500),

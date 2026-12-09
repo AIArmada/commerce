@@ -20,7 +20,7 @@ class InventoryAllocationFactory extends Factory
     public function definition(): array
     {
         return [
-            'inventoryable_type' => 'App\\Models\\Product',
+            'inventoryable_type' => static fn (): string => InventoryableFactoryType::resolve(),
             'inventoryable_id' => $this->faker->uuid(),
             'location_id' => InventoryLocation::factory(),
             'level_id' => fn (array $attributes): string => InventoryLevel::query()->firstOrCreate([

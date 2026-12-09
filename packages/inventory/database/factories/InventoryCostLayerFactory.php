@@ -21,7 +21,7 @@ class InventoryCostLayerFactory extends Factory
         $unitCost = $this->faker->numberBetween(1000, 10000);
 
         return [
-            'inventoryable_type' => 'App\\Models\\Product',
+            'inventoryable_type' => static fn (): string => InventoryableFactoryType::resolve(),
             'inventoryable_id' => $this->faker->uuid(),
             'location_id' => null,
             'batch_id' => null,

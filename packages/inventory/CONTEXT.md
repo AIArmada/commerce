@@ -42,6 +42,8 @@ keywords:
 - Location hierarchy depth is capped at 100; deeper paths are treated as corrupt or cyclic. The updating hook records the previous path so the saved hook can rewrite descendants without recursion.
 - Backorder fulfillment/cancellation may be partial, with locked transitions; serial and batch operations retain existing lifecycle, location and warranty semantics.
 
+- Inventory factories resolve the default polymorphic product type lazily from `inventory.models.product`, or the installed Products model, respecting the morph map. Standalone consumers without Products must configure a model or supply an explicit inventoryable type. Supply a real inventoryable ID when testing model relations or real inventory operations; factory-generated UUIDs are suitable only for isolated record tests.
+
 ## Decide fast
 - Use when: Stock, allocation, costing, or replenishment.
 - Skip when: Admin UI — see filament-inventory.
