@@ -15,14 +15,14 @@ use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Waitlisted;
 use AIArmada\Events\Platform\EventWriteGuard;
 use Illuminate\Support\Facades\DB;
 
-final class PromoteWaitlistedRegistrationsAction
+final readonly class PromoteWaitlistedRegistrationsAction
 {
     public function __construct(
-        private readonly RegistrationServiceInterface $registrationService,
-        private readonly EventRegistrationScopeResolver $scopeResolver,
-        private readonly EventRegistrationEligibility $eligibility,
-        private readonly LockEventRegistrationScopeAction $lockScope,
-        private readonly RegistrationCapacityQuery $capacity,
+        private RegistrationServiceInterface $registrationService,
+        private EventRegistrationScopeResolver $scopeResolver,
+        private EventRegistrationEligibility $eligibility,
+        private LockEventRegistrationScopeAction $lockScope,
+        private RegistrationCapacityQuery $capacity,
     ) {}
 
     public function handle(string $registrationId): void

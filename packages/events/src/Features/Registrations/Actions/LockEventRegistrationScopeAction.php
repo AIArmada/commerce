@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  * Locks run parent-first (event, occurrence, session) so sibling sessions
  * contending on their shared occurrence aggregate serialize in one order.
  */
-final class LockEventRegistrationScopeAction
+final readonly class LockEventRegistrationScopeAction
 {
     public function handle(EventRegistrationScopeData $scope): void
     {

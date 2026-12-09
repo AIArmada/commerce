@@ -18,14 +18,14 @@ use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
-final class PromoteInterestedToConfirmedAction
+final readonly class PromoteInterestedToConfirmedAction
 {
     public function __construct(
-        private readonly EventPassIssuanceService $passes,
-        private readonly EventRegistrationScopeResolver $scopeResolver,
-        private readonly EventRegistrationEligibility $eligibility,
-        private readonly LockEventRegistrationScopeAction $lockScope,
-        private readonly RegistrationCapacityQuery $capacity,
+        private EventPassIssuanceService $passes,
+        private EventRegistrationScopeResolver $scopeResolver,
+        private EventRegistrationEligibility $eligibility,
+        private LockEventRegistrationScopeAction $lockScope,
+        private RegistrationCapacityQuery $capacity,
     ) {}
 
     public function execute(string $registrationId): void

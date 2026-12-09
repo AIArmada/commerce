@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
-final class SubmitAssignmentRequestAction
+final readonly class SubmitAssignmentRequestAction
 {
     public function handle(
         Model $manageable,

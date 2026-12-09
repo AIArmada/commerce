@@ -8,10 +8,10 @@ use AIArmada\Events\Contracts\EventAuthzDriver;
 use AIArmada\Events\Data\EventAssignmentData;
 use AIArmada\Events\Features\Governance\Models\EventManagementAssignment;
 
-final class SyncManagementAssignmentToAuthzAction
+final readonly class SyncManagementAssignmentToAuthzAction
 {
     public function __construct(
-        private readonly EventAuthzDriver $authz,
+        private EventAuthzDriver $authz,
     ) {}
 
     public function handle(EventManagementAssignment $assignment): void

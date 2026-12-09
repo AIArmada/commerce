@@ -10,7 +10,7 @@ use AIArmada\Events\Features\Registrations\Models\EventRegistrationQuestion;
 use AIArmada\Events\Platform\EventWriteGuard;
 use Carbon\CarbonImmutable;
 
-final class ArchiveEventRegistrationQuestionAction
+final readonly class ArchiveEventRegistrationQuestionAction
 {
     public function handle(string $questionId): void
     {

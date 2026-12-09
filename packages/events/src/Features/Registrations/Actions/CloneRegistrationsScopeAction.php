@@ -9,10 +9,10 @@ use AIArmada\Events\Features\Registrations\Models\EventRegistrationQuestion;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-final class CloneRegistrationsScopeAction
+final readonly class CloneRegistrationsScopeAction
 {
     public function __construct(
-        private readonly CatalogApi $catalog,
+        private CatalogApi $catalog,
     ) {}
 
     /**

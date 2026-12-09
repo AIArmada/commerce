@@ -23,12 +23,12 @@ use InvalidArgumentException;
  * Ticketing owns component discovery; events owns the event-registration
  * projection because ticketing cannot depend on this package's event models.
  */
-final class CreateEventComponentRegistrationsAction
+final readonly class CreateEventComponentRegistrationsAction
 {
     public function __construct(
-        private readonly RegistrationServiceInterface $registrations,
-        private readonly EventRegistrationScopeResolver $scopeResolver,
-        private readonly ExpandTicketTypeComponentsAction $components,
+        private RegistrationServiceInterface $registrations,
+        private EventRegistrationScopeResolver $scopeResolver,
+        private ExpandTicketTypeComponentsAction $components,
     ) {}
 
     /**

@@ -13,7 +13,7 @@ use InvalidArgumentException;
 use LogicException;
 use RuntimeException;
 
-final class MergeEventRegistrationMetadataAction
+final readonly class MergeEventRegistrationMetadataAction
 {
     /** @param  list<string>  $registrationIds */
     public function handle(string $eventId, array $registrationIds, RegistrationCheckoutMetadata $data): void

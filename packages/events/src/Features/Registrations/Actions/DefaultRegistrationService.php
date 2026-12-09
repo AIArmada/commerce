@@ -48,14 +48,14 @@ use Illuminate\Support\Facades\Notification;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class DefaultRegistrationService implements RegistrationServiceInterface
+final readonly class DefaultRegistrationService implements RegistrationServiceInterface
 {
     public const int MAX_CHILDREN_PER_REGISTRATION = 1000;
 
     private const int BULK_INSERT_CHUNK_SIZE = 50;
 
     public function __construct(
-        private readonly CatalogApi $catalog,
+        private CatalogApi $catalog,
     ) {}
 
     public function register(array $data): string

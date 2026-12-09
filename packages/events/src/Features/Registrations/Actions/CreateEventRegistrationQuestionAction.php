@@ -16,12 +16,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-final class CreateEventRegistrationQuestionAction
+final readonly class CreateEventRegistrationQuestionAction
 {
     public function __construct(
-        private readonly EventRegistrationScopeResolver $scopeResolver,
-        private readonly EventContentNormalizer $contentNormalizer,
-        private readonly CatalogApi $catalog,
+        private EventRegistrationScopeResolver $scopeResolver,
+        private EventContentNormalizer $contentNormalizer,
+        private CatalogApi $catalog,
     ) {}
 
     /**

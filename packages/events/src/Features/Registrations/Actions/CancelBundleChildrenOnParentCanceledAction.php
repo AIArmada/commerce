@@ -9,10 +9,10 @@ use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Platform\EventOwnerResolver;
 
-final class CancelBundleChildrenOnParentCanceledAction
+final readonly class CancelBundleChildrenOnParentCanceledAction
 {
     public function __construct(
-        private readonly RegistrationServiceInterface $registrations,
+        private RegistrationServiceInterface $registrations,
     ) {}
 
     public function handle(string $registrationId, string $eventId): void
