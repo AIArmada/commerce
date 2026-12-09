@@ -55,6 +55,11 @@ return [
         'session_key' => env('SIGNALS_SESSION_COOKIE', 'ssid'),
     ],
 
+    'retention' => [
+        'days' => ['events' => 90, 'identities' => 180, 'sessions' => 180, 'geo' => 30, 'rollups' => 365, 'logs' => 90, 'deliveries' => 90, 'recordings' => 30],
+        'owners' => [],
+    ],
+
     'recording' => [
         'events' => [
             'checkout.started' => env('SIGNALS_RECORDING_EVENT_CHECKOUT_STARTED', true),

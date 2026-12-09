@@ -4,7 +4,8 @@
   "owns": {
     "table:signal_daily_metrics": [
       "AIArmada\\Signals\\Features\\Reporting\\Actions\\AggregateDailyMetrics",
-      "AIArmada\\Signals\\Features\\Reporting\\Actions\\DetachReportsFromProperty"
+      "AIArmada\\Signals\\Features\\Reporting\\Actions\\DetachReportsFromProperty",
+      "AIArmada\\Signals\\Features\\Reporting\\Actions\\PruneDailyMetrics"
     ],
     "table:signal_goals": [
       "AIArmada\\Signals\\Features\\Reporting\\Actions\\DetachReportsFromProperty",

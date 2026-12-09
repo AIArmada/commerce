@@ -26,6 +26,7 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
+        $app->bind(\AIArmada\Signals\Features\Alerts\Api\PruneAlertHistory::class, \AIArmada\Signals\Features\Alerts\Actions\PruneAlertRecords::class);
         $app->bind(AlertRuleAdministration::class, AdministerAlertRule::class);
         $app->bind(AlertLogAdministration::class, DeleteAlertLog::class);
         $app->bind(AlertReadState::class, SetAlertReadState::class);

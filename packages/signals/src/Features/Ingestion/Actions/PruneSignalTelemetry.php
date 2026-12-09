@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\Signals\Features\Ingestion\Actions;
+
+use AIArmada\Signals\Features\Alerts\Api\PruneAlertHistory;
+use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
+use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Api\PruneRollups;
+use AIArmada\Signals\Support\RetentionPolicy;
+use Carbon\CarbonImmutable;
+
+final readonly class PruneSignalTelemetry
+{
+    public function __construct(private PruneRollups $rollups, private PruneAlertHistory $alerts) {}
+
+    public function run(int $limit = 500): int
+    {
+        $limit = max(1, min(1000, $limit));
+        $now = CarbonImmutable::now();
+        $count = 0;
+
+        foreach (TrackedProperty::query()->forOwner()->lazyById(100) as $property) {
+            $count += $this->pruneProperty($property, $now, $limit);
+        }
+
+        return $count;
+    }
+
+    private function pruneProperty(TrackedProperty $property, CarbonImmutable $now, int $limit): int
+    {
+        $cutoff = fn (string $kind): CarbonImmutable => $now->subDays(RetentionPolicy::days($kind, $property->owner_type, $property->owner_id, $property->settings));
+
+        $count = $property->getConnection()->transaction(function () use ($property, $cutoff, $limit, $now): int {
+            $events = SignalEvent::query()->forOwner()->where('tracked_property_id', $property->id);
+            $sessions = SignalSession::query()->forOwner()->where('tracked_property_id', $property->id);
+            $identities = SignalIdentity::query()->forOwner()->where('tracked_property_id', $property->id);
+            $consents = SignalConsent::query()->forOwner()->where('tracked_property_id', $property->id)
+                ->where('status', 'granted')->where('expires_at', '<=', $now);
+            $ids = (clone $consents)->orderBy('id')->limit($limit)->lockForUpdate()->pluck('id');
+            $count = $consents->whereIn('id', $ids)->update(['status' => 'expired', 'token_hash' => null, 'purposes' => '[]', 'decided_at' => $now]);
+
+            $geo = (clone $sessions)->whereNotNull('geolocation_captured_at')
+                ->where('geolocation_captured_at', '<', $cutoff('geo'));
+            $ids = (clone $geo)->orderBy('id')->limit($limit)->lockForUpdate()->pluck('id');
+            $count += $geo->whereIn('id', $ids)->update([
+                'latitude' => null, 'longitude' => null, 'accuracy_meters' => null,
+                'geolocation_source' => null, 'geolocation_captured_at' => null,
+                'resolved_country_code' => null, 'resolved_country_name' => null,
+                'resolved_state' => null, 'resolved_city' => null, 'resolved_postcode' => null,
+                'resolved_formatted_address' => null, 'reverse_geocode_provider' => null, 'reverse_geocoded_at' => null,
+            ]);
+
+            $expired = (clone $events)->where('occurred_at', '<', $cutoff('events'));
+            $ids = (clone $expired)->orderBy('id')->limit($limit)->lockForUpdate()->pluck('id');
+            $count += $expired->whereIn('id', $ids)->delete();
+
+            $expiredSessions = (clone $sessions)->where('started_at', '<', $cutoff('sessions'))
+                ->where(fn ($query) => $query->whereNull('ended_at')->orWhere('ended_at', '<', $cutoff('sessions')))
+                ->whereDoesntHave('events');
+            $ids = (clone $expiredSessions)->orderBy('id')->limit($limit)->lockForUpdate()->pluck('id');
+            $count += $expiredSessions->whereIn('id', $ids)->delete();
+
+            $expiredIdentities = (clone $identities)->where('last_seen_at', '<', $cutoff('identities'))
+                ->whereDoesntHave('events')->whereDoesntHave('sessions');
+            $ids = (clone $expiredIdentities)->orderBy('id')->limit($limit)->lockForUpdate()->pluck('id');
+
+            return $count + $expiredIdentities->whereIn('id', $ids)->delete();
+        });
+
+        return $count
+            + $this->rollups->prune($property->id, $cutoff('rollups'), $limit)
+            + $this->alerts->prune($property->id, $cutoff('logs'), $cutoff('deliveries'), $limit);
+    }
+}

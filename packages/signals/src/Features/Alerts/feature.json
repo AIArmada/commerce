@@ -12,13 +12,15 @@
       "AIArmada\\Signals\\Features\\Alerts\\Actions\\SetAlertReadState",
       "AIArmada\\Signals\\Features\\Alerts\\Actions\\DetachAlertsFromProperty",
       "AIArmada\\Signals\\Features\\Alerts\\Actions\\DeleteAlertRuleHistory",
-      "AIArmada\\Signals\\Features\\Alerts\\Actions\\DeleteAlertLog"
+      "AIArmada\\Signals\\Features\\Alerts\\Actions\\DeleteAlertLog",
+      "AIArmada\\Signals\\Features\\Alerts\\Actions\\PruneAlertRecords"
     ],
     "table:signal_alert_deliveries": [
       "AIArmada\\Signals\\Features\\Alerts\\Actions\\SignalAlertDispatcher",
       "AIArmada\\Signals\\Features\\Alerts\\Actions\\ProcessAlertDelivery",
       "AIArmada\\Signals\\Features\\Alerts\\Actions\\DeleteAlertRuleHistory",
-      "AIArmada\\Signals\\Features\\Alerts\\Actions\\DeleteAlertLog"
+      "AIArmada\\Signals\\Features\\Alerts\\Actions\\DeleteAlertLog",
+      "AIArmada\\Signals\\Features\\Alerts\\Actions\\PruneAlertRecords"
     ]
   },
   "extensions": {}

@@ -28,6 +28,7 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
+        $app->bind(\AIArmada\Signals\Features\Reporting\Api\PruneRollups::class, \AIArmada\Signals\Features\Reporting\Actions\PruneDailyMetrics::class);
         $app->bind(SavedReportAdministration::class, AdministerSavedReport::class);
         $app->bind(SegmentAdministration::class, AdministerSegment::class);
         $app->bind(GoalAdministration::class, AdministerGoal::class);
