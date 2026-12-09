@@ -224,9 +224,6 @@ class SubscriptionItem extends Model
         return $this->subscription?->onGracePeriod() ?? false;
     }
 
-    /**
-     * Get the total amount for this item (unit_amount * quantity).
-     */
     public function totalAmount(): int
     {
         $amount = $this->unit_amount ?? 0;

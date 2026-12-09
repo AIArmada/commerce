@@ -37,9 +37,6 @@ class Coupon implements Arrayable, Jsonable, JsonSerializable
         };
     }
 
-    /**
-     * Get the coupon ID (voucher code).
-     */
     public function id(): string
     {
         return $this->voucher->code;
@@ -55,11 +52,6 @@ class Coupon implements Arrayable, Jsonable, JsonSerializable
         return $this->voucher->type === VoucherType::Percentage;
     }
 
-    /**
-     * Get the discount percentage for the coupon.
-     *
-     * Note: Voucher stores percentage in basis points (1000 = 10.00%).
-     */
     public function percentOff(): ?float
     {
         if (! $this->isPercentage()) {
@@ -78,9 +70,6 @@ class Coupon implements Arrayable, Jsonable, JsonSerializable
         return $this->formatAmount($this->rawAmountOff() ?? 0);
     }
 
-    /**
-     * Get the raw amount off for the coupon (in smallest currency unit).
-     */
     public function rawAmountOff(): ?int
     {
         if ($this->isPercentage() || $this->voucher->type === VoucherType::FreeShipping) {
@@ -90,11 +79,6 @@ class Coupon implements Arrayable, Jsonable, JsonSerializable
         return (int) $this->voucher->value;
     }
 
-    /**
-     * Determine if this is an amount_off coupon with forever duration.
-     *
-     * Note: Vouchers use metadata.duration for duration control.
-     */
     public function isForeverAmountOff(): bool
     {
         if ($this->isPercentage()) {
@@ -123,9 +107,6 @@ class Coupon implements Arrayable, Jsonable, JsonSerializable
         };
     }
 
-    /**
-     * Get the duration in months (for repeating coupons).
-     */
     public function durationInMonths(): ?int
     {
         if ($this->duration() !== 'repeating') {
@@ -143,9 +124,6 @@ class Coupon implements Arrayable, Jsonable, JsonSerializable
         return $months > 0 ? $months : null;
     }
 
-    /**
-     * Determine if the coupon is valid (active, started, not expired).
-     */
     public function isValid(): bool
     {
         if (! ($this->voucher->status === VoucherStatus::Active)) {

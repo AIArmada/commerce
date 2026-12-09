@@ -64,9 +64,6 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
         return $this->purchase->getCurrency();
     }
 
-    /**
-     * Get the raw total amount in cents.
-     */
     public function rawTotal(): int
     {
         return $this->purchase->getAmountInCents();
@@ -79,7 +76,6 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
 
     public function subtotal(): string
     {
-        // CHIP doesn't separate tax, so subtotal equals total
         return $this->total();
     }
 
@@ -125,9 +121,6 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
         return $this->purchase->isPaid();
     }
 
-    /**
-     * Determine if the invoice is paid (alias for consistency with Stripe).
-     */
     public function isPaid(): bool
     {
         return $this->paid();
@@ -138,9 +131,6 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
         return $this->purchase->isPending();
     }
 
-    /**
-     * Determine if the invoice is open (alias for consistency with Stripe).
-     */
     public function isOpen(): bool
     {
         return $this->open();
@@ -151,9 +141,6 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
         return $this->purchase->isCancelled() || $this->purchase->status === 'released';
     }
 
-    /**
-     * Determine if the invoice is void (alias for consistency with Stripe).
-     */
     public function isVoid(): bool
     {
         return $this->voided();
@@ -312,10 +299,6 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
         ]);
     }
 
-    /**
-     * Sanitize a download filename so attacker-influenced purchase
-     * references cannot break out of the Content-Disposition header.
-     */
     private function safeFilename(string $name): string
     {
         $stripped = preg_replace('/\.pdf$/i', '', mb_trim($name));

@@ -43,9 +43,6 @@ class InvoiceLineItem implements Arrayable, Jsonable, JsonSerializable
         return (int) $this->product->quantity;
     }
 
-    /**
-     * Get the unit price in cents.
-     */
     public function unitPrice(): int
     {
         return $this->product->getPriceInCents();
@@ -56,9 +53,6 @@ class InvoiceLineItem implements Arrayable, Jsonable, JsonSerializable
         return $this->formatAmount($this->unitPrice());
     }
 
-    /**
-     * Get the total amount in cents.
-     */
     public function total(): int
     {
         return $this->unitPrice() * $this->quantity();

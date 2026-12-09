@@ -71,9 +71,6 @@ class Discount implements Arrayable, Jsonable, JsonSerializable
         return null;
     }
 
-    /**
-     * Get the date that the coupon was applied.
-     */
     public function start(): ?CarbonInterface
     {
         if (isset($this->discount['start'])) {

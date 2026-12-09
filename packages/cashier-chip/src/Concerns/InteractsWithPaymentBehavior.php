@@ -4,15 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\CashierChip\Concerns;
 
-/**
- * Payment behavior for subscription operations.
- *
- * CANONICAL for subscription payment behavior workflow settings.
- * Unlike InteractsWithChip (which provides gateway access), this
- * trait controls how subscription changes handle payment failures.
- *
- * @see InteractsWithChip for CHIP gateway client access.
- */
 trait InteractsWithPaymentBehavior
 {
     public const PAYMENT_BEHAVIOR_DEFAULT_INCOMPLETE = 'default_incomplete';

@@ -41,9 +41,6 @@ class SubscriptionBuilder
 
     protected bool $skipTrial = false;
 
-    /**
-     * The billing interval (day, week, month, year).
-     */
     protected string $billingInterval = 'month';
 
     protected int $billingIntervalCount = 1;

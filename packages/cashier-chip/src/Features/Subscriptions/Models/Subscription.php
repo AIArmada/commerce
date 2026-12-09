@@ -248,9 +248,6 @@ class Subscription extends Model implements SubscriptionRecord
         return $this->items()->where('chip_price', $price)->firstOrFail();
     }
 
-    /**
-     * Determine if the subscription is active, on trial, or within its grace period.
-     */
     public function valid(): bool
     {
         return ! $this->paused() && ($this->active() || $this->onTrial() || $this->onGracePeriod());
@@ -315,9 +312,6 @@ class Subscription extends Model implements SubscriptionRecord
         }
     }
 
-    /**
-     * Determine if the subscription is recurring and not on trial.
-     */
     public function recurring(): bool
     {
         return ! $this->onTrial() && ! $this->canceled();
@@ -333,9 +327,6 @@ class Subscription extends Model implements SubscriptionRecord
             ->whereNull('ends_at');
     }
 
-    /**
-     * Determine if the subscription is no longer active.
-     */
     public function canceled(): bool
     {
         return ! is_null($this->ends_at);
@@ -351,9 +342,6 @@ class Subscription extends Model implements SubscriptionRecord
         $query->whereNull('ends_at');
     }
 
-    /**
-     * Determine if the subscription has ended and the grace period has expired.
-     */
     public function ended(): bool
     {
         return $this->canceled() && ! $this->onGracePeriod();
@@ -403,9 +391,6 @@ class Subscription extends Model implements SubscriptionRecord
         $this->scopeWhereNotOnTrial($query);
     }
 
-    /**
-     * Determine if the subscription is within its grace period after cancellation.
-     */
     public function onGracePeriod(): bool
     {
         return $this->ends_at && $this->ends_at->isFuture();
@@ -644,9 +629,6 @@ class Subscription extends Model implements SubscriptionRecord
         return $timezone ? $this->next_billing_at->copy()->setTimezone($timezone) : $this->next_billing_at->copy();
     }
 
-    /**
-     * Charge the subscription using the default payment method (recurring token).
-     */
     public function charge(?int $amount = null): Payment
     {
         $customer = $this->customer;
@@ -678,9 +660,6 @@ class Subscription extends Model implements SubscriptionRecord
         );
     }
 
-    /**
-     * Get the recurring token (payment method) for this subscription.
-     */
     public function recurringToken(): ?string
     {
         return $this->recurring_token ?? $this->customer?->defaultPaymentMethod()?->id();
@@ -787,12 +766,6 @@ class Subscription extends Model implements SubscriptionRecord
         return $payment;
     }
 
-    /**
-     * Sync the CHIP status of the subscription.
-     *
-     * Since CHIP doesn't have native subscriptions, this method
-     * recalculates the status based on local state.
-     */
     public function syncChipStatus(): void
     {
         app(UpdateSubscriptionLifecycle::class)->syncChipStatus($this);
@@ -978,14 +951,6 @@ class Subscription extends Model implements SubscriptionRecord
         }
     }
 
-    /**
-     * Calculate the total subscription amount based on items.
-     *
-     * Unknown item prices (null unit_amount) count as zero here so display
-     * and reporting paths stay total-tolerant. Money movement must never
-     * rely on this coercion: check hasUnknownPrices() first and fail
-     * closed when any price is unknown.
-     */
     public function calculateSubscriptionAmount(): int
     {
         $this->loadMissing('items');
@@ -1014,18 +979,11 @@ class Subscription extends Model implements SubscriptionRecord
         );
     }
 
-    /**
-     * Calculate the amount due for the next renewal (items minus any
-     * coupon discount that is still within its duration window).
-     */
     public function renewalAmount(): int
     {
         return max(0, $this->calculateSubscriptionAmount() - $this->applicableCouponDiscount());
     }
 
-    /**
-     * Resolve the stored coupon discount honoring its duration window.
-     */
     public function applicableCouponDiscount(): int
     {
         $discount = (int) ($this->coupon_discount ?? 0);
@@ -1211,9 +1169,6 @@ class Subscription extends Model implements SubscriptionRecord
         return app(UpdateSubscriptionDiscount::class)->retrieveCoupon($couponId);
     }
 
-    /**
-     * Calculate when the discount ends based on duration.
-     */
     protected function calculateDiscountEnd(): ?CarbonInterface
     {
         if (! $this->coupon_applied_at || ! $this->coupon_duration) {

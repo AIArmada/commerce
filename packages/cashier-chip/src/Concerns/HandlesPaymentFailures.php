@@ -7,14 +7,8 @@ namespace AIArmada\CashierChip\Concerns;
 use AIArmada\CashierChip\Exceptions\IncompletePayment;
 use AIArmada\CashierChip\Payment\Payment;
 
-/**
- * Handles payment failures during subscription operations.
- */
 trait HandlesPaymentFailures
 {
-    /**
-     * Indicates if incomplete payments should be validated automatically.
-     */
     protected bool $validateIncompletePayment = true;
 
     /**

@@ -54,9 +54,6 @@ trait ManagesPaymentMethods
         return collect($paymentMethods)->map(fn ($paymentMethod) => new PaymentMethod($this, $paymentMethod));
     }
 
-    /**
-     * Get a specific recurring token by ID.
-     */
     public function findPaymentMethod(#[SensitiveParameter] string $paymentMethodId): ?PaymentMethod
     {
         if (! $this->exists || $this->getKey() === null) {

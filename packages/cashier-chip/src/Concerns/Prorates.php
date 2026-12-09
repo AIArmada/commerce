@@ -4,18 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\CashierChip\Concerns;
 
-/**
- * Proration behavior for subscription changes.
- *
- * Note: CHIP doesn't support proration natively like Stripe.
- * These methods are provided for API compatibility, but proration
- * logic must be handled at the application level.
- */
 trait Prorates
 {
-    /**
-     * Indicates if the price change should be prorated.
-     */
     protected string $prorationBehavior = 'create_prorations';
 
     /**

@@ -8,9 +8,6 @@ use AIArmada\CashierChip\Payment\Payment;
 
 final class IncompletePayment extends CashierChipException
 {
-    /**
-     * The CHIP Payment instance.
-     */
     public Payment $payment;
 
     /**
@@ -64,9 +61,6 @@ final class IncompletePayment extends CashierChipException
         );
     }
 
-    /**
-     * Get the CHIP Payment instance.
-     */
     public function payment(): Payment
     {
         return $this->payment;

@@ -8,9 +8,6 @@ use AIArmada\CashierChip\Concerns\AllowsCoupons;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Traits\Conditionable;
 
-/**
- * Fluent builder for creating CHIP checkout sessions.
- */
 class CheckoutBuilder
 {
     use AllowsCoupons;

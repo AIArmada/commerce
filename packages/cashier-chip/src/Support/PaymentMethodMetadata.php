@@ -4,12 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\CashierChip\Support;
 
-/**
- * Builds minimal metadata payloads for stored payment methods.
- *
- * CHIP purchase/token payloads are large and carry PII; only the fields
- * needed to identify and describe the method are retained.
- */
 final class PaymentMethodMetadata
 {
     /**

@@ -9,9 +9,6 @@ use AIArmada\CashierChip\Payment\Payment;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
-/**
- * Host-facing subscription behavior for configurable Eloquent billable relations.
- */
 interface SubscriptionRecord
 {
     public function valid(): bool;

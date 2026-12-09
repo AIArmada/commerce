@@ -107,9 +107,6 @@ final readonly class SyncChipPurchaseStatus
         );
     }
 
-    /**
-     * CHIP exposes card digits as the trailing digits of transaction_data.extra.masked_pan.
-     */
     private function lastFourFromMaskedPan(mixed $maskedPan): ?string
     {
         if (! is_string($maskedPan) || preg_match('/(\d{4})$/', $maskedPan, $matches) !== 1) {

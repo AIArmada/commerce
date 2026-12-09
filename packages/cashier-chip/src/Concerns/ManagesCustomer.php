@@ -189,23 +189,11 @@ trait ManagesCustomer
         return config('cashier-chip.currency', 'MYR');
     }
 
-    /**
-     * Get the customer's balance as a formatted string.
-     *
-     * Note: CHIP doesn't natively support customer balances like Stripe.
-     * This returns a formatted zero balance for API compatibility.
-     */
     public function balance(): string
     {
         return $this->formatAmount($this->rawBalance());
     }
 
-    /**
-     * Get the customer's raw balance in the smallest currency unit.
-     *
-     * Note: CHIP doesn't natively support customer balances like Stripe.
-     * This returns 0 for API compatibility.
-     */
     public function rawBalance(): int
     {
         return 0;
@@ -221,9 +209,6 @@ trait ManagesCustomer
         return $this->rawBalance() < 0;
     }
 
-    /**
-     * Determine if the customer is not invoiceable.
-     */
     public function isNotTaxExempt(): bool
     {
         return true;

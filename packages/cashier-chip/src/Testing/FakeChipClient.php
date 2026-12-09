@@ -11,15 +11,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-/**
- * Fake CHIP client for testing CHIP API calls directly.
- *
- * CANONICAL data store for test doubles. Provides low-level mock
- * responses for every CHIP API endpoint using plain arrays.
- *
- * @see FakeChipCollectService wraps this client to provide the
- * same interface as the real ChipCollectService with typed DTOs.
- */
 class FakeChipClient
 {
     protected array $clients = [];
@@ -246,11 +237,6 @@ class FakeChipClient
         return $this->purchases[$purchaseId];
     }
 
-    /**
-     * Arm the next refundPurchase() call to return a pending_refund
-     * purchase instead of a completed refund payment. One-shot: the flag is
-     * consumed by the next refund of a known purchase.
-     */
     public function pendingRefundOnce(): void
     {
         $this->pendingRefundOnce = true;

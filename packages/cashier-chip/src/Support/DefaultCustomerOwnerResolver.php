@@ -11,19 +11,6 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Default owner resolver for billable customers.
- *
- * Ownership is proven in order:
- * - the model's own owner tuple when it defines one (global-only rows
- *   under explicit global context),
- * - the owner IS the customer (same class and key),
- * - an owned CHIP customer link,
- * - an owned subscription.
- *
- * Anything else fails closed with no rows. Models without an owner tuple
- * return all rows under explicit global context.
- */
 final class DefaultCustomerOwnerResolver implements CustomerOwnerResolver
 {
     /**

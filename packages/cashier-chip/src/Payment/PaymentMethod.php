@@ -12,12 +12,6 @@ use Illuminate\Database\Eloquent\Model;
 use JsonSerializable;
 use ReturnTypeWillChange;
 
-/**
- * CHIP Payment Method (Recurring Token) wrapper class.
- *
- * CHIP uses "Recurring Token" for saved payment methods,
- * similar to Stripe's PaymentMethod.
- */
 class PaymentMethod implements Arrayable, Jsonable, JsonSerializable
 {
     /**
@@ -68,17 +62,11 @@ class PaymentMethod implements Arrayable, Jsonable, JsonSerializable
         return is_string($id) && $id !== '' ? $id : null;
     }
 
-    /**
-     * Get the card brand when the local payment-method record has one.
-     */
     public function brand(): ?string
     {
         return $this->storedPaymentMethod?->brand;
     }
 
-    /**
-     * Get the last four digits when the local payment-method record has them.
-     */
     public function lastFour(): ?string
     {
         return $this->storedPaymentMethod?->last_four;

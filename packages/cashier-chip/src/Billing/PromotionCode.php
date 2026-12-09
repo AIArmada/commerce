@@ -39,9 +39,6 @@ class PromotionCode implements Arrayable, Jsonable, JsonSerializable
         return $this->code;
     }
 
-    /**
-     * Get the ID of the promotion code (same as code for vouchers).
-     */
     public function id(): string
     {
         return $this->code;

@@ -115,7 +115,6 @@ trait PerformsCharges
      */
     public function payWith(int $amount, array $paymentMethods, array $options = []): Payment
     {
-        // CHIP doesn't filter by payment method types, but we store them in options
         $options['payment_methods'] = $paymentMethods;
 
         return $this->createPayment($amount, $options);

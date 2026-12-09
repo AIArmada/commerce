@@ -6,14 +6,6 @@ namespace AIArmada\CashierChip\Support;
 
 use InvalidArgumentException;
 
-/**
- * Validates merchant redirect/callback URLs handed to CHIP.
- *
- * These URLs drive browser redirects (success/failure/cancel) and CHIP
- * server callbacks, so they must be absolute http(s) URLs. Hosts may be
- * further restricted via `cashier-chip.redirects.allowed_hosts`; an empty
- * list allows any host.
- */
 final class RedirectUrlValidator
 {
     public static function assertValid(?string $url, string $option): void

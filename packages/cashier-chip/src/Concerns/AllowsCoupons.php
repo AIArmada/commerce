@@ -164,9 +164,6 @@ trait AllowsCoupons
         return $coupon->calculateDiscount($amount);
     }
 
-    /**
-     * Record coupon usage after successful application.
-     */
     protected function recordCouponUsage(string $couponId, int $discountAmount, mixed $redeemedBy = null): void
     {
         $service = VoucherIntegration::service();

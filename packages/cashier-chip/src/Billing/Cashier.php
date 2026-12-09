@@ -16,23 +16,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use InvalidArgumentException;
 
-/**
- * Main Cashier class for CHIP payment gateway.
- */
 final class Cashier
 {
     public const VERSION = '1.0.0';
 
     public static bool $registersRoutes = true;
 
-    /**
-     * Indicates if Cashier will mark past due subscriptions as inactive.
-     */
     public static bool $deactivatePastDue = true;
 
-    /**
-     * Indicates if Cashier will mark incomplete subscriptions as inactive.
-     */
     public static bool $deactivateIncomplete = true;
 
     /**
@@ -215,9 +206,6 @@ final class Cashier
         static::getFake()?->reset();
     }
 
-    /**
-     * Snapshot boot-time defaults so Octane can restore them on each request.
-     */
     public static function rememberOctaneDefaults(): void
     {
         self::$octaneDefaults = [
@@ -231,9 +219,6 @@ final class Cashier
         ];
     }
 
-    /**
-     * Restore boot-time defaults before handling the next Octane request.
-     */
     public static function restoreOctaneDefaults(): void
     {
         static::unfake();

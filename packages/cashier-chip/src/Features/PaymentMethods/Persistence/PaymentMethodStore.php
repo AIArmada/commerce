@@ -39,8 +39,6 @@ final class PaymentMethodStore implements PaymentMethodStoreInterface
 
     private function findModelForBillable(Model $billable, string $recurringToken): ?StoredPaymentMethod
     {
-        // Tokens are encrypted at rest with a random IV, so ciphertext cannot
-        // be matched in SQL; compare decrypted values after fetching.
         /** @var StoredPaymentMethod|null $paymentMethod */
         $paymentMethod = $this->queryForBillable($billable)->get()->first(
             fn (StoredPaymentMethod $paymentMethod): bool => $this->tokenMatches($paymentMethod, $recurringToken)

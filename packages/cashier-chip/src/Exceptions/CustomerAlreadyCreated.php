@@ -8,9 +8,6 @@ use Illuminate\Database\Eloquent\Model;
 
 final class CustomerAlreadyCreated extends CashierChipException
 {
-    /**
-     * Create a new CustomerAlreadyCreated exception.
-     */
     public static function exists(Model $owner): static
     {
         $chipId = method_exists($owner, 'chipId') ? $owner->chipId() : null;

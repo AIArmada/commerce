@@ -14,15 +14,6 @@ use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\Chip\Services\ChipCollectService;
 use Mockery;
 
-/**
- * Fake CHIP Collect Service for testing as a ChipCollectService drop-in.
- *
- * CANONICAL test double for code depending on ChipCollectService.
- * Wraps FakeChipClient (the canonical data store) and provides typed
- * DTO responses matching the real service interface.
- *
- * @see FakeChipClient for low-level CHIP API mock responses.
- */
 class FakeChipCollectService extends ChipCollectService
 {
     protected FakeChipClient $fakeClient;

@@ -13,9 +13,6 @@ final class SubscriptionRenewed
 
     public readonly RecordReference $subscription;
 
-    /**
-     * The gateway purchase identifier, null for zero-amount renewals.
-     */
     public readonly ?string $purchaseId;
 
     public function __construct(RecordReference $subscription, ?string $purchaseId = null)

@@ -38,12 +38,8 @@ class InvoicePayment implements Arrayable, Jsonable, JsonSerializable
         return MoneyFormatter::formatMinor($this->rawAmount(), $this->currency());
     }
 
-    /**
-     * Get the raw allocated amount in the smallest currency unit.
-     */
     public function rawAmount(): int
     {
-        // CHIP stores amounts in smallest unit (cents/sen)
         return $this->purchase->payment?->getAmountInCents() ?? 0;
     }
 

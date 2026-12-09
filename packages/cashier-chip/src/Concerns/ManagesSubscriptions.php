@@ -15,9 +15,6 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 trait ManagesSubscriptions
 {
-    /**
-     * Get the model-level generic trial end timestamp, if the billable model supports it.
-     */
     private function genericTrialEndsAtValue(): ?CarbonImmutable
     {
         if (! $this->supportsGenericTrialAttribute()) {
@@ -41,9 +38,6 @@ trait ManagesSubscriptions
         return null;
     }
 
-    /**
-     * Determine whether the underlying model can safely expose a generic trial attribute.
-     */
     private function supportsGenericTrialAttribute(): bool
     {
         return array_key_exists('trial_ends_at', $this->getAttributes())
@@ -92,9 +86,6 @@ trait ManagesSubscriptions
         return ! $price || $subscription->hasPrice($price);
     }
 
-    /**
-     * Determine if the CHIP model is on a "generic" trial at the model level.
-     */
     public function onGenericTrial(): bool
     {
         return $this->genericTrialEndsAtValue()?->isFuture() ?? false;
@@ -105,9 +96,6 @@ trait ManagesSubscriptions
         $query->whereNotNull('trial_ends_at')->where('trial_ends_at', '>', CarbonImmutable::now());
     }
 
-    /**
-     * Determine if the CHIP model's "generic" trial at the model level has expired.
-     */
     public function hasExpiredGenericTrial(): bool
     {
         return $this->genericTrialEndsAtValue()?->isPast() ?? false;

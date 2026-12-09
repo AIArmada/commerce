@@ -18,11 +18,6 @@ use JsonSerializable;
 use ReturnTypeWillChange;
 use Symfony\Component\HttpFoundation\Response;
 
-/**
- * CHIP Checkout wrapper class.
- *
- * Creates CHIP purchases that redirect the customer to CHIP's checkout page.
- */
 class Checkout implements Arrayable, Jsonable, JsonSerializable, Responsable
 {
     protected ?Model $owner;

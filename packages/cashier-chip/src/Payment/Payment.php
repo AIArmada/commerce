@@ -16,11 +16,6 @@ use Illuminate\Support\Traits\ForwardsCalls;
 use JsonSerializable;
 use ReturnTypeWillChange;
 
-/**
- * CHIP Payment (Purchase) wrapper class.
- *
- * CHIP uses "Purchase" as its payment object, similar to Stripe's PaymentIntent.
- */
 class Payment implements Arrayable, Jsonable, JsonSerializable
 {
     use ForwardsCalls;
@@ -55,9 +50,6 @@ class Payment implements Arrayable, Jsonable, JsonSerializable
         return MoneyFormatter::formatMinor($this->rawAmount(), $this->currency());
     }
 
-    /**
-     * Get the raw total amount that will be paid (in cents/minor units).
-     */
     public function rawAmount(): int
     {
         return $this->purchase->getAmountInCents();
@@ -113,9 +105,6 @@ class Payment implements Arrayable, Jsonable, JsonSerializable
         return $this->isPending() && ! empty($this->checkoutUrl());
     }
 
-    /**
-     * Determine if the payment has funds on hold that can be captured.
-     */
     public function requiresCapture(): bool
     {
         return $this->purchase->isOnHold();
