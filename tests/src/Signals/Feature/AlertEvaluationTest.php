@@ -100,7 +100,7 @@ it('evaluates conversion rates through filtered streaming', function (): void {
     $result = app(SignalAlertEvaluator::class)->evaluate($rule);
 
     expect($result['matched'])->toBeTrue()
-        ->and($result['metric_value'])->toBe(50.0);
+        ->and($result['metric_value'])->toBe(33.33);
 });
 
 it('honors numeric not-equals and numeric-string contains filters', function (): void {

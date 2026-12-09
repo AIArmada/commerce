@@ -20,7 +20,7 @@ final readonly class CalculateEventMetric implements EventMetricQuery
             return $this->calculateDatabaseMetricValue($rule);
         }
 
-        $events = $this->filteredEvents($rule);
+        $events = $this->filteredEvents($rule, $rule->metricKey === 'conversion_rate');
 
         return match ($rule->metricKey) {
             'events', 'event_count' => (float) $events->count(),
@@ -38,15 +38,11 @@ final readonly class CalculateEventMetric implements EventMetricQuery
 
         if ($rule->metricKey === 'conversion_rate') {
             $totals = $query
-                ->selectRaw("SUM(CASE WHEN event_category = 'page_view' THEN 1 ELSE 0 END) as page_views")
-                ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions")
+                ->selectRaw('COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ')) as visitors')
+                ->selectRaw(ReportActor::CONVERTED_VISITORS . ' as converted_visitors')
                 ->toBase()
                 ->first();
-            $pageViews = (float) ($totals->page_views ?? 0);
-
-            return $pageViews === 0.0
-                ? 0.0
-                : round(((float) ($totals->conversions ?? 0) / $pageViews) * 100, 4);
+            return ReportActor::conversionRate((int) ($totals->converted_visitors ?? 0), (int) ($totals->visitors ?? 0));
         }
 
         return match ($rule->metricKey) {
@@ -99,15 +95,27 @@ final readonly class CalculateEventMetric implements EventMetricQuery
      */
     private function calculateConversionRate(LazyCollection $events): float
     {
-        $pageViews = 0;
-        $conversions = 0;
+        $visitors = 0;
+        $convertedVisitors = 0;
+        $previousActor = null;
+        $converted = false;
 
         foreach ($events as $event) {
-            $pageViews += $event->event_category === 'page_view' ? 1 : 0;
-            $conversions += $event->event_category === 'conversion' ? 1 : 0;
+            $actor = ReportActor::eventKey($event);
+
+            if ($actor !== $previousActor) {
+                $visitors++;
+                $previousActor = $actor;
+                $converted = false;
+            }
+
+            if (! $converted && $event->event_category === 'conversion') {
+                $convertedVisitors++;
+                $converted = true;
+            }
         }
 
-        return $pageViews === 0 ? 0.0 : round(($conversions / $pageViews) * 100, 4);
+        return ReportActor::conversionRate($convertedVisitors, $visitors);
     }
 
     /**
@@ -153,11 +161,12 @@ final readonly class CalculateEventMetric implements EventMetricQuery
      *
      * @return LazyCollection<int, SignalEvent>
      */
-    private function filteredEvents(EventMetric $rule): LazyCollection
+    private function filteredEvents(EventMetric $rule, bool $orderByActor = false): LazyCollection
     {
         $filters = $this->eventFilters($rule);
 
         return $this->baseQuery($rule)
+            ->when($orderByActor, fn (Builder $query): Builder => $query->orderByRaw(ReportActor::EVENT_KEY))
             ->cursor()
             ->filter(fn (SignalEvent $event): bool => $this->matchesPropertyFilters($event, $filters))
             ->values();
