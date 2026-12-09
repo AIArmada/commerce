@@ -233,7 +233,7 @@ it('filters nested traits on the direct untrusted identify action', function ():
     ]);
 });
 
-it('keeps trusted recorder properties unfiltered by the recursive privacy filter', function (): void {
+it('filters sensitive trusted recorder properties recursively', function (): void {
     $property = sig01_property('trusted-recorder');
 
     $event = app(IngestSignalEvent::class)->handle($property, [
@@ -243,7 +243,7 @@ it('keeps trusted recorder properties unfiltered by the recursive privacy filter
     ], trusted: true);
 
     expect($event->fresh()->properties)->toEqual([
-        'context' => ['email' => 'trusted@example.test', 'plan' => 'pro'],
+        'context' => ['plan' => 'pro'],
     ]);
 });
 
@@ -259,4 +259,19 @@ it('blocks personal keys regardless of case or separator spelling', function ():
             'plan' => 'pro',
         ],
     ]))->toBe(['context' => ['plan' => 'pro']]);
+});
+
+it('removes credential keys and strips URL queries and fragments in both trust modes', function (): void {
+    $filter = app(\AIArmada\Signals\Features\Ingestion\Support\SignalPropertyFilter::class);
+    config()->set('signals.features.privacy.property_allowlist', ['*']);
+
+    foreach ([false, true] as $trusted) {
+        expect($filter->filter([
+            'context' => ['api_key' => 'private', 'password' => 'private', 'form_values' => ['field' => 'private'], 'plan' => 'pro'],
+            'url' => 'https://example.test/path?credential=private#private',
+        ], $trusted))->toBe(['context' => ['plan' => 'pro'], 'url' => 'https://example.test/path']);
+    }
+
+    expect($filter->safeUrl('https://user:password@example.test/path'))->toBeNull()
+        ->and($filter->safePath('/path?token=private#private'))->toBe('/path');
 });

@@ -11,8 +11,6 @@ use AIArmada\Signals\Features\Ingestion\Api\BrowserProperty;
 use AIArmada\Signals\Features\Ingestion\Api\BrowserPropertyResolver;
 use AIArmada\Signals\Support\Http\SignalsBrowserContextManager;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Throwable;
 
@@ -74,7 +72,6 @@ final class SignalsTrackerRenderer implements TrackerMarkup
                     && (bool) config('signals.features.geolocation.enabled', true),
             ) ? 'true' : 'false',
             'data-external-id' => $this->externalId($overrides),
-            'data-email' => $this->email($overrides),
             'data-page-properties' => $pageProperties === [] ? null : $this->jsonEncode($pageProperties),
             'data-interaction-rules' => $interactionRules === [] ? null : $this->jsonEncode($interactionRules),
             'data-inline-tracking' => $this->boolOverride(
@@ -148,41 +145,6 @@ final class SignalsTrackerRenderer implements TrackerMarkup
         return is_scalar($identifier) ? (string) $identifier : null;
     }
 
-    /**
-     * @param  array<string, mixed>  $overrides
-     */
-    private function email(array $overrides): ?string
-    {
-        $override = $this->normalizeString($overrides['email'] ?? null);
-
-        if ($override !== null) {
-            return $override;
-        }
-
-        if (! (bool) config('signals.integrations.browser.identify.enabled', true)) {
-            return null;
-        }
-
-        if (! (bool) config('signals.features.auth_tracking.enabled', false)) {
-            return null;
-        }
-
-        $user = $this->authenticatedUser();
-
-        if (! $user instanceof Authenticatable) {
-            return null;
-        }
-
-        if ($user instanceof MustVerifyEmail) {
-            return $this->normalizeString($user->getEmailForVerification());
-        }
-
-        if ($user instanceof Model) {
-            return $this->normalizeString($user->getAttribute('email'));
-        }
-
-        return null;
-    }
 
     /**
      * @param  array<string, mixed>  $overrides

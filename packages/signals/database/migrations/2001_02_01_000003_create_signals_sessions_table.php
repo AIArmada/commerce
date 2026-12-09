@@ -37,7 +37,6 @@ return new class extends Migration
             $table->text('resolved_formatted_address')->nullable();
             $table->string('reverse_geocode_provider', 50)->nullable();
             $table->timestampTz('reverse_geocoded_at')->nullable();
-            $table->jsonb('raw_reverse_geocode_payload')->nullable();
             $table->string('device_type')->nullable();
             $table->string('device_brand', 100)->nullable();
             $table->string('device_model', 100)->nullable();
@@ -53,7 +52,6 @@ return new class extends Migration
             $table->string('utm_term')->nullable();
             $table->timestampTz('bounced_at')->nullable();
             $table->timestampTz('identified_as_bot_at')->nullable();
-            $table->text('user_agent')->nullable();
             $table->string('ip_address', 45)->nullable();
             $table->timestampsTz();
 

@@ -76,7 +76,17 @@ final readonly class IngestSignalEvent
 
         $occurredAt = $this->resolveOccurredAt($payload);
         $rawProperties = is_array($payload['properties'] ?? null) ? $payload['properties'] : null;
-        $properties = $trusted ? $rawProperties : $this->filterProperties($rawProperties);
+        $properties = $this->propertyFilter->filter($rawProperties, $trusted);
+        $payload['path'] = $this->propertyFilter->safePath($payload['path'] ?? null);
+        $payload['url'] = $this->propertyFilter->safeUrl($payload['url'] ?? null);
+        $payload['referrer'] = $this->propertyFilter->safeUrl($payload['referrer'] ?? null);
+
+        foreach (['source', 'medium', 'campaign', 'content', 'term', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'device_type', 'device_brand', 'device_model', 'browser', 'browser_version', 'os', 'os_version'] as $field) {
+            if (isset($payload[$field])) {
+                $payload[$field] = $this->propertyFilter->safeText($payload[$field]);
+            }
+        }
+
         $propertyTypes = $this->propertyTypeInferrer->infer($properties);
 
         try {
@@ -223,14 +233,6 @@ final readonly class IngestSignalEvent
         $this->alertEvaluation->afterIngest((string) $event->getKey(), (string) $event->tracked_property_id, $event->owner_type, $event->owner_id);
     }
 
-    /**
-     * @param  array<string, mixed>|null  $properties
-     * @return array<string, mixed>|null
-     */
-    private function filterProperties(?array $properties): ?array
-    {
-        return $this->propertyFilter->filter($properties);
-    }
 
     private function stringValue(mixed $value): ?string
     {

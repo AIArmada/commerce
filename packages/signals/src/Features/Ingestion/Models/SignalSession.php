@@ -46,7 +46,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $resolved_formatted_address
  * @property string|null $reverse_geocode_provider
  * @property CarbonImmutable|null $reverse_geocoded_at
- * @property array<string, mixed>|null $raw_reverse_geocode_payload
  * @property string|null $device_type
  * @property string|null $device_brand
  * @property string|null $device_model
@@ -55,7 +54,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $os
  * @property string|null $os_version
  * @property CarbonImmutable|null $identified_as_bot_at
- * @property string|null $user_agent
  * @property string|null $ip_address
  * @property string|null $referrer
  * @property string|null $utm_source
@@ -104,7 +102,6 @@ final class SignalSession extends Model
         'resolved_formatted_address',
         'reverse_geocode_provider',
         'reverse_geocoded_at',
-        'raw_reverse_geocode_payload',
         'device_type',
         'device_brand',
         'device_model',
@@ -113,7 +110,6 @@ final class SignalSession extends Model
         'os',
         'os_version',
         'identified_as_bot_at',
-        'user_agent',
         'ip_address',
         'referrer',
         'utm_source',
@@ -139,7 +135,6 @@ final class SignalSession extends Model
         'accuracy_meters' => 'integer',
         'geolocation_captured_at' => 'immutable_datetime',
         'reverse_geocoded_at' => 'immutable_datetime',
-        'raw_reverse_geocode_payload' => 'array',
     ];
 
     /**

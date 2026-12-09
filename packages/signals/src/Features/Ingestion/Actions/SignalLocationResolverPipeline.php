@@ -55,9 +55,7 @@ final class SignalLocationResolverPipeline
 
         [$result, $providerName] = $geocoderResult;
 
-        $storeRawPayload = (bool) config('signals.features.geolocation.reverse_geocode.store_raw_payload', false);
-
-        $session->getConnection()->transaction(function () use ($session, $result, $providerName, $storeRawPayload): void {
+        $session->getConnection()->transaction(function () use ($session, $result, $providerName): void {
             $locked = SignalSession::query()->whereKey($session->getKey())->lockForUpdate()->first();
 
             if ($locked === null || $locked->reverse_geocoded_at !== null
@@ -72,7 +70,6 @@ final class SignalLocationResolverPipeline
                 'resolved_city' => $result->city,
                 'resolved_postcode' => $result->postcode,
                 'resolved_formatted_address' => $result->formattedAddress,
-                'raw_reverse_geocode_payload' => $storeRawPayload ? $result->rawPayload : null,
                 'reverse_geocode_provider' => $providerName,
                 'reverse_geocoded_at' => CarbonImmutable::now(),
             ]);

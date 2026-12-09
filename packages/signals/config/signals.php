@@ -72,21 +72,18 @@ return [
     'features' => [
         'ua_parsing' => [
             'enabled' => true,
-            'store_raw' => true, // store the raw User-Agent string on signal_sessions
         ],
         'ip_tracking' => [
             'enabled' => true,
-            'anonymize' => false, // true = zero-out last octet (IPv4) / last 80 bits (IPv6)
         ],
         'auth_tracking' => [
             'enabled' => false, // opt-in: when true, links auth()->user() to SignalIdentity
         ],
         'geolocation' => [
-            'enabled' => true,  // allow browser geolocation coordinate capture via /collect/geo
+            'enabled' => false,
             'reverse_geocode' => [
                 'enabled' => false,  // opt-in: reverse-geocode coordinates to address fields
                 'async' => true,     // dispatch ReverseGeocodeSessionJob instead of inline
-                'store_raw_payload' => false, // persist raw provider response in raw_reverse_geocode_payload
             ],
         ],
         'monetary' => [
@@ -197,10 +194,10 @@ return [
                 'name' => 'Commerce Browser',
             ],
             'identify' => [
-                'enabled' => true,
+                'enabled' => false,
             ],
             'geolocation' => [
-                'enabled' => true,
+                'enabled' => false,
             ],
         ],
         'cart' => [
