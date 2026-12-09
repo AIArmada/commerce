@@ -513,6 +513,7 @@ jobs:
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer
         with:
+          extensions: 'intl, curl, json, mbstring, dom, pdo, pdo_pgsql, pgsql, zip, pcntl, posix'
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
           run-scripts: 'false'
@@ -527,6 +528,20 @@ jobs:
           path: var/cache/pest-timings.json
           key: pest-timings-v1-${{ github.sha }}
           restore-keys: pest-timings-v1-
+      - name: Restore Puppeteer cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/affiliate-pdf/node_modules
+          key: ${{ runner.os }}-${{ runner.arch }}-node-24-puppeteer-24.31.0
+      - name: Install PDF test prerequisites
+        run: |
+          if [[ ! -d "$HOME/.cache/affiliate-pdf/node_modules/puppeteer" ]]; then
+            mkdir -p "$HOME/.cache/affiliate-pdf"
+            npm install --prefix "$HOME/.cache/affiliate-pdf" --ignore-scripts --no-save --package-lock=false puppeteer@24.31.0
+          fi
+          echo "AFFILIATE_PDF_NODE_MODULES=$HOME/.cache/affiliate-pdf/node_modules" >> "$GITHUB_ENV"
+          echo "AFFILIATE_PDF_CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
       - name: Run Pest
         env:
           ENGAGEMENT_POSTGRES_CONCURRENCY: 'true'

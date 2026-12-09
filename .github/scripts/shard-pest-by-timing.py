@@ -15,6 +15,11 @@ ISOLATED_REWARDS_TESTS = (
     "tests/src/Rewards/Ledgers/RewardAdminRecipientLabelPostgresTest.php",
     "tests/src/Rewards/Ledgers/RewardPayoutPostgresRaceTest.php",
 )
+# Runs only in the postgres-integration job, which provisions PostGIS/H3
+# extensions the plain main-shard PostgreSQL service does not have.
+MAIN_SHARD_EXCLUDED_TESTS = (
+    "tests/src/Addressing/Support/SpatialLocationTest.php",
+)
 
 
 def normalize(raw):
@@ -118,6 +123,7 @@ def select(path, index, total, roots, seed_path=DEFAULT_SEED_PATH):
             if p.is_file() and p.name.endswith("Test.php")
         )
     files.difference_update(ISOLATED_REWARDS_TESTS)
+    files.difference_update(MAIN_SHARD_EXCLUDED_TESTS)
     timings = load_effective(path, seed_path=seed_path)
     known = [value for name, value in timings.items() if name in files and value > 0]
     default = statistics.median(known) if known else 1.0

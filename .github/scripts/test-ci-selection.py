@@ -226,7 +226,7 @@ class RepositoryPartitionTest(unittest.TestCase):
     def test_full_partition_is_disjoint_complete_and_slowest_first(self):
         expected = {p.as_posix() for p in Path("tests/src").rglob("*Test.php") if p.is_file()}
         self.assertTrue(expected)
-        isolated = set(sharder.ISOLATED_REWARDS_TESTS)
+        isolated = set(sharder.ISOLATED_REWARDS_TESTS) | set(sharder.MAIN_SHARD_EXCLUDED_TESTS)
         self.assertTrue(isolated.issubset(expected))
         self.assertIn('isolated-rewards', Path('.github/workflows/ci.yml').read_text())
         self.assertFalse(list(Path("tests/src").rglob("*.phpt")), "Review sharding for PHPT files")
