@@ -491,8 +491,7 @@ it('rolls back reverse geocoding when an enrichment resolver fails and allows re
         'longitude' => 101.6869,
     ]);
 
-    $pipeline = new SignalLocationResolverPipeline;
-    $pipeline->registerGeocoder(new class implements ReverseGeocoderContract
+    $geocoder = new class implements ReverseGeocoderContract
     {
         public function reverseGeocode(float $latitude, float $longitude): ?GeocodingResult
         {
@@ -503,7 +502,14 @@ it('rolls back reverse geocoding when an enrichment resolver fails and allows re
         {
             return 'test';
         }
-    });
+    };
+    $unavailable = Mockery::mock(ReverseGeocoderContract::class);
+    $unavailable->shouldReceive('reverseGeocode')->twice()->andReturnNull();
+    $unavailable->shouldNotReceive('getProviderName');
+    $unused = Mockery::mock(ReverseGeocoderContract::class);
+    $unused->shouldNotReceive('reverseGeocode');
+    $unused->shouldNotReceive('getProviderName');
+
     $resolver = new class implements SignalLocationResolverContract
     {
         public int $calls = 0;
@@ -517,7 +523,7 @@ it('rolls back reverse geocoding when an enrichment resolver fails and allows re
             }
         }
     };
-    $pipeline->registerResolver($resolver);
+    $pipeline = new SignalLocationResolverPipeline([$unavailable, $geocoder, $unused], [$resolver]);
 
     expect(fn () => $pipeline->run($session))->toThrow(RuntimeException::class, 'enrichment failed')
         ->and($session->fresh()->reverse_geocoded_at)->toBeNull()
@@ -526,6 +532,7 @@ it('rolls back reverse geocoding when an enrichment resolver fails and allows re
     $pipeline->run($session->fresh());
     expect($session->fresh()->reverse_geocoded_at)->not->toBeNull()
         ->and($session->fresh()->resolved_country_code)->toBe('MY')
+        ->and($session->fresh()->reverse_geocode_provider)->toBe('test')
         ->and($resolver->calls)->toBe(2);
 
     $pipeline->run($session->fresh());

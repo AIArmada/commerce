@@ -69,14 +69,12 @@ final class FeatureModule implements FeatureModuleContract
         $app->singleton(CommerceSignalsRecorder::class);
         $app->bind(BrowserPropertyResolver::class, ResolveBrowserProperty::class);
         $app->singleton(SignalLocationResolverPipeline::class, function ($app): SignalLocationResolverPipeline {
-            $pipeline = new SignalLocationResolverPipeline;
-            $pipeline->registerGeocoder($app->make(ReverseGeocoderContract::class));
-
-            if ($app->bound(SignalLocationResolverContract::class)) {
-                $pipeline->registerResolver($app->make(SignalLocationResolverContract::class));
-            }
-
-            return $pipeline;
+            return new SignalLocationResolverPipeline(
+                geocoders: [$app->make(ReverseGeocoderContract::class)],
+                resolvers: $app->bound(SignalLocationResolverContract::class)
+                    ? [$app->make(SignalLocationResolverContract::class)]
+                    : [],
+            );
         });
     }
 

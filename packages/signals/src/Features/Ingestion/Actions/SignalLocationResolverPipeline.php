@@ -11,32 +11,17 @@ use AIArmada\Signals\Data\SessionLocation;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use Carbon\CarbonImmutable;
 
-final class SignalLocationResolverPipeline
+final readonly class SignalLocationResolverPipeline
 {
-    /** @var ReverseGeocoderContract[] */
-    private array $geocoders = [];
-
-    /** @var SignalLocationResolverContract[] */
-    private array $resolvers = [];
-
-    public function registerGeocoder(ReverseGeocoderContract $geocoder): void
-    {
-        $this->geocoders[] = $geocoder;
-    }
-
-    public function registerResolver(SignalLocationResolverContract $resolver): void
-    {
-        $this->resolvers[] = $resolver;
-    }
-
     /**
-     * Run the full location enrichment pipeline on a session.
-     *
-     * Steps:
-     *  1. Try each registered geocoder in order; stop on first success.
-     *  2. Persist standard geocoding fields onto the session.
-     *  3. Call each registered resolver for app-specific enrichment.
+     * @param  list<ReverseGeocoderContract>  $geocoders
+     * @param  list<SignalLocationResolverContract>  $resolvers
      */
+    public function __construct(
+        private array $geocoders,
+        private array $resolvers,
+    ) {}
+
     public function run(SignalSession $session): void
     {
         if ($session->latitude === null || $session->longitude === null) {

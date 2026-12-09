@@ -35,6 +35,8 @@ keywords:
 - If admin UI changes too, audit `filament-signals`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- Reverse geocoding tries injected geocoders in order and stops at the first success. Standard location data and application enrichment commit together; an enrichment failure rolls back the location write and permits retry. A previously enriched session does not execute the pipeline again. Bind custom enrichment through `SignalLocationResolverContract` and the geocoder through `ReverseGeocoderContract`; the internal Action receives its ordered dependencies at construction.
+
 ## Decide fast
 - Use when: Tracking or reporting behaviour.
 - Skip when: Experiments — see growth; admin UI — see filament-signals.
