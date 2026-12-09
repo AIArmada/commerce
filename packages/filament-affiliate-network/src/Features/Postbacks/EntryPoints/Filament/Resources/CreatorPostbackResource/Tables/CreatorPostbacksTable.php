@@ -7,7 +7,6 @@ namespace AIArmada\FilamentAffiliateNetwork\Features\Postbacks\EntryPoints\Filam
 use AIArmada\AffiliateNetwork\Data\PostbackEventType;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferNameQuery;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksApi;
-use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackEndpoint;
 use Filament\Actions;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -15,6 +14,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class CreatorPostbacksTable
 {
@@ -30,7 +30,7 @@ final class CreatorPostbacksTable
 
                 TextColumn::make('offer_id')
                     ->label('Offer')
-                    ->state(fn (CreatorPostbackEndpoint $record): string => filled($record->getAttribute('offer_name')) ? (string) $record->getAttribute('offer_name') : 'All offers'),
+                    ->state(fn (Model $record): string => filled($record->getAttribute('offer_name')) ? (string) $record->getAttribute('offer_name') : 'All offers'),
 
                 TextColumn::make('http_method')
                     ->label('Method')
@@ -73,7 +73,7 @@ final class CreatorPostbacksTable
             ->actions([
                 Actions\EditAction::make(),
                 Actions\DeleteAction::make()
-                    ->action(function (CreatorPostbackEndpoint $record): void {
+                    ->action(function (Model $record): void {
                         app(PostbacksApi::class)->delete((string) $record->getKey());
                     }),
             ])

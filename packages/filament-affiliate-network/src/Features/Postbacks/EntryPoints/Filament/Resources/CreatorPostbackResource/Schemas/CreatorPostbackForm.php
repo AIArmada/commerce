@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliateNetwork\Features\Postbacks\EntryPoints\Filament\Resources\CreatorPostbackResource\Schemas;
 
 use AIArmada\AffiliateNetwork\Data\PostbackEventType;
-use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
-use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
-use AIArmada\CommerceSupport\Support\LikeSearch;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -32,7 +30,7 @@ final class CreatorPostbackForm
                         Select::make('offer_id')
                             ->label('Offer')
                             ->getSearchResultsUsing(fn (string $search): array => self::offerOptions($search))
-                            ->getOptionLabelUsing(fn (string $value): ?string => AffiliateOffer::withoutGlobalScope(ScopesByBelongsToOwner::class)->whereKey($value)->value('name'))
+                            ->getOptionLabelUsing(fn (string $value): ?string => app(CatalogApi::class)->offerNamesUnscoped([$value])[$value] ?? null)
                             ->searchable()
                             ->nullable()
                             ->placeholder('All offers')
@@ -101,17 +99,6 @@ final class CreatorPostbackForm
      */
     private static function offerOptions(string $search): array
     {
-        $options = [];
-
-        $query = AffiliateOffer::withoutGlobalScope(ScopesByBelongsToOwner::class);
-        LikeSearch::whereLike($query, 'name', LikeSearch::contains($search));
-
-        $offers = $query->orderBy('name')->limit(50)->get(['id', 'name']);
-
-        foreach ($offers as $offer) {
-            $options[(string) $offer->getKey()] = (string) $offer->name;
-        }
-
-        return $options;
+        return app(CatalogApi::class)->offerNameOptions($search);
     }
 }

@@ -6,13 +6,13 @@ namespace AIArmada\FilamentAffiliateNetwork\Features\Postbacks\EntryPoints\Filam
 
 use AIArmada\AffiliateNetwork\Data\PostbackDeliveryStatus;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksApi;
-use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackDelivery;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
 final class DeliveriesRelationManager extends RelationManager
@@ -65,8 +65,8 @@ final class DeliveriesRelationManager extends RelationManager
                     ->label('Retry')
                     ->icon('heroicon-o-arrow-path')
                     ->color('warning')
-                    ->visible(fn (CreatorPostbackDelivery $record): bool => $record->status !== PostbackDeliveryStatus::Delivered)
-                    ->action(function (CreatorPostbackDelivery $record): void {
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') !== PostbackDeliveryStatus::Delivered)
+                    ->action(function (Model $record): void {
                         try {
                             $status = app(PostbacksApi::class)->retry((string) $record->getKey());
 
