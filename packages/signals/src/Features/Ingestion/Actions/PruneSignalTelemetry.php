@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Ingestion\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Alerts\Api\PruneAlertHistory;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -28,7 +29,9 @@ final readonly class PruneSignalTelemetry
             $count += $this->pruneProperty($property, $now, $limit);
         }
 
-        return $count;
+        $owner = OwnerContext::resolve();
+
+        return $count + $this->alerts->prune(null, $now->subDays(RetentionPolicy::days('logs', $owner?->getMorphClass(), $owner === null ? null : (string) $owner->getKey())), $now->subDays(RetentionPolicy::days('deliveries', $owner?->getMorphClass(), $owner === null ? null : (string) $owner->getKey())), $limit);
     }
 
     private function pruneProperty(TrackedProperty $property, CarbonImmutable $now, int $limit): int
@@ -36,6 +39,7 @@ final readonly class PruneSignalTelemetry
         $cutoff = fn (string $kind): CarbonImmutable => $now->subDays(RetentionPolicy::days($kind, $property->owner_type, $property->owner_id, $property->settings));
 
         $count = $property->getConnection()->transaction(function () use ($property, $cutoff, $limit, $now): int {
+            TrackedProperty::query()->forOwner()->whereKey($property->id)->lockForUpdate()->firstOrFail();
             $events = SignalEvent::query()->forOwner()->where('tracked_property_id', $property->id);
             $sessions = SignalSession::query()->forOwner()->where('tracked_property_id', $property->id);
             $identities = SignalIdentity::query()->forOwner()->where('tracked_property_id', $property->id);

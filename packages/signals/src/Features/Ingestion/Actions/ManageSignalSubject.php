@@ -73,7 +73,6 @@ final readonly class ManageSignalSubject
                 'decided_at' => CarbonImmutable::now(), 'expires_at' => null,
             ]);
 
-            // Do not retain potentially identifying raw records, even for anonymization.
             SignalEvent::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consent->id)->delete();
             SignalSession::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consent->id)->delete();
             SignalIdentity::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consent->id)->delete();

@@ -39,7 +39,18 @@ final class TrackerScriptController
   var externalId = script.dataset.externalId || null;
   var enabled = true;
   var marketing = script.dataset.enableMarketing === 'true';
-  window.addEventListener('signals:consent-withdrawn', function () { enabled = false; });
+  window.addEventListener('signals:consent-withdrawn', function () {
+    enabled = false;
+    externalId = null;
+    anonymousId = null;
+    sessionId = null;
+    try {
+      for (var i = sessionStorage.length - 1; i >= 0; i--) {
+        var key = sessionStorage.key(i);
+        if (key && key.indexOf('signals:') === 0) sessionStorage.removeItem(key);
+      }
+    } catch (error) {}
+  });
   var enableGeolocation = script.dataset.enableGeolocation === 'true';
   var inlineTrackingEnabled = script.dataset.inlineTracking !== 'false';
   var interactionRules = (function () {
@@ -172,11 +183,11 @@ final class TrackerScriptController
   }
 
   function sendPageView() {
-    if (lastUrl === window.location.href) {
+    if (!enabled || lastUrl === window.location.origin + window.location.pathname) {
       return;
     }
 
-    lastUrl = window.location.href;
+    lastUrl = window.location.origin + window.location.pathname;
 
     emit(endpoint, payload());
   }
@@ -225,7 +236,7 @@ final class TrackerScriptController
       properties.element_tag = String(element.tagName).toLowerCase();
       properties.element_id = element.id || null;
       properties.element_class = normalizeText(element.className);
-        properties.element_href = element instanceof HTMLAnchorElement ? element.origin + element.pathname : null;
+      properties.element_href = element instanceof HTMLAnchorElement ? element.origin + element.pathname : null;
     }
 
     if (extraProperties && typeof extraProperties === 'object') {

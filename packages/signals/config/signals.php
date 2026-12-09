@@ -132,7 +132,6 @@ return [
                 'payment_gateway',
                 'quantity',
                 'referrer_url',
-                'refund_reason',
                 'shipping_method',
                 'source_event_id',
                 'status',

@@ -31,7 +31,13 @@ final class BootstrapSignalsBrowserContext
         $property = $this->properties->resolve();
 
         if ($property === null || ! $this->consent->allows($property->id)) {
-            return $next($request);
+            $response = $next($request);
+            if ($request->cookies->has($this->browserContextManager->visitorCookieName()) || $request->cookies->has($this->browserContextManager->sessionCookieName())) {
+                $this->browserContextManager->forgetCookies($response);
+                $response->headers->set('Cache-Control', 'private, no-store');
+            }
+
+            return $response;
         }
 
         $context = $this->browserContextManager->resolveOrCreate($request);
@@ -39,11 +45,13 @@ final class BootstrapSignalsBrowserContext
         /** @var Response $response */
         $response = $next($request);
 
-        // The host may withdraw consent during request handling.
         if (app(ConsentRead::class)->allows($property->id)) {
             $this->browserContextManager->queueCookies($response, $context);
-            $response->headers->set('Cache-Control', 'private, no-store');
+        } else {
+            $this->browserContextManager->forgetCookies($response);
         }
+
+        $response->headers->set('Cache-Control', 'private, no-store');
 
         return $response;
     }
