@@ -5,11 +5,13 @@
     "table:signal_events": [
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\IngestSignalEvent",
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CleanUpTrackedProperty",
-      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\DetachDeletedTelemetry"
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\DetachDeletedTelemetry",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalSubject"
     ],
     "table:signal_identities": [
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\IdentifySignalIdentity",
-      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CleanUpTrackedProperty"
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CleanUpTrackedProperty",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalSubject"
     ],
     "table:signal_sessions": [
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ResolveSession",
@@ -17,7 +19,9 @@
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CaptureSignalGeolocation",
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\SignalLocationResolverPipeline",
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CleanUpTrackedProperty",
-      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\DetachDeletedTelemetry"
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\DetachDeletedTelemetry",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalSubject",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalConsent"
     ],
     "table:signal_tracked_properties": [
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ResolveTrackedProperty",
@@ -32,7 +36,8 @@
     ],
     "table:signal_consents": [
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalConsent",
-      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CleanUpTrackedProperty"
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CleanUpTrackedProperty",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalSubject"
     ]
   },
   "extensions": {

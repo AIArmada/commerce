@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Signals\Features\Ingestion\Actions;
 
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\SignalOwnershipGuard;
 use Carbon\CarbonImmutable;
@@ -73,6 +74,18 @@ final readonly class ManageSignalConsent
                 ->where('tracked_property_id', $lockedProperty->id)
                 ->where('subject_hash', $hash)
                 ->lockForUpdate()->first() ?? new SignalConsent;
+
+            if ($consent->exists && ($status !== 'granted' || array_diff($consent->purposes, $purposes) !== [])) {
+                SignalSession::query()->forOwner()->where('tracked_property_id', $lockedProperty->id)
+                    ->where('consent_id', $consent->id)->update([
+                        'latitude' => null, 'longitude' => null, 'accuracy_meters' => null,
+                        'geolocation_source' => null, 'geolocation_captured_at' => null,
+                        'resolved_country_code' => null, 'resolved_country_name' => null,
+                        'resolved_state' => null, 'resolved_city' => null, 'resolved_postcode' => null,
+                        'resolved_formatted_address' => null, 'reverse_geocode_provider' => null,
+                        'reverse_geocoded_at' => null,
+                    ]);
+            }
 
             $consent->fill([
                 'tracked_property_id' => $lockedProperty->id,
