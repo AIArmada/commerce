@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAddressing\Rules;
 
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Str;
@@ -37,13 +37,8 @@ final class AddressAreasBelongToCountry implements ValidationRule
         }
 
         $ids = array_values(array_unique($ids));
-        $areaClass = config('filament-addressing.resources.areas.model', AddressArea::class);
-        $count = $areaClass::query()
-            ->where('country_code', mb_strtoupper(mb_trim($this->countryCode)))
-            ->whereIn('id', $ids)
-            ->count();
 
-        if ($count !== count($ids)) {
+        if ($ids !== [] && ! app(GeographyAdminApi::class)->areasBelongToCountry($ids, $this->countryCode)) {
             $fail('All selected address areas must belong to the selected country.');
         }
     }

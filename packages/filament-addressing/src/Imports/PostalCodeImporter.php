@@ -7,13 +7,14 @@ namespace AIArmada\FilamentAddressing\Imports;
 use AIArmada\Addressing\Contracts\PostalCodeAdminImporter;
 use AIArmada\Addressing\Contracts\PostalCodeImporter as CorePostalCodeImporter;
 use AIArmada\Addressing\Data\PostalCodeData;
-use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
+use AIArmada\Addressing\Features\PostalCodes\Api\PostalCodeAdminApi;
 use AIArmada\Addressing\Support\ArrayPostalCodeSource;
 use AIArmada\FilamentAddressing\Resources\PostalCodeResource;
 use Filament\Actions\Imports\Exceptions\RowImportFailedException;
 use Filament\Actions\Imports\ImportColumn;
 use Filament\Actions\Imports\Importer;
 use Filament\Actions\Imports\Models\Import;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use JsonException;
 use LogicException;
@@ -22,7 +23,7 @@ class PostalCodeImporter extends Importer
 {
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.postal_codes.model', PostalCode::class);
+        return config('filament-addressing.resources.postal_codes.model') ?? PostalCodeAdminApi::POSTAL_CODE_MODEL;
     }
 
     public static function getColumns(): array
@@ -108,7 +109,7 @@ class PostalCodeImporter extends Importer
         ];
     }
 
-    public function resolveRecord(): ?PostalCode
+    public function resolveRecord(): ?Model
     {
         $countryCode = mb_strtoupper(mb_trim((string) ($this->data['country_code'] ?? '')));
         $code = mb_trim((string) ($this->data['code'] ?? ''));
@@ -124,13 +125,13 @@ class PostalCodeImporter extends Importer
             ->where('code', $code)
             ->first();
 
-        if ($existing instanceof PostalCode) {
+        if ($existing instanceof Model) {
             return $existing;
         }
 
         $record = new $postalClass;
 
-        if (! $record instanceof PostalCode) {
+        if (! is_a($record, PostalCodeAdminApi::POSTAL_CODE_MODEL)) {
             throw new LogicException('Configured postal code model must extend PostalCode.');
         }
 
@@ -155,7 +156,7 @@ class PostalCodeImporter extends Importer
     {
         $record = $this->record;
 
-        if (! $record instanceof PostalCode) {
+        if (! is_a($record, PostalCodeAdminApi::POSTAL_CODE_MODEL)) {
             throw new RowImportFailedException('Expected PostalCode record');
         }
 
@@ -163,7 +164,7 @@ class PostalCodeImporter extends Importer
             ? $record->newQuery()->whereKey($record->getKey())->first()
             : $record;
 
-        if (! $persistedRecord instanceof PostalCode) {
+        if (! is_a($persistedRecord, PostalCodeAdminApi::POSTAL_CODE_MODEL)) {
             throw new RowImportFailedException('The postcode could not be found for import.');
         }
 
@@ -187,10 +188,10 @@ class PostalCodeImporter extends Importer
                 $id = app(PostalCodeAdminImporter::class)->execute(
                     countryCode: (string) $this->data['country_code'],
                     code: (string) $this->data['code'],
-                    isActive: filter_var($this->data['is_active'] ?? ($record->exists ? $record->is_active : true), FILTER_VALIDATE_BOOLEAN),
+                    isActive: filter_var($this->data['is_active'] ?? ($record->exists ? $record->getAttribute('is_active') : true), FILTER_VALIDATE_BOOLEAN),
                     metadata: array_key_exists('metadata', $this->data)
                         ? (is_array($this->data['metadata']) ? $this->data['metadata'] : null)
-                        : $record->metadata,
+                        : $record->getAttribute('metadata'),
                     coverage: array_values($coverage),
                 );
                 $postalClass = self::getModel();

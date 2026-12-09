@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAddressing\Resources\AddressResource\Pages;
 
 use AIArmada\Addressing\Contracts\AddressWriter;
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
 use AIArmada\FilamentAddressing\Resources\AddressResource;
 use AIArmada\FilamentAddressing\Schemas\AddressFormSchema;
 use Filament\Resources\Pages\EditRecord;
@@ -21,9 +21,9 @@ final class EditAddress extends EditRecord
         return ! AddressResource::isReadOnly() && parent::canAccess($parameters);
     }
 
-    protected function handleRecordUpdate(Model $record, array $data): Address
+    protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        if (! $record instanceof Address) {
+        if (! is_a($record, AddressAdminApi::ADDRESS_MODEL)) {
             throw new LogicException('Expected an address record.');
         }
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAddressing\Resources;
 
-use AIArmada\Addressing\Features\Geography\Models\City;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\FilamentAddressing\Resources\AddressCityResource\Pages\EditAddressCity;
 use AIArmada\FilamentAddressing\Resources\AddressCityResource\Pages\ListAddressCities;
 use AIArmada\FilamentAddressing\Resources\AddressCityResource\Pages\ViewAddressCity;
@@ -17,12 +17,11 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 final class AddressCityResource extends Resource
 {
     protected static ?string $slug = 'cities';
-
-    protected static ?string $model = City::class;
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-building-office';
 
@@ -48,7 +47,7 @@ final class AddressCityResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.cities.model', City::class);
+        return config('filament-addressing.resources.cities.model') ?? GeographyAdminApi::CITY_MODEL;
     }
 
     public static function table(Table $table): Table
@@ -117,9 +116,17 @@ final class AddressCityResource extends Resource
                     ])->columns(2),
                 Section::make('Location')
                     ->schema([
-                        Placeholder::make('country_display')->label('Country')->content(fn (?City $record): ?string => $record?->country?->name),
-                        Placeholder::make('state_display')->label('State')->content(fn (?City $record): ?string => $record?->state?->name),
+                        Placeholder::make('country_display')->label('Country')->content(fn (?Model $record): ?string => self::relationName($record, 'country')),
+                        Placeholder::make('state_display')->label('State')->content(fn (?Model $record): ?string => self::relationName($record, 'state')),
                     ])->columns(2),
             ]);
+    }
+
+    private static function relationName(?Model $record, string $relation): ?string
+    {
+        $related = $record?->getRelationValue($relation);
+        $name = $related instanceof Model ? $related->getAttribute('name') : null;
+
+        return is_string($name) ? $name : null;
     }
 }

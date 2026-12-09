@@ -4,23 +4,24 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAddressing\Exports;
 
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 class AddressExporter extends Exporter
 {
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.addresses.model', Address::class);
+        return config('filament-addressing.resources.addresses.model') ?? AddressAdminApi::ADDRESS_MODEL;
     }
 
     /**
-     * @param  Builder<Address>  $query
-     * @return Builder<Address>
+     * @param  Builder<Model>  $query
+     * @return Builder<Model>
      */
     public static function modifyQuery(Builder $query): Builder
     {

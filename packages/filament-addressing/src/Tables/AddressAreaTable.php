@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAddressing\Tables;
 
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\FilamentAddressing\Persistence\AddressingFilterOptions;
 use AIArmada\FilamentAddressing\Resources\AddressAreaResource;
 use Filament\Tables\Columns\IconColumn;
@@ -13,6 +12,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 class AddressAreaTable
 {
@@ -24,7 +24,7 @@ class AddressAreaTable
                 TextColumn::make('name')
                     ->searchable()
                     ->sortable()
-                    ->url(fn (AddressArea $record): string => AddressAreaResource::getUrl('view', ['record' => $record])),
+                    ->url(fn (Model $record): string => AddressAreaResource::getUrl('view', ['record' => $record])),
                 TextColumn::make('names.name')
                     ->label('Aliases')
                     ->searchable()
@@ -55,7 +55,7 @@ class AddressAreaTable
                     ->toggleable(),
                 TextColumn::make('parent.name')
                     ->label('Parent')
-                    ->url(fn (AddressArea $record): ?string => $record->parent ? AddressAreaResource::getUrl('view', ['record' => $record->parent]) : null)
+                    ->url(fn (Model $record): ?string => ($parent = $record->getRelationValue('parent')) instanceof Model ? AddressAreaResource::getUrl('view', ['record' => $parent]) : null)
                     ->toggleable(),
                 TextColumn::make('source')
                     ->toggleable(),

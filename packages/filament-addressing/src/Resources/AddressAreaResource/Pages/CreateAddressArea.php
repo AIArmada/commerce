@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAddressing\Resources\AddressAreaResource\Pages;
 
 use AIArmada\Addressing\Contracts\AddressAreaWriter;
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\FilamentAddressing\Persistence\AddressingFilterOptions;
 use AIArmada\FilamentAddressing\Resources\AddressAreaResource;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
 final class CreateAddressArea extends CreateRecord
@@ -20,13 +21,13 @@ final class CreateAddressArea extends CreateRecord
         return ! AddressAreaResource::isReadOnly() && parent::canAccess($parameters);
     }
 
-    protected function handleRecordCreation(array $data): AddressArea
+    protected function handleRecordCreation(array $data): Model
     {
         unset($data['source'], $data['source_id'], $data['parent_source_id']);
 
         $modelClass = AddressAreaResource::getModel();
 
-        if (! is_a($modelClass, AddressArea::class, true)) {
+        if (! is_a($modelClass, GeographyAdminApi::AREA_MODEL, true)) {
             throw new LogicException('Invalid addressing resource model.');
         }
         $id = app(AddressAreaWriter::class)->handle($data, modelClass: $modelClass);

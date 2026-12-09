@@ -4,17 +4,18 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAddressing\Exports;
 
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
 class AddressAreaExporter extends Exporter
 {
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.areas.model', AddressArea::class);
+        return config('filament-addressing.resources.areas.model') ?? GeographyAdminApi::AREA_MODEL;
     }
 
     public static function getColumns(): array
@@ -35,9 +36,9 @@ class AddressAreaExporter extends Exporter
             ExportColumn::make('parent_source_id')
                 ->label('Parent Source ID'),
             ExportColumn::make('relationship_type')
-                ->state(static fn (AddressArea $record): ?string => self::ancestorPivotValue($record, 'relationship_type')),
+                ->state(static fn (Model $record): ?string => self::ancestorPivotValue($record, 'relationship_type')),
             ExportColumn::make('hierarchy_type')
-                ->state(static fn (AddressArea $record): ?string => self::ancestorPivotValue($record, 'hierarchy_type')),
+                ->state(static fn (Model $record): ?string => self::ancestorPivotValue($record, 'hierarchy_type')),
             ExportColumn::make('source')
                 ->label('Source'),
             ExportColumn::make('source_id')
@@ -63,22 +64,22 @@ class AddressAreaExporter extends Exporter
         ];
     }
 
-    private static function ancestorPivotValue(AddressArea $record, string $column): ?string
+    private static function ancestorPivotValue(Model $record, string $column): ?string
     {
         $record->loadMissing('ancestors');
 
         $ancestor = $record->getRelation('ancestors')->first(
-            static fn (AddressArea $candidate): bool => self::pivotValue($candidate, 'source') === (string) $record->source,
+            static fn (Model $candidate): bool => self::pivotValue($candidate, 'source') === (string) $record->getAttribute('source'),
         );
 
-        if (! $ancestor instanceof AddressArea) {
+        if (! $ancestor instanceof Model) {
             return null;
         }
 
         return self::pivotValue($ancestor, $column);
     }
 
-    private static function pivotValue(AddressArea $area, string $column): ?string
+    private static function pivotValue(Model $area, string $column): ?string
     {
         $pivot = $area->getRelation('pivot');
         $value = $pivot instanceof Pivot ? $pivot->getAttribute($column) : null;

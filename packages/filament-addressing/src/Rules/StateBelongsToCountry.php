@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAddressing\Rules;
 
-use AIArmada\Addressing\Features\Geography\Models\State;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 
 final class StateBelongsToCountry implements ValidationRule
@@ -32,11 +31,7 @@ final class StateBelongsToCountry implements ValidationRule
             return;
         }
 
-        $stateClass = State::class;
-        $valid = $stateClass::query()
-            ->whereKey($value)
-            ->whereHas('country', fn (Builder $query): Builder => $query->where('iso2', mb_strtoupper(mb_trim($this->countryCode))))
-            ->exists();
+        $valid = app(GeographyAdminApi::class)->stateBelongsToCountry($value, $this->countryCode);
 
         if (! $valid) {
             $fail('The selected state or federal territory must belong to the selected country.');

@@ -6,7 +6,7 @@ namespace AIArmada\FilamentAddressing\Imports;
 
 use AIArmada\Addressing\Contracts\AddressAreaImporter as CoreAddressAreaImporter;
 use AIArmada\Addressing\Data\AddressAreaData;
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Addressing\Support\SingleAddressAreaSource;
 use AIArmada\FilamentAddressing\Persistence\AddressingFilterOptions;
 use AIArmada\FilamentAddressing\Resources\AddressAreaResource;
@@ -14,6 +14,7 @@ use Filament\Actions\Imports\Exceptions\RowImportFailedException;
 use Filament\Actions\Imports\ImportColumn;
 use Filament\Actions\Imports\Importer;
 use Filament\Actions\Imports\Models\Import;
+use Illuminate\Database\Eloquent\Model;
 use JsonException;
 use LogicException;
 
@@ -21,7 +22,7 @@ class AddressAreaImporter extends Importer
 {
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.areas.model', AddressArea::class);
+        return config('filament-addressing.resources.areas.model') ?? GeographyAdminApi::AREA_MODEL;
     }
 
     public static function getColumns(): array
@@ -85,7 +86,7 @@ class AddressAreaImporter extends Importer
         ];
     }
 
-    public function resolveRecord(): ?AddressArea
+    public function resolveRecord(): ?Model
     {
         $source = $this->data['source'] ?? '';
         $sourceId = $this->data['source_id'] ?? '';
@@ -101,13 +102,13 @@ class AddressAreaImporter extends Importer
             ->where('source_id', $sourceId)
             ->first();
 
-        if ($existing instanceof AddressArea) {
+        if ($existing instanceof Model) {
             return $existing;
         }
 
         $record = new $areaClass;
 
-        if (! $record instanceof AddressArea) {
+        if (! is_a($record, GeographyAdminApi::AREA_MODEL)) {
             throw new LogicException('Configured area model must extend AddressArea.');
         }
 
@@ -130,7 +131,7 @@ class AddressAreaImporter extends Importer
     {
         $record = $this->record;
 
-        if (! $record instanceof AddressArea) {
+        if (! is_a($record, GeographyAdminApi::AREA_MODEL)) {
             throw new RowImportFailedException('Expected AddressArea record');
         }
 
@@ -144,7 +145,7 @@ class AddressAreaImporter extends Importer
             $areaClass = self::getModel();
             $persistedRecord = $areaClass::query()->whereKey($record->getKey())->firstOrFail();
 
-            if (! $persistedRecord instanceof AddressArea) {
+            if (! is_a($persistedRecord, GeographyAdminApi::AREA_MODEL)) {
                 throw new LogicException('Configured area model must extend AddressArea.');
             }
 

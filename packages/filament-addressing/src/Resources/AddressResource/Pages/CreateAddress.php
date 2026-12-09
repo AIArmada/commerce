@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAddressing\Resources\AddressResource\Pages;
 
 use AIArmada\Addressing\Contracts\AddressWriter;
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
 use AIArmada\FilamentAddressing\Resources\AddressResource;
 use AIArmada\FilamentAddressing\Schemas\AddressFormSchema;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
 final class CreateAddress extends CreateRecord
@@ -20,11 +21,11 @@ final class CreateAddress extends CreateRecord
         return ! AddressResource::isReadOnly() && parent::canAccess($parameters);
     }
 
-    protected function handleRecordCreation(array $data): Address
+    protected function handleRecordCreation(array $data): Model
     {
         $modelClass = AddressResource::getModel();
 
-        if (! is_a($modelClass, Address::class, true)) {
+        if (! is_a($modelClass, AddressAdminApi::ADDRESS_MODEL, true)) {
             throw new LogicException('Invalid addressing resource model.');
         }
         $id = app(AddressWriter::class)->execute(

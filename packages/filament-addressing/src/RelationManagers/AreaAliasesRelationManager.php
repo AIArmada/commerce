@@ -6,8 +6,6 @@ namespace AIArmada\FilamentAddressing\RelationManagers;
 
 use AIArmada\Addressing\Contracts\AddressAreaAliasDeleter;
 use AIArmada\Addressing\Contracts\AddressAreaAliasWriter;
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
-use AIArmada\Addressing\Features\Geography\Models\AddressAreaName;
 use AIArmada\FilamentAddressing\Resources\AddressAreaResource;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
@@ -17,6 +15,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 final class AreaAliasesRelationManager extends RelationManager
 {
@@ -47,10 +46,6 @@ final class AreaAliasesRelationManager extends RelationManager
                     ->action(function (array $data): void {
                         $owner = $this->getOwnerRecord();
 
-                        if (! $owner instanceof AddressArea) {
-                            abort(404);
-                        }
-
                         $this->assertOwnerCanEdit($owner);
 
                         app(AddressAreaAliasWriter::class)->handle((string) $owner->getKey(), ['name' => $data['name'], 'name_type' => $data['name_type'] ?? 'alternative', 'is_preferred' => $data['is_preferred'] ?? false]);
@@ -61,19 +56,15 @@ final class AreaAliasesRelationManager extends RelationManager
             ->recordActions([
                 Action::make('editAlias')
                     ->label('Edit')
-                    ->fillForm(fn (AddressAreaName $record): array => [
-                        'name' => $record->name,
-                        'name_type' => $record->name_type,
-                        'is_preferred' => $record->is_preferred,
+                    ->fillForm(fn (Model $record): array => [
+                        'name' => $record->getAttribute('name'),
+                        'name_type' => $record->getAttribute('name_type'),
+                        'is_preferred' => $record->getAttribute('is_preferred'),
                     ])
                     ->form(self::formSchema())
-                    ->visible(fn (AddressAreaName $record): bool => $record->source === 'manual' && $this->ownerCanEdit())
-                    ->action(function (AddressAreaName $record, array $data): void {
+                    ->visible(fn (Model $record): bool => $record->getAttribute('source') === 'manual' && $this->ownerCanEdit())
+                    ->action(function (Model $record, array $data): void {
                         $owner = $this->getOwnerRecord();
-
-                        if (! $owner instanceof AddressArea) {
-                            abort(404);
-                        }
 
                         $this->assertOwnerCanEdit($owner);
 
@@ -85,13 +76,9 @@ final class AreaAliasesRelationManager extends RelationManager
                     ->label('Delete')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->visible(fn (AddressAreaName $record): bool => $record->source === 'manual' && $this->ownerCanEdit())
-                    ->action(function (AddressAreaName $record): void {
+                    ->visible(fn (Model $record): bool => $record->getAttribute('source') === 'manual' && $this->ownerCanEdit())
+                    ->action(function (Model $record): void {
                         $owner = $this->getOwnerRecord();
-
-                        if (! $owner instanceof AddressArea) {
-                            abort(404);
-                        }
 
                         $this->assertOwnerCanEdit($owner);
 
@@ -116,7 +103,7 @@ final class AreaAliasesRelationManager extends RelationManager
         ];
     }
 
-    private function assertOwnerCanEdit(AddressArea $owner): void
+    private function assertOwnerCanEdit(Model $owner): void
     {
         abort_unless(
             ! AddressAreaResource::isReadOnly() && AddressAreaResource::canEdit($owner),
@@ -128,8 +115,7 @@ final class AreaAliasesRelationManager extends RelationManager
     {
         $owner = $this->getOwnerRecord();
 
-        return $owner instanceof AddressArea
-            && ! AddressAreaResource::isReadOnly()
+        return ! AddressAreaResource::isReadOnly()
             && AddressAreaResource::canEdit($owner);
     }
 }

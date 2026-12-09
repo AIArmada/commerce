@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAddressing\Rules;
 
-use AIArmada\Addressing\Features\Geography\Models\City;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 
 final class CityBelongsToCountryAndState implements ValidationRule
@@ -32,12 +31,7 @@ final class CityBelongsToCountryAndState implements ValidationRule
             return;
         }
 
-        $cityClass = City::class;
-        $valid = $cityClass::query()
-            ->whereKey($value)
-            ->whereHas('country', fn (Builder $query): Builder => $query->where('iso2', mb_strtoupper(mb_trim($this->countryCode))))
-            ->where('state_id', $this->stateId)
-            ->exists();
+        $valid = app(GeographyAdminApi::class)->cityBelongsToCountryAndState($value, $this->countryCode, $this->stateId);
 
         if (! $valid) {
             $fail('The selected city must belong to the selected country and state.');

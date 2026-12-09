@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAddressing\Resources\AddressAreaResource\Pages;
 
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\FilamentAddressing\RelationManagers\ChildAreasRelationManager;
 use AIArmada\FilamentAddressing\RelationManagers\IncomingAreaRelationshipsRelationManager;
 use AIArmada\FilamentAddressing\RelationManagers\OutgoingAreaRelationshipsRelationManager;
 use AIArmada\FilamentAddressing\Resources\AddressAreaResource;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
+use Illuminate\Database\Eloquent\Model;
 
 final class ViewAddressArea extends ViewRecord
 {
@@ -20,9 +20,9 @@ final class ViewAddressArea extends ViewRecord
     {
         return [
             EditAction::make()
-                ->visible(fn (AddressArea $record): bool => ! AddressAreaResource::isReadOnly()
+                ->visible(fn (Model $record): bool => ! AddressAreaResource::isReadOnly()
                     && AddressAreaResource::canEdit($record))
-                ->authorize(fn (AddressArea $record): bool => ! AddressAreaResource::isReadOnly()
+                ->authorize(fn (Model $record): bool => ! AddressAreaResource::isReadOnly()
                     && AddressAreaResource::canEdit($record)),
         ];
     }

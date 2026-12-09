@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAddressing\Resources;
 
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentAddressing\Resources\AddressResource\Pages\CreateAddress;
 use AIArmada\FilamentAddressing\Resources\AddressResource\Pages\EditAddress;
@@ -18,11 +18,10 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class AddressResource extends Resource
 {
-    protected static ?string $model = Address::class;
-
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-map-pin';
 
     public static function getNavigationGroup(): ?string
@@ -47,15 +46,15 @@ final class AddressResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.addresses.model', Address::class);
+        return config('filament-addressing.resources.addresses.model') ?? AddressAdminApi::ADDRESS_MODEL;
     }
 
     /**
-     * @return Builder<Address>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<Address> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery();
 
         return OwnerUiScope::apply($query, includeGlobal: false);
@@ -75,7 +74,7 @@ final class AddressResource extends Resource
     {
         $record = $schema->getRecord();
 
-        return $schema->schema(AddressFormSchema::make(record: $record instanceof Address ? $record : null));
+        return $schema->schema(AddressFormSchema::make(record: $record instanceof Model ? $record : null));
     }
 
     public static function getPages(): array

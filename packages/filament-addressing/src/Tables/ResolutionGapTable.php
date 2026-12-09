@@ -6,8 +6,6 @@ namespace AIArmada\FilamentAddressing\Tables;
 
 use AIArmada\Addressing\Contracts\ResolutionGapCuration;
 use AIArmada\Addressing\Data\AddressLevelDefinition;
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
-use AIArmada\Addressing\Features\ResolutionGaps\Models\ResolutionGap;
 use AIArmada\Addressing\Support\CountryAddressProfileResolver;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
@@ -24,6 +22,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
 final class ResolutionGapTable
@@ -36,7 +35,7 @@ final class ResolutionGapTable
                 TextColumn::make('value')
                     ->searchable()
                     ->sortable()
-                    ->url(fn (ResolutionGap $record): string => ResolutionGapResource::getUrl('view', ['record' => $record])),
+                    ->url(fn (Model $record): string => ResolutionGapResource::getUrl('view', ['record' => $record])),
                 TextColumn::make('country_code')
                     ->label('Country')
                     ->badge()
@@ -60,8 +59,8 @@ final class ResolutionGapTable
                     ->sortable(),
                 TextColumn::make('matchedArea.name')
                     ->label('Matched area')
-                    ->url(fn (ResolutionGap $record): ?string => $record->matchedArea
-                        ? AddressAreaResource::getUrl('view', ['record' => $record->matchedArea])
+                    ->url(fn (Model $record): ?string => ($matched = $record->getRelationValue('matchedArea')) instanceof Model
+                        ? AddressAreaResource::getUrl('view', ['record' => $matched])
                         : null)
                     ->toggleable(),
             ])
@@ -89,10 +88,10 @@ final class ResolutionGapTable
                 Actions\Action::make('match')
                     ->label('Match to area')
                     ->icon('heroicon-o-link')
-                    ->visible(fn (ResolutionGap $record): bool => self::matchActionVisible($record))
-                    ->disabled(fn (ResolutionGap $record): bool => self::matchDisabledReason($record) !== null)
-                    ->tooltip(fn (ResolutionGap $record): ?string => self::matchDisabledReason($record))
-                    ->form(fn (ResolutionGap $record): array => [
+                    ->visible(fn (Model $record): bool => self::matchActionVisible($record))
+                    ->disabled(fn (Model $record): bool => self::matchDisabledReason($record) !== null)
+                    ->tooltip(fn (Model $record): ?string => self::matchDisabledReason($record))
+                    ->form(fn (Model $record): array => [
                         Placeholder::make('evidence')
                             ->label('Gap evidence')
                             ->content(self::evidenceSummary($record)),
@@ -103,9 +102,9 @@ final class ResolutionGapTable
                             ->getSearchResultsUsing(fn (string $search): array => self::searchAreas($search, $record))
                             ->getOptionLabelUsing(fn (mixed $value): ?string => self::areaOptionLabel($value))
                             ->noSearchResultsMessage('No matching area found. If the area is missing, create it in the Areas resource first, then match.')
-                            ->rules([new AddressAreasBelongToCountry($record->country_code)]),
+                            ->rules([new AddressAreasBelongToCountry($record->getAttribute('country_code'))]),
                     ])
-                    ->action(function (ResolutionGap $record, array $data): void {
+                    ->action(function (Model $record, array $data): void {
                         self::runMatch($record, $data);
                     }),
                 Actions\Action::make('ignore')
@@ -113,8 +112,8 @@ final class ResolutionGapTable
                     ->icon('heroicon-o-eye-slash')
                     ->color('gray')
                     ->requiresConfirmation()
-                    ->visible(fn (ResolutionGap $record): bool => self::ignoreActionVisible($record))
-                    ->action(function (ResolutionGap $record): void {
+                    ->visible(fn (Model $record): bool => self::ignoreActionVisible($record))
+                    ->action(function (Model $record): void {
                         self::runIgnore($record);
                     }),
             ])
@@ -139,40 +138,40 @@ final class ResolutionGapTable
             && (bool) config('filament-addressing.features.gap_actions', true);
     }
 
-    public static function matchActionVisible(ResolutionGap $record): bool
+    public static function matchActionVisible(Model $record): bool
     {
         return self::mutatingActionsEnabled()
             && ! AddressAreaResource::isReadOnly()
             && OwnerUiScope::canMutateRecord($record)
             && ResolutionGapResource::canEdit($record)
-            && $record->status === 'open';
+            && $record->getAttribute('status') === 'open';
     }
 
-    public static function matchDisabledReason(ResolutionGap $record): ?string
+    public static function matchDisabledReason(Model $record): ?string
     {
-        if ($record->reason !== 'unmatched') {
-            return $record->reason === 'ambiguous'
+        if ($record->getAttribute('reason') !== 'unmatched') {
+            return $record->getAttribute('reason') === 'ambiguous'
                 ? 'Ambiguous gaps need data cleanup before they can be matched to an area.'
                 : 'Only gaps with an unmatched reason can be matched to an area.';
         }
 
-        if ($record->role === 'state') {
+        if ($record->getAttribute('role') === 'state') {
             return 'States have no alias table. Fix the integration prefix rules or rename the provider state instead.';
         }
 
         return null;
     }
 
-    public static function ignoreActionVisible(ResolutionGap $record): bool
+    public static function ignoreActionVisible(Model $record): bool
     {
         return self::mutatingActionsEnabled()
             && OwnerUiScope::canMutateRecord($record)
             && ResolutionGapResource::canEdit($record)
-            && $record->status !== 'ignored';
+            && $record->getAttribute('status') !== 'ignored';
     }
 
     /** @return array<string, string> */
-    public static function searchAreas(string $search, ResolutionGap $record): array
+    public static function searchAreas(string $search, Model $record): array
     {
         $search = mb_trim($search);
 
@@ -180,17 +179,17 @@ final class ResolutionGapTable
             return [];
         }
 
-        $definition = app(CountryAddressProfileResolver::class)->definitionForRole($record->country_code, (string) $record->role);
+        $definition = app(CountryAddressProfileResolver::class)->definitionForRole((string) $record->getAttribute('country_code'), (string) $record->getAttribute('role'));
 
         if ($definition === null || $definition['level']->kind !== 'area') {
             return [];
         }
 
-        $areaClass = config('filament-addressing.resources.areas.model', AddressArea::class);
+        $areaClass = AddressAreaResource::getModel();
         $needle = LikeSearch::contains($search);
 
         return $areaClass::query()
-            ->where('country_code', mb_strtoupper(mb_trim((string) $record->country_code)))
+            ->where('country_code', mb_strtoupper(mb_trim((string) $record->getAttribute('country_code'))))
             ->where('is_active', true)
             ->when(self::areaTypes($definition['level']) !== [], fn (Builder $query): Builder => $query->whereIn('type', self::areaTypes($definition['level'])))
             ->when(self::areaLevels($definition['level']) !== [], fn (Builder $query): Builder => $query->whereIn('level', self::areaLevels($definition['level'])))
@@ -203,13 +202,13 @@ final class ResolutionGapTable
             ->orderBy('name')
             ->limit(50)
             ->get()
-            ->filter(static fn (AddressArea $area): bool => AddressAreaResource::canView($area))
-            ->mapWithKeys(static fn (AddressArea $area): array => [(string) $area->getKey() => self::areaLabel($area)])
+            ->filter(static fn (Model $area): bool => AddressAreaResource::canView($area))
+            ->mapWithKeys(static fn (Model $area): array => [(string) $area->getKey() => self::areaLabel($area)])
             ->toArray();
     }
 
     /** @param array<string, mixed> $data */
-    public static function runMatch(ResolutionGap $record, array $data): void
+    public static function runMatch(Model $record, array $data): void
     {
         self::assertGapCanMutate($record);
 
@@ -219,7 +218,7 @@ final class ResolutionGapTable
             throw new LogicException('An area must be selected to match a resolution gap.');
         }
 
-        $areaClass = config('filament-addressing.resources.areas.model', AddressArea::class);
+        $areaClass = AddressAreaResource::getModel();
         $area = $areaClass::query()->whereKey(mb_trim($areaId))->firstOrFail();
 
         abort_unless(
@@ -237,7 +236,7 @@ final class ResolutionGapTable
             ->send();
     }
 
-    public static function runIgnore(ResolutionGap $record): void
+    public static function runIgnore(Model $record): void
     {
         self::assertGapCanMutate($record);
         app(ResolutionGapCuration::class)->ignore((string) $record->getKey());
@@ -257,7 +256,7 @@ final class ResolutionGapTable
         $gaps = [];
 
         foreach ($records as $record) {
-            if (! $record instanceof ResolutionGap || $record->status === 'ignored') {
+            if ($record->getAttribute('status') === 'ignored') {
                 continue;
             }
 
@@ -278,7 +277,7 @@ final class ResolutionGapTable
             ->send();
     }
 
-    private static function assertGapCanMutate(ResolutionGap $record): void
+    private static function assertGapCanMutate(Model $record): void
     {
         abort_unless(self::mutatingActionsEnabled(), 403);
 
@@ -295,41 +294,43 @@ final class ResolutionGapTable
             return null;
         }
 
-        $areaClass = config('filament-addressing.resources.areas.model', AddressArea::class);
+        $areaClass = AddressAreaResource::getModel();
         $area = $areaClass::query()->with('parent')->whereKey(mb_trim($value))->first();
 
-        if (! $area instanceof AddressArea || ! AddressAreaResource::canView($area)) {
+        if (! $area instanceof Model || ! AddressAreaResource::canView($area)) {
             return null;
         }
 
         return self::areaLabel($area);
     }
 
-    private static function areaLabel(AddressArea $area): string
+    private static function areaLabel(Model $area): string
     {
-        $label = sprintf('%s — %s', (string) $area->name, (string) $area->type);
+        $label = sprintf('%s — %s', (string) $area->getAttribute('name'), (string) $area->getAttribute('type'));
 
-        if ($area->level !== null) {
-            $label .= sprintf(' · level %d', (int) $area->level);
+        if ($area->getAttribute('level') !== null) {
+            $label .= sprintf(' · level %d', (int) $area->getAttribute('level'));
         }
 
-        if ($area->parent instanceof AddressArea) {
-            $label .= sprintf(' · under %s', (string) $area->parent->name);
+        $parent = $area->getRelationValue('parent');
+
+        if ($parent instanceof Model) {
+            $label .= sprintf(' · under %s', (string) $parent->getAttribute('name'));
         }
 
         return $label;
     }
 
-    private static function evidenceSummary(ResolutionGap $record): string
+    private static function evidenceSummary(Model $record): string
     {
         $lines = [
-            sprintf('Value: %s', (string) $record->value),
-            sprintf('Source: %s · Country: %s · Role: %s', (string) $record->source, (string) $record->country_code, (string) $record->role),
-            sprintf('Hits: %d · Reason: %s', (int) $record->hits, (string) $record->reason),
+            sprintf('Value: %s', (string) $record->getAttribute('value')),
+            sprintf('Source: %s · Country: %s · Role: %s', (string) $record->getAttribute('source'), (string) $record->getAttribute('country_code'), (string) $record->getAttribute('role')),
+            sprintf('Hits: %d · Reason: %s', (int) $record->getAttribute('hits'), (string) $record->getAttribute('reason')),
         ];
 
-        if (is_array($record->context) && $record->context !== []) {
-            $lines[] = 'Sample: ' . json_encode($record->context);
+        if (is_array($record->getAttribute('context')) && $record->getAttribute('context') !== []) {
+            $lines[] = 'Sample: ' . json_encode($record->getAttribute('context'));
         }
 
         return implode("\n", $lines);

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAddressing\Resources;
 
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\FilamentAddressing\RelationManagers\AreaAliasesRelationManager;
 use AIArmada\FilamentAddressing\RelationManagers\AreaPostalCodesRelationManager;
 use AIArmada\FilamentAddressing\RelationManagers\AreaRolesRelationManager;
@@ -23,8 +23,6 @@ use Filament\Tables\Table;
 final class AddressAreaResource extends Resource
 {
     protected static ?string $slug = 'areas';
-
-    protected static ?string $model = AddressArea::class;
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-map';
 
@@ -65,7 +63,7 @@ final class AddressAreaResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.areas.model', AddressArea::class);
+        return config('filament-addressing.resources.areas.model') ?? GeographyAdminApi::AREA_MODEL;
     }
 
     public static function table(Table $table): Table

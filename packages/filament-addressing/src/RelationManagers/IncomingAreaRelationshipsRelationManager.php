@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAddressing\RelationManagers;
 
-use AIArmada\Addressing\Features\Geography\Models\AddressAreaRelationship;
 use AIArmada\FilamentAddressing\Resources\AddressAreaResource;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 final class IncomingAreaRelationshipsRelationManager extends RelationManager
 {
@@ -22,8 +22,8 @@ final class IncomingAreaRelationshipsRelationManager extends RelationManager
             ->recordTitleAttribute('parent.name')
             ->columns([
                 TextColumn::make('parent.name')->label('Parent area')->searchable()->sortable()
-                    ->url(fn (AddressAreaRelationship $record): ?string => $record->parent && AddressAreaResource::canView($record->parent)
-                        ? AddressAreaResource::getUrl('view', ['record' => $record->parent])
+                    ->url(fn (Model $record): ?string => ($parent = $record->getRelationValue('parent')) instanceof Model && AddressAreaResource::canView($parent)
+                        ? AddressAreaResource::getUrl('view', ['record' => $parent])
                         : null),
                 TextColumn::make('relationship_type')->label('Relationship')->badge(),
                 TextColumn::make('hierarchy_type')->label('Hierarchy')->badge(),

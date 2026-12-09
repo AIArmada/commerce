@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAddressing\Exports;
 
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
@@ -13,7 +13,7 @@ class AddressCountryExporter extends Exporter
 {
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.countries.model', AddressCountry::class);
+        return config('filament-addressing.resources.countries.model') ?? GeographyAdminApi::COUNTRY_MODEL;
     }
 
     public static function getColumns(): array

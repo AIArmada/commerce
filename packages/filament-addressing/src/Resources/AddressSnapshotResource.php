@@ -6,7 +6,7 @@ namespace AIArmada\FilamentAddressing\Resources;
 
 use AIArmada\Addressing\Contracts\AddressNavigationLinks;
 use AIArmada\Addressing\Data\AddressData;
-use AIArmada\Addressing\Features\AddressLifecycle\Models\AddressSnapshot;
+use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentAddressing\Resources\AddressSnapshotResource\Pages\ListAddressSnapshots;
 use AIArmada\FilamentAddressing\Resources\AddressSnapshotResource\Pages\ViewAddressSnapshot;
@@ -18,11 +18,10 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class AddressSnapshotResource extends Resource
 {
-    protected static ?string $model = AddressSnapshot::class;
-
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-document-text';
 
     public static function getNavigationGroup(): ?string
@@ -47,15 +46,15 @@ final class AddressSnapshotResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.snapshots.model') ?? AddressSnapshot::class;
+        return config('filament-addressing.resources.snapshots.model') ?? AddressAdminApi::SNAPSHOT_MODEL;
     }
 
     /**
-     * @return Builder<AddressSnapshot>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<AddressSnapshot> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery();
 
         return OwnerUiScope::apply($query, includeGlobal: false);
@@ -98,16 +97,16 @@ final class AddressSnapshotResource extends Resource
                     ->schema([
                         TextEntry::make('google_maps_url')
                             ->label('Google Maps')
-                            ->state(fn (AddressSnapshot $record): ?string => app(AddressNavigationLinks::class)
+                            ->state(fn (Model $record): ?string => app(AddressNavigationLinks::class)
                                 ->build(AddressData::from($record->attributesToArray()))['google_maps_url'])
-                            ->url(fn (AddressSnapshot $record): ?string => app(AddressNavigationLinks::class)
+                            ->url(fn (Model $record): ?string => app(AddressNavigationLinks::class)
                                 ->build(AddressData::from($record->attributesToArray()))['google_maps_url'])
                             ->openUrlInNewTab(),
                         TextEntry::make('waze_url')
                             ->label('Waze')
-                            ->state(fn (AddressSnapshot $record): ?string => app(AddressNavigationLinks::class)
+                            ->state(fn (Model $record): ?string => app(AddressNavigationLinks::class)
                                 ->build(AddressData::from($record->attributesToArray()))['waze_url'])
-                            ->url(fn (AddressSnapshot $record): ?string => app(AddressNavigationLinks::class)
+                            ->url(fn (Model $record): ?string => app(AddressNavigationLinks::class)
                                 ->build(AddressData::from($record->attributesToArray()))['waze_url'])
                             ->openUrlInNewTab(),
                         TextEntry::make('google_place_id'),

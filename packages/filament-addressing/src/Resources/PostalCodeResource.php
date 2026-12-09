@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAddressing\Resources;
 
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
-use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
+use AIArmada\Addressing\Features\PostalCodes\Api\PostalCodeAdminApi;
 use AIArmada\Addressing\Rules\ValidPostalCode;
-use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\FilamentAddressing\Resources\PostalCodeResource\Pages\CreatePostalCode;
 use AIArmada\FilamentAddressing\Resources\PostalCodeResource\Pages\EditPostalCode;
 use AIArmada\FilamentAddressing\Resources\PostalCodeResource\Pages\ListPostalCodes;
@@ -29,13 +27,12 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Database\Eloquent\Model;
 use JsonException;
 
 final class PostalCodeResource extends Resource
 {
     protected static ?string $slug = 'postal-codes';
-
-    protected static ?string $model = PostalCode::class;
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-envelope';
 
@@ -61,7 +58,7 @@ final class PostalCodeResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.postal_codes.model', PostalCode::class);
+        return config('filament-addressing.resources.postal_codes.model') ?? PostalCodeAdminApi::POSTAL_CODE_MODEL;
     }
 
     public static function shouldRegisterNavigation(): bool
@@ -81,16 +78,16 @@ final class PostalCodeResource extends Resource
                 ->schema([
                     Select::make('country_code')
                         ->label('Country')
-                        ->options(AddressCountry::query()->orderBy('name')->pluck('name', 'iso2')->toArray())
+                        ->options(app(GeographyAdminApi::class)->countryCodeOptions())
                         ->searchable()
                         ->required()
                         ->live()
-                        ->disabled(static fn (?PostalCode $record): bool => $record !== null),
+                        ->disabled(static fn (?Model $record): bool => $record !== null),
                     TextInput::make('code')->label('Postcode')->required()->maxLength(20)
-                        ->rules(static fn (Get $get, ?PostalCode $record): array => $record === null
+                        ->rules(static fn (Get $get, ?Model $record): array => $record === null
                             ? [new ValidPostalCode((string) $get('country_code'))]
                             : [])
-                        ->disabled(static fn (?PostalCode $record): bool => $record !== null),
+                        ->disabled(static fn (?Model $record): bool => $record !== null),
                     Toggle::make('is_active')->default(true),
                 ])->columns(3),
             Section::make('Metadata')
@@ -155,17 +152,7 @@ final class PostalCodeResource extends Resource
                                         return [];
                                     }
 
-                                    $query = AddressArea::query()
-                                        ->where('country_code', mb_strtoupper(mb_trim($countryCode)))
-                                        ->where('is_active', true);
-                                    LikeSearch::whereLike($query, 'name', LikeSearch::contains(mb_trim($search)));
-
-                                    return $query
-                                        ->orderBy('name')
-                                        ->orderBy('id')
-                                        ->limit(50)
-                                        ->pluck('name', 'id')
-                                        ->all();
+                                    return app(GeographyAdminApi::class)->searchActiveAreas($countryCode, $search);
                                 })
                                 ->getOptionLabelUsing(static function (Get $get, string | int | null $value): ?string {
                                     $countryCode = $get('../../country_code');
@@ -174,10 +161,7 @@ final class PostalCodeResource extends Resource
                                         return null;
                                     }
 
-                                    return AddressArea::query()
-                                        ->whereKey($value)
-                                        ->where('country_code', mb_strtoupper(mb_trim($countryCode)))
-                                        ->value('name');
+                                    return app(GeographyAdminApi::class)->activeAreaName($value, $countryCode);
                                 })
                                 ->required(),
                             TextInput::make('relationship_type')->default('served_by')->required()->maxLength(50),
@@ -205,7 +189,7 @@ final class PostalCodeResource extends Resource
                         ->schema([
                             TextEntry::make('name')
                                 ->label('Area')
-                                ->url(static function (AddressArea $record): ?string {
+                                ->url(static function (Model $record): ?string {
                                     if (! config('filament-addressing.resources.areas.enabled', true)
                                         || ! AddressAreaResource::canView($record)) {
                                         return null;

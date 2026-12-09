@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAddressing\RelationManagers;
 
 use AIArmada\Addressing\Contracts\AddressAttachmentWriter;
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
@@ -21,6 +19,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
 class AddressesRelationManager extends RelationManager
@@ -66,8 +65,8 @@ class AddressesRelationManager extends RelationManager
                                     ->orderBy('line1')
                                     ->limit(50)
                                     ->get()
-                                    ->mapWithKeys(fn (Address $address): array => [
-                                        (string) $address->getKey() => $address->formatted_address ?: (string) $address->line1,
+                                    ->mapWithKeys(fn (Model $address): array => [
+                                        (string) $address->getKey() => (string) ($address->getAttribute('formatted_address') ?: $address->getAttribute('line1')),
                                     ])->all();
                             })
                             ->getOptionLabelUsing(function (mixed $value): ?string {
@@ -77,7 +76,7 @@ class AddressesRelationManager extends RelationManager
 
                                 $address = AddressResource::getEloquentQuery()->whereKey($value)->first();
 
-                                return $address instanceof Address ? ($address->formatted_address ?: (string) $address->line1) : null;
+                                return $address instanceof Model ? (string) ($address->getAttribute('formatted_address') ?: $address->getAttribute('line1')) : null;
                             })
                             ->searchable()
                             ->required(),
@@ -103,13 +102,13 @@ class AddressesRelationManager extends RelationManager
             ->recordActions([
                 Action::make('editAttachment')
                     ->label('Edit attachment')
-                    ->form(fn (Addressable $record): array => [
-                        TextInput::make('type')->required()->maxLength(100)->default($record->type),
-                        TextInput::make('label')->maxLength(255)->default($record->label),
-                        Toggle::make('is_primary')->default((bool) $record->is_primary),
+                    ->form(fn (Model $record): array => [
+                        TextInput::make('type')->required()->maxLength(100)->default($record->getAttribute('type')),
+                        TextInput::make('label')->maxLength(255)->default($record->getAttribute('label')),
+                        Toggle::make('is_primary')->default((bool) $record->getAttribute('is_primary')),
                     ])
-                    ->visible(fn (Addressable $record): bool => $this->canMutateAddress($record))
-                    ->action(function (Addressable $record, array $data): void {
+                    ->visible(fn (Model $record): bool => $this->canMutateAddress($record))
+                    ->action(function (Model $record, array $data): void {
                         $this->assertCanMutateAddress($record);
 
                         app(AddressAttachmentWriter::class)->execute((string) $record->getKey(), [
@@ -122,8 +121,8 @@ class AddressesRelationManager extends RelationManager
                     ->label('Remove')
                     ->color('gray')
                     ->requiresConfirmation()
-                    ->visible(fn (Addressable $record): bool => $this->canMutateAddress($record))
-                    ->action(function (Addressable $record): void {
+                    ->visible(fn (Model $record): bool => $this->canMutateAddress($record))
+                    ->action(function (Model $record): void {
                         $this->assertCanMutateAddress($record);
                         app(AddressAttachmentWriter::class)->detach((string) $record->getKey());
                     }),
@@ -142,18 +141,18 @@ class AddressesRelationManager extends RelationManager
             && $this->canEditOwner();
     }
 
-    private function canMutateAddress(Addressable $record): bool
+    private function canMutateAddress(Model $record): bool
     {
-        $address = $record->address;
+        $address = $record->getRelationValue('address');
 
         return ! AddressResource::isReadOnly()
-            && $address instanceof Address
+            && $address instanceof Model
             && AddressResource::canView($address)
             && OwnerUiScope::canMutateRecord($address)
             && $this->canEditOwner();
     }
 
-    private function assertCanMutateAddress(Addressable $record): void
+    private function assertCanMutateAddress(Model $record): void
     {
         abort_unless($this->canMutateAddress($record), 403);
     }

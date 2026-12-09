@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAddressing\Resources;
 
-use AIArmada\Addressing\Features\ResolutionGaps\Models\ResolutionGap;
+use AIArmada\Addressing\Features\ResolutionGaps\Api\ResolutionGapAdminApi;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentAddressing\Resources\ResolutionGapResource\Pages\ListResolutionGaps;
 use AIArmada\FilamentAddressing\Resources\ResolutionGapResource\Pages\ViewResolutionGap;
@@ -16,12 +16,11 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class ResolutionGapResource extends Resource
 {
     protected static ?string $slug = 'resolution-gaps';
-
-    protected static ?string $model = ResolutionGap::class;
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-exclamation-circle';
 
@@ -42,7 +41,7 @@ final class ResolutionGapResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.resolution_gaps.model') ?? ResolutionGap::class;
+        return config('filament-addressing.resources.resolution_gaps.model') ?? ResolutionGapAdminApi::RESOLUTION_GAP_MODEL;
     }
 
     public static function shouldRegisterNavigation(): bool
@@ -79,8 +78,8 @@ final class ResolutionGapResource extends Resource
                 ->schema([
                     TextEntry::make('matchedArea.name')
                         ->label('Matched area')
-                        ->url(fn (ResolutionGap $record): ?string => $record->matchedArea
-                            ? AddressAreaResource::getUrl('view', ['record' => $record->matchedArea])
+                        ->url(fn (Model $record): ?string => ($matched = $record->getRelationValue('matchedArea')) instanceof Model
+                            ? AddressAreaResource::getUrl('view', ['record' => $matched])
                             : null),
                     TextEntry::make('matched_by'),
                     TextEntry::make('matched_at')->dateTime(),

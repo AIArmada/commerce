@@ -6,10 +6,7 @@ namespace AIArmada\FilamentAddressing\Schemas;
 
 use AIArmada\Addressing\Contracts\CountryAddressProfile;
 use AIArmada\Addressing\Data\AddressHierarchyDefinition;
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
-use AIArmada\Addressing\Features\Geography\Models\AddressAreaRelationship;
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
-use AIArmada\Addressing\Features\Geography\Support\AddressAreaHierarchy;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Addressing\Support\CountryAddressProfileResolver;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -18,15 +15,16 @@ use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 
 class AddressAreaFormSchema
 {
     public static function form(Schema $schema): Schema
     {
         $record = $schema->getRecord();
-        $currentArea = $record instanceof AddressArea ? $record : null;
-        $currentAreaId = $currentArea?->getKey();
-        $isSourceManaged = $currentArea instanceof AddressArea && $currentArea->source !== 'manual';
+        $currentArea = $record instanceof Model ? $record : null;
+        $currentAreaId = $currentArea !== null ? (string) $currentArea->getKey() : null;
+        $isSourceManaged = $currentArea !== null && $currentArea->getAttribute('source') !== 'manual';
 
         return $schema
             ->schema([
@@ -34,13 +32,7 @@ class AddressAreaFormSchema
                     ->schema([
                         Select::make('country_id')
                             ->label('Country')
-                            ->options(
-                                config('filament-addressing.resources.countries.model', AddressCountry::class)::query()
-                                    ->orderBy('name')
-                                    ->get(['id', 'iso2', 'name'])
-                                    ->mapWithKeys(fn (AddressCountry $c): array => [$c->id => "{$c->iso2} — {$c->name}"])
-                                    ->toArray(),
-                            )
+                            ->options(app(GeographyAdminApi::class)->countryIdOptions())
                             ->searchable()
                             ->required()
                             ->disabled($isSourceManaged || $currentArea !== null)
@@ -83,7 +75,7 @@ class AddressAreaFormSchema
                             ->searchable()
                             ->native(false)
                             ->placeholder('Choose a hierarchy')
-                            ->default(fn (callable $get): ?string => self::defaultHierarchyType($currentArea, $get('country_id')))
+                            ->default(fn (callable $get): ?string => self::defaultHierarchyType($currentAreaId, $get('country_id')))
                             ->helperText(fn (callable $get): string => count(self::hierarchyOptions($get('country_id'))) > 1
                                 ? 'Choose the hierarchy for the parent relationship.'
                                 : 'Used to distinguish parallel geographic hierarchies.')
@@ -95,7 +87,7 @@ class AddressAreaFormSchema
                             ->label('Hierarchy Type')
                             ->placeholder('e.g. postal, administrative')
                             ->maxLength(50)
-                            ->default(fn (callable $get): ?string => self::defaultHierarchyType($currentArea, $get('country_id')))
+                            ->default(fn (callable $get): ?string => self::defaultHierarchyType($currentAreaId, $get('country_id')))
                             ->helperText('Enter a custom hierarchy type for this country.')
                             ->visible(fn (callable $get): bool => self::hierarchyOptions($get('country_id')) === [])
                             ->required(fn (callable $get): bool => self::hasParent($get('parent_id')) && ! $isSourceManaged)
@@ -103,7 +95,7 @@ class AddressAreaFormSchema
                         Select::make('parent_id')
                             ->label('Parent')
                             ->options(
-                                fn (callable $get): array => AddressAreaHierarchy::parentOptions(
+                                fn (callable $get): array => app(GeographyAdminApi::class)->parentOptions(
                                     $get('country_id'),
                                     $currentAreaId,
                                 ),
@@ -182,21 +174,21 @@ class AddressAreaFormSchema
                         TextEntry::make('synced_at')->dateTime(),
                         TextEntry::make('status_warning')
                             ->label('Status warning')
-                            ->state(static function (AddressArea $record): string {
+                            ->state(static function (Model $record): string {
                                 $warnings = [];
 
-                                if (! $record->is_active) {
+                                if (! $record->getAttribute('is_active')) {
                                     $warnings[] = 'This area is inactive; existing references still point to it.';
                                 }
 
-                                if ($record->source !== 'manual') {
+                                if ($record->getAttribute('source') !== 'manual') {
                                     $warnings[] = 'Provider-managed details may be restored on the next geography seed.';
                                 }
 
                                 return implode(' ', $warnings);
                             })
                             ->color('warning')
-                            ->visible(fn (AddressArea $record): bool => ! $record->is_active || $record->source !== 'manual'),
+                            ->visible(fn (Model $record): bool => ! $record->getAttribute('is_active') || $record->getAttribute('source') !== 'manual'),
                     ])->columns(2),
                 Section::make('Source Payload')
                     ->schema([
@@ -220,14 +212,13 @@ class AddressAreaFormSchema
             return [];
         }
 
-        $country = config('filament-addressing.resources.countries.model', AddressCountry::class)::query()
-            ->find($countryId);
+        $iso2 = app(GeographyAdminApi::class)->countryIso2($countryId);
 
-        if (! $country instanceof AddressCountry || ! is_string($country->iso2)) {
+        if ($iso2 === null) {
             return [];
         }
 
-        $provider = app(CountryAddressProfileResolver::class)->resolve($country->iso2);
+        $provider = app(CountryAddressProfileResolver::class)->resolve($iso2);
 
         if (! $provider instanceof CountryAddressProfile) {
             return [];
@@ -238,9 +229,9 @@ class AddressAreaFormSchema
             ->all();
     }
 
-    public static function defaultHierarchyType(?AddressArea $area, mixed $countryId): ?string
+    public static function defaultHierarchyType(?string $areaId, mixed $countryId): ?string
     {
-        return self::currentHierarchyType($area)
+        return ($areaId !== null ? app(GeographyAdminApi::class)->currentHierarchyType($areaId) : null)
             ?? self::soleHierarchyType(self::hierarchyOptions($countryId));
     }
 
@@ -248,23 +239,6 @@ class AddressAreaFormSchema
     private static function soleHierarchyType(array $options): ?string
     {
         return count($options) === 1 ? array_key_first($options) : null;
-    }
-
-    private static function currentHierarchyType(?AddressArea $area): ?string
-    {
-        if (! $area instanceof AddressArea) {
-            return null;
-        }
-
-        $hierarchyTypes = AddressAreaRelationship::query()
-            ->where('child_address_area_id', $area->getKey())
-            ->where('relationship_type', 'contains')
-            ->pluck('hierarchy_type')
-            ->filter(static fn (mixed $hierarchyType): bool => is_string($hierarchyType) && mb_trim($hierarchyType) !== '')
-            ->unique()
-            ->values();
-
-        return $hierarchyTypes->count() === 1 ? $hierarchyTypes->first() : null;
     }
 
     private static function hasParent(mixed $parentId): bool

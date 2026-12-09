@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAddressing\Tables;
 
-use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
 use AIArmada\FilamentAddressing\Resources\PostalCodeResource;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class PostalCodeTable
 {
@@ -21,7 +21,7 @@ final class PostalCodeTable
             ->columns([
                 TextColumn::make('code')
                     ->label('Postcode')
-                    ->url(static fn (PostalCode $record): string => PostalCodeResource::getUrl('view', ['record' => $record]))
+                    ->url(static fn (Model $record): string => PostalCodeResource::getUrl('view', ['record' => $record]))
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('country_code')->label('Country')->badge()->searchable()->sortable(),

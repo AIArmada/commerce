@@ -2,12 +2,10 @@
 
 declare(strict_types=1);
 
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
-use AIArmada\Addressing\Features\Geography\Models\City;
-use AIArmada\Addressing\Features\Geography\Models\State;
-use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
+use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
+use AIArmada\Addressing\Features\PostalCodes\Api\PostalCodeAdminApi;
+use AIArmada\Addressing\Features\ResolutionGaps\Api\ResolutionGapAdminApi;
 
 return [
     'navigation' => [
@@ -41,48 +39,48 @@ return [
         'countries' => [
             'enabled' => true,
             'read_only' => true,
-            'model' => AddressCountry::class,
+            'model' => GeographyAdminApi::COUNTRY_MODEL,
         ],
 
         'states' => [
             'enabled' => true,
             'read_only' => false,
-            'model' => State::class,
+            'model' => GeographyAdminApi::STATE_MODEL,
         ],
 
         'cities' => [
             'enabled' => true,
             'read_only' => false,
-            'model' => City::class,
+            'model' => GeographyAdminApi::CITY_MODEL,
         ],
 
         'areas' => [
             'enabled' => true,
             'read_only' => false,
-            'model' => AddressArea::class,
+            'model' => GeographyAdminApi::AREA_MODEL,
         ],
 
         'postal_codes' => [
             'enabled' => true,
             'read_only' => false,
-            'model' => PostalCode::class,
+            'model' => PostalCodeAdminApi::POSTAL_CODE_MODEL,
         ],
 
         'resolution_gaps' => [
             'enabled' => true,
             'read_only' => false,
-            'model' => null, // Defaults to the ResolutionGaps feature model.
+            'model' => ResolutionGapAdminApi::RESOLUTION_GAP_MODEL,
         ],
 
         'addresses' => [
             'enabled' => false,
             'read_only' => false,
-            'model' => Address::class,
+            'model' => AddressAdminApi::ADDRESS_MODEL,
         ],
 
         'snapshots' => [
             'enabled' => false,
-            'model' => null, // Defaults to the AddressLifecycle snapshot model.
+            'model' => AddressAdminApi::SNAPSHOT_MODEL,
         ],
     ],
 ];

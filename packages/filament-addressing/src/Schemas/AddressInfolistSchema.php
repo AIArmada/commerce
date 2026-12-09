@@ -6,11 +6,12 @@ namespace AIArmada\FilamentAddressing\Schemas;
 
 use AIArmada\Addressing\Contracts\AddressNavigationLinks;
 use AIArmada\Addressing\Data\AddressData;
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 
 class AddressInfolistSchema
 {
@@ -38,30 +39,26 @@ class AddressInfolistSchema
                     ->schema([
                         TextEntry::make('canonical_country')
                             ->label('Canonical Country')
-                            ->state(fn (Address $record): ?string => $record->country()->first()?->name),
+                            ->state(fn (Model $record): ?string => app(AddressAdminApi::class)->canonicalNames((string) $record->getKey())['country']),
                         TextEntry::make('country_id')->label('Country ID'),
                         TextEntry::make('canonical_state')
                             ->label('Canonical State')
-                            ->state(fn (Address $record): ?string => $record->state()->first()?->name),
+                            ->state(fn (Model $record): ?string => app(AddressAdminApi::class)->canonicalNames((string) $record->getKey())['state']),
                         TextEntry::make('state_id')->label('State ID'),
                         TextEntry::make('canonical_city')
                             ->label('Canonical City')
-                            ->state(fn (Address $record): ?string => $record->city()->first()?->name),
+                            ->state(fn (Model $record): ?string => app(AddressAdminApi::class)->canonicalNames((string) $record->getKey())['city']),
                         TextEntry::make('city_id')->label('City ID'),
                     ])->columns(3),
                 Section::make('Area Assignments')
                     ->schema([
                         RepeatableEntry::make('areaAssignments')
                             ->label('Assigned areas')
-                            ->state(fn (Address $record) => $record->areaAssignments()
-                                ->with('area')
-                                ->orderBy('role')
-                                ->orderBy('address_area_id')
-                                ->get())
+                            ->state(fn (Model $record): array => app(AddressAdminApi::class)->areaAssignments((string) $record->getKey()))
                             ->schema([
                                 TextEntry::make('role')->label('Role')->badge(),
-                                TextEntry::make('area.name')->label('Area'),
-                                TextEntry::make('area.type')->label('Area Type')->badge(),
+                                TextEntry::make('area_name')->label('Area'),
+                                TextEntry::make('area_type')->label('Area Type')->badge(),
                                 TextEntry::make('is_primary')->label('Primary')->badge()
                                     ->formatStateUsing(static fn (mixed $state): string => $state ? 'Primary' : 'Secondary'),
                             ])->columns(4),
@@ -75,13 +72,13 @@ class AddressInfolistSchema
                     ->schema([
                         TextEntry::make('google_maps_url')
                             ->label('Google Maps')
-                            ->state(fn (Address $record): ?string => app(AddressNavigationLinks::class)->build(AddressData::from($record->attributesToArray()))['google_maps_url'])
-                            ->url(fn (Address $record): ?string => app(AddressNavigationLinks::class)->build(AddressData::from($record->attributesToArray()))['google_maps_url'])
+                            ->state(fn (Model $record): ?string => app(AddressNavigationLinks::class)->build(AddressData::from($record->attributesToArray()))['google_maps_url'])
+                            ->url(fn (Model $record): ?string => app(AddressNavigationLinks::class)->build(AddressData::from($record->attributesToArray()))['google_maps_url'])
                             ->openUrlInNewTab(),
                         TextEntry::make('waze_url')
                             ->label('Waze')
-                            ->state(fn (Address $record): ?string => app(AddressNavigationLinks::class)->build(AddressData::from($record->attributesToArray()))['waze_url'])
-                            ->url(fn (Address $record): ?string => app(AddressNavigationLinks::class)->build(AddressData::from($record->attributesToArray()))['waze_url'])
+                            ->state(fn (Model $record): ?string => app(AddressNavigationLinks::class)->build(AddressData::from($record->attributesToArray()))['waze_url'])
+                            ->url(fn (Model $record): ?string => app(AddressNavigationLinks::class)->build(AddressData::from($record->attributesToArray()))['waze_url'])
                             ->openUrlInNewTab(),
                         TextEntry::make('google_place_id'),
                         TextEntry::make('google_feature_id'),

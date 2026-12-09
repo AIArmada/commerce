@@ -6,40 +6,29 @@ namespace AIArmada\FilamentAddressing\Schemas;
 
 use AIArmada\Addressing\Contracts\CountryAddressProfile;
 use AIArmada\Addressing\Data\AddressHierarchyDefinition;
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
-use AIArmada\Addressing\Features\Geography\Models\City;
-use AIArmada\Addressing\Features\Geography\Models\State;
+use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Addressing\Rules\ValidPostalCode;
 use AIArmada\Addressing\Support\CountryAddressProfileResolver;
-use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\FilamentAddressing\Rules\AddressAreasBelongToCountry;
 use AIArmada\FilamentAddressing\Rules\CityBelongsToCountryAndState;
 use AIArmada\FilamentAddressing\Rules\StateBelongsToCountry;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Illuminate\Database\Eloquent\Model;
 
 class AddressFormSchema
 {
     /** @return list<Select|TextInput> */
-    public static function make(string $prefix = '', ?Address $record = null): array
+    public static function make(string $prefix = '', ?Model $record = null): array
     {
         $fields = [];
-        $assignmentValues = $record?->areaAssignments()->pluck('address_area_id', 'role')->toArray() ?? [];
+        $assignmentValues = $record !== null ? app(AddressAdminApi::class)->assignmentIdsByRole((string) $record->getKey()) : [];
         $assignmentRoles = self::assignmentRoles();
 
         $fields[] = Select::make($prefix . 'country_code')
             ->label('Country')
-            ->options(
-                config('filament-addressing.resources.countries.model', AddressCountry::class)::query()
-                    ->orderBy('name')
-                    ->get(['iso2', 'name'])
-                    ->mapWithKeys(fn (AddressCountry $country): array => [
-                        $country->iso2 => "{$country->iso2} — {$country->name}",
-                    ])
-                    ->toArray(),
-            )
+            ->options(app(GeographyAdminApi::class)->countryCodeSelectOptions())
             ->searchable()
             ->required()
             ->live()
@@ -102,37 +91,23 @@ class AddressFormSchema
             })
             ->live();
 
-        $cityClass = config('filament-addressing.resources.cities.model', City::class);
         $fields[] = Select::make($prefix . 'city_id')
             ->label('Canonical city')
-            ->getSearchResultsUsing(function (string $search, callable $get) use ($prefix, $cityClass): array {
+            ->getSearchResultsUsing(function (string $search, callable $get) use ($prefix): array {
                 $countryCode = self::nullableString($get($prefix . 'country_code'));
 
                 if ($countryCode === null) {
                     return [];
                 }
 
-                $needle = LikeSearch::contains($search);
-
-                return $cityClass::query()
-                    ->whereHas('country', fn ($query) => $query->where('iso2', mb_strtoupper($countryCode)))
-                    ->where('state_id', self::nullableString($get($prefix . 'state_id')))
-                    ->where(fn ($query) => LikeSearch::whereLike($query, 'name', $needle))
-                    ->orderBy('name')
-                    ->limit(50)
-                    ->pluck('name', 'id')
-                    ->toArray();
+                return app(GeographyAdminApi::class)->searchCities($countryCode, self::nullableString($get($prefix . 'state_id')), $search);
             })
-            ->getOptionLabelUsing(function (mixed $value, callable $get) use ($prefix, $cityClass): ?string {
+            ->getOptionLabelUsing(function (mixed $value, callable $get) use ($prefix): ?string {
                 if (! is_string($value)) {
                     return null;
                 }
 
-                return $cityClass::query()
-                    ->whereKey($value)
-                    ->whereHas('country', fn ($query) => $query->where('iso2', mb_strtoupper((string) $get($prefix . 'country_code'))))
-                    ->where('state_id', self::nullableString($get($prefix . 'state_id')))
-                    ->value('name');
+                return app(GeographyAdminApi::class)->cityOptionLabel($value, (string) $get($prefix . 'country_code'), self::nullableString($get($prefix . 'state_id')));
             })
             ->searchable()
             ->rules(fn (callable $get): array => [new CityBelongsToCountryAndState(
@@ -143,7 +118,6 @@ class AddressFormSchema
             ->live();
 
         foreach ($assignmentRoles as $role) {
-            $areaClass = config('filament-addressing.resources.areas.model', AddressArea::class);
             $field = $prefix . 'area_assignments.' . $role;
 
             $fields[] = Select::make($field)
@@ -168,7 +142,7 @@ class AddressFormSchema
                         self::areaIdsByRole($get, $prefix, $definition['hierarchy']),
                     ) ?? str_replace('_', ' ', ucfirst($role));
                 })
-                ->getSearchResultsUsing(function (string $search, callable $get) use ($prefix, $areaClass, $role): array {
+                ->getSearchResultsUsing(function (string $search, callable $get) use ($prefix, $role): array {
                     $countryCode = $get($prefix . 'country_code');
 
                     if (! is_string($countryCode) || mb_trim($countryCode) === '') {
@@ -186,49 +160,24 @@ class AddressFormSchema
                     $areaLevels = CountryAddressProfileResolver::areaLevelsForLevel($definition['level']);
                     $hierarchyType = CountryAddressProfileResolver::hierarchyType($definition['hierarchy'], $definition['level']);
 
-                    $query = $areaClass::query()
-                        ->where('country_code', mb_strtoupper($countryCode))
-                        ->where('is_active', true)
-                        ->when($areaTypes !== [], fn ($query) => $query->whereIn('type', $areaTypes))
-                        ->when($areaLevels !== [], fn ($query) => $query->whereIn('level', $areaLevels));
-
                     $areaIds = self::areaIdsByRole($get, $prefix, $definition['hierarchy']);
+                    $geography = app(GeographyAdminApi::class);
 
                     $parentId = $resolver->parentAreaIdForRole(
                         $countryCode,
                         $role,
                         self::nullableString($get($prefix . 'state_id')),
                         $areaIds,
-                        static fn (string $probeRole, string $probeParentId): bool => $areaClass::query()
-                            ->where('is_active', true)
-                            ->when($areaTypes !== [], fn ($probe) => $probe->whereIn('type', $areaTypes))
-                            ->when($areaLevels !== [], fn ($probe) => $probe->whereIn('level', $areaLevels))
-                            ->whereAncestorLink($probeParentId, $hierarchyType)
-                            ->exists(),
+                        static fn (string $probeRole, string $probeParentId): bool => $geography->areaExistsUnderAncestor($probeParentId, $hierarchyType, $areaTypes, $areaLevels),
                     );
 
                     if ($definition['level']->parentKey !== null && $parentId === null) {
                         return [];
                     }
 
-                    if ($parentId !== null) {
-                        $query->whereAncestorLink($parentId, $hierarchyType);
-                    }
-
-                    $needle = LikeSearch::contains($search);
-
-                    return $query
-                        ->where(function ($searchQuery) use ($needle): void {
-                            LikeSearch::whereLike($searchQuery, 'name', $needle);
-                            LikeSearch::orWhereLike($searchQuery, 'slug', $needle);
-                            LikeSearch::orWhereLike($searchQuery, 'code', $needle);
-                        })
-                        ->orderBy('name')
-                        ->limit(50)
-                        ->pluck('name', 'id')
-                        ->toArray();
+                    return $geography->searchAssignmentAreas($countryCode, $areaTypes, $areaLevels, $parentId, $hierarchyType, $search);
                 })
-                ->getOptionLabelUsing(fn (mixed $value): ?string => $value === null ? null : $areaClass::query()->whereKey($value)->value('name'))
+                ->getOptionLabelUsing(fn (mixed $value): ?string => $value === null ? null : app(GeographyAdminApi::class)->areaName((string) $value))
                 ->searchable()
                 ->rules(fn (callable $get): array => [new AddressAreasBelongToCountry($get($prefix . 'country_code'))])
                 ->default($assignmentValues[$role] ?? null)
@@ -363,8 +312,6 @@ class AddressFormSchema
             return false;
         }
 
-        return State::query()
-            ->whereHas('country', fn ($query) => $query->where('iso2', mb_strtoupper($countryCode)))
-            ->exists();
+        return app(GeographyAdminApi::class)->countryHasStates($countryCode);
     }
 }

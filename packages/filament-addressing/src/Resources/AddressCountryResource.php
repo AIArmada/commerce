@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAddressing\Resources;
 
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\FilamentAddressing\RelationManagers\StatesRelationManager;
 use AIArmada\FilamentAddressing\Resources\AddressCountryResource\Pages\EditAddressCountry;
 use AIArmada\FilamentAddressing\Resources\AddressCountryResource\Pages\ListAddressCountries;
@@ -17,12 +17,12 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Model;
 
 class AddressCountryResource extends Resource
 {
     protected static ?string $slug = 'countries';
-
-    protected static ?string $model = AddressCountry::class;
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-globe-alt';
 
@@ -63,7 +63,7 @@ class AddressCountryResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.countries.model', AddressCountry::class);
+        return config('filament-addressing.resources.countries.model') ?? GeographyAdminApi::COUNTRY_MODEL;
     }
 
     public static function table(Table $table): Table
@@ -100,12 +100,12 @@ class AddressCountryResource extends Resource
                     ->schema([
                         TextEntry::make('phone_code')->label('Phone Code'),
                         TextEntry::make('currencies')
-                            ->state(fn (AddressCountry $record): string => $record->currencies->pluck('code')->implode(', ')),
+                            ->state(fn (Model $record): string => ($currencies = $record->getRelationValue('currencies')) instanceof EloquentCollection ? $currencies->pluck('code')->implode(', ') : ''),
                     ])->columns(2),
                 Section::make('Locale')
                     ->schema([
                         TextEntry::make('timezones')
-                            ->state(fn (AddressCountry $record): string => $record->timezones->pluck('name')->implode(', ')),
+                            ->state(fn (Model $record): string => ($timezones = $record->getRelationValue('timezones')) instanceof EloquentCollection ? $timezones->pluck('name')->implode(', ') : ''),
                     ])->columns(1),
                 Section::make('Coordinates')
                     ->schema([

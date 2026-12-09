@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAddressing\Resources\PostalCodeResource\Pages;
 
 use AIArmada\Addressing\Contracts\PostalCodeWriter;
-use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
-use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
+use AIArmada\Addressing\Features\PostalCodes\Api\PostalCodeAdminApi;
 use AIArmada\FilamentAddressing\Resources\PostalCodeResource;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -25,28 +24,18 @@ final class EditPostalCode extends EditRecord
     {
         $record = $this->getRecord();
 
-        if (! $record instanceof PostalCode) {
+        if (! is_a($record, PostalCodeAdminApi::POSTAL_CODE_MODEL)) {
             return $data;
         }
 
-        $data['manual_coverage'] = AddressAreaPostalCode::query()
-            ->where('postal_code_id', $record->getKey())
-            ->where('source', 'manual')
-            ->whereNull('source_id')
-            ->get(['address_area_id', 'relationship_type', 'is_primary'])
-            ->map(static fn (AddressAreaPostalCode $link): array => [
-                'area_id' => (string) $link->address_area_id,
-                'relationship_type' => $link->relationship_type,
-                'is_primary' => $link->is_primary,
-            ])
-            ->all();
+        $data['manual_coverage'] = app(PostalCodeAdminApi::class)->manualCoverage((string) $record->getKey());
 
         return $data;
     }
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        if (! $record instanceof PostalCode) {
+        if (! is_a($record, PostalCodeAdminApi::POSTAL_CODE_MODEL)) {
             throw new LogicException('Expected a PostalCode record.');
         }
 

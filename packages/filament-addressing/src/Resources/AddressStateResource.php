@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAddressing\Resources;
 
-use AIArmada\Addressing\Features\Geography\Models\State;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\FilamentAddressing\Resources\AddressStateResource\Pages\EditAddressState;
 use AIArmada\FilamentAddressing\Resources\AddressStateResource\Pages\ListAddressStates;
 use AIArmada\FilamentAddressing\Resources\AddressStateResource\Pages\ViewAddressState;
@@ -17,12 +17,11 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 final class AddressStateResource extends Resource
 {
     protected static ?string $slug = 'state';
-
-    protected static ?string $model = State::class;
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-map';
 
@@ -48,7 +47,7 @@ final class AddressStateResource extends Resource
 
     public static function getModel(): string
     {
-        return config('filament-addressing.resources.states.model', State::class);
+        return config('filament-addressing.resources.states.model') ?? GeographyAdminApi::STATE_MODEL;
     }
 
     public static function table(Table $table): Table
@@ -104,8 +103,8 @@ final class AddressStateResource extends Resource
                     ->schema([
                         TextInput::make('name')
                             ->required()
-                            ->disabled(fn (?State $record): bool => $record?->exists && $record->code === null)
-                            ->dehydrated(fn (?State $record): bool => ! $record?->exists || $record->code !== null),
+                            ->disabled(fn (?Model $record): bool => $record?->exists && $record->getAttribute('code') === null)
+                            ->dehydrated(fn (?Model $record): bool => ! $record?->exists || $record->getAttribute('code') !== null),
                         TextInput::make('code')->label('Code')->disabled()->dehydrated(false),
                         TextInput::make('latitude')
                             ->numeric()
@@ -120,8 +119,16 @@ final class AddressStateResource extends Resource
                     ])->columns(2),
                 Section::make('Country')
                     ->schema([
-                        Placeholder::make('country_display')->label('Country')->content(fn (?State $record): ?string => $record?->country?->name),
+                        Placeholder::make('country_display')->label('Country')->content(fn (?Model $record): ?string => self::relationName($record, 'country')),
                     ])->columns(2),
             ]);
+    }
+
+    private static function relationName(?Model $record, string $relation): ?string
+    {
+        $related = $record?->getRelationValue($relation);
+        $name = $related instanceof Model ? $related->getAttribute('name') : null;
+
+        return is_string($name) ? $name : null;
     }
 }
