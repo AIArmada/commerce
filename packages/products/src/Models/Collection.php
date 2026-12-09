@@ -204,17 +204,11 @@ class Collection extends Model implements Auditable, HasMedia
         return 'slug';
     }
 
-    /**
-     * Check if this is a manual collection.
-     */
     public function isManual(): bool
     {
         return $this->type === 'manual';
     }
 
-    /**
-     * Check if this is an automatic (rule-based) collection.
-     */
     public function isAutomatic(): bool
     {
         return $this->type === 'automatic';
@@ -257,9 +251,6 @@ class Collection extends Model implements Auditable, HasMedia
         return $query;
     }
 
-    /**
-     * Check if the collection is currently published.
-     */
     public function isPublished(): bool
     {
         if ($this->status !== CatalogStatus::Active) {
@@ -279,9 +270,6 @@ class Collection extends Model implements Auditable, HasMedia
         return true;
     }
 
-    /**
-     * Check if the collection is scheduled for future.
-     */
     public function isScheduled(): bool
     {
         return $this->published_at && CarbonImmutable::now()->lt($this->published_at);
@@ -378,11 +366,6 @@ class Collection extends Model implements Auditable, HasMedia
         });
     }
 
-    /**
-     * Direct product columns addressable from automatic-collection
-     * conditions. Cost, metadata, and owner columns are deliberately
-     * excluded so rule authors cannot probe them.
-     */
     private const array CONDITION_COLUMNS = [
         'name',
         'slug',

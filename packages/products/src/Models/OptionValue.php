@@ -138,26 +138,16 @@ class OptionValue extends Model implements Auditable
         );
     }
 
-    /**
-     * Check if this option value has a color swatch.
-     */
     public function hasColorSwatch(): bool
     {
         return ! empty($this->swatch_color);
     }
 
-    /**
-     * Check if this option value has an image swatch.
-     */
     public function hasImageSwatch(): bool
     {
         return ! empty($this->swatch_image);
     }
 
-    /**
-     * Get the swatch style for CSS. Values that fail validation (legacy
-     * rows) yield no style rather than a CSS breakout.
-     */
     public function getSwatchStyle(): ?string
     {
         if ($this->hasColorSwatch() && self::isValidSwatchColor($this->swatch_color)) {

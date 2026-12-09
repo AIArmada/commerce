@@ -27,9 +27,6 @@ trait HasAttributes
         return $this->morphMany(AttributeValue::class, 'attributable');
     }
 
-    /**
-     * Get a single custom attribute value by code.
-     */
     public function getCustomAttribute(string $code, ?string $locale = null): mixed
     {
         $value = $this->attributeValues()
@@ -57,9 +54,6 @@ trait HasAttributes
             ->toArray();
     }
 
-    /**
-     * Check if this model has a value for the given custom attribute.
-     */
     public function hasCustomAttribute(string $code, ?string $locale = null): bool
     {
         return $this->attributeValues()
@@ -166,9 +160,6 @@ trait HasAttributes
         return $query;
     }
 
-    /**
-     * Boot the trait - clean up attribute values on delete.
-     */
     protected static function bootHasAttributes(): void
     {
         static::deleting(function ($model): void {

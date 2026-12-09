@@ -10,14 +10,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-/**
- * Aggregate-child ownership contract.
- *
- * A child row (option, option value, attribute value, variant) may only be
- * created when its owner tuple matches the aggregate parent's, including the
- * global-only (null/null) tuple. Otherwise the parent's cascade can never see
- * the child again, leaving dangling descendants behind.
- */
 final class ChildOwnershipGuard
 {
     /**

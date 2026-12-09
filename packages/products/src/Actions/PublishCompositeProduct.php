@@ -13,9 +13,6 @@ use AIArmada\Products\Models\Product;
 use AIArmada\Products\Services\CompositePackageService;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Validates the complete package and moves the parent to Active.
- */
 final readonly class PublishCompositeProduct
 {
     public function __construct(

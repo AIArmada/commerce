@@ -15,12 +15,6 @@ use AIArmada\Products\Support\CompositeBuyableRegistry;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Domain rules for merchant-configured composite packages.
- *
- * The parent product is only a commercial identity: it has no inventory of
- * its own; individual components control shipping and inventory behavior.
- */
 final readonly class CompositePackageValidator
 {
     public const int MAX_DEPTH = 32;

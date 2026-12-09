@@ -6,9 +6,6 @@ namespace AIArmada\Products\Support;
 
 use InvalidArgumentException;
 
-/**
- * Normalizes catalog measurements to the shipping boundary units.
- */
 final class ProductShipping
 {
     public static function weightGrams(float | int | string | null $weight, ?string $unit): ?int

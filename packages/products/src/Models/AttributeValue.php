@@ -115,9 +115,6 @@ class AttributeValue extends Model implements Auditable
         return $this->morphTo();
     }
 
-    /**
-     * Get the value cast to the appropriate PHP type.
-     */
     public function getTypedValueAttribute(): mixed
     {
         if (! $this->relationLoaded('attribute')) {
@@ -127,9 +124,6 @@ class AttributeValue extends Model implements Auditable
         return $this->attribute?->castValue($this->value);
     }
 
-    /**
-     * Set the value, serializing it appropriately.
-     */
     public function setTypedValue(mixed $value): self
     {
         if (! $this->relationLoaded('attribute')) {

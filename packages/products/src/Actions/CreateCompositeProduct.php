@@ -11,9 +11,6 @@ use AIArmada\Products\Exceptions\InvalidCompositePackageException;
 use AIArmada\Products\Models\Product;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Creates a composite parent and its initial component rows in one transaction.
- */
 final readonly class CreateCompositeProduct
 {
     public function __construct(

@@ -21,12 +21,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use RuntimeException;
 
-/**
- * Transactionally replaces the complete component list of one composite package.
- *
- * Empty component lists are allowed while the parent is not active. An active
- * package must remain non-empty and publishable after every replacement.
- */
 final readonly class ReplaceProductComponents
 {
     public function __construct(

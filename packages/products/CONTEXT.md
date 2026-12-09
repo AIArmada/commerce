@@ -41,6 +41,9 @@ keywords:
 - Concurrent generation uses a nested savepoint so a failed PostgreSQL statement does not abort the enclosing transaction. Combination-key repair reconciles stored keys with actual option membership; if the true key belongs to a sibling, the repaired row becomes keyless. Identical membership yields the same suffix across regeneration and concurrency.
 - Composite shipping is the union of physical leaf components, never a parent allocation. Half-up basket discount arithmetic must avoid overflowing 64-bit integers by multiplying an entire basket by 10000.
 - Variant display images and effective price fall back to the parent product when variant-specific values are absent. Option summaries and full names remain human-readable. Category counts including descendants count distinct products; category paths represent ancestors and slugs in tree order.
+- Aggregate children (options, option values, attribute values, variants) may only be created when their owner tuple matches the aggregate parent's, including the global-only (`null`/`null`) tuple; otherwise the parent cascade can never see the child again.
+- Composite creation writes the parent and its initial components in one transaction, and component replacement is transactional: empty component lists are allowed while the parent is not active, but an active package must remain non-empty and publishable after every replacement.
+- Automatic-collection conditions may address only direct product columns; cost, metadata and owner columns are deliberately excluded so rule authors cannot probe them.
 
 ## Decide fast
 - Use when: Catalog modeling or variant generation.

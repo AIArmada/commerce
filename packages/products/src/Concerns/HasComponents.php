@@ -14,11 +14,6 @@ use AIArmada\Products\Services\CompositePackageService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/**
- * Adds package composition behavior to a product model.
- *
- * Product applies this concern during the purchase-contract integration.
- */
 trait HasComponents
 {
     /**

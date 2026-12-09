@@ -6,9 +6,6 @@ namespace AIArmada\Products\Persistence;
 
 use Illuminate\Support\Facades\Schema;
 
-/**
- * Owner and global identity uniqueness for base catalog migrations.
- */
 final class ProductIdentityIndexes
 {
     public static function owner(string $tableName, string $identityColumn): void

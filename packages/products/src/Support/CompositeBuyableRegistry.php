@@ -9,10 +9,6 @@ use AIArmada\Products\Exceptions\InvalidCompositePackageException;
 use AIArmada\Products\Models\Product;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Explicit application-controlled mapping of external Eloquent Buyables.
- * No untrusted model class names are ever instantiated from a component row.
- */
 final class CompositeBuyableRegistry
 {
     /** @return class-string<Model&Buyable> */
