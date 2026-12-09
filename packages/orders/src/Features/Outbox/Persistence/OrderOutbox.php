@@ -23,9 +23,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
 
-/**
- * In-transaction staging for the order outbox.
- */
 final readonly class OrderOutbox implements OrderOutboxWriter
 {
     use AssertsOrderOwnerBoundary;
@@ -61,13 +58,6 @@ final readonly class OrderOutbox implements OrderOutboxWriter
         ])->getKey());
     }
 
-    /**
-     * Terminally suppress an order's unrelayed rows. Call inside the
-     * caller's transaction (cancel, full refund) so suppression commits
-     * atomically with the lifecycle change. Rows already claimed by a
-     * worker are revalidated against the terminal order state before
-     * dispatch and fenced by their claim token.
-     */
     public function suppressForOrder(string $orderId, string $reason): int
     {
         $order = Order::query()->forOwner()->findOrFail($orderId);

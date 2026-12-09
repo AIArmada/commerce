@@ -580,10 +580,6 @@ final readonly class RegisterOrderRefund implements CancellationRefundReservatio
         }
     }
 
-    /**
-     * Lock the parent order row for a refund, preserving the shared
-     * order → refund → payment lock order across every refund path.
-     */
     private function lockOrderRow(OrderRefund $refund): Order
     {
         $order = $refund->order;

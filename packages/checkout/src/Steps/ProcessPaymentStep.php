@@ -376,12 +376,6 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
         }
     }
 
-    /**
-     * Check the persisted compensation log for a completed refund/void of
-     * this exact payment so repeated compensation runs do not hit the
-     * gateway twice. Scoped by payment id on purpose: a retry creates a new
-     * payment that must still be compensated.
-     */
     private function paymentAlreadyCompensated(CheckoutSession $session, string $paymentId): bool
     {
         foreach ($session->getCompensationLog() as $entry) {
@@ -447,10 +441,6 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
         return $processor->voidPayment($paymentId, $reason);
     }
 
-    /**
-     * The mutable provider hint the host set for the next attempt. Only a
-     * brand-new generation consults it; recovery keeps the frozen provider.
-     */
     private function providerHint(CheckoutSession $session): ?string
     {
         $provider = data_get($session->payment_data ?? [], 'provider');
@@ -464,13 +454,6 @@ final class ProcessPaymentStep extends AbstractCheckoutStep
         return $provider !== '' ? $provider : null;
     }
 
-    /**
-     * Void a payment this run created after another flow already owns the
-     * outcome. The void is tied to the losing attempt's processor and
-     * provider, never to the winning payment, and is skipped when the
-     * persisted payment is this same charge (the winner may still settle it)
-     * or when an unknown winner is mid-flight.
-     */
     private function voidSupersededPayment(CheckoutSession $session, PaymentAttemptClaim $claim, PaymentResult $result): void
     {
         $paymentId = $result->paymentId;

@@ -251,12 +251,6 @@ class Order extends Model implements Auditable
         return $this->canceled_at !== null;
     }
 
-    /**
-     * Whether the order is currently on hold.
-     *
-     * held_at is a toggle timestamp: set when the hold starts and cleared
-     * when the hold is released, so null always means "not on hold".
-     */
     public function isOnHold(): bool
     {
         return $this->held_at !== null;
@@ -292,12 +286,6 @@ class Order extends Model implements Auditable
         return $this->status->isFinal();
     }
 
-    /**
-     * Delete an order and its owned records atomically.
-     *
-     * Paid or final orders must be cancelled/refunded instead of deleted. A
-     * force delete is reserved for explicit retention or administrative work.
-     */
     public function delete(bool $force = false): ?bool
     {
         $previous = $this->allowUnsafeDelete;

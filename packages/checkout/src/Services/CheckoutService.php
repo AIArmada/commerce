@@ -496,13 +496,6 @@ final class CheckoutService implements CheckoutServiceInterface
         return app(CartManagerInterface::class)->getById($cartId);
     }
 
-    /**
-     * Reject caller-supplied customer ids that do not exist or belong to a
-     * different owner than the ambient context. Downstream steps load the
-     * customer's saved addresses into the session, so an unchecked id is an
-     * IDOR/PII leak. Hosts must additionally ensure the cart belongs to the
-     * authenticated actor; cart ownership lives in the cart package.
-     */
     private function assertCustomerInScope(?string $customerId): void
     {
         if ($customerId === null || $customerId === '') {
@@ -610,13 +603,6 @@ final class CheckoutService implements CheckoutServiceInterface
         CheckoutSessionStore::transitionStatus($session, Processing::class);
     }
 
-    /**
-     * Run the pipeline with the payment step outside any transaction so
-     * gateway HTTP never holds a database transaction open. Pre-payment
-     * steps run in one transaction, the payment step runs lock-free, and
-     * post-payment steps plus finalization run in a second transaction
-     * after re-locking the row and checking for concurrent interference.
-     */
     private function processWithSplitTransactions(
         CheckoutSession $session,
         PaymentFailureOrigin $origin,
@@ -687,14 +673,6 @@ final class CheckoutService implements CheckoutServiceInterface
         return $completion;
     }
 
-    /**
-     * Resolve the outcome when this run's payment step only observed an
-     * attempt that another flow owns: replay a completed payment or an
-     * existing redirect, report a reconciliation in progress when the
-     * current generation's outcome is unknown or unrecorded, report a known
-     * in-flight attempt as processing, and otherwise stay quiet instead of
-     * compensating, reopening, or notifying.
-     */
     private function resolveObservedPaymentOutcome(CheckoutSession $session): CheckoutResult
     {
         $classification = DB::transaction(function () use ($session): PaymentAttemptOutcome {
@@ -754,10 +732,6 @@ final class CheckoutService implements CheckoutServiceInterface
         }
     }
 
-    /**
-     * Lock the session row and re-read it so concurrent pipeline runs and
-     * callback flows serialize instead of lost-updating the JSON blobs.
-     */
     private function lockAndRefreshSession(CheckoutSession $session): void
     {
         $locked = CheckoutSession::whereKey($session->getKey())->lockForUpdate()->first();
@@ -770,12 +744,6 @@ final class CheckoutService implements CheckoutServiceInterface
         $session->setRelations([]);
     }
 
-    /**
-     * Handle a session that a concurrent callback completed, failed, or
-     * cancelled while this run's payment call was in flight. The winning
-     * flow owns transitions and notifications, so this run stays quiet apart
-     * from voiding a payment this run orphaned.
-     */
     private function quietInterruptionResult(CheckoutSession $session, ?string $ourPaymentId): CheckoutResult
     {
         Log::warning('Checkout pipeline interrupted by a concurrent update; post-payment steps skipped', [
@@ -892,11 +860,6 @@ final class CheckoutService implements CheckoutServiceInterface
         return null;
     }
 
-    /**
-     * Unwrap an attempt-fenced failure so callers of the public checkout API
-     * receive the original exception semantics. The fence only exists between
-     * the payment step and this service.
-     */
     private function originalException(Throwable $e): Throwable
     {
         return $e instanceof PaymentAttemptExecutionException ? $e->getOriginal() : $e;
@@ -1105,11 +1068,6 @@ final class CheckoutService implements CheckoutServiceInterface
         return $this->continueFromStep($session, 'process_payment', consumeCallbackToken: true);
     }
 
-    /**
-     * Record an unverifiable payment so the failure is observable. The
-     * session deliberately stays in its retryable state: no transition and
-     * no failure event, just persisted evidence plus a structured log.
-     */
     private function recordVerificationFailure(CheckoutSession $session): void
     {
         $paymentData = $session->payment_data ?? [];
@@ -1270,11 +1228,6 @@ final class CheckoutService implements CheckoutServiceInterface
         return $processor->checkStatus($session->payment_id ?? '');
     }
 
-    /**
-     * Gateway of the current attempt generation: the frozen claim gateway
-     * when one exists, otherwise the mutable selection for sessions that
-     * never claimed an attempt.
-     */
     private function currentAttemptGateway(CheckoutSession $session): ?string
     {
         return $this->attemptManager()->currentAttemptGateway($session);

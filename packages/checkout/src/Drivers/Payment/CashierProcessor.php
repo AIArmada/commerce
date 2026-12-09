@@ -20,12 +20,6 @@ use AIArmada\Checkout\Support\ResolvesFrozenBillable;
 use AIArmada\CommerceSupport\Contracts\Payment\WebhookHandlerInterface;
 use Throwable;
 
-/**
- * Cashier multi-gateway payment processor.
- *
- * Uses the Cashier package which wraps multiple payment gateways.
- * Requires a Billable customer model for payment processing.
- */
 final class CashierProcessor implements ProviderAwarePaymentProcessorInterface, ResolvesProviderCustomerDetails, ResolvesProviderCustomerInterface, WebhookCapablePaymentProcessorInterface
 {
     use ResolvesFrozenBillable;
@@ -104,11 +98,6 @@ final class CashierProcessor implements ProviderAwarePaymentProcessorInterface, 
         return $session->billable instanceof BillableContract;
     }
 
-    /**
-     * The concrete provider is the explicitly selected one, or the current
-     * cashier default when no provider was selected. Freezing it into the
-     * attempt identity keeps a default change from re-routing a replay.
-     */
     public function resolveProvider(?string $selectedProvider = null): string
     {
         $selectedProvider = is_string($selectedProvider) ? mb_trim($selectedProvider) : '';
@@ -155,11 +144,6 @@ final class CashierProcessor implements ProviderAwarePaymentProcessorInterface, 
     public function handleCallback(array $payload): PaymentResult
     {
         try {
-            // Stripe event payloads carry the event id (`evt_*`) at the top
-            // level; the payment object id lives under `data.object.id`.
-            // Storing the event id would break refunds, voids, and status
-            // checks, so prefer the nested payment id and only fall back to
-            // top-level ids for non-Stripe payload shapes.
             $paymentId = data_get($payload, 'data.object.id')
                 ?? $payload['id']
                 ?? $payload['payment_id']

@@ -29,29 +29,6 @@ use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Str;
 
-/**
- * Claims, freezes, and fences checkout payment attempts.
- *
- * Every claim and every recorded gateway result runs under the session row
- * lock so a stale instance can never reopen a terminal session, a second
- * caller can never create a second charge for the same attempt generation,
- * and a late result can never overwrite a winning payment. `payment_attempts`
- * is the generation counter. A separate monotonic revision fences executions
- * within that generation as claims, adoptions, accepted results, and verified
- * outcomes change the session's authoritative payment state.
- *
- * Attempt outcomes are classified durably — unknown/uncertain, known
- * non-terminal, and definitively failed — and every recovery decision
- * (re-drive, release a new generation, or observe) derives from that
- * classification so claims and retries cannot diverge.
- *
- * The frozen claim is also the single source of identity for recovery:
- * gateway, concrete provider, amount, currency, reference, idempotency key,
- * payment method, and the complete provider request snapshot are captured
- * once for a new generation (with the concrete provider resolved before the
- * claim is persisted) and re-read for adoption, status queries,
- * compensation, and orphan handling instead of any mutable selection.
- */
 final class PaymentAttemptManager
 {
     public function __construct(
@@ -97,10 +74,6 @@ final class PaymentAttemptManager
         });
     }
 
-    /**
-     * A submitted refund or void must settle before the current payment can
-     * authorize fulfillment or a replacement charge.
-     */
     public function hasPendingCompensation(CheckoutSession $session): bool
     {
         return $this->currentCompensationStatus($session) === StepStatus::Processing;
@@ -152,15 +125,6 @@ final class PaymentAttemptManager
         return $claim;
     }
 
-    /**
-     * Gateway of the attempt generation this session must reconcile.
-     *
-     * Returns the frozen gateway when the current generation requires
-     * reconciliation (crashed or uncertain) and therefore must be re-driven
-     * through its original processor. Returns null when the next attempt is
-     * a new generation, where the current gateway selection applies.
-     * Read-only hint: `claim()` remains the authoritative decision.
-     */
     public function reconcilableGateway(CheckoutSession $session): ?string
     {
         if ($this->outcomeClassification($session) !== PaymentAttemptOutcome::Reconcile) {
@@ -172,15 +136,6 @@ final class PaymentAttemptManager
         return is_string($gateway) && $gateway !== '' ? $gateway : null;
     }
 
-    /**
-     * Authoritative gateway of the current attempt generation.
-     *
-     * An active claimed generation owns callback routing with its frozen
-     * gateway: changing the mutable selection must not redirect the return
-     * URL, provider notification, or recovery away from the attempt that is
-     * actually in flight. Mutable selection applies only before any
-     * generation was claimed, or after a replacement generation is claimed.
-     */
     public function currentAttemptGateway(CheckoutSession $session): ?string
     {
         $frozen = $this->frozenIdentity($session)['gateway'] ?? null;
@@ -194,12 +149,6 @@ final class PaymentAttemptManager
         return is_string($selected) && $selected !== '' ? $selected : null;
     }
 
-    /**
-     * Provider of the current attempt generation: the frozen claim provider
-     * when one was captured, otherwise the provider recorded with the latest
-     * gateway result so compensation and status paths keep pairing the
-     * provider with the payment they act on.
-     */
     public function frozenProvider(CheckoutSession $session): ?string
     {
         $provider = $this->frozenIdentity($session)['provider'] ?? null;
@@ -213,13 +162,6 @@ final class PaymentAttemptManager
         return is_string($recorded) && $recorded !== '' ? $recorded : null;
     }
 
-    /**
-     * Classify the session's current attempt generation for recovery.
-     *
-     * The caller must hold the session row lock (or pass a freshly locked
-     * instance) so the classification and the claim it drives cannot diverge
-     * from a concurrent callback, cancel, or later attempt.
-     */
     public function outcomeClassification(CheckoutSession $session): PaymentAttemptOutcome
     {
         $attempts = (int) $session->payment_attempts;
@@ -264,18 +206,6 @@ final class PaymentAttemptManager
         return PaymentAttemptOutcome::Recorded;
     }
 
-    /**
-     * Bind an inbound callback to the current attempt generation.
-     *
-     * The caller must hold the session row lock so the generation, frozen
-     * identity, and recorded payment identity cannot change between this
-     * decision and the guarded writes it authorizes.
-     *
-     * Generation metadata is the trusted provider evidence for a callback
-     * that arrives before the create response was recorded. Without it, a
-     * null or retained payment id is never permission to act: the callback
-     * cannot prove which attempt owns it and must fail closed.
-     */
     public function classifyCallbackOwnership(
         CheckoutSession $session,
         ?int $attempt,
@@ -357,11 +287,6 @@ final class PaymentAttemptManager
         return PaymentCallbackOwnership::owned($attempts, $paymentId);
     }
 
-    /**
-     * Persist a verified callback success as the current generation's
-     * outcome without changing lifecycle state. The callback path settles
-     * status separately through verification and finalization.
-     */
     public function recordVerifiedOutcome(CheckoutSession $session, PaymentResult $result): void
     {
         $this->transactionally($session, function () use ($session, $result): void {
@@ -428,11 +353,6 @@ final class PaymentAttemptManager
         });
     }
 
-    /**
-     * Payment identity recorded for the current generation, or null while
-     * its create response has not been recorded. A previous generation's
-     * retained payment id is deliberately ignored.
-     */
     private function currentAttemptPaymentId(CheckoutSession $session): ?string
     {
         $outcome = data_get($session->payment_data ?? [], 'payment_attempt_outcome');
@@ -468,12 +388,6 @@ final class PaymentAttemptManager
         return is_string($provider) && $provider !== '' ? $provider : null;
     }
 
-    /**
-     * Record a verified, definitive failure for the current attempt
-     * generation under the row lock. Callback paths use this so an explicit
-     * retry can release a replacement generation instead of observing a
-     * stale non-terminal outcome.
-     */
     public function recordDefinitiveFailure(CheckoutSession $session, ?string $paymentId = null): ?PaymentFailureOrigin
     {
         return $session->getConnection()->transaction(function () use ($session, $paymentId): ?PaymentFailureOrigin {
@@ -523,17 +437,6 @@ final class PaymentAttemptManager
         });
     }
 
-    /**
-     * Claim a durable failure/compensation operation for the execution that
-     * currently owns the attempt.
-     *
-     * The generation, payment identity, and resources this operation may
-     * compensate are captured under the session row lock. Gateway I/O runs
-     * after the lock is released, but every later write rechecks this token
-     * against the locked fresh row. A replacement claim clears the token,
-     * which turns the stale operation into an observer instead of allowing
-     * it to overwrite the replacement.
-     */
     public function beginFailureOperation(CheckoutSession $session, PaymentFailureOrigin $origin): ?PaymentFailureOperation
     {
         return $this->transactionally($session, function () use ($session, $origin): ?PaymentFailureOperation {
@@ -622,15 +525,6 @@ final class PaymentAttemptManager
         });
     }
 
-    /**
-     * Capture the execution state a failure is about to be reported against.
-     *
-     * A claimed execution passes its frozen attempt number; a non-payment
-     * step passes null and observes the current generation. A claimed origin
-     * whose generation no longer matches is returned with its original
-     * generation and a zero revision so it fails closed rather than being
-     * silently rebound to the locked current row.
-     */
     public function captureFailureOrigin(CheckoutSession $session, ?int $attemptNumber = null): PaymentFailureOrigin
     {
         return $this->transactionally($session, function () use ($session, $attemptNumber): PaymentFailureOrigin {
@@ -654,12 +548,6 @@ final class PaymentAttemptManager
         });
     }
 
-    /**
-     * Whether an already-issued failure operation still owns the locked
-     * current row. Gateway compensation calls run after this check and their
-     * results are checked again, so a recovery that lands in between becomes
-     * observation evidence instead of a rollback of the recovered payment.
-     */
     public function failureOperationStillAuthorized(
         CheckoutSession $session,
         PaymentFailureOperation $operation,
@@ -671,11 +559,6 @@ final class PaymentAttemptManager
         });
     }
 
-    /**
-     * Record one compensation result only while the operation still owns the
-     * locked current row. A superseded result is retained as attempt-scoped
-     * evidence and never lands in the active compensation log or step map.
-     */
     public function recordFailureCompensationIfOwned(
         CheckoutSession $session,
         PaymentFailureOperation $operation,
@@ -705,10 +588,6 @@ final class PaymentAttemptManager
         });
     }
 
-    /**
-     * Complete the failure lifecycle only while the operation still owns the
-     * locked current row.
-     */
     public function finishFailureOperationIfOwned(
         CheckoutSession $session,
         PaymentFailureOperation $operation,
@@ -815,11 +694,6 @@ final class PaymentAttemptManager
         CheckoutSessionStore::persist($session, ['payment_data' => $paymentData]);
     }
 
-    /**
-     * Record a gateway result under the row lock, but only when the caller's
-     * execution still owns the current attempt revision. Returns null when a
-     * callback, recovery, result, or later attempt already owns the outcome.
-     */
     public function record(
         CheckoutSession $session,
         PaymentAttemptClaim $claim,
@@ -887,15 +761,6 @@ final class PaymentAttemptManager
         });
     }
 
-    /**
-     * Start a step only when the persisted session still allows this
-     * execution to write step state.
-     *
-     * The ownership read and the beginStep() write share the session row
-     * lock, so a callback winner cannot complete between the check and the
-     * write. Returns false when a callback already completed or redirected
-     * the session and the caller must observe instead.
-     */
     public function beginStepIfOwned(
         CheckoutSession $session,
         string $stepIdentifier,
@@ -919,15 +784,6 @@ final class PaymentAttemptManager
         });
     }
 
-    /**
-     * Persist a returned step state only while the execution still owns the
-     * exact attempt generation and revision it observed before doing work.
-     *
-     * The locked row supplies the step map that is updated and then copied
-     * back to the caller. Keeping that committed map in memory preserves the
-     * pre-payment completion bookkeeping used if its surrounding transaction
-     * later rolls back for compensation.
-     */
     public function recordStepStateIfOwned(
         CheckoutSession $session,
         string $stepIdentifier,
@@ -950,10 +806,6 @@ final class PaymentAttemptManager
         });
     }
 
-    /**
-     * Record a thrown step failure only while its captured execution origin
-     * still owns the session row.
-     */
     public function recordStepFailureIfOwned(
         CheckoutSession $session,
         string $stepIdentifier,
@@ -998,16 +850,6 @@ final class PaymentAttemptManager
             && $origin->claimed === ($attempts > 0);
     }
 
-    /**
-     * The authoritative ownership question for a failing execution.
-     *
-     * A completed or redirected session is always owned by that outcome.
-     * Without a claimed generation (a non-payment step) the previous status
-     * guard applies. With one, the decision must come from the attempt
-     * generation and its durable outcome classification — never status
-     * alone: a later generation, a definitive failure recorded by another
-     * flow, or a terminal state all mean the execution lost ownership.
-     */
     private function claimNewAttempt(CheckoutSession $session, string $gateway, ?string $provider = null): PaymentAttemptClaim
     {
         $retryLimit = max(0, (int) config('checkout.payment.retry_limit', 3));
@@ -1202,11 +1044,6 @@ final class PaymentAttemptManager
         return is_numeric($retryRequested) ? (int) $retryRequested : 0;
     }
 
-    /**
-     * Whether the locked persisted row was already completed or redirected
-     * by a callback. Reads the row without refreshing the caller's instance,
-     * so a pipeline failure keeps its in-memory step map for compensation.
-     */
     private function attemptRevision(CheckoutSession $session): int
     {
         $revision = data_get($session->payment_data ?? [], 'payment_attempt_revision');
@@ -1243,11 +1080,6 @@ final class PaymentAttemptManager
         return $connection->transactionLevel() > 0 ? $callback() : $connection->transaction($callback);
     }
 
-    /**
-     * Lock the session row and re-read it so concurrent claims, recordings,
-     * callbacks, and cancels serialize instead of lost-updating the JSON
-     * blobs.
-     */
     private function lockAndRefresh(CheckoutSession $session): void
     {
         $locked = $session->newQuery()->whereKey($session->getKey())->lockForUpdate()->first();
