@@ -107,7 +107,7 @@ class Reference extends ReferencePersistence implements HasMedia
         $dispatcher = static::getEventDispatcher();
         $eventsEnabled = $dispatcher !== null && ! $dispatcher instanceof NullDispatcher;
 
-        return (new DeleteReference)->handle(
+        return app(DeleteReference::class)->handle(
             $this,
             $eventsEnabled
                 ? fn (Reference $record): bool => $record->fireModelEvent('deleting') !== false
@@ -243,9 +243,6 @@ class Reference extends ReferencePersistence implements HasMedia
             ->orderBy($table . '.id');
     }
 
-    /**
-     * Resolve the work that owns this record's inherited contributors.
-     */
     public function effectiveContributorReference(): static
     {
         $key = $this->getKey();

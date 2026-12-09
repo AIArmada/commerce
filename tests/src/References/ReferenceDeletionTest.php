@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Spatie\MediaLibrary\MediaCollections\Filesystem;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\MediaLibrary\MediaCollections\Models\Observers\MediaObserver;
 use Spatie\MediaLibrary\Support\FileNamer\DefaultFileNamer;
@@ -134,6 +135,38 @@ test('defers media removal and deleted events until commit hooks run', function 
     expect(Storage::disk('public')->allFiles())->toBe([]);
 
     Event::assertDispatchedTimes('eloquent.deleted: ' . Reference::class, 2);
+});
+
+test('uses the injected filesystem after commit and continues after a cleanup failure', function (): void {
+    configureReferenceMedia();
+
+    $root = makeDeletionReference('Injected Filesystem Root');
+    $first = addReferenceMedia($root, 'first-cleanup');
+    $second = addReferenceMedia($root, 'second-cleanup');
+    $attempted = [];
+
+    Exceptions::fake();
+    $filesystem = Mockery::mock(Filesystem::class);
+    $filesystem->shouldReceive('removeAllFiles')->twice()->andReturnUsing(static function (Media $media) use (&$attempted, $first): void {
+        $attempted[] = (string) $media->getKey();
+
+        if ($media->is($first)) {
+            throw new RuntimeException('media cleanup failed');
+        }
+    });
+    app()->instance(Filesystem::class, $filesystem);
+
+    $hooks = captureAfterCommitHooks();
+
+    expect($root->delete())->toBeTrue()
+        ->and($attempted)->toBe([])
+        ->and(Media::query()->whereKey([$first->getKey(), $second->getKey()])->count())->toBe(0);
+
+    $hooks();
+
+    expect($attempted)->toHaveCount(2)
+        ->and($attempted)->toContain((string) $first->getKey(), (string) $second->getKey());
+    Exceptions::assertReported(RuntimeException::class);
 });
 
 test('cancelled root deletion leaves database rows and files intact', function (): void {

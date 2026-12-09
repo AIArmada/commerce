@@ -6,9 +6,6 @@ namespace AIArmada\References\Persistence;
 
 use Illuminate\Support\Facades\Schema;
 
-/**
- * Owner/global partial unique indexes for reference identity columns.
- */
 final class ReferenceIdentityIndexes
 {
     public static function owner(string $tableName, string $identityColumn): void

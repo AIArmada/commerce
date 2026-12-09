@@ -33,6 +33,9 @@ keywords:
   media collections, and persistence rules.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- Inherited contributors resolve to the owning work in the hierarchy. Reference identity columns use separate owner-scoped and global partial unique indexes.
+- Subtree deletion removes database rows transactionally, defers filesystem cleanup until commit, reports individual cleanup failures, and continues other file removals.
+
 ## Decide fast
 - Use when: Citations or reference hierarchies.
 - Skip when: No reference or citation domain is involved.

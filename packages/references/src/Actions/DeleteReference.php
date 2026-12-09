@@ -24,8 +24,9 @@ final readonly class DeleteReference
     private const int CHUNK_SIZE = 500;
 
     public function __construct(
-        private LockReferenceForWrite $lock = new LockReferenceForWrite,
-        private LockReferenceTree $tree = new LockReferenceTree,
+        private Filesystem $filesystem,
+        private LockReferenceForWrite $lock,
+        private LockReferenceTree $tree,
     ) {}
 
     /**
@@ -376,11 +377,9 @@ final readonly class DeleteReference
      */
     private function removeMediaFiles(array $media): void
     {
-        $filesystem = app(Filesystem::class);
-
         foreach ($media as $item) {
             try {
-                $filesystem->removeAllFiles($item);
+                $this->filesystem->removeAllFiles($item);
             } catch (Throwable $exception) {
                 report($exception);
             }
