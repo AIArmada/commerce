@@ -6,6 +6,7 @@ namespace AIArmada\Events\Features\Changes\Queries;
 
 use AIArmada\Events\Features\Changes\Actions\DispatchEventChangeChainAction;
 use AIArmada\Events\Features\Changes\Api\ChangesApi;
+use AIArmada\Events\Platform\ModelResolver;
 
 final class EloquentChangesApi implements ChangesApi
 {
@@ -41,5 +42,10 @@ final class EloquentChangesApi implements ChangesApi
             oldValue: $oldValue,
             newValue: $newValue,
         );
+    }
+
+    public function changeLogModelClass(): string
+    {
+        return ModelResolver::changeLogClass();
     }
 }

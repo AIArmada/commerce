@@ -8,6 +8,7 @@ use AIArmada\Events\Features\Attendance\Api\AttendanceApi;
 use AIArmada\Events\Features\Attendance\Models\EventAttendance;
 use AIArmada\Events\Features\Registrations\Api\EventRegistrationParticipantData;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
+use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Builder;
 
 final class EloquentAttendanceApi implements AttendanceApi
@@ -49,6 +50,11 @@ final class EloquentAttendanceApi implements AttendanceApi
             ->value('event_registration_id');
 
         return is_scalar($registrationId) && (string) $registrationId !== '' ? (string) $registrationId : null;
+    }
+
+    public function attendanceModelClass(): string
+    {
+        return ModelResolver::attendanceClass();
     }
 
     /**

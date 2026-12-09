@@ -108,4 +108,20 @@ interface RegistrationsApi
     public function expandComponents(string $parentRegistrationId, array $options = []): array;
 
     public function authorizeRefundRequest(mixed $actor, string $registrationId): void;
+
+    public function registrationModelClass(): string;
+
+    public function registrationParticipantModelClass(): string;
+
+    /**
+     * @return array<string, string>
+     */
+    public function registrationStatusOptions(): array;
+
+    public function participantContactValue(string $participantId, string $type): ?string;
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function importRegistration(array $data, mixed $actor): string;
 }

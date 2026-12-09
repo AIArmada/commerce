@@ -22,4 +22,6 @@ interface ChangesApi
         array $oldValue = [],
         array $newValue = [],
     ): void;
+
+    public function changeLogModelClass(): string;
 }

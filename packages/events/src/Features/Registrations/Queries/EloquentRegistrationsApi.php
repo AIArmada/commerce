@@ -7,6 +7,7 @@ namespace AIArmada\Events\Features\Registrations\Queries;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Events\Contracts\EventRegistrationScopeResolver;
 use AIArmada\Events\Features\Registrations\Actions\CreateEventComponentRegistrationsAction;
+use AIArmada\Events\Features\Registrations\Actions\ImportEventRegistrationAction;
 use AIArmada\Events\Features\Registrations\Actions\LockEventRegistrationScopeAction;
 use AIArmada\Events\Features\Registrations\Actions\RecordRegistrationPaymentStatusAction;
 use AIArmada\Events\Features\Registrations\Actions\RegisterForFreeAction;
@@ -18,6 +19,7 @@ use AIArmada\Events\Features\Registrations\Api\RegistrationSummary;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationItem;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationParticipant;
+use AIArmada\Events\Features\Registrations\States\RegistrationStatus\RegistrationStatus;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -35,6 +37,7 @@ final class EloquentRegistrationsApi implements RegistrationsApi
         private readonly RegistrationCapacityQuery $capacity,
         private readonly EventRegistrationScopeResolver $scopeResolver,
         private readonly LockEventRegistrationScopeAction $scopeLock,
+        private readonly ImportEventRegistrationAction $importRegistration,
     ) {}
 
     public function registrationMorphClass(): string
@@ -321,6 +324,41 @@ final class EloquentRegistrationsApi implements RegistrationsApi
         $registration = $registrationClass::query()->whereKey($registrationId)->firstOrFail();
 
         Gate::forUser($actor)->authorize('requestRefund', $registration);
+    }
+
+    public function registrationModelClass(): string
+    {
+        return ModelResolver::registrationClass();
+    }
+
+    public function registrationParticipantModelClass(): string
+    {
+        return ModelResolver::registrationParticipantClass();
+    }
+
+    public function registrationStatusOptions(): array
+    {
+        return RegistrationStatus::options();
+    }
+
+    public function participantContactValue(string $participantId, string $type): ?string
+    {
+        $participant = EventRegistrationParticipant::query()->whereKey($participantId)->first();
+
+        if (! $participant instanceof EventRegistrationParticipant) {
+            return null;
+        }
+
+        return match ($type) {
+            'email' => $participant->resolveEmail(),
+            'phone' => $participant->resolvePhone(),
+            default => null,
+        };
+    }
+
+    public function importRegistration(array $data, mixed $actor): string
+    {
+        return (string) $this->importRegistration->handle($data, $actor)->getKey();
     }
 
     private function summary(EventRegistration $registration): RegistrationSummary

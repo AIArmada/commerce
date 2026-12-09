@@ -34,4 +34,64 @@ interface CatalogApi
     public function authorizeManageAdmissions(mixed $actor, string $eventId): void;
 
     public function createEventFromSubmission(EventCreationData $data): string;
+
+    public function eventModelClass(): string;
+
+    public function occurrenceModelClass(): string;
+
+    public function sessionModelClass(): string;
+
+    public function eventTemplateModelClass(): string;
+
+    /**
+     * @return array<string, string>
+     */
+    public function occurrenceStatusOptions(): array;
+
+    public function eventCanTransitionTo(string $eventId, string $targetState): bool;
+
+    public function occurrenceCanTransitionTo(string $occurrenceId, string $targetState): bool;
+
+    public function sessionCanTransitionTo(string $sessionId, string $targetState): bool;
+
+    public function actorCanManageAdmissions(mixed $actor, string $eventId): bool;
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function saveEvent(?string $eventId, array $data, mixed $actor): string;
+
+    public function deleteEvent(string $eventId, mixed $actor): bool;
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function createEventOccurrence(string $eventId, array $data): string;
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function updateEventOccurrence(string $occurrenceId, array $data): string;
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function createEventSession(string $occurrenceId, array $data): string;
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function updateEventSession(string $sessionId, array $data): string;
+
+    public function archiveScheduleRecord(string $scope, string $recordId, mixed $actor): void;
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function saveEventTemplate(?string $templateId, array $data, mixed $actor): string;
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function importEventSession(array $data, mixed $actor): string;
 }

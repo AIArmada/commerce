@@ -9,4 +9,6 @@ interface AttendanceApi
     public function hasAttendanceEvidence(string $registrationId): bool;
 
     public function registrationIdForAttendance(string $attendanceId): ?string;
+
+    public function attendanceModelClass(): string;
 }

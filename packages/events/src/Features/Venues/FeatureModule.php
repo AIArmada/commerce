@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Venues;
 
+use AIArmada\Events\Features\Venues\Api\VenuesApi;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use AIArmada\Events\Features\Venues\Models\FacilityType;
 use AIArmada\Events\Features\Venues\Models\Venue;
 use AIArmada\Events\Features\Venues\Models\VenueSpace;
+use AIArmada\Events\Features\Venues\Queries\EloquentVenuesApi;
 use AIArmada\Events\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\SharedCatalogPolicy;
@@ -22,6 +24,8 @@ final class FeatureModule implements FeatureModuleContract
         $this->defaultModelConfig('venue_space', VenueSpace::class);
         $this->defaultModelConfig('location', EventLocation::class);
         $this->defaultModelConfig('facility', FacilityType::class);
+
+        $app->bind(VenuesApi::class, EloquentVenuesApi::class);
     }
 
     public function boot(Application $app): void

@@ -5,7 +5,15 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Catalog\Queries;
 
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
+use AIArmada\Events\Features\Catalog\Actions\ArchiveScheduleRecordAction;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventFromSubmissionAction;
+use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
+use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
+use AIArmada\Events\Features\Catalog\Actions\ImportEventSessionAction;
+use AIArmada\Events\Features\Catalog\Actions\ManageEventAction;
+use AIArmada\Events\Features\Catalog\Actions\ManageEventTemplateAction;
+use AIArmada\Events\Features\Catalog\Actions\UpdateEventOccurrenceAction;
+use AIArmada\Events\Features\Catalog\Actions\UpdateEventSessionAction;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Features\Catalog\Api\EventCreationData;
 use AIArmada\Events\Features\Catalog\Api\EventOwnerRef;
@@ -14,17 +22,52 @@ use AIArmada\Events\Features\Catalog\Api\EventScopeRef;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
+use AIArmada\Events\Features\Catalog\Models\EventTemplate;
+use AIArmada\Events\Features\Catalog\States\EventStatus\Archived as EventArchived;
+use AIArmada\Events\Features\Catalog\States\EventStatus\Cancelled as EventCancelled;
+use AIArmada\Events\Features\Catalog\States\EventStatus\Completed as EventCompleted;
+use AIArmada\Events\Features\Catalog\States\EventStatus\Delayed as EventDelayed;
+use AIArmada\Events\Features\Catalog\States\EventStatus\Draft as EventDraft;
+use AIArmada\Events\Features\Catalog\States\EventStatus\Expired as EventExpired;
+use AIArmada\Events\Features\Catalog\States\EventStatus\PendingReview as EventPendingReview;
+use AIArmada\Events\Features\Catalog\States\EventStatus\Postponed as EventPostponed;
+use AIArmada\Events\Features\Catalog\States\EventStatus\Published as EventPublished;
+use AIArmada\Events\Features\Catalog\States\EventStatus\Rescheduled as EventRescheduled;
+use AIArmada\Events\Features\Catalog\States\EventStatus\Scheduled as EventScheduled;
+use AIArmada\Events\Features\Catalog\States\EventStatus\Voided as EventVoided;
+use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Archived as OccurrenceArchived;
+use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Cancelled as OccurrenceCancelled;
+use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Completed as OccurrenceCompleted;
+use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Delayed as OccurrenceDelayed;
+use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Draft as OccurrenceDraft;
+use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Live as OccurrenceLive;
+use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus;
+use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Postponed as OccurrencePostponed;
+use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Published as OccurrencePublished;
+use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Rescheduled as OccurrenceRescheduled;
+use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Scheduled as OccurrenceScheduled;
+use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use DateTimeInterface;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Gate;
+use LogicException;
 use RuntimeException;
 
 final class EloquentCatalogApi implements CatalogApi
 {
     public function __construct(
         private readonly CreateEventFromSubmissionAction $createEventFromSubmission,
+        private readonly ManageEventAction $manageEvent,
+        private readonly CreateEventOccurrenceAction $createOccurrence,
+        private readonly UpdateEventOccurrenceAction $updateOccurrence,
+        private readonly CreateEventSessionAction $createSession,
+        private readonly UpdateEventSessionAction $updateSession,
+        private readonly ArchiveScheduleRecordAction $archiveScheduleRecord,
+        private readonly ManageEventTemplateAction $manageTemplate,
+        private readonly ImportEventSessionAction $importSession,
     ) {}
 
     public function resolveScope(string $scopeType, string $scopeId): ?EventScopeRef
@@ -180,6 +223,178 @@ final class EloquentCatalogApi implements CatalogApi
     public function createEventFromSubmission(EventCreationData $data): string
     {
         return $this->createEventFromSubmission->handle($data);
+    }
+
+    public function eventModelClass(): string
+    {
+        return ModelResolver::eventClass();
+    }
+
+    public function occurrenceModelClass(): string
+    {
+        return ModelResolver::occurrenceClass();
+    }
+
+    public function sessionModelClass(): string
+    {
+        return ModelResolver::sessionClass();
+    }
+
+    public function eventTemplateModelClass(): string
+    {
+        return EventTemplate::class;
+    }
+
+    public function occurrenceStatusOptions(): array
+    {
+        return OccurrenceStatus::options();
+    }
+
+    public function eventCanTransitionTo(string $eventId, string $targetState): bool
+    {
+        $stateClass = match ($targetState) {
+            'draft' => EventDraft::class,
+            'pending_review' => EventPendingReview::class,
+            'scheduled' => EventScheduled::class,
+            'published' => EventPublished::class,
+            'delayed' => EventDelayed::class,
+            'postponed' => EventPostponed::class,
+            'rescheduled' => EventRescheduled::class,
+            'cancelled' => EventCancelled::class,
+            'completed' => EventCompleted::class,
+            'archived' => EventArchived::class,
+            'voided' => EventVoided::class,
+            'expired' => EventExpired::class,
+            default => null,
+        };
+
+        if ($stateClass === null) {
+            return false;
+        }
+
+        $eventClass = ModelResolver::eventClass();
+        $event = $eventClass::query()->whereKey($eventId)->first();
+
+        return $event instanceof Event && $event->status->canTransitionTo($stateClass);
+    }
+
+    public function occurrenceCanTransitionTo(string $occurrenceId, string $targetState): bool
+    {
+        $occurrenceClass = ModelResolver::occurrenceClass();
+        $occurrence = $occurrenceClass::query()->whereKey($occurrenceId)->first();
+
+        return $occurrence instanceof EventOccurrence && $this->occurrenceStateCanTransition($occurrence, $targetState);
+    }
+
+    public function sessionCanTransitionTo(string $sessionId, string $targetState): bool
+    {
+        $sessionClass = ModelResolver::sessionClass();
+        $session = $sessionClass::query()->whereKey($sessionId)->first();
+
+        return $session instanceof EventSession && $this->occurrenceStateCanTransition($session, $targetState);
+    }
+
+    public function actorCanManageAdmissions(mixed $actor, string $eventId): bool
+    {
+        if (! $actor instanceof Authenticatable) {
+            return false;
+        }
+
+        $eventClass = ModelResolver::eventClass();
+        $event = $eventClass::query()->whereKey($eventId)->first();
+
+        return $event instanceof Event && Gate::forUser($actor)->allows('manageAdmissions', $event);
+    }
+
+    public function saveEvent(?string $eventId, array $data, mixed $actor): string
+    {
+        return (string) $this->manageEvent->save($eventId, $data, $actor)->getKey();
+    }
+
+    public function deleteEvent(string $eventId, mixed $actor): bool
+    {
+        return $this->manageEvent->delete($eventId, $actor);
+    }
+
+    public function createEventOccurrence(string $eventId, array $data): string
+    {
+        $event = EventWriteGuard::findOrFail($eventId);
+
+        if (! $event instanceof Event) {
+            throw new LogicException('Configured event model must extend Event.');
+        }
+
+        return (string) $this->createOccurrence->handle($event, $data)->getKey();
+    }
+
+    public function updateEventOccurrence(string $occurrenceId, array $data): string
+    {
+        $occurrenceClass = ModelResolver::occurrenceClass();
+        $occurrence = $occurrenceClass::query()->whereKey($occurrenceId)->firstOrFail();
+
+        if (! $occurrence instanceof EventOccurrence) {
+            throw new LogicException('Configured occurrence model must extend EventOccurrence.');
+        }
+
+        return (string) $this->updateOccurrence->handle($occurrence, $data)['occurrence']->getKey();
+    }
+
+    public function createEventSession(string $occurrenceId, array $data): string
+    {
+        $occurrenceClass = ModelResolver::occurrenceClass();
+        $occurrence = $occurrenceClass::query()->whereKey($occurrenceId)->firstOrFail();
+
+        if (! $occurrence instanceof EventOccurrence) {
+            throw new LogicException('Configured occurrence model must extend EventOccurrence.');
+        }
+
+        return (string) $this->createSession->handle($occurrence, $data)->getKey();
+    }
+
+    public function updateEventSession(string $sessionId, array $data): string
+    {
+        $sessionClass = ModelResolver::sessionClass();
+        $session = $sessionClass::query()->whereKey($sessionId)->firstOrFail();
+
+        if (! $session instanceof EventSession) {
+            throw new LogicException('Configured session model must extend EventSession.');
+        }
+
+        return (string) $this->updateSession->handle($session, $data)['session']->getKey();
+    }
+
+    public function archiveScheduleRecord(string $scope, string $recordId, mixed $actor): void
+    {
+        $this->archiveScheduleRecord->handle($scope, $recordId, $actor);
+    }
+
+    public function saveEventTemplate(?string $templateId, array $data, mixed $actor): string
+    {
+        return (string) $this->manageTemplate->save($templateId, $data, $actor)->getKey();
+    }
+
+    public function importEventSession(array $data, mixed $actor): string
+    {
+        return (string) $this->importSession->handle($data, $actor)->getKey();
+    }
+
+    private function occurrenceStateCanTransition(EventOccurrence | EventSession $record, string $targetState): bool
+    {
+        $stateClass = match ($targetState) {
+            'draft' => OccurrenceDraft::class,
+            'scheduled' => OccurrenceScheduled::class,
+            'published' => OccurrencePublished::class,
+            'live' => OccurrenceLive::class,
+            'delayed' => OccurrenceDelayed::class,
+            'postponed' => OccurrencePostponed::class,
+            'rescheduled' => OccurrenceRescheduled::class,
+            'cancelled' => OccurrenceCancelled::class,
+            'completed' => OccurrenceCompleted::class,
+            'archived' => OccurrenceArchived::class,
+            default => null,
+        };
+
+        return $stateClass !== null && $record->status->canTransitionTo($stateClass);
     }
 
     private function describeEvent(string $eventId): ?EventScopeData
