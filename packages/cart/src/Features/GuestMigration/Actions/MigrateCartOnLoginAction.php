@@ -8,20 +8,16 @@ use AIArmada\Cart\Contracts\CartMergeStrategyInterface;
 use Exception;
 use Illuminate\Database\Eloquent\Model;
 
-class MigrateCartOnLoginAction
+final readonly class MigrateCartOnLoginAction
 {
-    private ?CartMergeStrategyInterface $mergeStrategy = null;
-
     public function __construct(
-        private readonly MigrateGuestCartToUserAction $migrationAction,
+        private MigrateGuestCartToUserAction $migrationAction,
+        private ?CartMergeStrategyInterface $mergeStrategy = null,
     ) {}
 
     public function withMergeStrategy(CartMergeStrategyInterface $strategy): static
     {
-        $action = clone $this;
-        $action->mergeStrategy = $strategy;
-
-        return $action;
+        return new self($this->migrationAction, $strategy);
     }
 
     /**
