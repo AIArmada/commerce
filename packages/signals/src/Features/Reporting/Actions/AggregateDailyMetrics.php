@@ -79,6 +79,7 @@ final readonly class AggregateDailyMetrics
                 'sessions' => $row->sessions,
                 'bounced_sessions' => $row->bouncedSessions,
                 'page_views' => $row->pageViews,
+                'screen_views' => $row->screenViews,
                 'events' => $row->events,
                 'conversions' => $row->conversions,
                 'revenue_minor' => $row->revenueMinor,
@@ -91,7 +92,7 @@ final readonly class AggregateDailyMetrics
 
         foreach ($byKey as $row) {
             $values[] = [
-                'id' => (string) Str::uuid(),
+                'id' => (string) Str::uuid7(),
                 ...$row,
                 'created_at' => $now,
                 'updated_at' => $now,
@@ -101,7 +102,7 @@ final readonly class AggregateDailyMetrics
         SignalDailyMetric::query()->upsert(
             $values,
             ['tracked_property_id', 'date'],
-            ['unique_identities', 'sessions', 'bounced_sessions', 'page_views', 'events', 'conversions', 'revenue_minor', 'currency', 'updated_at'],
+            ['unique_identities', 'sessions', 'bounced_sessions', 'page_views', 'screen_views', 'events', 'conversions', 'revenue_minor', 'currency', 'updated_at'],
         );
     }
 

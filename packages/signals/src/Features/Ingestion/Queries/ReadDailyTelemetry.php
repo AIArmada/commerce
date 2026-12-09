@@ -60,7 +60,8 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
         $counts = (clone $events)
             ->select('tracked_property_id')
             ->selectRaw('COUNT(*) as events')
-            ->selectRaw("SUM(CASE WHEN event_category = 'page_view' THEN 1 ELSE 0 END) as page_views")
+            ->selectRaw("COUNT(*) FILTER (WHERE event_category = 'page_view') as page_views")
+            ->selectRaw("COUNT(*) FILTER (WHERE event_category = 'screen_view') as screen_views")
             ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions")
             ->selectRaw('COUNT(DISTINCT signal_identity_id) as unique_identities')
             ->groupBy('tracked_property_id')->toBase()->get()->keyBy('tracked_property_id');
@@ -98,6 +99,7 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
                 sessions: (int) ($session->sessions ?? 0),
                 bouncedSessions: (int) ($session->bounced_sessions ?? 0),
                 pageViews: (int) ($count->page_views ?? 0),
+                screenViews: (int) ($count->screen_views ?? 0),
                 events: (int) ($count->events ?? 0),
                 conversions: (int) ($count->conversions ?? 0),
                 revenueMinor: (int) ($amount->revenue_minor ?? 0),

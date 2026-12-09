@@ -351,6 +351,7 @@ it('reads additive dashboard totals and trends from daily rollups', function ():
         'sessions' => 5,
         'bounced_sessions' => 1,
         'page_views' => 12,
+        'screen_views' => 4,
         'events' => 14,
         'conversions' => 2,
         'revenue_minor' => 2500,
@@ -390,10 +391,18 @@ it('reads additive dashboard totals and trends from daily rollups', function ():
         ->implode("\n");
 
     expect($summary['events'])->toBe(14)
+        ->and($summary['sessions'])->toBe(5)
+        ->and($summary['bounced_sessions'])->toBe(1)
+        ->and($summary['page_views'])->toBe(12)
+        ->and($summary['screen_views'])->toBe(4)
         ->and($summary['conversions'])->toBe(2)
         ->and($summary['revenue'])->toBe(['MYR' => 2500])
         ->and($trend)->toHaveCount(1)
         ->and($trend[0]['events'])->toBe(14)
+        ->and($trend[0]['sessions'])->toBe(5)
+        ->and($trend[0]['bounced_sessions'])->toBe(1)
+        ->and($trend[0]['page_views'])->toBe(12)
+        ->and($trend[0]['screen_views'])->toBe(4)
         ->and($sql)->toContain('signal_daily_metrics')
         ->and($sql)->toContain('count(distinct (tracked_property_id, signal_identity_id))')
         ->and(collect($queries)->filter(static fn (array $query): bool => str_contains(mb_strtolower($query['query']), 'signal_events'))->count())->toBe(1);

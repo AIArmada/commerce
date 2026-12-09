@@ -61,6 +61,15 @@ it('aggregates daily metrics from raw records', function (): void {
     ]);
     $pageView->assignOwner($owner)->save();
 
+    SignalEvent::query()->create([
+        'tracked_property_id' => $property->id,
+        'signal_session_id' => $session->id,
+        'signal_identity_id' => $identity->id,
+        'occurred_at' => CarbonImmutable::parse('2026-03-10 08:02:00'),
+        'event_name' => 'screen_view',
+        'event_category' => 'screen_view',
+    ]);
+
     $conversion = SignalEvent::query()->create([
         'tracked_property_id' => $property->id,
         'signal_session_id' => $session->id,
@@ -81,7 +90,8 @@ it('aggregates daily metrics from raw records', function (): void {
         ->and($metric?->unique_identities)->toBe(1)
         ->and($metric?->sessions)->toBe(1)
         ->and($metric?->page_views)->toBe(1)
-        ->and($metric?->events)->toBe(2)
+        ->and($metric?->screen_views)->toBe(1)
+        ->and($metric?->events)->toBe(3)
         ->and($metric?->conversions)->toBe(1)
         ->and($metric?->revenue_minor)->toBe(2500);
 });
@@ -218,6 +228,7 @@ it('keeps repeated daily rollups idempotent for the same property and date', fun
     $second = app(AggregateDailyMetrics::class)->aggregateForDate(CarbonImmutable::parse('2026-03-11'), $property->id);
 
     expect($second->id)->toBe($first->id)
+        ->and(mb_substr($second->id, 14, 1))->toBe('7')
         ->and($second->events)->toBe(1)
         ->and(SignalDailyMetric::query()->where('tracked_property_id', $property->id)->where('date', '2026-03-11')->count())->toBe(1);
 });

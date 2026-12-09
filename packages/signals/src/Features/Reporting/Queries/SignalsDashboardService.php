@@ -24,7 +24,7 @@ final class SignalsDashboardService implements DashboardRead
     ) {}
 
     /**
-     * @return array{tracked_properties:int,identities:int,sessions:int,events:int,conversions:int,active_alert_rules:int,unread_alerts:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>}
+     * @return array{tracked_properties:int,identities:int,sessions:int,bounced_sessions:int,page_views:int,screen_views:int,events:int,conversions:int,active_alert_rules:int,unread_alerts:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>}
      */
     public function summary(?string $trackedPropertyId = null, ?CarbonImmutable $startAt = null, ?CarbonImmutable $endAt = null): array
     {
@@ -42,6 +42,9 @@ final class SignalsDashboardService implements DashboardRead
             $query = $dailyMetrics
                 ->selectRaw('UPPER(currency) as currency')
                 ->selectRaw('COALESCE(SUM(sessions), 0) as sessions')
+                ->selectRaw('COALESCE(SUM(bounced_sessions), 0) as bounced_sessions')
+                ->selectRaw('COALESCE(SUM(page_views), 0) as page_views')
+                ->selectRaw('COALESCE(SUM(screen_views), 0) as screen_views')
                 ->selectRaw('COALESCE(SUM(events), 0) as events')
                 ->selectRaw('COALESCE(SUM(conversions), 0) as conversions')
                 ->selectRaw('COALESCE(SUM(revenue_minor), 0) as revenue_minor')
@@ -52,11 +55,17 @@ final class SignalsDashboardService implements DashboardRead
                 $rows = $query->get()->all();
 
                 $sessions = 0;
+                $bouncedSessions = 0;
+                $pageViews = 0;
+                $screenViews = 0;
                 $events = 0;
                 $conversions = 0;
 
                 foreach ($rows as $row) {
                     $sessions += (int) $row->sessions;
+                    $bouncedSessions += (int) $row->bounced_sessions;
+                    $pageViews += (int) $row->page_views;
+                    $screenViews += (int) $row->screen_views;
                     $events += (int) $row->events;
                     $conversions += (int) $row->conversions;
                 }
@@ -64,6 +73,9 @@ final class SignalsDashboardService implements DashboardRead
                 return [
                     ...$this->telemetry->counts($trackedPropertyId, $startAt, $endAt),
                     'sessions' => $sessions,
+                    'bounced_sessions' => $bouncedSessions,
+                    'page_views' => $pageViews,
+                    'screen_views' => $screenViews,
                     'events' => $events,
                     'conversions' => $conversions,
                     ...$this->alertSummary->counts($trackedPropertyId),
@@ -98,7 +110,7 @@ final class SignalsDashboardService implements DashboardRead
     }
 
     /**
-     * @return list<array{date:string,events:int,conversions:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>}>
+     * @return list<array{date:string,sessions:int,bounced_sessions:int,page_views:int,screen_views:int,events:int,conversions:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>}>
      */
     public function trend(?string $trackedPropertyId = null, ?CarbonImmutable $startAt = null, ?CarbonImmutable $endAt = null): array
     {
@@ -111,6 +123,10 @@ final class SignalsDashboardService implements DashboardRead
                 ->whereBetween('date', [$startAt->toDateString(), $endAt->toDateString()])
                 ->selectRaw('date as period')
                 ->selectRaw('UPPER(currency) as currency')
+                ->selectRaw('SUM(sessions) as sessions')
+                ->selectRaw('SUM(bounced_sessions) as bounced_sessions')
+                ->selectRaw('SUM(page_views) as page_views')
+                ->selectRaw('SUM(screen_views) as screen_views')
                 ->selectRaw('SUM(events) as events')
                 ->selectRaw('SUM(conversions) as conversions')
                 ->selectRaw('COALESCE(SUM(revenue_minor), 0) as revenue_minor')
@@ -135,7 +151,11 @@ final class SignalsDashboardService implements DashboardRead
 
             foreach ($rows as $row) {
                 $period = (string) $row->period;
-                $periods[$period] ??= ['events' => 0, 'conversions' => 0, 'revenue' => []];
+                $periods[$period] ??= ['sessions' => 0, 'bounced_sessions' => 0, 'page_views' => 0, 'screen_views' => 0, 'events' => 0, 'conversions' => 0, 'revenue' => []];
+                $periods[$period]['sessions'] += (int) $row->sessions;
+                $periods[$period]['bounced_sessions'] += (int) $row->bounced_sessions;
+                $periods[$period]['page_views'] += (int) $row->page_views;
+                $periods[$period]['screen_views'] += (int) $row->screen_views;
                 $periods[$period]['events'] += (int) $row->events;
                 $periods[$period]['conversions'] += (int) $row->conversions;
                 $currency = SignalCurrency::normalize($row->currency);
@@ -152,6 +172,10 @@ final class SignalsDashboardService implements DashboardRead
                 ksort($totals['revenue']);
                 $result[] = [
                     'date' => $period,
+                    'sessions' => $totals['sessions'],
+                    'bounced_sessions' => $totals['bounced_sessions'],
+                    'page_views' => $totals['page_views'],
+                    'screen_views' => $totals['screen_views'],
                     'events' => $totals['events'],
                     'conversions' => $totals['conversions'],
                     ...SignalReportRevenue::shape($trackedPropertyId, $totals['revenue'], $propertyCurrency),

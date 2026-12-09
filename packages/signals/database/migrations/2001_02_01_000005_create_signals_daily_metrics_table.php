@@ -19,6 +19,7 @@ return new class extends Migration
             $table->unsignedInteger('sessions')->default(0);
             $table->unsignedInteger('bounced_sessions')->default(0);
             $table->unsignedInteger('page_views')->default(0);
+            $table->unsignedInteger('screen_views')->default(0);
             $table->unsignedInteger('events')->default(0);
             $table->unsignedInteger('conversions')->default(0);
             $table->unsignedBigInteger('revenue_minor')->default(0);

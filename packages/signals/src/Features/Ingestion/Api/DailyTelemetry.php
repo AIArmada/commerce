@@ -16,6 +16,7 @@ final readonly class DailyTelemetry
         public int $sessions,
         public int $bouncedSessions,
         public int $pageViews,
+        public int $screenViews,
         public int $events,
         public int $conversions,
         public int $revenueMinor,
