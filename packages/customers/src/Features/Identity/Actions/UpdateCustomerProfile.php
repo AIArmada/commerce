@@ -13,6 +13,11 @@ use RuntimeException;
 
 final readonly class UpdateCustomerProfile
 {
+    public function __construct(
+        private CustomerProfileNormalizer $normalizer,
+        private LinkCustomerToPerson $linkPerson,
+    ) {}
+
     /**
      * @param  array<string, mixed>  $billingData
      * @param  array<string, mixed>  $shippingData
@@ -28,7 +33,7 @@ final readonly class UpdateCustomerProfile
             OwnerWriteGuard::findOrFailForOwner(Customer::class, $customer->getKey());
         }
 
-        $normalizer = app(CustomerProfileNormalizer::class);
+        $normalizer = $this->normalizer;
 
         $customer->getConnection()->transaction(function () use ($billingData, $customer, $normalizer, $personId, $shippingData, $user): void {
             $locked = $customer->newQuery()->whereKey($customer->getKey())->lockForUpdate()->firstOrFail();
@@ -86,7 +91,7 @@ final readonly class UpdateCustomerProfile
             }
 
             if ($personId !== null) {
-                app(LinkCustomerToPerson::class)->executeByKey($customer, $personId);
+                $this->linkPerson->executeByKey($customer, $personId);
             }
         });
     }

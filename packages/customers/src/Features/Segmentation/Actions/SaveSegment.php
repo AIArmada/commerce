@@ -14,6 +14,8 @@ use RuntimeException;
 
 final readonly class SaveSegment
 {
+    public function __construct(private AssertSegmentSlugAvailable $assertSlugAvailable) {}
+
     /** @param array<string, mixed> $attributes */
     public function create(array $attributes): Segment
     {
@@ -78,7 +80,7 @@ final readonly class SaveSegment
                 ]);
             }
 
-            app(AssertSegmentSlugAvailable::class)->execute($segment);
+            $this->assertSlugAvailable->execute($segment);
 
             throw $exception;
         }

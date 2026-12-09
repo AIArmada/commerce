@@ -19,6 +19,7 @@ use AIArmada\Customers\Features\Identity\Actions\SetDefaultCustomerAddress;
 use AIArmada\Customers\Features\Identity\Actions\UpdateCustomerProfile;
 use AIArmada\Customers\Features\Identity\Models\CustomerNote;
 use AIArmada\Customers\Features\Identity\Services\CustomerResolver;
+use AIArmada\Customers\Features\Identity\Support\CustomerProfileNormalizer;
 use AIArmada\Customers\Features\Identity\Traits\HasCustomerProfile;
 use AIArmada\Customers\Features\Segmentation\Actions\AssignCustomerToSegment;
 use AIArmada\Customers\Features\Segmentation\Actions\RemoveCustomerFromSegment;
@@ -105,7 +106,7 @@ describe('session customer owner scoping', function (): void {
             'is_guest' => true,
         ]));
 
-        $resolver = new CustomerResolver(new CreateCustomer, new UpdateCustomerProfile);
+        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson));
 
         $resolved = OwnerContext::withOwner($ownerA, fn (): ?Customer => $resolver->resolveExisting(
             user: null,
@@ -136,7 +137,7 @@ describe('session customer owner scoping', function (): void {
             return $guest;
         });
 
-        $resolver = new CustomerResolver(new CreateCustomer, new UpdateCustomerProfile);
+        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson));
 
         $resolved = OwnerContext::withOwner($ownerA, fn (): ?Customer => $resolver->resolve(
             user: $user,
@@ -171,7 +172,7 @@ describe('user relation owner verification', function (): void {
             'status' => CustomerStatus::Active,
         ]));
 
-        $resolver = new CustomerResolver(new CreateCustomer, new UpdateCustomerProfile);
+        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson));
 
         $resolved = OwnerContext::withOwner($ownerA, fn (): ?Customer => $resolver->resolveExisting(
             user: $user,
@@ -436,8 +437,8 @@ describe('sargable email lookup', function (): void {
 
         try {
             $resolved = OwnerContext::withOwner($owner, fn (): ?Customer => (new CustomerResolver(
-                new CreateCustomer,
-                new UpdateCustomerProfile,
+                new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson),
+                new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson),
             ))->resolveExisting(
                 user: null,
                 sessionCustomer: null,
@@ -624,7 +625,7 @@ describe('checkout contact bloat', function (): void {
             'is_guest' => true,
         ]);
 
-        $action = new UpdateCustomerProfile;
+        $action = new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson);
 
         $action->execute($customer, ['phone' => '+60123456789'], [], null);
         $action->execute($customer->fresh() ?? $customer, ['phone' => '+60123456789'], [], null);
@@ -633,7 +634,7 @@ describe('checkout contact bloat', function (): void {
     });
 
     it('does not duplicate addresses that differ only by case', function (): void {
-        $resolver = new CustomerResolver(new CreateCustomer, new UpdateCustomerProfile);
+        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson));
         $email = 'case-address-' . uniqid() . '@example.com';
 
         $addressData = [
@@ -841,7 +842,7 @@ describe('atomic person linkage', function (): void {
         $email = 'link-fail-' . uniqid() . '@example.com';
         $before = Customer::query()->withoutOwnerScope()->count();
 
-        expect(fn (): Customer => (new CreateCustomer)->execute(
+        expect(fn (): Customer => (new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson))->execute(
             $email,
             ['name' => 'Link Fail'],
             [],
@@ -860,7 +861,7 @@ describe('atomic person linkage', function (): void {
             'status' => CustomerStatus::Active,
         ]);
 
-        expect(fn (): mixed => (new UpdateCustomerProfile)->execute(
+        expect(fn (): mixed => (new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson))->execute(
             $customer,
             ['first_name' => 'Changed', 'last_name' => 'Name'],
             [],

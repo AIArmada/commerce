@@ -13,6 +13,11 @@ use RuntimeException;
 
 final readonly class CreateCustomer
 {
+    public function __construct(
+        private CustomerProfileNormalizer $normalizer,
+        private LinkCustomerToPerson $linkPerson,
+    ) {}
+
     /**
      * @param  array<string, mixed>  $billingData
      * @param  array<string, mixed>  $shippingData
@@ -25,7 +30,7 @@ final readonly class CreateCustomer
         bool $isGuest,
         ?string $personId = null,
     ): Customer {
-        $normalizer = app(CustomerProfileNormalizer::class);
+        $normalizer = $this->normalizer;
         [$firstName, $lastName] = $normalizer->resolveNamePartsOrDefault($billingData, $shippingData, $user);
 
         $company = $normalizer->cleanString($billingData['company'] ?? null)
@@ -76,7 +81,7 @@ final readonly class CreateCustomer
             }
 
             if ($personId !== null) {
-                return app(LinkCustomerToPerson::class)->executeByKey($customer, $personId);
+                return $this->linkPerson->executeByKey($customer, $personId);
             }
 
             return $customer;

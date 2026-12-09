@@ -16,9 +16,11 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Contacting\Data\ContactMethodData;
 use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
 use AIArmada\Customers\Features\Identity\Actions\CreateCustomer;
+use AIArmada\Customers\Features\Identity\Actions\LinkCustomerToPerson;
 use AIArmada\Customers\Features\Identity\Actions\UpdateCustomerProfile;
 use AIArmada\Customers\Features\Identity\Services\CustomerResolver;
 use AIArmada\Customers\Features\Identity\Services\CustomersPaymentSubjectDriver;
+use AIArmada\Customers\Features\Identity\Support\CustomerProfileNormalizer;
 use AIArmada\Customers\Models\Customer;
 
 use function Pest\Laravel\actingAs;
@@ -295,8 +297,8 @@ describe('ResolveCustomerStep', function (): void {
         });
 
         $driver = new CustomersPaymentSubjectDriver(new CustomerResolver(
-            new CreateCustomer,
-            new UpdateCustomerProfile,
+            new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson),
+            new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson),
         ));
 
         $resolved = $driver->resolve(new PaymentSubjectContext(
@@ -326,8 +328,8 @@ describe('ResolveCustomerStep', function (): void {
         });
 
         $driver = new CustomersPaymentSubjectDriver(new CustomerResolver(
-            new CreateCustomer,
-            new UpdateCustomerProfile,
+            new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson),
+            new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson),
         ));
 
         $resolved = $driver->resolve(new PaymentSubjectContext(

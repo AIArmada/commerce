@@ -6,6 +6,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Customers\Features\Identity\Actions\CreateCustomer;
 use AIArmada\Customers\Features\Identity\Actions\LinkCustomerToPerson;
 use AIArmada\Customers\Features\Identity\Actions\UpdateCustomerProfile;
+use AIArmada\Customers\Features\Identity\Support\CustomerProfileNormalizer;
 use AIArmada\Customers\Models\Customer;
 use AIArmada\Persons\Models\Person;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -31,7 +32,7 @@ it('links an owner-scoped customer to the shared person identity', function (): 
 it('links a person when CreateCustomer receives a person key', function (): void {
     [$customer, $person] = OwnerContext::withOwner(null, function (): array {
         $person = Person::create(['name' => 'Created Customer Person']);
-        $customer = (new CreateCustomer)->execute(
+        $customer = (new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson))->execute(
             'created-person-' . uniqid() . '@example.com',
             ['first_name' => 'Created', 'last_name' => 'Customer'],
             [],
@@ -55,7 +56,7 @@ it('links a person when UpdateCustomerProfile receives a person key', function (
         ]);
         $person = Person::create(['name' => 'Updated Customer Person']);
 
-        (new UpdateCustomerProfile)->execute($customer, [], [], null, $person->getKey());
+        (new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson))->execute($customer, [], [], null, $person->getKey());
 
         return [$customer, $person];
     });
@@ -64,7 +65,7 @@ it('links a person when UpdateCustomerProfile receives a person key', function (
 });
 
 it('rejects an unknown person key during customer creation', function (string $personId): void {
-    expect(fn (): Customer => OwnerContext::withOwner(null, fn (): Customer => (new CreateCustomer)->execute(
+    expect(fn (): Customer => OwnerContext::withOwner(null, fn (): Customer => (new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson))->execute(
         'unknown-person-' . uniqid() . '@example.com',
         ['first_name' => 'Unknown', 'last_name' => 'Person'],
         [],
@@ -78,7 +79,7 @@ it('keeps an existing person link when an update omits personId', function (): v
     $customer = OwnerContext::withOwner(null, function (): Customer {
         $person = Person::create(['name' => 'Persistent Customer Person']);
 
-        return (new CreateCustomer)->execute(
+        return (new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson))->execute(
             'persistent-person-' . uniqid() . '@example.com',
             ['first_name' => 'Persistent', 'last_name' => 'Customer'],
             [],
@@ -91,7 +92,7 @@ it('keeps an existing person link when an update omits personId', function (): v
     $personId = $customer->person_id;
 
     OwnerContext::withOwner(null, function () use ($customer): void {
-        (new UpdateCustomerProfile)->execute(
+        (new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson))->execute(
             $customer,
             ['first_name' => 'Updated'],
             [],
