@@ -445,7 +445,7 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
             ->values();
 
         /** @var Collection<int, SubscriptionContract> $subscriptions */
-        return $subscriptions->all();
+        return array_values($subscriptions->all());
     }
 
     /**
@@ -515,7 +515,7 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
         $invoices = $invoices->values();
 
         /** @var Collection<int, InvoiceContract> $invoices */
-        return $invoices->all();
+        return array_values($invoices->all());
     }
 
     /**
@@ -552,7 +552,7 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
             ->values();
 
         /** @var Collection<int, PaymentMethodContract> $paymentMethods */
-        return $paymentMethods->all();
+        return array_values($paymentMethods->all());
     }
 
     public function findPaymentMethod(BillableContract $billable, string $paymentMethodId): ?PaymentMethodContract
@@ -651,7 +651,7 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
             $this->name(),
             $payload,
             $headers,
-            fn (string $rawPayload, array $webhookHeaders): bool => $this->verifyWebhookSignature($rawPayload, $webhookHeaders),
+            fn (string $rawPayload, array | HeaderBag $webhookHeaders): bool => $this->verifyWebhookSignature($rawPayload, $webhookHeaders instanceof HeaderBag ? $webhookHeaders->all() : $webhookHeaders),
             fn (array $verifiedPayload) => $this->dispatchVerifiedWebhook($payload, $headers),
             function (array $verifiedPayload): void {
                 $this->assertWebhookEventAllowed($verifiedPayload);

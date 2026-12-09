@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentPersons\Resources;
 
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentPersons\Resources\TitleResource\Pages\CreateTitle;
 use AIArmada\FilamentPersons\Resources\TitleResource\Pages\EditTitle;
 use AIArmada\FilamentPersons\Resources\TitleResource\Pages\ListTitles;
@@ -36,7 +37,7 @@ class TitleResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(TitlesApi::class)->titleModelClass();
+        return ModelClassGuard::assertModelClass(app(TitlesApi::class)->titleModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-tag';

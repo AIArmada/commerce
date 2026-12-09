@@ -117,7 +117,7 @@ class StripeInvoice implements InvoiceContract
             ->values();
 
         /** @var Collection<int, InvoiceLineItemContract> $items */
-        return $items->all();
+        return array_values($items->all());
     }
 
     public function isPaid(): bool

@@ -142,7 +142,7 @@ class ChipSubscription implements SubscriptionContract
             ->values()
             ->all();
 
-        return $items;
+        return array_values($items);
     }
 
     public function owner(): BillableContract

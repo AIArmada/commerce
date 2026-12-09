@@ -141,7 +141,7 @@ class StripeSubscription implements SubscriptionContract
             ->values();
 
         /** @var Collection<int, SubscriptionItemContract> $items */
-        return $items->all();
+        return array_values($items->all());
     }
 
     public function owner(): BillableContract

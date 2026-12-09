@@ -6,6 +6,7 @@ namespace AIArmada\FilamentCart\Resources;
 
 use AIArmada\Cart\Features\Snapshots\Api\SnapshotsApi;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentCart\Resources\CartItemResource\Pages\ListCartItems;
 use AIArmada\FilamentCart\Resources\CartItemResource\Pages\ViewCartItem;
 use AIArmada\FilamentCart\Resources\CartItemResource\Schemas\CartItemForm;
@@ -24,7 +25,7 @@ final class CartItemResource extends Resource
 {
     public static function getModel(): string
     {
-        return app(SnapshotsApi::class)->snapshotItemModelClass();
+        return ModelClassGuard::assertModelClass(app(SnapshotsApi::class)->snapshotItemModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedShoppingBag;

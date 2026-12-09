@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentPersons\Resources;
 
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentPersons\Resources\TitleIssuerResource\Pages\CreateTitleIssuer;
 use AIArmada\FilamentPersons\Resources\TitleIssuerResource\Pages\EditTitleIssuer;
 use AIArmada\FilamentPersons\Resources\TitleIssuerResource\Pages\ListTitleIssuers;
@@ -34,7 +35,7 @@ class TitleIssuerResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(TitlesApi::class)->titleIssuerModelClass();
+        return ModelClassGuard::assertModelClass(app(TitlesApi::class)->titleIssuerModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-building-library';

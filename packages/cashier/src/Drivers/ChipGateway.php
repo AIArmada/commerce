@@ -49,6 +49,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use SensitiveParameter;
+use Symfony\Component\HttpFoundation\HeaderBag;
 use Throwable;
 
 class ChipGateway extends AbstractGateway
@@ -395,7 +396,7 @@ class ChipGateway extends AbstractGateway
             ->values();
 
         /** @var Collection<int, SubscriptionContract> $subscriptions */
-        return $subscriptions->all();
+        return array_values($subscriptions->all());
     }
 
     /**
@@ -424,7 +425,7 @@ class ChipGateway extends AbstractGateway
             ->values();
 
         /** @var Collection<int, InvoiceContract> $invoices */
-        return $invoices->all();
+        return array_values($invoices->all());
     }
 
     /**
@@ -451,7 +452,7 @@ class ChipGateway extends AbstractGateway
             ->values();
 
         /** @var Collection<int, PaymentMethodContract> $paymentMethods */
-        return $paymentMethods->all();
+        return array_values($paymentMethods->all());
     }
 
     public function findPaymentMethod(BillableContract $billable, string $paymentMethodId): ?PaymentMethodContract
@@ -547,7 +548,7 @@ class ChipGateway extends AbstractGateway
             $this->name(),
             $payload,
             $headers,
-            fn (string $rawPayload, array $webhookHeaders): bool => $this->verifyWebhookSignature($rawPayload, $webhookHeaders),
+            fn (string $rawPayload, array | HeaderBag $webhookHeaders): bool => $this->verifyWebhookSignature($rawPayload, $webhookHeaders instanceof HeaderBag ? $webhookHeaders->all() : $webhookHeaders),
             fn (array $verifiedPayload): mixed => $this->dispatchVerifiedWebhook($verifiedPayload),
         );
     }

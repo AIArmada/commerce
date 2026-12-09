@@ -108,7 +108,7 @@ class ChipInvoice implements InvoiceContract
             });
 
         /** @var Collection<int, InvoiceLineItemContract> $items */
-        return $items->all();
+        return array_values($items->all());
     }
 
     public function isPaid(): bool

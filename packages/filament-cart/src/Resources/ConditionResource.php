@@ -6,6 +6,7 @@ namespace AIArmada\FilamentCart\Resources;
 
 use AIArmada\Cart\Features\Conditions\Api\ConditionsApi;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentCart\Resources\ConditionResource\Pages\CreateCondition;
@@ -27,7 +28,7 @@ final class ConditionResource extends Resource
 {
     public static function getModel(): string
     {
-        return app(ConditionsApi::class)->conditionModelClass();
+        return ModelClassGuard::assertModelClass(app(ConditionsApi::class)->conditionModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedTag;

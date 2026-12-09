@@ -41,10 +41,10 @@ trait Billable
             }
         }
 
-        return $subscriptions
+        return array_values($subscriptions
             ->sortByDesc(fn ($sub) => $sub->createdAt())
             ->values()
-            ->all();
+            ->all());
     }
 
     public function findSubscription(string $type = 'default'): ?SubscriptionContract

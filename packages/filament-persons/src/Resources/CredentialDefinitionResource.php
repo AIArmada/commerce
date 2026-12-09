@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentPersons\Resources;
 
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentPersons\Resources\CredentialDefinitionResource\Pages\CreateCredentialDefinition;
 use AIArmada\FilamentPersons\Resources\CredentialDefinitionResource\Pages\EditCredentialDefinition;
 use AIArmada\FilamentPersons\Resources\CredentialDefinitionResource\Pages\ListCredentialDefinitions;
@@ -33,7 +34,7 @@ class CredentialDefinitionResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(CredentialsApi::class)->credentialDefinitionModelClass();
+        return ModelClassGuard::assertModelClass(app(CredentialsApi::class)->credentialDefinitionModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-academic-cap';
