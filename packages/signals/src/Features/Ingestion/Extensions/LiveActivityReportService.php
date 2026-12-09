@@ -52,7 +52,8 @@ final class LiveActivityReportService implements LiveActivityReportRead, ReportI
             throw new InvalidArgumentException('Invalid Signals activity cursor.');
         }
 
-        $query = $this->getTableQuery($trackedPropertyId, $from, $until, $signalSegmentId);
+        $query = $this->baseQuery($trackedPropertyId, $from, $until, $signalSegmentId)
+            ->orderByDesc('occurred_at')->orderByDesc('id');
         $page = $query->cursorPaginate(max(1, min(1000, $limit)), ['*'], 'cursor', $cursor);
 
         return [
