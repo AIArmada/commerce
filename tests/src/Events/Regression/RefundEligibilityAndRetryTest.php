@@ -79,9 +79,7 @@ it('restores payment state only when a failed refund was genuinely pending', fun
 });
 
 it('runs tenant-owned refund transitions inside the verified owner context', function (): void {
-    if (! CommerceIntegration::aiArmadaOrderFulfillmentAvailable()) {
-        $this->markTestSkipped('Orders integration is not available.');
-    }
+    $this->assertTrue(CommerceIntegration::aiArmadaOrderFulfillmentAvailable(), 'The Orders integration (Order, OrderItem, OrderRefunds and Processing) must be available.');
 
     config()->set('events.owner.enabled', true);
     config()->set('events.owner.include_global', false);

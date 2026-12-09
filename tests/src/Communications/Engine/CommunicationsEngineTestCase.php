@@ -71,10 +71,6 @@ abstract class CommunicationsEngineTestCase extends Orchestra
     {
         $params = $this->engineParams();
 
-        if ($params['database'] === '') {
-            $this->markTestSkipped('Communications PostgreSQL engine unverified: set COMMUNICATIONS_ENGINE_PGSQL_DATABASE to a disposable comeng_ database.');
-        }
-
         $this->assertDisposableEngineDatabase($params['database']);
 
         $schema = $this->engineSchemaName();
@@ -193,11 +189,11 @@ abstract class CommunicationsEngineTestCase extends Orchestra
         $read = static fn (string $key, string $default): string => (string) ($_SERVER[$prefix . '_' . $key] ?? getenv($prefix . '_' . $key) ?: $default);
 
         return [
-            'host' => $read('HOST', '127.0.0.1'),
-            'port' => $read('PORT', '5432'),
-            'user' => $read('USER', 'postgres'),
-            'password' => $read('PASSWORD', ''),
-            'database' => mb_trim($read('DATABASE', '')),
+            'host' => $read('HOST', (string) (getenv('DB_HOST') ?: '127.0.0.1')),
+            'port' => $read('PORT', (string) (getenv('DB_PORT') ?: '5432')),
+            'user' => $read('USER', (string) (getenv('DB_USERNAME') ?: 'postgres')),
+            'password' => $read('PASSWORD', (string) (getenv('DB_PASSWORD') ?: '')),
+            'database' => mb_trim($read('DATABASE', 'comeng_ci')),
         ];
     }
 

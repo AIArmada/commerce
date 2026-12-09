@@ -14,9 +14,7 @@ use AIArmada\Promotions\Models\Promotion;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
 beforeEach(function (): void {
-    if (! class_exists(Promotion::class)) {
-        $this->markTestSkipped('Promotions package is not installed.');
-    }
+    $this->assertTrue(class_exists(Promotion::class), 'The Promotions package must be installed.');
 });
 
 it('builds pricing stats with correct counts', function (): void {

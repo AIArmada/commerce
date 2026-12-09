@@ -23,12 +23,10 @@ use Spatie\LaravelData\LaravelDataServiceProvider;
  *
  * Boots the original affiliates + commerce-support providers and runs
  * the ORIGINAL affiliates package migrations (never copied schema)
- * against worker-isolated PostgreSQL databases on 127.0.0.1:45432.
- * Every guard refuses live endpoints (notably 5432) and
+ * against worker-isolated PostgreSQL databases. The endpoint resolves
+ * from CASH_POST_PGSQL_* and falls back to the standard DB_* settings.
+ * Every guard refuses
  * any database outside the `share_rewards_test_cash_post_*` namespace.
- * Set `CASH_POST_ENABLED=1` to opt in; ordinary package suites skip this
- * real-driver integration harness when the isolated database services are
- * not explicitly requested.
  *
  * Only migrations required by the award action are loaded. Contact tables
  * are outside this integration harness's persistence boundary.
@@ -81,10 +79,6 @@ abstract class CashPostingTestCase extends Orchestra
 
     protected function setUp(): void
     {
-        if (getenv('CASH_POST_ENABLED') !== '1') {
-            $this->markTestSkipped('Set CASH_POST_ENABLED=1 to run isolated real-driver cash-post integration tests.');
-        }
-
         $this->cashPostDatabase = $this->workerDatabaseOverride ?? $this->resolveWorkerDatabase();
         $this->assertGuardedEndpoint($this->cashPostDatabase);
 
@@ -134,13 +128,15 @@ abstract class CashPostingTestCase extends Orchestra
 
         $app['config']->set('database.default', 'cashpost');
 
+        $endpoint = $this->cashPostEndpoint();
+
         $app['config']->set('database.connections.cashpost', [
             'driver' => 'pgsql',
-            'host' => '127.0.0.1',
-            'port' => 45432,
+            'host' => $endpoint['host'],
+            'port' => $endpoint['port'],
             'database' => $database,
-            'username' => 'share_rewards_test',
-            'password' => '',
+            'username' => $endpoint['username'],
+            'password' => $endpoint['password'],
             'charset' => 'utf8',
             'prefix' => '',
             'search_path' => 'public',
@@ -169,6 +165,29 @@ abstract class CashPostingTestCase extends Orchestra
         ];
     }
 
+    /** @return array{host: string, port: string, username: string, password: string} */
+    private function cashPostEndpoint(): array
+    {
+        $read = static function (string $specific, string $fallback, string $default): string {
+            $value = getenv($specific);
+
+            if (is_string($value) && $value !== '') {
+                return $value;
+            }
+
+            $value = getenv($fallback);
+
+            return is_string($value) && $value !== '' ? $value : $default;
+        };
+
+        return [
+            'host' => $read('CASH_POST_PGSQL_HOST', 'DB_HOST', '127.0.0.1'),
+            'port' => $read('CASH_POST_PGSQL_PORT', 'DB_PORT', '5432'),
+            'username' => $read('CASH_POST_PGSQL_USERNAME', 'DB_USERNAME', 'postgres'),
+            'password' => $read('CASH_POST_PGSQL_PASSWORD', 'DB_PASSWORD', ''),
+        ];
+    }
+
     private function resolveWorkerDatabase(): string
     {
         $token = (string) (getenv('TEST_TOKEN') ?: 'local');
@@ -190,7 +209,9 @@ abstract class CashPostingTestCase extends Orchestra
 
     private function ensureWorkerDatabaseExists(string $database): void
     {
-        $pdo = new PDO('pgsql:host=127.0.0.1;port=45432;dbname=postgres', 'share_rewards_test', '');
+        $endpoint = $this->cashPostEndpoint();
+
+        $pdo = new PDO('pgsql:host=' . $endpoint['host'] . ';port=' . $endpoint['port'] . ';dbname=postgres', $endpoint['username'], $endpoint['password']);
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
         $check = $pdo->prepare('SELECT 1 FROM pg_database WHERE datname = ?');

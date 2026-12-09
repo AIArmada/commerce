@@ -94,16 +94,12 @@ class PostgresAddressingDatabaseTestCase extends AddressingDatabaseTestCase
     {
         parent::defineEnvironment($app);
 
-        $host = getenv('ADDRESSING_RESEED_PG_HOST');
-        $database = getenv('ADDRESSING_RESEED_PG_DATABASE');
-
-        if ($host === false || $database === false) {
-            return;
-        }
-
-        $port = getenv('ADDRESSING_RESEED_PG_PORT') ?: '5432';
-        $username = getenv('ADDRESSING_RESEED_PG_USERNAME') ?: '';
-        $password = getenv('ADDRESSING_RESEED_PG_PASSWORD') ?: '';
+        $params = self::reseedingConnectionParams();
+        $host = $params['host'];
+        $port = $params['port'];
+        $database = $params['database'];
+        $username = $params['username'];
+        $password = $params['password'];
 
         if (self::$schema === null) {
             $worker = getenv('TEST_TOKEN') ?: (string) getmypid();
@@ -135,7 +131,7 @@ class PostgresAddressingDatabaseTestCase extends AddressingDatabaseTestCase
             'charset' => 'utf8',
             'prefix' => '',
             'search_path' => self::$schema,
-            'sslmode' => getenv('ADDRESSING_RESEED_PG_SSLMODE') ?: 'prefer',
+            'sslmode' => $params['sslmode'],
         ]);
     }
 
@@ -151,6 +147,31 @@ class PostgresAddressingDatabaseTestCase extends AddressingDatabaseTestCase
         return $pdo;
     }
 
+    /** @return array{host: string, port: string, database: string, username: string, password: string, sslmode: string} */
+    public static function reseedingConnectionParams(): array
+    {
+        $read = static function (string $specific, string $fallback, string $default): string {
+            $value = getenv($specific);
+
+            if (is_string($value) && $value !== '') {
+                return $value;
+            }
+
+            $value = getenv($fallback);
+
+            return is_string($value) && $value !== '' ? $value : $default;
+        };
+
+        return [
+            'host' => $read('ADDRESSING_RESEED_PG_HOST', 'DB_HOST', '127.0.0.1'),
+            'port' => $read('ADDRESSING_RESEED_PG_PORT', 'DB_PORT', '5432'),
+            'database' => $read('ADDRESSING_RESEED_PG_DATABASE', 'DB_DATABASE', 'commerce_test'),
+            'username' => $read('ADDRESSING_RESEED_PG_USERNAME', 'DB_USERNAME', 'postgres'),
+            'password' => $read('ADDRESSING_RESEED_PG_PASSWORD', 'DB_PASSWORD', ''),
+            'sslmode' => (string) (getenv('ADDRESSING_RESEED_PG_SSLMODE') ?: 'prefer'),
+        ];
+    }
+
     public static function schema(): string
     {
         return self::$schema ?? throw new RuntimeException('The PostgreSQL schema has not been initialized.');
@@ -160,10 +181,6 @@ class PostgresAddressingDatabaseTestCase extends AddressingDatabaseTestCase
 uses(PostgresAddressingDatabaseTestCase::class);
 
 beforeEach(function (): void {
-    if (getenv('ADDRESSING_RESEED_PG_HOST') === false || getenv('ADDRESSING_RESEED_PG_DATABASE') === false) {
-        $this->markTestSkipped('Set ADDRESSING_RESEED_PG_HOST and ADDRESSING_RESEED_PG_DATABASE to run the PostgreSQL reseeding smoke test.');
-    }
-
     PostgresReseedingGeographyProvider::$areaName = 'PostgreSQL Area';
 });
 
@@ -223,11 +240,12 @@ it('holds the PostgreSQL area row lock until its source update commits', functio
     DB::connection('testing')->commit();
     DB::connection('testing')->beginTransaction();
 
-    $host = (string) getenv('ADDRESSING_RESEED_PG_HOST');
-    $port = getenv('ADDRESSING_RESEED_PG_PORT') ?: '5432';
-    $database = (string) getenv('ADDRESSING_RESEED_PG_DATABASE');
-    $username = getenv('ADDRESSING_RESEED_PG_USERNAME') ?: '';
-    $password = getenv('ADDRESSING_RESEED_PG_PASSWORD') ?: '';
+    $params = PostgresAddressingDatabaseTestCase::reseedingConnectionParams();
+    $host = $params['host'];
+    $port = $params['port'];
+    $database = $params['database'];
+    $username = $params['username'];
+    $password = $params['password'];
     $pdo = PostgresAddressingDatabaseTestCase::newPostgresConnection($host, $port, $database, $username, $password);
     $pdo->exec('SET search_path TO "' . PostgresAddressingDatabaseTestCase::schema() . '"');
     $pdo->exec("SET lock_timeout = '100ms'");

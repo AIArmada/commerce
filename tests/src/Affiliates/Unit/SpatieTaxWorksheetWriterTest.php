@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Storage;
 use Spatie\LaravelPdf\Drivers\BrowsershotDriver;
 use Spatie\LaravelPdf\Drivers\PdfDriver;
 use Spatie\LaravelPdf\PdfOptions;
+use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
 /** @param array<string, mixed> $data */
@@ -296,11 +297,18 @@ describe('SpatieTaxWorksheetWriter', function (): void {
 });
 
 test('renders a real private tax worksheet with Browsershot', function (): void {
+    $chromePath = getenv('AFFILIATE_PDF_CHROME');
+    $nodeModulesPath = getenv('AFFILIATE_PDF_NODE_MODULES');
+    $pdftotextPath = (new ExecutableFinder)->find('pdftotext');
+    $this->assertTrue(is_string($chromePath) && $chromePath !== '' && is_executable($chromePath), 'AFFILIATE_PDF_CHROME must point to an executable Chrome or Chromium binary to render a real PDF.');
+    $this->assertTrue(is_string($nodeModulesPath) && $nodeModulesPath !== '' && is_dir($nodeModulesPath . '/puppeteer'), 'AFFILIATE_PDF_NODE_MODULES must point to a node_modules directory containing puppeteer to render a real PDF.');
+    $this->assertTrue(is_string($pdftotextPath), 'The pdftotext binary must be installed to verify rendered PDF content.');
+
     Storage::fake('local');
     config(['affiliates.tax.pdf_driver' => 'browsershot', 'affiliates.tax.storage_disk' => 'local']);
     app()->instance('laravel-pdf.driver.browsershot', new BrowsershotDriver([
-        'chrome_path' => getenv('AFFILIATE_PDF_CHROME'),
-        'node_modules_path' => getenv('AFFILIATE_PDF_NODE_MODULES'),
+        'chrome_path' => $chromePath,
+        'node_modules_path' => $nodeModulesPath,
         'no_sandbox' => true,
     ]));
 
@@ -328,4 +336,4 @@ test('renders a real private tax worksheet with Browsershot', function (): void 
         ->toContain('not an official IRS filing')
         ->toContain('Synthetic review notes')
         ->not->toContain('123-45-6789');
-})->skip(fn (): bool => getenv('AFFILIATE_REAL_PDF_TEST') !== '1');
+});

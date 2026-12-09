@@ -42,9 +42,7 @@ function runWebhookRaceCall(WebhookCall $call): bool
 }
 
 it('atomically deduplicates concurrent PostgreSQL webhook claims and supersedes failed holders', function (): void {
-    if (! function_exists('pcntl_fork')) {
-        $this->markTestSkipped('Run with the pcntl extension.');
-    }
+    $this->assertTrue(function_exists('pcntl_fork'), 'The pcntl extension is required for concurrency tests.');
 
     $schema = 'webhook_race_' . bin2hex(random_bytes(8));
     $previousDefault = DB::getDefaultConnection();

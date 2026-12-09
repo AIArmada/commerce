@@ -92,9 +92,6 @@ abstract class OrdersEngineTestCase extends Orchestra
     protected function useEngine(): void
     {
         $params = $this->engineParams();
-        if ($params['database'] === '') {
-            $this->markTestSkipped('Orders PostgreSQL engine unverified: set ORDERS_ENGINE_PGSQL_DATABASE to a disposable ordeng_ database.');
-        }
 
         $this->assertDisposableEngineDatabase($params['database']);
         config()->set('database.default', $this->engineConnection);
@@ -136,11 +133,11 @@ abstract class OrdersEngineTestCase extends Orchestra
         $read = static fn (string $key, string $default): string => (string) ($_SERVER[$prefix . '_' . $key] ?? getenv($prefix . '_' . $key) ?: $default);
 
         return [
-            'host' => $read('HOST', '127.0.0.1'),
-            'port' => $read('PORT', '5432'),
-            'user' => $read('USER', 'postgres'),
-            'password' => $read('PASSWORD', ''),
-            'database' => mb_trim($read('DATABASE', '')),
+            'host' => $read('HOST', (string) (getenv('DB_HOST') ?: '127.0.0.1')),
+            'port' => $read('PORT', (string) (getenv('DB_PORT') ?: '5432')),
+            'user' => $read('USER', (string) (getenv('DB_USERNAME') ?: 'postgres')),
+            'password' => $read('PASSWORD', (string) (getenv('DB_PASSWORD') ?: '')),
+            'database' => mb_trim($read('DATABASE', 'ordeng_ci')),
         ];
     }
 

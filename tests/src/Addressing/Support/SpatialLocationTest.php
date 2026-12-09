@@ -23,9 +23,18 @@ it('leaves spatial columns and queries disabled by default', function (): void {
 it('enables indexed spatial queries on existing rows and preserves address owner scope', function (): void {
     $schema = 'addressing_' . Str::lower(Str::random(16));
     $originalConnection = DB::getDefaultConnection();
+    $spatialUrl = getenv('ADDRESSING_SPATIAL_TEST_DATABASE_URL');
+    $databaseUrl = is_string($spatialUrl) && $spatialUrl !== '' ? $spatialUrl : sprintf(
+        'postgresql://%s:%s@%s:%s/%s',
+        urlencode((string) (getenv('DB_USERNAME') ?: 'postgres')),
+        urlencode((string) (getenv('DB_PASSWORD') ?: '')),
+        (string) (getenv('DB_HOST') ?: '127.0.0.1'),
+        (string) (getenv('DB_PORT') ?: '5432'),
+        (string) (getenv('DB_DATABASE') ?: 'commerce_test'),
+    );
     config()->set('database.connections.addressing_spatial', [
         'driver' => 'pgsql',
-        'url' => getenv('ADDRESSING_SPATIAL_TEST_DATABASE_URL'),
+        'url' => $databaseUrl,
         'search_path' => "{$schema},public",
         'prefix' => 'spatial_',
     ]);
@@ -33,6 +42,9 @@ it('enables indexed spatial queries on existing rows and preserves address owner
     $connection->statement('CREATE SCHEMA "' . $schema . '"');
 
     try {
+        $extensions = collect($connection->select("SELECT extname FROM pg_extension WHERE extname IN ('postgis', 'h3')"))->pluck('extname')->all();
+        $this->assertEqualsCanonicalizing(['h3', 'postgis'], $extensions, 'The PostgreSQL test database must have the PostGIS and h3 extensions installed.');
+
         DB::setDefaultConnection('addressing_spatial');
         config()->set('addressing.database.tables.addresses', 'custom_addresses');
         config()->set('addressing.database.tables.areas', 'custom_areas');
@@ -99,4 +111,4 @@ it('enables indexed spatial queries on existing rows and preserves address owner
         $connection->statement('DROP SCHEMA "' . $schema . '" CASCADE');
         DB::purge('addressing_spatial');
     }
-})->skip(! getenv('ADDRESSING_SPATIAL_TEST_DATABASE_URL'), 'Set ADDRESSING_SPATIAL_TEST_DATABASE_URL to a test database with PostGIS and h3 installed.');
+});

@@ -16,6 +16,7 @@ use Spatie\LaravelPdf\Drivers\BrowsershotDriver;
 use Spatie\LaravelPdf\Facades\Pdf;
 use Spatie\LaravelPdf\PdfBuilder;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
 beforeEach(function (): void {
@@ -237,10 +238,17 @@ it('rejects remote payout PDF drivers before disclosing report content', functio
 });
 
 it('renders a real private affiliate payout PDF with Browsershot', function (): void {
+    $chromePath = getenv('AFFILIATE_PDF_CHROME');
+    $nodeModulesPath = getenv('AFFILIATE_PDF_NODE_MODULES');
+    $pdftotextPath = (new ExecutableFinder)->find('pdftotext');
+    $this->assertTrue(is_string($chromePath) && $chromePath !== '' && is_executable($chromePath), 'AFFILIATE_PDF_CHROME must point to an executable Chrome or Chromium binary to render a real PDF.');
+    $this->assertTrue(is_string($nodeModulesPath) && $nodeModulesPath !== '' && is_dir($nodeModulesPath . '/puppeteer'), 'AFFILIATE_PDF_NODE_MODULES must point to a node_modules directory containing puppeteer to render a real PDF.');
+    $this->assertTrue(is_string($pdftotextPath), 'The pdftotext binary must be installed to verify rendered PDF content.');
+
     config(['filament-affiliates.exports.pdf_driver' => 'browsershot']);
     app()->instance('laravel-pdf.driver.browsershot', new BrowsershotDriver([
-        'chrome_path' => getenv('AFFILIATE_PDF_CHROME'),
-        'node_modules_path' => getenv('AFFILIATE_PDF_NODE_MODULES'),
+        'chrome_path' => $chromePath,
+        'node_modules_path' => $nodeModulesPath,
         'no_sandbox' => true,
     ]));
 
@@ -259,4 +267,4 @@ it('renders a real private affiliate payout PDF with Browsershot', function (): 
     $process->mustRun();
 
     expect($process->getOutput())->toContain('Affiliate Payout Report', 'REF-001', 'ORD-002');
-})->skip(fn (): bool => getenv('AFFILIATE_REAL_PDF_TEST') !== '1');
+});

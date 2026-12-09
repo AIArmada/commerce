@@ -92,9 +92,6 @@ abstract class AffiliatesEngineTestCase extends Orchestra
     protected function useEngine(): void
     {
         $params = $this->engineParams();
-        if ($params['database'] === '') {
-            $this->markTestSkipped('Affiliates PostgreSQL engine unverified: set AFFILIATES_ENGINE_PGSQL_DATABASE to a disposable affeng_ database.');
-        }
 
         $this->assertDisposableEngineDatabase($params['database']);
 
@@ -212,11 +209,11 @@ abstract class AffiliatesEngineTestCase extends Orchestra
         $read = static fn (string $key, string $default): string => (string) ($_SERVER[$prefix . '_' . $key] ?? getenv($prefix . '_' . $key) ?: $default);
 
         return [
-            'host' => $read('HOST', '127.0.0.1'),
-            'port' => $read('PORT', '5432'),
-            'user' => $read('USER', 'postgres'),
-            'password' => $read('PASSWORD', ''),
-            'database' => mb_trim($read('DATABASE', '')),
+            'host' => $read('HOST', (string) (getenv('DB_HOST') ?: '127.0.0.1')),
+            'port' => $read('PORT', (string) (getenv('DB_PORT') ?: '5432')),
+            'user' => $read('USER', (string) (getenv('DB_USERNAME') ?: 'postgres')),
+            'password' => $read('PASSWORD', (string) (getenv('DB_PASSWORD') ?: '')),
+            'database' => mb_trim($read('DATABASE', 'affeng_ci')),
         ];
     }
 

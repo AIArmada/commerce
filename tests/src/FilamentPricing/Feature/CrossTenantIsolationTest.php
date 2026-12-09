@@ -18,9 +18,7 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Database\Eloquent\Model;
 
 beforeEach(function (): void {
-    if (! class_exists(Promotion::class)) {
-        $this->markTestSkipped('Promotions package is not installed.');
-    }
+    $this->assertTrue(class_exists(Promotion::class), 'The Promotions package must be installed.');
 });
 
 function bindFilamentPricingOwner(?Model $owner): void

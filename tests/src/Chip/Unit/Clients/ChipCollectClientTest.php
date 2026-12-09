@@ -11,13 +11,17 @@ use Illuminate\Support\Facades\RateLimiter;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 
-function chipSkipWhenRfc850BoundaryUnreachable(): void
+function chipRfc850ResolvedTimestamp(DateTimeImmutable $intended): int
 {
-    $nowYear = (int) (new DateTimeImmutable('now', new DateTimeZone('GMT')))->format('Y');
+    $now = new DateTimeImmutable('now', new DateTimeZone('GMT'));
+    $fullYear = intdiv((int) $now->format('Y'), 100) * 100 + (int) $intended->format('y');
+    $tentative = $intended->setDate($fullYear, (int) $intended->format('n'), (int) $intended->format('j'));
 
-    if ($nowYear + 50 >= intdiv($nowYear, 100) * 100 + 100) {
-        test()->markTestSkipped('RFC 850 fifty-year boundary unreachable from this decade.');
+    if ($tentative > $now->modify('+50 years')) {
+        $tentative = $tentative->setDate($fullYear - 100, (int) $intended->format('n'), (int) $intended->format('j'));
     }
+
+    return $tentative->getTimestamp();
 }
 
 beforeEach(function (): void {
@@ -299,10 +303,10 @@ describe('ChipCollectClient Error Handling', function (): void {
     it('maps an RFC 850 date a day past fifty years ahead to the past century', function (): void {
         config(['chip.http.rate_limit.enabled' => false]);
 
-        chipSkipWhenRfc850BoundaryUnreachable();
-
         $over = new DateTimeImmutable('now', new DateTimeZone('GMT'));
         $over = $over->modify('+50 years')->modify('+1 day');
+
+        $expected = max(0, chipRfc850ResolvedTimestamp($over) - time());
 
         Http::fake(['*' => Http::response(
             ['error' => 'Too Many Requests'],
@@ -314,14 +318,12 @@ describe('ChipCollectClient Error Handling', function (): void {
             $this->client->post('/test', ['key' => 'value']);
             $this->fail('Expected ChipRateLimitException to be thrown');
         } catch (ChipRateLimitException $e) {
-            expect($e->getRetryAfter())->toBe(0);
+            expect($e->getRetryAfter())->toBe($expected);
         }
     });
 
     it('keeps an RFC 850 date a day short of fifty years ahead in the current century', function (): void {
         config(['chip.http.rate_limit.enabled' => false]);
-
-        chipSkipWhenRfc850BoundaryUnreachable();
 
         $under = new DateTimeImmutable('now', new DateTimeZone('GMT'));
         $under = $under->modify('+50 years')->modify('-1 day');
@@ -332,7 +334,7 @@ describe('ChipCollectClient Error Handling', function (): void {
             ['Retry-After' => $under->format('l, d-M-y H:i:s') . ' GMT']
         )]);
 
-        $expected = $under->getTimestamp() - time();
+        $expected = max(0, chipRfc850ResolvedTimestamp($under) - time());
 
         try {
             $this->client->post('/test', ['key' => 'value']);

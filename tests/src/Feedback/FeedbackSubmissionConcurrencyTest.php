@@ -19,9 +19,7 @@ use Illuminate\Support\Facades\Event;
 uses(FreshPostgresSchema::class);
 
 it('returns one submitted response when submissions race', function (): void {
-    if (! function_exists('pcntl_fork')) {
-        $this->markTestSkipped('The pcntl extension is required for concurrency tests.');
-    }
+    $this->assertTrue(function_exists('pcntl_fork'), 'The pcntl extension is required for concurrency tests.');
 
     Event::fake([FeedbackResponseStarted::class, FeedbackResponseSubmitted::class]);
     config()->set('feedback.features.testimonials', false);

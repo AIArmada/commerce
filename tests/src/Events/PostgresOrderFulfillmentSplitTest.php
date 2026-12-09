@@ -20,9 +20,7 @@ final class CrossConnectionChildRegistration extends EventRegistration
 }
 
 beforeEach(function (): void {
-    if (! PostgresOrderSplitEnvironment::skipUnlessEnabled()) {
-        $this->markTestSkipped('Set PR43_POSTGRES_CONCURRENCY=true with PostgreSQL DB_* settings.');
-    }
+    $this->assertTrue(getenv('ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY') === 'true', 'Set ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY=true with PostgreSQL DB_* settings.');
 });
 
 function splitFulfillmentEnvironment(string $suffix): PostgresOrderSplitEnvironment
