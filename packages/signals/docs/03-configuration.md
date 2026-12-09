@@ -13,6 +13,7 @@ Signals configuration lives in `config/signals.php`.
     'table_prefix' => 'signal_',
     'tables' => [
         'tracked_properties' => 'signal_tracked_properties',
+        'consents'           => 'signal_consents',
         'identities'         => 'signal_identities',
         'sessions'           => 'signal_sessions',
         'events'             => 'signal_events',
@@ -164,7 +165,6 @@ with one of them would drop the sibling keys.
 // inside features
 'ua_parsing' => [
     'enabled'   => true,
-    'store_raw' => true, // store raw User-Agent string on signal_sessions
 ],
 ```
 
@@ -174,7 +174,6 @@ with one of them would drop the sibling keys.
 // inside features
 'ip_tracking' => [
     'enabled'   => true,
-    'anonymize' => false, // true = zero-out last octet (IPv4) / last 80 bits (IPv6)
 ],
 ```
 
@@ -187,23 +186,22 @@ with one of them would drop the sibling keys.
 ],
 ```
 
-When enabled, the currently authenticated Laravel user is automatically linked during identity capture. Auth linkage is never accepted from the payload itself.
+When enabled and identity_linkage consent is active, the currently authenticated Laravel user is linked during identity capture. Auth linkage is never accepted from the payload itself.
 
 ### Geolocation
 
 ```php
 // inside features
 'geolocation' => [
-    'enabled' => true, // allow browser coordinate capture via /collect/geo
+    'enabled' => false, // opt-in, also requires precise_location consent
     'reverse_geocode' => [
         'enabled'           => false, // opt-in: resolve coordinates to address fields
         'async'             => true,  // dispatch ReverseGeocodeSessionJob instead of inline
-        'store_raw_payload' => false, // persist raw provider response on the session
     ],
 ],
 ```
 
-Geolocation capture is available but reverse geocoding is opt-in. When `async` is true, a queued job (`ReverseGeocodeSessionJob`) handles the resolution so the ingest request is not blocked.
+Geolocation and reverse geocoding are independently opt-in and require active precise_location consent. Raw user agents, unmasked IPs and raw geocoder responses are never persisted. When `async` is true, a queued job (`ReverseGeocodeSessionJob`) handles the resolution so the ingest request is not blocked.
 
 ### Monetary
 
@@ -232,7 +230,6 @@ Geolocation capture is available but reverse geocoding is opt-in. When `async` i
         'module_type',
         'order_id', 'order_number', 'order_reference',
         'payment_gateway', 'quantity', 'referrer_url',
-        'refund_reason',
         'shipping_method', 'source_event_id', 'status',
         'subtotal_minor', 'subject_key', 'subject_instance',
         'title', 'total_minor', 'total_quantity', 'transaction_id',
@@ -247,7 +244,7 @@ Raw PII such as email, phone, names, and full metadata is excluded by default. O
 
 The default allowlist now includes Growth attribution keys such as `experiment_id`, `variant_id`, `assignment_id`, and `experiment_contexts`.
 
-Property filtering is recursive. The blocklist is applied to every nested map and to maps inside lists, so an allowlisted container cannot smuggle a blocked key such as `email`, `phone`, or `metadata`. The allowlist gates top-level keys only; it does not exempt descendants from the blocklist. Traversal is bounded fail-closed at 10 levels and 1000 nodes, and anything past those bounds is dropped instead of persisted. Identity traits use the same filter. Trusted ingestion is unfiltered by design, so server-side callers must not place raw PII in trusted payloads.
+Property filtering is recursive. The blocklist is applied to every nested map and to maps inside lists, so an allowlisted container cannot smuggle a blocked key such as `email`, `phone`, or `metadata`. The allowlist gates top-level keys only; it does not exempt descendants from the blocklist. Traversal is bounded fail-closed at 10 levels and 1000 nodes, and anything past those bounds is dropped instead of persisted. Identity traits use the same filter. Trusted ingestion bypasses the top-level allowlist, not recursive sensitivity filtering, size bounds, or URL minimization. Producers must still send only explicitly approved, non-sensitive properties.
 
 ### Alerts
 
@@ -456,3 +453,9 @@ Browser property resolution selects the configured `tracked_property.id` (when s
 ```
 
 `prefix` is the base path for all ingestion and tracker endpoints. `tracker_script` is the filename served at `{prefix}/{tracker_script}`. Override `middleware` to add rate limiting or custom guards.
+
+## Retention
+
+`signals.retention.days` defaults to events 90, identities and sessions 180, precise geo 30, daily rollups 365, alert logs and deliveries 90, and recordings 30 days. Recording storage is not implemented or enabled in this wave. Override an owner with `signals.retention.owners['<morph-type>:<id>']` and a property with its `settings.retention` map. Property values override owner values, which override the defaults. Values must be integer days in 1–3650.
+
+Schedule `signals:prune --batch=500` in the host's Laravel scheduler, for example `Schedule::command('signals:prune --batch=500')->hourly()->withoutOverlapping();`. The command iterates owner contexts and property batches. Each pass limits each deletion category per property to 1–1000 rows, and later passes continue the work. Raw events are deleted before orphan sessions and identities; precise location fields are cleared separately. Terminal alert deliveries are pruned before unreferenced logs. Active delivery work is preserved. Aggregate metrics have a separate retention window. No historical backfill is performed.

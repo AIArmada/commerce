@@ -4,6 +4,36 @@ title: Usage
 
 # Usage
 
+## Consent and subject lifecycle
+
+All collection requires current property-bound analytics consent, including trusted server outcomes. Write keys and signatures are separate authentication controls, not consent.
+
+The host application owns the consent UI, subject authentication, authorization and secure session storage. After an explicit user decision, call the owner-scoped actions from authorized server code:
+
+```php
+use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalSubject;
+use Carbon\CarbonImmutable;
+
+$consent = app(ManageSignalConsent::class);
+$token = $consent->grant($propertyId, $authenticatedOpaqueSubject, ['analytics'], CarbonImmutable::now()->addDays(30));
+```
+
+The opaque subject identifier is resolved by the host, never accepted blindly from a client. Additional purposes are `identity_linkage`, `marketing`, `precise_location`, and `experience_recording`. No replay storage exists yet. A grant rotates its bearer token; only the token hash and an HMAC of the subject are stored. Reject, withdraw and expire using the corresponding methods with the same property and subject. Tokens expire within one year and cannot be reused after revocation. Keep the HMAC key stable; treat key rotation as a planned security operation.
+
+For browser use, store the token in an authenticated host session and set the request attribute `signals.consent_token` in host middleware before Signals middleware, rendering and the collect routes (including the API routes). Alternatively bind a host implementation of `ConsentTokenResolver` that resolves the current property's token without creating grants. For explicit HTTP and asynchronous ingestion, supply the original grant's `consent_token` in the body, never the query string; never look up a newer grant on retry. Never log tokens, include them in URLs/analytics properties or send them to unrelated origins. If host middleware uses sessions for API routes, apply its session/authentication middleware to these routes too. Browser markup and identifiers are suppressed without consent. Notify the running tracker after withdrawal with `window.dispatchEvent(new Event('signals:consent-withdrawn'))`, revoke the server grant and remove host token state. Browser collection then fails closed; old identifiers are cleared on the next eligible response.
+
+For authenticated subject access and deletion:
+
+```php
+$subjects = app(ManageSignalSubject::class);
+$page = $subjects->export($propertyId, $authenticatedOpaqueSubject, 'events', after: null, limit: 100);
+$subjects->anonymize($propertyId, $authenticatedOpaqueSubject);
+// Or use delete() for permanent raw telemetry deletion.
+```
+
+Export supports events, sessions and identities, with an opaque next-id cursor and bounded page size. Both erasure operations conservatively remove raw subject telemetry rather than keeping potentially reidentifiable rows. Existing property-level rollups are retained until their separate retention deadline; a pseudonymous revoked consent tombstone remains to prevent stale-token recreation. These are host-authorized actions, not public endpoints. Schedule the pruning command described in configuration.
+
 ## Ingestion Endpoints
 
 Base path is `signals.http.prefix` (default `api/signals`).
@@ -15,6 +45,7 @@ Base path is `signals.http.prefix` (default `api/signals`).
 ```json
 {
   "write_key": "prop_write_key",
+  "consent_token": "<issued-64-character-token>",
   "external_id": "user-123",
   "anonymous_id": "anon-abc",
   "email": "user@example.com",
@@ -24,7 +55,7 @@ Base path is `signals.http.prefix` (default `api/signals`).
 }
 ```
 
-When `auth_tracking` is enabled the currently authenticated Laravel user is automatically linked. Auth linkage is never accepted from the payload itself.
+When `auth_tracking` is enabled and identity_linkage consent is active, the currently authenticated Laravel user is linked. Auth linkage is never accepted from the payload itself.
 
 Traits pass through the same property allowlist and PII blocklist as event properties, so only allowlisted, non-blocked keys are persisted. Filtering is recursive: blocked keys are removed from nested maps and from maps inside lists even when their parent key is allowlisted, and traversal stops at 10 levels or 1000 nodes.
 
@@ -35,10 +66,10 @@ Traits pass through the same property allowlist and PII blocklist as event prope
 ```json
 {
   "write_key": "prop_write_key",
+  "consent_token": "<issued-64-character-token>",
   "session_identifier": "sig_session_1",
   "path": "/pricing",
-  "url": "https://example.com/pricing",
-  "title": "Pricing"
+  "url": "https://example.com/pricing"
 }
 ```
 
@@ -49,6 +80,7 @@ Traits pass through the same property allowlist and PII blocklist as event prope
 ```json
 {
   "write_key": "prop_write_key",
+  "consent_token": "<issued-64-character-token>",
   "session_identifier": "sig_session_1",
   "latitude": 3.139,
   "longitude": 101.6869,
@@ -56,7 +88,7 @@ Traits pass through the same property allowlist and PII blocklist as event prope
 }
 ```
 
-This endpoint is intended for the browser tracker after the browser grants geolocation permission. When reverse geocoding is enabled, the session is enriched with resolved location fields and optional raw provider payload data.
+This endpoint is intended for the browser tracker after the browser grants geolocation permission. When reverse geocoding is enabled, the session is enriched with resolved location fields without retaining raw provider payloads. Both geolocation collection and reverse geocoding are opt-in and require active precise_location consent.
 
 Optional device fields can be passed explicitly. When `ua_parsing` is enabled these are populated automatically from the `User-Agent` header, but client-supplied values take precedence:
 
@@ -80,6 +112,7 @@ Optional device fields can be passed explicitly. When `ua_parsing` is enabled th
 ```json
 {
   "write_key": "prop_write_key",
+  "consent_token": "<issued-64-character-token>",
   "event_name": "product.viewed",
   "event_category": "interaction",
   "session_identifier": "sig_session_1",
@@ -104,6 +137,7 @@ Server outcomes require `X-Signals-Timestamp` and `X-Signals-Signature` headers.
 ```json
 {
   "write_key": "prop_write_key",
+  "consent_token": "<issued-64-character-token>",
   "event_name": "order.paid",
   "event_category": "conversion",
   "idempotency_key": "order-paid-1001",
@@ -134,7 +168,7 @@ Signals supports campaign-style attribution on page views, sessions, and events 
 - `term`
 - `referrer`
 
-The browser tracker automatically captures `utm_*` values from the landing page URL and sends the current page `referrer`. These values are persisted into Signals data so you can group traffic by channel, campaign, creative, or source.
+With marketing consent, the browser tracker captures approved `utm_*` values and the referrer's origin. URL query strings and fragments are not stored. These values are persisted into Signals data so you can group traffic by channel, campaign, creative, or source.
 
 ### Recommended URL patterns
 
@@ -249,8 +283,7 @@ Add a tracking attribute directly to any element in your Blade templates:
 
 {{-- Input change tracking --}}
 <select data-signal-change-event="filter.changed"
-        data-signal-category="discovery"
-        data-signal-include-value="true">
+        data-signal-category="discovery">
     <option value="recent">Recent</option>
 </select>
 
@@ -272,11 +305,10 @@ Add a tracking attribute directly to any element in your Blade templates:
 | `data-signal-category` | any | Event category (defaults to first segment of event name) |
 | `data-signal-component` | any | Component identifier |
 | `data-signal-control` | any | Control name (falls back to `name` or `id`) |
-| `data-signal-label` | any | Element label (falls back to `aria-label`, `title`, or text content) |
+| `data-signal-label` | any | Explicit non-sensitive element label |
 | `data-signal-entity-type` | any | Entity type (e.g., `event`, `institution`) |
 | `data-signal-entity-id` | any | Entity identifier |
 | `data-signal-props` | any | JSON object of additional properties to merge |
-| `data-signal-include-value` | change events | When `"true"`, includes the input value in the event payload |
 
 **Property metadata included automatically:**
 
@@ -287,10 +319,10 @@ Add a tracking attribute directly to any element in your Blade templates:
 - `client_platform` — detected OS (`ios`, `android`, `macos`, `windows`, `linux`, `web`)
 - `client_family` — `"mobile"`, `"desktop"`, or `"web"`
 - `client_transport` — `"web"`
-- `label` — resolved from `data-signal-label`, `aria-label`, `title`, or text content
+- `label` — explicit non-sensitive `data-signal-label`
 - `href` — on `<a>` elements
 
-Change events additionally include `field_name`, `field_type`, and optionally `field_value`.
+Change events may include `field_name` and `field_type`, but never input values.
 
 ## Server-Side Event Recording
 

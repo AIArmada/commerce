@@ -132,3 +132,18 @@ it('does not permit a second owner to export or withdraw another owners subject'
         expect(fn () => app(ManageSignalSubject::class)->export($property->id, 'subject-a', 'events'))->toThrow(AuthorizationException::class);
     });
 });
+
+
+it('denies public collection without a grant and accepts only the live token', function (): void {
+    $property = consentProperty('consent-http');
+    $payload = ['write_key' => $property->write_key, 'event_name' => 'custom.consent-http'];
+    $this->postJson('/api/signals/collect/browser-event', $payload)->assertForbidden();
+
+    $manage = app(ManageSignalConsent::class);
+    $token = $manage->grant($property->id, 'http-subject', ['analytics'], CarbonImmutable::now()->addDay());
+    $this->postJson('/api/signals/collect/browser-event', $payload + ['consent_token' => $token])->assertAccepted();
+    $manage->withdraw($property->id, 'http-subject');
+    $this->postJson('/api/signals/collect/browser-event', $payload + ['consent_token' => $token])->assertForbidden();
+
+    expect($property->events()->count())->toBe(1);
+});
