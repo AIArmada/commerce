@@ -224,7 +224,7 @@ final class CatalogScanner
     {
         $current = mb_rtrim($base, '/');
         foreach (explode('/', $relative) as $segment) {
-            $current . = '/' . $segment;
+            $current .= '/' . $segment;
             if (is_link($current)) {
                 return true;
             }
