@@ -785,6 +785,9 @@ jobs:
           SUITES
           run_group 2 "${concurrency[@]}" || status=1
           exit "$status"
+      - name: Verify Signals browser transport
+        if: ${{ !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'signals')) }}
+        run: node --test tests/js/signals-transport.test.mjs
       - name: Verify Events without optional Commerce packages
         if: ${{ !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'events')) }}
         run: bash .github/scripts/test-events-isolated.sh

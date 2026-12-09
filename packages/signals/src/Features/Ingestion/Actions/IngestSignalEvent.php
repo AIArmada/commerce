@@ -146,9 +146,9 @@ final readonly class IngestSignalEvent
                             $fresh->duration_milliseconds = max(0, (int) ($fresh->started_at?->diffInMilliseconds($occurredAt) ?? 0));
                         }
 
-                        $hasOtherEvents = $fresh->events()->whereKeyNot($event->id)->sharedLock()->value('id') !== null;
+                        $hasOtherEvents = $event->event_name !== 'custom.engagement.active' && $fresh->events()->whereKeyNot($event->id)->where('event_name', '!=', 'custom.engagement.active')->sharedLock()->value('id') !== null;
                         $fresh->active_duration_milliseconds = (int) $fresh->active_duration_milliseconds + $activeDuration;
-                        $engaged = $hasOtherEvents || $fresh->active_duration_milliseconds >= 10000 || $event->event_category === 'conversion';
+                        $engaged = $fresh->bounced_at === null || $hasOtherEvents || $fresh->active_duration_milliseconds >= 10000 || $event->event_category === 'conversion';
                         $fresh->bounced_at = $engaged ? null : $fresh->bounced_at ?? CarbonImmutable::now();
                         $fresh->save();
                     }

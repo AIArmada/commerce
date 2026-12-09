@@ -56,7 +56,7 @@ final class EventExplorer extends ReportPage
     /** @return array<string, mixed> */
     private function settings(): array
     {
-        return app(ReportConfiguration::class)->savedReport($this->savedReportType(), $this->savedReportId)?->settings ?? $this->explorerSettings;
+        return app(ReportConfiguration::class)->savedReport($this->savedReportType(), $this->savedReportId)->settings ?? $this->explorerSettings;
     }
 
     /** @return array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null, error?: string} */

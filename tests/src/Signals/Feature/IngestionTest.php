@@ -463,7 +463,7 @@ it('serves a lightweight tracker script', function (): void {
 
     expect((string) $response->headers->get('content-type'))->toContain('application/javascript')
         ->and($response->getContent())->toContain('navigator.sendBeacon')
-        ->and($response->getContent())->toContain('/collect/pageview')
+        ->and($response->getContent())->toContain('/collect/browser-batch')
         ->and($response->getContent())->toContain('URLSearchParams')
         ->and($response->getContent())->toContain("utm_source: marketing ? params.get('utm_source') : null")
         ->and($response->getContent())->toContain('script.dataset.writeKey')
@@ -477,7 +477,7 @@ it('uses the configured tracker filename when deriving the pageview endpoint', f
 
     expect($response->getContent())->toContain('/pulse\\.min\\.js$')
         ->and($response->getContent())->not()->toContain('/tracker\\.js$')
-        ->and($response->getContent())->toContain('/collect/pageview');
+        ->and($response->getContent())->toContain('/collect/browser-batch');
 });
 
 it('rolls back reverse geocoding when an enrichment resolver fails and allows retry', function (): void {
