@@ -10,7 +10,6 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentVouchers\Resources\VoucherResource;
 use AIArmada\FilamentVouchers\Support\ConditionTargetFormData;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherCreator;
-use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -18,11 +17,12 @@ final class CreateVoucher extends CreateRecord
 {
     protected static string $resource = VoucherResource::class;
 
-    protected function handleRecordCreation(array $data): Voucher
+    protected function handleRecordCreation(array $data): Model
     {
         $voucher = app(VoucherCreator::class)->handle($data);
+        $model = static::getResource()::getModel();
 
-        return Voucher::query()->findOrFail($voucher->id);
+        return $model::query()->findOrFail($voucher->id);
     }
 
     protected function getRedirectUrl(): string

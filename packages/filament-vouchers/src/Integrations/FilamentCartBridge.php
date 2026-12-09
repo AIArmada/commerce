@@ -14,8 +14,8 @@ use AIArmada\Vouchers\Conditions\VoucherCondition;
 use AIArmada\Vouchers\Data\VoucherData;
 use AIArmada\Vouchers\Exceptions\VoucherException;
 use AIArmada\Vouchers\Features\CartIntegration\Api\CartVoucherApplicator;
+use AIArmada\Vouchers\Features\CartIntegration\Api\CartVoucherConditions;
 use AIArmada\Vouchers\Features\CartIntegration\Api\CartVoucherRemoval;
-use AIArmada\Vouchers\Features\CartIntegration\EntryPoints\CartWithVouchers;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -182,8 +182,15 @@ final class FilamentCartBridge
         }
 
         try {
-            return collect((new CartWithVouchers($instance))->getAppliedVouchers())
-                ->map(static fn (VoucherCondition $condition): VoucherData => $condition->getVoucher());
+            $vouchers = [];
+
+            foreach (app(CartVoucherConditions::class)->forCart($instance) as $condition) {
+                if ($condition instanceof VoucherCondition) {
+                    $vouchers[] = $condition->getVoucher();
+                }
+            }
+
+            return collect($vouchers);
         } catch (Throwable $exception) {
             Log::debug('FilamentCartBridge: Failed to get applied vouchers', [
                 'cart_id' => $cart->getKey(),

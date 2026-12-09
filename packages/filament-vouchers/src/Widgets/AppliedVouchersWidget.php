@@ -11,7 +11,7 @@ use AIArmada\FilamentVouchers\Resources\VoucherResource;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
 use AIArmada\Vouchers\Conditions\VoucherCondition;
-use AIArmada\Vouchers\Features\CartIntegration\EntryPoints\CartWithVouchers;
+use AIArmada\Vouchers\Features\CartIntegration\Api\CartVoucherConditions;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -115,7 +115,13 @@ final class AppliedVouchersWidget extends BaseWidget
         try {
             $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot($this->record->toSnapshotData());
 
-            $appliedVouchers = array_map(static fn (VoucherCondition $condition) => $condition->getVoucher(), (new CartWithVouchers($cartInstance))->getAppliedVouchers());
+            $appliedVouchers = [];
+
+            foreach (app(CartVoucherConditions::class)->forCart($cartInstance) as $condition) {
+                if ($condition instanceof VoucherCondition) {
+                    $appliedVouchers[] = $condition->getVoucher();
+                }
+            }
 
             /** @var Collection<int|string, mixed> $voucherCollection */
             $voucherCollection = collect($appliedVouchers);

@@ -7,7 +7,7 @@ namespace AIArmada\FilamentVouchers\Support;
 use AIArmada\Affiliates\Features\Reporting\Api\VoucherReportingReader;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Models\Order;
-use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
+use AIArmada\Vouchers\Data\VoucherUsageData;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Throwable;
@@ -39,19 +39,31 @@ final class AffiliateReportingContextResolver
      *     campaign: string|null,
      * }
      */
-    public function resolve(VoucherUsage $usage): array
+    public function resolve(Model $usage): array
     {
-        $voucherCode = $this->resolveVoucherCode($usage);
-        $reader = $this->reader();
+        return $this->affiliateContext(
+            $this->resolveVoucherCode($usage),
+            $this->resolveOrderReference($usage),
+        );
+    }
 
-        if ($voucherCode === null || $reader === null || ! $reader->available()) {
-            return $this->emptyContext();
-        }
+    /**
+     * @return array{
+     *     affiliate_code: string|null,
+     *     affiliate_name: string|null,
+     *     source: string|null,
+     *     medium: string|null,
+     *     campaign: string|null,
+     * }
+     */
+    public function resolveData(VoucherUsageData $usage): array
+    {
+        $orderReference = $this->orderNumberData($usage);
 
-        $orderReference = $this->resolveOrderReference($usage);
-        $cacheKey = serialize([$this->scopeCacheKey(), $voucherCode, $orderReference]);
-
-        return $this->lookupCache[$cacheKey] ??= $reader->resolve($voucherCode, $orderReference)?->toArray() ?? $this->emptyContext();
+        return $this->affiliateContext(
+            $usage->voucherCode !== null ? mb_strtolower($usage->voucherCode) : null,
+            $orderReference !== null ? mb_strtolower($orderReference) : null,
+        );
     }
 
     public function supportsAffiliateReporting(): bool
@@ -92,9 +104,9 @@ final class AffiliateReportingContextResolver
     }
 
     /**
-     * @param  Builder<VoucherUsage>  $query
+     * @param  Builder<Model>  $query
      * @param  array<string, mixed>  $criteria
-     * @return Builder<VoucherUsage>
+     * @return Builder<Model>
      */
     public function applyUsageFilters(Builder $query, array $criteria): Builder
     {
@@ -107,7 +119,7 @@ final class AffiliateReportingContextResolver
         $matchingUsageIds = (clone $query)
             ->with(['voucher', 'redeemedBy'])
             ->get()
-            ->filter(fn (VoucherUsage $usage): bool => $this->matchesCriteria($this->resolve($usage), $normalizedCriteria))
+            ->filter(fn (Model $usage): bool => $this->matchesCriteria($this->resolve($usage), $normalizedCriteria))
             ->pluck('id')
             ->all();
 
@@ -118,9 +130,10 @@ final class AffiliateReportingContextResolver
         return $query->whereIn($query->qualifyColumn('id'), $matchingUsageIds);
     }
 
-    public function orderId(VoucherUsage $usage): ?string
+    public function orderId(Model $usage): ?string
     {
-        $metadata = is_array($usage->metadata) ? $usage->metadata : [];
+        $metadata = $usage->getAttribute('metadata');
+        $metadata = is_array($metadata) ? $metadata : [];
         $orderId = $metadata['order_id'] ?? null;
 
         if (! is_scalar($orderId)) {
@@ -130,10 +143,10 @@ final class AffiliateReportingContextResolver
         return $this->normalizeString((string) $orderId);
     }
 
-    public function orderNumber(VoucherUsage $usage): ?string
+    public function orderNumber(Model $usage): ?string
     {
-        if ($usage->isOrderRedemption()) {
-            $redeemedBy = $usage->redeemedBy;
+        if ($this->isOrderRedemption($usage)) {
+            $redeemedBy = $usage->getRelationValue('redeemedBy');
 
             if ($redeemedBy instanceof Model) {
                 $orderNumber = $this->normalizeString($redeemedBy->getAttribute('order_number'));
@@ -144,7 +157,8 @@ final class AffiliateReportingContextResolver
             }
         }
 
-        $metadata = is_array($usage->metadata) ? $usage->metadata : [];
+        $metadata = $usage->getAttribute('metadata');
+        $metadata = is_array($metadata) ? $metadata : [];
         $orderNumber = $metadata['order_number'] ?? null;
 
         if (is_scalar($orderNumber)) {
@@ -156,6 +170,42 @@ final class AffiliateReportingContextResolver
         }
 
         $orderId = $this->orderId($usage);
+
+        return $orderId !== null ? $this->resolveOrderNumberById($orderId) : null;
+    }
+
+    public function orderIdData(VoucherUsageData $usage): ?string
+    {
+        $orderId = $usage->metadata['order_id'] ?? null;
+
+        if (! is_scalar($orderId)) {
+            return null;
+        }
+
+        return $this->normalizeString((string) $orderId);
+    }
+
+    public function orderNumberData(VoucherUsageData $usage): ?string
+    {
+        if ($usage->isOrderRedemption && $usage->redeemedByOrderNumber !== null) {
+            $orderNumber = $this->normalizeString($usage->redeemedByOrderNumber);
+
+            if ($orderNumber !== null) {
+                return $orderNumber;
+            }
+        }
+
+        $orderNumber = $usage->metadata['order_number'] ?? null;
+
+        if (is_scalar($orderNumber)) {
+            $normalized = $this->normalizeString((string) $orderNumber);
+
+            if ($normalized !== null) {
+                return $normalized;
+            }
+        }
+
+        $orderId = $this->orderIdData($usage);
 
         return $orderId !== null ? $this->resolveOrderNumberById($orderId) : null;
     }
@@ -240,6 +290,28 @@ final class AffiliateReportingContextResolver
         ];
     }
 
+    /**
+     * @return array{
+     *     affiliate_code: string|null,
+     *     affiliate_name: string|null,
+     *     source: string|null,
+     *     medium: string|null,
+     *     campaign: string|null,
+     * }
+     */
+    private function affiliateContext(?string $voucherCode, ?string $orderReference): array
+    {
+        $reader = $this->reader();
+
+        if ($voucherCode === null || $reader === null || ! $reader->available()) {
+            return $this->emptyContext();
+        }
+
+        $cacheKey = serialize([$this->scopeCacheKey(), $voucherCode, $orderReference]);
+
+        return $this->lookupCache[$cacheKey] ??= $reader->resolve($voucherCode, $orderReference)?->toArray() ?? $this->emptyContext();
+    }
+
     private function reader(): ?VoucherReportingReader
     {
         return interface_exists(VoucherReportingReader::class) && app()->bound(VoucherReportingReader::class)
@@ -247,11 +319,11 @@ final class AffiliateReportingContextResolver
             : null;
     }
 
-    private function resolveVoucherCode(VoucherUsage $usage): ?string
+    private function resolveVoucherCode(Model $usage): ?string
     {
         $voucher = $usage->relationLoaded('voucher')
             ? $usage->getRelation('voucher')
-            : $usage->voucher;
+            : $usage->getRelationValue('voucher');
 
         if (! $voucher instanceof Model) {
             return null;
@@ -264,11 +336,36 @@ final class AffiliateReportingContextResolver
             : null;
     }
 
-    private function resolveOrderReference(VoucherUsage $usage): ?string
+    private function resolveOrderReference(Model $usage): ?string
     {
         $orderReference = $this->orderNumber($usage);
 
         return $orderReference !== null ? mb_strtolower($orderReference) : null;
+    }
+
+    private function isOrderRedemption(Model $usage): bool
+    {
+        $metadata = $usage->getAttribute('metadata');
+        $metadata = is_array($metadata) ? $metadata : [];
+        $orderId = $metadata['order_id'] ?? null;
+
+        if (is_string($orderId) && mb_trim($orderId) !== '') {
+            return true;
+        }
+
+        $redeemedByType = mb_strtolower((string) ($usage->getAttribute('redeemed_by_type') ?? ''));
+
+        if ($redeemedByType !== '' && str_contains($redeemedByType, 'order')) {
+            return true;
+        }
+
+        $redeemedBy = $usage->relationLoaded('redeemedBy') ? $usage->getRelation('redeemedBy') : null;
+
+        if (! $redeemedBy instanceof Model) {
+            return false;
+        }
+
+        return str_contains(mb_strtolower($redeemedBy::class), 'order');
     }
 
     private function normalizeString(mixed $value): ?string

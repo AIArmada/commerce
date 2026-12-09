@@ -10,7 +10,6 @@ use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherWalletReader;
 use AIArmada\Vouchers\Features\Lifecycle\Api\WalletVoucherState;
 use AIArmada\Vouchers\Features\Wallet\Api\WalletEntryDeletion;
 use AIArmada\Vouchers\Features\Wallet\Api\WalletTimestampTransition;
-use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteBulkAction;
@@ -22,6 +21,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use WeakMap;
 
 final class WalletEntriesTable
@@ -30,22 +30,22 @@ final class WalletEntriesTable
     {
         $walletStates = new WeakMap;
 
-        $stateFor = static function (VoucherWallet $record, HasTable $livewire) use ($walletStates): ?WalletVoucherState {
+        $stateFor = static function (Model $record, HasTable $livewire) use ($walletStates): ?WalletVoucherState {
             $records = $livewire->getTableRecords();
 
             if (! isset($walletStates[$records])) {
                 $voucherIds = [];
 
                 foreach ($records instanceof \Illuminate\Support\Collection ? $records : $records->items() as $wallet) {
-                    if ($wallet instanceof VoucherWallet) {
-                        $voucherIds[] = $wallet->voucher_id;
+                    if ($wallet instanceof Model && $wallet->getAttribute('voucher_id') !== null) {
+                        $voucherIds[] = (string) $wallet->getAttribute('voucher_id');
                     }
                 }
 
                 $walletStates[$records] = app(VoucherWalletReader::class)->readMany(array_values(array_unique($voucherIds)));
             }
 
-            return $walletStates[$records][(string) $record->voucher_id] ?? null;
+            return $walletStates[$records][(string) $record->getAttribute('voucher_id')] ?? null;
         };
 
         return $table
@@ -86,12 +86,12 @@ final class WalletEntriesTable
 
                 TextColumn::make('status')
                     ->label('Status')
-                    ->state(function (VoucherWallet $record): string {
-                        if ($record->redeemed_at !== null) {
+                    ->state(function (Model $record): string {
+                        if ($record->getAttribute('redeemed_at') !== null) {
                             return 'Redeemed';
                         }
 
-                        if ($record->claimed_at !== null) {
+                        if ($record->getAttribute('claimed_at') !== null) {
                             return 'Claimed';
                         }
 
@@ -117,14 +117,14 @@ final class WalletEntriesTable
 
                 IconColumn::make('is_expired')
                     ->label('Expired?')
-                    ->state(fn (VoucherWallet $record, HasTable $livewire): bool => $stateFor($record, $livewire)->expired ?? false)
+                    ->state(fn (Model $record, HasTable $livewire): bool => $stateFor($record, $livewire)->expired ?? false)
                     ->boolean()
                     ->trueIcon(Heroicon::OutlinedXCircle)
                     ->falseIcon(Heroicon::OutlinedCheckCircle)
                     ->trueColor('danger')
                     ->falseColor('success')
                     ->tooltip(
-                        fn (VoucherWallet $record, HasTable $livewire): string => ($stateFor($record, $livewire)->expired ?? false)
+                        fn (Model $record, HasTable $livewire): string => ($stateFor($record, $livewire)->expired ?? false)
                         ? 'This voucher has expired'
                         : 'This voucher is still valid'
                     )
@@ -148,7 +148,7 @@ final class WalletEntriesTable
                     ->label('Notes?')
                     ->boolean()
                     ->tooltip('Wallet entry contains metadata')
-                    ->state(fn (VoucherWallet $record): bool => ! empty($record->metadata))
+                    ->state(fn (Model $record): bool => ! empty($record->getAttribute('metadata')))
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('created_at')
@@ -198,9 +198,10 @@ final class WalletEntriesTable
                     ->icon(Heroicon::OutlinedCheckBadge)
                     ->color('success')
                     ->requiresConfirmation()
-                    ->visible(fn (VoucherWallet $record): bool => $record->redeemed_at === null)
-                    ->action(function (VoucherWallet $record): void {
-                        $record->markAsRedeemed();
+                    ->visible(fn (Model $record): bool => $record->getAttribute('redeemed_at') === null)
+                    ->action(function (Model $record): void {
+                        app(WalletTimestampTransition::class)->handle((string) $record->getKey(), true);
+                        $record->refresh();
                     }),
 
                 Action::make('removeFromWallet')
@@ -209,7 +210,7 @@ final class WalletEntriesTable
                     ->color('danger')
                     ->requiresConfirmation()
                     ->authorize(fn (): bool => FilamentPermission::hasAbility('voucher.delete'))
-                    ->action(function (VoucherWallet $record): void {
+                    ->action(function (Model $record): void {
                         app(WalletEntryDeletion::class)->handle((string) $record->getKey());
                     }),
 
@@ -218,12 +219,12 @@ final class WalletEntriesTable
                     ->icon(Heroicon::OutlinedInformationCircle)
                     ->color('info')
                     ->modalHeading('Wallet Entry Metadata')
-                    ->modalContent(fn (VoucherWallet $record): string => view('filament-vouchers::components.json-viewer', [
-                        'data' => $record->metadata ?? [],
+                    ->modalContent(fn (Model $record): string => view('filament-vouchers::components.json-viewer', [
+                        'data' => $record->getAttribute('metadata') ?? [],
                     ])->render())
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Close')
-                    ->visible(fn (VoucherWallet $record): bool => ! empty($record->metadata)),
+                    ->visible(fn (Model $record): bool => ! empty($record->getAttribute('metadata'))),
             ])
             ->bulkActions([
                 BulkAction::make('markAsRedeemed')

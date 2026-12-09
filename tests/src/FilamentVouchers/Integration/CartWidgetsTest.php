@@ -162,28 +162,40 @@ it('covers cart-related widgets and voucher suggestions', function (): void {
 
     $recommend = new ReflectionMethod(VoucherSuggestionsWidget::class, 'generateRecommendation');
 
-    $freeShipping = Voucher::make([
-        'type' => VoucherType::FreeShipping,
+    $freeShipping = VoucherData::fromArray([
+        'id' => '',
+        'code' => '',
+        'name' => '',
+        'type' => VoucherType::FreeShipping->value,
         'value' => 0,
         'currency' => 'USD',
+        'status' => 'active',
     ]);
 
     expect($calc->invoke($suggestions, $freeShipping, 10000))->toBe(0);
     expect($recommend->invoke($suggestions, $freeShipping, 10000, 0))->toContain('free shipping');
 
-    $bigSavings = Voucher::make([
-        'type' => VoucherType::Fixed,
+    $bigSavings = VoucherData::fromArray([
+        'id' => '',
+        'code' => '',
+        'name' => '',
+        'type' => VoucherType::Fixed->value,
         'value' => 5000,
         'currency' => 'USD',
+        'status' => 'active',
     ]);
 
     expect($recommend->invoke($suggestions, $bigSavings, 10000, 5000))->toContain('Save');
 
-    $expiring = Voucher::make([
-        'type' => VoucherType::Fixed,
+    $expiring = VoucherData::fromArray([
+        'id' => '',
+        'code' => '',
+        'name' => '',
+        'type' => VoucherType::Fixed->value,
         'value' => 100,
         'currency' => 'USD',
-        'expires_at' => now()->addDays(2),
+        'status' => 'active',
+        'expires_at' => now()->addDays(2)->toDateTimeImmutable()->format(DATE_ATOM),
     ]);
 
     expect($recommend->invoke($suggestions, $expiring, 10000, 100))->toContain('Expires');
@@ -200,7 +212,7 @@ it('covers cart-related widgets and voucher suggestions', function (): void {
         'usage_limit' => 5,
     ]);
 
-    expect($recommend->invoke($suggestions, $limited, 10000, 100))->toContain('uses left');
+    expect($recommend->invoke($suggestions, VoucherSnapshot::fromModel($limited), 10000, 100))->toContain('uses left');
 
     $suggestions->applySuggestion((string) $voucher->getKey());
 

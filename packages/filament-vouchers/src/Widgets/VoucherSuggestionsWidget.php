@@ -8,9 +8,6 @@ use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
-use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
 use AIArmada\Vouchers\Conditions\VoucherCondition;
@@ -18,17 +15,13 @@ use AIArmada\Vouchers\Data\VoucherData;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Exceptions\VoucherException;
 use AIArmada\Vouchers\Features\CartIntegration\Api\CartVoucherApplicator;
-use AIArmada\Vouchers\Features\CartIntegration\EntryPoints\CartWithVouchers;
-use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherCatalog;
-use AIArmada\Vouchers\Features\Lifecycle\Api\WalletVoucherState;
-use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
-use AIArmada\Vouchers\Features\Lifecycle\Queries\VoucherSnapshot;
+use AIArmada\Vouchers\Features\CartIntegration\Api\CartVoucherConditions;
+use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
 use AIArmada\Vouchers\Services\VoucherDiscountCalculator;
 use Carbon\CarbonImmutable;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\Widget;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
@@ -63,7 +56,7 @@ final class VoucherSuggestionsWidget extends Widget
     /**
      * Get eligible voucher suggestions for this cart
      *
-     * @return Collection<int, array{voucher: Voucher, potential_savings: int<1, max>, savings_text: string, recommendation: string}>
+     * @return Collection<int, array{voucher: VoucherData, potential_savings: int<1, max>, savings_text: string, recommendation: string}>
      */
     public function getEligibleVouchers(): Collection
     {
@@ -76,58 +69,27 @@ final class VoucherSuggestionsWidget extends Widget
         }
 
         try {
-            $cartTotal = $this->record->subtotal;
-            $cartCurrency = $this->record->currency;
+            $cartTotal = (int) $this->record->subtotal;
+            $cartCurrency = (string) $this->record->currency;
 
-            $voucherQuery = $this->suggestionQuery();
-
-            /** @var Builder<Voucher> $voucherQuery */
-            $vouchers = $voucherQuery
-                ->withCount('usages')
-                ->live()
-                ->where('currency', $cartCurrency)
-                ->orderByDesc('updated_at')
-                ->limit(50)
-                ->get();
-
+            $candidates = app(LifecycleApi::class)->suggestionCandidates($cartCurrency);
             $appliedCodes = $this->appliedVoucherCodes();
-            $snapshots = $vouchers->mapWithKeys(static fn (Voucher $voucher): array => [
-                $voucher->id => new WalletVoucherState(
-                    VoucherSnapshot::fromModel($voucher),
-                    $voucher->isExpired(),
-                    $voucher->canBeRedeemed(),
-                ),
-            ]);
 
-            $suggestions = $vouchers
-                ->filter(function (Voucher $voucher) use ($cartTotal, $appliedCodes) {
-                    if ($voucher->min_cart_value && $cartTotal < $voucher->min_cart_value) {
-                        return false;
-                    }
-
-                    if (in_array($voucher->code, $appliedCodes, true)) {
-                        return false;
-                    }
-
-                    return true;
-                })
-                ->map(function (Voucher $voucher) use ($cartTotal, $cartCurrency, $snapshots) {
-                    $snapshot = $snapshots[$voucher->id] ?? null;
-                    $potentialSavings = $snapshot !== null && $snapshot->redeemable
-                        ? $this->calculatePotentialSavings($voucher, $cartTotal, $snapshot->voucher)
-                        : 0;
+            $suggestions = collect($candidates)
+                ->filter(static fn (VoucherData $voucher): bool => ! ($voucher->minCartValue !== null && $voucher->minCartValue > 0 && $cartTotal < $voucher->minCartValue)
+                    && ! in_array($voucher->code, $appliedCodes, true))
+                ->map(function (VoucherData $voucher) use ($cartTotal, $cartCurrency): array {
+                    $potentialSavings = $this->calculatePotentialSavings($voucher, $cartTotal);
                     $savingsText = MoneyHelper::formatMoney($potentialSavings, $cartCurrency);
-
-                    $recommendation = $this->generateRecommendation($voucher, $cartTotal, $potentialSavings);
 
                     return [
                         'voucher' => $voucher,
                         'potential_savings' => $potentialSavings,
                         'savings_text' => $savingsText,
-                        'recommendation' => $recommendation,
+                        'recommendation' => $this->generateRecommendation($voucher, $cartTotal, $potentialSavings),
                     ];
                 })
-                ->filter(fn (array $suggestion) => $suggestion['potential_savings'] > 0)
+                ->filter(static fn (array $suggestion): bool => $suggestion['potential_savings'] > 0)
                 ->sortByDesc('potential_savings')
                 ->take(5);
 
@@ -172,7 +134,7 @@ final class VoucherSuggestionsWidget extends Widget
 
             $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot($this->record->toSnapshotData());
 
-            app(CartVoucherApplicator::class)->handle($cartInstance, $voucher->code, expectedVoucherId: (string) $voucher->getKey());
+            app(CartVoucherApplicator::class)->handle($cartInstance, $voucher->code, expectedVoucherId: $voucher->id);
 
             Notification::make()
                 ->success()
@@ -214,70 +176,41 @@ final class VoucherSuggestionsWidget extends Widget
             $cartRecord = $this->record;
             $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot($cartRecord->toSnapshotData());
 
-            $appliedVouchers = array_map(static fn (VoucherCondition $condition) => $condition->getVoucher(), (new CartWithVouchers($cartInstance))->getAppliedVouchers());
+            $codes = [];
 
-            return array_values(array_filter(collect($appliedVouchers)->pluck('code')->all(), static fn (mixed $code): bool => is_string($code) && $code !== ''));
+            foreach (app(CartVoucherConditions::class)->forCart($cartInstance) as $condition) {
+                if ($condition instanceof VoucherCondition) {
+                    $codes[] = $condition->getVoucher()->code;
+                }
+            }
+
+            return array_values(array_filter($codes, static fn (string $code): bool => $code !== ''));
         } catch (Throwable) {
             return [];
         }
     }
 
-    /** @return Builder<Voucher> */
-    private function suggestionQuery(): Builder
-    {
-        $query = Voucher::query();
-
-        if (! OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
-            return $query;
-        }
-
-        $scope = Voucher::ownerScopeConfig();
-        $owner = OwnerContext::resolveConfigured($scope);
-        OwnerContext::assertResolvedOrExplicitGlobal($owner);
-
-        return $query->forOwner($owner, $scope->includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal());
-    }
-
-    private function resolveVoucherForSuggestion(string $voucherId): ?Voucher
+    private function resolveVoucherForSuggestion(string $voucherId): ?VoucherData
     {
         if (! Str::isUuid($voucherId)) {
             return null;
         }
 
-        $voucherQuery = $this->suggestionQuery();
-
-        /** @var Voucher|null $voucher */
-        $voucher = $voucherQuery->whereKey($voucherId)->first();
-
-        return $voucher;
+        return app(LifecycleApi::class)->resolveSuggestionVoucher($voucherId);
     }
 
-    protected function calculatePotentialSavings(Voucher $voucher, int $cartTotal, ?VoucherData $snapshot = null): int
+    protected function calculatePotentialSavings(VoucherData $voucher, int $cartTotal): int
     {
-        if ($voucher->exists) {
-            $snapshot ??= app(VoucherCatalog::class)->find($voucher->code, $voucher->id);
-            $savings = $snapshot === null ? 0 : app(VoucherDiscountCalculator::class)->calculate($snapshot, $cartTotal);
-        } else {
-            $savings = $this->simpleTypeEstimate($voucher, $cartTotal);
-        }
+        $savings = app(VoucherDiscountCalculator::class)->calculate($voucher, $cartTotal);
 
-        if ($voucher->max_discount && $savings > $voucher->max_discount) {
-            $savings = $voucher->max_discount;
+        if ($voucher->maxDiscount !== null && $savings > $voucher->maxDiscount) {
+            $savings = $voucher->maxDiscount;
         }
 
         return max(0, $savings);
     }
 
-    private function simpleTypeEstimate(Voucher $voucher, int $cartTotal): int
-    {
-        return match ($voucher->type) {
-            VoucherType::Percentage => intdiv(($cartTotal * $voucher->value) + 5000, 10000),
-            VoucherType::Fixed => $voucher->value,
-            default => 0,
-        };
-    }
-
-    protected function generateRecommendation(Voucher $voucher, int $cartTotal, int $potentialSavings): string
+    protected function generateRecommendation(VoucherData $voucher, int $cartTotal, int $potentialSavings): string
     {
         if ($voucher->type === VoucherType::FreeShipping) {
             return 'Get free shipping on this order';
@@ -289,16 +222,20 @@ final class VoucherSuggestionsWidget extends Widget
             return "Save {$savingsPercentage}% on your order!";
         }
 
-        if ($voucher->expires_at?->isFuture()) {
-            $daysRemaining = (int) ceil(CarbonImmutable::now()->diffInDays($voucher->expires_at, false));
+        if ($voucher->expiresAt !== null) {
+            $expiresAt = CarbonImmutable::createFromInterface($voucher->expiresAt);
 
-            if ($daysRemaining <= 3) {
-                return 'Expires in ' . $daysRemaining . ' ' . ($daysRemaining === 1 ? 'day' : 'days') . '!';
+            if ($expiresAt->isFuture()) {
+                $daysRemaining = (int) ceil(CarbonImmutable::now()->diffInDays($expiresAt, false));
+
+                if ($daysRemaining <= 3) {
+                    return 'Expires in ' . $daysRemaining . ' ' . ($daysRemaining === 1 ? 'day' : 'days') . '!';
+                }
             }
         }
 
-        if ($voucher->usage_limit) {
-            $remaining = $voucher->getRemainingUses();
+        if ($voucher->usageLimit !== null) {
+            $remaining = app(LifecycleApi::class)->remainingUses($voucher->id);
             if ($remaining && $remaining <= 10) {
                 return "Only {$remaining} uses left!";
             }

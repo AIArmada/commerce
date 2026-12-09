@@ -10,13 +10,13 @@ use AIArmada\FilamentAffiliates\Features\Programs\Api\ProgramAdminLinks;
 use AIArmada\FilamentVouchers\Support\ConditionTargetDisplay;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
 use AIArmada\Vouchers\Data\VoucherType;
-use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
-use AIArmada\Vouchers\Features\Lifecycle\States\VoucherStatus;
+use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
 use AIArmada\Vouchers\Features\Wallet\Api\WalletStatistics;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
 final class VoucherInfolist
@@ -49,7 +49,7 @@ final class VoucherInfolist
 
                             TextEntry::make('effective_status')
                                 ->label('Status')
-                                ->formatStateUsing(static fn (VoucherStatus | string $state): string => VoucherStatus::labelFor($state))
+                                ->formatStateUsing(static fn (mixed $state): string => app(LifecycleApi::class)->voucherStatusLabel(is_string($state) ? $state : (string) $state))
                                 ->badge(),
                         ]),
 
@@ -172,22 +172,22 @@ final class VoucherInfolist
                             TextEntry::make('affiliate_commission_type')
                                 ->label('Commission Type')
                                 ->state(
-                                    static fn ($record): string => $record->affiliate_commission_type instanceof CommissionType
-                                        ? $record->affiliate_commission_type->label()
+                                    static fn ($record): string => $record->getAttribute('affiliate_commission_type') instanceof CommissionType
+                                        ? $record->getAttribute('affiliate_commission_type')->label()
                                         : 'Default (from affiliate/program)'
                                 )
                                 ->badge()
-                                ->color(fn ($record): string => $record->affiliate_commission_type instanceof CommissionType ? 'warning' : 'gray')
+                                ->color(fn ($record): string => $record->getAttribute('affiliate_commission_type') instanceof CommissionType ? 'warning' : 'gray')
                                 ->placeholder('Default'),
 
                             TextEntry::make('affiliate_commission_value')
                                 ->label('Commission Value')
                                 ->state(
-                                    static fn ($record): string => $record->affiliate_commission_value !== null
+                                    static fn ($record): string => $record->getAttribute('affiliate_commission_value') !== null
                                         ? (
-                                            $record->affiliate_commission_type === CommissionType::Percentage
-                                                ? MoneyHelper::formatPercentage((int) $record->affiliate_commission_value)
-                                                : MoneyHelper::formatMoney((int) $record->affiliate_commission_value, (string) $record->currency)
+                                            $record->getAttribute('affiliate_commission_type') === CommissionType::Percentage
+                                                ? MoneyHelper::formatPercentage((int) $record->getAttribute('affiliate_commission_value'))
+                                                : MoneyHelper::formatMoney((int) $record->getAttribute('affiliate_commission_value'), (string) $record->getAttribute('currency'))
                                         )
                                         : '—'
                                 )
@@ -195,18 +195,18 @@ final class VoucherInfolist
 
                             TextEntry::make('affiliate_program_name')
                                 ->label('Commission Program')
-                                ->state(static fn (Voucher $record): ?string => $record->affiliate_program_id === null
+                                ->state(static fn (Model $record): ?string => $record->getAttribute('affiliate_program_id') === null
                                     ? null
-                                    : app(ProgramReferenceReader::class)->label($record->affiliate_program_id))
-                                ->url(static function (Voucher $record): ?string {
-                                    if ($record->affiliate_program_id === null
-                                        || ! app(ProgramReferenceReader::class)->exists($record->affiliate_program_id)
+                                    : app(ProgramReferenceReader::class)->label((string) $record->getAttribute('affiliate_program_id')))
+                                ->url(static function (Model $record): ?string {
+                                    if ($record->getAttribute('affiliate_program_id') === null
+                                        || ! app(ProgramReferenceReader::class)->exists((string) $record->getAttribute('affiliate_program_id'))
                                         || ! interface_exists(ProgramAdminLinks::class)
                                         || ! app()->bound(ProgramAdminLinks::class)) {
                                         return null;
                                     }
 
-                                    return app(ProgramAdminLinks::class)->view($record->affiliate_program_id);
+                                    return app(ProgramAdminLinks::class)->view((string) $record->getAttribute('affiliate_program_id'));
                                 })
                                 ->placeholder('No program'),
                         ]),
@@ -236,12 +236,12 @@ final class VoucherInfolist
 
                         TextEntry::make('usages_count')
                             ->label('Redeemed')
-                            ->state(static fn ($record): int => $record->usages()->count())
+                            ->state(static fn ($record): int => app(LifecycleApi::class)->usageCount((string) $record->getKey()))
                             ->badge(),
 
                         TextEntry::make('remaining_uses')
                             ->label('Remaining')
-                            ->state(static fn ($record): string => Str::of((string) ($record->getRemainingUses() ?? '∞'))->toString())
+                            ->state(static fn ($record): string => Str::of((string) ($record->getAttribute('remaining_uses') ?? '∞'))->toString())
                             ->badge(),
 
                         TextEntry::make('usageProgress')
@@ -253,7 +253,7 @@ final class VoucherInfolist
 
         $components[] = Section::make('Wallet Statistics')
             ->description('Vouchers saved to user wallets for future use')
-            ->schema(static function (?Voucher $record = null): array {
+            ->schema(static function (?Model $record = null): array {
                 $counts = $record === null
                     ? ['total' => 0, 'available' => 0, 'claimed' => 0, 'redeemed' => 0]
                     : app(WalletStatistics::class)->forVoucher((string) $record->getKey());

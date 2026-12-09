@@ -6,11 +6,9 @@ namespace AIArmada\FilamentVouchers\Actions;
 
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
+use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherUsageRecorder;
-use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Akaunting\Money\Money;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -33,17 +31,17 @@ final readonly class ManualRedeemVoucherAction
         $action->modalHeading('Manually Redeem Voucher');
         $action->modalDescription('Record a manual redemption for POS or offline usage.');
 
-        $action->visible(fn (Voucher $record): bool => $record->allows_manual_redemption && $record->hasUsageLimitRemaining());
+        $action->visible(fn (Model $record): bool => app(LifecycleApi::class)->manualRedemptionVoucher((string) $record->getKey()) !== null);
 
         $action->authorize(fn (): bool => FilamentPermission::hasAbility('voucher.update'));
 
-        $action->form(fn (Voucher $record): array => [
+        $action->form(fn (Model $record): array => [
             TextInput::make('discount_amount')
                 ->label('Discount Amount')
                 ->numeric()
                 ->required()
                 ->minValue(0.01)
-                ->suffix($record->currency)
+                ->suffix((string) $record->getAttribute('currency'))
                 ->helperText('The discount amount applied'),
 
             TextInput::make('reference')
@@ -57,13 +55,10 @@ final readonly class ManualRedeemVoucherAction
                 ->helperText('Additional notes about this redemption'),
         ]);
 
-        $action->action(static function (Voucher $record, array $data, VoucherUsageRecorder $recorder): void {
-            if (OwnerScopeConfigFactory::forModelClass(Voucher::class)->enabled) {
-                /** @var Voucher $record */
-                $record = OwnerWriteGuard::findOrFailForOwner(Voucher::class, $record->getKey());
-            }
+        $action->action(static function (Model $record, array $data, VoucherUsageRecorder $recorder): void {
+            $voucher = app(LifecycleApi::class)->manualRedemptionVoucher((string) $record->getKey());
 
-            if (! $record->allows_manual_redemption || ! $record->hasUsageLimitRemaining()) {
+            if ($voucher === null) {
                 throw ValidationException::withMessages([
                     'discount_amount' => 'This voucher can no longer be redeemed manually.',
                 ]);
@@ -80,7 +75,7 @@ final readonly class ManualRedeemVoucherAction
                 ]);
             }
 
-            $discount = Money::{$record->currency}($discountCents);
+            $discount = Money::{$voucher->currency}($discountCents);
 
             $user = Filament::auth()->user();
             abort_unless($user instanceof Model, 403);
@@ -97,13 +92,13 @@ final readonly class ManualRedeemVoucherAction
             }
 
             $recorder->handle(
-                code: $record->code,
+                code: $voucher->code,
                 discountAmount: $discount,
                 channel: (string) config('vouchers.redemption.manual_channel', 'manual'),
                 metadata: ['manual_by' => $user->getKey(), 'reference' => $reference],
                 redeemedBy: EloquentRecordReference::fromModel($user),
                 notes: $notes,
-                voucherId: $record->id,
+                voucherId: $voucher->id,
             );
 
             Notification::make()

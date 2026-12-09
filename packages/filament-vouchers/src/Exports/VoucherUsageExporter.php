@@ -4,27 +4,28 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Exports;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentVouchers\Support\AffiliateReportingContextResolver;
-use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
-use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
+use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class VoucherUsageExporter extends Exporter
 {
-    protected static ?string $model = VoucherUsage::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(LifecycleApi::class)->voucherUsageModelClass();
+    }
 
     /**
-     * Exports do not inherit the resource table query, so owner scoping is
-     * applied explicitly the same way VoucherUsageResource scopes reads.
-     *
-     * @param  Builder<VoucherUsage>  $query
-     * @return Builder<VoucherUsage>
+     * @param  Builder<Model>  $query
+     * @return Builder<Model>
      */
     public static function modifyQuery(Builder $query): Builder
     {
@@ -34,13 +35,7 @@ final class VoucherUsageExporter extends Exporter
             return $query;
         }
 
-        $voucherQuery = OwnerQuery::applyToEloquentBuilder(
-            Voucher::query()->select('id'),
-            OwnerContext::resolve(),
-            OwnerScopeConfigFactory::fromConfig('vouchers.owner')->includeGlobal,
-        );
-
-        return $query->whereIn('voucher_id', $voucherQuery);
+        return $query->whereIn('voucher_id', app(LifecycleApi::class)->visibleVoucherIds());
     }
 
     /**
@@ -54,13 +49,13 @@ final class VoucherUsageExporter extends Exporter
         $orderIds = [];
         $orderNumbers = [];
 
-        $resolve = function (VoucherUsage $record) use (&$contexts, $affiliateReporting): array {
+        $resolve = function (Model $record) use (&$contexts, $affiliateReporting): array {
             $key = (string) $record->getKey();
 
             return $contexts[$key] ??= $affiliateReporting->resolve($record);
         };
 
-        $orderId = function (VoucherUsage $record) use (&$orderIds, $affiliateReporting): ?string {
+        $orderId = function (Model $record) use (&$orderIds, $affiliateReporting): ?string {
             $key = (string) $record->getKey();
 
             if (! array_key_exists($key, $orderIds)) {
@@ -70,7 +65,7 @@ final class VoucherUsageExporter extends Exporter
             return $orderIds[$key];
         };
 
-        $orderNumber = function (VoucherUsage $record) use (&$orderNumbers, $affiliateReporting): ?string {
+        $orderNumber = function (Model $record) use (&$orderNumbers, $affiliateReporting): ?string {
             $key = (string) $record->getKey();
 
             if (! array_key_exists($key, $orderNumbers)) {
@@ -89,7 +84,7 @@ final class VoucherUsageExporter extends Exporter
 
             ExportColumn::make('voucher_code')
                 ->label('Voucher Code')
-                ->state(fn (VoucherUsage $record): string => (string) ($record->voucher->code ?? '')),
+                ->state(fn (Model $record): string => ($voucher = $record->getRelationValue('voucher')) instanceof Model ? (string) ($voucher->getAttribute('code') ?? '') : ''),
 
             ExportColumn::make('channel')
                 ->label('Channel'),
@@ -105,31 +100,31 @@ final class VoucherUsageExporter extends Exporter
 
             ExportColumn::make('order_id')
                 ->label('Order ID')
-                ->state(fn (VoucherUsage $record): ?string => $orderId($record)),
+                ->state(fn (Model $record): ?string => $orderId($record)),
 
             ExportColumn::make('order_number')
                 ->label('Order Number')
-                ->state(fn (VoucherUsage $record): ?string => $orderNumber($record)),
+                ->state(fn (Model $record): ?string => $orderNumber($record)),
 
             ExportColumn::make('affiliate_code')
                 ->label('Affiliate Code')
-                ->state(fn (VoucherUsage $record): ?string => $resolve($record)['affiliate_code']),
+                ->state(fn (Model $record): ?string => $resolve($record)['affiliate_code']),
 
             ExportColumn::make('affiliate_name')
                 ->label('Affiliate Name')
-                ->state(fn (VoucherUsage $record): ?string => $resolve($record)['affiliate_name']),
+                ->state(fn (Model $record): ?string => $resolve($record)['affiliate_name']),
 
             ExportColumn::make('affiliate_source')
                 ->label('Source')
-                ->state(fn (VoucherUsage $record): ?string => $resolve($record)['source']),
+                ->state(fn (Model $record): ?string => $resolve($record)['source']),
 
             ExportColumn::make('affiliate_medium')
                 ->label('Medium')
-                ->state(fn (VoucherUsage $record): ?string => $resolve($record)['medium']),
+                ->state(fn (Model $record): ?string => $resolve($record)['medium']),
 
             ExportColumn::make('affiliate_campaign')
                 ->label('Campaign')
-                ->state(fn (VoucherUsage $record): ?string => $resolve($record)['campaign']),
+                ->state(fn (Model $record): ?string => $resolve($record)['campaign']),
         ];
     }
 

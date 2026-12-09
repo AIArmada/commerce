@@ -12,9 +12,7 @@ use AIArmada\FilamentVouchers\Support\ConditionTargetPreset;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
 use AIArmada\FilamentVouchers\Support\OwnerTypeRegistry;
 use AIArmada\Vouchers\Data\VoucherType;
-use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
-use AIArmada\Vouchers\Features\Lifecycle\States\Active;
-use AIArmada\Vouchers\Features\Lifecycle\States\VoucherStatus;
+use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\Repeater;
@@ -75,7 +73,7 @@ final class VoucherForm
                                 ->required()
                                 ->maxLength(64)
                                 ->alphaDash()
-                                ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, Voucher::class))
+                                ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, app(LifecycleApi::class)->voucherModelClass()))
                                 ->helperText('Alphanumeric voucher code shown to customers')
                                 ->afterStateUpdated(static function (?string $state, Set $set): void {
                                     if ($state !== null) {
@@ -253,8 +251,8 @@ final class VoucherForm
 
                             Select::make('status')
                                 ->label('Status')
-                                ->options(static fn (): array => VoucherStatus::options())
-                                ->default(VoucherStatus::normalize(Active::class))
+                                ->options(static fn (): array => app(LifecycleApi::class)->voucherStatusOptions())
+                                ->default(app(LifecycleApi::class)->activeVoucherStatus())
                                 ->required(),
                         ]),
                 ]),

@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace AIArmada\FilamentVouchers\Actions;
 
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherAvailability;
-use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
-use AIArmada\Vouchers\Features\Lifecycle\States\Active;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 
 final readonly class PauseVoucherAction
 {
@@ -27,9 +27,9 @@ final readonly class PauseVoucherAction
         $action->modalHeading('Pause Voucher');
         $action->modalDescription('This will temporarily disable the voucher.');
 
-        $action->visible(fn (Voucher $record): bool => $record->status instanceof Active && ! $record->isExpired());
+        $action->visible(fn (Model $record): bool => app(LifecycleApi::class)->canPauseVoucher((string) $record->getKey()));
 
-        $action->action(static function (Voucher $record, VoucherAvailability $availability): void {
+        $action->action(static function (Model $record, VoucherAvailability $availability): void {
             $availability->handle((string) $record->getKey(), false);
             $record->refresh();
 

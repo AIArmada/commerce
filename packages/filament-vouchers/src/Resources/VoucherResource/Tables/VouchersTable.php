@@ -9,13 +9,8 @@ use AIArmada\FilamentVouchers\Resources\VoucherResource;
 use AIArmada\FilamentVouchers\Support\ConditionTargetDisplay;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
 use AIArmada\Vouchers\Data\VoucherType;
+use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherDeletion;
-use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
-use AIArmada\Vouchers\Features\Lifecycle\States\Active;
-use AIArmada\Vouchers\Features\Lifecycle\States\Depleted;
-use AIArmada\Vouchers\Features\Lifecycle\States\Expired;
-use AIArmada\Vouchers\Features\Lifecycle\States\Paused;
-use AIArmada\Vouchers\Features\Lifecycle\States\VoucherStatus;
 use Carbon\CarbonImmutable;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -31,6 +26,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use WeakMap;
 
@@ -88,23 +84,23 @@ final class VouchersTable
 
                 TextColumn::make('value')
                     ->label('Value')
-                    ->formatStateUsing(static function ($state, Voucher $record): string {
-                        $rawType = $record->type;
+                    ->formatStateUsing(static function ($state, Model $record): string {
+                        $rawType = $record->getAttribute('type');
                         $type = $rawType instanceof VoucherType ? $rawType : VoucherType::from((string) $rawType);
 
                         if ($type === VoucherType::Percentage) {
                             return MoneyHelper::formatPercentage((int) $state);
                         }
 
-                        return MoneyHelper::formatMoney((int) $state, (string) $record->currency);
+                        return MoneyHelper::formatMoney((int) $state, (string) $record->getAttribute('currency'));
                     })
                     ->alignEnd()
                     ->sortable(),
 
                 TextColumn::make('condition_target_display')
                     ->label('Target')
-                    ->state(static fn (Voucher $record): string => ConditionTargetDisplay::presetLabel($record->target_definition))
-                    ->tooltip(static fn (Voucher $record): string => ConditionTargetDisplay::dsl($record->target_definition))
+                    ->state(static fn (Model $record): string => ConditionTargetDisplay::presetLabel(self::targetDefinition($record)))
+                    ->tooltip(static fn (Model $record): string => ConditionTargetDisplay::dsl(self::targetDefinition($record)))
                     ->badge()
                     ->color('info')
                     ->toggleable(isToggledHiddenByDefault: true),
@@ -123,7 +119,7 @@ final class VouchersTable
 
                 TextColumn::make('usageProgress')
                     ->label('Usage %')
-                    ->state(fn (Voucher $record): ?float => $record->usageProgress)
+                    ->state(fn (Model $record): ?float => ($value = $record->getAttribute('usageProgress')) !== null ? (float) $value : null)
                     ->formatStateUsing(static fn (?float $state): string => $state === null ? '—' : number_format($state, 1) . '%')
                     ->badge()
                     ->color('success')
@@ -131,7 +127,7 @@ final class VouchersTable
 
                 TextColumn::make('remaining_uses')
                     ->label('Remaining')
-                    ->state(fn (Voucher $record): string => Str::of((string) ($record->getRemainingUses() ?? '∞'))->toString())
+                    ->state(fn (Model $record): string => Str::of((string) ($record->getAttribute('remaining_uses') ?? '∞'))->toString())
                     ->badge()
                     ->color('info')
                     ->sortable(),
@@ -145,8 +141,8 @@ final class VouchersTable
                 interface_exists(ProgramReferenceReader::class) && app()->bound(ProgramReferenceReader::class)
                     ? TextColumn::make('affiliate_program_name')
                         ->label('Program')
-                        ->state(static function (Voucher $record, HasTable $livewire) use ($programLabels): ?string {
-                            if ($record->affiliate_program_id === null) {
+                        ->state(static function (Model $record, HasTable $livewire) use ($programLabels): ?string {
+                            if ($record->getAttribute('affiliate_program_id') === null) {
                                 return null;
                             }
 
@@ -156,15 +152,15 @@ final class VouchersTable
                                 $ids = [];
 
                                 foreach ($records instanceof \Illuminate\Support\Collection ? $records : $records->items() as $voucher) {
-                                    if ($voucher instanceof Voucher && $voucher->affiliate_program_id !== null) {
-                                        $ids[] = $voucher->affiliate_program_id;
+                                    if ($voucher instanceof Model && $voucher->getAttribute('affiliate_program_id') !== null) {
+                                        $ids[] = (string) $voucher->getAttribute('affiliate_program_id');
                                     }
                                 }
 
                                 $programLabels[$records] = app(ProgramReferenceReader::class)->labels(array_values(array_unique($ids)));
                             }
 
-                            return $programLabels[$records][$record->affiliate_program_id] ?? null;
+                            return $programLabels[$records][(string) $record->getAttribute('affiliate_program_id')] ?? null;
                         })
                         ->placeholder('—')
                         ->toggleable(isToggledHiddenByDefault: true)
@@ -173,18 +169,17 @@ final class VouchersTable
                 TextColumn::make('effective_status')
                     ->label('Status')
                     ->badge()
-                    ->color(static function (VoucherStatus | string $state): string {
-                        $status = $state instanceof VoucherStatus ? $state : VoucherStatus::fromString($state);
+                    ->color(static function (mixed $state): string {
+                        $status = is_string($state) ? $state : (string) $state;
 
-                        return match (true) {
-                            $status instanceof Active => 'success',
-                            $status instanceof Paused => 'warning',
-                            $status instanceof Expired => 'danger',
-                            $status instanceof Depleted => 'gray',
+                        return match (app(LifecycleApi::class)->voucherStatusKey($status)) {
+                            'active' => 'success',
+                            'paused' => 'warning',
+                            'expired' => 'danger',
                             default => 'gray',
                         };
                     })
-                    ->formatStateUsing(static fn (VoucherStatus | string $state): string => VoucherStatus::labelFor($state))
+                    ->formatStateUsing(static fn (mixed $state): string => app(LifecycleApi::class)->voucherStatusLabel(is_string($state) ? $state : (string) $state))
                     ->sortable(['status']),
 
                 IconColumn::make('allows_manual_redemption')
@@ -217,7 +212,7 @@ final class VouchersTable
 
                 SelectFilter::make('status')
                     ->label('Status')
-                    ->options(static fn (): array => VoucherStatus::options())
+                    ->options(static fn (): array => app(LifecycleApi::class)->voucherStatusOptions())
                     ->query(static function ($query, array $data): mixed {
                         $status = $data['value'] ?? null;
 
@@ -225,18 +220,22 @@ final class VouchersTable
                             return $query;
                         }
 
-                        if ($status !== VoucherStatus::normalize(Expired::class)) {
+                        $expiredStatus = app(LifecycleApi::class)->expiredVoucherStatus();
+
+                        if ($status !== $expiredStatus) {
                             return $query->where('status', $status);
                         }
 
-                        return $query->where(function ($builder): void {
+                        $depletedStatus = app(LifecycleApi::class)->depletedVoucherStatus();
+
+                        return $query->where(function ($builder) use ($expiredStatus, $depletedStatus): void {
                             $builder
-                                ->where('status', VoucherStatus::normalize(Expired::class))
-                                ->orWhere(function ($builder): void {
+                                ->where('status', $expiredStatus)
+                                ->orWhere(function ($builder) use ($expiredStatus, $depletedStatus): void {
                                     $builder
                                         ->whereNotIn('status', [
-                                            VoucherStatus::normalize(Expired::class),
-                                            VoucherStatus::normalize(Depleted::class),
+                                            $expiredStatus,
+                                            $depletedStatus,
                                         ])
                                         ->whereNotNull('expires_at')
                                         ->where('expires_at', '<=', now());
@@ -254,7 +253,7 @@ final class VouchersTable
                         $now = CarbonImmutable::now();
 
                         return $query
-                            ->where('status', VoucherStatus::normalize(Active::class))
+                            ->where('status', app(LifecycleApi::class)->activeVoucherStatus())
                             ->where(function ($builder) use ($now): void {
                                 $builder
                                     ->whereNull('starts_at')
@@ -275,7 +274,7 @@ final class VouchersTable
                     ->icon(Heroicon::OutlinedPencil),
 
                 DeleteAction::make()
-                    ->using(fn (Voucher $record): bool => app(VoucherDeletion::class)->handle((string) $record->getKey()))
+                    ->using(fn (Model $record): bool => app(VoucherDeletion::class)->handle((string) $record->getKey()))
                     ->icon(Heroicon::OutlinedTrash)
                     ->requiresConfirmation(),
             ])
@@ -306,5 +305,13 @@ final class VouchersTable
             })
             ->paginated([25, 50, 100])
             ->striped();
+    }
+
+    /** @return array<string, mixed>|null */
+    private static function targetDefinition(Model $record): ?array
+    {
+        $definition = $record->getAttribute('target_definition');
+
+        return is_array($definition) ? $definition : null;
     }
 }

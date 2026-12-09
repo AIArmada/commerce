@@ -11,8 +11,8 @@ use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
 use AIArmada\Vouchers\Conditions\VoucherCondition;
 use AIArmada\Vouchers\Exceptions\VoucherException;
 use AIArmada\Vouchers\Features\CartIntegration\Api\CartVoucherApplicator;
+use AIArmada\Vouchers\Features\CartIntegration\Api\CartVoucherConditions;
 use AIArmada\Vouchers\Features\CartIntegration\Api\CartVoucherRemoval;
-use AIArmada\Vouchers\Features\CartIntegration\EntryPoints\CartWithVouchers;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\TextInput;
@@ -195,7 +195,13 @@ final class CartVoucherActions
         try {
             $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot($record->toSnapshotData());
 
-            $vouchers = array_map(static fn (VoucherCondition $condition) => $condition->getVoucher(), (new CartWithVouchers($cartInstance))->getAppliedVouchers());
+            $vouchers = [];
+
+            foreach (app(CartVoucherConditions::class)->forCart($cartInstance) as $condition) {
+                if ($condition instanceof VoucherCondition) {
+                    $vouchers[] = $condition->getVoucher();
+                }
+            }
 
             if (empty($vouchers)) {
                 return [

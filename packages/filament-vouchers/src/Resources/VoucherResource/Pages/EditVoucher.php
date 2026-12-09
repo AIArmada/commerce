@@ -10,7 +10,6 @@ use AIArmada\FilamentVouchers\Support\ConditionTargetFormData;
 use AIArmada\FilamentVouchers\Support\ConditionTargetPreset;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherDeletion;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherUpdater;
-use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -22,7 +21,9 @@ final class EditVoucher extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        if (! $record instanceof Voucher) {
+        $modelClass = static::getResource()::getModel();
+
+        if (! $record instanceof $modelClass) {
             throw new InvalidArgumentException('Expected a voucher record.');
         }
 
@@ -34,7 +35,7 @@ final class EditVoucher extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            Actions\DeleteAction::make()->using(fn (Voucher $record): bool => app(VoucherDeletion::class)->handle((string) $record->getKey())),
+            Actions\DeleteAction::make()->using(fn (Model $record): bool => app(VoucherDeletion::class)->handle((string) $record->getKey())),
         ];
     }
 

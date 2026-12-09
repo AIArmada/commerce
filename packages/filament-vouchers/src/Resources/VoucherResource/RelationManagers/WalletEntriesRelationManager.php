@@ -6,8 +6,8 @@ namespace AIArmada\FilamentVouchers\Resources\VoucherResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\Tables\WalletEntriesTable;
-use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
-use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
+use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
+use AIArmada\Vouchers\Features\Wallet\Api\WalletApi;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Tables\Table;
@@ -29,20 +29,26 @@ final class WalletEntriesRelationManager extends RelationManager
 
     protected static ?string $pluralModelLabel = 'wallet entries';
 
-    /** @return HasMany<VoucherWallet, Model> */
+    /** @return HasMany<Model, Model> */
     #[Unexposed]
     public function getRelationship(): HasMany
     {
-        $relationship = $this->getOwnerRecord()->hasMany(VoucherWallet::class, 'voucher_id');
-        $relationship->getQuery()->forOwner(includeGlobal: false);
+        $ownerRecord = $this->getOwnerRecord();
+        $walletClass = app(WalletApi::class)->walletModelClass();
 
-        return $relationship;
+        $query = $walletClass::query()
+            ->where('voucher_id', $ownerRecord->getKey())
+            ->forOwner(includeGlobal: false);
+
+        return new HasMany($query, $ownerRecord, 'voucher_id', $ownerRecord->getKeyName());
     }
 
     #[Unexposed]
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        if (! $ownerRecord instanceof Voucher) {
+        $voucherClass = app(LifecycleApi::class)->voucherModelClass();
+
+        if (! $ownerRecord instanceof $voucherClass) {
             return false;
         }
 
@@ -51,7 +57,7 @@ final class WalletEntriesRelationManager extends RelationManager
         }
 
         try {
-            return authorize('viewAny', VoucherWallet::class, static::shouldCheckPolicyExistence())->allowed();
+            return authorize('viewAny', app(WalletApi::class)->walletModelClass(), static::shouldCheckPolicyExistence())->allowed();
         } catch (AuthorizationException $exception) {
             return $exception->toResponse()->allowed();
         }

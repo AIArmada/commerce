@@ -18,7 +18,7 @@ use AIArmada\FilamentVouchers\Resources\VoucherResource\RelationManagers\WalletE
 use AIArmada\FilamentVouchers\Resources\VoucherResource\Schemas\VoucherForm;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\Schemas\VoucherInfolist;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\Tables\VouchersTable;
-use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
+use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -30,7 +30,13 @@ use UnitEnum;
 
 final class VoucherResource extends Resource
 {
-    protected static ?string $model = Voucher::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(LifecycleApi::class)->voucherModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedTicket;
 
@@ -118,17 +124,17 @@ final class VoucherResource extends Resource
     }
 
     /**
-     * @return Builder<Voucher>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<Voucher> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery();
 
         if (OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
             $owner = OwnerContext::resolve();
 
-            /** @var Builder<Voucher> $scoped */
+            /** @var Builder<Model> $scoped */
             $scoped = OwnerQuery::applyToEloquentBuilder(
                 $query,
                 $owner,

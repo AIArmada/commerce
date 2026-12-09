@@ -5,17 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\FilamentVouchers\Widgets;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerQuery;
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentVouchers\Resources\VoucherUsageResource;
 use AIArmada\FilamentVouchers\Support\AffiliateReportingContextResolver;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
-use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
-use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
+use AIArmada\Vouchers\Data\VoucherUsageData;
+use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\Widget;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Lazy;
@@ -56,39 +52,15 @@ final class VoucherUsageTimelineWidget extends Widget
      */
     public function getTimelineEvents(): Collection
     {
-        if (! $this->record instanceof Voucher) {
+        if (! $this->hasVisibleVoucherRecord()) {
             return collect();
         }
 
-        if (OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
-            $voucherQuery = Voucher::query();
-
-            $voucherQuery = OwnerQuery::applyToEloquentBuilder(
-                $voucherQuery,
-                OwnerContext::resolve(),
-                OwnerScopeConfigFactory::fromConfig('vouchers.owner')->includeGlobal,
-            );
-
-            $isVisible = $voucherQuery
-                ->whereKey($this->record->getKey())
-                ->exists();
-
-            if (! $isVisible) {
-                return collect();
-            }
-        }
-
         $affiliateReporting = app(AffiliateReportingContextResolver::class);
+        $usages = app(LifecycleApi::class)->usageTimeline((string) $this->record->getKey(), 50);
 
-        $usages = VoucherUsage::query()
-            ->where('voucher_id', $this->record->id)
-            ->with(['voucher', 'redeemedBy'])
-            ->orderBy('used_at', 'desc')
-            ->limit(50)
-            ->get();
-
-        return $usages->map(
-            fn (VoucherUsage $usage): array => $this->buildTimelineEvent($usage, $affiliateReporting)
+        return collect($usages)->map(
+            fn (VoucherUsageData $usage): array => $this->buildTimelineEvent($usage, $affiliateReporting)
         );
     }
 
@@ -99,7 +71,7 @@ final class VoucherUsageTimelineWidget extends Widget
      */
     public function getSummaryStats(): array
     {
-        if (! $this->record instanceof Voucher) {
+        if (! $this->hasVisibleVoucherRecord()) {
             return [
                 'total_redemptions' => 0,
                 'total_savings' => MoneyHelper::formatMoney(0, (string) config('filament-vouchers.default_currency', 'MYR')),
@@ -107,49 +79,28 @@ final class VoucherUsageTimelineWidget extends Widget
             ];
         }
 
-        if (OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
-            $voucherQuery = Voucher::query();
-
-            $voucherQuery = OwnerQuery::applyToEloquentBuilder(
-                $voucherQuery,
-                OwnerContext::resolve(),
-                OwnerScopeConfigFactory::fromConfig('vouchers.owner')->includeGlobal,
-            );
-
-            $isVisible = $voucherQuery
-                ->whereKey($this->record->getKey())
-                ->exists();
-
-            if (! $isVisible) {
-                return [
-                    'total_redemptions' => 0,
-                    'total_savings' => MoneyHelper::formatMoney(0, (string) config('filament-vouchers.default_currency', 'MYR')),
-                    'unique_customers' => 0,
-                ];
-            }
-        }
-
-        $base = VoucherUsage::query()->where('voucher_id', $this->record->id);
-
-        $totalRedemptions = (clone $base)->count();
-        $totalSavings = (int) (clone $base)->sum('discount_amount');
-        $currency = (clone $base)->latest('used_at')->value('currency')
-            ?? (string) config('filament-vouchers.default_currency', 'MYR');
+        $summary = app(LifecycleApi::class)->usageSummary((string) $this->record->getKey());
 
         return [
-            'total_redemptions' => $totalRedemptions,
-            'total_savings' => MoneyHelper::formatMoney($totalSavings, (string) $currency),
-            'unique_customers' => $this->distinctRedeemerCount($base),
+            'total_redemptions' => $summary['total_redemptions'],
+            'total_savings' => MoneyHelper::formatMoney($summary['total_savings_minor'], $summary['currency']),
+            'unique_customers' => $summary['unique_customers'],
         ];
     }
 
-    private function distinctRedeemerCount(Builder $query): int
+    private function hasVisibleVoucherRecord(): bool
     {
-        return (int) $query
-            ->whereNotNull('redeemed_by_type')
-            ->whereNotNull('redeemed_by_id')
-            ->selectRaw('COUNT(DISTINCT (redeemed_by_type, redeemed_by_id)) as aggregate')
-            ->value('aggregate');
+        if ($this->record === null) {
+            return false;
+        }
+
+        $voucherClass = app(LifecycleApi::class)->voucherModelClass();
+
+        if (! $this->record instanceof $voucherClass) {
+            return false;
+        }
+
+        return app(LifecycleApi::class)->voucherVisibleToCurrentOwner((string) $this->record->getKey());
     }
 
     /**
@@ -167,28 +118,28 @@ final class VoucherUsageTimelineWidget extends Widget
      *     details: array<string, mixed>
      * }
      */
-    protected function buildTimelineEvent(VoucherUsage $usage, AffiliateReportingContextResolver $affiliateReporting): array
+    protected function buildTimelineEvent(VoucherUsageData $usage, AffiliateReportingContextResolver $affiliateReporting): array
     {
-        $savings = MoneyHelper::formatMoney($usage->discount_amount, (string) $usage->currency);
+        $savings = MoneyHelper::formatMoney($usage->discountAmount, $usage->currency);
 
-        $isManual = $usage->channel === VoucherUsage::CHANNEL_MANUAL;
-        $hasOrder = $usage->isOrderRedemption();
+        $isManual = $usage->channel === VoucherUsageData::CHANNEL_MANUAL;
+        $hasOrder = $usage->isOrderRedemption;
 
         $title = $hasOrder
             ? 'Redeemed in Order'
             : ($isManual ? 'Manual Redemption' : 'Redeemed');
 
         $description = "Discount applied: {$savings}";
-        $orderNumber = $affiliateReporting->orderNumber($usage);
-        $orderId = $affiliateReporting->orderId($usage);
+        $orderNumber = $affiliateReporting->orderNumberData($usage);
+        $orderId = $affiliateReporting->orderIdData($usage);
 
         if ($hasOrder && $orderNumber !== null) {
             $description .= " • Order: {$orderNumber}";
-        } elseif ($usage->redeemedBy) {
+        } elseif ($usage->hasRedeemedBy) {
             $description .= " • Customer: {$this->getCustomerName($usage)}";
         }
 
-        $affiliateContext = $affiliateReporting->resolve($usage);
+        $affiliateContext = $affiliateReporting->resolveData($usage);
         $affiliateLabel = $affiliateReporting->affiliateLabel($affiliateContext);
         $sourceMediumLabel = $affiliateReporting->sourceMediumLabel($affiliateContext);
         $campaign = $affiliateContext['campaign'];
@@ -208,8 +159,8 @@ final class VoucherUsageTimelineWidget extends Widget
         $details = [
             'savings' => $savings,
             'currency' => $usage->currency,
-            'cart_identifier' => $usage->metadata['cart_identifier'] ?? $usage->cart_identifier ?? null,
-            'user_identifier' => $usage->metadata['user_identifier'] ?? $usage->user_identifier ?? null,
+            'cart_identifier' => $usage->metadata['cart_identifier'] ?? $usage->cartIdentifier ?? null,
+            'user_identifier' => $usage->metadata['user_identifier'] ?? $usage->userIdentifier,
             'channel' => $usage->channel,
             'notes' => $usage->notes,
             'order_id' => $orderId,
@@ -238,56 +189,58 @@ final class VoucherUsageTimelineWidget extends Widget
             $details['grand_total'] = $usage->metadata['grand_total'] ?? null;
         }
 
+        $timestamp = CarbonImmutable::createFromInterface($usage->usedAt);
+
         return [
             'id' => $usage->id,
             'type' => $hasOrder ? 'order_redemption' : ($isManual ? 'manual_redemption' : 'redemption'),
             'title' => $title,
             'description' => $description,
-            'timestamp' => $usage->used_at,
-            'timestamp_human' => $usage->used_at->diffForHumans(),
+            'timestamp' => $timestamp,
+            'timestamp_human' => $timestamp->diffForHumans(),
             'icon' => $this->getEventIcon($usage),
             'color' => $this->getEventColor($usage),
             'details' => $details,
         ];
     }
 
-    protected function getCustomerName(VoucherUsage $usage): string
+    protected function getCustomerName(VoucherUsageData $usage): string
     {
-        if (! $usage->redeemedBy) {
+        if (! $usage->hasRedeemedBy) {
             return 'Guest';
         }
 
-        if (isset($usage->redeemedBy->name)) {
-            return $usage->redeemedBy->name;
+        if ($usage->redeemedByName !== null) {
+            return $usage->redeemedByName;
         }
 
-        if (isset($usage->redeemedBy->email)) {
-            return $usage->redeemedBy->email;
+        if ($usage->redeemedByEmail !== null) {
+            return $usage->redeemedByEmail;
         }
 
-        return (string) ($usage->user_identifier ?? 'Guest');
+        return $usage->userIdentifier !== '' ? $usage->userIdentifier : 'Guest';
     }
 
-    protected function getEventIcon(VoucherUsage $usage): string
+    protected function getEventIcon(VoucherUsageData $usage): string
     {
-        if ($usage->isOrderRedemption()) {
+        if ($usage->isOrderRedemption) {
             return 'heroicon-o-shopping-bag';
         }
 
-        if ($usage->channel === VoucherUsage::CHANNEL_MANUAL) {
+        if ($usage->channel === VoucherUsageData::CHANNEL_MANUAL) {
             return 'heroicon-o-hand-raised';
         }
 
         return 'heroicon-o-check-circle';
     }
 
-    protected function getEventColor(VoucherUsage $usage): string
+    protected function getEventColor(VoucherUsageData $usage): string
     {
-        if ($usage->isOrderRedemption()) {
+        if ($usage->isOrderRedemption) {
             return 'success';
         }
 
-        if ($usage->channel === VoucherUsage::CHANNEL_MANUAL) {
+        if ($usage->channel === VoucherUsageData::CHANNEL_MANUAL) {
             return 'info';
         }
 

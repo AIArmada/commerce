@@ -8,7 +8,7 @@ use AIArmada\FilamentVouchers\Exports\VoucherUsageExporter;
 use AIArmada\FilamentVouchers\Resources\VoucherResource;
 use AIArmada\FilamentVouchers\Support\AffiliateReportingContextResolver;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
-use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
+use AIArmada\Vouchers\Data\VoucherUsageData;
 use Filament\Actions\ExportAction;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -16,6 +16,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class VoucherUsagesTable
 {
@@ -53,9 +54,9 @@ final class VoucherUsagesTable
         $filters[] = SelectFilter::make('channel')
             ->label('Channel')
             ->options([
-                VoucherUsage::CHANNEL_AUTOMATIC => 'Automatic',
-                VoucherUsage::CHANNEL_MANUAL => 'Manual',
-                VoucherUsage::CHANNEL_API => 'API',
+                VoucherUsageData::CHANNEL_AUTOMATIC => 'Automatic',
+                VoucherUsageData::CHANNEL_MANUAL => 'Manual',
+                VoucherUsageData::CHANNEL_API => 'API',
             ]);
 
         return $table
@@ -64,22 +65,22 @@ final class VoucherUsagesTable
             ->columns([
                 TextColumn::make('user_identifier')
                     ->label('User')
-                    ->state(static fn (VoucherUsage $record): string => $record->user_identifier)
+                    ->state(static fn (Model $record): string => (string) $record->getAttribute('user_identifier'))
                     ->wrap()
                     ->placeholder('N/A'),
 
                 TextColumn::make('voucher.code')
                     ->label('Voucher')
                     ->searchable()
-                    ->url(fn (VoucherUsage $record): ?string => $record->voucher ? VoucherResource::getUrl('view', ['record' => $record->voucher]) : null)
+                    ->url(fn (Model $record): ?string => ($voucher = $record->getRelationValue('voucher')) instanceof Model ? VoucherResource::getUrl('view', ['record' => $voucher]) : null)
                     ->placeholder('N/A'),
 
                 TextColumn::make('affiliate_reporting')
                     ->label('Affiliate')
-                    ->state(static fn (VoucherUsage $record): ?string => $affiliateReporting->affiliateLabel(
+                    ->state(static fn (Model $record): ?string => $affiliateReporting->affiliateLabel(
                         $affiliateReporting->resolve($record)
                     ))
-                    ->description(static fn (VoucherUsage $record): ?string => $affiliateReporting->sourceMediumLabel(
+                    ->description(static fn (Model $record): ?string => $affiliateReporting->sourceMediumLabel(
                         $affiliateReporting->resolve($record)
                     ))
                     ->wrap()
@@ -88,7 +89,7 @@ final class VoucherUsagesTable
 
                 TextColumn::make('affiliate_campaign')
                     ->label('Campaign')
-                    ->state(static fn (VoucherUsage $record): ?string => $affiliateReporting->resolve($record)['campaign'])
+                    ->state(static fn (Model $record): ?string => $affiliateReporting->resolve($record)['campaign'])
                     ->placeholder('—')
                     ->toggleable(isToggledHiddenByDefault: true),
 
@@ -96,28 +97,28 @@ final class VoucherUsagesTable
                     ->label('Channel')
                     ->badge()
                     ->color(static fn (string $state): string => match ($state) {
-                        VoucherUsage::CHANNEL_MANUAL => 'warning',
-                        VoucherUsage::CHANNEL_API => 'info',
+                        VoucherUsageData::CHANNEL_MANUAL => 'warning',
+                        VoucherUsageData::CHANNEL_API => 'info',
                         default => 'success',
                     })
                     ->icon(static fn (string $state): Heroicon => match ($state) {
-                        VoucherUsage::CHANNEL_MANUAL => Heroicon::OutlinedClipboardDocumentCheck,
-                        VoucherUsage::CHANNEL_API => Heroicon::OutlinedCommandLine,
+                        VoucherUsageData::CHANNEL_MANUAL => Heroicon::OutlinedClipboardDocumentCheck,
+                        VoucherUsageData::CHANNEL_API => Heroicon::OutlinedCommandLine,
                         default => Heroicon::OutlinedBolt,
                     }),
 
                 TextColumn::make('discount_amount')
                     ->label('Discount')
-                    ->formatStateUsing(static function ($state, VoucherUsage $record): string {
-                        return MoneyHelper::formatMoney((int) $state, (string) ($record->currency ?? config('filament-vouchers.default_currency', 'MYR')));
+                    ->formatStateUsing(static function ($state, Model $record): string {
+                        return MoneyHelper::formatMoney((int) $state, (string) ($record->getAttribute('currency') ?? config('filament-vouchers.default_currency', 'MYR')));
                     })
                     ->alignEnd(),
 
                 TextColumn::make('resolved_order_number')
                     ->label('Order Number')
                     ->toggleable()
-                    ->state(fn (VoucherUsage $record): ?string => $affiliateReporting->orderNumber($record))
-                    ->url(function (VoucherUsage $record) use ($affiliateReporting): ?string {
+                    ->state(fn (Model $record): ?string => $affiliateReporting->orderNumber($record))
+                    ->url(function (Model $record) use ($affiliateReporting): ?string {
                         $orderId = $affiliateReporting->orderId($record);
 
                         if ($orderId === null) {
@@ -144,7 +145,7 @@ final class VoucherUsagesTable
                     ->label('Notes?')
                     ->boolean()
                     ->tooltip('Voucher usage contains metadata or notes')
-                    ->state(static fn (VoucherUsage $record): bool => ! empty($record->metadata) || ! empty($record->notes))
+                    ->state(static fn (Model $record): bool => ! empty($record->getAttribute('metadata')) || ! empty($record->getAttribute('notes')))
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters($filters)

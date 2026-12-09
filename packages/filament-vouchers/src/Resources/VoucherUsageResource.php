@@ -5,13 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\FilamentVouchers\Resources;
 
 use AIArmada\CommerceSupport\Support\FilamentPermission;
-use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentVouchers\Resources\VoucherUsageResource\Pages\ListVoucherUsages;
 use AIArmada\FilamentVouchers\Resources\VoucherUsageResource\Tables\VoucherUsagesTable;
-use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
-use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
+use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
@@ -22,7 +19,13 @@ use UnitEnum;
 
 final class VoucherUsageResource extends Resource
 {
-    protected static ?string $model = VoucherUsage::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(LifecycleApi::class)->voucherUsageModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;
 
@@ -65,26 +68,18 @@ final class VoucherUsageResource extends Resource
     /**
      * Voucher usages do not have owner columns; scope via the related voucher.
      *
-     * @return Builder<VoucherUsage>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<VoucherUsage> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery();
 
         if (! OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
             return $query;
         }
 
-        $voucherQuery = Voucher::query()->select('id');
-
-        $voucherQuery = OwnerQuery::applyToEloquentBuilder(
-            $voucherQuery,
-            OwnerContext::resolve(),
-            OwnerScopeConfigFactory::fromConfig('vouchers.owner')->includeGlobal,
-        );
-
-        return $query->whereIn('voucher_id', $voucherQuery);
+        return $query->whereIn('voucher_id', app(LifecycleApi::class)->visibleVoucherIds());
     }
 
     public static function getNavigationGroup(): string | UnitEnum | null

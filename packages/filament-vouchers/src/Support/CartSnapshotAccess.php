@@ -10,7 +10,7 @@ use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
+use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
@@ -36,7 +36,7 @@ final class CartSnapshotAccess
 
         $config = CartSnapshot::ownerScopingEnabled()
             ? CartSnapshot::ownerScopeConfig()
-            : Voucher::ownerScopeConfig();
+            : OwnerScopeConfigFactory::forModelClass(app(LifecycleApi::class)->voucherModelClass());
         $owner = OwnerContext::resolveConfigured($config);
         OwnerContext::assertResolvedOrExplicitGlobal($owner);
 

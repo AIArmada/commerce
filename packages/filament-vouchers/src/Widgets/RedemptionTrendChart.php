@@ -4,12 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Widgets;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerQuery;
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentVouchers\Resources\VoucherUsageResource;
-use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
-use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
+use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Collection;
@@ -97,40 +93,14 @@ final class RedemptionTrendChart extends ChartWidget
         $startDate = CarbonImmutable::now()->subDays($days)->startOfDay();
         $endDate = CarbonImmutable::now()->endOfDay();
 
-        $usageQuery = VoucherUsage::query();
-
-        $dateExpression = 'DATE(used_at)';
-
-        if (OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
-            $voucherQuery = Voucher::query()->select('id');
-
-            $voucherQuery = OwnerQuery::applyToEloquentBuilder(
-                $voucherQuery,
-                OwnerContext::resolve(),
-                OwnerScopeConfigFactory::fromConfig('vouchers.owner')->includeGlobal,
-            );
-
-            $usageQuery->whereIn('voucher_id', $voucherQuery);
-        }
-
-        /** @var Collection<string, object{date: string, count: int}> $redemptions */
-        $redemptions = $usageQuery
-            ->selectRaw("{$dateExpression} as date, COUNT(*) as count")
-            ->where('used_at', '>=', $startDate)
-            ->where('used_at', '<=', $endDate)
-            ->groupByRaw($dateExpression)
-            ->orderBy('date')
-            ->get()
-            ->keyBy('date');
+        $counts = app(LifecycleApi::class)->dailyRedemptionCounts($startDate, $endDate);
 
         $result = collect();
 
         for ($date = $startDate->copy(); $date <= $endDate; $date = $date->addDay()) {
-            $dateStr = $date->format('Y-m-d');
-            $dateData = $redemptions->get($dateStr);
             $result->push([
                 'date' => $date->format('M j'),
-                'count' => $dateData !== null ? (int) data_get($dateData, 'count', 0) : 0,
+                'count' => $counts[$date->format('Y-m-d')] ?? 0,
             ]);
         }
 

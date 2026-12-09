@@ -6,13 +6,13 @@ namespace AIArmada\FilamentVouchers\Resources\VoucherWalletResource\Tables;
 
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\FilamentVouchers\Resources\VoucherResource;
-use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\JoinClause;
 
 final class VoucherWalletsTable
@@ -60,7 +60,7 @@ final class VoucherWalletsTable
                 IconColumn::make('is_claimed')
                     ->label('Claimed')
                     ->boolean()
-                    ->state(fn (VoucherWallet $record): bool => $record->claimed_at !== null),
+                    ->state(fn (Model $record): bool => $record->getAttribute('claimed_at') !== null),
 
                 TextColumn::make('claimed_at')
                     ->label('Claimed At')
@@ -71,7 +71,7 @@ final class VoucherWalletsTable
                 IconColumn::make('is_redeemed')
                     ->label('Redeemed')
                     ->boolean()
-                    ->state(fn (VoucherWallet $record): bool => $record->redeemed_at !== null),
+                    ->state(fn (Model $record): bool => $record->getAttribute('redeemed_at') !== null),
 
                 TextColumn::make('redeemed_at')
                     ->label('Redeemed At')

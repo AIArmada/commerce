@@ -8,11 +8,12 @@ use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentVouchers\Resources\VoucherWalletResource\Pages\ListVoucherWallets;
 use AIArmada\FilamentVouchers\Resources\VoucherWalletResource\Tables\VoucherWalletsTable;
-use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
-use AIArmada\Vouchers\Features\Wallet\Models\VoucherWallet;
+use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
+use AIArmada\Vouchers\Features\Wallet\Api\WalletApi;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
@@ -23,7 +24,13 @@ use UnitEnum;
 
 final class VoucherWalletResource extends Resource
 {
-    protected static ?string $model = VoucherWallet::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(WalletApi::class)->walletModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedWallet;
 
@@ -75,26 +82,31 @@ final class VoucherWalletResource extends Resource
     }
 
     /**
-     * @return Builder<VoucherWallet>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<VoucherWallet> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery();
 
         if (! OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
             return $query;
         }
 
-        $voucherQuery = Voucher::query()->select('id');
-
-        $voucherQuery = OwnerQuery::applyToEloquentBuilder(
-            $voucherQuery,
-            OwnerContext::resolve(),
-            OwnerScopeConfigFactory::fromConfig('vouchers.owner')->includeGlobal,
+        $config = OwnerScopeConfigFactory::forModelClass(static::getModel());
+        $owner = OwnerContext::resolveConfigured($config);
+        OwnerContext::assertResolvedOrExplicitGlobal(
+            $owner,
+            sprintf('%s requires an owner context or explicit global context.', static::getModel()),
         );
 
-        return $query->forOwner(includeGlobal: false)->whereIn('voucher_id', $voucherQuery);
+        return OwnerQuery::applyToEloquentBuilder(
+            $query->withoutGlobalScope(OwnerScope::class),
+            $owner,
+            false,
+            $config->ownerTypeColumn,
+            $config->ownerIdColumn,
+        )->whereIn('voucher_id', app(LifecycleApi::class)->visibleVoucherIds());
     }
 
     public static function getNavigationBadgeColor(): string
