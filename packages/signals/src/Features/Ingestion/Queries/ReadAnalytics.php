@@ -104,6 +104,7 @@ final readonly class ReadAnalytics implements AnalyticsRead
             'sessions' => ['COUNT(DISTINCT (tracked_property_id, signal_session_id)) FILTER (WHERE signal_session_id IS NOT NULL)', []],
             'conversions' => ["COUNT(*) FILTER (WHERE event_category = 'conversion')", []],
             'conversion_rate' => ['COALESCE(ROUND(100.0 * ' . ReportActor::CONVERTED_VISITORS . ' / NULLIF(COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ')), 0), 2), 0)', []],
+            'event_ratio' => ['ROUND(COUNT(*) FILTER (WHERE event_name = ?)::numeric / NULLIF(COUNT(*) FILTER (WHERE event_name = ?), 0), 6)', [$specification->eventNames[0] ?? '', $specification->eventNames[1] ?? '']],
             'distinct' => ['COUNT(DISTINCT ' . $this->dimension($specification->field ?? '') . ')', []],
             default => $this->numericMetric($specification),
         };

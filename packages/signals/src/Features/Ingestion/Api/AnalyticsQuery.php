@@ -10,7 +10,7 @@ use InvalidArgumentException;
 
 final readonly class AnalyticsQuery
 {
-    public const array METRICS = ['count', 'visitors', 'sessions', 'conversions', 'conversion_rate', 'distinct', 'sum', 'avg', 'min', 'max', 'median', 'percentile'];
+    public const array METRICS = ['count', 'visitors', 'sessions', 'conversions', 'conversion_rate', 'event_ratio', 'distinct', 'sum', 'avg', 'min', 'max', 'median', 'percentile'];
 
     public const array DIMENSIONS = ['day', 'event_name', 'event_category', 'tracked_property_id', 'path', 'source', 'medium', 'campaign', 'currency'];
 
@@ -71,9 +71,13 @@ final readonly class AnalyticsQuery
         foreach ($conditions as $condition) {
             if (! SignalCondition::isSupportedField($condition['field']) || ! SignalCondition::isSupportedOperator($condition['operator'])
                 || mb_trim($condition['value']) === '' || mb_strlen($condition['value'], '8bit') > 1024
-                || (SignalCondition::operatorRequiresNumericComparison($condition['operator']) && (! SignalCondition::fieldSupportsNumericComparison($condition['field']) || ! is_numeric($condition['value'])))) {
+                || (SignalCondition::operatorRequiresNumericComparison($condition['operator']) && (SignalCondition::fieldSupportsNumericComparison($condition['field']) === false || is_numeric($condition['value']) === false))) {
                 throw new InvalidArgumentException('Unsupported analytics filter.');
             }
+        }
+
+        if ($metric === 'event_ratio' && (count($eventNames) !== 2 || count(array_unique($eventNames)) !== 2 || in_array('event_name', $dimensions, true) || in_array('event_category', $dimensions, true))) {
+            throw new InvalidArgumentException('Event ratio requires two distinct ordered event names (numerator, denominator) without an event name or category breakdown.');
         }
 
         if ($metric === 'distinct') {
@@ -81,7 +85,7 @@ final readonly class AnalyticsQuery
                 throw new InvalidArgumentException('Distinct requires an allowed event dimension.');
             }
         } elseif (in_array($metric, ['sum', 'avg', 'min', 'max', 'median', 'percentile'], true)) {
-            if ($field === null || (! in_array($field, self::NUMERIC_FIELDS, true) && preg_match('/\Aproperties\.[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+){0,7}\z/', $field) !== 1)) {
+            if ($field === null || (in_array($field, self::NUMERIC_FIELDS, true) === false && preg_match('/\Aproperties\.[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+){0,7}\z/', $field) !== 1)) {
                 throw new InvalidArgumentException('A numeric analytics metric requires an allowed numeric field.');
             }
 
@@ -92,6 +96,15 @@ final readonly class AnalyticsQuery
         } elseif ($field !== null) {
             throw new InvalidArgumentException('This analytics metric does not accept a field.');
         }
+    }
+
+    public function previousPeriod(): self
+    {
+        $from = new DateTimeImmutable($this->from);
+        $until = new DateTimeImmutable($this->until);
+        $days = (int) $from->diff($until)->days + 1;
+
+        return self::fromSettings($from->modify(sprintf('-%d days', $days))->format('Y-m-d'), $from->modify('-1 day')->format('Y-m-d'), $this->propertyId, $this->segmentId, $this->settings());
     }
 
     /** @param array<string, mixed> $settings */

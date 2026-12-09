@@ -94,6 +94,7 @@
     now: Date.now,
     schedule: window.setTimeout.bind(window),
     cancel: window.clearTimeout.bind(window),
+    onConsentDenied: function () { window.dispatchEvent(new Event('signals:consent-withdrawn')); },
     identifier: function () {
       if (!window.crypto || !window.crypto.getRandomValues) return null;
       var bytes = window.crypto.getRandomValues(new Uint8Array(16));
@@ -178,11 +179,10 @@
 
     var markerKey = 'signals:identified:' + writeKey + ':' + externalId;
 
-    if (sessionStorage.getItem(markerKey) === anonymousId) {
-      return;
-    }
-
-    sessionStorage.setItem(markerKey, anonymousId);
+    try {
+      if (sessionStorage.getItem(markerKey) === anonymousId) return;
+      sessionStorage.setItem(markerKey, anonymousId);
+    } catch (error) {}
 
     emit(identifyEndpoint, {
       write_key: writeKey,
@@ -294,11 +294,10 @@
 
     var key = 'signals:rule:' + (rule.id || rule.slug || rule.event_name) + ':' + marker;
 
-    if (sessionStorage.getItem(key) === '1') {
-      return false;
-    }
-
-    sessionStorage.setItem(key, '1');
+    try {
+      if (sessionStorage.getItem(key) === '1') return false;
+      sessionStorage.setItem(key, '1');
+    } catch (error) {}
 
     return true;
   }
@@ -509,24 +508,31 @@
       return;
     }
 
-    var geoKey = 'signals:geo-captured:' + writeKey;
+    var geoKey = 'signals:geo-captured:' + writeKey + ':' + sessionId;
 
-    if (sessionStorage.getItem(geoKey) === '1') {
-      return;
-    }
+    try { if (sessionStorage.getItem(geoKey) === '1') return; } catch (error) {}
 
     navigator.geolocation.getCurrentPosition(
       function (position) {
         if (!enabled) { return; }
-        sessionStorage.setItem(geoKey, '1');
-
-        emit(geoEndpoint, {
+        var data = {
           write_key: writeKey,
           session_identifier: sessionId,
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
-          accuracy: position.coords.accuracy || null
-        });
+          accuracy: position.coords.accuracy || null,
+          consent_revision: consentRevision
+        };
+        var attempts = 0;
+        function deliver() {
+          if (!enabled || data.consent_revision !== consentRevision || ++attempts > 6 || new URL(geoEndpoint, location.href).origin !== location.origin) return;
+          fetch(geoEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), credentials: 'same-origin' }).then(function (response) {
+            if (!enabled) return;
+            if (response.ok) { try { sessionStorage.setItem(geoKey, '1'); } catch (error) {} }
+            else if (response.status === 404 || response.status === 422 || response.status === 429 || response.status >= 500) setTimeout(deliver, Math.min(30000, 1000 * Math.pow(2, attempts - 1)));
+          }).catch(function () { if (enabled) setTimeout(deliver, Math.min(30000, 1000 * Math.pow(2, attempts - 1))); });
+        }
+        deliver();
       },
       function () {},
       { timeout: 10000, maximumAge: 300000 }

@@ -80,6 +80,7 @@ function createSignalsTransport(options) {
         });
         if (Array.from(statuses.values()).some(function (receipt) { return receipt.code === 'consent_denied'; })) {
           clear();
+          if (typeof options.onConsentDenied === 'function') options.onConsentDenied();
           retry = [];
           return;
         }
