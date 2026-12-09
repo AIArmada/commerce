@@ -15,12 +15,12 @@ use InvalidArgumentException;
 use RuntimeException;
 use Throwable;
 
-final class CreateTrackingTokenAction
+final readonly class CreateTrackingTokenAction
 {
     public function __construct(
-        private readonly PayloadRedactor $redactor,
-        private readonly DestinationProtector $protector,
-        private readonly TrackingDeliveryEvents $deliveries,
+        private PayloadRedactor $redactor,
+        private DestinationProtector $protector,
+        private TrackingDeliveryEvents $deliveries,
     ) {}
 
     /** @param array<string, mixed>|null $metadata */

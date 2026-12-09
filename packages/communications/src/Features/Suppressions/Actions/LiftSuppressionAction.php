@@ -11,7 +11,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 use RuntimeException;
 
-final class LiftSuppressionAction
+final readonly class LiftSuppressionAction
 {
     public function handle(string $suppressionId): CommunicationSuppression
     {

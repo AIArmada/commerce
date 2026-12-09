@@ -10,10 +10,10 @@ use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Models\Communication;
 use RuntimeException;
 
-final class RetryCommunicationDeliveryAction
+final readonly class RetryCommunicationDeliveryAction
 {
     public function __construct(
-        private readonly StartDeliveryAttemptAction $startAttempt,
+        private StartDeliveryAttemptAction $startAttempt,
     ) {}
 
     /** @param array<array-key, mixed> $requestPayload */

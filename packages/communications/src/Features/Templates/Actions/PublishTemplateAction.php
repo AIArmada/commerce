@@ -13,7 +13,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 use RuntimeException;
 
-final class PublishTemplateAction
+final readonly class PublishTemplateAction
 {
     public function handle(string $versionId): CommunicationTemplateVersion
     {

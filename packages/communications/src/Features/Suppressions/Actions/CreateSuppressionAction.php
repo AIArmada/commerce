@@ -12,10 +12,10 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 use InvalidArgumentException;
 
-final class CreateSuppressionAction
+final readonly class CreateSuppressionAction
 {
     public function __construct(
-        private readonly PayloadRedactor $redactor,
+        private PayloadRedactor $redactor,
     ) {}
 
     /** @param array<string, mixed>|null $metadata */

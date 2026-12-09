@@ -12,14 +12,14 @@ use AIArmada\Communications\Contracts\SuppressionResolver;
 use AIArmada\Communications\Data\ConsentDecisionData;
 use AIArmada\Communications\Data\SuppressionDecisionData;
 
-final class ResolveCommunicationEligibilityAction
+final readonly class ResolveCommunicationEligibilityAction
 {
     public function __construct(
-        private readonly SuppressionResolver $suppressionResolver,
-        private readonly ConsentResolver $consentResolver,
-        private readonly PreferenceResolver $preferenceResolver,
-        private readonly QuietHoursResolver $quietHoursResolver,
-        private readonly RateLimiter $rateLimiter,
+        private SuppressionResolver $suppressionResolver,
+        private ConsentResolver $consentResolver,
+        private PreferenceResolver $preferenceResolver,
+        private QuietHoursResolver $quietHoursResolver,
+        private RateLimiter $rateLimiter,
     ) {}
 
     /**

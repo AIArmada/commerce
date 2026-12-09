@@ -20,7 +20,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 use RuntimeException;
 
-final class TransitionDeliveryAction
+final readonly class TransitionDeliveryAction
 {
     private const ALLOWED_TRANSITIONS = [
         'pending' => ['scheduled', 'queued', 'suppressed', 'unsubscribed', 'cancelled'],

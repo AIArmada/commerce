@@ -12,10 +12,10 @@ use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class RecordTrackingInteractionAction
+final readonly class RecordTrackingInteractionAction
 {
     public function __construct(
-        private readonly TrackingDeliveryEvents $deliveries,
+        private TrackingDeliveryEvents $deliveries,
     ) {}
 
     /** @param array<string, mixed>|null $metadata */

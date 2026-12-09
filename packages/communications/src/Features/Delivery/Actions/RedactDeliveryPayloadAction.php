@@ -10,10 +10,10 @@ use AIArmada\Communications\Features\Delivery\Models\CommunicationAttempt;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationEvent;
 
-final class RedactDeliveryPayloadAction
+final readonly class RedactDeliveryPayloadAction
 {
     public function __construct(
-        private readonly PayloadRedactor $redactor,
+        private PayloadRedactor $redactor,
     ) {}
 
     public function handleDelivery(string $deliveryId): CommunicationDelivery

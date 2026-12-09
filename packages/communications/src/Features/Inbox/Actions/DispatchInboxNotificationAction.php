@@ -15,11 +15,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Facades\DB;
 
-final class DispatchInboxNotificationAction
+final readonly class DispatchInboxNotificationAction
 {
     public function __construct(
-        private readonly ManageInboxEntries $inboxService,
-        private readonly InboxCommunicationCreator $communicationCreator,
+        private ManageInboxEntries $inboxService,
+        private InboxCommunicationCreator $communicationCreator,
     ) {}
 
     /** @param array<string, mixed>|null $data */
