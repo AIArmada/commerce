@@ -120,9 +120,10 @@ it('isolates fluent merge strategy selection across migration action instances',
     config(['cart.events' => false, 'cart.migration.merge_strategy' => 'add_quantities']);
 
     $storage = new InMemoryStorage;
+
     foreach (['one', 'two', 'three'] as $suffix) {
-        $storage->putItems('guest-'.$suffix, 'default', ['item-1' => ['quantity' => 2]], CartRevision::none());
-        $storage->putItems('user-'.$suffix, 'default', ['item-1' => ['quantity' => 5]], CartRevision::none());
+        $storage->putItems('guest-' . $suffix, 'default', ['item-1' => ['quantity' => 2]], CartRevision::none());
+        $storage->putItems('user-' . $suffix, 'default', ['item-1' => ['quantity' => 5]], CartRevision::none());
     }
 
     $registry = new CartMergeStrategyRegistry;
