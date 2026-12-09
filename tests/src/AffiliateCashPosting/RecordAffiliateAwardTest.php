@@ -716,6 +716,7 @@ test('identical retry still settles without new effects when the host later deni
     expect($first->disposition)->toBe(AffiliateOutcomeDisposition::Created);
 
     app()->bind(AffiliateAwardPolicy::class, fn (): FixtureAffiliateAwardPolicy => FixtureAffiliateAwardPolicy::deny());
+    $action = app(RecordAffiliateAward::class);
 
     $second = $action->post((string) $recipient->getKey(), $key, 700, 'MYR');
     expect($second->disposition)->toBe(AffiliateOutcomeDisposition::Replayed)
@@ -728,6 +729,7 @@ test('identical retry still settles without new effects when the host later deni
 
     app()->offsetUnset(AffiliateAwardPolicy::class);
     expect(app()->bound(AffiliateAwardPolicy::class))->toBeFalse();
+    $action = app(RecordAffiliateAward::class);
 
     $third = $action->post((string) $recipient->getKey(), $key, 700, 'MYR');
     expect($third->disposition)->toBe(AffiliateOutcomeDisposition::Replayed)

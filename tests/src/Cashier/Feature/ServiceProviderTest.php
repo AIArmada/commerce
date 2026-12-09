@@ -27,7 +27,7 @@ describe('CashierServiceProvider', function (): void {
 
         expect($provider)->not()->toBeNull();
 
-        $migrationsPath = base_path('vendor/laravel/cashier/database/migrations');
+        $migrationsPath = InstalledVersions::getInstallPath('laravel/cashier') . '/database/migrations';
         $isInstalled = class_exists(InstalledVersions::class)
             && InstalledVersions::isInstalled('laravel/cashier');
 
@@ -39,7 +39,10 @@ describe('CashierServiceProvider', function (): void {
         expect($pathsToPublish)->toBeArray()->not()->toBeEmpty();
 
         if (glob(database_path('migrations/*_create_customer_columns.php')) === []) {
-            expect($migratorPaths->contains($migrationsPath . '/2019_05_03_000001_create_customer_columns.php'))
+            $expectedMigration = realpath($migrationsPath . '/2019_05_03_000001_create_customer_columns.php');
+            $loadedMigrations = $migratorPaths->map(static fn (string $path): string => realpath($path) ?: $path)->all();
+
+            expect($expectedMigration !== false && in_array($expectedMigration, $loadedMigrations, true))
                 ->toBeTrue();
         }
     });

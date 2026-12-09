@@ -11,6 +11,7 @@ use AIArmada\Commerce\Tests\AffiliateCashPosting\Support\CashPostingFailureInjec
 use AIArmada\Commerce\Tests\AffiliateCashPosting\Support\FixtureAffiliateAwardPolicy;
 use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
 use Orchestra\Testbench\TestCase as Orchestra;
@@ -154,6 +155,8 @@ abstract class CashPostingTestCase extends Orchestra
         $app['config']->set('affiliates.owner.enabled', false);
         $app['config']->set('affiliates.owner.include_global', false);
         $app['config']->set('affiliates.registration.approval_mode', 'admin');
+
+        Relation::morphMap(['cashpost-owner' => Affiliate::class], merge: true);
     }
 
     protected function getPackageProviders($app): array
