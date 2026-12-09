@@ -5,8 +5,8 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
-use AIArmada\Signals\Features\Ingestion\Queries\ReadIngestionHealth;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Queries\ReadIngestionHealth;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalHourlyMetric;
@@ -25,7 +25,7 @@ it('refreshes only newly accepted local days and UTC hours, including a session 
     expect($worker->run())->toBe(['processed' => 1, 'days' => 1, 'hours' => 1])
         ->and(SignalDailyMetric::query()->sole()->bounced_sessions)->toBe(1);
 
-    $ingest->handle($property, $base + ['idempotency_key' => 'projection-2', 'occurred_at' => '2026-12-01T16:01:00Z'], false);
+    $ingest->handle($property, $base + ['idempotency_key' => 'projection-2', 'occurred_at' => '2026-12-02T00:01:00+08:00'], false);
     expect($worker->run())->toBe(['processed' => 1, 'days' => 2, 'hours' => 2])
         ->and($worker->run())->toBe(['processed' => 0, 'days' => 0, 'hours' => 0])
         ->and(SignalProjectionWork::query()->count())->toBe(0)
