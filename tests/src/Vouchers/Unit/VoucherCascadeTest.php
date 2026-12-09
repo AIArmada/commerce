@@ -311,6 +311,14 @@ it('protects quiet dependent saves with the same reference lock and connection a
         expect($reference->saveQuietly())->toBeTrue()
             ->and($second->table($reference->getTable())->where('voucher_id', $voucher->id)->count())->toBe(1);
 
+        $reference->metadata = ['save_mode' => 'ordinary'];
+        expect($reference->save())->toBeTrue()
+            ->and($reference->fresh()?->metadata)->toBe(['save_mode' => 'ordinary']);
+
+        $reference->metadata = ['save_mode' => 'quiet'];
+        expect($reference->saveQuietly())->toBeTrue()
+            ->and($reference->fresh()?->metadata)->toBe(['save_mode' => 'quiet']);
+
         $reference->voucher_id = (string) Str::uuid();
         expect(fn () => $reference->saveQuietly())->toThrow(InvalidArgumentException::class)
             ->and($second->table($reference->getTable())->where('voucher_id', $voucher->id)->count())->toBe(1);

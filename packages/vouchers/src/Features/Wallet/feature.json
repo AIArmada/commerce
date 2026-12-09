@@ -7,7 +7,7 @@
       "AIArmada\\Vouchers\\Features\\Wallet\\Actions\\RemoveVoucherFromWallet",
       "AIArmada\\Vouchers\\Features\\Wallet\\Actions\\TransitionWalletTimestamp",
       "AIArmada\\Vouchers\\Features\\Wallet\\Actions\\DeleteWalletEntry",
-      "AIArmada\\Vouchers\\Features\\Wallet\\Persistence\\VoucherWalletPersistenceModel"
+      "AIArmada\\Vouchers\\Features\\Wallet\\Models\\VoucherWallet"
     ]
   },
   "extensions": {}

@@ -17,7 +17,7 @@
     "table:voucher_usage": [
       "AIArmada\\Vouchers\\Features\\Lifecycle\\Actions\\RecordVoucherUsage",
       "AIArmada\\Vouchers\\Features\\Lifecycle\\Actions\\DeleteVoucher",
-      "AIArmada\\Vouchers\\Features\\Lifecycle\\Persistence\\VoucherUsagePersistenceModel"
+      "AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\VoucherUsage"
     ],
     "store:voucher-lookups": [
       "AIArmada\\Vouchers\\Features\\Lifecycle\\Persistence\\VoucherLookupCache"

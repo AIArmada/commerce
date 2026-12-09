@@ -6,7 +6,7 @@ namespace AIArmada\Vouchers\Features\Lifecycle\Models;
 
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
-use AIArmada\Vouchers\Features\Lifecycle\Persistence\VoucherUsagePersistenceModel;
+use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherReferenceLock;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
+use LogicException;
 use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -36,7 +38,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property-read string $user_identifier
  * @property-read string $cart_identifier
  */
-final class VoucherUsage extends VoucherUsagePersistenceModel implements Auditable
+final class VoucherUsage extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasUuids;
@@ -63,6 +65,33 @@ final class VoucherUsage extends VoucherUsagePersistenceModel implements Auditab
         'used_at',
         'target_definition',
     ];
+
+    /** @param array<string, mixed> $options */
+    public function save(array $options = []): bool
+    {
+        $voucherId = $this->getAttribute('voucher_id');
+
+        if (! is_string($voucherId) || $voucherId === '') {
+            throw new InvalidArgumentException('Voucher usage requires a voucher identity.');
+        }
+
+        if ($this->exists && $this->isDirty('voucher_id')) {
+            throw new InvalidArgumentException('Voucher usage cannot change its voucher identity.');
+        }
+
+        if ($this->exists) {
+            return parent::save($options);
+        }
+
+        return $this->getConnection()->transaction(function () use ($options, $voucherId): bool {
+            app(VoucherReferenceLock::class)->lockExisting(
+                $voucherId,
+                $this->getConnection()->getName() ?? throw new LogicException('Voucher usage requires a named connection.'),
+            );
+
+            return parent::save($options);
+        });
+    }
 
     public function getTable(): string
     {

@@ -12,14 +12,16 @@ use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Vouchers\Data\VoucherData;
+use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherReferenceLock;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherWalletReader;
 use AIArmada\Vouchers\Features\Lifecycle\Api\WalletVoucherState;
 use AIArmada\Vouchers\Features\Wallet\Api\WalletTimestampTransition;
-use AIArmada\Vouchers\Features\Wallet\Persistence\VoucherWalletPersistenceModel;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use InvalidArgumentException;
+use LogicException;
 use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -38,7 +40,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property-read Model|null $holder
  * @property-read Model|null $owner
  */
-final class VoucherWallet extends VoucherWalletPersistenceModel implements Auditable
+final class VoucherWallet extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasOwner;
@@ -62,6 +64,33 @@ final class VoucherWallet extends VoucherWalletPersistenceModel implements Audit
         'redeemed_at',
         'metadata',
     ];
+
+    /** @param array<string, mixed> $options */
+    public function save(array $options = []): bool
+    {
+        $voucherId = $this->getAttribute('voucher_id');
+
+        if (! is_string($voucherId) || $voucherId === '') {
+            throw new InvalidArgumentException('Voucher wallet entry requires a voucher identity.');
+        }
+
+        if ($this->exists && $this->isDirty('voucher_id')) {
+            throw new InvalidArgumentException('Voucher wallet entry cannot change its voucher identity.');
+        }
+
+        if ($this->exists) {
+            return parent::save($options);
+        }
+
+        return $this->getConnection()->transaction(function () use ($options, $voucherId): bool {
+            app(VoucherReferenceLock::class)->lockExisting(
+                $voucherId,
+                $this->getConnection()->getName() ?? throw new LogicException('Voucher wallet entry requires a named connection.'),
+            );
+
+            return parent::save($options);
+        });
+    }
 
     public function getTable(): string
     {
