@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\MorphPivot;
 
 final class PromotionTargetPivot extends MorphPivot
 {
+    protected $table = 'promotionables';
+
     /** @param array<string, mixed> $options */
     public function save(array $options = []): bool
     {

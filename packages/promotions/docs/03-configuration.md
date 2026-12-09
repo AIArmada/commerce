@@ -8,16 +8,11 @@ The promotions package exposes database and owner-scoping settings.
 
 ## Full configuration
 
+The package owns `promotions` and `promotionables` as fixed logical table names. Configure physical prefixes on the Laravel database connection.
+
 ```php
 // config/promotions.php
 return [
-    'database' => [
-        'tables' => [
-            'promotions' => 'promotions',
-            'promotionables' => 'promotionables',
-        ],
-    ],
-
     'defaults' => [
         'currency' => 'MYR',
     ],
@@ -42,7 +37,7 @@ Promotion owner tuples are enforced by the model and by the order-redemption lis
 
 ## Database settings
 
-- `database.tables.*` overrides table names.
+- Table names are fixed logical names (`promotions`, `promotionables`); physical prefixes come from the Laravel database connection.
 
 ## Defaults
 
@@ -56,7 +51,7 @@ If needed, override in your app-level published config. The package itself does 
 ## Accessing config in code
 
 ```php
-$table = config('promotions.database.tables.promotions');
+$table = (new \AIArmada\Promotions\Models\Promotion)->getTable();
 $scope = \AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory::fromConfig('promotions.owner');
 $ownerEnabled = $scope->enabled;
 $includeGlobal = $scope->includeGlobal;

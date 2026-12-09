@@ -98,12 +98,12 @@ it('rolls back promotion deletion if application target cleanup fails', function
         'promotionable_id' => (string) Str::uuid(),
     ]);
 
-    config()->set('promotions.database.tables.promotionables', 'missing_promotion_targets');
+    Schema::rename('promotionables', 'missing_promotion_targets');
 
     try {
         expect(fn () => app(DeletePromotion::class)->handle($promotion))->toThrow(QueryException::class);
     } finally {
-        config()->set('promotions.database.tables.promotionables', 'promotionables');
+        Schema::rename('missing_promotion_targets', 'promotionables');
     }
 
     expect(Promotion::query()->whereKey($promotion->id)->exists())->toBeTrue()

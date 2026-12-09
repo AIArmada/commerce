@@ -269,7 +269,7 @@ describe('Promotion Model - Extended Tests', function (): void {
             ->and($promotion->is_stackable)->toBeFalse()
             ->and($promotion->is_active)->toBeTrue()
             ->and($promotion->usage_count)->toBe(0)
-            ->and($promotion->getTable())->toBe(config('promotions.database.tables.promotions', 'promotions'));
+            ->and($promotion->getTable())->toBe('promotions');
     });
 
     describe('casts', function (): void {

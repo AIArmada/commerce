@@ -30,6 +30,7 @@ keywords:
 6. `docs/02-installation.md` when setup or publishing changes are involved
 
 ## Guardrails
+- Fixed logical tables: `promotions` and `promotionables`; all model and migration access follows the Laravel connection prefix.
 - Owns models, actions, services, events, calculations, and persistence rules.
 - If admin UI changes too, audit `filament-promotions`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
@@ -46,7 +47,7 @@ keywords:
 ## Key surfaces
 - Models: `Promotion`
 - Actions/Services: `Actions/CreatePromotion`, `Actions/DeactivatePromotion`, `Actions/IssueVouchersFromPromotion`, `Services/PromotionService`, `Support/PromotionPerformanceInsights`
-- Config `promotions.php`: `database` (→ `tables.promotions`, `tables.promotionables`), `defaults` (→ `currency`), `features` (→ `owner.enabled`, `owner.include_global`, `owner.auto_assign_on_create`)
+- Config `promotions.php`: `defaults` (→ `currency`), `features` (→ `owner.enabled`, `owner.include_global`, `owner.auto_assign_on_create`)
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

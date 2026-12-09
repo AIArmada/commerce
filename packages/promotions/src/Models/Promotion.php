@@ -125,10 +125,7 @@ class Promotion extends PromotionDeletionModel implements Auditable
         'usage_count' => 0,
     ];
 
-    public function getTable(): string
-    {
-        return (string) config('promotions.database.tables.promotions', 'promotions');
-    }
+    protected $table = 'promotions';
 
     public function products(): MorphToMany
     {
@@ -138,14 +135,14 @@ class Promotion extends PromotionDeletionModel implements Auditable
             return $this->morphedByMany(
                 Model::class,
                 'promotionable',
-                (string) config('promotions.database.tables.promotionables', 'promotionables')
+                'promotionables'
             )->whereRaw('1 = 0');
         }
 
         return $this->morphedByMany(
             $productClass,
             'promotionable',
-            (string) config('promotions.database.tables.promotionables', 'promotionables')
+            'promotionables'
         )->using(PromotionTargetPivot::class);
     }
 
@@ -157,14 +154,14 @@ class Promotion extends PromotionDeletionModel implements Auditable
             return $this->morphedByMany(
                 Model::class,
                 'promotionable',
-                (string) config('promotions.database.tables.promotionables', 'promotionables')
+                'promotionables'
             )->whereRaw('1 = 0');
         }
 
         return $this->morphedByMany(
             $categoryClass,
             'promotionable',
-            (string) config('promotions.database.tables.promotionables', 'promotionables')
+            'promotionables'
         )->using(PromotionTargetPivot::class);
     }
 

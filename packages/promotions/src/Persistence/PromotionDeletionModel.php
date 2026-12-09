@@ -75,7 +75,7 @@ abstract class PromotionDeletionModel extends Model
         $this->setKeysForSaveQuery($this->newModelQuery())->toBase()->delete();
 
         $this->getConnection()
-            ->table((string) config('promotions.database.tables.promotionables', 'promotionables'))
+            ->table('promotionables')
             ->where('promotion_id', $promotionId)
             ->delete();
 

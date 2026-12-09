@@ -3,13 +3,6 @@
 declare(strict_types=1);
 
 return [
-    'database' => [
-        'tables' => [
-            'promotions' => 'promotions',
-            'promotionables' => 'promotionables',
-        ],
-    ],
-
     'defaults' => [
         'currency' => 'MYR',
     ],

@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $promotionTable = (string) config('promotions.database.tables.promotions', 'promotions');
-
-        Schema::create($promotionTable, function (Blueprint $table): void {
+        Schema::create('promotions', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('name');
@@ -48,7 +46,7 @@ return new class extends Migration
             $table->unique('global_code_key', 'promotions_global_code_unique');
         });
 
-        Schema::create((string) config('promotions.database.tables.promotionables', 'promotionables'), function (Blueprint $table): void {
+        Schema::create('promotionables', function (Blueprint $table): void {
             $table->uuid('promotion_id');
             $table->uuidMorphs('promotionable');
 
