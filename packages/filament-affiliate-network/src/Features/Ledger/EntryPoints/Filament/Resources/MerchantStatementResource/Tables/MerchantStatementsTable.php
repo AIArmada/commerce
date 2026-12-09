@@ -5,10 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliateNetwork\Features\Ledger\EntryPoints\Filament\Resources\MerchantStatementResource\Tables;
 
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
-use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
-use AIArmada\AffiliateNetwork\Features\Ledger\Actions\MarkMerchantStatementPaid;
-use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
-use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
+use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Filament\Actions;
 use Filament\Forms\Components\TextInput;
@@ -16,6 +13,7 @@ use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 final class MerchantStatementsTable
 {
@@ -47,17 +45,17 @@ final class MerchantStatementsTable
 
                 TextColumn::make('commission_minor')
                     ->label('Commission')
-                    ->formatStateUsing(fn (MerchantStatement $record): string => MoneyFormatter::formatMinor($record->commission_minor, $record->currency))
+                    ->formatStateUsing(fn (Model $record): string => MoneyFormatter::formatMinor((int) $record->getAttribute('commission_minor'), (string) $record->getAttribute('currency')))
                     ->sortable(),
 
                 TextColumn::make('fee_minor')
                     ->label('Fee')
-                    ->formatStateUsing(fn (MerchantStatement $record): string => MoneyFormatter::formatMinor($record->fee_minor, $record->currency))
+                    ->formatStateUsing(fn (Model $record): string => MoneyFormatter::formatMinor((int) $record->getAttribute('fee_minor'), (string) $record->getAttribute('currency')))
                     ->toggleable(),
 
                 TextColumn::make('payout_minor')
                     ->label('Payout')
-                    ->formatStateUsing(fn (MerchantStatement $record): string => MoneyFormatter::formatMinor($record->payout_minor, $record->currency))
+                    ->formatStateUsing(fn (Model $record): string => MoneyFormatter::formatMinor((int) $record->getAttribute('payout_minor'), (string) $record->getAttribute('currency')))
                     ->badge()
                     ->color('success')
                     ->sortable(),
@@ -98,9 +96,9 @@ final class MerchantStatementsTable
                     ->icon('heroicon-o-paper-airplane')
                     ->color('info')
                     ->requiresConfirmation()
-                    ->visible(fn (MerchantStatement $record): bool => $record->status === SettlementStatus::Draft)
-                    ->action(function (MerchantStatement $record): void {
-                        app(IssueMerchantStatement::class)->execute((string) $record->getKey());
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === SettlementStatus::Draft)
+                    ->action(function (Model $record): void {
+                        app(LedgerApi::class)->issueMerchantStatement((string) $record->getKey());
 
                         Notification::make()
                             ->title('Statement issued')
@@ -111,19 +109,19 @@ final class MerchantStatementsTable
                     ->label('Mark Paid')
                     ->icon('heroicon-o-banknotes')
                     ->color('success')
-                    ->visible(fn (MerchantStatement $record): bool => in_array($record->status, [SettlementStatus::Draft, SettlementStatus::Issued], true))
+                    ->visible(fn (Model $record): bool => in_array($record->getAttribute('status'), [SettlementStatus::Draft, SettlementStatus::Issued], true))
                     ->form([
                         TextInput::make('payment_reference')
                             ->label('Payment reference')
                             ->maxLength(255)
                             ->nullable(),
                     ])
-                    ->action(function (MerchantStatement $record, array $data): void {
+                    ->action(function (Model $record, array $data): void {
                         $reference = is_string($data['payment_reference'] ?? null) && $data['payment_reference'] !== ''
                             ? $data['payment_reference']
                             : null;
 
-                        app(MarkMerchantStatementPaid::class)->execute((string) $record->getKey(), $reference);
+                        app(LedgerApi::class)->markMerchantStatementPaid((string) $record->getKey(), $reference);
 
                         Notification::make()
                             ->title('Statement marked paid')
@@ -135,9 +133,9 @@ final class MerchantStatementsTable
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->visible(fn (MerchantStatement $record): bool => in_array($record->status, [SettlementStatus::Draft, SettlementStatus::Issued], true))
-                    ->action(function (MerchantStatement $record): void {
-                        app(VoidMerchantStatement::class)->execute((string) $record->getKey());
+                    ->visible(fn (Model $record): bool => in_array($record->getAttribute('status'), [SettlementStatus::Draft, SettlementStatus::Issued], true))
+                    ->action(function (Model $record): void {
+                        app(LedgerApi::class)->voidMerchantStatement((string) $record->getKey());
 
                         Notification::make()
                             ->title('Statement voided')

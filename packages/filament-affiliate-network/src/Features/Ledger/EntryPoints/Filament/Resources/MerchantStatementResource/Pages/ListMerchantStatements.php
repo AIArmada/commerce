@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Ledger\EntryPoints\Filament\Resources\MerchantStatementResource\Pages;
 
-use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
+use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
 use AIArmada\AffiliateNetwork\Platform\RelatedModelResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -63,7 +63,7 @@ final class ListMerchantStatements extends ListRecords
                         OwnerContext::assertResolvedOrExplicitGlobal($owner);
                     }
 
-                    $statement = OwnerContext::withOwner($owner, fn () => app(GenerateMerchantStatement::class)->execute(
+                    $statement = OwnerContext::withOwner($owner, fn () => app(LedgerApi::class)->generateMerchantStatement(
                         (string) $site->getKey(),
                         (string) $data['currency'],
                         CarbonImmutable::parse((string) $data['period_start'])->startOfDay(),
@@ -72,7 +72,7 @@ final class ListMerchantStatements extends ListRecords
 
                     Notification::make()
                         ->title('Statement generated')
-                        ->body((string) $statement->statement_number)
+                        ->body($statement->statementNumber)
                         ->success()
                         ->send();
                 }),

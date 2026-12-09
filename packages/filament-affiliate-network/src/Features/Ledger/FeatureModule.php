@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Ledger;
 
-use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
+use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
 use AIArmada\FilamentAffiliateNetwork\Features\Ledger\Api\StatementLinks;
 use AIArmada\FilamentAffiliateNetwork\Features\Ledger\EntryPoints\Filament\Policies\MerchantStatementPolicy;
 use AIArmada\FilamentAffiliateNetwork\Features\Ledger\Queries\StatementResourceLinks;
@@ -21,6 +21,6 @@ final class FeatureModule implements FeatureModuleContract
 
     public function boot(Application $app): void
     {
-        Gate::policy(MerchantStatement::class, MerchantStatementPolicy::class);
+        Gate::policy($app->make(LedgerApi::class)->merchantStatementModelClass(), MerchantStatementPolicy::class);
     }
 }

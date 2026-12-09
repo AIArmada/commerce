@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliateNetwork\Features\Ledger\EntryPoints\Filament\Resources\MerchantStatementResource\Schemas;
 
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
-use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 
 final class MerchantStatementInfolist
 {
@@ -53,15 +53,15 @@ final class MerchantStatementInfolist
 
                         TextEntry::make('commission_minor')
                             ->label('Commission')
-                            ->formatStateUsing(fn (MerchantStatement $record): string => MoneyFormatter::formatMinor($record->commission_minor, $record->currency)),
+                            ->formatStateUsing(fn (Model $record): string => MoneyFormatter::formatMinor((int) $record->getAttribute('commission_minor'), (string) $record->getAttribute('currency'))),
 
                         TextEntry::make('fee_minor')
                             ->label('Fee')
-                            ->formatStateUsing(fn (MerchantStatement $record): string => MoneyFormatter::formatMinor($record->fee_minor, $record->currency)),
+                            ->formatStateUsing(fn (Model $record): string => MoneyFormatter::formatMinor((int) $record->getAttribute('fee_minor'), (string) $record->getAttribute('currency'))),
 
                         TextEntry::make('payout_minor')
                             ->label('Payout')
-                            ->formatStateUsing(fn (MerchantStatement $record): string => MoneyFormatter::formatMinor($record->payout_minor, $record->currency)),
+                            ->formatStateUsing(fn (Model $record): string => MoneyFormatter::formatMinor((int) $record->getAttribute('payout_minor'), (string) $record->getAttribute('currency'))),
                     ])
                     ->columns(4),
 
