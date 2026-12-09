@@ -15,10 +15,10 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use RuntimeException;
 
-final class RecordProviderEventAction
+final readonly class RecordProviderEventAction
 {
     public function __construct(
-        private readonly PayloadRedactor $redactor,
+        private PayloadRedactor $redactor,
     ) {}
 
     /** @param array<string, mixed> $payload */

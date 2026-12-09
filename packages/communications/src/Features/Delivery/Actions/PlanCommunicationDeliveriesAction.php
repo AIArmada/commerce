@@ -19,9 +19,9 @@ use Illuminate\Support\Facades\Event;
 use InvalidArgumentException;
 use Throwable;
 
-final class PlanCommunicationDeliveriesAction
+final readonly class PlanCommunicationDeliveriesAction
 {
-    public function __construct(private readonly DeliveryReferenceValidator $references) {}
+    public function __construct(private DeliveryReferenceValidator $references) {}
 
     /**
      * @param  array<PlannedDeliveryData>  $planned

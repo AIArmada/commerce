@@ -21,13 +21,13 @@ use Illuminate\Notifications\Notification;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class DispatchManagedNotificationAction
+final readonly class DispatchManagedNotificationAction
 {
     public function __construct(
-        private readonly CommunicationCreator $creator,
-        private readonly NotificationContentCapture $contentCapture,
-        private readonly DestinationResolver $destinationResolver,
-        private readonly ResolveCommunicationEligibilityAction $eligibility,
+        private CommunicationCreator $creator,
+        private NotificationContentCapture $contentCapture,
+        private DestinationResolver $destinationResolver,
+        private ResolveCommunicationEligibilityAction $eligibility,
     ) {}
 
     public function handle(

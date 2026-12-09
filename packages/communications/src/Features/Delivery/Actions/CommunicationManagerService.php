@@ -17,13 +17,13 @@ use RuntimeException;
 use stdClass;
 use Throwable;
 
-final class CommunicationManagerService implements CommunicationManager
+final readonly class CommunicationManagerService implements CommunicationManager
 {
     public function __construct(
-        private readonly DispatchManagedNotificationAction $dispatcher,
-        private readonly IdempotencyLock $idempotencyLock,
-        private readonly CommunicationReferenceWriter $referenceAttacher,
-        private readonly EventReferenceNormalizer $referenceNormalizer,
+        private DispatchManagedNotificationAction $dispatcher,
+        private IdempotencyLock $idempotencyLock,
+        private CommunicationReferenceWriter $referenceAttacher,
+        private EventReferenceNormalizer $referenceNormalizer,
     ) {}
 
     public function notify(

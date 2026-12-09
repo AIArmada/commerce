@@ -19,11 +19,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use RuntimeException;
 
-final class ApplyProviderEventAction implements ProviderEventProcessor
+final readonly class ApplyProviderEventAction implements ProviderEventProcessor
 {
     public function __construct(
-        private readonly PayloadRedactor $redactor,
-        private readonly TransitionDeliveryAction $transitions,
+        private PayloadRedactor $redactor,
+        private TransitionDeliveryAction $transitions,
     ) {}
 
     public const EVENT_STATUS_MAP = [

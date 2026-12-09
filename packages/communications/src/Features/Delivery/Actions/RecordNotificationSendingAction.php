@@ -12,7 +12,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 use RuntimeException;
 
-final class RecordNotificationSendingAction
+final readonly class RecordNotificationSendingAction
 {
     public function handle(string $communicationId, string $deliveryId): CommunicationDelivery
     {

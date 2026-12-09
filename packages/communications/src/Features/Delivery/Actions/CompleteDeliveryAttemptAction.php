@@ -9,10 +9,10 @@ use AIArmada\Communications\Contracts\PayloadRedactor;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationAttempt;
 use Carbon\CarbonImmutable;
 
-final class CompleteDeliveryAttemptAction
+final readonly class CompleteDeliveryAttemptAction
 {
     public function __construct(
-        private readonly PayloadRedactor $redactor,
+        private PayloadRedactor $redactor,
     ) {}
 
     /** @param array<array-key, mixed> $responsePayload */

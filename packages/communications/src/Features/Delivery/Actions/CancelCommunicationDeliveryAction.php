@@ -11,7 +11,7 @@ use AIArmada\Communications\Models\Communication;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 
-final class CancelCommunicationDeliveryAction
+final readonly class CancelCommunicationDeliveryAction
 {
     public function handle(string $deliveryId): CommunicationDelivery
     {
