@@ -15,14 +15,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
-/**
- * Service for managing customer segmentation.
- *
- * Provides methods for:
- * - Automatically segmenting customers based on rules
- * - Manually managing segment membership
- * - Bulk rebuilding segment memberships
- */
 final class SegmentationService
 {
     public function __construct(
@@ -41,9 +33,6 @@ final class SegmentationService
         return $this->rebuildAllSegmentsAction->forOwner($owner);
     }
 
-    /**
-     * Rebuild a single segment's customer list.
-     */
     public function rebuildSegment(Segment $segment): int
     {
         return $this->rebuildAllSegmentsAction->rebuildSegment($segment);
@@ -60,9 +49,6 @@ final class SegmentationService
         return app(EvaluateCustomerSegments::class)->customerMatchesSegment($customer, $segment);
     }
 
-    /**
-     * Add a customer to a manual segment.
-     */
     public function addToSegment(Customer $customer, Segment $segment): bool
     {
         if (! $this->customerAndSegmentShareOwner($customer, $segment)) {
@@ -82,9 +68,6 @@ final class SegmentationService
         }
     }
 
-    /**
-     * Remove a customer from a segment.
-     */
     public function removeFromSegment(Customer $customer, Segment $segment): bool
     {
         if (! $this->customerAndSegmentShareOwner($customer, $segment)) {

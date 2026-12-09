@@ -10,9 +10,6 @@ use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Event fired when a customer's segment membership changes.
- */
 final class CustomerSegmentChanged
 {
     use Dispatchable;

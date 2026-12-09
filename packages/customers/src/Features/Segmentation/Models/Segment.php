@@ -175,9 +175,6 @@ class Segment extends Model implements Auditable
         return $this->matchingCustomersQuery()->lazyById(500);
     }
 
-    /**
-     * Count customers matching the segment conditions without hydrating models.
-     */
     public function countMatchingCustomers(): int
     {
         if (! $this->is_automatic) {

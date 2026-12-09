@@ -346,9 +346,6 @@ class Customer extends Model implements Auditable, HasMedia
         return $this->hasMany(app(CustomerNoteRelationModel::class)->note(), 'customer_id')->latest();
     }
 
-    /**
-     * Register media collections for customer files.
-     */
     public function registerMediaCollections(): void
     {
         $this->addMediaCollection('avatar')
@@ -371,9 +368,6 @@ class Customer extends Model implements Auditable, HasMedia
             ->acceptsFile(fn (File $file): bool => $file->size <= 10 * 1024 * 1024);
     }
 
-    /**
-     * Get the customer's avatar URL.
-     */
     public function getAvatarUrl(?string $conversion = ''): ?string
     {
         $media = $this->getFirstMedia('avatar');
@@ -403,9 +397,6 @@ class Customer extends Model implements Auditable, HasMedia
         ];
     }
 
-    /**
-     * Get the activity log name for categorization.
-     */
     protected function getActivityLogName(): string
     {
         return 'customers';

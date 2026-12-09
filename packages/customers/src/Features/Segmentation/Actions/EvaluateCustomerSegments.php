@@ -108,9 +108,6 @@ final readonly class EvaluateCustomerSegments
         return $matchingSegments;
     }
 
-    /**
-     * Check if a customer matches a segment's conditions.
-     */
     public function customerMatchesSegment(Customer $customer, Segment $segment): bool
     {
         $conditions = $segment->conditions ?? [];

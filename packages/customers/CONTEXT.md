@@ -38,6 +38,8 @@ keywords:
 - If admin UI changes too, audit `filament-customers`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- Segmentation supports rule-driven automatic membership and explicit manual assignments. `customers:rebuild-segments` rebuilds all automatic segments; `--segment=uuid` targets a single segment. Count matching customers without hydrating models. `CustomerSegmentChanged` reports membership changes.
+
 ## Decide fast
 - Use when: Customer records, commercial identity linkage, reusable saved addresses, or segmentation.
 - Skip when: Shared person identity (titles/credentials) — see persons; tenant identity — see organizations.

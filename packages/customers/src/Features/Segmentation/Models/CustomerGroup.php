@@ -113,25 +113,16 @@ class CustomerGroup extends Model implements Auditable
         return $this->members()->wherePivot('role', 'admin');
     }
 
-    /**
-     * Check if customer is a member.
-     */
     public function hasMember(Customer $customer): bool
     {
         return $this->members()->whereKey($customer->id)->exists();
     }
 
-    /**
-     * Check if customer is an admin.
-     */
     public function isAdmin(Customer $customer): bool
     {
         return $this->admins()->whereKey($customer->id)->exists();
     }
 
-    /**
-     * Get the remaining spending limit for this group.
-     */
     public function getRemainingSpendingLimit(): ?int
     {
         if ($this->spending_limit === null) {

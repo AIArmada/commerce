@@ -13,13 +13,6 @@ use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
-/**
- * Artisan command to rebuild automatic customer segments.
- *
- * Usage:
- *   php artisan customers:rebuild-segments          # Rebuild all segments
- *   php artisan customers:rebuild-segments --segment=uuid  # Rebuild specific segment
- */
 class RebuildSegmentsCommand extends Command
 {
     protected $signature = 'customers:rebuild-segments

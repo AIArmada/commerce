@@ -73,9 +73,6 @@ final readonly class RebuildAllSegments
         return $results;
     }
 
-    /**
-     * Rebuild a single segment's customer list.
-     */
     public function rebuildSegment(Segment $segment): int
     {
         if (Segment::ownerScopeConfig()->enabled) {

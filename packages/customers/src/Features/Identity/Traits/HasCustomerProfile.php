@@ -36,9 +36,6 @@ trait HasCustomerProfile
         return $this->hasOne(Customer::class, 'user_id');
     }
 
-    /**
-     * Get or create the customer profile for this user.
-     */
     public function getOrCreateCustomerProfile(): Customer
     {
         if (! $this->exists || $this->getKey() === null) {
@@ -86,17 +83,11 @@ trait HasCustomerProfile
         }
     }
 
-    /**
-     * Check if user has a customer profile.
-     */
     public function hasCustomerProfile(): bool
     {
         return $this->customerProfile()->exists();
     }
 
-    /**
-     * Check if customer accepts marketing.
-     */
     public function acceptsMarketing(): bool
     {
         $customerProfile = $this->customerProfile()->first();
@@ -108,9 +99,6 @@ trait HasCustomerProfile
         return $customerProfile->accepts_marketing;
     }
 
-    /**
-     * Get the customer's default shipping address.
-     */
     public function getDefaultShippingAddress(): ?Address
     {
         $customerProfile = $this->customerProfile()->first();
@@ -122,9 +110,6 @@ trait HasCustomerProfile
         return $customerProfile->primaryAddress('shipping');
     }
 
-    /**
-     * Get the customer's default billing address.
-     */
     public function getDefaultBillingAddress(): ?Address
     {
         $customerProfile = $this->customerProfile()->first();

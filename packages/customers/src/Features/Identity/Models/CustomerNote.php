@@ -99,17 +99,11 @@ class CustomerNote extends Model
         return $this->belongsTo($userModel ?? $fallbackUserModel ?? User::class, 'created_by');
     }
 
-    /**
-     * Check if this is an internal note.
-     */
     public function isInternal(): bool
     {
         return $this->is_internal;
     }
 
-    /**
-     * Check if this note is visible to customer.
-     */
     public function isVisibleToCustomer(): bool
     {
         return ! $this->is_internal;
