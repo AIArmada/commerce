@@ -219,9 +219,11 @@ it('rejects a matching email after verification is revoked', function (): void {
 });
 
 it('rejects acceptance after the recipient becomes a member through another path', function (): void {
+    $accept = AcceptInvitationAction::make();
+
     AddMemberAction::make()->handle($this->subject, $this->acceptor, MemberRole::Viewer);
 
-    expect(fn () => AcceptInvitationAction::make()->handle($this->invitation, $this->acceptor, 'known-invitation-token'))
+    expect(fn () => $accept->handle($this->invitation, $this->acceptor, 'known-invitation-token'))
         ->toThrow(InvalidInvitationException::class, 'The invitation recipient is already a member.');
 
     $members = app(MembershipMembersQuery::class);

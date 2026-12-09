@@ -12,6 +12,8 @@ use RuntimeException;
 
 final readonly class EnsureListPrice
 {
+    public function __construct(private SavePrice $savePrice) {}
+
     public function execute(
         PriceList $priceList,
         string $priceableType,
@@ -40,7 +42,7 @@ final readonly class EnsureListPrice
 
             if ($price === null) {
                 try {
-                    return app(SavePrice::class)->create([...$identity, ...$values]);
+                    return $this->savePrice->create([...$identity, ...$values]);
                 } catch (UniqueConstraintViolationException $exception) {
                     $price = (clone $query)->lockForUpdate()->first();
 

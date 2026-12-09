@@ -26,6 +26,7 @@ final readonly class AcceptInvitationAction
     public function __construct(
         private InvitationChannelManager $channels,
         private MembershipSubjectGuard $guard,
+        private MembershipMembersQuery $members,
     ) {}
 
     public function handle(MembershipInvitation $invitation, Model $user, string $token): void
@@ -83,7 +84,7 @@ final readonly class AcceptInvitationAction
                 throw new InvalidInvitationException('Ownership invitations cannot be accepted through the standard flow.');
             }
 
-            if (app(MembershipMembersQuery::class)->find($lockedSubject, $user) !== null) {
+            if ($this->members->find($lockedSubject, $user) !== null) {
                 throw new InvalidInvitationException('The invitation recipient is already a member.');
             }
 

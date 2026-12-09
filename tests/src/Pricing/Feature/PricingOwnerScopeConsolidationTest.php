@@ -111,7 +111,7 @@ it('assigns the active pricing owner when automatic assignment is disabled', fun
         $list = app(CreatePriceList::class)->execute(['name' => 'Explicit List', 'slug' => 'explicit-list', 'currency' => 'MYR']);
 
         $product = Product::query()->create(['name' => 'Explicit Priceable', 'price' => 1000]);
-        $ensure = app(EnsureListPrice::class);
+        $ensure = new EnsureListPrice(new SavePrice);
         $price = $ensure->execute($list, $product->getMorphClass(), $product->id, 900, 1000, 'MYR');
         $updated = $ensure->execute($list, $product->getMorphClass(), $product->id, 800, null, 'MYR');
 
