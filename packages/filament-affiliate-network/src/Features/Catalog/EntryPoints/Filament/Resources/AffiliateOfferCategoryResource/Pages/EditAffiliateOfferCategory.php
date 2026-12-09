@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferCategoryResource\Pages;
 
-use AIArmada\AffiliateNetwork\Features\Catalog\Actions\UpdateCategory;
-use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
-use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferCategoryResource;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
@@ -19,22 +18,23 @@ final class EditAffiliateOfferCategory extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        /** @var AffiliateOfferCategory $record */
         $parentId = $data['parent_id'] ?? null;
 
         if (is_scalar($parentId) && (string) $parentId !== '') {
-            /** @var AffiliateOfferCategory $parent */
-            $parent = OwnerContext::withOwner(null, fn (): AffiliateOfferCategory => AffiliateOfferCategory::query()
-                ->withoutOwnerScope()
-                ->whereKey((string) $parentId)
-                ->firstOrFail());
+            app(CatalogApi::class)->assertCategoryExistsUnscoped((string) $parentId);
 
-            $data['parent_id'] = (string) $parent->getKey();
+            $data['parent_id'] = (string) $parentId;
 
             self::assertParentIsNotSelfOrDescendant((string) $record->getKey(), $data['parent_id']);
         }
 
-        return $this->record = app(UpdateCategory::class)->execute($record, $data);
+        app(CatalogApi::class)->updateCategory((string) $record->getKey(), $data);
+
+        $model = static::getResource()::getModel();
+
+        return $this->record = $model::query()
+            ->withoutGlobalScope(OwnerScope::class)
+            ->findOrFail($record->getKey());
     }
 
     protected function getHeaderActions(): array
@@ -71,13 +71,7 @@ final class EditAffiliateOfferCategory extends EditRecord
 
             $seen[] = $currentId;
 
-            $lookupId = $currentId;
-
-            /** @var string|null $currentId */
-            $currentId = OwnerContext::withOwner(null, fn (): ?string => AffiliateOfferCategory::query()
-                ->withoutOwnerScope()
-                ->whereKey($lookupId)
-                ->value('parent_id'));
+            $currentId = app(CatalogApi::class)->categoryParentIdUnscoped($currentId);
 
             $depth++;
         }

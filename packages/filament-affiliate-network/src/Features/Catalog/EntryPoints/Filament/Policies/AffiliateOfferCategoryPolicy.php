@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Policies;
 
-use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
 use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use Illuminate\Contracts\Auth\Access\Authorizable;
+use Illuminate\Database\Eloquent\Model;
 
 final class AffiliateOfferCategoryPolicy
 {
@@ -15,7 +15,7 @@ final class AffiliateOfferCategoryPolicy
         return NetworkAdminAccess::allows($user);
     }
 
-    public function view(Authorizable $user, AffiliateOfferCategory $category): bool
+    public function view(Authorizable $user, Model $category): bool
     {
         return NetworkAdminAccess::allows($user);
     }
@@ -25,12 +25,12 @@ final class AffiliateOfferCategoryPolicy
         return NetworkAdminAccess::allows($user);
     }
 
-    public function update(Authorizable $user, AffiliateOfferCategory $category): bool
+    public function update(Authorizable $user, Model $category): bool
     {
         return NetworkAdminAccess::allows($user);
     }
 
-    public function delete(Authorizable $user, AffiliateOfferCategory $category): bool
+    public function delete(Authorizable $user, Model $category): bool
     {
         return NetworkAdminAccess::allows($user);
     }
@@ -40,12 +40,12 @@ final class AffiliateOfferCategoryPolicy
         return NetworkAdminAccess::allows($user);
     }
 
-    public function restore(Authorizable $user, AffiliateOfferCategory $category): bool
+    public function restore(Authorizable $user, Model $category): bool
     {
         return NetworkAdminAccess::allows($user);
     }
 
-    public function forceDelete(Authorizable $user, AffiliateOfferCategory $category): bool
+    public function forceDelete(Authorizable $user, Model $category): bool
     {
         return NetworkAdminAccess::allows($user);
     }

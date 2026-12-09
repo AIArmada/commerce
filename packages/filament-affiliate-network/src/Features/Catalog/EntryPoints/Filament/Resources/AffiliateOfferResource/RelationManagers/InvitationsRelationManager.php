@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers;
 
-use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\InviteAffiliateToOffer;
-use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RevokeOfferInvitation;
-use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferInvitation;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
@@ -17,6 +15,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class InvitationsRelationManager extends RelationManager
 {
@@ -76,7 +75,7 @@ final class InvitationsRelationManager extends RelationManager
                             ->default(true),
                     ])
                     ->action(function (array $data): void {
-                        app(InviteAffiliateToOffer::class)->execute(
+                        app(EnrollmentApi::class)->inviteAffiliateToOffer(
                             (string) $this->getOwnerRecord()->getKey(),
                             is_string($data['affiliate_id'] ?? null) && $data['affiliate_id'] !== '' ? $data['affiliate_id'] : null,
                             null,
@@ -91,9 +90,9 @@ final class InvitationsRelationManager extends RelationManager
                     ->color('danger')
                     ->icon('heroicon-o-no-symbol')
                     ->requiresConfirmation()
-                    ->visible(fn (AffiliateOfferInvitation $record): bool => $record->revoked_at === null)
-                    ->action(function (AffiliateOfferInvitation $record): void {
-                        app(RevokeOfferInvitation::class)->execute($record);
+                    ->visible(fn (Model $record): bool => $record->getAttribute('revoked_at') === null)
+                    ->action(function (Model $record): void {
+                        app(EnrollmentApi::class)->revokeOfferInvitation((string) $record->getKey());
                     }),
             ])
             ->bulkActions([]);

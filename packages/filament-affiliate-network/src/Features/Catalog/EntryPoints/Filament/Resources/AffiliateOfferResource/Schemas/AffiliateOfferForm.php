@@ -8,11 +8,9 @@ use AIArmada\AffiliateNetwork\Data\OfferSource;
 use AIArmada\AffiliateNetwork\Data\OfferStatus;
 use AIArmada\AffiliateNetwork\Data\OfferVisibility;
 use AIArmada\AffiliateNetwork\Data\SiteStatus;
-use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
-use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SiteRecord;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
-use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
@@ -243,7 +241,7 @@ final class AffiliateOfferForm
 
                         Select::make('fallback_offer_id')
                             ->label('Fallback offer')
-                            ->options(fn (?AffiliateOffer $record): array => self::fallbackOfferOptions($record))
+                            ->options(fn (?Model $record): array => self::fallbackOfferOptions($record))
                             ->searchable()
                             ->nullable()
                             ->placeholder('No fallback offer')
@@ -417,14 +415,14 @@ final class AffiliateOfferForm
      * @param  Builder<Model>  $query
      * @return Builder<Model>
      */
-    private static function siteOptions(Builder $query, ?AffiliateOffer $record): Builder
+    private static function siteOptions(Builder $query, ?Model $record): Builder
     {
         $query->withoutGlobalScope(OwnerScope::class)
             ->where(function (Builder $query) use ($record): void {
                 $query->where('status', SiteStatus::Verified->value)->whereNotNull('verified_at');
 
                 if ($record !== null) {
-                    $query->orWhereKey($record->site_id);
+                    $query->orWhereKey($record->getAttribute('site_id'));
                 }
             });
 
@@ -434,7 +432,7 @@ final class AffiliateOfferForm
             return $query;
         }
 
-        $site = app(SitesApi::class)->findByIdUnscoped((string) $record->site_id);
+        $site = app(SitesApi::class)->findByIdUnscoped((string) $record->getAttribute('site_id'));
         $owner = $site instanceof SiteRecord
             ? OwnerContext::fromTypeAndId($site->ownerType, $site->ownerId)
             : null;
@@ -443,8 +441,8 @@ final class AffiliateOfferForm
     }
 
     /**
-     * @param  Builder<AffiliateOfferCategory>  $query
-     * @return Builder<AffiliateOfferCategory>
+     * @param  Builder<Model>  $query
+     * @return Builder<Model>
      */
     private static function categoryOptions(Builder $query, Get $get): Builder
     {
@@ -485,21 +483,11 @@ final class AffiliateOfferForm
     /**
      * @return array<string, string>
      */
-    private static function fallbackOfferOptions(?AffiliateOffer $record): array
+    private static function fallbackOfferOptions(?Model $record): array
     {
-        $options = [];
-
-        $offers = AffiliateOffer::withoutGlobalScope(ScopesByBelongsToOwner::class)
-            ->where('status', OfferStatus::Published)
-            ->when($record !== null, fn (Builder $query): Builder => $query->whereKeyNot($record?->getKey()))
-            ->orderBy('name')
-            ->get(['id', 'name']);
-
-        foreach ($offers as $offer) {
-            $options[(string) $offer->getKey()] = (string) $offer->name;
-        }
-
-        return $options;
+        return app(CatalogApi::class)->publishedOfferOptions(
+            $record === null ? null : (string) $record->getKey(),
+        );
     }
 
     /**

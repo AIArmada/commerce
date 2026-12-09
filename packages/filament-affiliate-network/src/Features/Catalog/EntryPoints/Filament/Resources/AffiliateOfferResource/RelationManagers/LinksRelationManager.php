@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers;
 
-use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
-use AIArmada\AffiliateNetwork\Features\Ledger\Queries\LedgerReconciliationQuery;
+use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Filament\Actions\Action;
@@ -13,6 +12,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 final class LinksRelationManager extends RelationManager
 {
@@ -52,7 +52,7 @@ final class LinksRelationManager extends RelationManager
                     ->sortable(),
 
                 TextColumn::make('revenue')
-                    ->formatStateUsing(fn (AffiliateOfferLink $record): string => MoneyFormatter::formatMinor($record->revenue, $record->currency ?? config('affiliate-network.currency.default', 'MYR')))
+                    ->formatStateUsing(fn (Model $record): string => MoneyFormatter::formatMinor((int) $record->getAttribute('revenue'), (string) ($record->getAttribute('currency') ?? config('affiliate-network.currency.default', 'MYR'))))
                     ->sortable(),
 
                 TextColumn::make('currency')
@@ -65,7 +65,7 @@ final class LinksRelationManager extends RelationManager
                     ->color('info')
                     ->modalHeading('Ledger reconciliation')
                     ->modalDescription(function (): string {
-                        $report = app(LedgerReconciliationQuery::class)->reconcileOffer((string) $this->getOwnerRecord()->getKey());
+                        $report = app(LedgerApi::class)->reconcileOffer((string) $this->getOwnerRecord()->getKey());
 
                         if ($report['match']) {
                             return sprintf(
@@ -88,9 +88,13 @@ final class LinksRelationManager extends RelationManager
                     ->label('Reconcile')
                     ->icon('heroicon-o-scale')
                     ->color('gray')
-                    ->modalHeading(fn (AffiliateOfferLink $record): string => 'Reconcile link ' . $record->link?->slug)
-                    ->modalDescription(function (AffiliateOfferLink $record): string {
-                        $report = app(LedgerReconciliationQuery::class)->reconcileLink((string) $record->getKey());
+                    ->modalHeading(function (Model $record): string {
+                        $link = $record->getRelationValue('link');
+
+                        return 'Reconcile link ' . ($link instanceof Model ? (string) ($link->getAttribute('slug') ?? '') : '');
+                    })
+                    ->modalDescription(function (Model $record): string {
+                        $report = app(LedgerApi::class)->reconcileLink((string) $record->getKey());
 
                         if ($report['match']) {
                             return sprintf(

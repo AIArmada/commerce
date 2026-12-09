@@ -5,11 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers;
 
 use AIArmada\AffiliateNetwork\Data\CreativeType;
-use AIArmada\AffiliateNetwork\Features\Catalog\Actions\CreateCreative;
-use AIArmada\AffiliateNetwork\Features\Catalog\Actions\DeleteCreative;
-use AIArmada\AffiliateNetwork\Features\Catalog\Actions\UpdateCreative;
-use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
-use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -29,6 +25,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class CreativesRelationManager extends RelationManager
 {
@@ -41,7 +38,7 @@ final class CreativesRelationManager extends RelationManager
 
     public function form(Schema $schema): Schema
     {
-        $imported = fn (?AffiliateOfferCreative $record): bool => $record?->external_creative_id !== null;
+        $imported = fn (?Model $record): bool => $record?->getAttribute('external_creative_id') !== null;
 
         return $schema->components([
             TextInput::make('name')->required()->maxLength(255)->disabled($imported),
@@ -70,22 +67,22 @@ final class CreativesRelationManager extends RelationManager
                     ->badge()
                     ->formatStateUsing(fn (CreativeType | string $state): string => $state instanceof CreativeType ? $state->label() : (CreativeType::tryFrom((string) $state)?->label() ?? (string) $state)),
                 TextColumn::make('source')->badge()
-                    ->state(fn (AffiliateOfferCreative $record): string => $record->external_creative_id !== null ? 'Imported' : 'Manual'),
+                    ->state(fn (Model $record): string => $record->getAttribute('external_creative_id') !== null ? 'Imported' : 'Manual'),
                 TextColumn::make('source_program')->label('Source program')
-                    ->state(fn (AffiliateOfferCreative $record): ?string => $record->external_creative_id !== null
+                    ->state(fn (Model $record): ?string => $record->getAttribute('external_creative_id') !== null
                         ? (string) $this->getOwnerRecord()->getAttribute('external_program_id') : null),
-                TextColumn::make('asset')->state(fn (AffiliateOfferCreative $record): ?string => $record->getAssetUrl())
+                TextColumn::make('asset')->state(fn (Model $record): ?string => app(CatalogApi::class)->creativeAssetUrl((string) $record->getKey()))
                     ->url(fn (?string $state): ?string => $state, shouldOpenInNewTab: true)->limit(40),
                 IconColumn::make('is_active')->boolean(),
                 TextColumn::make('sort_order')->sortable(),
             ])
             ->headerActions([
-                CreateAction::make()->using(fn (array $data): AffiliateOfferCreative => $this->saveCreative($data)),
+                CreateAction::make()->using(fn (array $data): Model => $this->saveCreative($data)),
             ])
             ->recordActions([
-                EditAction::make()->using(fn (AffiliateOfferCreative $record, array $data): AffiliateOfferCreative => $this->saveCreative($data, $record)),
-                DeleteAction::make()->visible(fn (AffiliateOfferCreative $record): bool => $record->external_creative_id === null)
-                    ->using(fn (AffiliateOfferCreative $record): bool => $this->deleteCreative($record)),
+                EditAction::make()->using(fn (Model $record, array $data): Model => $this->saveCreative($data, $record)),
+                DeleteAction::make()->visible(fn (Model $record): bool => $record->getAttribute('external_creative_id') === null)
+                    ->using(fn (Model $record): bool => $this->deleteCreative($record)),
             ]);
     }
 
@@ -106,31 +103,38 @@ final class CreativesRelationManager extends RelationManager
     /**
      * @param  array<string, mixed>  $data
      */
-    public function saveCreative(array $data, ?AffiliateOfferCreative $record = null): AffiliateOfferCreative
+    public function saveCreative(array $data, ?Model $record = null): Model
     {
-        return $this->withOfferOwner(function () use ($data, $record): AffiliateOfferCreative {
-            /** @var AffiliateOffer $offer */
-            $offer = $this->getOwnerRecord();
+        return $this->withOfferOwner(function () use ($data, $record): Model {
+            $offerId = (string) $this->getOwnerRecord()->getKey();
+            $api = app(CatalogApi::class);
 
             if ($record !== null) {
-                $record = $offer->creatives()->whereKey($record->getKey())->firstOrFail();
+                $creative = $api->updateCreative((string) $record->getKey(), $data);
 
-                return app(UpdateCreative::class)->execute($record, $data);
+                return $this->relatedRecord($creative->id);
             }
 
-            return app(CreateCreative::class)->execute($offer, $data);
+            $creative = $api->createCreative($offerId, $data);
+
+            return $this->relatedRecord($creative->id);
         });
     }
 
-    private function deleteCreative(AffiliateOfferCreative $record): bool
+    private function deleteCreative(Model $record): bool
     {
-        return $this->withOfferOwner(function () use ($record): bool {
-            /** @var AffiliateOffer $offer */
-            $offer = $this->getOwnerRecord();
-            $creative = $offer->creatives()->whereKey($record->getKey())->firstOrFail();
+        return $this->withOfferOwner(fn (): bool => app(CatalogApi::class)->deleteCreative((string) $record->getKey()));
+    }
 
-            return app(DeleteCreative::class)->execute($creative);
-        });
+    private function relatedRecord(string $id): Model
+    {
+        $relationship = $this->getRelationship();
+
+        if ($relationship instanceof Relation) {
+            return $relationship->getQuery()->findOrFail($id);
+        }
+
+        return $relationship->findOrFail($id);
     }
 
     /**
@@ -147,11 +151,11 @@ final class CreativesRelationManager extends RelationManager
         abort_unless(NetworkAdminAccess::allows(), 403);
         $offerId = (string) $this->getOwnerRecord()->getKey();
 
-        $site = OwnerContext::withOwner(null, function () use ($offerId): AffiliateOffer {
-            return AffiliateOffer::query()->withoutOwnerScope()->whereKey($offerId)->firstOrFail();
-        });
+        $offer = app(CatalogApi::class)->findOfferUnscoped($offerId);
 
-        $siteRecord = app(SitesApi::class)->findByIdUnscoped((string) $site->site_id);
+        $siteRecord = $offer === null
+            ? null
+            : app(SitesApi::class)->findByIdUnscoped($offer->siteId);
         $owner = $siteRecord === null
             ? null
             : OwnerContext::fromTypeAndId($siteRecord->ownerType, $siteRecord->ownerId);

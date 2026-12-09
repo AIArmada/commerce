@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Catalog;
 
-use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
-use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Policies\AffiliateOfferCategoryPolicy;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Policies\AffiliateOfferPolicy;
 use AIArmada\FilamentAffiliateNetwork\Platform\FeatureModule as FeatureModuleContract;
@@ -18,7 +17,9 @@ final class FeatureModule implements FeatureModuleContract
 
     public function boot(Application $app): void
     {
-        Gate::policy(AffiliateOffer::class, AffiliateOfferPolicy::class);
-        Gate::policy(AffiliateOfferCategory::class, AffiliateOfferCategoryPolicy::class);
+        $catalog = $app->make(CatalogApi::class);
+
+        Gate::policy($catalog->offerModelClass(), AffiliateOfferPolicy::class);
+        Gate::policy($catalog->categoryModelClass(), AffiliateOfferCategoryPolicy::class);
     }
 }

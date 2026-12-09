@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers;
 
-use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
-use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RevokeOfferCoupon;
-use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
+use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -18,6 +16,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class CouponsRelationManager extends RelationManager
 {
@@ -87,7 +86,7 @@ final class CouponsRelationManager extends RelationManager
                             ? CarbonImmutable::parse($data['ends_at'])
                             : null;
 
-                        app(AssignOfferCoupon::class)->execute(
+                        app(AttributionApi::class)->assignOfferCoupon(
                             (string) $this->getOwnerRecord()->getKey(),
                             (string) $data['affiliate_id'],
                             (string) $data['code'],
@@ -102,9 +101,9 @@ final class CouponsRelationManager extends RelationManager
                     ->color('danger')
                     ->icon('heroicon-o-no-symbol')
                     ->requiresConfirmation()
-                    ->visible(fn (AffiliateOfferCoupon $record): bool => (bool) $record->is_active)
-                    ->action(function (AffiliateOfferCoupon $record): void {
-                        app(RevokeOfferCoupon::class)->execute((string) $record->getKey());
+                    ->visible(fn (Model $record): bool => (bool) $record->getAttribute('is_active'))
+                    ->action(function (Model $record): void {
+                        app(AttributionApi::class)->revokeOfferCoupon((string) $record->getKey());
                     }),
             ])
             ->bulkActions([]);

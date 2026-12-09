@@ -5,10 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers;
 
 use AIArmada\AffiliateNetwork\Data\LegStatus;
-use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
-use AIArmada\AffiliateNetwork\Features\Ledger\Actions\LockMaturedLegs;
-use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
-use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
@@ -18,6 +15,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -63,25 +61,25 @@ final class LegsRelationManager extends RelationManager
 
                 TextColumn::make('revenue_minor')
                     ->label('Revenue')
-                    ->formatStateUsing(fn (NetworkConversionLeg $record): string => MoneyFormatter::formatMinor($record->revenue_minor, $record->revenue_currency ?? $record->commission_currency))
+                    ->formatStateUsing(fn (Model $record): string => MoneyFormatter::formatMinor((int) $record->getAttribute('revenue_minor'), (string) ($record->getAttribute('revenue_currency') ?? $record->getAttribute('commission_currency'))))
                     ->sortable(),
 
                 TextColumn::make('commission_minor')
                     ->label('Commission')
-                    ->formatStateUsing(fn (NetworkConversionLeg $record): string => MoneyFormatter::formatMinor($record->commission_minor, $record->commission_currency))
+                    ->formatStateUsing(fn (Model $record): string => MoneyFormatter::formatMinor((int) $record->getAttribute('commission_minor'), (string) $record->getAttribute('commission_currency')))
                     ->badge()
                     ->color('success')
                     ->sortable(),
 
                 TextColumn::make('fee_minor')
                     ->label('Fee')
-                    ->formatStateUsing(fn (NetworkConversionLeg $record): string => MoneyFormatter::formatMinor($record->fee_minor, $record->commission_currency))
+                    ->formatStateUsing(fn (Model $record): string => MoneyFormatter::formatMinor((int) $record->getAttribute('fee_minor'), (string) $record->getAttribute('commission_currency')))
                     ->toggleable()
                     ->sortable(),
 
                 TextColumn::make('payout_minor')
                     ->label('Payout')
-                    ->formatStateUsing(fn (NetworkConversionLeg $record): string => MoneyFormatter::formatMinor($record->payout_minor, $record->commission_currency))
+                    ->formatStateUsing(fn (Model $record): string => MoneyFormatter::formatMinor((int) $record->getAttribute('payout_minor'), (string) $record->getAttribute('commission_currency')))
                     ->badge()
                     ->color('info')
                     ->sortable(),
@@ -111,7 +109,7 @@ final class LegsRelationManager extends RelationManager
                     ->color('info')
                     ->requiresConfirmation()
                     ->action(function (): void {
-                        app(LockMaturedLegs::class)->execute();
+                        app(LedgerApi::class)->lockMaturedLegs();
                     }),
             ])
             ->actions([
@@ -120,7 +118,7 @@ final class LegsRelationManager extends RelationManager
                     ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->color('danger')
                     ->icon('heroicon-o-arrow-uturn-left')
-                    ->visible(fn (NetworkConversionLeg $record): bool => $record->status === LegStatus::Posted && $record->parent_leg_id === null)
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === LegStatus::Posted && $record->getAttribute('parent_leg_id') === null)
                     ->form([
                         TextInput::make('reason')
                             ->label('Reason')
@@ -128,9 +126,9 @@ final class LegsRelationManager extends RelationManager
                             ->maxLength(120)
                             ->placeholder('refund, chargeback, clawback…'),
                     ])
-                    ->action(function (NetworkConversionLeg $record, array $data): void {
+                    ->action(function (Model $record, array $data): void {
                         try {
-                            app(ReverseConversionLeg::class)->execute((string) $record->getKey(), (string) $data['reason']);
+                            app(LedgerApi::class)->reverseConversionLeg((string) $record->getKey(), (string) $data['reason']);
                         } catch (InvalidArgumentException $exception) {
                             throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
                         }
@@ -141,7 +139,7 @@ final class LegsRelationManager extends RelationManager
                     ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->color('warning')
                     ->icon('heroicon-o-adjustments-horizontal')
-                    ->visible(fn (NetworkConversionLeg $record): bool => in_array($record->status, [LegStatus::Pending, LegStatus::Posted], true) && $record->parent_leg_id === null)
+                    ->visible(fn (Model $record): bool => in_array($record->getAttribute('status'), [LegStatus::Pending, LegStatus::Posted], true) && $record->getAttribute('parent_leg_id') === null)
                     ->form([
                         TextInput::make('adjustment_reference')
                             ->label('Adjustment reference')
@@ -156,9 +154,9 @@ final class LegsRelationManager extends RelationManager
                             ->required()
                             ->maxLength(120),
                     ])
-                    ->action(function (NetworkConversionLeg $record, array $data): void {
+                    ->action(function (Model $record, array $data): void {
                         try {
-                            app(AdjustConversionLeg::class)->execute(
+                            app(LedgerApi::class)->adjustConversionLeg(
                                 (string) $record->getKey(),
                                 (string) $data['adjustment_reference'],
                                 (int) $data['delta_revenue_minor'],

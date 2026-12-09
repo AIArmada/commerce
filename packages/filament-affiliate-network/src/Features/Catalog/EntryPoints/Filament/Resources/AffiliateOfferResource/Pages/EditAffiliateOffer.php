@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\Pages;
 
-use AIArmada\AffiliateNetwork\Features\Catalog\Actions\UpdateOffer;
-use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
-use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
-use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
+use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\Schemas\AffiliateOfferForm;
 use Filament\Actions;
@@ -22,13 +20,13 @@ final class EditAffiliateOffer extends EditRecord
     {
         $data = AffiliateOfferForm::normalizeData($data);
 
-        /** @var AffiliateOffer $record */
-        $site = app(SitesApi::class)->findByIdUnscoped((string) $record->site_id);
-        $owner = $site === null
-            ? null
-            : OwnerContext::fromTypeAndId($site->ownerType, $site->ownerId);
+        app(CatalogApi::class)->updateOffer((string) $record->getKey(), $data);
 
-        return $this->record = OwnerContext::withOwner($owner, fn (): Model => app(UpdateOffer::class)->execute($record, $data));
+        $model = static::getResource()::getModel();
+
+        return $this->record = $model::query()
+            ->withoutGlobalScope(ScopesByBelongsToOwner::class)
+            ->findOrFail($record->getKey());
     }
 
     protected function getHeaderActions(): array

@@ -7,12 +7,8 @@ namespace AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filamen
 use AIArmada\AffiliateNetwork\Data\OfferSource;
 use AIArmada\AffiliateNetwork\Data\OfferStatus;
 use AIArmada\AffiliateNetwork\Data\OfferVisibility;
-use AIArmada\AffiliateNetwork\Features\Catalog\Actions\ArchiveOffer;
-use AIArmada\AffiliateNetwork\Features\Catalog\Actions\PublishOffer;
-use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
-use AIArmada\AffiliateNetwork\Features\Catalog\Queries\OfferMetricsQuery;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
-use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
@@ -23,6 +19,8 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 final class AffiliateOffersTable
 {
@@ -49,7 +47,7 @@ final class AffiliateOffersTable
 
                 TextColumn::make('rate_base_bp')
                     ->label('Commission')
-                    ->formatStateUsing(fn (AffiliateOffer $record): string => $record->formattedRate())
+                    ->formatStateUsing(fn (Model $record): string => self::formattedRate($record))
                     ->sortable(),
 
                 TextColumn::make('network_fee_bp')
@@ -67,8 +65,8 @@ final class AffiliateOffersTable
 
                 TextColumn::make('epc')
                     ->label('EPC')
-                    ->state(function (AffiliateOffer $record): string {
-                        $metrics = app(OfferMetricsQuery::class)->forOffer($record->toRecord());
+                    ->state(function (Model $record): string {
+                        $metrics = app(CatalogApi::class)->offerMetrics((string) $record->getKey());
 
                         return MoneyFormatter::formatMinor((int) round($metrics->epcMinor), $metrics->currency);
                     })
@@ -76,12 +74,12 @@ final class AffiliateOffersTable
 
                 TextColumn::make('conversion_rate')
                     ->label('Conv. rate')
-                    ->state(fn (AffiliateOffer $record): string => number_format(app(OfferMetricsQuery::class)->forOffer($record->toRecord())->conversionRate * 100, 2) . '%')
+                    ->state(fn (Model $record): string => number_format(app(CatalogApi::class)->offerMetrics((string) $record->getKey())->conversionRate * 100, 2) . '%')
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('reversal_rate')
                     ->label('Reversal rate')
-                    ->state(fn (AffiliateOffer $record): string => number_format(app(OfferMetricsQuery::class)->forOffer($record->toRecord())->reversalRate * 100, 2) . '%')
+                    ->state(fn (Model $record): string => number_format(app(CatalogApi::class)->offerMetrics((string) $record->getKey())->reversalRate * 100, 2) . '%')
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('source')
@@ -131,21 +129,21 @@ final class AffiliateOffersTable
                     ->icon('heroicon-o-play')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->visible(fn (AffiliateOffer $record): bool => $record->status !== OfferStatus::Published)
-                    ->disabled(fn (AffiliateOffer $record): bool => ! self::isSiteVerified((string) $record->site_id))
-                    ->tooltip(fn (AffiliateOffer $record): ?string => self::isSiteVerified((string) $record->site_id)
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') !== OfferStatus::Published)
+                    ->disabled(fn (Model $record): bool => ! self::isSiteVerified((string) $record->getAttribute('site_id')))
+                    ->tooltip(fn (Model $record): ?string => self::isSiteVerified((string) $record->getAttribute('site_id'))
                         ? null
                         : 'Verify the site before publishing its offers.')
-                    ->action(function (AffiliateOffer $record): void {
-                        self::withOfferOwner($record, fn (): AffiliateOffer => app(PublishOffer::class)->execute($record));
+                    ->action(function (Model $record): void {
+                        self::withOfferOwner($record, fn (): mixed => app(CatalogApi::class)->publishOffer((string) $record->getKey()));
                     }),
                 Actions\Action::make('pause')
                     ->icon('heroicon-o-pause')
                     ->color('warning')
                     ->requiresConfirmation()
-                    ->visible(fn (AffiliateOffer $record): bool => $record->status === OfferStatus::Published)
-                    ->action(function (AffiliateOffer $record): void {
-                        self::withOfferOwner($record, fn (): AffiliateOffer => app(ArchiveOffer::class)->execute($record));
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === OfferStatus::Published)
+                    ->action(function (Model $record): void {
+                        self::withOfferOwner($record, fn (): mixed => app(CatalogApi::class)->archiveOffer((string) $record->getKey()));
                     }),
             ])
             ->bulkActions([
@@ -188,20 +186,38 @@ final class AffiliateOffersTable
         return app(SitesApi::class)->isVerified($siteId);
     }
 
+    private static function formattedRate(Model $record): string
+    {
+        if ($record->getAttribute('rate_fixed_minor') !== null) {
+            return MoneyFormatter::formatMinor(
+                (int) $record->getAttribute('rate_fixed_minor'),
+                (string) ($record->getAttribute('currency') ?? 'MYR'),
+            );
+        }
+
+        if ($record->getAttribute('rate_base_bp') === null) {
+            return '—';
+        }
+
+        return number_format(((int) $record->getAttribute('rate_base_bp')) / 100, 2) . '%';
+    }
+
     /**
      * @template TResult
      *
      * @param  callable(): TResult  $callback
      * @return TResult
      */
-    private static function withOfferOwner(AffiliateOffer $record, callable $callback): mixed
+    private static function withOfferOwner(Model $record, callable $callback): mixed
     {
-        $site = OwnerContext::withOwner(null, fn (): AffiliateSite => AffiliateSite::query()
-            ->withoutOwnerScope()
-            ->whereKey($record->site_id)
-            ->firstOrFail());
+        $siteId = (string) $record->getAttribute('site_id');
+        $site = app(SitesApi::class)->findByIdUnscoped($siteId);
 
-        $owner = OwnerContext::fromTypeAndId($site->owner_type, $site->owner_id);
+        if ($site === null) {
+            throw (new ModelNotFoundException)->setModel(app(SitesApi::class)->siteModelClass(), [$siteId]);
+        }
+
+        $owner = OwnerContext::fromTypeAndId($site->ownerType, $site->ownerId);
 
         return OwnerContext::withOwner($owner, $callback);
     }

@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources;
 
-use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferCategoryResource\Pages\CreateAffiliateOfferCategory;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferCategoryResource\Pages\EditAffiliateOfferCategory;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferCategoryResource\Pages\ListAffiliateOfferCategories;
@@ -17,11 +18,18 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class AffiliateOfferCategoryResource extends Resource
 {
-    protected static ?string $model = AffiliateOfferCategory::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(CatalogApi::class)->categoryModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedTag;
 
@@ -69,14 +77,14 @@ final class AffiliateOfferCategoryResource extends Resource
     }
 
     /**
-     * @return Builder<AffiliateOfferCategory>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<AffiliateOfferCategory> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery();
 
-        return $query->withoutOwnerScope();
+        return $query->withoutGlobalScope(OwnerScope::class);
     }
 
     public static function getPages(): array
