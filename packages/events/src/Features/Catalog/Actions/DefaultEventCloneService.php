@@ -13,12 +13,12 @@ use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-final class DefaultEventCloneService implements EventCloneService
+final readonly class DefaultEventCloneService implements EventCloneService
 {
     public function __construct(
-        private readonly CloneEventAction $cloneEvent,
-        private readonly CloneEventOccurrenceAction $cloneOccurrence,
-        private readonly CloneEventSessionAction $cloneSession,
+        private CloneEventAction $cloneEvent,
+        private CloneEventOccurrenceAction $cloneOccurrence,
+        private CloneEventSessionAction $cloneSession,
     ) {}
 
     public function cloneEvent(string $eventId, array $options = []): string

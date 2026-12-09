@@ -12,7 +12,7 @@ use AIArmada\Events\Platform\EventWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
-final class DeleteEventSessionAction
+final readonly class DeleteEventSessionAction
 {
     public function handle(EventSession $session): void
     {

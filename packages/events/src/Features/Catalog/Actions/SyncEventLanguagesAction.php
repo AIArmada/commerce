@@ -17,7 +17,7 @@ use RuntimeException;
  *
  * Rows outside the given scope are never touched.
  */
-final class SyncEventLanguagesAction
+final readonly class SyncEventLanguagesAction
 {
     /**
      * @param  Event|EventOccurrence|EventSession  $scope  Scope that owns the synced rows.

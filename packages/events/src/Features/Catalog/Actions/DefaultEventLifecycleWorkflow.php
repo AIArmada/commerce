@@ -41,7 +41,7 @@ use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-final class DefaultEventLifecycleWorkflow implements EventLifecycleWorkflow
+final readonly class DefaultEventLifecycleWorkflow implements EventLifecycleWorkflow
 {
     public function publish(string $eventId): void
     {

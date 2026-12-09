@@ -9,10 +9,10 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Platform\EventWriteGuard;
 use InvalidArgumentException;
 
-final class EnsureOccurrenceAction
+final readonly class EnsureOccurrenceAction
 {
     public function __construct(
-        private readonly CreateEventOccurrenceAction $createOccurrence,
+        private CreateEventOccurrenceAction $createOccurrence,
     ) {}
 
     /** @param array<string, mixed> $attributes */

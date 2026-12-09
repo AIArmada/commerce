@@ -32,7 +32,7 @@ use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class DeleteCatalogScopeDependents
+final readonly class DeleteCatalogScopeDependents
 {
     /**
      * Catalog child tables keyed by their scope columns.
@@ -64,7 +64,7 @@ final class DeleteCatalogScopeDependents
     ];
 
     public function __construct(
-        private readonly ExtensionRegistry $extensions,
+        private ExtensionRegistry $extensions,
     ) {}
 
     public function deleteForScope(string $scopeType, string $scopeId, ?string $morphClass = null): void

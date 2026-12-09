@@ -16,10 +16,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use InvalidArgumentException;
 
-final class UpdateEventOccurrenceAction
+final readonly class UpdateEventOccurrenceAction
 {
     public function __construct(
-        private readonly EventContentNormalizer $contentNormalizer,
+        private EventContentNormalizer $contentNormalizer,
     ) {}
 
     /**

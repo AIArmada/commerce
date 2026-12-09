@@ -14,7 +14,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-final class SaveEventTemplateAction
+final readonly class SaveEventTemplateAction
 {
     /**
      * @param  array<string, mixed>  $attributes

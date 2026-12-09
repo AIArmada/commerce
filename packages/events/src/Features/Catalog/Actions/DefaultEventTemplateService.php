@@ -26,7 +26,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
-final class DefaultEventTemplateService implements EventTemplateService
+final readonly class DefaultEventTemplateService implements EventTemplateService
 {
     private const array EVENT_OVERRIDES = [
         'title', 'slug', 'summary', 'description', 'type', 'visibility',
@@ -53,9 +53,9 @@ final class DefaultEventTemplateService implements EventTemplateService
     ];
 
     public function __construct(
-        private readonly EventContentNormalizer $contentNormalizer,
-        private readonly CreateEventOccurrenceAction $createOccurrence,
-        private readonly CreateEventSessionAction $createSession,
+        private EventContentNormalizer $contentNormalizer,
+        private CreateEventOccurrenceAction $createOccurrence,
+        private CreateEventSessionAction $createSession,
     ) {}
 
     public function publishedEventOptions(string $search): array

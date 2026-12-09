@@ -24,12 +24,12 @@ use RuntimeException;
  * completed, archived) and live occurrences refuse schedule changes.
  * Identical re-syncs are no-ops that still apply non-schedule attributes.
  */
-final class SyncPrimaryEventOccurrenceAction
+final readonly class SyncPrimaryEventOccurrenceAction
 {
     public function __construct(
-        private readonly CreateEventOccurrenceAction $createOccurrence,
-        private readonly UpdateEventOccurrenceAction $updateOccurrence,
-        private readonly EventLifecycleWorkflow $lifecycleWorkflow,
+        private CreateEventOccurrenceAction $createOccurrence,
+        private UpdateEventOccurrenceAction $updateOccurrence,
+        private EventLifecycleWorkflow $lifecycleWorkflow,
     ) {}
 
     /**

@@ -25,7 +25,7 @@ use RuntimeException;
  * only use roles inside the explicit filter. The scope is re-resolved from
  * persisted storage, so dirty in-memory attributes cannot redirect writes.
  */
-final class SyncEventInvolvementsAction
+final readonly class SyncEventInvolvementsAction
 {
     /**
      * @param  Event|EventOccurrence|EventSession  $scope  Scope that owns the synced rows.
