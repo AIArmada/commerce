@@ -77,7 +77,7 @@ final class LiveActivityReportService implements LiveActivityReportRead, ReportI
      */
     private function baseQuery(?string $trackedPropertyId, ?string $from, ?string $until, ?string $signalSegmentId): Builder
     {
-        return $this->segmentReportFilter->applyToEventQuery(SignalEvent::query()->forOwner(), $signalSegmentId)
+        return $this->segmentReportFilter->applyToEventQuery(SignalEvent::query()->forOwner()->whereNotIn('event_name', ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll']), $signalSegmentId)
             ->when(
                 filled($trackedPropertyId),
                 fn (Builder $query): Builder => $query->where('tracked_property_id', $trackedPropertyId)

@@ -16,6 +16,7 @@ use AIArmada\Signals\Features\Ingestion\Api\DevicesReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\GoalsReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\JourneyReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
+use AIArmada\Signals\Features\Ingestion\Api\SubjectExplorerRead;
 use AIArmada\Signals\Features\Ingestion\Api\RetentionReportRead;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Console\DiscoverSignalCatalogCommand;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Console\ProcessSignalInboxCommand;
@@ -211,6 +212,7 @@ it('binds the typed report read contracts for sibling packages', function (): vo
         DevicesReportRead::class,
         JourneyReportRead::class,
         LiveActivityReportRead::class,
+        SubjectExplorerRead::class,
     ] as $contract) {
         expect(app($contract))->toBeInstanceOf($contract);
     }

@@ -15,7 +15,9 @@ use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Journ
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\LiveActivityReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\PageViewsReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\RetentionReport;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\SessionExplorer;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\SignalsDashboard;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\VisitorExplorer;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource;
 
 final class AdminPanelContribution implements ContributionContract
@@ -34,6 +36,8 @@ final class AdminPanelContribution implements ContributionContract
             8 => config('filament-signals.features.goals_report', true) ? GoalsReport::class : null,
             9 => config('filament-signals.features.devices_report', true) ? DevicesReport::class : null,
             10 => config('filament-signals.features.event_explorer', true) ? EventExplorer::class : null,
+            11 => config('filament-signals.features.visitor_explorer', false) ? VisitorExplorer::class : null,
+            12 => config('filament-signals.features.session_explorer', false) ? SessionExplorer::class : null,
         ], static fn (?string $class): bool => $class !== null);
     }
 
