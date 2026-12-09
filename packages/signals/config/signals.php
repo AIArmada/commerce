@@ -23,6 +23,7 @@ return [
             'saved_reports' => $tablePrefix . 'saved_reports',
             'dashboards' => $tablePrefix . 'dashboards',
             'report_exports' => $tablePrefix . 'report_exports',
+            'report_schedules' => $tablePrefix . 'report_schedules',
             'alert_rules' => $tablePrefix . 'alert_rules',
             'alert_logs' => $tablePrefix . 'alert_logs',
             'alert_deliveries' => $tablePrefix . 'alert_deliveries',

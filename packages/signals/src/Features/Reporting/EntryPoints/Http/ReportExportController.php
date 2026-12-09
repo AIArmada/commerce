@@ -17,6 +17,11 @@ use InvalidArgumentException;
 
 final class ReportExportController
 {
+    public function index(Request $request, ReadReportExport $exports): JsonResponse
+    {
+        return response()->json(['exports' => $exports->recent($this->authorize($request))])->header('Cache-Control', 'private, no-store');
+    }
+
     public function create(Request $request, RequestReportExport $exports): JsonResponse
     {
         $requester = $this->authorize($request);

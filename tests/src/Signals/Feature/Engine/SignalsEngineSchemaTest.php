@@ -20,6 +20,7 @@ use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
 use AIArmada\Signals\Features\Reporting\Models\SignalHourlyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
+use AIArmada\Signals\Features\Reporting\Models\SignalReportSchedule;
 use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -40,6 +41,7 @@ function engineSignalsTables(): array
         (new SignalDailyMetric)->getTable(),
         (new SignalDashboard)->getTable(),
         (new SignalReportExport)->getTable(),
+        (new SignalReportSchedule)->getTable(),
         (new SignalSegment)->getTable(),
         (new SavedSignalReport)->getTable(),
         (new SignalAlertRule)->getTable(),

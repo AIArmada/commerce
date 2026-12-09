@@ -24,6 +24,18 @@ final readonly class ReadReportExport
         return ['id' => $record->id, 'status' => $record->status, 'format' => $record->format, 'rows' => $record->row_count, 'bytes' => $record->content_bytes, 'expires_at' => $record->expires_at->toIso8601String(), 'failure_code' => $record->failure_code];
     }
 
+    /** @return list<array<string, mixed>> */
+    public function recent(Model $requester): array
+    {
+        OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Report export access requires an owner context.');
+
+        return SignalReportExport::query()->forOwner()
+            ->where('requester_type', $requester->getMorphClass())->where('requester_id', (string) $requester->getKey())
+            ->where('expires_at', '>', CarbonImmutable::now())->orderByDesc('id')->limit(10)
+            ->get(['id', 'tracked_property_id', 'status', 'format', 'row_count', 'content_bytes', 'expires_at', 'failure_code'])
+            ->map(static fn (SignalReportExport $row): array => $row->toArray())->values()->all();
+    }
+
     /** @return array{format: string, content: string} */
     public function download(string $id, Model $requester): array
     {

@@ -35,6 +35,10 @@
     "table:signal_report_exports": [
       "AIArmada\\Signals\\Features\\Reporting\\Actions\\RequestReportExport",
       "AIArmada\\Signals\\Features\\Reporting\\Actions\\ProcessReportExports"
+    ],
+    "table:signal_report_schedules": [
+      "AIArmada\\Signals\\Features\\Reporting\\Actions\\AdministerReportSchedule",
+      "AIArmada\\Signals\\Features\\Reporting\\Actions\\ProcessReportSchedules"
     ]
   },
   "extensions": {}

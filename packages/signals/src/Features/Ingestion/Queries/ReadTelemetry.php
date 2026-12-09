@@ -48,6 +48,11 @@ final readonly class ReadTelemetry implements TelemetryRead
         return $details;
     }
 
+    public function propertyTimezone(string $id): string
+    {
+        return TrackedProperty::query()->forOwner()->whereKey($id)->firstOrFail(['timezone'])->timezone;
+    }
+
     public function propertyCurrency(string $id): ?string
     {
         $property = TrackedProperty::query()->forOwner()->whereKey($id)->first(['currency']);
