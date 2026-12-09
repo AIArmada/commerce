@@ -26,6 +26,7 @@ final readonly class TrustedOutcomeController
             'idempotency_key' => ['required', 'string', 'max:255'],
             'transaction_id' => ['required', 'string', 'max:255'],
             'revenue_minor' => ['required', 'integer', 'min:0'],
+            'refunded_minor' => ['sometimes', 'integer', 'min:0'],
             'currency' => ['required', 'string', 'size:3'],
             'external_id' => ['nullable', 'string', 'max:255'],
             'anonymous_id' => ['nullable', 'string', 'max:255'],

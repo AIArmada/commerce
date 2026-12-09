@@ -21,5 +21,6 @@ final readonly class DailyTelemetry
         public int $events,
         public int $conversions,
         public int $revenueMinor,
+        public int $refundedMinor,
     ) {}
 }

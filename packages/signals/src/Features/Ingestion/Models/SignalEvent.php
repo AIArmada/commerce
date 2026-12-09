@@ -40,6 +40,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $content
  * @property string|null $term
  * @property int $revenue_minor
+ * @property int $refunded_minor
  * @property string $currency
  * @property array<string, mixed>|null $properties
  * @property array<string, mixed>|null $property_types
@@ -81,6 +82,7 @@ final class SignalEvent extends Model
         'content',
         'term',
         'revenue_minor',
+        'refunded_minor',
         'currency',
         'properties',
         'property_types',
@@ -92,6 +94,7 @@ final class SignalEvent extends Model
     protected $casts = [
         'occurred_at' => 'immutable_datetime',
         'revenue_minor' => 'integer',
+        'refunded_minor' => 'integer',
         'properties' => 'array',
         'property_types' => 'array',
     ];

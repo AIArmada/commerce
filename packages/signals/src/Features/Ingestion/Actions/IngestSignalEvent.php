@@ -46,10 +46,11 @@ final readonly class IngestSignalEvent
             ?? ($trusted ? $sourceEventId : null);
 
         $revenueMinor = $trusted ? $this->normalizeRevenueMinor($payload['revenue_minor'] ?? 0) : 0;
+        $refundedMinor = $trusted ? $this->normalizeRevenueMinor($payload['refunded_minor'] ?? 0) : 0;
         $propertyCurrency = SignalCurrency::code($trackedProperty->currency);
         $payloadCurrency = $trusted ? SignalCurrency::normalize($payload['currency'] ?? null) : null;
 
-        if ($payloadCurrency !== null && $payloadCurrency !== $propertyCurrency && $revenueMinor > 0) {
+        if ($payloadCurrency !== null && $payloadCurrency !== $propertyCurrency && ($revenueMinor > 0 || $refundedMinor > 0)) {
             throw new InvalidArgumentException(sprintf(
                 'Cannot record [%s] revenue on a tracked property reporting in [%s].',
                 $payloadCurrency,
@@ -83,6 +84,7 @@ final readonly class IngestSignalEvent
                 $properties,
                 $propertyTypes,
                 $revenueMinor,
+                $refundedMinor,
                 $currency
             ): SignalEvent {
                 $identity = $this->resolveIdentity($trackedProperty, $payload, $occurredAt);
@@ -107,6 +109,7 @@ final readonly class IngestSignalEvent
                     'content' => $payload['content'] ?? ($payload['utm_content'] ?? $session?->utm_content),
                     'term' => $payload['term'] ?? ($payload['utm_term'] ?? $session?->utm_term),
                     'revenue_minor' => $revenueMinor,
+                    'refunded_minor' => $refundedMinor,
                     'currency' => $currency,
                     'properties' => $properties,
                     'property_types' => $propertyTypes,

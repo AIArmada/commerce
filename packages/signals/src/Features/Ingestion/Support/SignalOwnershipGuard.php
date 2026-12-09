@@ -239,7 +239,7 @@ final class SignalOwnershipGuard
         $propertyCurrency = SignalCurrency::code($property->currency);
         $eventCurrency = SignalCurrency::normalize($event->currency);
 
-        if ($eventCurrency === null || $eventCurrency === $propertyCurrency || (int) $event->revenue_minor === 0) {
+        if ($eventCurrency === null || $eventCurrency === $propertyCurrency || ((int) $event->revenue_minor === 0 && (int) ($event->refunded_minor ?? 0) === 0)) {
             $event->currency = $propertyCurrency;
 
             return;

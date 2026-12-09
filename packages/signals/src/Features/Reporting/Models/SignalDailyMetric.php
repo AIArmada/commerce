@@ -27,6 +27,7 @@ use InvalidArgumentException;
  * @property int $events
  * @property int $conversions
  * @property int $revenue_minor
+ * @property int $refunded_minor
  * @property string $currency
  */
 final class SignalDailyMetric extends Model
@@ -52,6 +53,7 @@ final class SignalDailyMetric extends Model
         'events',
         'conversions',
         'revenue_minor',
+        'refunded_minor',
         'currency',
         'owner_type',
         'owner_id',
@@ -68,6 +70,7 @@ final class SignalDailyMetric extends Model
         'events' => 'integer',
         'conversions' => 'integer',
         'revenue_minor' => 'integer',
+        'refunded_minor' => 'integer',
         'date' => 'date:Y-m-d',
     ];
 
@@ -85,7 +88,7 @@ final class SignalDailyMetric extends Model
             $propertyCurrency = app(TelemetryRead::class)->propertyCurrencyForWrite((string) $metric->tracked_property_id);
             $metricCurrency = SignalCurrency::normalize($metric->currency);
 
-            if ($metricCurrency !== null && $metricCurrency !== $propertyCurrency && (int) $metric->revenue_minor !== 0) {
+            if ($metricCurrency !== null && $metricCurrency !== $propertyCurrency && ((int) $metric->revenue_minor !== 0 || (int) ($metric->refunded_minor ?? 0) !== 0)) {
                 throw new InvalidArgumentException(sprintf(
                     'Signal daily metric revenue in [%s] cannot be recorded on a tracked property reporting in [%s].',
                     $metricCurrency,

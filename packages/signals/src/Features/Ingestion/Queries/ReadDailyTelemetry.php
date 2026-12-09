@@ -71,6 +71,7 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
             ->select('tracked_property_id')
             ->selectRaw('UPPER(currency) as currency')
             ->selectRaw('COALESCE(SUM(revenue_minor), 0) as revenue_minor')
+            ->selectRaw('COALESCE(SUM(refunded_minor), 0) as refunded_minor')
             ->groupBy('tracked_property_id')->groupByRaw('UPPER(currency)')
             ->toBase()->get()->groupBy('tracked_property_id');
 
@@ -105,6 +106,7 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
                 events: (int) ($count->events ?? 0),
                 conversions: (int) ($count->conversions ?? 0),
                 revenueMinor: (int) ($amount->revenue_minor ?? 0),
+                refundedMinor: (int) ($amount->refunded_minor ?? 0),
             );
         }
 

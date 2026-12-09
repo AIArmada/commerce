@@ -31,6 +31,7 @@ return new class extends Migration
             $table->string('content')->nullable();
             $table->string('term')->nullable();
             $table->unsignedBigInteger('revenue_minor')->default(0);
+            $table->unsignedBigInteger('refunded_minor')->default(0);
             $table->string('currency', 3)->default(config('signals.defaults.currency', 'MYR'));
             $table->jsonb('properties')->nullable();
             $table->jsonb('property_types')->nullable();
