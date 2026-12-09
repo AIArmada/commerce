@@ -64,7 +64,7 @@ final class RetentionReportService implements ReportInterface, RetentionReportRe
     }
 
     /**
-     * @param  Collection<int, array{cohort_date:string,cohort_size:int,windows:list<array{days:int,retained:int,retention_rate:float}>}>  $cohorts
+     * @param  Collection<int, array{cohort_date:string,cohort_size:int,windows:non-empty-list<array{days:int,retained:int,retention_rate:float}>}>  $cohorts
      * @param  list<int>  $retentionWindows
      * @return array{cohorts:int,identities:int,windows:list<array{days:int,retained:int,avg_retention_rate:float}>}
      */
@@ -109,7 +109,7 @@ final class RetentionReportService implements ReportInterface, RetentionReportRe
 
     /**
      * @param  list<int>  $retentionWindows
-     * @return Collection<int, array{cohort_date:string,cohort_size:int,windows:list<array{days:int,retained:int,retention_rate:float}>}>
+     * @return Collection<int, array{cohort_date:string,cohort_size:int,windows:non-empty-list<array{days:int,retained:int,retention_rate:float}>}>
      */
     private function cohorts(?string $trackedPropertyId, ?string $from, ?string $until, ?string $signalSegmentId, array $retentionWindows): Collection
     {
