@@ -9,7 +9,7 @@ use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentShipping\Actions\DeleteRateConfigurationBulkAction;
 use AIArmada\FilamentShipping\Support\MoneyInput;
 use AIArmada\Shipping\Features\Rates\Api\ManageRateConfiguration;
-use AIArmada\Shipping\Features\Rates\Models\ShippingRate;
+use AIArmada\Shipping\Features\Rates\Api\RatesApi;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -22,6 +22,8 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 class RatesRelationManager extends RelationManager
 {
@@ -225,12 +227,15 @@ class RatesRelationManager extends RelationManager
                     }),
 
                 Tables\Columns\TextColumn::make('base_rate')
-                    ->formatStateUsing(fn (ShippingRate $record): string => $record->formatted_base_rate)
+                    ->formatStateUsing(fn (mixed $state): string => app(RatesApi::class)->formattedBaseRate((int) $state))
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('delivery_estimate')
                     ->label('Delivery')
-                    ->getStateUsing(fn (ShippingRate $record) => $record->getDeliveryEstimate())
+                    ->getStateUsing(fn (Model $record): ?string => app(RatesApi::class)->deliveryEstimate(
+                        is_numeric($record->getAttribute('estimated_days_min')) ? (int) $record->getAttribute('estimated_days_min') : null,
+                        is_numeric($record->getAttribute('estimated_days_max')) ? (int) $record->getAttribute('estimated_days_max') : null,
+                    ))
                     ->placeholder('-'),
 
                 Tables\Columns\IconColumn::make('active')
@@ -251,16 +256,16 @@ class RatesRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->authorize($canManageRates)
-                    ->using(function (array $data): ShippingRate {
+                    ->using(function (array $data): Model {
                         $id = app(ManageRateConfiguration::class)->createRate((string) $this->getOwnerRecord()->getKey(), $data);
 
-                        return ShippingRate::query()->findOrFail($id);
+                        return $this->relatedRecord($id);
                     }),
             ])
             ->actions([
                 EditAction::make()
                     ->authorize($canManageRates)
-                    ->using(function (ShippingRate $record, array $data): ShippingRate {
+                    ->using(function (Model $record, array $data): Model {
                         unset($data['zone_id']);
                         app(ManageRateConfiguration::class)->updateRate((string) $record->getKey(), $data);
 
@@ -268,7 +273,7 @@ class RatesRelationManager extends RelationManager
                     }),
                 DeleteAction::make()
                     ->authorize($canManageRates)
-                    ->using(fn (ShippingRate $record): bool => app(ManageRateConfiguration::class)->deleteRate((string) $record->getKey())),
+                    ->using(fn (Model $record): bool => app(ManageRateConfiguration::class)->deleteRate((string) $record->getKey())),
             ])
             ->bulkActions([
                 BulkActionGroup::make([
@@ -276,5 +281,16 @@ class RatesRelationManager extends RelationManager
                         ->authorize($canManageRates),
                 ]),
             ]);
+    }
+
+    private function relatedRecord(string $id): Model
+    {
+        $relationship = $this->getRelationship();
+
+        if ($relationship instanceof Relation) {
+            return $relationship->getQuery()->findOrFail($id);
+        }
+
+        return $relationship->findOrFail($id);
     }
 }

@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
+use AIArmada\FilamentShipping\Support\StatusValue;
 use AIArmada\Shipping\Features\Returns\Api\ManageReturnAuthorization;
-use AIArmada\Shipping\Features\Returns\Models\ReturnAuthorization;
-use AIArmada\Shipping\Features\Returns\Models\ReturnAuthorizationItem;
-use AIArmada\Shipping\Features\Returns\States\RmaDraft;
+use AIArmada\Shipping\Features\Returns\Api\ReturnsApi;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -17,6 +16,8 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use LogicException;
 
 class ItemsRelationManager extends RelationManager
@@ -58,9 +59,11 @@ class ItemsRelationManager extends RelationManager
 
             $owner = $this->getOwnerRecord();
 
-            return $owner instanceof ReturnAuthorization
-                && ! $owner->isPackageReturn()
-                && ($owner->isPending() || $owner->status instanceof RmaDraft)
+            $authorizationClass = app(ReturnsApi::class)->returnAuthorizationModelClass();
+
+            return $owner instanceof $authorizationClass
+                && ! app(ReturnsApi::class)->isPackageReturn($owner->getAttributes())
+                && (app(ReturnsApi::class)->isPendingStatus(StatusValue::fromRecord($owner)) || app(ReturnsApi::class)->isDraftStatus(StatusValue::fromRecord($owner)))
                 && $user->can('update', $owner);
         };
 
@@ -105,30 +108,43 @@ class ItemsRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->authorize($canUpdateReturn)
-                    ->using(function (array $data): ReturnAuthorizationItem {
+                    ->using(function (array $data): Model {
                         $owner = $this->getOwnerRecord();
 
-                        if (! $owner instanceof ReturnAuthorization) {
+                        $authorizationClass = app(ReturnsApi::class)->returnAuthorizationModelClass();
+
+                        if (! $owner instanceof $authorizationClass) {
                             throw new LogicException('Return authorization is required.');
                         }
 
                         $id = app(ManageReturnAuthorization::class)->createItem((string) $owner->getKey(), $data);
 
-                        return $owner->items()->findOrFail($id);
+                        return $this->relatedRecord($id);
                     }),
             ])
             ->actions([
                 EditAction::make()
                     ->authorize($canUpdateReturn)
-                    ->using(function (ReturnAuthorizationItem $record, array $data): ReturnAuthorizationItem {
+                    ->using(function (Model $record, array $data): Model {
                         app(ManageReturnAuthorization::class)->updateItem((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey(), $data);
 
                         return $record->refresh();
                     }),
                 DeleteAction::make()
                     ->authorize($canUpdateReturn)
-                    ->using(fn (ReturnAuthorizationItem $record): bool => app(ManageReturnAuthorization::class)->deleteItem((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey())),
+                    ->using(fn (Model $record): bool => app(ManageReturnAuthorization::class)->deleteItem((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey())),
             ])
             ->bulkActions([]);
+    }
+
+    private function relatedRecord(string $id): Model
+    {
+        $relationship = $this->getRelationship();
+
+        if ($relationship instanceof Relation) {
+            return $relationship->getQuery()->findOrFail($id);
+        }
+
+        return $relationship->findOrFail($id);
     }
 }

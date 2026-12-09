@@ -6,14 +6,16 @@ namespace AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource\Pages;
 
 use AIArmada\FilamentShipping\Actions\ApproveReturnAction;
 use AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource;
+use AIArmada\FilamentShipping\Support\StatusValue;
 use AIArmada\Shipping\Features\Returns\Api\PackageReturnWorkflow;
-use AIArmada\Shipping\Features\Returns\Models\ReturnAuthorization;
+use AIArmada\Shipping\Features\Returns\Api\ReturnsApi;
 use Filament\Actions;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Section;
+use Illuminate\Database\Eloquent\Model;
 
 class ViewReturnAuthorization extends ViewRecord
 {
@@ -23,20 +25,20 @@ class ViewReturnAuthorization extends ViewRecord
     {
         return [
             Actions\EditAction::make()
-                ->visible(fn (ReturnAuthorization $record): bool => ! $record->isPackageReturn()),
+                ->visible(fn (Model $record): bool => ! app(ReturnsApi::class)->isPackageReturn($record->getAttributes())),
             ApproveReturnAction::make(),
             Action::make('receive_package')
                 ->label('Receive and Inspect Package')
-                ->authorize(fn (ReturnAuthorization $record): bool => auth()->user()?->can('update', $record) ?? false)
-                ->visible(fn (ReturnAuthorization $record): bool => $record->isPackageReturn() && $record->isApproved())
-                ->schema(fn (ReturnAuthorization $record): array => [
-                    ...$record->items()->get()->map(fn ($item): Section => Section::make($item->name)
+                ->authorize(fn (Model $record): bool => auth()->user()?->can('update', $record) ?? false)
+                ->visible(fn (Model $record): bool => app(ReturnsApi::class)->isPackageReturn($record->getAttributes()) && app(ReturnsApi::class)->isApprovedStatus(StatusValue::fromRecord($record)))
+                ->schema(fn (Model $record): array => [
+                    ...collect(app(ReturnsApi::class)->packageReturnItems((string) $record->getKey()))->map(fn ($item): Section => Section::make($item->name)
                         ->schema([
                             TextInput::make("inspection.{$item->id}.quantity")
                                 ->label('Quantity received')
                                 ->integer()
                                 ->minValue(0)
-                                ->maxValue($item->quantity_approved)
+                                ->maxValue($item->quantityApproved)
                                 ->required(),
                             Select::make("inspection.{$item->id}.condition")
                                 ->options([
@@ -51,12 +53,12 @@ class ViewReturnAuthorization extends ViewRecord
                                 ->label('Sellable quantity')
                                 ->integer()
                                 ->minValue(0)
-                                ->maxValue($item->quantity_approved)
+                                ->maxValue($item->quantityApproved)
                                 ->helperText('Leave empty to restock all unopened components and zero for other conditions.'),
                         ]))->all(),
                     TextInput::make('location_id')->label('Receiving inventory location ID')->uuid(),
                 ])
-                ->action(function (ReturnAuthorization $record, array $data): void {
+                ->action(function (Model $record, array $data): void {
                     $inspection = array_map(function (array $result): array {
                         $inspection = [
                             'quantity' => (int) $result['quantity'],
@@ -68,20 +70,22 @@ class ViewReturnAuthorization extends ViewRecord
 
                         return $inspection;
                     }, $data['inspection']);
-                    $this->record = ReturnAuthorization::query()->findOrFail(app(PackageReturnWorkflow::class)->receive((string) $record->getKey(), $inspection, $data['location_id'] ?? null));
+                    $model = static::getResource()::getModel();
+                    $this->record = $model::query()->findOrFail(app(PackageReturnWorkflow::class)->receive((string) $record->getKey(), $inspection, $data['location_id'] ?? null));
                 }),
             Action::make('complete_package_return')
                 ->label('Complete Package Return')
-                ->authorize(fn (ReturnAuthorization $record): bool => auth()->user()?->can('update', $record) ?? false)
-                ->visible(fn (ReturnAuthorization $record): bool => $record->isPackageReturn() && $record->isReceived())
+                ->authorize(fn (Model $record): bool => auth()->user()?->can('update', $record) ?? false)
+                ->visible(fn (Model $record): bool => app(ReturnsApi::class)->isPackageReturn($record->getAttributes()) && app(ReturnsApi::class)->isReceivedStatus(StatusValue::fromRecord($record)))
                 ->schema([
                     TextInput::make('transaction_id')
                         ->label('Settled refund transaction ID')
                         ->helperText('Leave empty if the refund is already recorded or the unit was free.')
                         ->maxLength(255),
                 ])
-                ->action(function (ReturnAuthorization $record, array $data): void {
-                    $this->record = ReturnAuthorization::query()->findOrFail(app(PackageReturnWorkflow::class)->complete((string) $record->getKey(), ($data['transaction_id'] ?? '') ?: null));
+                ->action(function (Model $record, array $data): void {
+                    $model = static::getResource()::getModel();
+                    $this->record = $model::query()->findOrFail(app(PackageReturnWorkflow::class)->complete((string) $record->getKey(), ($data['transaction_id'] ?? '') ?: null));
                 }),
         ];
     }

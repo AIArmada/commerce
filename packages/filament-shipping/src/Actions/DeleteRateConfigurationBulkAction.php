@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentShipping\Actions;
 
 use AIArmada\Shipping\Features\Rates\Api\ManageRateConfiguration;
-use AIArmada\Shipping\Features\Rates\Models\ShippingRate;
-use AIArmada\Shipping\Features\Rates\Models\ShippingZone;
+use AIArmada\Shipping\Features\Rates\Api\RatesApi;
 use Filament\Actions\BulkAction;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Gate;
@@ -22,14 +21,15 @@ final readonly class DeleteRateConfigurationBulkAction
             ->icon('heroicon-o-trash')
             ->requiresConfirmation()
             ->deselectRecordsAfterCompletion()
-            ->action(function ($records) use ($zones): void {
-                $api = app(ManageRateConfiguration::class);
+            ->action(function ($records, ManageRateConfiguration $api, RatesApi $ratesApi) use ($zones): void {
+                $zoneClass = $ratesApi->zoneModelClass();
+                $rateClass = $ratesApi->rateModelClass();
                 $deleted = 0;
                 $failed = 0;
 
                 foreach ($records as $record) {
-                    if (($zones && ! $record instanceof ShippingZone)
-                        || (! $zones && ! $record instanceof ShippingRate)
+                    if (($zones && ! $record instanceof $zoneClass)
+                        || (! $zones && ! $record instanceof $rateClass)
                         || Gate::denies('delete', $record)) {
                         $failed++;
 

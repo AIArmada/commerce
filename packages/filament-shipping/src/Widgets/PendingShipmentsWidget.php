@@ -6,13 +6,13 @@ namespace AIArmada\FilamentShipping\Widgets;
 
 use AIArmada\FilamentShipping\Resources\ShipmentResource;
 use AIArmada\FilamentShipping\Support\OwnerScopedQuery;
-use AIArmada\Shipping\Features\Shipments\Models\Shipment;
-use AIArmada\Shipping\Features\Shipments\States\Pending;
-use AIArmada\Shipping\Features\Shipments\States\ShipmentStatus;
+use AIArmada\FilamentShipping\Support\StatusValue;
+use AIArmada\Shipping\Features\Shipments\Api\ShipmentsApi;
 use Filament\Actions\Action;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
+use Illuminate\Database\Eloquent\Model;
 
 class PendingShipmentsWidget extends BaseWidget
 {
@@ -34,12 +34,13 @@ class PendingShipmentsWidget extends BaseWidget
     {
         $weightUnit = (string) config('shipping.defaults.weight_unit', 'g');
 
-        $query = OwnerScopedQuery::apply(Shipment::query());
+        $model = ShipmentResource::getModel();
+        $query = OwnerScopedQuery::apply($model::query());
 
         return $table
             ->query(
                 $query
-                    ->where('status', ShipmentStatus::normalize(Pending::class))
+                    ->where('status', app(ShipmentsApi::class)->pendingStatusValue())
                     ->latest()
                     ->limit(10)
             )
@@ -53,7 +54,7 @@ class PendingShipmentsWidget extends BaseWidget
 
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
-                    ->color(fn (ShipmentStatus $state): string => $state->color()),
+                    ->color(fn (mixed $state): string => app(ShipmentsApi::class)->statusColor(StatusValue::from($state))),
 
                 Tables\Columns\TextColumn::make('total_weight')
                     ->label('Weight')
@@ -69,7 +70,7 @@ class PendingShipmentsWidget extends BaseWidget
             ])
             ->actions([
                 Action::make('view')
-                    ->url(fn (Shipment $record) => ShipmentResource::getUrl('view', ['record' => $record])),
+                    ->url(fn (Model $record): string => ShipmentResource::getUrl('view', ['record' => $record])),
             ])
             ->paginated(false);
     }

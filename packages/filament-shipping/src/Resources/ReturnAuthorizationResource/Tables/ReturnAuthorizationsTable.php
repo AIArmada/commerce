@@ -6,14 +6,15 @@ namespace AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource\Tables
 
 use AIArmada\FilamentShipping\Actions\ApproveReturnAction;
 use AIArmada\FilamentShipping\Actions\RejectReturnAction;
+use AIArmada\FilamentShipping\Support\StatusValue;
 use AIArmada\Shipping\Enums\ReturnReason;
-use AIArmada\Shipping\Features\Returns\Models\ReturnAuthorization;
-use AIArmada\Shipping\Features\Returns\States\ReturnAuthorizationStatus;
+use AIArmada\Shipping\Features\Returns\Api\ReturnsApi;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 final class ReturnAuthorizationsTable
 {
@@ -31,8 +32,8 @@ final class ReturnAuthorizationsTable
 
                 TextColumn::make('status')
                     ->badge()
-                    ->formatStateUsing(fn (ReturnAuthorizationStatus $state): string => $state->label())
-                    ->color(fn (ReturnAuthorizationStatus $state): string => $state->color()),
+                    ->formatStateUsing(fn (mixed $state): string => app(ReturnsApi::class)->statusLabel(StatusValue::from($state)))
+                    ->color(fn (mixed $state): string => app(ReturnsApi::class)->statusColor(StatusValue::from($state))),
 
                 TextColumn::make('type')
                     ->badge(),
@@ -50,7 +51,7 @@ final class ReturnAuthorizationsTable
             ])
             ->filters([
                 SelectFilter::make('status')
-                    ->options(fn (): array => ReturnAuthorizationStatus::options()),
+                    ->options(fn (): array => app(ReturnsApi::class)->statusOptions()),
 
                 SelectFilter::make('type')
                     ->options([
@@ -62,7 +63,7 @@ final class ReturnAuthorizationsTable
             ->actions([
                 ViewAction::make(),
                 EditAction::make()
-                    ->visible(fn (ReturnAuthorization $record): bool => ! $record->isPackageReturn()),
+                    ->visible(fn (Model $record): bool => ! app(ReturnsApi::class)->isPackageReturn($record->getAttributes())),
                 ApproveReturnAction::make(),
                 RejectReturnAction::make(),
             ])

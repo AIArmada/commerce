@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentShipping\Actions;
 
+use AIArmada\FilamentShipping\Support\StatusValue;
 use AIArmada\Shipping\Features\Returns\Api\RejectReturn;
-use AIArmada\Shipping\Features\Returns\Models\ReturnAuthorization;
+use AIArmada\Shipping\Features\Returns\Api\ReturnsApi;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 
 final readonly class RejectReturnAction
 {
@@ -31,9 +33,9 @@ final readonly class RejectReturnAction
                     ->required()
                     ->rows(3),
             ])
-            ->visible(fn (ReturnAuthorization $record): bool => $record->isPending())
-            ->authorize(fn (ReturnAuthorization $record): bool => Filament::auth()->user()?->can('reject', $record) ?? false)
-            ->action(static function (ReturnAuthorization $record, array $data, RejectReturn $rejectReturn): void {
+            ->visible(fn (Model $record, ReturnsApi $returnsApi): bool => $returnsApi->isPendingStatus(StatusValue::fromRecord($record)))
+            ->authorize(fn (Model $record): bool => Filament::auth()->user()?->can('reject', $record) ?? false)
+            ->action(static function (Model $record, array $data, RejectReturn $rejectReturn): void {
                 $user = Filament::auth()->user();
                 abort_unless($user !== null && $record->exists && $user->can('reject', $record), 403);
 
@@ -41,7 +43,7 @@ final readonly class RejectReturnAction
 
                 Notification::make()
                     ->title('Return Rejected')
-                    ->body("RMA #{$record->rma_number} has been rejected.")
+                    ->body("RMA #{$record->getAttribute('rma_number')} has been rejected.")
                     ->warning()
                     ->send();
             });

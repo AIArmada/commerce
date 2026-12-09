@@ -9,7 +9,7 @@ use AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource\RelationMana
 use AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource\Schemas\ReturnAuthorizationForm;
 use AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource\Tables\ReturnAuthorizationsTable;
 use AIArmada\FilamentShipping\Support\OwnerScopedQuery;
-use AIArmada\Shipping\Features\Returns\Models\ReturnAuthorization;
+use AIArmada\Shipping\Features\Returns\Api\ReturnsApi;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -21,7 +21,13 @@ use UnitEnum;
 
 class ReturnAuthorizationResource extends Resource
 {
-    protected static ?string $model = ReturnAuthorization::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(ReturnsApi::class)->returnAuthorizationModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedArrowUturnLeft;
 
@@ -38,11 +44,11 @@ class ReturnAuthorizationResource extends Resource
     protected static ?string $navigationLabel = 'Returns';
 
     /**
-     * @return Builder<ReturnAuthorization>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<ReturnAuthorization> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery();
 
         return OwnerScopedQuery::apply($query);
@@ -51,7 +57,7 @@ class ReturnAuthorizationResource extends Resource
     public static function canEdit(Model $record): bool
     {
         return parent::canEdit($record)
-            && (! $record instanceof ReturnAuthorization || ! $record->isPackageReturn());
+            && ! app(ReturnsApi::class)->isPackageReturn($record->getAttributes());
     }
 
     public static function form(Schema $schema): Schema

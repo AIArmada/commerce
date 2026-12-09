@@ -5,11 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\FilamentShipping\Resources\ShippingRateResource\Schemas;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
-use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerScope;
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentShipping\Support\MoneyInput;
-use AIArmada\Shipping\Features\Rates\Models\ShippingZone;
+use AIArmada\Shipping\Features\Rates\Api\RatesApi;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -197,20 +194,6 @@ final class ShippingRateForm
      */
     protected static function getZoneOptions(): array
     {
-        $query = ShippingZone::query()
-            ->withoutGlobalScope(OwnerScope::class)
-            ->where('active', true);
-
-        if (OwnerScopeConfigFactory::fromConfig('shipping.owner')->enabled) {
-            $owner = OwnerContext::resolve();
-
-            if ($owner === null && ! OwnerContext::isExplicitGlobal()) {
-                return [];
-            }
-
-            $query->forOwner($owner, includeGlobal: false);
-        }
-
-        return $query->orderBy('name')->pluck('name', 'id')->all();
+        return app(RatesApi::class)->zoneOptions();
     }
 }

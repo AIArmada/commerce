@@ -6,7 +6,6 @@ namespace AIArmada\FilamentShipping\Resources\ShipmentResource\Pages;
 
 use AIArmada\FilamentShipping\Resources\ShipmentResource;
 use AIArmada\Shipping\Features\Shipments\Api\ManageManualShipment;
-use AIArmada\Shipping\Features\Shipments\Models\Shipment;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -16,6 +15,8 @@ class CreateShipment extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-        return Shipment::query()->findOrFail(app(ManageManualShipment::class)->create($data));
+        $model = static::getResource()::getModel();
+
+        return $model::query()->findOrFail(app(ManageManualShipment::class)->create($data));
     }
 }

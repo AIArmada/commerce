@@ -9,19 +9,25 @@ use AIArmada\FilamentShipping\Resources\ShipmentResource\RelationManagers;
 use AIArmada\FilamentShipping\Resources\ShipmentResource\Schemas\ShipmentForm;
 use AIArmada\FilamentShipping\Resources\ShipmentResource\Tables\ShipmentsTable;
 use AIArmada\FilamentShipping\Support\OwnerScopedQuery;
-use AIArmada\Shipping\Features\Shipments\Models\Shipment;
-use AIArmada\Shipping\ShippingManager;
+use AIArmada\Shipping\Features\Shipments\Api\ShipmentsApi;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 class ShipmentResource extends Resource
 {
-    protected static ?string $model = Shipment::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(ShipmentsApi::class)->shipmentModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedTruck;
 
@@ -36,11 +42,11 @@ class ShipmentResource extends Resource
     }
 
     /**
-     * @return Builder<Shipment>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<Shipment> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery();
 
         return OwnerScopedQuery::apply($query);
@@ -79,10 +85,6 @@ class ShipmentResource extends Resource
      */
     public static function getCarrierOptions(): array
     {
-        $shipping = app(ShippingManager::class);
-
-        return collect($shipping->getAvailableDrivers())
-            ->mapWithKeys(fn ($driver) => [$driver => ucfirst($driver)])
-            ->toArray();
+        return app(ShipmentsApi::class)->carrierOptions();
     }
 }

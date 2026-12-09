@@ -6,7 +6,6 @@ namespace AIArmada\FilamentShipping\Resources\ShippingZoneResource\Pages;
 
 use AIArmada\FilamentShipping\Resources\ShippingZoneResource;
 use AIArmada\Shipping\Features\Rates\Api\ManageRateConfiguration;
-use AIArmada\Shipping\Features\Rates\Models\ShippingZone;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -17,7 +16,8 @@ class CreateShippingZone extends CreateRecord
     protected function handleRecordCreation(array $data): Model
     {
         $id = app(ManageRateConfiguration::class)->createZone($data);
+        $model = static::getResource()::getModel();
 
-        return ShippingZone::query()->findOrFail($id);
+        return $model::query()->findOrFail($id);
     }
 }

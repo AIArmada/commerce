@@ -6,7 +6,7 @@ namespace AIArmada\FilamentShipping\Resources\ShippingZoneResource\Schemas;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use AIArmada\Shipping\Features\Rates\Models\ShippingZone;
+use AIArmada\Shipping\Features\Rates\Api\RatesApi;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
@@ -33,8 +33,9 @@ final class ShippingZoneForm
                         TextInput::make('code')
                             ->required()
                             ->rules(function ($record) {
-                                $config = OwnerScopeConfigFactory::forModelClass(ShippingZone::class);
-                                $rule = Rule::unique(ShippingZone::class, 'code');
+                                $zoneClass = app(RatesApi::class)->zoneModelClass();
+                                $config = OwnerScopeConfigFactory::forModelClass($zoneClass);
+                                $rule = Rule::unique($zoneClass, 'code');
 
                                 if ($config->enabled) {
                                     $owner = OwnerContext::resolveConfigured($config);

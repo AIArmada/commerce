@@ -4,15 +4,17 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentShipping\Actions;
 
+use AIArmada\FilamentShipping\Support\StatusValue;
 use AIArmada\Shipping\Features\Shipments\Api\BulkShipmentOperations;
 use AIArmada\Shipping\Features\Shipments\Api\ShipmentOperations;
-use AIArmada\Shipping\Features\Shipments\Models\Shipment;
+use AIArmada\Shipping\Features\Shipments\Api\ShipmentsApi;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
 final readonly class CancelShipmentAction
@@ -27,9 +29,9 @@ final readonly class CancelShipmentAction
             ->requiresConfirmation()
             ->modalHeading('Cancel Shipment')
             ->modalDescription('Are you sure you want to cancel this shipment? This action cannot be undone.')
-            ->visible(fn (Shipment $record): bool => $record->isCancellable())
-            ->authorize(fn (Shipment $record): bool => Filament::auth()->user()?->can('cancel', $record) ?? false)
-            ->action(static function (Shipment $record, ShipmentOperations $operations): void {
+            ->visible(fn (Model $record, ShipmentsApi $shipmentsApi): bool => $shipmentsApi->isCancellableStatus(StatusValue::fromRecord($record)))
+            ->authorize(fn (Model $record): bool => Filament::auth()->user()?->can('cancel', $record) ?? false)
+            ->action(static function (Model $record, ShipmentOperations $operations): void {
                 $user = Filament::auth()->user();
                 abort_unless($user !== null && $record->exists && $user->can('cancel', $record), 403);
 
@@ -63,7 +65,7 @@ final readonly class CancelShipmentAction
             ->modalDescription('Are you sure you want to cancel all selected shipments? This action cannot be undone.')
             ->deselectRecordsAfterCompletion()
             ->authorize(fn (): bool => Filament::auth()->user()?->can('shipping.shipments.cancel') ?? false)
-            ->action(static function (Collection $records, BulkShipmentOperations $bulkOperations): void {
+            ->action(static function (Collection $records, BulkShipmentOperations $bulkOperations, ShipmentsApi $shipmentsApi): void {
                 $user = Filament::auth()->user();
 
                 if ($user === null) {
@@ -79,10 +81,10 @@ final readonly class CancelShipmentAction
                 abort_unless($user->can('shipping.shipments.cancel'), 403);
 
                 $cancellableShipments = $records->filter(
-                    fn ($record) => $record instanceof Shipment
+                    fn ($record): bool => $record instanceof Model
                         && $record->exists
-                    && $record->isCancellable()
-                    && $user->can('cancel', $record)
+                        && $shipmentsApi->isCancellableStatus(StatusValue::fromRecord($record))
+                        && $user->can('cancel', $record)
                 );
 
                 if ($cancellableShipments->isEmpty()) {
@@ -96,7 +98,7 @@ final readonly class CancelShipmentAction
                 }
 
                 $result = $bulkOperations->cancel(
-                    array_values($cancellableShipments->map(fn (Shipment $shipment): string => (string) $shipment->getKey())->unique()->all()),
+                    array_values($cancellableShipments->map(fn (Model $shipment): string => (string) $shipment->getKey())->unique()->all()),
                 );
                 $successCount = $result->succeeded;
                 $failCount = $result->failed;

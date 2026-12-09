@@ -7,9 +7,7 @@ namespace AIArmada\FilamentShipping\Widgets;
 use AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource;
 use AIArmada\FilamentShipping\Resources\ShipmentResource;
 use AIArmada\Shipping\Features\Reporting\Api\DashboardStats;
-use AIArmada\Shipping\Features\Shipments\States\ExceptionStatus;
-use AIArmada\Shipping\Features\Shipments\States\Pending;
-use AIArmada\Shipping\Features\Shipments\States\ShipmentStatus;
+use AIArmada\Shipping\Features\Shipments\Api\ShipmentsApi;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -34,7 +32,7 @@ class PendingActionsWidget extends StatsOverviewWidget
                 ->icon('heroicon-o-inbox-arrow-down')
                 ->color('warning')
                 ->url(ShipmentResource::getUrl('index', [
-                    'tableFilters[status][value]' => ShipmentStatus::normalize(Pending::class),
+                    'tableFilters[status][value]' => app(ShipmentsApi::class)->pendingStatusValue(),
                 ])),
 
             Stat::make('Exceptions', $counts['exceptions'])
@@ -42,7 +40,7 @@ class PendingActionsWidget extends StatsOverviewWidget
                 ->icon('heroicon-o-exclamation-triangle')
                 ->color('danger')
                 ->url(ShipmentResource::getUrl('index', [
-                    'tableFilters[status][value]' => ShipmentStatus::normalize(ExceptionStatus::class),
+                    'tableFilters[status][value]' => app(ShipmentsApi::class)->exceptionStatusValue(),
                 ])),
 
             Stat::make('Pending Returns', $counts['pendingReturns'])

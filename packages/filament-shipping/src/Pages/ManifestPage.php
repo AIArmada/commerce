@@ -7,10 +7,7 @@ namespace AIArmada\FilamentShipping\Pages;
 use AIArmada\FilamentShipping\Resources\ShipmentResource;
 use AIArmada\FilamentShipping\Support\OwnerScopedQuery;
 use AIArmada\Shipping\Features\Shipments\Api\MarkShipmentPickedUp;
-use AIArmada\Shipping\Features\Shipments\Models\Shipment;
-use AIArmada\Shipping\Features\Shipments\States\ShipmentStatus;
-use AIArmada\Shipping\Features\Shipments\States\Shipped;
-use AIArmada\Shipping\ShippingManager;
+use AIArmada\Shipping\Features\Shipments\Api\ShipmentsApi;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -27,6 +24,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 class ManifestPage extends Page implements HasTable
@@ -132,7 +130,7 @@ class ManifestPage extends Page implements HasTable
 
                 Tables\Columns\IconColumn::make('picked_up')
                     ->label('Picked Up')
-                    ->getStateUsing(fn (Shipment $record) => $record->metadata['picked_up'] ?? false)
+                    ->getStateUsing(fn (Model $record): bool => is_array($record->getAttribute('metadata')) && ! empty($record->getAttribute('metadata')['picked_up']))
                     ->boolean(),
 
                 Tables\Columns\TextColumn::make('shipped_at')
@@ -145,9 +143,9 @@ class ManifestPage extends Page implements HasTable
                 Action::make('mark_picked_up')
                     ->icon('heroicon-o-check')
                     ->color('success')
-                    ->visible(fn (Shipment $record) => ! ($record->metadata['picked_up'] ?? false))
-                    ->authorize(fn (Shipment $record): bool => auth()->user()?->can('update', $record) ?? false)
-                    ->action(function (Shipment $record): void {
+                    ->visible(fn (Model $record): bool => ! (is_array($record->getAttribute('metadata')) && ! empty($record->getAttribute('metadata')['picked_up'])))
+                    ->authorize(fn (Model $record): bool => auth()->user()?->can('update', $record) ?? false)
+                    ->action(function (Model $record): void {
                         if (! app(MarkShipmentPickedUp::class)->execute((string) $record->getKey())) {
                             return;
                         }
@@ -176,7 +174,7 @@ class ManifestPage extends Page implements HasTable
                         $updated = 0;
 
                         foreach ($records as $record) {
-                            if (! $record instanceof Shipment) {
+                            if (! $record instanceof Model) {
                                 continue;
                             }
 
@@ -232,11 +230,13 @@ class ManifestPage extends Page implements HasTable
 
         $this->getTableQuery()->chunkById(200, function ($shipments) use ($user, &$updated): void {
             foreach ($shipments as $shipment) {
-                if (! $shipment instanceof Shipment) {
+                if (! $shipment instanceof Model) {
                     continue;
                 }
 
-                if (($shipment->metadata['picked_up'] ?? false) || ! $user->can('update', $shipment)) {
+                $metadata = $shipment->getAttribute('metadata');
+
+                if ((is_array($metadata) && ! empty($metadata['picked_up'])) || ! $user->can('update', $shipment)) {
                     continue;
                 }
 
@@ -250,13 +250,14 @@ class ManifestPage extends Page implements HasTable
     }
 
     /**
-     * @return Builder<Shipment>
+     * @return Builder<Model>
      */
     protected function getTableQuery(): Builder
     {
-        $query = OwnerScopedQuery::apply(Shipment::query());
+        $model = ShipmentResource::getModel();
+        $query = OwnerScopedQuery::apply($model::query());
 
-        $query->where('status', ShipmentStatus::normalize(Shipped::class));
+        $query->where('status', app(ShipmentsApi::class)->shippedStatusValue());
 
         if ($this->manifestDate !== null) {
             $query->whereDate('shipped_at', $this->manifestDate);
@@ -274,10 +275,6 @@ class ManifestPage extends Page implements HasTable
      */
     protected function getCarrierOptions(): array
     {
-        $shipping = app(ShippingManager::class);
-
-        return collect($shipping->getAvailableDrivers())
-            ->mapWithKeys(fn ($driver) => [$driver => ucfirst($driver)])
-            ->toArray();
+        return app(ShipmentsApi::class)->carrierOptions();
     }
 }

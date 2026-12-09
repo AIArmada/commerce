@@ -9,18 +9,25 @@ use AIArmada\FilamentShipping\Resources\ShippingZoneResource\RelationManagers;
 use AIArmada\FilamentShipping\Resources\ShippingZoneResource\Schemas\ShippingZoneForm;
 use AIArmada\FilamentShipping\Resources\ShippingZoneResource\Tables\ShippingZonesTable;
 use AIArmada\FilamentShipping\Support\OwnerScopedQuery;
-use AIArmada\Shipping\Features\Rates\Models\ShippingZone;
+use AIArmada\Shipping\Features\Rates\Api\RatesApi;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 class ShippingZoneResource extends Resource
 {
-    protected static ?string $model = ShippingZone::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(RatesApi::class)->zoneModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedMap;
 
@@ -35,11 +42,11 @@ class ShippingZoneResource extends Resource
     }
 
     /**
-     * @return Builder<ShippingZone>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<ShippingZone> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery()->withCount('rates');
 
         return OwnerScopedQuery::apply($query);

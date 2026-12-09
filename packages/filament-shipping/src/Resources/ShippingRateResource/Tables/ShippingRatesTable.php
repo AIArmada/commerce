@@ -6,7 +6,7 @@ namespace AIArmada\FilamentShipping\Resources\ShippingRateResource\Tables;
 
 use AIArmada\FilamentShipping\Actions\DeleteRateConfigurationBulkAction;
 use AIArmada\FilamentShipping\Support\OwnerScopedQuery;
-use AIArmada\Shipping\Features\Rates\Models\ShippingRate;
+use AIArmada\Shipping\Features\Rates\Api\RatesApi;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\IconColumn;
@@ -15,6 +15,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class ShippingRatesTable
 {
@@ -52,12 +53,15 @@ final class ShippingRatesTable
                     }),
 
                 TextColumn::make('base_rate')
-                    ->formatStateUsing(fn (ShippingRate $record): string => $record->formatted_base_rate)
+                    ->formatStateUsing(fn (mixed $state): string => app(RatesApi::class)->formattedBaseRate((int) $state))
                     ->sortable(),
 
                 TextColumn::make('delivery_estimate')
                     ->label('Delivery')
-                    ->getStateUsing(fn (ShippingRate $record) => $record->getDeliveryEstimate())
+                    ->getStateUsing(fn (Model $record): ?string => app(RatesApi::class)->deliveryEstimate(
+                        is_numeric($record->getAttribute('estimated_days_min')) ? (int) $record->getAttribute('estimated_days_min') : null,
+                        is_numeric($record->getAttribute('estimated_days_max')) ? (int) $record->getAttribute('estimated_days_max') : null,
+                    ))
                     ->placeholder('-'),
 
                 IconColumn::make('active')

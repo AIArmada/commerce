@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource\Schemas;
 
 use AIArmada\Shipping\Enums\ReturnReason;
-use AIArmada\Shipping\Features\Returns\States\ReturnAuthorizationStatus;
+use AIArmada\Shipping\Features\Returns\Api\ReturnsApi;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -30,7 +30,7 @@ final class ReturnAuthorizationForm
                             ->maxLength(255),
 
                         Select::make('status')
-                            ->options(fn (): array => ReturnAuthorizationStatus::options())
+                            ->options(fn (): array => app(ReturnsApi::class)->statusOptions())
                             ->default('pending')
                             ->disabled()
                             ->dehydrated(false),

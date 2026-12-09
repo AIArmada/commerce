@@ -6,7 +6,6 @@ namespace AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource\Pages;
 
 use AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource;
 use AIArmada\Shipping\Features\Returns\Api\ManageReturnAuthorization;
-use AIArmada\Shipping\Features\Returns\Models\ReturnAuthorization;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -16,6 +15,8 @@ class CreateReturnAuthorization extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-        return ReturnAuthorization::query()->findOrFail(app(ManageReturnAuthorization::class)->create($data));
+        $model = static::getResource()::getModel();
+
+        return $model::query()->findOrFail(app(ManageReturnAuthorization::class)->create($data));
     }
 }

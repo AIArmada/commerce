@@ -6,14 +6,15 @@ namespace AIArmada\FilamentShipping\Resources\ShipmentResource\Tables;
 
 use AIArmada\FilamentShipping\Actions;
 use AIArmada\FilamentShipping\Resources\ShipmentResource;
-use AIArmada\Shipping\Features\Shipments\Models\Shipment;
-use AIArmada\Shipping\Features\Shipments\States\ShipmentStatus;
+use AIArmada\FilamentShipping\Support\StatusValue;
+use AIArmada\Shipping\Features\Shipments\Api\ShipmentsApi;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 final class ShipmentsTable
 {
@@ -39,8 +40,8 @@ final class ShipmentsTable
 
                 TextColumn::make('status')
                     ->badge()
-                    ->color(fn (ShipmentStatus $state): string => $state->color())
-                    ->icon(fn (ShipmentStatus $state): string => $state->icon()),
+                    ->color(fn (mixed $state): string => app(ShipmentsApi::class)->statusColor(StatusValue::from($state)))
+                    ->icon(fn (mixed $state): string => app(ShipmentsApi::class)->statusIcon(StatusValue::from($state))),
 
                 TextColumn::make('total_weight')
                     ->label('Weight')
@@ -53,7 +54,7 @@ final class ShipmentsTable
 
                 TextColumn::make('shipping_cost')
                     ->label('Cost')
-                    ->money(fn (Shipment $record): string => $record->currency, divideBy: 100)
+                    ->money(fn (Model $record): string => is_string($record->getAttribute('currency')) && $record->getAttribute('currency') !== '' ? $record->getAttribute('currency') : (string) config('shipping.defaults.currency', 'MYR'), divideBy: 100)
                     ->sortable(),
 
                 TextColumn::make('shipped_at')
@@ -67,7 +68,7 @@ final class ShipmentsTable
             ])
             ->filters([
                 SelectFilter::make('status')
-                    ->options(ShipmentStatus::options()),
+                    ->options(fn (): array => app(ShipmentsApi::class)->statusOptions()),
 
                 SelectFilter::make('carrier_code')
                     ->label('Carrier')

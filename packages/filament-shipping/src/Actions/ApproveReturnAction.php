@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentShipping\Actions;
 
+use AIArmada\FilamentShipping\Support\StatusValue;
 use AIArmada\Shipping\Features\Returns\Api\ApproveReturn;
-use AIArmada\Shipping\Features\Returns\Models\ReturnAuthorization;
+use AIArmada\Shipping\Features\Returns\Api\ReturnsApi;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 
 final readonly class ApproveReturnAction
 {
@@ -30,9 +32,9 @@ final readonly class ApproveReturnAction
                     ->placeholder('Optional notes about this approval...')
                     ->rows(3),
             ])
-            ->visible(fn (ReturnAuthorization $record): bool => $record->isPending())
-            ->authorize(fn (ReturnAuthorization $record): bool => Filament::auth()->user()?->can('approve', $record) ?? false)
-            ->action(static function (ReturnAuthorization $record, array $data, ApproveReturn $approveReturn): void {
+            ->visible(fn (Model $record, ReturnsApi $returnsApi): bool => $returnsApi->isPendingStatus(StatusValue::fromRecord($record)))
+            ->authorize(fn (Model $record): bool => Filament::auth()->user()?->can('approve', $record) ?? false)
+            ->action(static function (Model $record, array $data, ApproveReturn $approveReturn): void {
                 $user = Filament::auth()->user();
                 abort_unless($user !== null && $record->exists && $user->can('approve', $record), 403);
 
@@ -40,7 +42,7 @@ final readonly class ApproveReturnAction
 
                 Notification::make()
                     ->title('Return Approved')
-                    ->body("RMA #{$record->rma_number} has been approved.")
+                    ->body("RMA #{$record->getAttribute('rma_number')} has been approved.")
                     ->success()
                     ->send();
             });

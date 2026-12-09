@@ -6,7 +6,7 @@ namespace AIArmada\FilamentShipping\Actions;
 
 use AIArmada\CommerceSupport\Support\AbsoluteHttpUrl;
 use AIArmada\Shipping\Features\Shipments\Api\PrintableLabel;
-use AIArmada\Shipping\Features\Shipments\Models\Shipment;
+use AIArmada\Shipping\Features\Shipments\Api\ShipmentsApi;
 use Filament\Actions\Action;
 use Filament\Actions\Action as NotificationAction;
 use Filament\Actions\BulkAction;
@@ -14,6 +14,7 @@ use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Livewire\Component;
 use Throwable;
 
@@ -26,9 +27,9 @@ final readonly class PrintLabelAction
             ->label('Print Label')
             ->icon(Heroicon::OutlinedPrinter)
             ->color('gray')
-            ->visible(fn (Shipment $record): bool => $record->tracking_number !== null)
-            ->authorize(fn (Shipment $record): bool => Filament::auth()->user()?->can('printLabel', $record) ?? false)
-            ->action(static function (Shipment $record, Component $livewire, PrintableLabel $labelApi): mixed {
+            ->visible(fn (Model $record): bool => $record->getAttribute('tracking_number') !== null)
+            ->authorize(fn (Model $record): bool => Filament::auth()->user()?->can('printLabel', $record) ?? false)
+            ->action(static function (Model $record, Component $livewire, PrintableLabel $labelApi): mixed {
                 $user = Filament::auth()->user();
                 abort_unless($user !== null && $record->exists && $user->can('printLabel', $record), 403);
 
@@ -74,7 +75,7 @@ final readonly class PrintLabelAction
             ->modalHeading('Print Shipping Labels')
             ->modalDescription('Generate and print labels for selected shipments.')
             ->modalSubmitActionLabel('Print All')
-            ->action(static function (Collection $records, Component $livewire, PrintableLabel $labelApi): void {
+            ->action(static function (Collection $records, Component $livewire, PrintableLabel $labelApi, ShipmentsApi $shipmentsApi): void {
                 $user = Filament::auth()->user();
 
                 if ($user === null) {
@@ -92,8 +93,10 @@ final readonly class PrintLabelAction
                 $labels = [];
                 $errors = [];
 
+                $shipmentClass = $shipmentsApi->shipmentModelClass();
+
                 foreach ($records as $record) {
-                    if (! $record instanceof Shipment || ! $record->exists || $record->tracking_number === null) {
+                    if (! $record instanceof $shipmentClass || ! $record->exists || $record->getAttribute('tracking_number') === null) {
                         continue;
                     }
 
@@ -101,23 +104,25 @@ final readonly class PrintLabelAction
                         continue;
                     }
 
+                    $trackingNumber = (string) $record->getAttribute('tracking_number');
+
                     try {
                         $url = AbsoluteHttpUrl::normalize($labelApi->url((string) $record->getKey(), $user->getAuthIdentifier()));
 
                         if ($url !== null) {
                             $labels[] = [
-                                'tracking' => $record->tracking_number,
-                                'carrier' => $record->carrier_code,
+                                'tracking' => $trackingNumber,
+                                'carrier' => (string) $record->getAttribute('carrier_code'),
                                 'url' => $url,
                             ];
 
                             continue;
                         }
 
-                        $errors[] = "{$record->tracking_number}: no label content";
+                        $errors[] = "{$trackingNumber}: no label content";
                     } catch (Throwable $e) {
                         report($e);
-                        $errors[] = "{$record->tracking_number}: label generation failed. Please try again or check logs.";
+                        $errors[] = "{$trackingNumber}: label generation failed. Please try again or check logs.";
                     }
                 }
 

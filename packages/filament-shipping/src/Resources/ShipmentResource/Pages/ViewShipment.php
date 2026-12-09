@@ -7,16 +7,18 @@ namespace AIArmada\FilamentShipping\Resources\ShipmentResource\Pages;
 use AIArmada\FilamentShipping\Actions\PrintLabelAction;
 use AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource;
 use AIArmada\FilamentShipping\Resources\ShipmentResource;
+use AIArmada\FilamentShipping\Support\StatusValue;
 use AIArmada\Shipping\Enums\ReturnReason;
 use AIArmada\Shipping\Features\Returns\Api\PackageReturnWorkflow;
-use AIArmada\Shipping\Features\Returns\Models\ReturnAuthorization;
+use AIArmada\Shipping\Features\Returns\Api\ReturnsApi;
 use AIArmada\Shipping\Features\Shipments\Api\ShipmentOperations;
-use AIArmada\Shipping\Features\Shipments\Models\Shipment;
+use AIArmada\Shipping\Features\Shipments\Api\ShipmentsApi;
 use Exception;
 use Filament\Actions;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+use Illuminate\Database\Eloquent\Model;
 
 class ViewShipment extends ViewRecord
 {
@@ -29,10 +31,10 @@ class ViewShipment extends ViewRecord
 
             Actions\Action::make('return_package')
                 ->label('Return Package Unit')
-                ->visible(fn (Shipment $record): bool => $record->shipped_at !== null
-                    && $record->items()->whereNotNull('package_unit_ordinal')->exists())
-                ->authorize(fn (): bool => auth()->user()?->can('create', ReturnAuthorization::class) ?? false)
-                ->schema(fn (Shipment $record): array => [
+                ->visible(fn (Model $record): bool => $record->getAttribute('shipped_at') !== null
+                    && app(ShipmentsApi::class)->hasPackageUnitItems((string) $record->getKey()))
+                ->authorize(fn (): bool => auth()->user()?->can('create', app(ReturnsApi::class)->returnAuthorizationModelClass()) ?? false)
+                ->schema(fn (Model $record): array => [
                     Select::make('unit')
                         ->label('Package Unit')
                         ->options(fn (): array => app(PackageReturnWorkflow::class)->shippedUnits((string) $record->getKey()))
@@ -43,7 +45,7 @@ class ViewShipment extends ViewRecord
                         ])->all())
                         ->required(),
                 ])
-                ->action(function (Shipment $record, array $data): void {
+                ->action(function (Model $record, array $data): void {
                     [$itemId, $ordinal] = explode(':', $data['unit'], 2);
                     $rmaId = app(PackageReturnWorkflow::class)->request((string) $record->getKey(), $itemId, (int) $ordinal, $data['reason']);
 
@@ -55,16 +57,16 @@ class ViewShipment extends ViewRecord
                 ->icon('heroicon-o-paper-airplane')
                 ->color('success')
                 ->requiresConfirmation()
-                ->visible(fn (Shipment $record) => $record->isPending())
-                ->authorize(fn (Shipment $record): bool => auth()->user()?->can('ship', $record) ?? false)
-                ->action(function (Shipment $record): void {
+                ->visible(fn (Model $record): bool => app(ShipmentsApi::class)->isPendingStatus(StatusValue::fromRecord($record)))
+                ->authorize(fn (Model $record): bool => auth()->user()?->can('ship', $record) ?? false)
+                ->action(function (Model $record): void {
                     try {
                         app(ShipmentOperations::class)->ship((string) $record->getKey());
                         $record->refresh();
 
                         Notification::make()
                             ->title('Shipment Shipped')
-                            ->body("Tracking number: {$record->tracking_number}")
+                            ->body("Tracking number: {$record->getAttribute('tracking_number')}")
                             ->success()
                             ->send();
                     } catch (Exception $e) {
@@ -83,9 +85,9 @@ class ViewShipment extends ViewRecord
                 ->icon('heroicon-o-x-mark')
                 ->color('danger')
                 ->requiresConfirmation()
-                ->visible(fn (Shipment $record) => $record->isCancellable())
-                ->authorize(fn (Shipment $record): bool => auth()->user()?->can('cancel', $record) ?? false)
-                ->action(function (Shipment $record): void {
+                ->visible(fn (Model $record): bool => app(ShipmentsApi::class)->isCancellableStatus(StatusValue::fromRecord($record)))
+                ->authorize(fn (Model $record): bool => auth()->user()?->can('cancel', $record) ?? false)
+                ->action(function (Model $record): void {
                     try {
                         app(ShipmentOperations::class)->cancel((string) $record->getKey());
                         $record->refresh();
