@@ -6,10 +6,13 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Exceptions\SignalConsentDenied;
+use AIArmada\Signals\Features\Ingestion\Actions\AcceptSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalSubject;
 use AIArmada\Signals\Features\Ingestion\Actions\PruneSignalTelemetry;
+use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
+use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
@@ -183,4 +186,43 @@ it('removes previously collected identity linkage and attribution when consent i
     $after = $ingest->handle($property, $payload + ['consent_token' => $new], true);
     expect($after->source)->toBeNull()
         ->and($property->identities()->firstOrFail()->external_id)->toBeNull();
+});
+
+it('requires experience consent, suppresses small heatmap cells and removes revoked observations', function (): void {
+    $property = consentProperty('experience-consent');
+    $manage = app(ManageSignalConsent::class);
+    $ingest = app(IngestSignalEvent::class);
+    $accept = app(AcceptSignalInbox::class);
+    $name = 'custom.engagement.heatmap_click';
+    $payload = [
+        'event_name' => $name, 'event_category' => 'engagement', 'path' => '/catalog',
+        'properties' => ['heatmap_cell' => 34, 'viewport_class' => 'desktop', 'page_version' => 'v1'],
+    ];
+    $token = $manage->grant($property->id, 'subject-0', ['analytics'], CarbonImmutable::now()->addDay());
+    config()->set('signals.integrations.browser.heatmaps.enabled', true);
+    expect(fn () => $ingest->handle($property, $payload + ['consent_token' => $token], false))->toThrow(SignalConsentDenied::class)
+        ->and(fn () => $accept->accept($property, $payload + ['consent_token' => $token, 'idempotency_key' => 'blocked'], false))->toThrow(SignalConsentDenied::class);
+
+    $query = new AnalyticsQuery(CarbonImmutable::now()->toDateString(), CarbonImmutable::now()->toDateString(), propertyId: $property->id, eventNames: [$name], dimensions: ['heatmap_cell'], conditions: [
+        ['field' => 'path', 'operator' => 'equals', 'value' => '/catalog'],
+        ['field' => 'properties.viewport_class', 'operator' => 'equals', 'value' => 'desktop'],
+        ['field' => 'properties.page_version', 'operator' => 'equals', 'value' => 'v1'],
+    ]);
+    $read = app(AnalyticsRead::class);
+
+    for ($i = 1; $i <= 5; $i++) {
+        $grant = $manage->grant($property->id, 'subject-' . $i, ['analytics', 'experience_recording'], CarbonImmutable::now()->addDay());
+        $event = $ingest->handle($property, $payload + ['consent_token' => $grant, 'anonymous_id' => 'visitor-' . $i], false);
+
+        expect($event->properties)->toBe($payload['properties']);
+
+        if ($i < 5) {
+            expect($read->query($query)['rows'])->toBe([]);
+        }
+    }
+
+    expect($read->query($query)['rows'])->toBe([['dimensions' => ['heatmap_cell' => '34'], 'value' => '5']]);
+    $manage->withdraw($property->id, 'subject-5');
+    expect($event->fresh()->properties)->toBeNull()
+        ->and($read->query($query)['rows'])->toBe([]);
 });
