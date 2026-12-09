@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * @property string $id
  * @property string $tracked_property_id
+ * @property string|null $consent_id
  * @property string|null $signal_identity_id
  * @property string|null $session_identifier
  * @property string|null $owner_type
@@ -79,6 +80,7 @@ final class SignalSession extends Model
     /** @var list<string> */
     protected $fillable = [
         'tracked_property_id',
+        'consent_id',
         'signal_identity_id',
         'session_identifier',
         'started_at',

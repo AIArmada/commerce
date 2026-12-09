@@ -10,6 +10,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\CrossTenantQuery;
+use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
 use AIArmada\Signals\Support\DuplicateKeyViolation;
 use AIArmada\Signals\Support\RecordingTransaction;
 use AIArmada\Signals\Support\SignalIdentifier;
@@ -22,6 +23,7 @@ final readonly class ResolveSession
 {
     public function __construct(
         private UserAgentParser $userAgentParser,
+        private ReadSignalConsent $consent,
     ) {}
 
     /**
@@ -72,10 +74,12 @@ final readonly class ResolveSession
                 $capturedIp,
                 $isBot,
             ): SignalSession {
-                $knownId = CrossTenantQuery::sessionQuery($trackedProperty, $sessionIdentifier)->value('id');
+                $grant = $this->consent->lock($trackedProperty, $payload);
+                $knownId = CrossTenantQuery::sessionQuery($trackedProperty, $sessionIdentifier)->where('consent_id', $grant->id)->value('id');
 
                 if ($knownId !== null) {
                     $locked = CrossTenantQuery::sessionQuery($trackedProperty, $sessionIdentifier)
+                        ->where('consent_id', $grant->id)
                         ->lockForUpdate()
                         ->first();
 
@@ -90,6 +94,7 @@ final readonly class ResolveSession
 
                 $session = new SignalSession([
                     'tracked_property_id' => $trackedProperty->id,
+                    'consent_id' => $grant->id,
                     'session_identifier' => $sessionIdentifier,
                     'started_at' => $startedAt,
                 ]);
@@ -116,7 +121,9 @@ final readonly class ResolveSession
             $capturedIp,
             $isBot,
         ): SignalSession {
+            $grant = $this->consent->lock($trackedProperty, $payload);
             $session = CrossTenantQuery::sessionQuery($trackedProperty, $sessionIdentifier)
+                ->where('consent_id', $grant->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 

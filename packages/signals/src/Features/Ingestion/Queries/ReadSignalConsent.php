@@ -32,7 +32,22 @@ final readonly class ReadSignalConsent implements ConsentRead
     /** @param array<string, mixed> $payload */
     public function lock(TrackedProperty $property, array $payload, string $purpose = 'analytics'): SignalConsent
     {
-        $consent = $this->query($property, $payload)->lockForUpdate()->first();
+        $consent = $this->query($property, $payload)->sharedLock()->first();
+
+        if ($consent === null || ! $consent->allows($purpose, CarbonImmutable::now())) {
+            throw new SignalConsentDenied;
+        }
+
+        return $consent;
+    }
+
+    public function lockById(TrackedProperty $property, string $consentId, string $purpose): SignalConsent
+    {
+        $consent = SignalConsent::query()->withoutOwnerScope()
+            ->where('tracked_property_id', $property->id)
+            ->where('owner_type', $property->owner_type)
+            ->where('owner_id', $property->owner_id)
+            ->whereKey($consentId)->sharedLock()->first();
 
         if ($consent === null || ! $consent->allows($purpose, CarbonImmutable::now())) {
             throw new SignalConsentDenied;

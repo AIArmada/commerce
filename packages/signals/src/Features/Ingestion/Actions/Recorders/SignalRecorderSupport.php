@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Signals\Features\Ingestion\Actions\Recorders;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Actions\ResolveTrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -27,9 +28,13 @@ final class SignalRecorderSupport
     ) {}
 
     /** @param array<string, mixed> $payload */
-    public function ingest(TrackedProperty $trackedProperty, array $payload): SignalEvent
+    public function ingest(TrackedProperty $trackedProperty, array $payload): ?SignalEvent
     {
-        return $this->ingestSignalEvent->handle($trackedProperty, $payload, trusted: true);
+        try {
+            return $this->ingestSignalEvent->handle($trackedProperty, $payload, trusted: true);
+        } catch (SignalConsentDenied) {
+            return null;
+        }
     }
 
     /**

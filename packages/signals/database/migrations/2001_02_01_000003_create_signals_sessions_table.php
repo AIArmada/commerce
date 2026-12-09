@@ -13,6 +13,7 @@ return new class extends Migration
         Schema::create(config('signals.database.tables.sessions', 'signal_sessions'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('tracked_property_id');
+            $table->uuid('consent_id')->nullable()->index();
             $table->foreignUuid('signal_identity_id')->nullable();
             $table->string('session_identifier')->nullable();
             $table->nullableUuidMorphs('owner');

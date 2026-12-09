@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * @property string $id
  * @property string $tracked_property_id
+ * @property string|null $consent_id
  * @property string|null $signal_session_id
  * @property string|null $signal_identity_id
  * @property string|null $owner_type
@@ -66,6 +67,7 @@ final class SignalEvent extends Model
     /** @var list<string> */
     protected $fillable = [
         'tracked_property_id',
+        'consent_id',
         'signal_session_id',
         'signal_identity_id',
         'occurred_at',

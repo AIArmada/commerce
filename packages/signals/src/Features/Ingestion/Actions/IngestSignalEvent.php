@@ -6,12 +6,14 @@ namespace AIArmada\Signals\Features\Ingestion\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Exceptions\CommerceSignalRecordingFailed;
+use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Alerts\Api\AlertEventEvaluation;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\CrossTenantQuery;
+use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Support\SignalEventPropertyTypeInferrer;
 use AIArmada\Signals\Features\Ingestion\Support\SignalPropertyFilter;
 use AIArmada\Signals\Support\DuplicateKeyViolation;
@@ -32,6 +34,7 @@ final readonly class IngestSignalEvent
         private ResolveSession $resolveSession,
         private SignalPropertyFilter $propertyFilter,
         private AlertEventEvaluation $alertEvaluation,
+        private ReadSignalConsent $consent,
     ) {}
 
     /**
@@ -66,14 +69,6 @@ final readonly class IngestSignalEvent
 
         $currency = $propertyCurrency;
 
-        if ($idempotencyKey !== null) {
-            $existing = CrossTenantQuery::findExistingEvent($trackedProperty, $ingestionSource, $idempotencyKey);
-
-            if ($existing instanceof SignalEvent) {
-                return $existing;
-            }
-        }
-
         $occurredAt = $this->resolveOccurredAt($payload);
         $rawProperties = is_array($payload['properties'] ?? null) ? $payload['properties'] : null;
         $properties = $this->propertyFilter->filter($rawProperties, $trusted);
@@ -104,11 +99,36 @@ final readonly class IngestSignalEvent
                 $activeDuration,
                 $currency
             ): SignalEvent {
+                $grant = $this->consent->lock($trackedProperty, $payload);
+
+                if ($idempotencyKey !== null) {
+                    $existing = CrossTenantQuery::findExistingEvent($trackedProperty, $ingestionSource, $idempotencyKey);
+
+                    if ($existing instanceof SignalEvent) {
+                        if ($existing->consent_id !== $grant->id) {
+                            throw new SignalConsentDenied;
+                        }
+
+                        return $existing;
+                    }
+                }
+
+                if (! $grant->allows('identity_linkage', CarbonImmutable::now())) {
+                    unset($payload['external_id'], $payload['email'], $payload['traits']);
+                }
+
+                if (! $grant->allows('marketing', CarbonImmutable::now())) {
+                    foreach (['source', 'medium', 'campaign', 'content', 'term', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'referrer'] as $field) {
+                        unset($payload[$field]);
+                    }
+                }
+
                 $identity = $this->resolveIdentity($trackedProperty, $payload, $occurredAt);
                 $session = $this->resolveSession->handle($trackedProperty, $identity, $payload);
 
                 $event = new SignalEvent([
                     'tracked_property_id' => $trackedProperty->id,
+                    'consent_id' => $grant->id,
                     'signal_session_id' => $session?->id,
                     'signal_identity_id' => $identity?->id,
                     'occurred_at' => $occurredAt,
@@ -157,15 +177,28 @@ final readonly class IngestSignalEvent
                 return $event;
             }, 5));
         } catch (QueryException $e) {
-            $existing = $idempotencyKey !== null && DuplicateKeyViolation::is($e)
-                ? CrossTenantQuery::findExistingEvent($trackedProperty, $ingestionSource, $idempotencyKey)
-                : null;
-
-            if (! $existing instanceof SignalEvent) {
+            if ($idempotencyKey === null || ! DuplicateKeyViolation::is($e)) {
                 throw $e;
             }
 
-            return $existing;
+            return $this->withTrackedPropertyOwner($trackedProperty, fn (): SignalEvent => RecordingTransaction::run(function () use ($trackedProperty, $payload, $ingestionSource, $idempotencyKey, $e): SignalEvent {
+                $grant = $this->consent->lock($trackedProperty, $payload);
+                $existing = CrossTenantQuery::findExistingEvent($trackedProperty, $ingestionSource, $idempotencyKey);
+
+                if (! $existing instanceof SignalEvent) {
+                    throw $e;
+                }
+
+                if ($existing->consent_id !== $grant->id) {
+                    throw new SignalConsentDenied;
+                }
+
+                return $existing;
+            }));
+        }
+
+        if (! $event->wasRecentlyCreated) {
+            return $event;
         }
 
         DB::afterCommit(function () use ($event, $trackedProperty): void {
@@ -232,7 +265,6 @@ final readonly class IngestSignalEvent
     {
         $this->alertEvaluation->afterIngest((string) $event->getKey(), (string) $event->tracked_property_id, $event->owner_type, $event->owner_id);
     }
-
 
     private function stringValue(mixed $value): ?string
     {

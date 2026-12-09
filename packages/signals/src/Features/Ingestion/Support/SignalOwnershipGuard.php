@@ -67,12 +67,14 @@ final class SignalOwnershipGuard
             $session = self::findOwnedOrFail(SignalSession::class, (string) $event->signal_session_id, $owner);
 
             self::assertSameProperty((string) $session->tracked_property_id, $propertyId, 'signal_session_id');
+            self::assertSameConsent($event, $session);
         }
 
         if ($event->signal_identity_id !== null && $event->signal_identity_id !== '') {
             $identity = self::findOwnedOrFail(SignalIdentity::class, (string) $event->signal_identity_id, $owner);
 
             self::assertSameProperty((string) $identity->tracked_property_id, $propertyId, 'signal_identity_id');
+            self::assertSameConsent($event, $identity);
         }
 
         self::assertEventCurrency($event, $property);
@@ -97,6 +99,7 @@ final class SignalOwnershipGuard
             $identity = self::findOwnedOrFail(SignalIdentity::class, (string) $session->signal_identity_id, $owner);
 
             self::assertSameProperty((string) $identity->tracked_property_id, $propertyId, 'signal_identity_id');
+            self::assertSameConsent($session, $identity);
         }
     }
 
@@ -155,6 +158,10 @@ final class SignalOwnershipGuard
 
     private static function assertTrackedPropertyImmutable(Model $model): void
     {
+        if ($model->exists && $model->isDirty('consent_id')) {
+            throw new AuthorizationException('consent_id is immutable once persisted.');
+        }
+
         if ($model->exists && $model->isDirty('tracked_property_id')) {
             throw new AuthorizationException('tracked_property_id is immutable once persisted.');
         }
@@ -174,6 +181,7 @@ final class SignalOwnershipGuard
             }
 
             self::assertSameProperty((string) $session->tracked_property_id, $propertyId, 'signal_session_id');
+            self::assertSameConsent($event, $session);
         }
 
         if ($event->signal_identity_id !== null && $event->signal_identity_id !== '') {
@@ -184,6 +192,7 @@ final class SignalOwnershipGuard
             }
 
             self::assertSameProperty((string) $identity->tracked_property_id, $propertyId, 'signal_identity_id');
+            self::assertSameConsent($event, $identity);
         }
 
         return $property;
@@ -203,6 +212,7 @@ final class SignalOwnershipGuard
             }
 
             self::assertSameProperty((string) $identity->tracked_property_id, $propertyId, 'signal_identity_id');
+            self::assertSameConsent($session, $identity);
         }
     }
 
@@ -217,6 +227,13 @@ final class SignalOwnershipGuard
         }
 
         return $property;
+    }
+
+    private static function assertSameConsent(Model $parent, Model $child): void
+    {
+        if ($parent->getAttribute('consent_id') !== $child->getAttribute('consent_id')) {
+            throw new AuthorizationException('Telemetry references must belong to the same consent subject.');
+        }
     }
 
     private static function assertSameProperty(string $actualPropertyId, string $expectedPropertyId, string $attribute): void
