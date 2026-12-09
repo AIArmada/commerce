@@ -11,8 +11,8 @@ use AIArmada\Links\Persistence\DeleteLockedLink;
 
 final readonly class DeleteLinkForSubject
 {
-
     public function __construct(private DeleteLockedLink $delete) {}
+
     public function handle(string $linkId, string $subjectType, string $subjectId): bool
     {
         $connection = (new Link)->getConnection();

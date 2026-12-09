@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Catalog\Queries;
 
-use AIArmada\CommerceSupport\Traits\HasCommerceTranslations;
 use AIArmada\Events\Contracts\EventTranslationProvider;
 
 final class DefaultEventTranslationProvider implements EventTranslationProvider

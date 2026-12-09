@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\Persons\Models\Person;
 use AIArmada\Persons\Support\ModelResolver;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
