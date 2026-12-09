@@ -442,7 +442,7 @@ it('attributes to a coherent historical touch without borrowing dimensions from 
         ->and($last->acquisition_medium)->toBe('direct');
 });
 
-it('includes direct conversions and bounds eligible touches to the same consent and lookback', function (): void {
+it('includes direct conversions and bounds eligible touches to the configured lookback', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'Bounded attribution', 'slug' => 'bounded-attribution']);
     $identity = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'bounded-visitor']);
 

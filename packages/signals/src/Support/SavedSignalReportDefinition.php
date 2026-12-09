@@ -375,7 +375,7 @@ final class SavedSignalReportDefinition
         $days = filter_var($structuredSettings['lookback_days'] ?? 30, FILTER_VALIDATE_INT);
 
         if ($days === false || $days < 1 || $days > 90) {
-            throw new \InvalidArgumentException('Attribution lookback must be between one and 90 days.');
+            throw new InvalidArgumentException('Attribution lookback must be between one and 90 days.');
         }
 
         return $days;

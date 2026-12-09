@@ -46,6 +46,7 @@ return new class extends Migration
             $table->index(['event_category', 'occurred_at']);
             $table->index(['event_name', 'occurred_at']);
             $table->index(['signal_session_id', 'id']);
+            $table->index(['tracked_property_id', 'signal_session_id', 'occurred_at', 'id'], 'signal_events_session_touch_idx');
             $table->index(['signal_identity_id', 'occurred_at', 'id']);
             $table->unique(['tracked_property_id', 'ingestion_source', 'idempotency_key'], 'signal_events_idem_unique');
             $table->index(['tracked_property_id', 'source_event_id']);

@@ -189,7 +189,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
                 ->orWhere(fn (Builder $session): Builder => $session->whereNull('signal_identity_id')
                     ->whereNull('outcome.signal_identity_id')->whereColumn('signal_session_id', 'outcome.signal_session_id')))
             ->whereIn('event_category', ['page_view', 'screen_view'])
-            ->whereRaw("(occurred_at, id) < (outcome.occurred_at, outcome.id)")
+            ->whereRaw('(occurred_at, id) < (outcome.occurred_at, outcome.id)')
             ->whereRaw("occurred_at >= outcome.occurred_at - CAST(? AS integer) * INTERVAL '1 day'", [$lookbackDays])
             ->when($attributionModel === SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_NON_DIRECT, fn (Builder $touch): Builder => $touch->where(function (Builder $nonDirect): void {
                 $nonDirect->whereRaw("NULLIF(LOWER(source), 'direct') IS NOT NULL AND source <> ''")
