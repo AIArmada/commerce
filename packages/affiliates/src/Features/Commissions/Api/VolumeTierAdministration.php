@@ -6,6 +6,8 @@ namespace AIArmada\Affiliates\Features\Commissions\Api;
 
 interface VolumeTierAdministration
 {
+    public function volumeTierModelClass(): string;
+
     /** @param array<string, mixed> $data */
     public function create(array $data): string;
 

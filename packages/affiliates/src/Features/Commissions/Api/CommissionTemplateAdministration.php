@@ -6,6 +6,8 @@ namespace AIArmada\Affiliates\Features\Commissions\Api;
 
 interface CommissionTemplateAdministration
 {
+    public function commissionTemplateModelClass(): string;
+
     /** @param array<string, mixed> $attributes */
     public function create(array $attributes): string;
 

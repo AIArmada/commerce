@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\Resources;
 
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionTemplateAdministration;
-use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionTemplate;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
@@ -40,7 +40,13 @@ use UnitEnum;
 
 final class AffiliateCommissionTemplateResource extends Resource
 {
-    protected static ?string $model = AffiliateCommissionTemplate::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(CommissionTemplateAdministration::class)->commissionTemplateModelClass();
+    }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';
 
@@ -84,7 +90,6 @@ final class AffiliateCommissionTemplateResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<AffiliateCommissionTemplate> $query */
         $query = parent::getEloquentQuery();
 
         if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
@@ -94,7 +99,7 @@ final class AffiliateCommissionTemplateResource extends Resource
             return $unscopedQuery;
         }
 
-        $scopedQuery = $query->forOwner();
+        $scopedQuery = OwnerUiScope::apply($query, includeGlobal: false);
 
         /** @var Builder<Model> $modelQuery */
         $modelQuery = $scopedQuery;
@@ -114,7 +119,7 @@ final class AffiliateCommissionTemplateResource extends Resource
                     TextInput::make('slug')
                         ->required()
                         ->maxLength(255)
-                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, AffiliateCommissionTemplate::class)),
+                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, self::getModel())),
 
                     TextInput::make('description')
                         ->maxLength(255),

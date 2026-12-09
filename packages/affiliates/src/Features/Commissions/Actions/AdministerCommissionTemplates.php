@@ -23,6 +23,11 @@ final readonly class AdministerCommissionTemplates implements CommissionTemplate
         private ProgramAdministration $programs,
     ) {}
 
+    public function commissionTemplateModelClass(): string
+    {
+        return AffiliateCommissionTemplate::class;
+    }
+
     public function create(array $attributes): string
     {
         return (new AffiliateCommissionTemplate)->getConnection()->transaction(function () use ($attributes): string {

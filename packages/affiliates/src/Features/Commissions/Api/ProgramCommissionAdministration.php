@@ -6,6 +6,10 @@ namespace AIArmada\Affiliates\Features\Commissions\Api;
 
 interface ProgramCommissionAdministration
 {
+    public function commissionRuleModelClass(): string;
+
+    public function commissionPromotionModelClass(): string;
+
     /** @param array<string, mixed> $data */
     public function createRule(string $programId, array $data): string;
 

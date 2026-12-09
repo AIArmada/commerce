@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\Resources;
 
 use AIArmada\Affiliates\Features\Commissions\Api\VolumeTierAdministration;
-use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -37,7 +36,13 @@ use UnitEnum;
 
 final class AffiliateVolumeTierResource extends Resource
 {
-    protected static ?string $model = AffiliateVolumeTier::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(VolumeTierAdministration::class)->volumeTierModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-chart-bar';
 
@@ -77,17 +82,22 @@ final class AffiliateVolumeTierResource extends Resource
         return static::canViewAny();
     }
 
-    /** @return Builder<AffiliateVolumeTier> */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<AffiliateVolumeTier> $query */
         $query = parent::getEloquentQuery();
 
         if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled && OwnerContext::isExplicitGlobal()) {
-            $query->forGlobalProgramConfiguration();
+            $model = $query->getModel();
+
+            if (method_exists($model, 'scopeForGlobalProgramConfiguration')) {
+                $model->scopeForGlobalProgramConfiguration($query);
+            }
         }
 
-        return $query->addSelect(['program_name' => AffiliateProgram::query()->select('name')->whereColumn('id', $query->getModel()->qualifyColumn('program_id'))]);
+        /** @var class-string<Model> $programClass */
+        $programClass = app(ProgramAdministration::class)->programModelClass();
+
+        return $query->addSelect(['program_name' => $programClass::query()->select('name')->whereColumn('id', $query->getModel()->qualifyColumn('program_id'))]);
     }
 
     public static function form(Schema $schema): Schema

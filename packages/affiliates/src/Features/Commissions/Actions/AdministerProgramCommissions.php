@@ -25,6 +25,16 @@ final readonly class AdministerProgramCommissions implements ProgramCommissionAd
         private AffiliateAccessGuard $accessGuard,
     ) {}
 
+    public function commissionRuleModelClass(): string
+    {
+        return AffiliateCommissionRule::class;
+    }
+
+    public function commissionPromotionModelClass(): string
+    {
+        return AffiliateCommissionPromotion::class;
+    }
+
     public function createRule(string $programId, array $data): string
     {
         return (new AffiliateCommissionRule)->getConnection()->transaction(function () use ($programId, $data): string {

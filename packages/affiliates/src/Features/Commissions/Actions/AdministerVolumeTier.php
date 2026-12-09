@@ -17,6 +17,11 @@ final readonly class AdministerVolumeTier implements VolumeTierAdministration
 {
     public function __construct(private ProgramReferenceReader $programs) {}
 
+    public function volumeTierModelClass(): string
+    {
+        return AffiliateVolumeTier::class;
+    }
+
     public function create(array $data): string
     {
         return (new AffiliateVolumeTier)->getConnection()->transaction(function () use ($data): string {
