@@ -8,7 +8,7 @@ use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Events\Features\Venues\Models\Venue;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwarePrepareCsvExport;
-use AIArmada\FilamentEvents\Actions\Exporter\VenueExporter;
+use AIArmada\FilamentEvents\EntryPoints\Exporters\VenueExporter;
 use AIArmada\FilamentEvents\Actions\Importer\Jobs\OwnerAwareImportCsv;
 use AIArmada\FilamentEvents\Actions\Importer\VenueImporter;
 use AIArmada\FilamentEvents\Support\OwnerContextOptions;

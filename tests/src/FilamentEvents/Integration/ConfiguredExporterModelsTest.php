@@ -8,11 +8,11 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Platform\ModelResolver;
-use AIArmada\FilamentEvents\Actions\Exporter\EventAttendanceExporter;
-use AIArmada\FilamentEvents\Actions\Exporter\EventExporter;
-use AIArmada\FilamentEvents\Actions\Exporter\EventOccurrenceExporter;
-use AIArmada\FilamentEvents\Actions\Exporter\EventRegistrationExporter;
-use AIArmada\FilamentEvents\Actions\Exporter\EventSessionExporter;
+use AIArmada\FilamentEvents\EntryPoints\Exporters\EventAttendanceExporter;
+use AIArmada\FilamentEvents\EntryPoints\Exporters\EventExporter;
+use AIArmada\FilamentEvents\EntryPoints\Exporters\EventOccurrenceExporter;
+use AIArmada\FilamentEvents\EntryPoints\Exporters\EventRegistrationExporter;
+use AIArmada\FilamentEvents\EntryPoints\Exporters\EventSessionExporter;
 
 final class ExportConfiguredEvent extends Event {}
 

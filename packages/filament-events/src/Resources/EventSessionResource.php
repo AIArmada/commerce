@@ -16,7 +16,7 @@ use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Delayed as DelayedS
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus as OccurrenceStatusState;
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Postponed as PostponedState;
 use AIArmada\Events\Platform\ModelResolver;
-use AIArmada\FilamentEvents\Actions\Exporter\EventSessionExporter;
+use AIArmada\FilamentEvents\EntryPoints\Exporters\EventSessionExporter;
 use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwarePrepareCsvExport;
 use AIArmada\FilamentEvents\Actions\Importer\EventSessionImporter;
 use AIArmada\FilamentEvents\Actions\Importer\Jobs\OwnerAwareImportCsv;

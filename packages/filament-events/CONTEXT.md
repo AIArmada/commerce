@@ -48,7 +48,7 @@ keywords:
 - Pages: `CheckInConsole`, `ApprovalQueue`, `EventPublicPreview`
 - Widgets: `EventStatsWidget`; host embedding: `RelationManagers\EventsRelationManager`
 - Extensions: `Contracts\EventFormExtension`, `Contracts\EventOccurrenceFormExtension`, `Contracts\TermFormExtension`; default `Extensions\DefaultEventMediaExtension`
-- Import/Export: `Actions\Importer\{EventRegistrationImporter,EventSessionImporter,VenueImporter}`, `Actions\Exporter\{EventAttendanceExporter,EventExporter,EventOccurrenceExporter,EventRegistrationExporter,EventSessionExporter,VenueExporter}`
+- Import/Export: `Actions\Importer\{EventRegistrationImporter,EventSessionImporter,VenueImporter}`, `EntryPoints\Exporters\{EventAttendanceExporter,EventExporter,EventOccurrenceExporter,EventRegistrationExporter,EventSessionExporter,VenueExporter}`
 - Config `filament-events.php`: `navigation.group`; `resources.enabled`, `resources.navigation_sort`, `resources.navigation_group`, `resources.event_form_extensions`, `resources.occurrence_form_extensions`, `resources.term_form_extensions`, `resources.*_relation_managers`
 - Model bindings: configured Event/Occurrence/Session/Venue/VenueSpace/etc. subclasses resolve through `ModelResolver`; `EventTemplate`, `EventTaxonomy`, `EventTerm`, `EventClassification`, approval/escalation, participant, change-log/update, search-document, walk-in/headcount models are final. Register policies against configured subclasses.
 

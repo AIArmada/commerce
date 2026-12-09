@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Contacting\Data\ContactMethodData;
 use AIArmada\Events\Features\Venues\Models\Venue;
-use AIArmada\FilamentEvents\Actions\Exporter\VenueExporter;
+use AIArmada\FilamentEvents\EntryPoints\Exporters\VenueExporter;
 use Illuminate\Support\Facades\DB;
 
 beforeEach(function (): void {

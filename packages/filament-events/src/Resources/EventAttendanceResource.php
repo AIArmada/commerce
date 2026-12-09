@@ -6,7 +6,7 @@ namespace AIArmada\FilamentEvents\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Events\Platform\ModelResolver;
-use AIArmada\FilamentEvents\Actions\Exporter\EventAttendanceExporter;
+use AIArmada\FilamentEvents\EntryPoints\Exporters\EventAttendanceExporter;
 use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwarePrepareCsvExport;
 use AIArmada\FilamentEvents\Support\OwnerContextOptions;
 use BackedEnum;

@@ -11,7 +11,7 @@ use AIArmada\Customers\Models\Customer;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\RegistrationStatus;
 use AIArmada\Events\Platform\ModelResolver;
-use AIArmada\FilamentEvents\Actions\Exporter\EventRegistrationExporter;
+use AIArmada\FilamentEvents\EntryPoints\Exporters\EventRegistrationExporter;
 use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwarePrepareCsvExport;
 use AIArmada\FilamentEvents\Actions\Importer\EventRegistrationImporter;
 use AIArmada\FilamentEvents\Actions\Importer\Jobs\OwnerAwareImportCsv;

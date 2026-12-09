@@ -10,7 +10,7 @@ use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Venues\Models\Venue;
 use AIArmada\Events\Features\Venues\Models\VenueSpace;
 use AIArmada\Events\Platform\ModelResolver;
-use AIArmada\FilamentEvents\Actions\Exporter\VenueExporter;
+use AIArmada\FilamentEvents\EntryPoints\Exporters\VenueExporter;
 use AIArmada\FilamentEvents\Actions\Importer\EventRegistrationImporter;
 use AIArmada\FilamentEvents\Actions\Importer\EventSessionImporter;
 use AIArmada\FilamentEvents\Actions\Importer\VenueImporter;

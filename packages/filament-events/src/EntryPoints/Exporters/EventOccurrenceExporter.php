@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\FilamentEvents\Actions\Exporter;
+namespace AIArmada\FilamentEvents\EntryPoints\Exporters;
 
 use AIArmada\Events\Platform\ModelResolver;
 use Filament\Actions\Exports\ExportColumn;

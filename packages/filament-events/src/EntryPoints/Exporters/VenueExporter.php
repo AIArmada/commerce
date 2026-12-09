@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\FilamentEvents\Actions\Exporter;
+namespace AIArmada\FilamentEvents\EntryPoints\Exporters;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
