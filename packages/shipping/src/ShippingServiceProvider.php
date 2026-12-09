@@ -83,7 +83,7 @@ final class ShippingServiceProvider extends PackageServiceProvider
 
     public function bootingPackage(): void
     {
-        $this->loadRoutesFrom(__DIR__ . '/Features/Shipments/EntryPoints/Routes/web.php');
+        $this->loadRoutesFrom(__DIR__ . '/Features/Shipments/Routes/web.php');
 
         foreach (array_keys(FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__)['features']) as $name) {
             $module = $this->app->make(__NAMESPACE__ . '\\Features\\' . $name . '\\FeatureModule');

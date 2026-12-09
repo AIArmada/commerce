@@ -60,7 +60,7 @@ final class DocsServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
-        $this->loadRoutesFrom(__DIR__ . '/Features/Delivery/EntryPoints/Http/routes.php');
+        $this->loadRoutesFrom(__DIR__ . '/Features/Delivery/Routes/web.php');
 
         foreach ($this->modules as $module) {
             $module->boot($this->app);

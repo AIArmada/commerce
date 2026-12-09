@@ -12,22 +12,23 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(config('signals.http.middleware', ['api']))
     ->prefix(config('signals.http.prefix', 'api/signals'))
+    ->name('signals.')
     ->group(function (): void {
         Route::middleware('throttle:signals-collect')->group(function (): void {
             Route::post('/collect/identify', IdentifyController::class)
-                ->name('signals.collect.identify');
+                ->name('collect.identify');
 
             Route::post('/collect/browser-event', BrowserEventController::class)
-                ->name('signals.collect.browser-event');
+                ->name('collect.browser-event');
 
             Route::post('/collect/pageview', PageViewController::class)
-                ->name('signals.collect.pageview');
+                ->name('collect.pageview');
 
             Route::post('/collect/geo', GeolocationController::class)
-                ->name('signals.collect.geo');
+                ->name('collect.geo');
         });
 
         Route::post('/collect/server-outcome', TrustedOutcomeController::class)
             ->middleware(VerifyTrustedSignalSignature::class)
-            ->name('signals.collect.server-outcome');
+            ->name('collect.server-outcome');
     });

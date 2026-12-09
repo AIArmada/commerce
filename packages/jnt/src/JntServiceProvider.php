@@ -124,8 +124,8 @@ class JntServiceProvider extends PackageServiceProvider
             }
         }
 
-        $this->loadRoutesFrom(__DIR__ . '/Features/Tracking/EntryPoints/Routes/webhooks.php');
-        $this->loadRoutesFrom(__DIR__ . '/Features/Waybills/EntryPoints/Routes/web.php');
+        $this->loadRoutesFrom(__DIR__ . '/Features/Tracking/Routes/webhooks.php');
+        $this->loadRoutesFrom(__DIR__ . '/Features/Waybills/Routes/web.php');
         $this->assertOwnerResolverConfigured();
         $this->registerCartConditionProvider();
         $this->registerShippingDriver();

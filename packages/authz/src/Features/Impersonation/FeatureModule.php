@@ -6,10 +6,8 @@ namespace AIArmada\Authz\Features\Impersonation;
 
 use AIArmada\Authz\Features\Impersonation\Actions\ImpersonateManager;
 use AIArmada\Authz\Features\Impersonation\Api\ImpersonationApi;
-use AIArmada\Authz\Features\Impersonation\EntryPoints\Http\LeaveImpersonationController;
 use AIArmada\Authz\Platform\FeatureModule as FeatureModuleContract;
 use Illuminate\Contracts\Foundation\Application;
-use Illuminate\Support\Facades\Route;
 
 final class FeatureModule implements FeatureModuleContract
 {
@@ -25,8 +23,6 @@ final class FeatureModule implements FeatureModuleContract
             return;
         }
 
-        Route::post('authz/leave-impersonation', LeaveImpersonationController::class)
-            ->middleware(['web', 'auth'])
-            ->name('authz.leave-impersonation');
+        require __DIR__ . '/Routes/web.php';
     }
 }

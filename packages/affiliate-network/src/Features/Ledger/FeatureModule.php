@@ -15,7 +15,6 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Queries\EloquentLedgerApi;
 use AIArmada\AffiliateNetwork\Platform\FeatureModule as FeatureModuleContract;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Route;
 
 final class FeatureModule implements FeatureModuleContract
 {
@@ -56,9 +55,7 @@ final class FeatureModule implements FeatureModuleContract
             return;
         }
 
-        Route::middleware((array) config('affiliate-network.postbacks.middleware', ['api', 'throttle:60,1']))
-            ->prefix((string) config('affiliate-network.postbacks.prefix', 'api/affiliate-network'))
-            ->group($routes);
+        require $routes;
     }
 
     private function affiliatesLoaded(): bool

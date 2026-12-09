@@ -8,10 +8,12 @@ use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\VoidN
 use Illuminate\Support\Facades\Route;
 
 if (config('affiliate-network.postbacks.enabled', false)) {
-    Route::post('/conversions', ReportNetworkConversionController::class)
-        ->name('affiliate-network.conversions.report');
-    Route::post('/conversions/void', VoidNetworkConversionController::class)
-        ->name('affiliate-network.conversions.void');
-    Route::post('/conversions/adjust', AdjustNetworkConversionController::class)
-        ->name('affiliate-network.conversions.adjust');
+    Route::middleware((array) config('affiliate-network.postbacks.middleware', ['api', 'throttle:60,1']))
+        ->prefix((string) config('affiliate-network.postbacks.prefix', 'api/affiliate-network'))
+        ->name('affiliate-network.conversions.')
+        ->group(function (): void {
+            Route::post('/conversions', ReportNetworkConversionController::class)->name('report');
+            Route::post('/conversions/void', VoidNetworkConversionController::class)->name('void');
+            Route::post('/conversions/adjust', AdjustNetworkConversionController::class)->name('adjust');
+        });
 }

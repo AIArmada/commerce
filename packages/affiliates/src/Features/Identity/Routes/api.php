@@ -14,6 +14,7 @@ if (! config('affiliates.api.enabled', false)) {
 
 Route::prefix(config('affiliates.api.prefix', 'api/affiliates'))
     ->middleware(config('affiliates.api.middleware', ['api']))
+    ->name('affiliates.api.')
     ->group(function (): void {
         $middleware = [EnsureApiAuthorized::class];
 
@@ -22,8 +23,8 @@ Route::prefix(config('affiliates.api.prefix', 'api/affiliates'))
         }
 
         Route::middleware($middleware)->group(function (): void {
-            Route::get('{code}/summary', [AffiliateApiController::class, 'summary']);
-            Route::post('{code}/links', [AffiliateApiController::class, 'links']);
-            Route::get('{code}/creatives', [AffiliateApiController::class, 'creatives']);
+            Route::get('{code}/summary', [AffiliateApiController::class, 'summary'])->name('summary');
+            Route::post('{code}/links', [AffiliateApiController::class, 'links'])->name('links');
+            Route::get('{code}/creatives', [AffiliateApiController::class, 'creatives'])->name('creatives');
         });
     });

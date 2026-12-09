@@ -15,6 +15,7 @@ if (! config('affiliates.api.enabled', false)) {
 
 Route::prefix(config('affiliates.api.prefix', 'api/affiliates'))
     ->middleware(config('affiliates.api.middleware', ['api']))
+    ->name('affiliates.api.')
     ->group(function (): void {
         $middleware = [EnsureApiAuthorized::class];
 
@@ -23,9 +24,9 @@ Route::prefix(config('affiliates.api.prefix', 'api/affiliates'))
         }
 
         Route::middleware($middleware)->group(function (): void {
-            Route::get('programs', [ProgramCatalogController::class, 'index']);
-            Route::get('programs/{id}/catalog', [ProgramCatalogController::class, 'show']);
-            Route::post('{code}/programs/{id}/join', [ProgramMembershipController::class, 'join']);
-            Route::get('{code}/programs/{id}/membership', [ProgramMembershipController::class, 'membership']);
+            Route::get('programs', [ProgramCatalogController::class, 'index'])->name('programs.index');
+            Route::get('programs/{id}/catalog', [ProgramCatalogController::class, 'show'])->name('programs.catalog');
+            Route::post('{code}/programs/{id}/join', [ProgramMembershipController::class, 'join'])->name('programs.join');
+            Route::get('{code}/programs/{id}/membership', [ProgramMembershipController::class, 'membership'])->name('programs.membership');
         });
     });
