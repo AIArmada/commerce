@@ -22,6 +22,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalInteractionRule;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\EntryPoints\Console\AggregateDailyMetricsCommand;
+use AIArmada\Signals\Features\Reporting\EntryPoints\Console\ProcessSignalProjectionsCommand;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
@@ -49,7 +50,8 @@ final class SignalsServiceProvider extends PackageServiceProvider
             ->hasCommand(AggregateDailyMetricsCommand::class)
             ->hasCommand(ProcessSignalAlertsCommand::class)
             ->hasCommand(PruneSignalsCommand::class)
-            ->hasCommand(ProcessSignalInboxCommand::class);
+            ->hasCommand(ProcessSignalInboxCommand::class)
+            ->hasCommand(ProcessSignalProjectionsCommand::class);
     }
 
     public function packageRegistered(): void

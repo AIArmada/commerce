@@ -15,6 +15,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
 use AIArmada\Signals\SignalsServiceProvider;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -214,7 +215,8 @@ abstract class SignalsEngineTestCase extends Orchestra
         try {
             flock($lock, LOCK_EX);
             $eventsTable = (new SignalEvent)->getTable();
-            if (! Schema::connection($this->engineConnection)->hasTable((new SignalInbox)->getTable())
+            if (! Schema::connection($this->engineConnection)->hasTable((new SignalProjectionWork)->getTable())
+                || ! Schema::connection($this->engineConnection)->hasTable((new SignalInbox)->getTable())
                 || ! Schema::connection($this->engineConnection)->hasTable((new SignalConsent)->getTable())
                 || ! Schema::connection($this->engineConnection)->hasColumn($eventsTable, 'consent_id')
                 || ! Schema::connection($this->engineConnection)->hasTable('activity_log')) {

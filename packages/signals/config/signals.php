@@ -16,6 +16,8 @@ return [
             'events' => $tablePrefix . 'events',
             'interaction_rules' => $tablePrefix . 'interaction_rules',
             'daily_metrics' => $tablePrefix . 'daily_metrics',
+            'hourly_metrics' => $tablePrefix . 'hourly_metrics',
+            'projection_work' => $tablePrefix . 'projection_work',
             'goals' => $tablePrefix . 'goals',
             'segments' => $tablePrefix . 'segments',
             'saved_reports' => $tablePrefix . 'saved_reports',

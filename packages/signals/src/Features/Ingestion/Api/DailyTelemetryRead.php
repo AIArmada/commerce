@@ -11,6 +11,10 @@ interface DailyTelemetryRead
 {
     public function forProperty(CarbonImmutable $date, string $propertyId): DailyTelemetry;
 
+    public function forHour(CarbonImmutable $hour, string $propertyId): DailyTelemetry;
+
+    public function lockProjectionProperty(string $propertyId): string;
+
     /** @return iterable<DailyTelemetry> */
     public function forRange(CarbonImmutable $from, CarbonImmutable $to): iterable;
 

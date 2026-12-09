@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Api\DailyTelemetry;
 use AIArmada\Signals\Features\Ingestion\Api\DailyTelemetryRead;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
+use AIArmada\Signals\Features\Reporting\Models\SignalHourlyMetric;
 use AIArmada\Signals\Support\SignalCurrency;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
@@ -17,39 +18,66 @@ final readonly class AggregateDailyMetrics
 {
     private const int BATCH_SIZE = 100;
 
+    private const array METRIC_COLUMNS = ['unique_identities', 'unique_visitors', 'sessions', 'bounced_sessions', 'page_views', 'screen_views', 'events', 'conversions', 'converted_visitors', 'active_duration_milliseconds', 'revenue_minor', 'refunded_minor', 'currency', 'updated_at'];
+
     public function __construct(private DailyTelemetryRead $telemetry) {}
 
     public function aggregateForDate(CarbonImmutable $date, string $propertyId): SignalDailyMetric
     {
-        $row = $this->telemetry->forProperty($date, $propertyId);
-        $this->persistBatch([$row]);
+        return (new SignalDailyMetric)->getConnection()->transaction(function () use ($date, $propertyId): SignalDailyMetric {
+            $row = $this->telemetry->forProperty($date, $propertyId);
+            $this->persistBatch([$row]);
 
-        return SignalDailyMetric::query()->forOwner()
-            ->where('tracked_property_id', $propertyId)
-            ->where('date', $date->toDateString())
-            ->firstOrFail();
+            return SignalDailyMetric::query()->forOwner()
+                ->where('tracked_property_id', $propertyId)
+                ->where('date', $date->toDateString())
+                ->firstOrFail();
+        });
+    }
+
+    public function aggregateForHour(CarbonImmutable $hour, string $propertyId): SignalHourlyMetric
+    {
+        $hour = $hour->utc()->startOfHour();
+
+        return (new SignalHourlyMetric)->getConnection()->transaction(function () use ($hour, $propertyId): SignalHourlyMetric {
+            $row = $this->telemetry->forHour($hour, $propertyId);
+            $this->assertOwnerParity([$row]);
+            $now = CarbonImmutable::now();
+            $values = $this->metricValues($row);
+            SignalHourlyMetric::query()->upsert([[
+                'id' => (string) Str::uuid7(),
+                'hour_start' => $hour,
+                ...$values,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]], ['tracked_property_id', 'hour_start'], self::METRIC_COLUMNS);
+
+            return SignalHourlyMetric::query()->forOwner()->where('tracked_property_id', $propertyId)->where('hour_start', $hour)->firstOrFail();
+        });
     }
 
     public function aggregateRange(CarbonImmutable $from, CarbonImmutable $to): int
     {
-        $count = 0;
-        $batch = [];
+        return (new SignalDailyMetric)->getConnection()->transaction(function () use ($from, $to): int {
+            $count = 0;
+            $batch = [];
 
-        foreach ($this->telemetry->forRange($from, $to) as $row) {
-            $batch[] = $row;
-            $count++;
+            foreach ($this->telemetry->forRange($from, $to) as $row) {
+                $batch[] = $row;
+                $count++;
 
-            if (count($batch) >= self::BATCH_SIZE) {
-                $this->persistBatch($batch);
-                $batch = [];
+                if (count($batch) >= self::BATCH_SIZE) {
+                    $this->persistBatch($batch);
+                    $batch = [];
+                }
             }
-        }
 
-        if ($batch !== []) {
-            $this->persistBatch($batch);
-        }
+            if ($batch !== []) {
+                $this->persistBatch($batch);
+            }
 
-        return $count;
+            return $count;
+        });
     }
 
     public function aggregateForOwners(CarbonImmutable $from, CarbonImmutable $to): int
@@ -69,26 +97,7 @@ final readonly class AggregateDailyMetrics
 
         foreach ($rows as $row) {
             $date = CarbonImmutable::parse($row->date)->toDateString();
-            $currency = SignalCurrency::code($row->currency);
-            $byKey[$row->propertyId . '|' . $date] = [
-                'tracked_property_id' => $row->propertyId,
-                'date' => $date,
-                'owner_type' => $row->ownerType,
-                'owner_id' => $row->ownerId,
-                'unique_identities' => $row->identities,
-                'unique_visitors' => $row->visitors,
-                'sessions' => $row->sessions,
-                'bounced_sessions' => $row->bouncedSessions,
-                'page_views' => $row->pageViews,
-                'screen_views' => $row->screenViews,
-                'events' => $row->events,
-                'conversions' => $row->conversions,
-                'converted_visitors' => $row->convertedVisitors,
-                'active_duration_milliseconds' => $row->activeDurationMilliseconds,
-                'revenue_minor' => $row->revenueMinor,
-                'refunded_minor' => $row->refundedMinor,
-                'currency' => $currency,
-            ];
+            $byKey[$row->propertyId . '|' . $date] = ['date' => $date, ...$this->metricValues($row)];
         }
 
         $now = CarbonImmutable::now();
@@ -106,8 +115,31 @@ final readonly class AggregateDailyMetrics
         SignalDailyMetric::query()->upsert(
             $values,
             ['tracked_property_id', 'date'],
-            ['unique_identities', 'unique_visitors', 'sessions', 'bounced_sessions', 'page_views', 'screen_views', 'events', 'conversions', 'converted_visitors', 'active_duration_milliseconds', 'revenue_minor', 'refunded_minor', 'currency', 'updated_at'],
+            self::METRIC_COLUMNS,
         );
+    }
+
+    /** @return array<string, int|string|null> */
+    private function metricValues(DailyTelemetry $row): array
+    {
+        return [
+            'tracked_property_id' => $row->propertyId,
+            'owner_type' => $row->ownerType,
+            'owner_id' => $row->ownerId,
+            'unique_identities' => $row->identities,
+            'unique_visitors' => $row->visitors,
+            'sessions' => $row->sessions,
+            'bounced_sessions' => $row->bouncedSessions,
+            'page_views' => $row->pageViews,
+            'screen_views' => $row->screenViews,
+            'events' => $row->events,
+            'conversions' => $row->conversions,
+            'converted_visitors' => $row->convertedVisitors,
+            'active_duration_milliseconds' => $row->activeDurationMilliseconds,
+            'revenue_minor' => $row->revenueMinor,
+            'refunded_minor' => $row->refundedMinor,
+            'currency' => SignalCurrency::code($row->currency),
+        ];
     }
 
     /** @param list<DailyTelemetry> $rows */

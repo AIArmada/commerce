@@ -9,6 +9,8 @@ use AIArmada\Signals\Features\Reporting\Api\DetachPropertyReports;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
+use AIArmada\Signals\Features\Reporting\Models\SignalHourlyMetric;
+use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
 
 final readonly class DetachReportsFromProperty implements DetachPropertyReports
 {
@@ -30,6 +32,8 @@ final readonly class DetachReportsFromProperty implements DetachPropertyReports
             $goals->update(['tracked_property_id' => null]);
             $reports->update(['tracked_property_id' => null]);
             $metrics->delete();
+            SignalHourlyMetric::query()->forOwner()->where('tracked_property_id', $trackedPropertyId)->delete();
+            SignalProjectionWork::query()->forOwner()->where('tracked_property_id', $trackedPropertyId)->delete();
         });
     }
 }

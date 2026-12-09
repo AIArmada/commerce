@@ -20,9 +20,24 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
 {
     public function forProperty(CarbonImmutable $date, string $propertyId): DailyTelemetry
     {
-        $property = TrackedProperty::query()->forOwner()->whereKey($propertyId)->firstOrFail();
+        $property = TrackedProperty::query()->forOwner()->whereKey($propertyId)->sharedLock()->firstOrFail();
 
         return $this->readChunk($date, collect([$property]))[0];
+    }
+
+    public function forHour(CarbonImmutable $hour, string $propertyId): DailyTelemetry
+    {
+        $property = TrackedProperty::query()->forOwner()->whereKey($propertyId)->firstOrFail();
+
+        return $this->readChunk($hour->utc()->startOfHour(), collect([$property]), hourly: true)[0];
+    }
+
+    public function lockProjectionProperty(string $propertyId): string
+    {
+        $property = TrackedProperty::query()->forOwner()->whereKey($propertyId)->sharedLock()->firstOrFail();
+        $this->lockProperties(collect([$property]));
+
+        return $property->timezone;
     }
 
     public function forRange(CarbonImmutable $from, CarbonImmutable $to): iterable
@@ -30,7 +45,7 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
         $from = $from->startOfDay();
         $to = $to->startOfDay();
 
-        foreach (TrackedProperty::query()->forOwner()->lazyById(100)->chunk(100) as $properties) {
+        foreach (TrackedProperty::query()->forOwner()->sharedLock()->lazyById(100)->chunk(100) as $properties) {
             for ($date = $from; $date->lte($to); $date = $date->addDay()) {
                 yield from $this->readChunk($date, $properties->collect()->values());
             }
@@ -50,12 +65,16 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
      * @param  Collection<int, TrackedProperty>  $properties
      * @return list<DailyTelemetry>
      */
-    private function readChunk(CarbonImmutable $date, Collection $properties): array
+    private function readChunk(CarbonImmutable $date, Collection $properties, bool $hourly = false): array
     {
+        $this->lockProperties($properties);
         $ids = $properties->pluck('id')->all();
         $day = $date->toDateString();
 
-        $events = ReportDateRange::apply(SignalEvent::query()->forOwner()->whereIn('tracked_property_id', $ids), 'occurred_at', $day, $day);
+        $events = SignalEvent::query()->forOwner()->whereIn('tracked_property_id', $ids);
+        $events = $hourly
+            ? $events->where('occurred_at', '>=', $date)->where('occurred_at', '<', $date->addHour())
+            : ReportDateRange::apply($events, 'occurred_at', $day, $day);
 
         $counts = (clone $events)
             ->select('tracked_property_id')
@@ -77,8 +96,11 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
             ->groupBy('tracked_property_id')->groupByRaw('UPPER(currency)')
             ->toBase()->get()->groupBy('tracked_property_id');
 
-        $sessions = ReportDateRange::apply(SignalSession::query()->forOwner()->whereIn('tracked_property_id', $ids), 'started_at', $day, $day)
-            ->select('tracked_property_id')
+        $sessionQuery = SignalSession::query()->forOwner()->whereIn('tracked_property_id', $ids);
+        $sessionQuery = $hourly
+            ? $sessionQuery->where('started_at', '>=', $date)->where('started_at', '<', $date->addHour())
+            : ReportDateRange::apply($sessionQuery, 'started_at', $day, $day);
+        $sessions = $sessionQuery->select('tracked_property_id')
             ->selectRaw('COUNT(*) as sessions')
             ->selectRaw('SUM(CASE WHEN bounced_at IS NOT NULL THEN 1 ELSE 0 END) as bounced_sessions')
             ->groupBy('tracked_property_id')->toBase()->get()->keyBy('tracked_property_id');
@@ -115,5 +137,19 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
         }
 
         return $rows;
+    }
+
+    /** @param Collection<int, TrackedProperty> $properties */
+    private function lockProperties(Collection $properties): void
+    {
+        $connection = (new TrackedProperty)->getConnection();
+
+        if ($connection->transactionLevel() === 0 || $properties->isEmpty()) {
+            return;
+        }
+
+        $ids = $properties->pluck('id')->sort()->values()->all();
+        $placeholders = implode(', ', array_fill(0, count($ids), '?'));
+        $connection->select("SELECT pg_advisory_xact_lock(hashtextextended('signals:projection:' || property_id, 0)) FROM unnest(ARRAY[{$placeholders}]::text[]) AS property_id ORDER BY property_id", $ids);
     }
 }

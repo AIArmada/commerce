@@ -18,6 +18,7 @@ use AIArmada\Signals\Features\Ingestion\Support\ConsentProof;
 use AIArmada\Signals\Features\Ingestion\Support\PrepareSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Support\SignalEventPropertyTypeInferrer;
 use AIArmada\Signals\Features\Ingestion\Support\SignalPropertyFilter;
+use AIArmada\Signals\Features\Reporting\Api\RecordProjectionWork;
 use AIArmada\Signals\Support\DuplicateKeyViolation;
 use AIArmada\Signals\Support\RecordingTransaction;
 use Carbon\CarbonImmutable;
@@ -138,6 +139,8 @@ final readonly class IngestSignalEvent
                         $fresh->save();
                     }
                 }
+
+                app(RecordProjectionWork::class)->append($event->id, $trackedProperty->id, $trackedProperty->owner_type, $trackedProperty->owner_id, $occurredAt, $session?->started_at);
 
                 return $event;
             }, 5));

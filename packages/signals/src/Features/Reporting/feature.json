@@ -18,6 +18,16 @@
     ],
     "table:signal_segments": [
       "AIArmada\\Signals\\Features\\Reporting\\Actions\\AdministerSegment"
+    ],
+    "table:signal_hourly_metrics": [
+      "AIArmada\\Signals\\Features\\Reporting\\Actions\\AggregateDailyMetrics",
+      "AIArmada\\Signals\\Features\\Reporting\\Actions\\DetachReportsFromProperty",
+      "AIArmada\\Signals\\Features\\Reporting\\Actions\\PruneDailyMetrics"
+    ],
+    "table:signal_projection_work": [
+      "AIArmada\\Signals\\Features\\Reporting\\Actions\\AppendProjectionWork",
+      "AIArmada\\Signals\\Features\\Reporting\\Actions\\ProcessSignalProjections",
+      "AIArmada\\Signals\\Features\\Reporting\\Actions\\DetachReportsFromProperty"
     ]
   },
   "extensions": {}
