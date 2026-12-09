@@ -145,8 +145,19 @@ final class ApprovalQueue extends Page implements HasTable
     {
         $user = Filament::auth()->user();
 
-        return $user !== null
-            && app(GovernanceApi::class)->canModerateApproval($user, (string) $record->getKey());
+        if ($user === null) {
+            return false;
+        }
+
+        $submission = $record->getRelationValue('approvable');
+
+        if (! $submission instanceof Model
+            || $submission->getMorphClass() !== app(GovernanceApi::class)->submissionMorphClass()
+            || $submission->getAttribute('event_id') === null) {
+            return false;
+        }
+
+        return Gate::forUser($user)->allows('update', $submission);
     }
 
     private function notifyStaleApproval(): void

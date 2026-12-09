@@ -229,9 +229,19 @@ final class EventRegistrationResource extends Resource
     {
         $participant = $record->getRelationValue('displayParticipant');
 
-        return $participant instanceof Model
-            ? app(RegistrationsApi::class)->participantContactValue((string) $participant->getKey(), $type)
-            : null;
+        if (! $participant instanceof Model) {
+            return null;
+        }
+
+        $method = $type === 'email' ? 'resolveEmail' : 'resolvePhone';
+
+        if (! method_exists($participant, $method)) {
+            return null;
+        }
+
+        $value = $participant->{$method}();
+
+        return is_string($value) ? $value : null;
     }
 
     public static function infolist(Schema $schema): Schema

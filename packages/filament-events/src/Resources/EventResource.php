@@ -16,6 +16,7 @@ use AIArmada\FilamentEvents\Contracts\EventFormExtension;
 use AIArmada\FilamentEvents\EntryPoints\Exporters\EventExporter;
 use AIArmada\FilamentEvents\EntryPoints\Exporters\Jobs\OwnerAwarePrepareCsvExport;
 use AIArmada\FilamentEvents\Extensions\ConfiguredFormExtensions;
+use AIArmada\FilamentEvents\Support\EventStatePresentation;
 use AIArmada\FilamentEvents\Support\OwnerContextOptions;
 use AIArmada\Ticketing\Data\PricingMode;
 use BackedEnum;
@@ -196,7 +197,7 @@ class EventResource extends Resource
 
                     app(EventLifecycleWorkflow::class)->publish((string) $record->getKey());
                 })
-                ->visible(static fn (?Model $record): bool => $record !== null && app(CatalogApi::class)->eventCanTransitionTo((string) $record->getKey(), 'published'))
+                ->visible(static fn (?Model $record): bool => $record !== null && EventStatePresentation::canTransition($record->getAttribute('status'), 'published'))
                 ->requiresConfirmation(),
             Action::make('archive')
                 ->label('Archive')
@@ -208,7 +209,7 @@ class EventResource extends Resource
 
                     app(EventLifecycleWorkflow::class)->archive('event', (string) $record->getKey());
                 })
-                ->visible(static fn (?Model $record): bool => $record !== null && app(CatalogApi::class)->eventCanTransitionTo((string) $record->getKey(), 'archived'))
+                ->visible(static fn (?Model $record): bool => $record !== null && EventStatePresentation::canTransition($record->getAttribute('status'), 'archived'))
                 ->requiresConfirmation(),
             Action::make('cancel')
                 ->label('Cancel')
@@ -223,7 +224,7 @@ class EventResource extends Resource
 
                     app(EventLifecycleWorkflow::class)->cancel('event', (string) $record->getKey(), $data['reason']);
                 })
-                ->visible(static fn (?Model $record): bool => $record !== null && app(CatalogApi::class)->eventCanTransitionTo((string) $record->getKey(), 'cancelled'))
+                ->visible(static fn (?Model $record): bool => $record !== null && EventStatePresentation::canTransition($record->getAttribute('status'), 'cancelled'))
                 ->requiresConfirmation(),
             Action::make('clone')
                 ->label('Clone')

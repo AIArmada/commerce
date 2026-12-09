@@ -146,7 +146,7 @@ final class EventOccurrenceResource extends Resource
 
                         app(EventLifecycleWorkflow::class)->delay('occurrence', (string) $record->getKey(), $data['reason'] ?? null, $expectedStartsAt);
                     })
-                    ->visible(static fn (?Model $record): bool => $record !== null && app(CatalogApi::class)->occurrenceCanTransitionTo((string) $record->getKey(), 'delayed'))
+                    ->visible(static fn (?Model $record): bool => $record !== null && EventStatePresentation::canTransition($record->getAttribute('status'), 'delayed'))
                     ->requiresConfirmation(),
                 Action::make('postpone')
                     ->label('Postpone')
@@ -161,7 +161,7 @@ final class EventOccurrenceResource extends Resource
 
                         app(EventLifecycleWorkflow::class)->postpone('occurrence', (string) $record->getKey(), $data['reason']);
                     })
-                    ->visible(static fn (?Model $record): bool => $record !== null && app(CatalogApi::class)->occurrenceCanTransitionTo((string) $record->getKey(), 'postponed'))
+                    ->visible(static fn (?Model $record): bool => $record !== null && EventStatePresentation::canTransition($record->getAttribute('status'), 'postponed'))
                     ->requiresConfirmation(),
                 Action::make('cancel')
                     ->label('Cancel Occurrence')
@@ -176,7 +176,7 @@ final class EventOccurrenceResource extends Resource
 
                         app(EventLifecycleWorkflow::class)->cancel('occurrence', (string) $record->getKey(), $data['reason']);
                     })
-                    ->visible(static fn (?Model $record): bool => $record !== null && app(CatalogApi::class)->occurrenceCanTransitionTo((string) $record->getKey(), 'cancelled'))
+                    ->visible(static fn (?Model $record): bool => $record !== null && EventStatePresentation::canTransition($record->getAttribute('status'), 'cancelled'))
                     ->requiresConfirmation(),
                 Action::make('complete')
                     ->label('Complete')
@@ -188,7 +188,7 @@ final class EventOccurrenceResource extends Resource
 
                         app(EventLifecycleWorkflow::class)->complete('occurrence', (string) $record->getKey());
                     })
-                    ->visible(static fn (?Model $record): bool => $record !== null && app(CatalogApi::class)->occurrenceCanTransitionTo((string) $record->getKey(), 'completed'))
+                    ->visible(static fn (?Model $record): bool => $record !== null && EventStatePresentation::canTransition($record->getAttribute('status'), 'completed'))
                     ->requiresConfirmation(),
                 Action::make('clone')
                     ->label('Clone')

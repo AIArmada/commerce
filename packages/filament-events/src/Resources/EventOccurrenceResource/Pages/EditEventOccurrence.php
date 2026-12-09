@@ -6,6 +6,7 @@ namespace AIArmada\FilamentEvents\Resources\EventOccurrenceResource\Pages;
 
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\FilamentEvents\Resources\EventOccurrenceResource;
+use AIArmada\FilamentEvents\Support\EventStatePresentation;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\EditRecord;
@@ -43,7 +44,7 @@ final class EditEventOccurrence extends EditRecord
                 ->color('warning')
                 ->requiresConfirmation()
                 ->authorize(fn (Model $record): bool => Gate::forUser(Filament::auth()->user())->allows('delete', $record))
-                ->visible(fn (Model $record): bool => app(CatalogApi::class)->occurrenceCanTransitionTo((string) $record->getKey(), 'archived'))
+                ->visible(fn (Model $record): bool => EventStatePresentation::canTransition($record->getAttribute('status'), 'archived'))
                 ->action(function (Model $record): void {
                     app(CatalogApi::class)->archiveScheduleRecord('occurrence', (string) $record->getKey(), Filament::auth()->user());
                     $this->refreshFormData(['status', 'archived_at']);

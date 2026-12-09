@@ -118,8 +118,6 @@ interface RegistrationsApi
      */
     public function registrationStatusOptions(): array;
 
-    public function participantContactValue(string $participantId, string $type): ?string;
-
     /**
      * @param  array<string, mixed>  $data
      */

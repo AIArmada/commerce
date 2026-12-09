@@ -48,12 +48,6 @@ interface CatalogApi
      */
     public function occurrenceStatusOptions(): array;
 
-    public function eventCanTransitionTo(string $eventId, string $targetState): bool;
-
-    public function occurrenceCanTransitionTo(string $occurrenceId, string $targetState): bool;
-
-    public function sessionCanTransitionTo(string $sessionId, string $targetState): bool;
-
     public function actorCanManageAdmissions(mixed $actor, string $eventId): bool;
 
     /**

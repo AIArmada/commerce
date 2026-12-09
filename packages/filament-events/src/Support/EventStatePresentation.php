@@ -29,6 +29,11 @@ final class EventStatePresentation
         };
     }
 
+    public static function canTransition(mixed $state, string $targetState): bool
+    {
+        return $state instanceof State && $state->canTransitionTo($targetState);
+    }
+
     private static function stateName(mixed $state): string
     {
         if (is_string($state)) {

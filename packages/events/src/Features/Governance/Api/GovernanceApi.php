@@ -13,6 +13,4 @@ interface GovernanceApi
     public function approvalRequestModelClass(): string;
 
     public function submissionMorphClass(): string;
-
-    public function canModerateApproval(mixed $actor, string $approvalRequestId): bool;
 }

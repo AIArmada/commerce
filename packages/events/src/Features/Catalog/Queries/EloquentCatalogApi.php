@@ -23,29 +23,7 @@ use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\Models\EventTemplate;
-use AIArmada\Events\Features\Catalog\States\EventStatus\Archived as EventArchived;
-use AIArmada\Events\Features\Catalog\States\EventStatus\Cancelled as EventCancelled;
-use AIArmada\Events\Features\Catalog\States\EventStatus\Completed as EventCompleted;
-use AIArmada\Events\Features\Catalog\States\EventStatus\Delayed as EventDelayed;
-use AIArmada\Events\Features\Catalog\States\EventStatus\Draft as EventDraft;
-use AIArmada\Events\Features\Catalog\States\EventStatus\Expired as EventExpired;
-use AIArmada\Events\Features\Catalog\States\EventStatus\PendingReview as EventPendingReview;
-use AIArmada\Events\Features\Catalog\States\EventStatus\Postponed as EventPostponed;
-use AIArmada\Events\Features\Catalog\States\EventStatus\Published as EventPublished;
-use AIArmada\Events\Features\Catalog\States\EventStatus\Rescheduled as EventRescheduled;
-use AIArmada\Events\Features\Catalog\States\EventStatus\Scheduled as EventScheduled;
-use AIArmada\Events\Features\Catalog\States\EventStatus\Voided as EventVoided;
-use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Archived as OccurrenceArchived;
-use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Cancelled as OccurrenceCancelled;
-use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Completed as OccurrenceCompleted;
-use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Delayed as OccurrenceDelayed;
-use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Draft as OccurrenceDraft;
-use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Live as OccurrenceLive;
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus;
-use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Postponed as OccurrencePostponed;
-use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Published as OccurrencePublished;
-use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Rescheduled as OccurrenceRescheduled;
-use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Scheduled as OccurrenceScheduled;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
 use Carbon\CarbonImmutable;
@@ -250,50 +228,6 @@ final class EloquentCatalogApi implements CatalogApi
         return OccurrenceStatus::options();
     }
 
-    public function eventCanTransitionTo(string $eventId, string $targetState): bool
-    {
-        $stateClass = match ($targetState) {
-            'draft' => EventDraft::class,
-            'pending_review' => EventPendingReview::class,
-            'scheduled' => EventScheduled::class,
-            'published' => EventPublished::class,
-            'delayed' => EventDelayed::class,
-            'postponed' => EventPostponed::class,
-            'rescheduled' => EventRescheduled::class,
-            'cancelled' => EventCancelled::class,
-            'completed' => EventCompleted::class,
-            'archived' => EventArchived::class,
-            'voided' => EventVoided::class,
-            'expired' => EventExpired::class,
-            default => null,
-        };
-
-        if ($stateClass === null) {
-            return false;
-        }
-
-        $eventClass = ModelResolver::eventClass();
-        $event = $eventClass::query()->whereKey($eventId)->first();
-
-        return $event instanceof Event && $event->status->canTransitionTo($stateClass);
-    }
-
-    public function occurrenceCanTransitionTo(string $occurrenceId, string $targetState): bool
-    {
-        $occurrenceClass = ModelResolver::occurrenceClass();
-        $occurrence = $occurrenceClass::query()->whereKey($occurrenceId)->first();
-
-        return $occurrence instanceof EventOccurrence && $this->occurrenceStateCanTransition($occurrence, $targetState);
-    }
-
-    public function sessionCanTransitionTo(string $sessionId, string $targetState): bool
-    {
-        $sessionClass = ModelResolver::sessionClass();
-        $session = $sessionClass::query()->whereKey($sessionId)->first();
-
-        return $session instanceof EventSession && $this->occurrenceStateCanTransition($session, $targetState);
-    }
-
     public function actorCanManageAdmissions(mixed $actor, string $eventId): bool
     {
         if (! $actor instanceof Authenticatable) {
@@ -376,25 +310,6 @@ final class EloquentCatalogApi implements CatalogApi
     public function importEventSession(array $data, mixed $actor): string
     {
         return (string) $this->importSession->handle($data, $actor)->getKey();
-    }
-
-    private function occurrenceStateCanTransition(EventOccurrence | EventSession $record, string $targetState): bool
-    {
-        $stateClass = match ($targetState) {
-            'draft' => OccurrenceDraft::class,
-            'scheduled' => OccurrenceScheduled::class,
-            'published' => OccurrencePublished::class,
-            'live' => OccurrenceLive::class,
-            'delayed' => OccurrenceDelayed::class,
-            'postponed' => OccurrencePostponed::class,
-            'rescheduled' => OccurrenceRescheduled::class,
-            'cancelled' => OccurrenceCancelled::class,
-            'completed' => OccurrenceCompleted::class,
-            'archived' => OccurrenceArchived::class,
-            default => null,
-        };
-
-        return $stateClass !== null && $record->status->canTransitionTo($stateClass);
     }
 
     private function describeEvent(string $eventId): ?EventScopeData

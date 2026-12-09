@@ -162,7 +162,7 @@ final class EventSessionResource extends Resource
 
                         app(EventLifecycleWorkflow::class)->delay('session', (string) $record->getKey(), $data['reason'] ?? null, $expectedStartsAt);
                     })
-                    ->visible(static fn (?Model $record): bool => $record !== null && app(CatalogApi::class)->sessionCanTransitionTo((string) $record->getKey(), 'delayed'))
+                    ->visible(static fn (?Model $record): bool => $record !== null && EventStatePresentation::canTransition($record->getAttribute('status'), 'delayed'))
                     ->requiresConfirmation(),
                 Action::make('postpone')
                     ->label('Postpone')
@@ -177,7 +177,7 @@ final class EventSessionResource extends Resource
 
                         app(EventLifecycleWorkflow::class)->postpone('session', (string) $record->getKey(), $data['reason']);
                     })
-                    ->visible(static fn (?Model $record): bool => $record !== null && app(CatalogApi::class)->sessionCanTransitionTo((string) $record->getKey(), 'postponed'))
+                    ->visible(static fn (?Model $record): bool => $record !== null && EventStatePresentation::canTransition($record->getAttribute('status'), 'postponed'))
                     ->requiresConfirmation(),
                 Action::make('cancel')
                     ->label('Cancel Session')
@@ -192,7 +192,7 @@ final class EventSessionResource extends Resource
 
                         app(EventLifecycleWorkflow::class)->cancel('session', (string) $record->getKey(), $data['reason']);
                     })
-                    ->visible(static fn (?Model $record): bool => $record !== null && app(CatalogApi::class)->sessionCanTransitionTo((string) $record->getKey(), 'cancelled'))
+                    ->visible(static fn (?Model $record): bool => $record !== null && EventStatePresentation::canTransition($record->getAttribute('status'), 'cancelled'))
                     ->requiresConfirmation(),
                 Action::make('complete')
                     ->label('Complete')
@@ -204,7 +204,7 @@ final class EventSessionResource extends Resource
 
                         app(EventLifecycleWorkflow::class)->complete('session', (string) $record->getKey());
                     })
-                    ->visible(static fn (?Model $record): bool => $record !== null && app(CatalogApi::class)->sessionCanTransitionTo((string) $record->getKey(), 'completed'))
+                    ->visible(static fn (?Model $record): bool => $record !== null && EventStatePresentation::canTransition($record->getAttribute('status'), 'completed'))
                     ->requiresConfirmation(),
                 Action::make('clone')
                     ->label('Clone')

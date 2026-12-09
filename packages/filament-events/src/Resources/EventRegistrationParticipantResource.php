@@ -88,7 +88,7 @@ final class EventRegistrationParticipantResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('email')
                     ->label('Email')
-                    ->state(fn (Model $record): ?string => app(RegistrationsApi::class)->participantContactValue((string) $record->getKey(), 'email'))
+                    ->state(fn (Model $record): ?string => static::contactValue($record, 'email'))
                     ->copyable()
                     ->searchable(query: function (Builder $query, string $search): Builder {
                         $pattern = LikeSearch::contains($search);
@@ -105,7 +105,7 @@ final class EventRegistrationParticipantResource extends Resource
                     }),
                 Tables\Columns\TextColumn::make('phone')
                     ->label('Phone')
-                    ->state(fn (Model $record): ?string => app(RegistrationsApi::class)->participantContactValue((string) $record->getKey(), 'phone'))
+                    ->state(fn (Model $record): ?string => static::contactValue($record, 'phone'))
                     ->copyable(),
                 Tables\Columns\TextColumn::make('event.title')
                     ->label('Event'),
@@ -151,9 +151,9 @@ final class EventRegistrationParticipantResource extends Resource
                     ->schema([
                         TextEntry::make('name'),
                         TextEntry::make('email')
-                            ->state(fn (Model $record): ?string => app(RegistrationsApi::class)->participantContactValue((string) $record->getKey(), 'email')),
+                            ->state(fn (Model $record): ?string => static::contactValue($record, 'email')),
                         TextEntry::make('phone')
-                            ->state(fn (Model $record): ?string => app(RegistrationsApi::class)->participantContactValue((string) $record->getKey(), 'phone')),
+                            ->state(fn (Model $record): ?string => static::contactValue($record, 'phone')),
                         TextEntry::make('event.title'),
                         TextEntry::make('registration.registration_no'),
                         TextEntry::make('is_primary')
@@ -166,6 +166,19 @@ final class EventRegistrationParticipantResource extends Resource
                         TextEntry::make('created_at')->dateTime(),
                     ])->columns(2),
             ]);
+    }
+
+    private static function contactValue(Model $record, string $type): ?string
+    {
+        $method = $type === 'email' ? 'resolveEmail' : 'resolvePhone';
+
+        if (! method_exists($record, $method)) {
+            return null;
+        }
+
+        $value = $record->{$method}();
+
+        return is_string($value) ? $value : null;
     }
 
     public static function getPages(): array

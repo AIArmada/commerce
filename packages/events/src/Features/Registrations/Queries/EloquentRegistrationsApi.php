@@ -341,21 +341,6 @@ final class EloquentRegistrationsApi implements RegistrationsApi
         return RegistrationStatus::options();
     }
 
-    public function participantContactValue(string $participantId, string $type): ?string
-    {
-        $participant = EventRegistrationParticipant::query()->whereKey($participantId)->first();
-
-        if (! $participant instanceof EventRegistrationParticipant) {
-            return null;
-        }
-
-        return match ($type) {
-            'email' => $participant->resolveEmail(),
-            'phone' => $participant->resolvePhone(),
-            default => null,
-        };
-    }
-
     public function importRegistration(array $data, mixed $actor): string
     {
         return (string) $this->importRegistration->handle($data, $actor)->getKey();
