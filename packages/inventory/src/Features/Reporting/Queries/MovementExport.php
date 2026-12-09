@@ -9,9 +9,6 @@ use AIArmada\Inventory\Enums\MovementType;
 use AIArmada\Inventory\Features\Stock\Api\StockExportRows;
 use Carbon\CarbonImmutable;
 
-/**
- * Export inventory movements to various formats.
- */
 final class MovementExport implements ExportableInterface
 {
     public function __construct(

@@ -20,27 +20,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-/**
- * Core inventory operations service.
- *
- * Handles receiving, shipping, transferring, and adjusting inventory
- * with full movement tracking and event dispatching.
- *
- * @example Receiving inventory
- * ```php
- * $service = app(InventoryService::class);
- * $movement = $service->receive($product, $location->id, 100, reason: 'PO-2024-001');
- * ```
- * @example Shipping inventory
- * ```php
- * $movement = $service->ship($product, $location->id, 10, reason: 'ORD-2024-001');
- * ```
- * @example Checking availability
- * ```php
- * $availability = $service->getAvailability($product);
- * // ['location-uuid' => 80]
- * ```
- */
 final class InventoryService
 {
     /**
@@ -72,9 +51,6 @@ final class InventoryService
         return app(ReceiveInventory::class)->handle($model, $locationId, $quantity, $reason, $note, $userId, $occurredAt);
     }
 
-    /**
-     * Ship inventory from a location.
-     */
     public function ship(
         Model $model,
         string $locationId,
@@ -88,9 +64,6 @@ final class InventoryService
         return app(ShipInventory::class)->handle($model, $locationId, $quantity, $reason, $reference, $note, $userId, $occurredAt);
     }
 
-    /**
-     * Transfer inventory between locations.
-     */
     public function transfer(
         Model $model,
         string $fromLocationId,
@@ -103,9 +76,6 @@ final class InventoryService
         return app(TransferInventory::class)->handle($model, $fromLocationId, $toLocationId, $quantity, $note, $userId, $occurredAt);
     }
 
-    /**
-     * Adjust inventory to a specific quantity at a location.
-     */
     public function adjust(
         Model $model,
         string $locationId,
@@ -153,9 +123,6 @@ final class InventoryService
         return app(InventoryStockQuery::class)->getLevel($model, $locationId);
     }
 
-    /**
-     * Get or create inventory level at a location.
-     */
     public function getOrCreateLevel(Model $model, string $locationId): InventoryLevel
     {
         return app(InventoryLevelStore::class)->getOrCreate($model, $locationId);
@@ -167,10 +134,6 @@ final class InventoryService
         return app(InventoryStockQuery::class)->getMovementHistory($model, $limit);
     }
 
-    /**
-     * Initialize inventory only when the item has no stock levels in the
-     * current writable owner scope. Never replenish an existing level.
-     */
     public function bootstrapAtDefault(
         Model $model,
         int $minimumOnHand,
@@ -180,9 +143,6 @@ final class InventoryService
         app(BootstrapInventory::class)->execute($model, $minimumOnHand, $reason, $note);
     }
 
-    /**
-     * Receive inventory at the default location (for simple setups).
-     */
     public function receiveAtDefault(
         Model $model,
         int $quantity,
@@ -193,9 +153,6 @@ final class InventoryService
         return app(ReceiveAtDefault::class)->handle($model, $quantity, $reason, $note, $userId);
     }
 
-    /**
-     * Ship inventory from the default location (for simple setups).
-     */
     public function shipFromDefault(
         Model $model,
         int $quantity,

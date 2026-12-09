@@ -17,9 +17,6 @@ final readonly class BatchLookupService
 {
     public function __construct(private LocationVisibility $locations) {}
 
-    /**
-     * Find batch by batch number.
-     */
     public function findByBatchNumber(string $batchNumber): ?InventoryBatch
     {
         return InventoryOwnerScope::applyToLocationQuery(

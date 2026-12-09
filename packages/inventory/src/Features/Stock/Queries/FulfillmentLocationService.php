@@ -12,39 +12,10 @@ use AIArmada\Orders\Models\Order;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
-/**
- * Provides fulfillment location suggestions for orders.
- *
- * This service helps shipping packages determine the optimal warehouse
- * or fulfillment location to ship from based on inventory availability.
- *
- * @example Get best location to fulfill an order
- * ```php
- * $fulfillment = app(FulfillmentLocationService::class);
- * $location = $fulfillment->getBestFulfillmentLocation($order);
- *
- * if ($location) {
- *     // Use $location->id as origin_location_id for shipping
- * }
- * ```
- * @example Check if order can be fulfilled from single location
- * ```php
- * $canFulfill = $fulfillment->canFulfillFromSingleLocation($order);
- * if (!$canFulfill) {
- *     // May need to split shipment across locations
- * }
- * ```
- */
 final readonly class FulfillmentLocationService
 {
     public function __construct(private StockAvailability $stock) {}
 
-    /**
-     * Get the best fulfillment location for an order.
-     *
-     * Returns the location that can fulfill the most items with priority
-     * given to locations that can fulfill the entire order.
-     */
     public function getBestFulfillmentLocation(Order $order): ?InventoryLocation
     {
         $itemRequirements = $this->getItemRequirements($order);

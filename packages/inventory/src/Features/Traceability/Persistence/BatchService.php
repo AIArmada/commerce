@@ -22,36 +22,6 @@ use Illuminate\Support\Facades\Event;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Manages batch/lot tracking for inventory items.
- *
- * Batch tracking enables FIFO picking, expiration management, and
- * traceability for regulated industries (food, pharma, etc.).
- *
- * @example Create a batch with expiration
- * ```php
- * $service = app(BatchService::class);
- * $batch = $service->createBatch(
- *     model: $product,
- *     batchNumber: 'LOT-2024-001',
- *     locationId: $warehouse->id,
- *     quantity: 100,
- *     expiresAt: CarbonImmutable::now()->addMonths(6),
- *     lotNumber: 'MFG-2024-A1',
- *     unitCostMinor: 1500,  // $15.00
- * );
- * ```
- * @example Pick from earliest expiring batch (FEFO)
- * ```php
- * $batch = $service->getEarliestExpiringBatch($product);
- * $service->decrementBatch($batch, 5);
- * ```
- * @example Handle product recall
- * ```php
- * $batches = $service->recallBatch('LOT-2024-001', 'FDA Safety Alert #12345');
- * // All affected batches are now quarantined
- * ```
- */
 final readonly class BatchService
 {
     public function __construct(

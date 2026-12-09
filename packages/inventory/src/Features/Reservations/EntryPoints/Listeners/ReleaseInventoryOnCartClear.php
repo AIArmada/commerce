@@ -14,25 +14,16 @@ final readonly class ReleaseInventoryOnCartClear
         private InventoryAllocationService $allocationService
     ) {}
 
-    /**
-     * Handle CartCleared event.
-     */
     public function handleCleared(object $event): void
     {
         $this->releaseForCart($event);
     }
 
-    /**
-     * Handle CartDestroyed event.
-     */
     public function handleDestroyed(object $event): void
     {
         $this->releaseForCart($event);
     }
 
-    /**
-     * Release allocations for a cart event.
-     */
     private function releaseForCart(object $event): void
     {
         $cartId = $this->getCartIdentifier($event);
@@ -42,9 +33,6 @@ final readonly class ReleaseInventoryOnCartClear
         }
     }
 
-    /**
-     * Extract cart identifier from event.
-     */
     private function getCartIdentifier(object $event): ?string
     {
         foreach (['cartId', 'cart_id'] as $property) {

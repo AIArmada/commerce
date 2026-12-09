@@ -200,25 +200,16 @@ final class InventorySupplierLeadtime extends Model implements Auditable
         return $query->orderBy('unit_cost_minor', 'asc');
     }
 
-    /**
-     * Get maximum lead time including variance.
-     */
     public function maxLeadTimeDays(): int
     {
         return $this->lead_time_days + $this->lead_time_variance_days;
     }
 
-    /**
-     * Get minimum lead time (optimistic).
-     */
     public function minLeadTimeDays(): int
     {
         return max(1, $this->lead_time_days - $this->lead_time_variance_days);
     }
 
-    /**
-     * Round up quantity to order multiple.
-     */
     public function roundToOrderMultiple(int $quantity): int
     {
         if ($quantity < 0) {
@@ -237,9 +228,6 @@ final class InventorySupplierLeadtime extends Model implements Auditable
         return $quantity + $increment;
     }
 
-    /**
-     * Calculate order cost.
-     */
     public function calculateOrderCost(int $quantity): ?int
     {
         if ($this->unit_cost_minor === null) {

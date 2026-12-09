@@ -115,9 +115,6 @@ final class InventoryValuationSnapshot extends Model implements Auditable
         return $query->whereBetween('snapshot_date', [$from, $to]);
     }
 
-    /**
-     * Order by snapshot_date descending (most recent first).
-     */
     public function scopeLatestBySnapshotDate(Builder $query): Builder
     {
         return $query->orderBy('snapshot_date', 'desc');

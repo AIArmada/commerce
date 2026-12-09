@@ -21,13 +21,6 @@ final readonly class InventoryValidator implements CartValidatorInterface
         private InventoryAllocationService $allocationService
     ) {}
 
-    /**
-     * Validate the entire cart for inventory availability.
-     *
-     * Composite lines validate their actual component demand, and demand for
-     * the same inventory model is combined across composite and standalone
-     * lines before comparing it with available stock.
-     */
     public function validateCart(Cart $cart): CartValidationResult
     {
         $errors = [];
@@ -55,12 +48,6 @@ final readonly class InventoryValidator implements CartValidatorInterface
         return CartValidationResult::valid();
     }
 
-    /**
-     * Validate a specific cart item for inventory availability.
-     *
-     * The item's own demand is merged with every other cart line that targets
-     * the same actual inventory model before the availability check.
-     */
     public function validateItem(CartItem $item, Cart $cart): CartValidationResult
     {
         if ($this->allowsBackorder()) {

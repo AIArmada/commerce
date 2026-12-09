@@ -11,16 +11,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Event;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Check and dispatch low inventory events.
- */
 final readonly class CheckLowInventory
 {
     use AsAction;
 
-    /**
-     * Check if inventory is below reorder point and dispatch event.
-     */
     public function handle(Model $model, InventoryLevel $level): bool
     {
         if (! config('inventory.events.low_inventory', true)) {

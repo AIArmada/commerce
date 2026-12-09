@@ -176,9 +176,6 @@ final readonly class BatchAllocationService implements BatchReservationBalances
             ->firstOrFail();
     }
 
-    /**
-     * Check availability across batches.
-     */
     public function checkAvailability(Model $model, int $quantity, ?string $locationId = null): bool
     {
         return $quantity > 0 && $this->batches->getTotalAvailable($model, $locationId) >= $quantity;

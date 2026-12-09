@@ -66,10 +66,6 @@ trait HasInventory
         return app(InventoryStockQuery::class)->getAvailability($this);
     }
 
-    /**
-     * Get the allocation strategy for this product.
-     * Override in model to set per-product strategy.
-     */
     public function getAllocationStrategy(): ?AllocationStrategy
     {
         return null;

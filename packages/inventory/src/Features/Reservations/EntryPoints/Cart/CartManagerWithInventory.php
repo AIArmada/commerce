@@ -15,12 +15,6 @@ use AIArmada\Inventory\Features\Stock\Api\CommittedStockMovement;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * CartManager decorator that adds inventory allocation functionality.
- *
- * Uses composition pattern to wrap any CartManagerInterface implementation,
- * enabling stacking with other decorators (e.g., CartManagerWithVouchers).
- */
 final class CartManagerWithInventory implements CartManagerInterface
 {
     private ?InventoryAllocationService $allocationService = null;
@@ -46,9 +40,6 @@ final class CartManagerWithInventory implements CartManagerInterface
         return new self($manager);
     }
 
-    /**
-     * Get the underlying CartManager (unwraps all decorators if needed)
-     */
     public function getBaseManager(): CartManagerInterface
     {
         if ($this->manager instanceof self) {
@@ -158,11 +149,6 @@ final class CartManagerWithInventory implements CartManagerInterface
         return (new AllocateCartInventory($this->getAllocationService()))->execute($cart ?? $this->getCurrentCart(), $ttlMinutes);
     }
 
-    /**
-     * Release all inventory allocations for the current cart.
-     *
-     * Call this when abandoning checkout or clearing cart.
-     */
     public function releaseAllInventory(): int
     {
         return $this->getAllocationService()->releaseAllForCart(

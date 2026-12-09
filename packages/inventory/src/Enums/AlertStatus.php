@@ -69,9 +69,6 @@ enum AlertStatus: string
         };
     }
 
-    /**
-     * Get the severity level (1-5, higher is more severe).
-     */
     public function severity(): int
     {
         return match ($this) {

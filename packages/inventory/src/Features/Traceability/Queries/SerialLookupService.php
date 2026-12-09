@@ -21,9 +21,6 @@ use InvalidArgumentException;
 
 final class SerialLookupService
 {
-    /**
-     * Find serial by exact serial number.
-     */
     public function findBySerialNumber(string $serialNumber): ?InventorySerial
     {
         $query = InventorySerial::query()->where('serial_number', $serialNumber);
@@ -48,9 +45,6 @@ final class SerialLookupService
         return $query->get();
     }
 
-    /**
-     * Find serial by serial number or fail.
-     */
     public function findBySerialNumberOrFail(string $serialNumber): InventorySerial
     {
         $query = InventorySerial::query()->where('serial_number', $serialNumber);
@@ -79,9 +73,6 @@ final class SerialLookupService
         return $query->get();
     }
 
-    /**
-     * Find serial by order ID.
-     */
     public function findByOrderId(string $orderId): ?InventorySerial
     {
         $query = InventorySerial::query()->where('order_id', $orderId);
@@ -325,9 +316,6 @@ final class SerialLookupService
         return $result;
     }
 
-    /**
-     * Get total value of serials at a location.
-     */
     public function getTotalValue(string $locationId): int
     {
         $query = InventorySerial::query()
@@ -338,9 +326,6 @@ final class SerialLookupService
         return (int) $query->sum('unit_cost_minor');
     }
 
-    /**
-     * Get total value of serials for a model.
-     */
     public function getTotalValueForModel(Model $model, ?string $status = null): int
     {
         $query = InventorySerial::query()
@@ -356,9 +341,6 @@ final class SerialLookupService
         return (int) $query->sum('unit_cost_minor');
     }
 
-    /**
-     * Check if serial number exists.
-     */
     public function serialNumberExists(string $serialNumber): bool
     {
         $query = InventorySerial::query()->where('serial_number', $serialNumber);

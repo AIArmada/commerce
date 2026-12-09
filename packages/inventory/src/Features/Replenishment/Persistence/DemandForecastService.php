@@ -16,9 +16,6 @@ use InvalidArgumentException;
 
 final class DemandForecastService
 {
-    /**
-     * Record demand for a model.
-     */
     public function recordDemand(
         Model $model,
         int $quantity,
@@ -99,9 +96,6 @@ final class DemandForecastService
         });
     }
 
-    /**
-     * Calculate average daily demand.
-     */
     public function calculateAverageDailyDemand(
         Model $model,
         int $days = 30,
@@ -206,9 +200,6 @@ final class DemandForecastService
         return $totalWeight > 0 ? $weightedSum / $totalWeight : 0.0;
     }
 
-    /**
-     * Calculate exponential smoothing forecast.
-     */
     public function calculateExponentialSmoothing(
         Model $model,
         float $alpha = 0.3,
@@ -262,9 +253,6 @@ final class DemandForecastService
         return $forecast;
     }
 
-    /**
-     * Calculate demand variability (standard deviation).
-     */
     public function calculateDemandVariability(
         Model $model,
         int $days = 30,
@@ -332,9 +320,6 @@ final class DemandForecastService
         ];
     }
 
-    /**
-     * Get demand trend (positive = increasing, negative = decreasing).
-     */
     public function calculateTrend(
         Model $model,
         int $days = 30,

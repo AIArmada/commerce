@@ -19,9 +19,6 @@ use RuntimeException;
 
 final class FifoCostService
 {
-    /**
-     * Add a new FIFO cost layer.
-     */
     public function addLayer(
         Model $model,
         int $quantity,
@@ -203,9 +200,6 @@ final class FifoCostService
         ];
     }
 
-    /**
-     * Get estimated COGS for a given quantity using FIFO.
-     */
     public function estimateCogs(Model $model, int $quantity, ?string $locationId = null): int
     {
         $query = InventoryOwnerScope::applyToLocationQuery(
@@ -294,9 +288,6 @@ final class FifoCostService
         return $query->get();
     }
 
-    /**
-     * Get oldest layer for a model.
-     */
     public function getOldestLayer(Model $model, ?string $locationId = null): ?InventoryCostLayer
     {
         $query = InventoryOwnerScope::applyToLocationQuery(
@@ -331,9 +322,6 @@ final class FifoCostService
         return $query->first();
     }
 
-    /**
-     * Check if sufficient quantity is available.
-     */
     public function hasAvailableQuantity(Model $model, int $quantity, ?string $locationId = null): bool
     {
         $query = InventoryOwnerScope::applyToLocationQuery(

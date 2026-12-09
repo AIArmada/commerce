@@ -37,9 +37,6 @@ final class AlertDispatchService
         return $this;
     }
 
-    /**
-     * Register notifiables (users/channels) for alerts.
-     */
     public function registerNotifiable(string $key, object $notifiable): self
     {
         $this->notifiables[$key] = $notifiable;
@@ -47,9 +44,6 @@ final class AlertDispatchService
         return $this;
     }
 
-    /**
-     * Dispatch alert for an inventory level.
-     */
     public function dispatchAlert(InventoryLevel $level, AlertStatus $status): void
     {
         if (! config('inventory.events.low_inventory', true)) {
@@ -139,9 +133,6 @@ final class AlertDispatchService
         return $query->get();
     }
 
-    /**
-     * Acknowledge an alert (mark as reviewed without clearing).
-     */
     public function acknowledgeAlert(InventoryLevel $level, ?string $note = null): void
     {
         DB::transaction(function () use ($level, $note): void {
@@ -154,9 +145,6 @@ final class AlertDispatchService
         });
     }
 
-    /**
-     * Clear all alerts for a level.
-     */
     public function clearAlert(InventoryLevel $level): void
     {
         DB::transaction(function () use ($level): void {

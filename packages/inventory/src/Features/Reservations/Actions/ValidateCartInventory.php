@@ -14,13 +14,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Validates inventory availability when items are added to cart.
- *
- * Composite lines validate and allocate their actual component demand. Demand
- * is merged per inventory model across the whole cart, so a standalone line
- * and a component line for the same SKU never allocate twice.
- */
 final readonly class ValidateCartInventory
 {
     public function __construct(

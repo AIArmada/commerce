@@ -220,9 +220,6 @@ final class WeightedAverageCostService
         ];
     }
 
-    /**
-     * Get current weighted average cost.
-     */
     public function getCurrentAverageCost(Model $model, ?string $locationId = null): int
     {
         $valuation = $this->calculateValuation($model, $locationId);
@@ -230,9 +227,6 @@ final class WeightedAverageCostService
         return $valuation['average_cost'];
     }
 
-    /**
-     * Recalculate and update all layer costs.
-     */
     public function recalculate(Model $model, ?string $locationId = null): int
     {
         return DB::transaction(function () use ($model, $locationId): int {
@@ -249,9 +243,6 @@ final class WeightedAverageCostService
         });
     }
 
-    /**
-     * Check if sufficient quantity is available.
-     */
     public function hasAvailableQuantity(Model $model, int $quantity, ?string $locationId = null): bool
     {
         $query = InventoryOwnerScope::applyToLocationQuery(
@@ -285,9 +276,6 @@ final class WeightedAverageCostService
         return $query->sum('remaining_quantity') >= $quantity;
     }
 
-    /**
-     * Update existing layers with new average cost.
-     */
     private function updateExistingLayers(Model $model, int $newAverageCost, ?string $locationId = null): void
     {
         $query = InventoryOwnerScope::forMutation(

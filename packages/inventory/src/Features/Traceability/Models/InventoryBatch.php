@@ -159,17 +159,11 @@ final class InventoryBatch extends Model implements Auditable
         return (int) CarbonImmutable::now()->diffInDays($this->expires_at, false);
     }
 
-    /**
-     * Check if batch is expired (method form for Filament compatibility).
-     */
     public function isExpired(): bool
     {
         return $this->is_expired;
     }
 
-    /**
-     * Get days until expiry (method form for Filament compatibility).
-     */
     public function daysUntilExpiry(): ?int
     {
         return $this->days_until_expiry;

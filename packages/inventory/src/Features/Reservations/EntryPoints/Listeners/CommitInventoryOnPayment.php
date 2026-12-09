@@ -17,9 +17,6 @@ final readonly class CommitInventoryOnPayment
         private ?CheckoutReservationService $reservationService = null,
     ) {}
 
-    /**
-     * Handle PaymentSucceeded event.
-     */
     public function handle(object $event): void
     {
         $cartId = $this->getCartIdentifier($event);
@@ -35,9 +32,6 @@ final readonly class CommitInventoryOnPayment
         }
     }
 
-    /**
-     * Extract cart identifier from event.
-     */
     private function getCartIdentifier(object $event): ?string
     {
         if ($event instanceof ProvidesInventoryCommitContext) {
@@ -62,9 +56,6 @@ final readonly class CommitInventoryOnPayment
         return null;
     }
 
-    /**
-     * Extract order reference from event.
-     */
     private function getOrderReference(object $event): ?string
     {
         if ($event instanceof ProvidesInventoryCommitContext) {

@@ -21,17 +21,6 @@ use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Releases inventory when an order is cancelled.
- *
- * This listener handles two scenarios:
- *
- * 1. **With cart allocations**: Release any pending allocations that
- *    haven't been committed yet.
- *
- * 2. **After shipment**: If inventory was already deducted, create
- *    a return movement to restore stock.
- */
 final readonly class ReleaseOrderInventory
 {
     public function __construct(
@@ -147,9 +136,6 @@ final readonly class ReleaseOrderInventory
         }
     }
 
-    /**
-     * Release any pending cart allocations.
-     */
     private function releaseAllocations(Order $order): void
     {
         $reference = $order->metadata['inventory_reservation_reference'] ?? null;
@@ -187,9 +173,6 @@ final readonly class ReleaseOrderInventory
         }
     }
 
-    /**
-     * Restore inventory that was already shipped/deducted.
-     */
     private function restoreShippedInventory(Order $order): void
     {
         $restored = app(RestoreOrderStock::class)->restore((string) $order->getKey(), $order->order_number);
@@ -203,9 +186,6 @@ final readonly class ReleaseOrderInventory
         }
     }
 
-    /**
-     * Extract cart ID from order metadata.
-     */
     private function extractCartId(Order $order): ?string
     {
         $metadata = $order->metadata ?? [];

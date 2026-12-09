@@ -11,9 +11,6 @@ use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Reject a reorder suggestion.
- */
 final readonly class RejectReorderSuggestion
 {
     use AsAction;

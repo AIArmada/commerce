@@ -27,42 +27,6 @@ use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Manages serial number tracking for high-value or regulated items.
- *
- * Serial tracking provides individual unit traceability through the
- * full lifecycle: registration → sale → service → warranty → disposal.
- *
- * @example Register a serial with warranty
- * ```php
- * $service = app(SerialService::class);
- * $serial = $service->register(
- *     model: $product,
- *     serialNumber: 'SN-2024-ABC123',
- *     locationId: $warehouse->id,
- *     condition: SerialCondition::New,
- *     warrantyExpiresAt: CarbonImmutable::now()->addYear(),
- * );
- * ```
- * @example Sell a serial (assign to customer)
- * ```php
- * $service->sell($serial, orderId: $order->id, userId: $customer->id);
- * // Status: Available → Sold
- * ```
- * @example Return/RMA handling
- * ```php
- * $service->customerReturn($serial, returnReason: 'defective');
- * // Serial goes to InTransit, then:
- * $service->receive($serial, warehouseId: $returns->id, condition: SerialCondition::Defective);
- * ```
- * @example Full history audit
- * ```php
- * $history = $serial->history()->chronological()->get();
- * foreach ($history as $event) {
- *     echo "{$event->event_type}: {$event->notes}";
- * }
- * ```
- */
 final readonly class SerialService
 {
     public function __construct(private LocationVisibility $locations) {}

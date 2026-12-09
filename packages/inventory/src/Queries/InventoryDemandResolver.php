@@ -10,14 +10,6 @@ use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Builds one aggregated demand row per actual inventory model.
- *
- * Composite lines expand to their component quantities multiplied by the
- * number of packages. Standalone lines for the same model merge into the
- * same row so allocation and deduction happen exactly once for that stock
- * identity.
- */
 /** @phpstan-import-type Component from \AIArmada\CommerceSupport\Support\CompositeComponents */
 final class InventoryDemandResolver
 {

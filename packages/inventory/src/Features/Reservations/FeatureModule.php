@@ -117,9 +117,6 @@ final class FeatureModule implements FeatureModuleContract
         });
     }
 
-    /**
-     * Register payment success listeners if payment packages are available.
-     */
     private function registerPaymentIntegration(): void
     {
         if (! config('inventory.payment.auto_commit', true)) {

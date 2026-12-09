@@ -43,9 +43,6 @@ final readonly class InventoryStockQuery
         return $availability;
     }
 
-    /**
-     * Get total available quantity across all locations.
-     */
     public function getTotalAvailable(Model $model): int
     {
         $total = InventoryOwnerScope::applyToLocationQuery(
@@ -139,9 +136,6 @@ final readonly class InventoryStockQuery
         return 'SUM(' . $this->availablePerLevelExpression() . ')';
     }
 
-    /**
-     * Get total on-hand quantity across all locations.
-     */
     public function getTotalOnHand(Model $model): int
     {
         $query = InventoryOwnerScope::applyToLocationQuery(
@@ -154,9 +148,6 @@ final readonly class InventoryStockQuery
         return (int) $query->sum('quantity_on_hand');
     }
 
-    /**
-     * Check if sufficient inventory exists.
-     */
     public function hasInventory(Model $model, int $quantity): bool
     {
         return $this->getTotalAvailable($model) >= $quantity;
@@ -172,9 +163,6 @@ final readonly class InventoryStockQuery
         )->whereRaw($this->availablePerLevelExpression() . ' <= ?', [$threshold])->exists();
     }
 
-    /**
-     * Get inventory level at a specific location.
-     */
     public function getLevel(Model $model, string $locationId): ?InventoryLevel
     {
         $query = InventoryOwnerScope::applyToLocationQuery(

@@ -12,9 +12,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Approve a reorder suggestion.
- */
 final readonly class ApproveReorderSuggestion
 {
     use AsAction;

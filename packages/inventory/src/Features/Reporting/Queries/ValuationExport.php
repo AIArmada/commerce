@@ -8,9 +8,6 @@ use AIArmada\Inventory\Contracts\ExportableInterface;
 use AIArmada\Inventory\Features\Valuation\Api\ValuationExportRows;
 use Carbon\CarbonImmutable;
 
-/**
- * Export valuation snapshots for financial reporting.
- */
 final readonly class ValuationExport implements ExportableInterface
 {
     private CarbonImmutable $startDate;

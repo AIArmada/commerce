@@ -11,10 +11,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * FEFO (First Expired, First Out) allocation strategy.
- * Prioritizes batches that expire soonest to minimize waste.
- */
 final readonly class FefoStrategy
 {
     public function __construct(private BatchLookupService $batches) {}

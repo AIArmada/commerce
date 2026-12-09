@@ -8,9 +8,6 @@ use AIArmada\Inventory\Contracts\ExportableInterface;
 use AIArmada\Inventory\Features\Stock\Api\StockExportRows;
 use Carbon\CarbonImmutable;
 
-/**
- * Export stock levels to various formats.
- */
 final readonly class StockLevelExport implements ExportableInterface
 {
     /**

@@ -20,9 +20,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\ServiceProvider;
 
-/**
- * Composes cross-feature Eloquent relationships without coupling feature implementations.
- */
 final class InventoryRelationsServiceProvider extends ServiceProvider
 {
     public function register(): void

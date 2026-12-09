@@ -27,19 +27,6 @@ use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Deducts inventory when an order payment is confirmed.
- *
- * This listener bridges the orders package with inventory management.
- * It handles two scenarios:
- *
- * 1. **With a checkout reservation**: If checkout reserved the composition,
- *    commit that reservation group so the reserved units become one shipment
- *    deduction and the group reaches its committed state.
- *
- * 2. **Without a reservation**: If the order was created directly without cart
- *    allocations (API, admin, etc.), deduct inventory directly.
- */
 final readonly class DeductOrderInventory
 {
     public function __construct(
@@ -186,9 +173,6 @@ final readonly class DeductOrderInventory
         }
     }
 
-    /**
-     * Extract cart ID from order metadata.
-     */
     private function extractCartId(Order $order): ?string
     {
         $metadata = $order->metadata ?? [];
@@ -196,9 +180,6 @@ final readonly class DeductOrderInventory
         return $metadata['cart_id'] ?? null;
     }
 
-    /**
-     * Try to commit existing cart allocations.
-     */
     private function tryCommitAllocations(string $cartId, Order $order): bool
     {
         if ($this->commitReservation($cartId, $order)) {
@@ -222,11 +203,6 @@ final readonly class DeductOrderInventory
         return true;
     }
 
-    /**
-     * Commit the checkout reservation that owns this cart, when one exists and
-     * still holds stock. An expired reservation has already released its units,
-     * so the caller must fall back to direct deduction.
-     */
     private function commitReservation(string $cartId, Order $order): bool
     {
         try {
@@ -249,9 +225,6 @@ final readonly class DeductOrderInventory
         return true;
     }
 
-    /**
-     * Deduct inventory directly for orders without allocations.
-     */
     private function deductDirectly(Order $order): void
     {
         DB::transaction(function () use ($order): void {

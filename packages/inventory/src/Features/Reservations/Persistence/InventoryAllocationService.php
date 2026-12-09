@@ -27,31 +27,6 @@ use Illuminate\Support\Facades\Event;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Manages inventory allocations (reservations) for shopping carts.
- *
- * Allocations temporarily reserve stock while customers shop, preventing
- * overselling. Allocations have a TTL and are automatically released if
- * not committed (converted to actual shipments) within that time.
- *
- * @example Allocate stock for a cart
- * ```php
- * $service = app(InventoryAllocationService::class);
- * $allocations = $service->allocate($product, 5, $cartId, ttlMinutes: 30);
- * ```
- * @example Release allocations when cart is abandoned
- * ```php
- * $service->releaseAllForCart($cartId);
- * ```
- * @example Commit allocations after payment
- * ```php
- * $movements = $service->commitForCart($cartId, $orderId);
- * ```
- * @example Check available stock (considers allocations)
- * ```php
- * $available = $service->getTotalAvailable($product);
- * ```
- */
 final class InventoryAllocationService implements CartStockReservations
 {
     public function __construct(

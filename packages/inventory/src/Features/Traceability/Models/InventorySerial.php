@@ -196,17 +196,11 @@ final class InventorySerial extends Model implements Auditable
         return (int) CarbonImmutable::now()->diffInDays($this->warranty_expires_at, false);
     }
 
-    /**
-     * Check if serial is under warranty (method form for Filament compatibility).
-     */
     public function isUnderWarranty(): bool
     {
         return $this->is_warranty_active;
     }
 
-    /**
-     * Get warranty days remaining (method form for Filament compatibility).
-     */
     public function warrantyDaysRemaining(): ?int
     {
         return $this->days_until_warranty_expires;

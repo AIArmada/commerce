@@ -81,9 +81,6 @@ final readonly class StandardCostService
         }, 3);
     }
 
-    /**
-     * Get current standard cost for a model.
-     */
     public function getCurrentStandardCost(Model $model): ?InventoryStandardCost
     {
         return $this->readQuery($model)
@@ -93,9 +90,6 @@ final readonly class StandardCostService
             ->first();
     }
 
-    /**
-     * Get standard cost effective at a specific date.
-     */
     public function getStandardCostAt(Model $model, CarbonImmutable $date): ?InventoryStandardCost
     {
         return $this->readQuery($model)
@@ -105,9 +99,6 @@ final readonly class StandardCostService
             ->first();
     }
 
-    /**
-     * Get current standard cost value in minor units.
-     */
     public function getCurrentCostValue(Model $model): ?int
     {
         $cost = $this->getCurrentStandardCost($model);
@@ -115,9 +106,6 @@ final readonly class StandardCostService
         return $cost?->standard_cost_minor;
     }
 
-    /**
-     * Get cost value at a specific date.
-     */
     public function getCostValueAt(Model $model, CarbonImmutable $date): ?int
     {
         $cost = $this->getStandardCostAt($model, $date);
@@ -195,9 +183,6 @@ final readonly class StandardCostService
             ->get();
     }
 
-    /**
-     * Expire the current standard cost.
-     */
     public function expireCurrentCost(Model $model): bool
     {
         return DB::transaction(function () use ($model): bool {
@@ -208,9 +193,6 @@ final readonly class StandardCostService
         }, 3);
     }
 
-    /**
-     * Check if model has a current standard cost.
-     */
     public function hasStandardCost(Model $model): bool
     {
         return $this->readQuery($model)
@@ -218,9 +200,6 @@ final readonly class StandardCostService
             ->exists();
     }
 
-    /**
-     * Schedule a future standard cost change.
-     */
     public function scheduleCostChange(
         Model $model,
         int $newCostMinor,
@@ -235,9 +214,6 @@ final readonly class StandardCostService
         return $this->setStandardCost($model, $newCostMinor, $effectiveFrom, approvedBy: $approvedBy, notes: $notes);
     }
 
-    /**
-     * Cancel a scheduled future cost change.
-     */
     public function cancelScheduledCost(InventoryStandardCost $scheduledCost): bool
     {
         return DB::transaction(function () use ($scheduledCost): bool {

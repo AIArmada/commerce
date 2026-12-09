@@ -191,9 +191,6 @@ trait HasSerialNumbers
             ->exists();
     }
 
-    /**
-     * Get the next available serial (FIFO).
-     */
     public function getNextAvailableSerial(?string $locationId = null): ?InventorySerial
     {
         $query = $this->serials()

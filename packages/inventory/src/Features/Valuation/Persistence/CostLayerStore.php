@@ -10,7 +10,6 @@ use RuntimeException;
 
 final readonly class CostLayerStore
 {
-    /** Consume a row already selected under the caller's write transaction and lock. */
     public function consumeLocked(InventoryCostLayer $layer, int $quantity): int
     {
         if ($quantity <= 0) {

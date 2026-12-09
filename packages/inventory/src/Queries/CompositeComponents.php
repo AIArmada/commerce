@@ -82,13 +82,8 @@ final class CompositeComponents
             : null;
     }
 
-    /**
-     * Check whether a model is a composite parent that owns no stock.
-     */
     public static function isCompositeModel(Model $model): bool
     {
-        // Services such as TicketType do not have a product type column.
-        // Do not access an undefined attribute with strict Eloquent enabled.
         if (! array_key_exists('type', $model->getAttributes())) {
             return false;
         }

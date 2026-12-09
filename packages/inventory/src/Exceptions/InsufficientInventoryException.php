@@ -4,27 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Inventory\Exceptions;
 
-/**
- * Exception thrown when there is insufficient inventory for an operation.
- *
- * @example Basic usage
- * ```php
- * throw new InsufficientInventoryException(
- *     'Not enough stock',
- *     itemId: $product->id,
- *     requestedQuantity: 10,
- *     availableQuantity: 5
- * );
- * ```
- * @example With location context
- * ```php
- * throw InsufficientInventoryException::forLocation(
- *     $locationId,
- *     requested: 10,
- *     available: 5
- * );
- * ```
- */
 class InsufficientInventoryException extends InventoryException
 {
     public function __construct(
@@ -37,9 +16,6 @@ class InsufficientInventoryException extends InventoryException
         parent::__construct($message);
     }
 
-    /**
-     * Create exception for a specific location.
-     */
     public static function forLocation(string $locationId, int $requested, int $available): self
     {
         return new self(
@@ -56,9 +32,6 @@ class InsufficientInventoryException extends InventoryException
         );
     }
 
-    /**
-     * Create exception for an item across all locations.
-     */
     public static function forItem(string | int $itemId, int $requested, int $available): self
     {
         return new self(

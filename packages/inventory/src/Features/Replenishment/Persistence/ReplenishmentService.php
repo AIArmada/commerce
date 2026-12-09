@@ -71,9 +71,6 @@ final class ReplenishmentService
         return $suggestions;
     }
 
-    /**
-     * Create a reorder suggestion for a specific model.
-     */
     public function createSuggestion(
         Model $model,
         string $levelId
@@ -153,9 +150,6 @@ final class ReplenishmentService
         });
     }
 
-    /**
-     * Calculate Economic Order Quantity (EOQ).
-     */
     public function calculateEOQ(
         Model $model,
         int $annualDemand,
@@ -187,9 +181,6 @@ final class ReplenishmentService
         return max((int) $eoq, $supplier->minimum_order_quantity ?? 1);
     }
 
-    /**
-     * Get primary supplier for a model.
-     */
     public function getPrimarySupplier(Model $model): ?InventorySupplierLeadtime
     {
         return InventoryOwnerScope::forMutation(
@@ -234,9 +225,6 @@ final class ReplenishmentService
         return $query->get();
     }
 
-    /**
-     * Approve a suggestion.
-     */
     public function approve(InventoryReorderSuggestion $suggestion, ?string $approvedBy = null): bool
     {
         return app(ApproveReorderSuggestion::class)->handle($suggestion, $approvedBy);
@@ -260,9 +248,6 @@ final class ReplenishmentService
         return $approved;
     }
 
-    /**
-     * Expire old actionable suggestions.
-     */
     public function expireOld(int $daysOld = 14): int
     {
         if ($daysOld < 0) {
@@ -345,9 +330,6 @@ final class ReplenishmentService
         }
     }
 
-    /**
-     * Calculate suggested quantity.
-     */
     private function calculateSuggestedQuantity(
         ReorderStockLevel $level,
         int $avgDailyDemand,

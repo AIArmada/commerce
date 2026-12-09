@@ -54,9 +54,6 @@ final readonly class StockLevelReport
         ];
     }
 
-    /**
-     * Count active levels below an available-quantity threshold.
-     */
     public function getLowInventoryCount(?int $threshold = null): int
     {
         $threshold ??= config('inventory.default_reorder_point', 10);
@@ -75,9 +72,6 @@ final readonly class StockLevelReport
             ->count();
     }
 
-    /**
-     * Count active levels below their configured reorder point.
-     */
     public function getLowStockCount(): int
     {
         return InventoryOwnerScope::applyToLocationQuery(InventoryLevel::query())

@@ -55,9 +55,6 @@ enum SerialCondition: string
         return in_array($this, [self::New, self::LikeNew, self::Refurbished, self::Used], true);
     }
 
-    /**
-     * Get quality score (1-10).
-     */
     public function qualityScore(): int
     {
         return match ($this) {

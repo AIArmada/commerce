@@ -101,9 +101,6 @@ trait HasInventoryEventData
         ];
     }
 
-    /**
-     * Initialize event data. Call in constructor.
-     */
     protected function initializeEventData(): void
     {
         $this->eventId = (string) Str::uuid();

@@ -38,9 +38,6 @@ enum TemperatureZone: string
         };
     }
 
-    /**
-     * Get the minimum temperature in Celsius.
-     */
     public function minTemperature(): float
     {
         return match ($this) {
@@ -53,9 +50,6 @@ enum TemperatureZone: string
         };
     }
 
-    /**
-     * Get the maximum temperature in Celsius.
-     */
     public function maxTemperature(): float
     {
         return match ($this) {

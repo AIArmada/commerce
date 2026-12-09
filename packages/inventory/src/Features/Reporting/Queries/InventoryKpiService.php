@@ -10,17 +10,10 @@ use AIArmada\Inventory\Features\Valuation\Api\InventoryValues;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
-/**
- * Calculates key inventory performance indicators.
- */
 final readonly class InventoryKpiService
 {
     public function __construct(private StockKpiMetrics $stock, private InventoryValues $values) {}
 
-    /**
-     * Calculate inventory turnover ratio.
-     * Formula: COGS / Average Inventory Value
-     */
     public function calculateTurnoverRatio(
         string $inventoryableType,
         string $inventoryableId,
@@ -51,10 +44,6 @@ final readonly class InventoryKpiService
         return round($cogs / $averageInventory, 2);
     }
 
-    /**
-     * Calculate days of inventory on hand.
-     * Formula: (Average Inventory / COGS) × Days in Period
-     */
     public function calculateDaysOnHand(
         string $inventoryableType,
         string $inventoryableId,
@@ -80,10 +69,6 @@ final readonly class InventoryKpiService
         return round($daysInPeriod / $turnover, 1);
     }
 
-    /**
-     * Calculate order fill rate.
-     * Formula: Orders Completely Filled / Total Orders × 100
-     */
     public function calculateFillRate(
         string $inventoryableType,
         string $inventoryableId,
@@ -99,10 +84,6 @@ final readonly class InventoryKpiService
 
     }
 
-    /**
-     * Calculate stockout rate.
-     * Measures calendar days with recorded shipment-driven depletion, not the duration of stockouts.
-     */
     public function calculateStockoutRate(
         string $inventoryableType,
         string $inventoryableId,
@@ -124,10 +105,6 @@ final readonly class InventoryKpiService
 
     }
 
-    /**
-     * Calculate inventory accuracy.
-     * Formula: Correct Counts / Total Counts × 100
-     */
     public function calculateInventoryAccuracy(
         ?CarbonImmutable $startDate = null,
         ?CarbonImmutable $endDate = null,
@@ -141,9 +118,6 @@ final readonly class InventoryKpiService
 
     }
 
-    /**
-     * Calculate carrying cost as percentage of inventory value.
-     */
     public function calculateCarryingCostRate(
         int $annualCarryingCostMinor,
         int $averageInventoryValueMinor,
@@ -213,9 +187,6 @@ final readonly class InventoryKpiService
         return $trends;
     }
 
-    /**
-     * Calculate COGS from shipment movements.
-     */
     private function calculateCostOfGoodsSold(
         string $inventoryableType,
         string $inventoryableId,
@@ -226,9 +197,6 @@ final readonly class InventoryKpiService
 
     }
 
-    /**
-     * Calculate average inventory value over a period.
-     */
     private function calculateAverageInventoryValue(
         string $inventoryableType,
         string $inventoryableId,
@@ -239,9 +207,6 @@ final readonly class InventoryKpiService
 
     }
 
-    /**
-     * Calculate overall turnover ratio across all inventory.
-     */
     private function calculateOverallTurnoverRatio(
         ?CarbonImmutable $startDate = null,
         ?CarbonImmutable $endDate = null,
@@ -259,9 +224,6 @@ final readonly class InventoryKpiService
 
     }
 
-    /**
-     * Calculate overall fill rate.
-     */
     private function calculateOverallFillRate(
         ?CarbonImmutable $startDate = null,
         ?CarbonImmutable $endDate = null,

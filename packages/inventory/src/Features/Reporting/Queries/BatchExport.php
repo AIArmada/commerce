@@ -8,9 +8,6 @@ use AIArmada\Inventory\Contracts\ExportableInterface;
 use AIArmada\Inventory\Features\Traceability\Api\BatchExportRows;
 use Carbon\CarbonImmutable;
 
-/**
- * Export batch/lot information.
- */
 final readonly class BatchExport implements ExportableInterface
 {
     public function __construct(

@@ -17,9 +17,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-/**
- * Generates inventory movement analysis reports.
- */
 final readonly class MovementAnalysisReport
 {
     /**
