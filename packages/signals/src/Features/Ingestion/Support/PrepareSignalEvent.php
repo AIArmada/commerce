@@ -132,13 +132,13 @@ final readonly class PrepareSignalEvent
         $occurredAt = $payload['occurred_at'] ?? null;
 
         if (! is_string($occurredAt) || mb_trim($occurredAt) === '') {
-            return CarbonImmutable::now();
+            return CarbonImmutable::now()->utc();
         }
 
         try {
-            return CarbonImmutable::parse($occurredAt);
+            return CarbonImmutable::parse($occurredAt)->utc();
         } catch (InvalidFormatException) {
-            return CarbonImmutable::now();
+            return CarbonImmutable::now()->utc();
         }
     }
 
