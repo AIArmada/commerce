@@ -6,9 +6,7 @@ namespace AIArmada\FilamentAffiliateNetwork\Features\Dashboard\EntryPoints\Filam
 
 use AIArmada\AffiliateNetwork\Data\OfferPerformanceMetrics;
 use AIArmada\AffiliateNetwork\Data\OfferStatus;
-use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
-use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
-use AIArmada\AffiliateNetwork\Features\Catalog\Queries\OfferMetricsQuery;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
@@ -19,6 +17,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class TopOffersWidget extends BaseWidget
 {
@@ -38,35 +37,24 @@ final class TopOffersWidget extends BaseWidget
             null,
             'affiliate-network.top-offer-ids',
             now()->addSeconds(30),
-            fn (): array => OwnerContext::withOwner(null, fn (): array => AffiliateOffer::withoutGlobalScope(ScopesByBelongsToOwner::class)
-                ->where('status', OfferStatus::Published)
-                ->withSum(['links' => fn (Builder $query): Builder => $query->withoutGlobalScope(ScopesByBelongsToOwner::class)], 'clicks')
-                ->orderByDesc('links_sum_clicks')
-                ->limit(10)
-                ->pluck('id')
-                ->all()),
+            fn (): array => app(CatalogApi::class)->topPublishedOfferIdsByClicks(),
         );
 
         /** @var array<string, OfferPerformanceMetrics> $metricsById */
-        $metricsById = OwnerContext::withOwner(null, function () use ($offerIds): array {
-            if ($offerIds === []) {
-                return [];
-            }
+        $metricsById = OwnerContext::withOwner(
+            null,
+            fn (): array => app(CatalogApi::class)->offerMetricsBatch($offerIds),
+        );
 
-            $offers = AffiliateOffer::withoutGlobalScope(ScopesByBelongsToOwner::class)
-                ->whereKey($offerIds)
-                ->get()
-                ->map(fn (AffiliateOffer $offer): OfferRecord => $offer->toRecord())
-                ->all();
-
-            return app(OfferMetricsQuery::class)->batch(array_values($offers));
-        });
+        /** @var class-string<Model> $model */
+        $model = app(CatalogApi::class)->offerModelClass();
 
         return $table
             ->query(
                 OwnerContext::withOwner(
                     null,
-                    fn (): Builder => AffiliateOffer::withoutGlobalScope(ScopesByBelongsToOwner::class)
+                    fn (): Builder => $model::query()
+                        ->withoutGlobalScope(ScopesByBelongsToOwner::class)
                         ->whereKey($offerIds)
                         ->where('status', OfferStatus::Published)
                         ->with([
@@ -96,15 +84,15 @@ final class TopOffersWidget extends BaseWidget
 
                 Tables\Columns\TextColumn::make('links_sum_revenue')
                     ->label('Revenue')
-                    ->formatStateUsing(fn ($state, AffiliateOffer $record): string => MoneyFormatter::formatMinor((int) ($state ?? 0), $record->currency ?? 'MYR')),
+                    ->formatStateUsing(fn ($state, Model $record): string => MoneyFormatter::formatMinor((int) ($state ?? 0), (string) ($record->getAttribute('currency') ?? 'MYR'))),
 
                 Tables\Columns\TextColumn::make('rate_base_bp')
                     ->label('Commission')
-                    ->formatStateUsing(fn (AffiliateOffer $record): string => $record->formattedRate()),
+                    ->formatStateUsing(fn (Model $record): string => self::formattedRate($record)),
 
                 Tables\Columns\TextColumn::make('epc')
                     ->label('EPC')
-                    ->state(function (AffiliateOffer $record) use ($metricsById): string {
+                    ->state(function (Model $record) use ($metricsById): string {
                         $metrics = $metricsById[(string) $record->getKey()] ?? null;
 
                         return $metrics === null
@@ -114,7 +102,7 @@ final class TopOffersWidget extends BaseWidget
 
                 Tables\Columns\TextColumn::make('conversion_rate')
                     ->label('Conv. Rate')
-                    ->state(function (AffiliateOffer $record) use ($metricsById): string {
+                    ->state(function (Model $record) use ($metricsById): string {
                         $metrics = $metricsById[(string) $record->getKey()] ?? null;
 
                         return $metrics === null
@@ -124,5 +112,21 @@ final class TopOffersWidget extends BaseWidget
             ])
             ->heading('Top Performing Offers')
             ->paginated(false);
+    }
+
+    private static function formattedRate(Model $record): string
+    {
+        if ($record->getAttribute('rate_fixed_minor') !== null) {
+            return MoneyFormatter::formatMinor(
+                (int) $record->getAttribute('rate_fixed_minor'),
+                (string) ($record->getAttribute('currency') ?? 'MYR'),
+            );
+        }
+
+        if ($record->getAttribute('rate_base_bp') === null) {
+            return '—';
+        }
+
+        return number_format(((int) $record->getAttribute('rate_base_bp')) / 100, 2) . '%';
     }
 }

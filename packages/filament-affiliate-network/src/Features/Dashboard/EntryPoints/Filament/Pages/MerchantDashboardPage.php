@@ -4,24 +4,19 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Dashboard\EntryPoints\Filament\Pages;
 
-use AIArmada\AffiliateNetwork\Data\ApplicationStatus;
-use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\OfferStatus;
-use AIArmada\AffiliateNetwork\Data\SettlementStatus;
-use AIArmada\AffiliateNetwork\Data\SiteStatus;
-use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\RecentApplication;
-use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
-use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
-use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
-use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
+use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection as SupportCollection;
 use UnitEnum;
 
@@ -40,7 +35,7 @@ final class MerchantDashboardPage extends Page
     /** @var SupportCollection<int, RecentApplication>|null */
     private ?SupportCollection $memoizedRecentApplications = null;
 
-    /** @var Collection<int, AffiliateOffer>|null */
+    /** @var Collection<int, Model>|null */
     private ?Collection $memoizedTopOffers = null;
 
     /** @var array<string, int> */
@@ -117,11 +112,18 @@ final class MerchantDashboardPage extends Page
     }
 
     /**
-     * @return Collection<int, AffiliateOffer>
+     * @return Collection<int, Model>
      */
     public function getTopOffers(): Collection
     {
-        return $this->memoizedTopOffers ??= AffiliateOffer::query()
+        if ($this->memoizedTopOffers instanceof Collection) {
+            return $this->memoizedTopOffers;
+        }
+
+        /** @var class-string<Model> $model */
+        $model = app(CatalogApi::class)->offerModelClass();
+
+        return $this->memoizedTopOffers = $model::query()
             ->with('site')
             ->where('status', OfferStatus::Published)
             ->withCount('applications')
@@ -132,42 +134,31 @@ final class MerchantDashboardPage extends Page
 
     public function getSitesCount(): int
     {
-        return $this->memoizedCounts['sites'] ??= AffiliateSite::query()->count();
+        return $this->memoizedCounts['sites'] ??= app(SitesApi::class)->countSites();
     }
 
     public function getVerifiedSitesCount(): int
     {
-        return $this->memoizedCounts['verified_sites'] ??= AffiliateSite::query()
-            ->where('status', SiteStatus::Verified)
-            ->count();
+        return $this->memoizedCounts['verified_sites'] ??= app(SitesApi::class)->countVerifiedSites();
     }
 
     public function getActiveOffersCount(): int
     {
-        return $this->memoizedCounts['active_offers'] ??= AffiliateOffer::query()
-            ->where('status', OfferStatus::Published)
-            ->count();
+        return $this->memoizedCounts['active_offers'] ??= app(CatalogApi::class)->countPublishedOffers();
     }
 
     public function getPendingApplicationsCount(): int
     {
-        return $this->memoizedCounts['pending_applications'] ??= AffiliateOfferApplication::query()
-            ->where('status', ApplicationStatus::Pending)
-            ->count();
+        return $this->memoizedCounts['pending_applications'] ??= app(EnrollmentApi::class)->countPendingApplications();
     }
 
     public function getPendingLegsCount(): int
     {
-        return $this->memoizedCounts['pending_legs'] ??= NetworkConversionLeg::query()
-            ->where('status', LegStatus::Pending)
-            ->whereNull('parent_leg_id')
-            ->count();
+        return $this->memoizedCounts['pending_legs'] ??= app(LedgerApi::class)->countPendingLegs();
     }
 
     public function getOpenStatementsCount(): int
     {
-        return $this->memoizedCounts['open_statements'] ??= MerchantStatement::query()
-            ->where('status', SettlementStatus::Issued)
-            ->count();
+        return $this->memoizedCounts['open_statements'] ??= app(LedgerApi::class)->countIssuedStatements();
     }
 }
