@@ -50,7 +50,6 @@ use Throwable;
  */
 class CartSnapshot extends Model
 {
-
     /** @use HasFactory<CartSnapshotFactory> */
     use HasFactory;
 
