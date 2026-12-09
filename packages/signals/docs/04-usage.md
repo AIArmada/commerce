@@ -32,11 +32,51 @@ $subjects->anonymize($propertyId, $authenticatedOpaqueSubject);
 // Or use delete() for permanent raw telemetry deletion.
 ```
 
-Export supports events, sessions and identities, with an opaque next-id cursor and bounded page size. Both erasure operations conservatively remove raw subject telemetry rather than keeping potentially reidentifiable rows. Existing property-level rollups are retained until their separate retention deadline; a pseudonymous revoked consent tombstone remains to prevent stale-token recreation. These are host-authorized actions, not public endpoints. Schedule the pruning command described in configuration.
+Export supports events, sessions, identities and inbox receipts, with an opaque next-id cursor and bounded page size. Both erasure operations conservatively remove raw subject telemetry rather than keeping potentially reidentifiable rows. Existing property-level rollups are retained until their separate retention deadline; a pseudonymous revoked consent tombstone remains to prevent stale-token recreation. These are host-authorized actions, not public endpoints. Schedule the pruning command described in configuration.
 
 ## Ingestion Endpoints
 
 Base path is `signals.http.prefix` (default `api/signals`).
+
+
+### Durable batch ingestion
+
+Use POST /api/signals/collect/browser-batch for browser observations and POST /api/signals/collect/server-batch for signed trusted outcomes. The latter requires the same timestamp and HMAC authentication as the single trusted outcome endpoint. Sign the exact JSON request bytes; use a fresh timestamp/signature for transport retries, but preserve each event's original idempotency key and consent grant. Browser events cannot contribute monetary outcomes.
+
+Example browser body:
+
+```json
+{
+  "write_key": "property-write-key",
+  "events": [
+    {
+      "event_name": "page_view",
+      "event_category": "page_view",
+      "idempotency_key": "unique-client-event-1",
+      "consent_token": "original-issued-token",
+      "occurred_at": "2026-12-01T16:01:00Z",
+      "path": "/pricing"
+    }
+  ]
+}
+```
+
+The batch is limited to 100 events and 256 KiB by default (signals.ingestion.batch); individual event size, shape, source and shared ingress rate limits still apply. Each valid item is committed independently before acknowledgment. HTTP 202 returns indexed receipts: pending, processed, discarded, quarantined or rejected. A repeated key returns its original receipt or already recorded event with duplicate=true, not another contribution. Correct a rejected event before resubmission; use the same key after uncertain transport failure. Do not submit a newer consent token to revive an older observation. A grant change invalidates deferred items, including quarantined payloads. No raw bearer token, write key or signature is persisted in inbox JSON. Deferred sessions use explicitly supplied sanitized metadata, never a background worker's request IP, UA or authenticated identity.
+
+Run the following commands from the Laravel scheduler or supervised workers:
+
+```sh
+php artisan signals:process-inbox --limit=100
+php artisan signals:process-projections --limit=1000
+php artisan signals:process-alerts
+php artisan signals:health
+```
+
+Schedule inbox/projection passes frequently according to queue lag (for example, every second and every ten seconds respectively); run the scheduler continuously for sub-minute schedules. Multiple inbox processes may claim distinct rows using PostgreSQL SKIP LOCKED. Event, session/identity effects, projection work and processed receipt are transactional. A worker crash rolls back an incomplete item. Errors retry with bounded exponential delay; exhausted or invalid items enter quarantine. Inspect the failure code and correct the cause before explicitly requeueing an item with signals:process-inbox --retry=<receipt-uuid>; the original consent revision is revalidated. Revoked, expired or erased subjects cannot be revived. Schedule retention pruning separately; terminal receipts and quarantined payloads are subject to retention.
+
+Projections are recomputed for affected UTC hours and property-local dates, including the original session-start bucket for late events. They are not sums of daily distinct identities. Acknowledged ingestion and projected reports have separate freshness: signals:health exposes pending counts, oldest backlog age, processing age, retained event counts, and last rollup refresh. Application logs emit batch acceptance/rejection/duplicate counts and latency without event values or credentials. The dashboard's existing 60-second owner cache can add up to 60 seconds of display delay. Keep the existing alert processor scheduled to evaluate rules even after a missed immediate wakeup. No historical migration backfill is required.
+
+For controlled capacity evaluation, see [Scalable ingestion and capacity verification](06-scalable-ingestion.md).
 
 ### Identify
 
