@@ -11,6 +11,7 @@ use AIArmada\Signals\Features\Ingestion\Queries\ReportActor;
 use AIArmada\Signals\Features\Ingestion\Queries\ReportDateRange;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalEventConditionQueryService;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
+use AIArmada\Signals\Features\Ingestion\Queries\UnorderedFunnelStages;
 use AIArmada\Signals\Features\Reporting\Api\GoalDefinition;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Api\SavedReportSnapshot;
@@ -297,36 +298,27 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
             };
 
             $candidates = $query->selectRaw($dimensionExpression . ' AS dimension_value')->toBase();
+            $ctes[] = 'candidate_' . $index . ' AS (' . $candidates->toSql() . ')';
+            $bindings = [...$bindings, ...$candidates->getBindings()];
+        }
+
+        if ($unordered) {
+            $progress = UnorderedFunnelStages::build(
+                array_map(static fn (array $step): bool => $step['optional'], $steps),
+                $conversionWindow,
+            );
+            $ctes = [...$ctes, ...$progress['ctes']];
+            $bindings = [...$bindings, ...$progress['bindings']];
+        }
+
+        foreach ($steps as $index => $step) {
             $stage = 'stage_' . $index;
             $matched = $stage . '_matched';
-            $candidateSql = $candidates->toSql();
-            $bindings = [...$bindings, ...$candidates->getBindings()];
+            $candidateSql = 'SELECT * FROM candidate_' . $index;
 
-            if ($index === 0) {
-                $initial = 'SELECT candidates.*, occurred_at AS started_at';
-
-                if ($unordered) {
-                    $initial .= ', occurred_at AS finished_at, ARRAY[id] AS used_ids';
-                }
-
-                $ctes[] = $matched . ' AS (' . $initial . ' FROM (' . $candidateSql . ') AS candidates)';
-            } elseif ($unordered) {
-                $previous = 'stage_' . ($index - 1);
-                $reachable = 'SELECT DISTINCT candidate.*, LEAST(candidate.occurred_at, prior.started_at) AS started_at'
-                    . ', GREATEST(candidate.occurred_at, prior.finished_at) AS finished_at, array_append(prior.used_ids, candidate.id) AS used_ids'
-                    . ' FROM (' . $candidateSql . ') AS candidate JOIN ' . $previous . ' AS prior'
-                    . ' ON candidate.tracked_property_id = prior.tracked_property_id'
-                    . ' AND candidate.actor_kind = prior.actor_kind AND candidate.actor_id = prior.actor_id'
-                    . ' AND NOT (candidate.id = ANY(prior.used_ids))';
-
-                if ($conversionWindow !== null) {
-                    $reachable = 'SELECT * FROM (' . $reachable . ') AS reached'
-                        . " WHERE finished_at <= started_at + (? * INTERVAL '1 minute')";
-                    $bindings[] = $conversionWindow;
-                }
-
-                $ctes[] = $matched . ' AS (' . $reachable . ')';
-            } else {
+            if (! $unordered && $index === 0) {
+                $ctes[] = $matched . ' AS (SELECT candidates.*, occurred_at AS started_at FROM (' . $candidateSql . ') AS candidates)';
+            } elseif (! $unordered) {
                 $previous = 'stage_' . ($index - 1);
 
                 if ($stepWindow === null) {
@@ -355,16 +347,15 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
                 $ctes[] = $matched . ' AS (' . $reachable . ')';
             }
 
-            if ($index > 0 && $step['optional'] && $unordered) {
-                $previous = 'stage_' . ($index - 1);
-                $ctes[] = $stage . ' AS (SELECT * FROM ' . $matched . ' UNION SELECT * FROM ' . $previous . ')';
-            } elseif ($index > 0 && $step['optional']) {
-                $previous = 'stage_' . ($index - 1);
-                $ctes[] = $stage . ' AS (SELECT DISTINCT ON (tracked_property_id, actor_kind, actor_id, id) *'
-                    . ' FROM (SELECT * FROM ' . $matched . ' UNION ALL SELECT * FROM ' . $previous . ') AS paths'
-                    . ' ORDER BY tracked_property_id, actor_kind, actor_id, id, started_at DESC)';
-            } else {
-                $ctes[] = $stage . ' AS (SELECT * FROM ' . $matched . ')';
+            if (! $unordered) {
+                if ($index > 0 && $step['optional']) {
+                    $previous = 'stage_' . ($index - 1);
+                    $ctes[] = $stage . ' AS (SELECT DISTINCT ON (tracked_property_id, actor_kind, actor_id, id) *'
+                        . ' FROM (SELECT * FROM ' . $matched . ' UNION ALL SELECT * FROM ' . $previous . ') AS paths'
+                        . ' ORDER BY tracked_property_id, actor_kind, actor_id, id, started_at DESC)';
+                } else {
+                    $ctes[] = $stage . ' AS (SELECT * FROM ' . $matched . ')';
+                }
             }
 
             if ($index === 0 && $dimension !== 'none') {

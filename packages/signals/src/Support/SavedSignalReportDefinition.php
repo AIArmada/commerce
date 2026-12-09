@@ -9,6 +9,8 @@ use InvalidArgumentException;
 
 final class SavedSignalReportDefinition
 {
+    public const int MAX_UNORDERED_STEPS = 10;
+
     public const ATTRIBUTION_MODEL_EVENT = 'event';
 
     public const ATTRIBUTION_MODEL_FIRST_TOUCH = 'first_touch';
@@ -620,6 +622,10 @@ final class SavedSignalReportDefinition
 
         $normalized['funnel_actor'] = self::funnelActor($settings);
         $order = self::funnelOrder($settings);
+        if ($order === 'unordered' && count($normalizedSteps) > self::MAX_UNORDERED_STEPS) {
+            throw new InvalidArgumentException('Unordered funnels exceed the maximum supported step count.');
+        }
+
         $normalized['funnel_order'] = $order;
         $normalized['funnel_breakdown'] = self::funnelBreakdown($settings);
         $conversionWindow = self::conversionWindowMinutes($settings);

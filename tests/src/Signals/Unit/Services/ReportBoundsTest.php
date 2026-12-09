@@ -14,6 +14,7 @@ use AIArmada\Signals\Features\Ingestion\Extensions\RetentionReportService;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -229,4 +230,41 @@ it('uses property-local half-open day ranges across raw reports and daily teleme
         ->and($live->summary($newYork->id, '2026-03-08', '2026-03-08')['events'])->toBe(2)
         ->and($daily->forProperty(CarbonImmutable::parse('2026-03-08'), $newYork->id)->pageViews)->toBe(2)
         ->and($daily->forProperty(CarbonImmutable::parse('2026-03-08'), $kualaLumpur->id)->pageViews)->toBe(2);
+});
+
+it('solves overlapping unordered steps beyond twenty-five thousand events without enumerating assignments', function (): void {
+    $property = createBoundedReportProperty('unordered-scale');
+    $identity = SignalIdentity::query()->create([
+        'tracked_property_id' => $property->id,
+        'external_id' => 'unordered-scale-visitor',
+    ]);
+
+    DB::insert(
+        "INSERT INTO signal_events (id, tracked_property_id, signal_identity_id, owner_type, owner_id, occurred_at, event_name, event_category, revenue_minor, currency)
+         SELECT uuidv7(), ?::uuid, ?::uuid, ?, ?::uuid, TIMESTAMPTZ '2026-03-10 09:00:00+00' + n * INTERVAL '1 second', 'page_view', 'page_view', n, ?
+         FROM generate_series(1, 25001) AS series(n)",
+        [$property->id, $identity->id, $property->owner_type, $property->owner_id, $property->currency],
+    );
+
+    $saved = SavedSignalReport::query()->create([
+        'tracked_property_id' => $property->id,
+        'name' => 'Overlapping unordered scale',
+        'slug' => 'unordered-scale',
+        'report_type' => 'conversion_funnel',
+        'settings' => [
+            'funnel_order' => 'unordered',
+            'conversion_window_minutes' => 1,
+            'funnel_steps' => [
+                ['label' => 'One', 'event_name' => 'page_view'],
+                ['label' => 'Two', 'event_name' => 'page_view'],
+                ['label' => 'Three', 'event_name' => 'page_view'],
+            ],
+        ],
+    ]);
+
+    $stages = app(ConversionFunnelReportService::class)->stages($property->id, '2026-03-10', '2026-03-10', savedReportId: $saved->id);
+
+    expect(array_column($stages, 'count'))->toBe([1, 1, 1])
+        ->and($stages[2]['average_duration_seconds'])->toBe(2.0)
+        ->and($stages[2]['revenue_minor'])->toBe(1);
 });
