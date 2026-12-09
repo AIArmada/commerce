@@ -332,7 +332,7 @@ it('requires an owner context or explicit global context for dashboard metrics',
         ->and($trend[0]['revenue'])->toBe(['MYR' => 2500]);
 });
 
-it('reads dashboard totals and trends from daily rollups', function (): void {
+it('reads additive dashboard totals and trends from daily rollups', function (): void {
     /** @var User $owner */
     $owner = User::query()->firstOrFail();
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
@@ -359,7 +359,7 @@ it('reads dashboard totals and trends from daily rollups', function (): void {
     SignalEvent::query()->create([
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::parse('2026-03-10 12:00:00'),
-        'event_name' => 'raw_event_that_must_not_be_read',
+        'event_name' => 'raw_event_not_in_rollup',
         'event_category' => 'conversion',
         'revenue_minor' => 999999,
     ]);
@@ -395,5 +395,45 @@ it('reads dashboard totals and trends from daily rollups', function (): void {
         ->and($trend)->toHaveCount(1)
         ->and($trend[0]['events'])->toBe(14)
         ->and($sql)->toContain('signal_daily_metrics')
-        ->and($sql)->not->toContain('signal_events');
+        ->and($sql)->toContain('count(distinct (tracked_property_id, signal_identity_id))')
+        ->and(collect($queries)->filter(static fn (array $query): bool => str_contains(mb_strtolower($query['query']), 'signal_events'))->count())->toBe(1);
+});
+
+it('counts historical identified activity once even when the identity returns later', function (): void {
+    $property = TrackedProperty::query()->create([
+        'name' => 'Historical Identity Property',
+        'slug' => 'historical-identity-property',
+        'write_key' => 'historical-identity-key',
+    ]);
+
+    $returning = SignalIdentity::query()->create([
+        'tracked_property_id' => $property->id,
+        'external_id' => 'returning',
+        'last_seen_at' => CarbonImmutable::parse('2026-03-15 10:00:00'),
+    ]);
+    $identifyOnly = SignalIdentity::query()->create([
+        'tracked_property_id' => $property->id,
+        'external_id' => 'identify-only',
+        'last_seen_at' => CarbonImmutable::parse('2026-03-10 10:00:00'),
+    ]);
+
+    foreach (['2026-03-10 10:00:00', '2026-03-11 10:00:00', '2026-03-15 10:00:00'] as $date) {
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id,
+            'signal_identity_id' => $returning->id,
+            'event_name' => 'page_view',
+            'event_category' => 'page_view',
+            'occurred_at' => CarbonImmutable::parse($date),
+        ]);
+    }
+
+    expect($identifyOnly->exists)->toBeTrue();
+
+    $report = app(DashboardRead::class)->summary(
+        $property->id,
+        CarbonImmutable::parse('2026-03-10'),
+        CarbonImmutable::parse('2026-03-11'),
+    );
+
+    expect($report['identities'])->toBe(1);
 });

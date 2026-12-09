@@ -7,7 +7,7 @@ namespace AIArmada\Signals\Features\Ingestion\Queries;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Signals\Features\Ingestion\Api\PropertyDetails;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
-use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
+use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\SignalOwnershipGuard;
 use AIArmada\Signals\Support\SignalCurrency;
@@ -74,7 +74,8 @@ final readonly class ReadTelemetry implements TelemetryRead
     public function counts(?string $propertyId, CarbonImmutable $startAt, CarbonImmutable $endAt): array
     {
         $properties = TrackedProperty::query();
-        $identities = ReportDateRange::apply(SignalIdentity::query(), 'last_seen_at', $startAt->toDateString(), $endAt->toDateString());
+        $identities = ReportDateRange::apply(SignalEvent::query(), 'occurred_at', $startAt->toDateString(), $endAt->toDateString())
+            ->whereNotNull('signal_identity_id');
 
         if ($propertyId !== null) {
             $properties->whereKey($propertyId);
@@ -83,7 +84,7 @@ final readonly class ReadTelemetry implements TelemetryRead
 
         return [
             'tracked_properties' => $properties->count(),
-            'identities' => $identities->count(),
+            'identities' => (int) $identities->toBase()->selectRaw('COUNT(DISTINCT (tracked_property_id, signal_identity_id)) AS identities')->first()->identities,
         ];
     }
 }
