@@ -7,12 +7,6 @@ namespace AIArmada\Cashier\Events;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Http\Request;
 
-/**
- * Dispatched when a webhook is received from a gateway.
- *
- * The HTTP request is sync-only context: it is never queued. Queued
- * listeners receive the gateway name and payload only.
- */
 class WebhookReceived
 {
     use Dispatchable;
@@ -62,7 +56,6 @@ class WebhookReceived
 
     public function eventType(): ?string
     {
-        // Stripe uses 'type', CHIP might use 'event' or similar
         return $this->payload['type'] ?? $this->payload['event'] ?? null;
     }
 }

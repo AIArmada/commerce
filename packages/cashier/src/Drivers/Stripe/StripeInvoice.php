@@ -14,9 +14,6 @@ use Laravel\Cashier\Invoice;
 use Stripe\Invoice as StripeInvoiceObject;
 use UnexpectedValueException;
 
-/**
- * Wrapper for Stripe invoice.
- */
 class StripeInvoice implements InvoiceContract
 {
     protected StripeInvoiceObject | Invoice $invoice;
@@ -58,9 +55,6 @@ class StripeInvoice implements InvoiceContract
         return $this->getStripeInvoice()->status ?? throw new UnexpectedValueException('Stripe invoice has no status.');
     }
 
-    /**
-     * Get the total amount in cents.
-     */
     public function rawTotal(): int
     {
         return $this->getStripeInvoice()->total;
@@ -75,9 +69,6 @@ class StripeInvoice implements InvoiceContract
         return $this->formatAmount($this->rawTotal());
     }
 
-    /**
-     * Get the subtotal in cents.
-     */
     public function rawSubtotal(): int
     {
         return $this->getStripeInvoice()->subtotal;
@@ -92,9 +83,6 @@ class StripeInvoice implements InvoiceContract
         return $this->formatAmount($this->rawSubtotal());
     }
 
-    /**
-     * Get the tax amount in cents.
-     */
     public function rawTax(): int
     {
         return $this->getStripeInvoice()->tax ?? 0;
@@ -138,9 +126,6 @@ class StripeInvoice implements InvoiceContract
         return $this->getStripeInvoice()->status === 'paid';
     }
 
-    /**
-     * Determine if the invoice is open/pending.
-     */
     public function isOpen(): bool
     {
         return $this->getStripeInvoice()->status === 'open';

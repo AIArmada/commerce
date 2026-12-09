@@ -9,18 +9,6 @@ use AIArmada\Cashier\Data\SnapshotSubscription;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Base event for subscription-related events with gateway support.
- *
- * This event works with subscriptions from any underlying package
- * (Laravel Cashier for Stripe, CashierChip, etc.) through the
- * SubscriptionContract interface.
- *
- * Live subscriptions wrap gateway SDK objects or models with loaded
- * relations, so only a scalar snapshot crosses the queue boundary.
- * Queued listeners must re-resolve the live subscription when they
- * need gateway operations or mutations.
- */
 abstract class SubscriptionEvent
 {
     use Dispatchable;

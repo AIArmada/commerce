@@ -16,12 +16,6 @@ use AIArmada\Cashier\Contracts\SubscriptionContract;
 use AIArmada\Cashier\Facades\Cashier;
 use Illuminate\Support\Collection;
 
-/**
- * Unified Billable trait for multi-gateway support.
- *
- * This trait provides a unified interface for interacting with multiple
- * payment gateways (Stripe, CHIP, etc.) through a single API.
- */
 trait ManagesGateway
 {
     public function gateway(?string $name = null): GatewayContract
@@ -41,12 +35,6 @@ trait ManagesGateway
         return $this;
     }
 
-    /**
-     * Get the gateway ID for a specific gateway.
-     *
-     * Shared cashier stores most gateway identifiers on `{gateway}_id` columns,
-     * while gateway-native adapters may expose their own accessors.
-     */
     public function gatewayId(?string $gateway = null): ?string
     {
         $gateway = $gateway ?? $this->preferredGateway();
@@ -180,9 +168,6 @@ trait ManagesGateway
             ->first(fn (SubscriptionContract $sub) => $sub->type() === $type);
     }
 
-    /**
-     * Determine if subscribed to any plan.
-     */
     public function subscribedViaGateway(string $type = 'default', ?string $price = null, ?string $gateway = null): bool
     {
         $subscription = $this->gatewaySubscription($type, $gateway);

@@ -8,9 +8,6 @@ use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\Cashier\Contracts\CustomerContract;
 use AIArmada\Chip\Data\ClientData;
 
-/**
- * Wrapper for CHIP customer (client).
- */
 class ChipCustomer implements CustomerContract
 {
     protected ?ClientData $client = null;

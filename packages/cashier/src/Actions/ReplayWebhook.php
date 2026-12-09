@@ -15,9 +15,6 @@ final readonly class ReplayWebhook
 {
     use AsAction;
 
-    /**
-     * Replay a provider webhook event fetched by ID over the authenticated API.
-     */
     public function handle(string $gateway, string $eventId): mixed
     {
         ActionGuard::nonEmptyString($eventId, 'webhook event ID');

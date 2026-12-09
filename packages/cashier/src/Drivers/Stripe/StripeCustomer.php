@@ -8,9 +8,6 @@ use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\Cashier\Contracts\CustomerContract;
 use Stripe\Customer;
 
-/**
- * Wrapper for Stripe customer.
- */
 class StripeCustomer implements CustomerContract
 {
     public function __construct(

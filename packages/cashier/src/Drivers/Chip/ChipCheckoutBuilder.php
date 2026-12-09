@@ -11,12 +11,6 @@ use AIArmada\Cashier\Drivers\ChipGateway;
 use AIArmada\Cashier\Support\ActionGuard;
 use InvalidArgumentException;
 
-/**
- * Builder for CHIP checkout sessions (purchases).
- *
- * This class provides compatibility with the unified cashier interface while
- * delegating to the native cashier-chip CheckoutBuilder when available.
- */
 class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
 {
     protected ?BillableContract $billable = null;
@@ -61,12 +55,6 @@ class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
         return $this;
     }
 
-    /**
-     * Add a price/product to the checkout.
-     *
-     * Accepts "name:amountInMinorUnits"; anything else must go through
-     * product() so a checkout can never silently post a zero amount.
-     */
     public function price(string $price, int $quantity = 1): static
     {
         if (str_contains($price, ':')) {
@@ -121,9 +109,6 @@ class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
         return $this;
     }
 
-    /**
-     * Set the mode (payment, subscription, setup).
-     */
     public function mode(string $mode): static
     {
         $this->checkoutMode = $mode;
@@ -131,11 +116,6 @@ class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
         return $this;
     }
 
-    /**
-     * Apply a coupon or promotion code.
-     *
-     * Uses the vouchers package integration in cashier-chip.
-     */
     public function coupon(string $coupon): static
     {
         $this->couponCode = $coupon;
@@ -144,11 +124,6 @@ class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
         return $this;
     }
 
-    /**
-     * Allow promotion codes.
-     *
-     * Uses the vouchers package integration in cashier-chip.
-     */
     public function allowPromotionCodes(bool $allow = true): static
     {
         $this->allowPromos = $allow;
@@ -157,10 +132,6 @@ class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
         return $this;
     }
 
-    /**
-     * Collect tax ID from the customer.
-     * Note: CHIP handles tax differently.
-     */
     public function collectTaxIds(bool $collect = true): static
     {
         return $this;
@@ -185,9 +156,6 @@ class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
         return $this;
     }
 
-    /**
-     * Force recurring token collection.
-     */
     public function forRecurring(bool $force = true): static
     {
         $this->meta['force_recurring'] = $force;
@@ -195,9 +163,6 @@ class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
         return $this;
     }
 
-    /**
-     * Skip capture (for trials or payment method collection).
-     */
     public function skipCapture(bool $skip = true): static
     {
         $this->meta['skip_capture'] = $skip;
@@ -205,9 +170,6 @@ class ChipCheckoutBuilder implements DynamicCheckoutBuilderContract
         return $this;
     }
 
-    /**
-     * Create the checkout session (purchase).
-     */
     public function create(): CheckoutContract
     {
         if ($this->billable !== null) {

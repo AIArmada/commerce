@@ -15,12 +15,6 @@ use InvalidArgumentException;
 use Laravel\Cashier\Subscription;
 use Laravel\Cashier\SubscriptionItem;
 
-/**
- * Wrapper for Stripe subscription.
- *
- * This class wraps a Laravel Cashier Subscription model and adapts it
- * to the unified SubscriptionContract interface.
- */
 class StripeSubscription implements SubscriptionContract
 {
     protected Subscription $subscription;

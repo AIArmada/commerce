@@ -10,9 +10,6 @@ use Stripe\InvoiceLineItem;
 use Stripe\Price;
 use UnexpectedValueException;
 
-/**
- * Wrapper for Stripe invoice line item.
- */
 class StripeInvoiceLineItem implements InvoiceLineItemContract
 {
     public function __construct(
@@ -36,9 +33,6 @@ class StripeInvoiceLineItem implements InvoiceLineItemContract
         return $this->item->quantity ?? 1;
     }
 
-    /**
-     * Get the unit amount in cents.
-     */
     public function rawUnitAmount(): int
     {
         return $this->item->unit_amount_excluding_tax ?? $this->rawTotal();
@@ -49,9 +43,6 @@ class StripeInvoiceLineItem implements InvoiceLineItemContract
         return $this->formatAmount($this->rawUnitAmount());
     }
 
-    /**
-     * Get the total amount in cents.
-     */
     public function rawTotal(): int
     {
         $amount = $this->item->offsetGet('amount');

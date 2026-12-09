@@ -17,15 +17,6 @@ use Throwable;
 
 final class OwnerSubscriptionsQuery
 {
-    /**
-     * The newest subscriptions are read before the list limit is applied.
-     *
-     * With the default self-only policy the query is already constrained to
-     * the actor, so older rows cannot be starved by newer rows from other
-     * billables. A host policy that grants wider access scans at most the
-     * configured number of newest rows per gateway before applying the policy;
-     * that bound is intentional and finite.
-     */
     public const DEFAULT_SCAN_LIMIT = 500;
 
     public function __construct(private GatewayDetector $detector) {}

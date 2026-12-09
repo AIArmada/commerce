@@ -9,13 +9,6 @@ use AIArmada\Cashier\Data\SnapshotPayment;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Base event for payment-related events with gateway support.
- *
- * Live payments wrap gateway SDK objects, so only a scalar snapshot crosses
- * the queue boundary. Queued listeners must re-resolve the live payment
- * when they need gateway operations.
- */
 abstract class PaymentEvent
 {
     use Dispatchable;

@@ -8,9 +8,6 @@ use AIArmada\Cashier\Contracts\InvoiceLineItemContract;
 use AIArmada\Chip\Data\ProductData;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 
-/**
- * Wrapper for CHIP invoice line item (product).
- */
 class ChipInvoiceLineItem implements InvoiceLineItemContract
 {
     public function __construct(
@@ -33,9 +30,6 @@ class ChipInvoiceLineItem implements InvoiceLineItemContract
         return max(1, (int) $this->product->quantity);
     }
 
-    /**
-     * Get the unit amount in cents.
-     */
     public function rawUnitAmount(): int
     {
         return max(0, $this->product->getPriceInCents() - $this->product->getDiscountInCents());
@@ -46,9 +40,6 @@ class ChipInvoiceLineItem implements InvoiceLineItemContract
         return MoneyFormatter::formatMinorWithCode($this->rawUnitAmount(), $this->currency());
     }
 
-    /**
-     * Get the total amount in cents.
-     */
     public function rawTotal(): int
     {
         return $this->rawUnitAmount() * $this->quantity();
@@ -66,7 +57,7 @@ class ChipInvoiceLineItem implements InvoiceLineItemContract
 
     public function isProration(): bool
     {
-        return false; // CHIP doesn't have proration concept
+        return false;
     }
 
     public function priceId(): ?string

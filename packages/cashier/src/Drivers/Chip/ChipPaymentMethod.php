@@ -12,9 +12,6 @@ use AIArmada\CashierChip\Payment\PaymentMethod as ChipNativePaymentMethod;
 use Illuminate\Auth\Access\AuthorizationException;
 use InvalidArgumentException;
 
-/**
- * Wrapper for CHIP payment method (recurring token).
- */
 class ChipPaymentMethod implements PaymentMethodContract
 {
     /** @var array<string, mixed> */
@@ -40,9 +37,6 @@ class ChipPaymentMethod implements PaymentMethodContract
         $this->token = $token;
     }
 
-    /**
-     * Get the payment method ID (recurring token).
-     */
     public function id(): string
     {
         return is_string($this->token['id'] ?? null) ? $this->token['id'] : '';

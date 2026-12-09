@@ -18,12 +18,6 @@ use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-/**
- * Wrapper for CHIP subscription builder.
- *
- * This class wraps the CashierChip SubscriptionBuilder and adapts it
- * to the unified SubscriptionBuilderContract interface.
- */
 class ChipSubscriptionBuilder implements SubscriptionBuilderContract
 {
     protected SubscriptionBuilder $builder;
@@ -129,11 +123,6 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Apply a coupon.
-     *
-     * Uses the vouchers package integration in cashier-chip.
-     */
     public function withCoupon(?string $coupon): self
     {
         if ($coupon) {
@@ -143,11 +132,6 @@ class ChipSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Apply a promotion code.
-     *
-     * Uses the vouchers package integration in cashier-chip.
-     */
     public function withPromotionCode(?string $promotionCode): self
     {
         if ($promotionCode) {

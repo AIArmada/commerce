@@ -6,9 +6,6 @@ namespace AIArmada\Cashier\Exceptions;
 
 use Exception;
 
-/**
- * Exception thrown when cart items have insufficient stock.
- */
 class InsufficientStockException extends Exception
 {
     /** @var array<string, mixed> */

@@ -10,9 +10,6 @@ use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Stripe\Checkout\Session;
 use UnexpectedValueException;
 
-/**
- * Wrapper for Stripe checkout session.
- */
 class StripeCheckout implements CheckoutContract
 {
     public function __construct(
@@ -74,9 +71,6 @@ class StripeCheckout implements CheckoutContract
         return $this->status() === 'expired';
     }
 
-    /**
-     * Get the total amount in cents.
-     */
     public function rawTotal(): int
     {
         return $this->session->amount_total ?? 0;

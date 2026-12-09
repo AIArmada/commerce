@@ -15,12 +15,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
-/**
- * Wrapper for CHIP subscription.
- *
- * This class wraps a CashierChip Subscription model and adapts it
- * to the unified SubscriptionContract interface.
- */
 class ChipSubscription implements SubscriptionContract
 {
     protected Subscription $subscription;
@@ -39,10 +33,6 @@ class ChipSubscription implements SubscriptionContract
         return (string) $this->subscription->id;
     }
 
-    /**
-     * Get the gateway subscription ID.
-     * Note: CHIP subscriptions are managed locally, not on the gateway.
-     */
     public function gatewayId(): string
     {
         return $this->subscription->chip_id ?? (string) $this->subscription->id;
@@ -190,10 +180,6 @@ class ChipSubscription implements SubscriptionContract
         return $this;
     }
 
-    /**
-     * Cancel the subscription immediately and invoice.
-     * Note: For CHIP, this is the same as cancelNow.
-     */
     public function cancelNowAndInvoice(): static
     {
         $this->assertOwnerInScope();

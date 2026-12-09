@@ -8,9 +8,6 @@ use AIArmada\Cashier\Contracts\SubscriptionItemContract;
 use AIArmada\CashierChip\Features\Subscriptions\Models\SubscriptionItem;
 use Carbon\CarbonInterface;
 
-/**
- * Wrapper for CHIP subscription item.
- */
 class ChipSubscriptionItem implements SubscriptionItemContract
 {
     public function __construct(

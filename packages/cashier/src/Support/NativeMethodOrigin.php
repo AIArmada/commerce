@@ -18,15 +18,6 @@ use Laravel\Cashier\Concerns\PerformsCharges as StripePerformsCharges;
 use ReflectionClass;
 use ReflectionMethod;
 
-/**
- * Resolve which provider trait supplied a billable method at runtime.
- *
- * A model may use both gateway traits with an explicit `insteadof`
- * resolution. Checking only `class_uses_recursive()` cannot tell which
- * implementation won, so provider adapters must compare the reflected
- * method file with the provider trait file before invoking a same-named
- * hook.
- */
 final class NativeMethodOrigin
 {
     /**

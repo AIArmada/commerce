@@ -13,42 +13,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-/**
- * Unified Billable trait for multi-gateway payment support.
- *
- * This trait provides a unified interface for interacting with multiple
- * payment gateways (Stripe, CHIP, etc.) through a single API.
- *
- * IMPORTANT: This trait should be used ALONGSIDE the gateway-specific traits:
- * - \Laravel\Cashier\Billable for Stripe
- * - \AIArmada\CashierChip\Billing\Billable for CHIP
- *
- * Add this trait to your User model (or any billable model):
- *
- * ```php
- * use AIArmada\Cashier\Concerns\Billable as CashierBillable;
- * use Laravel\Cashier\Billable as StripeBillable;
- * use AIArmada\CashierChip\Billing\Billable as ChipBillable;
- *
- * class User extends Authenticatable
- * {
- *     use StripeBillable, ChipBillable, CashierBillable;
- * }
- * ```
- *
- * Then you can use the unified API:
- *
- * ```php
- * // Use default gateway
- * $user->newGatewaySubscription('default', 'price_xxx')->create();
- *
- * // Use a specific gateway explicitly
- * $user->newGatewaySubscription('default', 'price_xxx', 'chip')->create();
- *
- * // Get all subscriptions across gateways
- * $user->allSubscriptions();
- * ```
- */
 trait Billable
 {
     use ManagesGateway;
@@ -138,9 +102,6 @@ trait Billable
         return false;
     }
 
-    /**
-     * Check if on a generic trial (on the billable, not subscription).
-     */
     public function onGenericTrial(): bool
     {
         $trialEndsAt = $this->trial_ends_at;

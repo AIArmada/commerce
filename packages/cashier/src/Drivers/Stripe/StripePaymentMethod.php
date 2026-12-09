@@ -13,9 +13,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use InvalidArgumentException;
 use Laravel\Cashier\PaymentMethod;
 
-/**
- * Wrapper for Stripe payment method.
- */
 class StripePaymentMethod implements PaymentMethodContract
 {
     protected PaymentMethod $paymentMethod;

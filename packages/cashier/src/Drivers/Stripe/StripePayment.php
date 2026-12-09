@@ -12,9 +12,6 @@ use Laravel\Cashier\Cashier;
 use Laravel\Cashier\Payment;
 use Stripe\Charge;
 
-/**
- * Wrapper for Stripe payment.
- */
 class StripePayment implements PaymentContract
 {
     protected Payment $payment;
@@ -54,8 +51,6 @@ class StripePayment implements PaymentContract
 
     public function isFailed(): bool
     {
-        // Stripe PaymentIntents don't have an explicit "failed" status.
-        // A terminal failure is typically represented as "requires_payment_method".
         return $this->status() === 'requires_payment_method';
     }
 
@@ -69,17 +64,11 @@ class StripePayment implements PaymentContract
         return $this->payment->isCanceled();
     }
 
-    /**
-     * Determine if the payment was canceled (alias for isCancelled).
-     */
     public function isCanceled(): bool
     {
         return $this->isCancelled();
     }
 
-    /**
-     * Determine if the payment requires action (e.g., 3DS).
-     */
     public function requiresAction(): bool
     {
         return $this->payment->requiresAction();
@@ -111,9 +100,6 @@ class StripePayment implements PaymentContract
         return $url;
     }
 
-    /**
-     * Redirect to complete the payment.
-     */
     public function redirect(): RedirectResponse
     {
         $url = $this->redirectUrl();
@@ -125,20 +111,11 @@ class StripePayment implements PaymentContract
         return redirect()->to($url);
     }
 
-    /**
-     * Get the receipt/invoice URL.
-     */
     public function receiptUrl(): ?string
     {
         return $this->latestCharge()?->receipt_url;
     }
 
-    /**
-     * Resolve the latest charge once per wrapper instance.
-     *
-     * Uses the shared Cashier Stripe client and honors an already-expanded
-     * charge object so list rendering never issues one API call per row.
-     */
     private function latestCharge(): ?Charge
     {
         if ($this->chargeResolved) {
@@ -170,9 +147,6 @@ class StripePayment implements PaymentContract
         return $this->payment->amount();
     }
 
-    /**
-     * Get the raw amount in cents.
-     */
     public function rawAmount(): int
     {
         return (int) $this->payment->rawAmount();
@@ -198,9 +172,6 @@ class StripePayment implements PaymentContract
         return null;
     }
 
-    /**
-     * Validate the payment and throw exception if failed.
-     */
     public function validate(): static
     {
         $this->payment->validate();

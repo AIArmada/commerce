@@ -12,13 +12,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use InvalidArgumentException;
 use Laravel\Cashier\Cashier;
 
-/**
- * Shared input validation and owner authorization for Cashier actions.
- *
- * Gateway-name checks are config-based on purpose: actions resolve gateways
- * through the Cashier facade, so validation must not depend on the same
- * container binding it guards.
- */
 final class ActionGuard
 {
     /**
@@ -101,9 +94,6 @@ final class ActionGuard
         self::assertBillableInScope($subscription->owner());
     }
 
-    /**
-     * Mirror of GatewayManager::supportedGateways() without container use.
-     */
     private static function isSupported(string $name): bool
     {
         $configured = array_keys((array) config('cashier.gateways', []));

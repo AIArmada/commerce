@@ -10,9 +10,6 @@ use AIArmada\Chip\Contracts\PurchaseStatus;
 use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 
-/**
- * Wrapper for CHIP checkout session (purchase).
- */
 class ChipCheckout implements CheckoutContract
 {
     public function __construct(
@@ -106,9 +103,6 @@ class ChipCheckout implements CheckoutContract
         return $this->purchaseStatus() === PurchaseStatus::EXPIRED;
     }
 
-    /**
-     * Get the total amount in cents.
-     */
     public function rawTotal(): int
     {
         return $this->purchase->purchase->getTotalInCents();
@@ -129,9 +123,6 @@ class ChipCheckout implements CheckoutContract
         return null;
     }
 
-    /**
-     * Get the recurring token from this purchase (if available).
-     */
     public function recurringToken(): ?string
     {
         return $this->purchase->recurring_token;

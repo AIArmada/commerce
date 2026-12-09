@@ -14,9 +14,6 @@ use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Illuminate\Http\RedirectResponse;
 use InvalidArgumentException;
 
-/**
- * Wrapper for CHIP payment (purchase).
- */
 class ChipPayment implements PaymentContract
 {
     protected Payment | PaymentData | PurchaseData $payment;
@@ -123,9 +120,6 @@ class ChipPayment implements PaymentContract
         return in_array(PurchaseStatus::from($this->payment->status), [PurchaseStatus::CANCELLED, PurchaseStatus::RELEASED], true);
     }
 
-    /**
-     * Determine if the payment is canceled (alias for isCancelled).
-     */
     public function isCanceled(): bool
     {
         return $this->isCancelled();
@@ -170,12 +164,8 @@ class ChipPayment implements PaymentContract
         return PurchaseStatus::from($this->payment->status) === PurchaseStatus::PREAUTHORIZED;
     }
 
-    /**
-     * Determine if the payment requires action (e.g., 3DS).
-     */
     public function requiresAction(): bool
     {
-        // CHIP handles 3DS internally via the checkout URL redirect
         return $this->requiresRedirect();
     }
 
@@ -189,7 +179,6 @@ class ChipPayment implements PaymentContract
             return false;
         }
 
-        // CHIP provides a checkout URL while the purchase can still be paid.
         return in_array(PurchaseStatus::from($this->payment->status), [
             PurchaseStatus::CREATED,
             PurchaseStatus::SENT,
@@ -212,9 +201,6 @@ class ChipPayment implements PaymentContract
         return $this->payment->checkout_url;
     }
 
-    /**
-     * Get the receipt/invoice URL.
-     */
     public function receiptUrl(): ?string
     {
         if ($this->payment instanceof Payment) {
@@ -230,9 +216,6 @@ class ChipPayment implements PaymentContract
         return $this->payment->invoice_url;
     }
 
-    /**
-     * Redirect to complete the payment.
-     */
     public function redirect(): RedirectResponse
     {
         $url = $this->redirectUrl();
@@ -270,9 +253,6 @@ class ChipPayment implements PaymentContract
         return MoneyFormatter::formatMinorWithCode($this->rawAmount(), $this->currency());
     }
 
-    /**
-     * Get the raw amount in cents.
-     */
     public function rawAmount(): int
     {
         if ($this->payment instanceof Payment) {
@@ -283,7 +263,6 @@ class ChipPayment implements PaymentContract
             return $this->payment->getAmountInCents();
         }
 
-        // CHIP returns amount in decimal, convert to cents
         $amount = $this->payment->purchase->getTotalInCents();
 
         return (int) $amount;

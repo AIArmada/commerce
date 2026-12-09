@@ -13,9 +13,6 @@ use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
-/**
- * Wrapper for CHIP invoice (purchase).
- */
 class ChipInvoice implements InvoiceContract
 {
     public function __construct(
@@ -52,9 +49,6 @@ class ChipInvoice implements InvoiceContract
         return $this->purchase->status;
     }
 
-    /**
-     * Get the total amount in cents.
-     */
     public function rawTotal(): int
     {
         return $this->purchase->purchase->getTotalInCents();
@@ -65,9 +59,6 @@ class ChipInvoice implements InvoiceContract
         return MoneyFormatter::formatMinorWithCode($this->rawTotal(), $this->currency());
     }
 
-    /**
-     * Get the subtotal in cents.
-     */
     public function rawSubtotal(): int
     {
         $subtotalOverride = $this->purchase->purchase->subtotal_override;
@@ -84,9 +75,6 @@ class ChipInvoice implements InvoiceContract
         return MoneyFormatter::formatMinorWithCode($this->rawSubtotal(), $this->currency());
     }
 
-    /**
-     * Get the tax amount in cents.
-     */
     public function rawTax(): int
     {
         return (int) ($this->purchase->purchase->total_tax_override?->getAmount() ?? 0);
@@ -126,9 +114,6 @@ class ChipInvoice implements InvoiceContract
         return $this->purchaseStatus()->isSuccessful();
     }
 
-    /**
-     * Determine if the invoice is open/pending.
-     */
     public function isOpen(): bool
     {
         return in_array($this->purchaseStatus(), [
@@ -157,7 +142,7 @@ class ChipInvoice implements InvoiceContract
 
     public function isDraft(): bool
     {
-        return false; // CHIP doesn't have draft status
+        return false;
     }
 
     public function customer(): mixed
@@ -177,7 +162,6 @@ class ChipInvoice implements InvoiceContract
 
     public function pdfUrl(): ?string
     {
-        // CHIP doesn't provide direct PDF URLs
         return null;
     }
 

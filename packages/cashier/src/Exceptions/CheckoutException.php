@@ -8,9 +8,6 @@ use Exception;
 
 class CheckoutException extends Exception
 {
-    /**
-     * Create a new checkout exception.
-     */
     public static function make(string $message): self
     {
         return new self($message);

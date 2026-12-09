@@ -8,9 +8,6 @@ use AIArmada\Cashier\Contracts\SubscriptionItemContract;
 use Carbon\CarbonInterface;
 use Laravel\Cashier\SubscriptionItem;
 
-/**
- * Wrapper for Stripe subscription item.
- */
 class StripeSubscriptionItem implements SubscriptionItemContract
 {
     public function __construct(

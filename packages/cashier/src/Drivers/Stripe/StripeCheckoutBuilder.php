@@ -10,9 +10,6 @@ use AIArmada\Cashier\Contracts\CheckoutContract;
 use AIArmada\Cashier\Drivers\StripeGateway;
 use AIArmada\Cashier\Support\ActionGuard;
 
-/**
- * Builder for Stripe checkout sessions.
- */
 class StripeCheckoutBuilder implements CheckoutBuilderContract
 {
     protected ?BillableContract $billable = null;
@@ -94,9 +91,6 @@ class StripeCheckoutBuilder implements CheckoutBuilderContract
         return $this;
     }
 
-    /**
-     * Set the mode (payment, subscription, setup).
-     */
     public function mode(string $mode): static
     {
         $this->checkoutMode = $mode;
@@ -104,9 +98,6 @@ class StripeCheckoutBuilder implements CheckoutBuilderContract
         return $this;
     }
 
-    /**
-     * Apply a coupon or promotion code.
-     */
     public function coupon(string $coupon): static
     {
         $this->couponCode = $coupon;

@@ -16,12 +16,6 @@ use Closure;
 use DateTimeInterface;
 use Laravel\Cashier\SubscriptionBuilder;
 
-/**
- * Wrapper for Stripe subscription builder.
- *
- * This class wraps the Laravel Cashier SubscriptionBuilder and adapts it
- * to the unified SubscriptionBuilderContract interface.
- */
 class StripeSubscriptionBuilder implements SubscriptionBuilderContract
 {
     /**
@@ -118,8 +112,6 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
 
     public function billingInterval(string $interval, int $count = 1): self
     {
-        // Stripe handles billing interval via the price, not the subscription builder
-        // This is a no-op for Stripe but required by the contract
         return $this;
     }
 
@@ -185,9 +177,6 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
         return $this;
     }
 
-    /**
-     * Allow incomplete payments / payment failures.
-     */
     public function allowPaymentFailures(): self
     {
         if (method_exists($this->builder, 'allowPaymentFailures')) {

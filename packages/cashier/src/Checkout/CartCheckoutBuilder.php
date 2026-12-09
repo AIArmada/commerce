@@ -23,15 +23,6 @@ use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use Throwable;
 
-/**
- * Checkout builder that orchestrates cart → payment flow.
- *
- * Provides a fluent API for creating checkout sessions from carts:
- * - Converts cart items to payment line items
- * - Handles inventory allocation before payment
- * - Preserves cart metadata for post-payment processing
- * - Supports multiple payment gateways
- */
 final class CartCheckoutBuilder
 {
     private Cart $cart;
@@ -65,9 +56,6 @@ final class CartCheckoutBuilder
         $this->validateStock = (bool) config('checkout.integrations.inventory.validate_stock', true);
     }
 
-    /**
-     * Set the customer for the checkout.
-     */
     public function customer(BillableContract $customer): self
     {
         $this->customer = $customer;
@@ -75,9 +63,6 @@ final class CartCheckoutBuilder
         return $this;
     }
 
-    /**
-     * Set the success redirect URL.
-     */
     public function successUrl(string $url): self
     {
         $this->successUrl = $url;
@@ -85,9 +70,6 @@ final class CartCheckoutBuilder
         return $this;
     }
 
-    /**
-     * Set the cancel redirect URL.
-     */
     public function cancelUrl(string $url): self
     {
         $this->cancelUrl = $url;
@@ -95,9 +77,6 @@ final class CartCheckoutBuilder
         return $this;
     }
 
-    /**
-     * Set the checkout mode.
-     */
     public function mode(string $mode): self
     {
         $this->mode = $mode;
@@ -105,9 +84,6 @@ final class CartCheckoutBuilder
         return $this;
     }
 
-    /**
-     * Configure inventory allocation before payment.
-     */
     public function allocateInventory(bool $allocate = true, int $ttlMinutes = 30): self
     {
         $this->allocateInventory = $allocate;
@@ -116,9 +92,6 @@ final class CartCheckoutBuilder
         return $this;
     }
 
-    /**
-     * Disable inventory allocation.
-     */
     public function withoutInventoryAllocation(): self
     {
         $this->allocateInventory = false;
@@ -126,9 +99,6 @@ final class CartCheckoutBuilder
         return $this;
     }
 
-    /**
-     * Configure stock validation.
-     */
     public function validateStock(bool $validate = true): self
     {
         $this->validateStock = $validate;
@@ -241,9 +211,6 @@ final class CartCheckoutBuilder
         }
     }
 
-    /**
-     * Create the checkout session with the gateway.
-     */
     private function createCheckoutSession(): CheckoutContract
     {
         if (! $this->customer) {
@@ -277,13 +244,8 @@ final class CartCheckoutBuilder
         return $checkoutBuilder->create();
     }
 
-    /**
-     * Add a cart item to the checkout builder.
-     */
     private function addItemToCheckout(CheckoutBuilderContract $builder, LineItemInterface $item): void
     {
-        // For gateways requiring pre-configured prices (like Stripe)
-        // we look for a price_id in the item attributes.
         $metadata = $item->getLineItemMetadata();
         $priceId = $metadata['price_id'] ?? null;
         $quantity = (int) $item->getLineItemQuantity();
@@ -294,8 +256,6 @@ final class CartCheckoutBuilder
             return;
         }
 
-        // For gateways with dynamic pricing (like CHIP) the real unit
-        // amount travels with the item name so the purchase never posts 0.
         if ($builder instanceof DynamicCheckoutBuilderContract) {
             $builder->product(
                 $item->getLineItemName(),
