@@ -9,7 +9,7 @@ use AIArmada\Communications\Models\Communication;
 use DateTimeInterface;
 use RuntimeException;
 
-final class DeleteCommunicationAggregateAction
+final readonly class DeleteCommunicationAggregateAction
 {
     public function handle(string $communicationId, ?DateTimeInterface $before = null): bool
     {

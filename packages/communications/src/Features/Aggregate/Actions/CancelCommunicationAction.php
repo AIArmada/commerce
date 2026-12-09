@@ -15,9 +15,9 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 use RuntimeException;
 
-final class CancelCommunicationAction implements CommunicationCancellation
+final readonly class CancelCommunicationAction implements CommunicationCancellation
 {
-    public function __construct(private readonly ScheduledDeliveryLifecycle $deliveries) {}
+    public function __construct(private ScheduledDeliveryLifecycle $deliveries) {}
 
     public function cancel(string $communicationId, ?string $reason = null): void
     {

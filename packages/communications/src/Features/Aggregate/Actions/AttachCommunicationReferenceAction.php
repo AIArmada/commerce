@@ -12,11 +12,11 @@ use AIArmada\Communications\Models\Communication;
 use AIArmada\Communications\Support\EventReferenceNormalizer;
 use Illuminate\Database\QueryException;
 
-final class AttachCommunicationReferenceAction implements CommunicationReferenceWriter
+final readonly class AttachCommunicationReferenceAction implements CommunicationReferenceWriter
 {
     public function __construct(
-        private readonly EventReferenceNormalizer $normalizer,
-        private readonly PayloadRedactor $redactor,
+        private EventReferenceNormalizer $normalizer,
+        private PayloadRedactor $redactor,
     ) {}
 
     public function handle(

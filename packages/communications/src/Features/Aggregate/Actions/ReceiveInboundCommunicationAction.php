@@ -20,11 +20,11 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Event;
 use InvalidArgumentException;
 
-final class ReceiveInboundCommunicationAction
+final readonly class ReceiveInboundCommunicationAction
 {
     public function __construct(
-        private readonly ResolveCommunicationThreadAction $threadResolver,
-        private readonly PayloadRedactor $redactor,
+        private ResolveCommunicationThreadAction $threadResolver,
+        private PayloadRedactor $redactor,
     ) {}
 
     /** @param array<string, mixed>|null $metadata */

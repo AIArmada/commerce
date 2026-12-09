@@ -10,10 +10,10 @@ use AIArmada\Communications\Enums\RecipientRole;
 use AIArmada\Communications\Features\Aggregate\Models\CommunicationRecipient;
 use AIArmada\Communications\Models\Communication;
 
-final class AddCommunicationRecipientAction
+final readonly class AddCommunicationRecipientAction
 {
     public function __construct(
-        private readonly PayloadRedactor $redactor,
+        private PayloadRedactor $redactor,
     ) {}
 
     /** @param array<string, mixed>|null $snapshot */

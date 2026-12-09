@@ -7,10 +7,10 @@ namespace AIArmada\Communications\Features\Aggregate\Actions;
 use AIArmada\Communications\Contracts\ContentRenderer;
 use AIArmada\Communications\Data\RenderedContentData;
 
-final class RenderCommunicationContentAction
+final readonly class RenderCommunicationContentAction
 {
     public function __construct(
-        private readonly ContentRenderer $renderer,
+        private ContentRenderer $renderer,
     ) {}
 
     /** @param array<string, mixed> $variables */

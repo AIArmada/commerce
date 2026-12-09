@@ -16,10 +16,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use RuntimeException;
 
-final class ResolveCommunicationThreadAction
+final readonly class ResolveCommunicationThreadAction
 {
     public function __construct(
-        private readonly PayloadRedactor $redactor,
+        private PayloadRedactor $redactor,
     ) {}
 
     /** @param array<string, mixed>|null $metadata */

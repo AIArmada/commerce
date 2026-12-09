@@ -8,10 +8,10 @@ use AIArmada\Communications\Contracts\PayloadRedactor;
 use AIArmada\Communications\Features\Aggregate\Models\CommunicationBatch;
 use Carbon\CarbonImmutable;
 
-final class CreateCommunicationBatchAction
+final readonly class CreateCommunicationBatchAction
 {
     public function __construct(
-        private readonly PayloadRedactor $redactor,
+        private PayloadRedactor $redactor,
     ) {}
 
     /** @param array<string, mixed>|null $metadata */

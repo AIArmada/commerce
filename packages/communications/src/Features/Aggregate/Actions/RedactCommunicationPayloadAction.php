@@ -8,10 +8,10 @@ use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Communications\Contracts\PayloadRedactor;
 use AIArmada\Communications\Features\Aggregate\Models\CommunicationContent;
 
-final class RedactCommunicationPayloadAction
+final readonly class RedactCommunicationPayloadAction
 {
     public function __construct(
-        private readonly PayloadRedactor $redactor,
+        private PayloadRedactor $redactor,
     ) {}
 
     public function handleContent(string $contentId): CommunicationContent

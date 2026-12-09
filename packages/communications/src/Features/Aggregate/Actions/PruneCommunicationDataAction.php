@@ -8,10 +8,10 @@ use AIArmada\Communications\Models\Communication;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Collection;
 
-final class PruneCommunicationDataAction
+final readonly class PruneCommunicationDataAction
 {
     public function __construct(
-        private readonly DeleteCommunicationAggregateAction $deleteCommunication,
+        private DeleteCommunicationAggregateAction $deleteCommunication,
     ) {}
 
     public function handle(DateTimeInterface $before): int
