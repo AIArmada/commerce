@@ -7,16 +7,6 @@ namespace AIArmada\Authz\Support;
 use Illuminate\Database\Eloquent\Model;
 use Spatie\Permission\PermissionRegistrar;
 
-/**
- * Reads the current wildcard permission names for a user.
- *
- * Eloquent users are cached for the duration of a request (keyed by model
- * identity and permission team) so repeated Gate checks do not re-query the
- * permission tables. The cache is flushed whenever a permission or role
- * assignment is written, and at the start of every Octane request, so a
- * grant, revocation, role change, or super-admin change is still reflected
- * on the next check.
- */
 final class UserWildcardPermissions
 {
     /**

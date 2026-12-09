@@ -34,10 +34,6 @@ final class UserRoleChecker
             && (bool) $user->hasRole($role);
     }
 
-    /**
-     * Check a persisted global role definition and global assignment,
-     * independently of the active scope. Scoped assignments never qualify.
-     */
     public static function hasGlobalRole(mixed $user, string $role): bool
     {
         if (! is_object($user) || ! method_exists($user, 'hasRole')) {
@@ -91,11 +87,6 @@ final class UserRoleChecker
         self::$objectRoleCache = null;
     }
 
-    /**
-     * Invalidate the request caches whenever a permission or role assignment
-     * is written, so same-request grants/revocations remain visible without
-     * re-querying on every subsequent authorization check.
-     */
     public static function registerMutationListener(): void
     {
         DB::listen(static function (QueryExecuted $query): void {

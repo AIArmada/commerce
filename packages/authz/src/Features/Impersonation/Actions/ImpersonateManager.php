@@ -17,12 +17,6 @@ use InvalidArgumentException;
 use LogicException;
 use Throwable;
 
-/**
- * ImpersonateManager service.
- *
- * Manages user impersonation using session-based state tracking.
- * Uses custom SessionGuard methods to switch identities without auth events.
- */
 final readonly class ImpersonateManager implements ImpersonationApi
 {
     public const SESSION_IMPERSONATOR_ID = 'authz_impersonator_id';
@@ -37,25 +31,16 @@ final readonly class ImpersonateManager implements ImpersonationApi
         private Application $app
     ) {}
 
-    /**
-     * Check if currently impersonating a user.
-     */
     public function isImpersonating(): bool
     {
         return session()->has(self::SESSION_IMPERSONATOR_ID);
     }
 
-    /**
-     * Get the original impersonator's ID.
-     */
     public function getImpersonatorId(): mixed
     {
         return session(self::SESSION_IMPERSONATOR_ID);
     }
 
-    /**
-     * Get the original impersonator's guard name.
-     */
     public function getImpersonatorGuardName(): ?string
     {
         $guard = session(self::SESSION_IMPERSONATOR_GUARD);
@@ -63,9 +48,6 @@ final readonly class ImpersonateManager implements ImpersonationApi
         return is_string($guard) && $guard !== '' ? $guard : null;
     }
 
-    /**
-     * Get the guard name being used for impersonation.
-     */
     public function getImpersonatedGuardName(): ?string
     {
         $guard = session(self::SESSION_IMPERSONATED_GUARD);
@@ -73,9 +55,6 @@ final readonly class ImpersonateManager implements ImpersonationApi
         return is_string($guard) && $guard !== '' ? $guard : null;
     }
 
-    /**
-     * Get the URL to redirect back to after leaving impersonation.
-     */
     public function getBackTo(): ?string
     {
         $backTo = session(self::SESSION_BACK_TO);
@@ -83,9 +62,6 @@ final readonly class ImpersonateManager implements ImpersonationApi
         return is_string($backTo) ? $backTo : null;
     }
 
-    /**
-     * Get the original impersonator user.
-     */
     public function getImpersonator(): ?Authenticatable
     {
         $id = $this->getImpersonatorId();
@@ -236,9 +212,6 @@ final readonly class ImpersonateManager implements ImpersonationApi
         return true;
     }
 
-    /**
-     * Clear impersonation session data.
-     */
     public function clear(): void
     {
         session()->forget(self::SESSION_IMPERSONATOR_ID);
@@ -247,9 +220,6 @@ final readonly class ImpersonateManager implements ImpersonationApi
         session()->forget(self::SESSION_BACK_TO);
     }
 
-    /**
-     * Find a user by ID using the specified guard's user provider.
-     */
     public function findUserById(mixed $id, ?string $guardName = null): ?Authenticatable
     {
         $guardName = $guardName ?? $this->getDefaultGuard();
@@ -268,9 +238,6 @@ final readonly class ImpersonateManager implements ImpersonationApi
         return $userProvider?->retrieveById($id);
     }
 
-    /**
-     * Get the current authenticated guard name.
-     */
     public function getCurrentAuthGuardName(): ?string
     {
         $guards = array_keys($this->app['config']->get('auth.guards', []));
@@ -290,20 +257,11 @@ final readonly class ImpersonateManager implements ImpersonationApi
         return null;
     }
 
-    /**
-     * Get the default guard for impersonation.
-     */
     public function getDefaultGuard(): string
     {
         return (string) config('authz.impersonate.guard', 'web');
     }
 
-    /**
-     * Sanitize the back-to URL to prevent open redirect via a controlled Referer header.
-     *
-     * Accepts relative paths (e.g. /admin) and absolute same-host URLs.
-     * Rejects any URL pointing to a different host.
-     */
     private function writeImpersonationState(
         Authenticatable $impersonator,
         string $sourceGuardName,
@@ -386,12 +344,6 @@ final readonly class ImpersonateManager implements ImpersonationApi
         return $guard;
     }
 
-    /**
-     * Update the password hash in session for the given user.
-     *
-     * This is required to prevent AuthenticateSession middleware from
-     * logging out the user when it validates the password hash.
-     */
     private function updatePasswordHashInSession(Authenticatable $user, string $guardName): void
     {
         $passwordHash = $user->getAuthPassword();

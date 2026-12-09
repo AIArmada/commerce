@@ -94,15 +94,6 @@ class Authz implements AuthorizationApi
         };
     }
 
-    /**
-     * Check a boolean ability inside the requested scope.
-     *
-     * Fails closed when the helper itself cannot resolve the scope or the
-     * active resolver cannot honor the requested team. Exceptions raised by
-     * the ability/policy callback propagate unchanged in every resolver mode,
-     * including an exception whose class is ScopeResolutionException; the
-     * previous team/owner/scope state is restored before they surface.
-     */
     public function userCanInScope(Authorizable $user, string $ability, mixed $scope): bool
     {
         $mode = $this->teamResolverMode();
@@ -181,17 +172,6 @@ class Authz implements AuthorizationApi
         }
     }
 
-    /**
-     * Run a callback under a team id managed through the Spatie team API.
-     *
-     * Used for Spatie's default resolver and custom resolvers that store the
-     * active team on the resolver itself. The previous team id is restored
-     * even when the callback throws, and a resolver that cannot honor the
-     * requested team fails before the callback runs: it must never execute
-     * under the previous team. Callback exceptions propagate unchanged, and a
-     * callback failure is preserved in the chain when the exit restore cannot
-     * be honored.
-     */
     protected function runWithGenericTeamResolver(string | int | null $teamId, callable $callback, ?Authorizable $user): mixed
     {
         $restore = $this->applyGenericTeamScope($teamId, $user);
@@ -386,15 +366,6 @@ class Authz implements AuthorizationApi
         return $owner;
     }
 
-    /**
-     * Determine which team-resolver strategy the registrar is using.
-     *
-     * The registrar builds its team resolver from permission.team_resolver,
-     * so that configured class is the authoritative dispatch source: the
-     * built-in Authz and owner-context resolvers read their package context,
-     * while Spatie's default resolver and custom resolvers are driven through
-     * the Spatie team API.
-     */
     protected function teamResolverMode(): string
     {
         $resolver = config('permission.team_resolver');
@@ -414,14 +385,6 @@ class Authz implements AuthorizationApi
         return 'generic';
     }
 
-    /**
-     * Reset request-local permission state around a team-scope switch.
-     *
-     * Spatie applies team scoping at query time, so a global shared-cache
-     * flush is unnecessary here; clearing the user's loaded relations ensures
-     * the next check queries the switched team instead of reusing relations
-     * loaded under the previous team.
-     */
     protected function resetScopeState(?Authorizable $user = null): void
     {
         $authUser = $user ?? Auth::user();

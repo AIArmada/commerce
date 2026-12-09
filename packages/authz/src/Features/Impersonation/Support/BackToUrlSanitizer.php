@@ -6,13 +6,6 @@ namespace AIArmada\Authz\Features\Impersonation\Support;
 
 final class BackToUrlSanitizer
 {
-    /**
-     * Sanitize a back-to URL to prevent open redirects.
-     *
-     * Accepts relative paths (e.g. /admin) and absolute same-host URLs.
-     * Rejects cross-host URLs, backslashes (`/\evil.com` parses as
-     * `//evil.com` under WHATWG URL rules), and control characters.
-     */
     public static function sanitize(?string $url): string
     {
         if (! is_string($url) || $url === '') {

@@ -35,11 +35,6 @@ final class CommandProhibitor
         self::register(array_keys(self::$commands));
     }
 
-    /**
-     * Reset prohibition state. Intended for tests; production sets this once
-     * at config time. Registrations are kept: sibling packages register at
-     * boot, and dropping them here would silently unprotect their commands.
-     */
     public static function reset(): void
     {
         self::$prohibited = false;

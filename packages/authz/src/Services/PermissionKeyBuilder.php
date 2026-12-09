@@ -7,16 +7,8 @@ namespace AIArmada\Authz\Services;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-/**
- * Builds permission keys with configurable case and separator.
- *
- * Features: Supports multiple cases, consistent formatting.
- */
 class PermissionKeyBuilder
 {
-    /**
-     * Build a permission key from subject and action.
-     */
     public function build(string $subject, string $action): string
     {
         $separator = $this->getSeparator();
@@ -28,17 +20,11 @@ class PermissionKeyBuilder
         return $formattedSubject . $separator . $formattedAction;
     }
 
-    /**
-     * Get the configured separator.
-     */
     public function getSeparator(): string
     {
         return (string) config('authz.permissions.separator', '.');
     }
 
-    /**
-     * Get the configured case.
-     */
     public function getCase(): string
     {
         return (string) config('authz.permissions.case', 'camel');
@@ -56,9 +42,6 @@ class PermissionKeyBuilder
         'lower',
     ];
 
-    /**
-     * Format a string according to the specified case.
-     */
     public function formatCase(string $value, string $case): string
     {
         return match ($case) {

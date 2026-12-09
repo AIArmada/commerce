@@ -4,28 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Authz\Services;
 
-/**
- * Resolves wildcard permission patterns like 'orders.*' to match 'orders.view', 'orders.create', etc.
- */
 class WildcardPermissionResolver
 {
-    /**
-     * Check if a permission string is a wildcard pattern.
-     */
     public function isWildcard(string $permission): bool
     {
         return str_contains($permission, '*');
     }
 
-    /**
-     * Check if a specific permission matches a wildcard pattern.
-     *
-     * Every wildcard segment participates in the match. A pattern ending with
-     * the configured separator followed by '*' matches the whole trailing
-     * subtree; wildcards in other positions match exactly one segment.
-     * Literal characters are quoted, and the configured permission separator
-     * is honored.
-     */
     public function matches(string $wildcardPattern, string $permission): bool
     {
         if ($wildcardPattern === $permission) {

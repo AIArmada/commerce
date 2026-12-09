@@ -23,14 +23,6 @@ use function Laravel\Prompts\search;
 use function Laravel\Prompts\text;
 use function Laravel\Prompts\warning;
 
-/**
- * Assign super admin role to a user.
- *
- * Features:
- * - Search for existing users
- * - Create user if needed
- * - Multi-guard support
- */
 class SuperAdminCommand extends Command
 {
     use Prohibitable;
