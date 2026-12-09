@@ -51,7 +51,6 @@ final class EloquentCatalogApi implements CatalogApi
         private readonly UpdateCreative $updateCreative,
         private readonly DeleteCreative $deleteCreative,
         private readonly SyncSiteOffers $syncSiteOffers,
-        private readonly OfferMetricsQuery $offerMetrics,
     ) {}
 
     public function findOfferUnscoped(string $offerId): ?OfferRecord
@@ -310,7 +309,7 @@ final class EloquentCatalogApi implements CatalogApi
             throw (new ModelNotFoundException)->setModel(AffiliateOffer::class, [$offerId]);
         }
 
-        return $this->offerMetrics->forOffer($offer);
+        return app(OfferMetricsQuery::class)->forOffer($offer);
     }
 
     public function offerMetricsBatch(array $offerIds): array
@@ -325,7 +324,7 @@ final class EloquentCatalogApi implements CatalogApi
             ->map(static fn (AffiliateOffer $offer): OfferRecord => $offer->toRecord())
             ->all();
 
-        return $this->offerMetrics->batch(array_values($offers));
+        return app(OfferMetricsQuery::class)->batch(array_values($offers));
     }
 
     public function publishedOfferOptions(?string $excludeOfferId = null): array
