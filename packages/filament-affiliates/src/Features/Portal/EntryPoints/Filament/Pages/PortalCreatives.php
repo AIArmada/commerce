@@ -68,7 +68,7 @@ class PortalCreatives extends PortalPage
             'formats' => $formats,
             'platforms' => $platforms,
             'programs' => $programs,
-            'affiliateCode' => $affiliate->code,
+            'affiliateCode' => $affiliate->getAttribute('code'),
         ];
     }
 }

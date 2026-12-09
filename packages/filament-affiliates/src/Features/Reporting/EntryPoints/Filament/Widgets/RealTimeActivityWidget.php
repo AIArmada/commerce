@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Reporting\EntryPoints\Filament\Widgets;
 
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentAffiliates\Features\Conversions\Api\AffiliateConversionResourceAccess;
 use AIArmada\FilamentAffiliates\Support\AffiliateReferenceProjection;
@@ -12,6 +13,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class RealTimeActivityWidget extends BaseWidget
 {
@@ -30,9 +32,12 @@ final class RealTimeActivityWidget extends BaseWidget
 
     public function table(Table $table): Table
     {
+        /** @var class-string<Model> $conversionClass */
+        $conversionClass = app(ConversionAdministration::class)->conversionModelClass();
+
         return $table
             ->query(
-                AffiliateReferenceProjection::apply(AffiliateConversion::query()->forOwner())
+                AffiliateReferenceProjection::apply(OwnerUiScope::apply($conversionClass::query(), includeGlobal: false))
                     ->latest('occurred_at')
                     ->limit(10)
             )
@@ -52,12 +57,12 @@ final class RealTimeActivityWidget extends BaseWidget
 
                 Tables\Columns\TextColumn::make('value_minor')
                     ->label('Value')
-                    ->formatStateUsing(fn (AffiliateConversion $record): string => MoneyFormatter::formatMinor((int) $record->value_minor, $record->commission_currency))
+                    ->formatStateUsing(fn (Model $record): string => MoneyFormatter::formatMinor((int) $record->getAttribute('value_minor'), (string) $record->getAttribute('commission_currency')))
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('commission_minor')
                     ->label('Commission')
-                    ->formatStateUsing(fn (AffiliateConversion $record): string => MoneyFormatter::formatMinor((int) $record->commission_minor, $record->commission_currency))
+                    ->formatStateUsing(fn (Model $record): string => MoneyFormatter::formatMinor((int) $record->getAttribute('commission_minor'), (string) $record->getAttribute('commission_currency')))
                     ->color('success'),
 
                 Tables\Columns\BadgeColumn::make('status')

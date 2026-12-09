@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Portal\EntryPoints\Filament\Pages;
 
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateAdministration;
 use AIArmada\FilamentAffiliates\Features\Portal\EntryPoints\Filament\Concerns\PortalPage;
 use AIArmada\FilamentAffiliates\Support\ConversionCountProjection;
 use AIArmada\FilamentAffiliates\Support\RankLabelProjection;
@@ -15,6 +15,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Model;
 
 class PortalDownlines extends PortalPage implements HasTable
 {
@@ -37,11 +38,14 @@ class PortalDownlines extends PortalPage implements HasTable
 
     public function table(Table $table): Table
     {
+        /** @var class-string<Model> $affiliateClass */
+        $affiliateClass = app(AffiliateAdministration::class)->affiliateModelClass();
+
         $affiliate = $this->getAffiliate();
 
         if (! $affiliate) {
             return $table
-                ->query(Affiliate::query()->whereNull('id'))
+                ->query($affiliateClass::query()->whereNull('id'))
                 ->columns([])
                 ->emptyStateHeading(__('No affiliate account'))
                 ->emptyStateDescription(__('You need an affiliate account to view your network.'));
@@ -49,7 +53,7 @@ class PortalDownlines extends PortalPage implements HasTable
 
         return $table
             ->query(
-                Affiliate::query()
+                $affiliateClass::query()
                     ->where('parent_affiliate_id', $affiliate->getKey())
                     ->addSelect(['rank_name' => RankLabelProjection::query()])
             )
@@ -102,8 +106,8 @@ class PortalDownlines extends PortalPage implements HasTable
 
         return [
             'hasAffiliate' => $this->hasAffiliate(),
-            'totalDownlines' => $affiliate->total_downline_count ?? 0,
-            'directDownlines' => $affiliate->direct_downline_count ?? 0,
+            'totalDownlines' => $affiliate?->getAttribute('total_downline_count') ?? 0,
+            'directDownlines' => $affiliate?->getAttribute('direct_downline_count') ?? 0,
         ];
     }
 }

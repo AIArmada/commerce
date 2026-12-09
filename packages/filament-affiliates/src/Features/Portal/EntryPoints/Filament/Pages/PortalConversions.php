@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Portal\EntryPoints\Filament\Pages;
 
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionStatisticsReader;
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Upline\Api\UplineApi;
 use AIArmada\FilamentAffiliates\Features\Portal\EntryPoints\Filament\Concerns\PortalPage;
 use BackedEnum;
@@ -16,6 +15,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Model;
 
 class PortalConversions extends PortalPage implements HasTable
 {
@@ -38,11 +38,14 @@ class PortalConversions extends PortalPage implements HasTable
 
     public function table(Table $table): Table
     {
+        /** @var class-string<Model> $conversionClass */
+        $conversionClass = app(ConversionAdministration::class)->conversionModelClass();
+
         $affiliate = $this->getAffiliate();
 
         if (! $affiliate) {
             return $table
-                ->query(AffiliateConversion::query()->whereNull('id'))
+                ->query($conversionClass::query()->whereNull('id'))
                 ->columns([])
                 ->emptyStateHeading(__('No affiliate account'))
                 ->emptyStateDescription(__('You need an affiliate account to view conversions.'));
@@ -60,7 +63,7 @@ class PortalConversions extends PortalPage implements HasTable
 
         return $table
             ->query(
-                AffiliateConversion::query()
+                $conversionClass::query()
                     ->whereIn('affiliate_id', $affiliateIds)
             )
             ->columns([
@@ -78,25 +81,25 @@ class PortalConversions extends PortalPage implements HasTable
                 TextColumn::make('voucher_code')
                     ->label(__('Source'))
                     ->badge()
-                    ->getStateUsing(function (AffiliateConversion $record) use ($affiliateId): string {
-                        if ($record->affiliate_id !== $affiliateId) {
+                    ->getStateUsing(function (Model $record) use ($affiliateId): string {
+                        if ((string) $record->getAttribute('affiliate_id') !== (string) $affiliateId) {
                             return __('Upline');
                         }
 
                         return match (true) {
-                            $record->channel === 'upline' => __('Upline'),
-                            $record->voucher_code !== null => __('Voucher'),
+                            $record->getAttribute('channel') === 'upline' => __('Upline'),
+                            $record->getAttribute('voucher_code') !== null => __('Voucher'),
                             default => __('Link'),
                         };
                     })
-                    ->color(function (AffiliateConversion $record) use ($affiliateId): string {
-                        if ($record->affiliate_id !== $affiliateId) {
+                    ->color(function (Model $record) use ($affiliateId): string {
+                        if ((string) $record->getAttribute('affiliate_id') !== (string) $affiliateId) {
                             return 'success';
                         }
 
                         return match (true) {
-                            $record->channel === 'upline' => 'warning',
-                            $record->voucher_code !== null => 'info',
+                            $record->getAttribute('channel') === 'upline' => 'warning',
+                            $record->getAttribute('voucher_code') !== null => 'info',
                             default => 'gray',
                         };
                     }),
@@ -107,20 +110,20 @@ class PortalConversions extends PortalPage implements HasTable
 
                 TextColumn::make('value_minor')
                     ->label(__('Total'))
-                    ->formatStateUsing(fn ($state, AffiliateConversion $record): string => $this->formatAmount((int) $state, $record->commission_currency))
+                    ->formatStateUsing(fn ($state, Model $record): string => $this->formatAmount((int) $state, (string) $record->getAttribute('commission_currency')))
                     ->sortable(),
 
                 TextColumn::make('commission_minor')
                     ->label(__('Commission'))
-                    ->formatStateUsing(fn ($state, AffiliateConversion $record): string => $this->formatAmount((int) $state, $record->commission_currency))
+                    ->formatStateUsing(fn ($state, Model $record): string => $this->formatAmount((int) $state, (string) $record->getAttribute('commission_currency')))
                     ->sortable(),
 
                 TextColumn::make('status')
                     ->label(__('Status'))
                     ->badge()
-                    ->color(fn (string | BackedEnum $state): string => ConversionStatus::fromString(
+                    ->color(fn (string | BackedEnum $state): string => app(ConversionAdministration::class)->conversionStatusColor(
                         $state instanceof BackedEnum ? (string) $state->value : $state
-                    )->color()),
+                    )),
             ])
             ->defaultSort('occurred_at', 'desc')
             ->paginated([10, 25, 50]);

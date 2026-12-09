@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Portal\EntryPoints\Filament\Pages;
 
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
-use AIArmada\Affiliates\Features\Payouts\States\CompletedPayout;
-use AIArmada\Affiliates\Features\Payouts\States\PayoutStatus;
+use AIArmada\Affiliates\Enums\PayoutStatus as PayoutStatusEnum;
+use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
 use AIArmada\FilamentAffiliates\Features\Portal\EntryPoints\Filament\Concerns\PortalPage;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
@@ -16,6 +15,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 class PortalPayouts extends PortalPage implements HasTable
 {
@@ -38,11 +38,14 @@ class PortalPayouts extends PortalPage implements HasTable
 
     public function table(Table $table): Table
     {
+        /** @var class-string<Model> $payoutClass */
+        $payoutClass = app(PayoutAdministration::class)->payoutModelClass();
+
         $affiliate = $this->getAffiliate();
 
         return $table
             ->query(
-                AffiliatePayout::query()
+                $payoutClass::query()
                     ->when($affiliate, fn (Builder $query) => $query
                         ->where('payee_type', $affiliate?->getMorphClass())
                         ->where('payee_id', $affiliate?->getKey()))
@@ -60,15 +63,15 @@ class PortalPayouts extends PortalPage implements HasTable
 
                 TextColumn::make('total_minor')
                     ->label(__('Amount'))
-                    ->formatStateUsing(fn ($state, AffiliatePayout $record): string => $this->formatAmount((int) $state, $record->currency))
+                    ->formatStateUsing(fn ($state, Model $record): string => $this->formatAmount((int) $state, (string) $record->getAttribute('currency')))
                     ->sortable(),
 
                 TextColumn::make('status')
                     ->label(__('Status'))
                     ->badge()
-                    ->color(fn (string | BackedEnum $state): string => PayoutStatus::fromString(
+                    ->color(fn (string | BackedEnum $state): string => app(PayoutAdministration::class)->payoutStatusColor(
                         $state instanceof BackedEnum ? (string) $state->value : $state
-                    )->color()),
+                    )),
 
                 TextColumn::make('paid_at')
                     ->label(__('Paid At'))
@@ -89,10 +92,13 @@ class PortalPayouts extends PortalPage implements HasTable
         $totalPaid = [];
 
         if ($affiliate) {
-            $rows = AffiliatePayout::query()
+            /** @var class-string<Model> $payoutClass */
+            $payoutClass = app(PayoutAdministration::class)->payoutModelClass();
+
+            $rows = $payoutClass::query()
                 ->where('payee_type', $affiliate->getMorphClass())
                 ->where('payee_id', $affiliate->getKey())
-                ->where('status', CompletedPayout::value())
+                ->where('status', PayoutStatusEnum::Completed->value)
                 ->selectRaw('currency as ccy, SUM(total_minor) as total')
                 ->groupBy('currency')
                 ->pluck('total', 'ccy');

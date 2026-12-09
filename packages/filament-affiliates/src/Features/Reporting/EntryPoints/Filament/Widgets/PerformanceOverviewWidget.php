@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Reporting\EntryPoints\Filament\Widgets;
 
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateAdministration;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\States\AffiliateStatus;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
@@ -18,6 +18,7 @@ use AIArmada\FilamentAffiliates\Features\Identity\Api\AffiliateResourceAccess;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Number;
@@ -96,10 +97,13 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
         $lastMonthStart = $now->subMonth()->startOfMonth();
         $lastMonthEnd = $lastMonthStart->endOfMonth();
 
-        $baseConversionQuery = fn () => AffiliateConversion::query()
+        /** @var class-string<Model> $conversionClass */
+        $conversionClass = app(ConversionAdministration::class)->conversionModelClass();
+
+        $baseConversionQuery = fn (): Builder => $conversionClass::query()
             ->when(
                 OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled,
-                fn ($query) => $query->forOwner($owner),
+                fn (Builder $query): Builder => $this->ownerScoped($query, $owner),
             );
 
         $thisMonthRows = $baseConversionQuery()
@@ -121,10 +125,13 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
 
         $activeStatus = AffiliateStatus::normalize(Active::class);
 
-        $affiliates = Affiliate::query()
+        /** @var class-string<Model> $affiliateClass */
+        $affiliateClass = app(AffiliateAdministration::class)->affiliateModelClass();
+
+        $affiliates = $affiliateClass::query()
             ->when(
                 OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled,
-                fn ($query) => $query->forOwner($owner),
+                fn (Builder $query): Builder => $this->ownerScoped($query, $owner),
             )
             ->toBase()
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as active', [$activeStatus])
@@ -146,6 +153,15 @@ final class PerformanceOverviewWidget extends StatsOverviewWidget
             'currency' => $money['currency'],
             'converted' => $money['converted'],
         ];
+    }
+
+    private function ownerScoped(Builder $query, ?Model $owner): Builder
+    {
+        $model = $query->getModel();
+
+        return method_exists($model, 'scopeForOwner')
+            ? $model->scopeForOwner($query, $owner)
+            : $query;
     }
 
     /**

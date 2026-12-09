@@ -4,16 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Portal\EntryPoints\Filament\Concerns;
 
+use AIArmada\Affiliates\Enums\ConversionStatus as ConversionStatusEnum;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionReportingReader;
 use AIArmada\Affiliates\Features\Conversions\Api\BalanceReader;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionStatisticsReader;
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
-use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
-use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateAdministration;
 use AIArmada\Affiliates\Features\Identity\Api\PortalActorAffiliateReader;
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
+use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -23,12 +21,13 @@ use AIArmada\FilamentAffiliates\Support\RankLabelProjection;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 
 trait InteractsWithAffiliate
 {
-    protected ?Affiliate $affiliate = null;
+    protected ?Model $affiliate = null;
 
-    public function getAffiliate(): ?Affiliate
+    public function getAffiliate(): ?Model
     {
         if ($this->affiliate !== null) {
             return $this->affiliate;
@@ -43,18 +42,21 @@ trait InteractsWithAffiliate
         $actorType = $user->getMorphClass();
         $actorId = (string) $user->getKey();
 
-        $resolve = function () use ($actorType, $actorId): ?Affiliate {
+        /** @var class-string<Model> $affiliateClass */
+        $affiliateClass = app(AffiliateAdministration::class)->affiliateModelClass();
+
+        $resolve = function () use ($affiliateClass, $actorType, $actorId): ?Model {
             $affiliateId = app(PortalActorAffiliateReader::class)->affiliateIdForActor($actorType, $actorId);
 
             if ($affiliateId === null) {
                 return null;
             }
 
-            return Affiliate::query()->forOwner()->whereKey($affiliateId)->first();
+            return OwnerUiScope::apply($affiliateClass::query(), includeGlobal: false)->whereKey($affiliateId)->first();
         };
 
-        $owner = OwnerScopeConfigFactory::forModelClass(Affiliate::class)->enabled
-            ? OwnerUiScope::resolveOwner(Affiliate::class)
+        $owner = OwnerScopeConfigFactory::forModelClass($affiliateClass)->enabled
+            ? OwnerUiScope::resolveOwner($affiliateClass)
             : $user;
 
         $this->affiliate = OwnerContext::withOwner($owner, $resolve);
@@ -70,7 +72,7 @@ trait InteractsWithAffiliate
     /**
      * Get conversions for the affiliate.
      *
-     * @return Collection<int, AffiliateConversion>
+     * @return Collection<int, Model>
      */
     public function getConversions(int $limit = 10): Collection
     {
@@ -80,7 +82,10 @@ trait InteractsWithAffiliate
             return new Collection;
         }
 
-        return AffiliateConversion::query()->forOwner(includeGlobal: true)->where('affiliate_id', $affiliate->getKey())
+        /** @var class-string<Model> $conversionClass */
+        $conversionClass = app(ConversionAdministration::class)->conversionModelClass();
+
+        return OwnerUiScope::apply($conversionClass::query(), includeGlobal: true)->where('affiliate_id', $affiliate->getKey())
             ->orderByDesc('occurred_at')
             ->limit($limit)
             ->get();
@@ -89,7 +94,7 @@ trait InteractsWithAffiliate
     /**
      * Get payouts for the affiliate.
      *
-     * @return Collection<int, AffiliatePayout>
+     * @return Collection<int, Model>
      */
     public function getPayouts(int $limit = 10): Collection
     {
@@ -99,7 +104,10 @@ trait InteractsWithAffiliate
             return new Collection;
         }
 
-        return AffiliatePayout::query()->forOwner()->where('payee_type', $affiliate->getMorphClass())->where('payee_id', $affiliate->getKey())
+        /** @var class-string<Model> $payoutClass */
+        $payoutClass = app(PayoutAdministration::class)->payoutModelClass();
+
+        return OwnerUiScope::apply($payoutClass::query(), includeGlobal: false)->where('payee_type', $affiliate->getMorphClass())->where('payee_id', $affiliate->getKey())
             ->orderByDesc('created_at')
             ->limit($limit)
             ->get();
@@ -120,7 +128,7 @@ trait InteractsWithAffiliate
 
         return $this->sumConversionsByCurrency(
             $affiliate,
-            [ApprovedConversion::value(), PaidConversion::value()],
+            [ConversionStatusEnum::Approved->value, ConversionStatusEnum::Paid->value],
         );
     }
 
@@ -160,17 +168,18 @@ trait InteractsWithAffiliate
             return [];
         }
 
-        return $this->sumConversionsByCurrency($affiliate, [PendingConversion::value()]);
+        return $this->sumConversionsByCurrency($affiliate, [ConversionStatusEnum::Pending->value]);
     }
 
     /**
      * @param  array<int, string>  $statuses
      * @return array<string, int>
      */
-    private function sumConversionsByCurrency(Affiliate $affiliate, array $statuses): array
+    private function sumConversionsByCurrency(Model $affiliate, array $statuses): array
     {
         $map = [];
-        $fallback = mb_strtoupper((string) ($affiliate->currency ?: config('affiliates.currency.default', 'MYR')));
+        $affiliateCurrency = $affiliate->getAttribute('currency');
+        $fallback = mb_strtoupper((string) (is_string($affiliateCurrency) && $affiliateCurrency !== '' ? $affiliateCurrency : config('affiliates.currency.default', 'MYR')));
 
         foreach (app(ConversionStatisticsReader::class)->totals(
             (string) $affiliate->getKey(),
@@ -236,7 +245,7 @@ trait InteractsWithAffiliate
     /**
      * Get direct downlines (children) for the affiliate.
      *
-     * @return Collection<int, Affiliate>
+     * @return Collection<int, Model>
      */
     public function getDownlines(int $limit = 50): Collection
     {
@@ -246,7 +255,11 @@ trait InteractsWithAffiliate
             return new Collection;
         }
 
-        return $affiliate->children()
+        /** @var class-string<Model> $affiliateClass */
+        $affiliateClass = app(AffiliateAdministration::class)->affiliateModelClass();
+
+        return $affiliateClass::query()
+            ->where('parent_affiliate_id', $affiliate->getKey())
             ->addSelect(['rank_name' => RankLabelProjection::query()])
             ->addSelect(['conversions_count' => ConversionCountProjection::query()])
             ->orderBy('created_at', 'desc')
@@ -257,7 +270,8 @@ trait InteractsWithAffiliate
     public function formatAmount(int $amount, ?string $currency = null): string
     {
         $affiliate = $this->getAffiliate();
-        $currency = $currency ?? $affiliate->currency ?? config('affiliates.currency.default', 'MYR');
+        $affiliateCurrency = $affiliate?->getAttribute('currency');
+        $currency = $currency ?? (is_string($affiliateCurrency) ? $affiliateCurrency : null) ?? config('affiliates.currency.default', 'MYR');
 
         $zeroDecimalCurrencies = ['JPY', 'KRW', 'VND', 'IDR', 'CLP', 'PYG', 'UGX', 'RWF'];
         $decimals = in_array(mb_strtoupper($currency), $zeroDecimalCurrencies, true) ? 0 : 2;

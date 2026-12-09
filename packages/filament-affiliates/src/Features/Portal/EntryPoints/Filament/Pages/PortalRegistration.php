@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Portal\EntryPoints\Filament\Pages;
 
 use AIArmada\Affiliates\Enums\RegistrationApprovalMode;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateAdministration;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateDirectory;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateRecord;
 use AIArmada\Affiliates\Features\Identity\Api\RegistrationApi;
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
@@ -94,7 +94,10 @@ class PortalRegistration extends FilamentRegister
         $userModel = $this->getUserModel();
         $connection = (new $userModel)->getConnection();
 
-        if ((new Affiliate)->getConnection() !== $connection || (new Role)->getConnection() !== $connection) {
+        /** @var class-string<Model> $affiliateClass */
+        $affiliateClass = app(AffiliateAdministration::class)->affiliateModelClass();
+
+        if ((new $affiliateClass)->getConnection() !== $connection || (new Role)->getConnection() !== $connection) {
             throw new LogicException('Affiliate registration requires a shared database connection for users, affiliates, and roles.');
         }
 

@@ -45,10 +45,10 @@ class PortalProfile extends PortalPage
             return;
         }
 
-        $this->name = (string) ($affiliate->name ?? '');
-        $this->handle = $affiliate->handle;
-        $this->contactEmail = (string) ($affiliate->contact_email ?? '');
-        $this->websiteUrl = (string) ($affiliate->website_url ?? '');
+        $this->name = (string) ($affiliate->getAttribute('name') ?? '');
+        $this->handle = (string) $affiliate->getAttribute('handle');
+        $this->contactEmail = (string) ($affiliate->getAttribute('contact_email') ?? '');
+        $this->websiteUrl = (string) ($affiliate->getAttribute('website_url') ?? '');
 
         $defaultMethod = app(PayoutMethodReader::class)->defaultProfile((string) $affiliate->getKey());
 

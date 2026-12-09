@@ -54,9 +54,9 @@ class PortalLinks extends PortalPage
         return [
             'affiliate' => $affiliate,
             'hasAffiliate' => $this->hasAffiliate(),
-            'affiliateCode' => $affiliate?->code,
+            'affiliateCode' => $affiliate?->getAttribute('code'),
             'defaultLink' => $this->getDefaultLink(),
-            'affiliateHandle' => $affiliate?->handle,
+            'affiliateHandle' => $affiliate?->getAttribute('handle'),
         ];
     }
 

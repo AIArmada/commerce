@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Reporting\Queries;
 
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
-use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
-use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Enums\ConversionStatus as ConversionStatusEnum;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateAdministration;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\States\AffiliateStatus;
 use AIArmada\Affiliates\States\Pending;
@@ -53,9 +51,9 @@ final class AffiliateStatsAggregator
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as pending', [$pendingStatus])
             ->first();
 
-        $pendingConversion = PendingConversion::value();
-        $paidConversion = PaidConversion::value();
-        $approvedConversion = ApprovedConversion::value();
+        $pendingConversion = ConversionStatusEnum::Pending->value;
+        $paidConversion = ConversionStatusEnum::Paid->value;
+        $approvedConversion = ConversionStatusEnum::Approved->value;
 
         $conversionRows = $this->conversionQuery($owner)
             ->toBase()
@@ -159,12 +157,27 @@ final class AffiliateStatsAggregator
 
     private function affiliateQuery(?Model $owner): Builder
     {
-        return Affiliate::query()->forOwner($owner);
+        /** @var class-string<Model> $affiliateClass */
+        $affiliateClass = app(AffiliateAdministration::class)->affiliateModelClass();
+
+        return $this->ownerScoped($affiliateClass::query(), $owner);
     }
 
     private function conversionQuery(?Model $owner): Builder
     {
-        return AffiliateConversion::query()->forOwner($owner);
+        /** @var class-string<Model> $conversionClass */
+        $conversionClass = app(ConversionAdministration::class)->conversionModelClass();
+
+        return $this->ownerScoped($conversionClass::query(), $owner);
+    }
+
+    private function ownerScoped(Builder $query, ?Model $owner): Builder
+    {
+        $model = $query->getModel();
+
+        return method_exists($model, 'scopeForOwner')
+            ? $model->scopeForOwner($query, $owner)
+            : $query;
     }
 
     private function resolveOwner(): ?Model
