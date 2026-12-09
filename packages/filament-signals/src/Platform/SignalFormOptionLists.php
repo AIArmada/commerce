@@ -42,6 +42,7 @@ final class SignalFormOptionLists
             'referrer',
             'event_name',
             'event_category',
+            'active_duration_milliseconds',
             'properties.conversion_type',
             'properties.goal_slug',
             'properties.method',
@@ -51,6 +52,7 @@ final class SignalFormOptionLists
         if (config('signals.features.monetary.enabled', true)) {
             $fields[] = 'currency';
             $fields[] = 'revenue_minor';
+            $fields[] = 'refunded_minor';
         }
 
         return $fields;
@@ -89,11 +91,14 @@ final class SignalFormOptionLists
             'conversion',
             'cart',
             'engagement',
+            'page_view',
+            'screen_view',
             'promotion',
         ];
 
         if (config('signals.features.monetary.enabled', true)) {
             $categories[] = 'revenue';
+            $categories[] = 'refund';
         }
 
         return $categories;

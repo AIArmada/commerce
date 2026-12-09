@@ -16,7 +16,7 @@ final class SignalCondition
     /** @var list<string> */
     public const SUPPORTED_DIRECT_FIELDS = [
         'path', 'url', 'source', 'medium', 'campaign', 'referrer', 'currency',
-        'event_name', 'event_category', 'revenue_minor',
+        'event_name', 'event_category', 'revenue_minor', 'refunded_minor', 'active_duration_milliseconds',
     ];
 
     /** @var list<string> */
@@ -26,7 +26,7 @@ final class SignalCondition
     ];
 
     /** @var list<string> */
-    private const NUMERIC_DIRECT_FIELDS = ['revenue_minor'];
+    private const NUMERIC_DIRECT_FIELDS = ['revenue_minor', 'refunded_minor', 'active_duration_milliseconds'];
 
     /** @var list<string> */
     private const NUMERIC_OPERATORS = [
@@ -174,6 +174,28 @@ final class SignalCondition
 
         $actualValue = self::resolveFieldValue($event, $field);
 
+        if (in_array($field, self::NUMERIC_DIRECT_FIELDS, true)) {
+            if (! self::validIntegerCondition($operator, $value) || ! is_int($actualValue)) {
+                return false;
+            }
+
+            if ($operator === 'in') {
+                return in_array($actualValue, array_map('intval', self::inValues($value)), true);
+            }
+
+            $expected = (int) $value;
+
+            return match ($operator) {
+                'equals' => $actualValue === $expected,
+                'not_equals' => $actualValue !== $expected,
+                'greater_than' => $actualValue > $expected,
+                'greater_than_or_equal' => $actualValue >= $expected,
+                'less_than' => $actualValue < $expected,
+                'less_than_or_equal' => $actualValue <= $expected,
+                default => false,
+            };
+        }
+
         if ($operator === 'in') {
             $values = self::inValues($value);
 
@@ -262,6 +284,10 @@ final class SignalCondition
         }
 
         if (self::operatorRequiresNumericComparison($operator) && ! self::fieldSupportsNumericComparison($field)) {
+            return false;
+        }
+
+        if (in_array($field, self::NUMERIC_DIRECT_FIELDS, true) && ! self::validIntegerCondition($operator, $value)) {
             return false;
         }
 
@@ -375,6 +401,27 @@ final class SignalCondition
     private static function failClosed(Builder $query): Builder
     {
         return $query->whereRaw('1 = 0');
+    }
+
+    private static function validIntegerCondition(string $operator, string $value): bool
+    {
+        if (in_array($operator, ['contains', 'starts_with', 'ends_with'], true)) {
+            return false;
+        }
+
+        $values = $operator === 'in' ? self::inValues($value) : [$value];
+
+        if ($values === []) {
+            return false;
+        }
+
+        foreach ($values as $item) {
+            if (filter_var($item, FILTER_VALIDATE_INT) === false) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** @return list<string> */
