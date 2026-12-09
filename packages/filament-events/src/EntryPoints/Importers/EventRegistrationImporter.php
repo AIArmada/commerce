@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\EntryPoints\Importers;
 
-use AIArmada\Events\Features\Registrations\Actions\ImportEventRegistrationAction;
-use AIArmada\Events\Features\Registrations\Models\EventRegistration;
-use AIArmada\Events\Features\Registrations\States\RegistrationStatus\RegistrationStatus;
-use AIArmada\Events\Platform\ModelResolver;
+use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\FilamentEvents\EntryPoints\Importers\Concerns\AuthorizesImportedRecords;
 use AIArmada\FilamentEvents\EntryPoints\Importers\Concerns\ReadsMappedImportData;
 use Filament\Actions\Imports\Exceptions\RowImportFailedException;
@@ -15,6 +12,7 @@ use Filament\Actions\Imports\ImportColumn;
 use Filament\Actions\Imports\Importer;
 use Filament\Actions\Imports\Models\Import;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Validation\Rule;
 use LogicException;
@@ -25,14 +23,11 @@ final class EventRegistrationImporter extends Importer
     use ReadsMappedImportData;
 
     /**
-     * @return class-string<EventRegistration>
+     * @return class-string<Model>
      */
     public static function getModel(): string
     {
-        /** @var class-string<EventRegistration> $model */
-        $model = ModelResolver::registrationClass();
-
-        return $model;
+        return app(RegistrationsApi::class)->registrationModelClass();
     }
 
     public static function getColumns(): array
@@ -51,7 +46,7 @@ final class EventRegistrationImporter extends Importer
                 ->label('Registration Type'),
             ImportColumn::make('status')
                 ->requiredMapping()
-                ->rules(['required', Rule::in(array_keys(RegistrationStatus::options()))])
+                ->rules(['required', Rule::in(array_keys(app(RegistrationsApi::class)->registrationStatusOptions()))])
                 ->fillRecordUsing(static function (): void {})
                 ->label('Status'),
             ImportColumn::make('source')
@@ -72,18 +67,18 @@ final class EventRegistrationImporter extends Importer
         ];
     }
 
-    public function resolveRecord(): EventRegistration
+    public function resolveRecord(): Model
     {
         return static::newRegistration();
     }
 
-    private static function newRegistration(): EventRegistration
+    private static function newRegistration(): Model
     {
         $registrationClass = static::getModel();
         $record = new $registrationClass;
 
-        if (! $record instanceof EventRegistration) {
-            throw new LogicException('Configured registration model must extend EventRegistration.');
+        if (! $record instanceof Model) {
+            throw new LogicException('Configured registration model must extend Model.');
         }
 
         return $record;
@@ -97,7 +92,9 @@ final class EventRegistrationImporter extends Importer
     public function saveRecord(): void
     {
         try {
-            $this->record = app(ImportEventRegistrationAction::class)->handle($this->mappedImportData(), $this->resolveImportUser());
+            $registrationId = app(RegistrationsApi::class)->importRegistration($this->mappedImportData(), $this->resolveImportUser());
+            $model = static::getModel();
+            $this->record = $model::query()->findOrFail($registrationId);
         } catch (AuthorizationException | ModelNotFoundException) {
             throw new RowImportFailedException('The selected event registration could not be imported in the current scope.');
         }

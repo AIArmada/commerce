@@ -8,8 +8,7 @@ use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Events\Features\Registrations\Models\EventRegistrationParticipant;
-use AIArmada\Events\Platform\ModelResolver;
+use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use BackedEnum;
 use Filament\Actions\ViewAction;
 use Filament\Infolists\Components\TextEntry;
@@ -20,13 +19,17 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class EventRegistrationParticipantResource extends Resource
 {
+    /**
+     * @return class-string<Model>
+     */
     public static function getModel(): string
     {
-        return ModelResolver::registrationParticipantClass();
+        return app(RegistrationsApi::class)->registrationParticipantModelClass();
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedUserGroup;
@@ -85,7 +88,7 @@ final class EventRegistrationParticipantResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('email')
                     ->label('Email')
-                    ->state(fn (EventRegistrationParticipant $record): ?string => $record->resolveEmail())
+                    ->state(fn (Model $record): ?string => app(RegistrationsApi::class)->participantContactValue((string) $record->getKey(), 'email'))
                     ->copyable()
                     ->searchable(query: function (Builder $query, string $search): Builder {
                         $pattern = LikeSearch::contains($search);
@@ -102,7 +105,7 @@ final class EventRegistrationParticipantResource extends Resource
                     }),
                 Tables\Columns\TextColumn::make('phone')
                     ->label('Phone')
-                    ->state(fn (EventRegistrationParticipant $record): ?string => $record->resolvePhone())
+                    ->state(fn (Model $record): ?string => app(RegistrationsApi::class)->participantContactValue((string) $record->getKey(), 'phone'))
                     ->copyable(),
                 Tables\Columns\TextColumn::make('event.title')
                     ->label('Event'),
@@ -111,7 +114,7 @@ final class EventRegistrationParticipantResource extends Resource
                 Tables\Columns\TextColumn::make('is_primary')
                     ->label('Primary')
                     ->badge()
-                    ->state(fn (EventRegistrationParticipant $record): string => $record->is_primary ? 'Yes' : 'No')
+                    ->state(fn (Model $record): string => $record->getAttribute('is_primary') ? 'Yes' : 'No')
                     ->color(fn (mixed $state): string => (string) $state === 'Yes' ? 'success' : 'gray'),
                 Tables\Columns\TextColumn::make('status')
                     ->badge(),
@@ -148,13 +151,13 @@ final class EventRegistrationParticipantResource extends Resource
                     ->schema([
                         TextEntry::make('name'),
                         TextEntry::make('email')
-                            ->state(fn (EventRegistrationParticipant $record): ?string => $record->resolveEmail()),
+                            ->state(fn (Model $record): ?string => app(RegistrationsApi::class)->participantContactValue((string) $record->getKey(), 'email')),
                         TextEntry::make('phone')
-                            ->state(fn (EventRegistrationParticipant $record): ?string => $record->resolvePhone()),
+                            ->state(fn (Model $record): ?string => app(RegistrationsApi::class)->participantContactValue((string) $record->getKey(), 'phone')),
                         TextEntry::make('event.title'),
                         TextEntry::make('registration.registration_no'),
                         TextEntry::make('is_primary')
-                            ->state(fn (EventRegistrationParticipant $record): string => $record->is_primary ? 'Yes' : 'No'),
+                            ->state(fn (Model $record): string => $record->getAttribute('is_primary') ? 'Yes' : 'No'),
                         TextEntry::make('relationship_to_registrant'),
                         TextEntry::make('status')->badge(),
                         TextEntry::make('age'),

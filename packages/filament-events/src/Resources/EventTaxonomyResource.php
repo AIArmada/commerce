@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\Resources;
 
-use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
+use AIArmada\Events\Features\Taxonomy\Api\TaxonomyApi;
 use AIArmada\FilamentEvents\Resources\EventTaxonomyResource\Pages\CreateEventTaxonomy;
 use AIArmada\FilamentEvents\Resources\EventTaxonomyResource\Pages\EditEventTaxonomy;
 use AIArmada\FilamentEvents\Resources\EventTaxonomyResource\Pages\ListEventTaxonomies;
@@ -20,11 +20,18 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class EventTaxonomyResource extends Resource
 {
-    protected static ?string $model = EventTaxonomy::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(TaxonomyApi::class)->eventTaxonomyModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-folder';
 

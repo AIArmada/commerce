@@ -7,7 +7,7 @@ namespace AIArmada\FilamentEvents\Pages;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Events\Contracts\EventAdministrativeCheckIn;
-use AIArmada\Events\Features\Catalog\Models\Event;
+use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use BackedEnum;
@@ -61,15 +61,15 @@ final class CheckInConsole extends Page implements HasTable
                     ->label('Check In')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
-                    ->authorize(fn (Pass $record): bool => $this->canCheckInPass($record))
-                    ->action(function (Pass $record): void {
+                    ->authorize(fn (Model $record): bool => $this->canCheckInPass($record))
+                    ->action(function (Model $record): void {
                         try {
                             app(EventAdministrativeCheckIn::class)->checkInPass((string) $record->getKey(), Filament::auth()->user());
                         } catch (ValidationException | InvalidArgumentException | ModelNotFoundException) {
                             $this->notifyCheckInFailed();
                         }
                     })
-                    ->visible(fn (Pass $record) => $record->isValid()),
+                    ->visible(fn (Model $record): bool => method_exists($record, 'isValid') && $record->isValid()),
             ]);
     }
 
@@ -161,7 +161,7 @@ final class CheckInConsole extends Page implements HasTable
 
                             $event = $this->walkInEvents()->find($value);
 
-                            return $event !== null && $this->canManageAdmissions($event) ? $event->title : null;
+                            return $event !== null && $this->canManageAdmissions($event) ? (string) $event->getAttribute('title') : null;
                         })
                         ->required(),
                     TextInput::make('attendee_name')->label('Name')->maxLength(255),
@@ -190,9 +190,9 @@ final class CheckInConsole extends Page implements HasTable
             ]);
     }
 
-    private function canCheckInPass(Pass $record): bool
+    private function canCheckInPass(Model $record): bool
     {
-        $registration = $record->registration;
+        $registration = $record->getRelationValue('registration');
 
         if (! $registration instanceof Model) {
             return false;
@@ -200,13 +200,13 @@ final class CheckInConsole extends Page implements HasTable
 
         $event = $registration->relationLoaded('event') ? $registration->getRelation('event') : null;
 
-        return $event instanceof Event && $this->canManageAdmissions($event);
+        return $event instanceof Model && $this->canManageAdmissions($event);
     }
 
-    /** @return Builder<Event> */
+    /** @return Builder<Model> */
     private function walkInEvents(): Builder
     {
-        /** @var class-string<Event> $eventClass */
+        /** @var class-string<Model> $eventClass */
         $eventClass = ModelResolver::eventClass();
 
         return OwnerUiScope::apply($eventClass::query(), includeGlobal: false)
@@ -217,11 +217,12 @@ final class CheckInConsole extends Page implements HasTable
             ));
     }
 
-    private function canManageAdmissions(Event $event): bool
+    private function canManageAdmissions(Model $event): bool
     {
         $user = Filament::auth()->user();
 
-        return $user !== null && Gate::forUser($user)->allows('manageAdmissions', $event);
+        return $user !== null
+            && app(CatalogApi::class)->actorCanManageAdmissions($user, (string) $event->getKey());
     }
 
     private function notifyCheckInFailed(): void

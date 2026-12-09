@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\FilamentEvents\Resources\EventSessionResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\Events\Features\Venues\Models\EventLocation;
+use AIArmada\Events\Features\Venues\Api\VenuesApi;
 use Filament\Actions\ViewAction;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class SessionLocationsRelationManager extends RelationManager
 {
@@ -28,7 +29,7 @@ final class SessionLocationsRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('location_role')->badge(),
                 Tables\Columns\TextColumn::make('label'),
                 Tables\Columns\TextColumn::make('city')
-                    ->state(fn (EventLocation $record): ?string => $record->primaryAddress()?->city),
+                    ->state(fn (Model $record): ?string => app(VenuesApi::class)->locationPrimaryAddress((string) $record->getKey())?->city),
                 Tables\Columns\TextColumn::make('status')->badge(),
             ])
             ->filters([])

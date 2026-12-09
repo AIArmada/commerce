@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentEvents\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\Events\Platform\ModelResolver;
+use AIArmada\Events\Features\Attendance\Api\AttendanceApi;
 use AIArmada\FilamentEvents\EntryPoints\Exporters\EventAttendanceExporter;
 use AIArmada\FilamentEvents\EntryPoints\Exporters\Jobs\OwnerAwarePrepareCsvExport;
 use AIArmada\FilamentEvents\Support\OwnerContextOptions;
@@ -19,15 +19,19 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class EventAttendanceResource extends Resource
 {
     protected static ?string $model = null;
 
+    /**
+     * @return class-string<Model>
+     */
     public static function getModel(): string
     {
-        return ModelResolver::attendanceClass();
+        return app(AttendanceApi::class)->attendanceModelClass();
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-clipboard-document-check';

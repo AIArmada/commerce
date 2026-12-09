@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\Support;
 
-use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus;
-use AIArmada\Events\Features\Registrations\States\RegistrationStatus\RegistrationStatus;
+use Spatie\ModelStates\State;
 
 final class EventStatePresentation
 {
     public static function occurrenceColor(mixed $state): string
     {
-        return match ($state instanceof OccurrenceStatus ? $state::name() : $state) {
+        return match (self::stateName($state)) {
             'scheduled' => 'info',
             'published', 'completed', 'live' => 'success',
             'delayed', 'postponed', 'rescheduled' => 'warning',
@@ -22,11 +21,24 @@ final class EventStatePresentation
 
     public static function registrationColor(mixed $state): string
     {
-        return match ($state instanceof RegistrationStatus ? $state::name() : $state) {
+        return match (self::stateName($state)) {
             'pending', 'waitlisted', 'interested', 'refund_pending' => 'warning',
             'confirmed', 'completed', 'checked_in' => 'success',
             'cancelled', 'rejected', 'refunded', 'no_show', 'expired' => 'danger',
             default => 'gray',
         };
+    }
+
+    private static function stateName(mixed $state): string
+    {
+        if (is_string($state)) {
+            return $state;
+        }
+
+        if ($state instanceof State) {
+            return $state->getValue();
+        }
+
+        return '';
     }
 }

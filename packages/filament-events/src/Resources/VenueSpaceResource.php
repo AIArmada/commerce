@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\Resources;
 
-use AIArmada\Events\Features\Venues\Models\VenueSpace;
-use AIArmada\Events\Platform\ModelResolver;
+use AIArmada\Events\Features\Venues\Api\VenuesApi;
 use AIArmada\FilamentEvents\Resources\VenueSpaceResource\Pages\CreateVenueSpace;
 use AIArmada\FilamentEvents\Resources\VenueSpaceResource\Pages\EditVenueSpace;
 use AIArmada\FilamentEvents\Resources\VenueSpaceResource\Pages\ListVenueSpaces;
@@ -18,6 +17,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 class VenueSpaceResource extends Resource
@@ -27,14 +27,11 @@ class VenueSpaceResource extends Resource
     protected static ?string $recordTitleAttribute = 'name';
 
     /**
-     * @return class-string<VenueSpace>
+     * @return class-string<Model>
      */
     public static function getModel(): string
     {
-        /** @var class-string<VenueSpace> $model */
-        $model = ModelResolver::venueSpaceClass();
-
-        return $model;
+        return app(VenuesApi::class)->venueSpaceModelClass();
     }
 
     public static function getNavigationGroup(): string | UnitEnum | null

@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentEvents\Resources\EventResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\Events\Features\Taxonomy\Actions\ManageEventClassificationAction;
-use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
+use AIArmada\Events\Features\Taxonomy\Api\TaxonomyApi;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -18,6 +17,8 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
 
 final class ClassificationsRelationManager extends RelationManager
@@ -53,7 +54,11 @@ final class ClassificationsRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->authorize(fn (): bool => Gate::forUser(Filament::auth()->user())->allows('update', $this->getOwnerRecord()))
-                    ->using(fn (array $data): EventClassification => app(ManageEventClassificationAction::class)->save((string) $this->getOwnerRecord()->getKey(), null, $data, Filament::auth()->user()))
+                    ->using(function (array $data): Model {
+                        $classificationId = app(TaxonomyApi::class)->saveEventClassification((string) $this->getOwnerRecord()->getKey(), null, $data, Filament::auth()->user());
+
+                        return $this->relatedRecord($classificationId);
+                    })
                     ->form([
                         Select::make('event_taxonomy_id')
                             ->label('Taxonomy')
@@ -84,7 +89,11 @@ final class ClassificationsRelationManager extends RelationManager
             ->actions([
                 EditAction::make()
                     ->authorize(fn (): bool => Gate::forUser(Filament::auth()->user())->allows('update', $this->getOwnerRecord()))
-                    ->using(fn (EventClassification $record, array $data): EventClassification => app(ManageEventClassificationAction::class)->save((string) $this->getOwnerRecord()->getKey(), $record->id, $data, Filament::auth()->user()))
+                    ->using(function (Model $record, array $data): Model {
+                        app(TaxonomyApi::class)->saveEventClassification((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey(), $data, Filament::auth()->user());
+
+                        return $record->refresh();
+                    })
                     ->form([
                         Select::make('event_taxonomy_id')
                             ->label('Taxonomy')
@@ -108,7 +117,18 @@ final class ClassificationsRelationManager extends RelationManager
                     ]),
                 DeleteAction::make()
                     ->authorize(fn (): bool => Gate::forUser(Filament::auth()->user())->allows('update', $this->getOwnerRecord()))
-                    ->using(fn (EventClassification $record): bool => app(ManageEventClassificationAction::class)->delete((string) $this->getOwnerRecord()->getKey(), $record->id, Filament::auth()->user())),
+                    ->using(fn (Model $record): bool => app(TaxonomyApi::class)->deleteEventClassification((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey(), Filament::auth()->user())),
             ]);
+    }
+
+    private function relatedRecord(string $id): Model
+    {
+        $relationship = $this->getRelationship();
+
+        if ($relationship instanceof Relation) {
+            return $relationship->getQuery()->findOrFail($id);
+        }
+
+        return $relationship->findOrFail($id);
     }
 }

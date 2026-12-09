@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\Resources;
 
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
-use AIArmada\Events\Features\Venues\Models\Venue;
-use AIArmada\Events\Platform\ModelResolver;
+use AIArmada\Events\Features\Venues\Api\VenueAddressData;
+use AIArmada\Events\Features\Venues\Api\VenuesApi;
 use AIArmada\FilamentEvents\EntryPoints\Exporters\Jobs\OwnerAwarePrepareCsvExport;
 use AIArmada\FilamentEvents\EntryPoints\Exporters\VenueExporter;
 use AIArmada\FilamentEvents\EntryPoints\Importers\Jobs\OwnerAwareImportCsv;
@@ -24,6 +23,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 class VenueResource extends Resource
@@ -31,14 +31,11 @@ class VenueResource extends Resource
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-map-pin';
 
     /**
-     * @return class-string<Venue>
+     * @return class-string<Model>
      */
     public static function getModel(): string
     {
-        /** @var class-string<Venue> $model */
-        $model = ModelResolver::venueClass();
-
-        return $model;
+        return app(VenuesApi::class)->venueModelClass();
     }
 
     public static function getNavigationGroup(): string | UnitEnum | null
@@ -64,12 +61,12 @@ class VenueResource extends Resource
                 Tables\Columns\TextColumn::make('venue_type')
                     ->badge(),
                 Tables\Columns\TextColumn::make('city')
-                    ->state(static fn (Venue $record): ?string => static::address($record)?->city),
+                    ->state(static fn (Model $record): ?string => static::address($record)?->city),
                 Tables\Columns\TextColumn::make('state')
-                    ->state(static fn (Venue $record): ?string => static::address($record)?->state),
+                    ->state(static fn (Model $record): ?string => static::address($record)?->state),
                 Tables\Columns\TextColumn::make('country_code')
                     ->label('Country')
-                    ->state(static fn (Venue $record): ?string => static::address($record)?->country_code),
+                    ->state(static fn (Model $record): ?string => static::address($record)?->countryCode),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
                     ->color(fn (mixed $state): string => match ((string) $state) {
@@ -131,41 +128,41 @@ class VenueResource extends Resource
                 Section::make('Address')
                     ->schema([
                         TextEntry::make('line1')
-                            ->state(static fn (Venue $record): ?string => static::address($record)?->line1),
+                            ->state(static fn (Model $record): ?string => static::address($record)?->line1),
                         TextEntry::make('line2')
-                            ->state(static fn (Venue $record): ?string => static::address($record)?->line2),
+                            ->state(static fn (Model $record): ?string => static::address($record)?->line2),
                         TextEntry::make('city')
-                            ->state(static fn (Venue $record): ?string => static::address($record)?->city),
+                            ->state(static fn (Model $record): ?string => static::address($record)?->city),
                         TextEntry::make('state')
-                            ->state(static fn (Venue $record): ?string => static::address($record)?->state),
+                            ->state(static fn (Model $record): ?string => static::address($record)?->state),
                         TextEntry::make('postcode')
-                            ->state(static fn (Venue $record): ?string => static::address($record)?->postcode),
+                            ->state(static fn (Model $record): ?string => static::address($record)?->postcode),
                         TextEntry::make('country_code')
                             ->label('Country')
-                            ->state(static fn (Venue $record): ?string => static::address($record)?->country_code),
+                            ->state(static fn (Model $record): ?string => static::address($record)?->countryCode),
                     ])->columns(2),
                 Section::make('Coordinates / Maps')
                     ->schema([
                         TextEntry::make('latitude')
-                            ->state(static fn (Venue $record): ?float => static::address($record)?->latitude),
+                            ->state(static fn (Model $record): ?float => static::address($record)?->latitude),
                         TextEntry::make('longitude')
-                            ->state(static fn (Venue $record): ?float => static::address($record)?->longitude),
+                            ->state(static fn (Model $record): ?float => static::address($record)?->longitude),
                         TextEntry::make('google_place_id')
                             ->label('Google Place ID')
-                            ->state(static fn (Venue $record): ?string => static::address($record)?->google_place_id),
+                            ->state(static fn (Model $record): ?string => static::address($record)?->googlePlaceId),
                         TextEntry::make('google_feature_id')
                             ->label('Google Feature ID')
-                            ->state(static fn (Venue $record): ?string => static::address($record)?->google_feature_id),
+                            ->state(static fn (Model $record): ?string => static::address($record)?->googleFeatureId),
                         TextEntry::make('google_cid')
                             ->label('Google CID')
-                            ->state(static fn (Venue $record): ?string => static::address($record)?->google_cid),
+                            ->state(static fn (Model $record): ?string => static::address($record)?->googleCid),
                         TextEntry::make('google_entity_id')
                             ->label('Google Entity ID')
-                            ->state(static fn (Venue $record): ?string => static::address($record)?->google_entity_id),
+                            ->state(static fn (Model $record): ?string => static::address($record)?->googleEntityId),
                         TextEntry::make('google_maps_url')
-                            ->state(static fn (Venue $record): ?string => static::address($record)?->google_maps_url),
+                            ->state(static fn (Model $record): ?string => static::address($record)?->googleMapsUrl),
                         TextEntry::make('waze_url')
-                            ->state(static fn (Venue $record): ?string => static::address($record)?->waze_url),
+                            ->state(static fn (Model $record): ?string => static::address($record)?->wazeUrl),
                     ])->columns(2),
                 Section::make('Contact')
                     ->schema([
@@ -173,7 +170,7 @@ class VenueResource extends Resource
                         TextEntry::make('email'),
                         TextEntry::make('website_url'),
                         TextEntry::make('directions')
-                            ->state(static fn (Venue $record): ?string => static::directions($record)),
+                            ->state(static fn (Model $record): ?string => static::address($record)?->directions),
                     ])->columns(2),
             ]);
     }
@@ -208,15 +205,8 @@ class VenueResource extends Resource
         return array_values(array_unique($relations));
     }
 
-    protected static function address(Venue $venue): ?Address
+    protected static function address(Model $record): ?VenueAddressData
     {
-        return $venue->primaryAddress();
-    }
-
-    protected static function directions(Venue $venue): ?string
-    {
-        $directions = static::address($venue)?->metadata['directions'] ?? null;
-
-        return is_string($directions) ? $directions : null;
+        return app(VenuesApi::class)->venuePrimaryAddress((string) $record->getKey());
     }
 }

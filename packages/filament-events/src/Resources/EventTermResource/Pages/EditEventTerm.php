@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\Resources\EventTermResource\Pages;
 
-use AIArmada\Events\Features\Taxonomy\Actions\ManageEventTermAction;
+use AIArmada\Events\Features\Taxonomy\Api\TaxonomyApi;
 use AIArmada\FilamentEvents\Resources\EventTermResource;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\EditRecord;
@@ -17,9 +17,8 @@ final class EditEventTerm extends EditRecord
     /** @param array<string, mixed> $data */
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        $updated = app(ManageEventTermAction::class)->save((string) $record->getAttribute('event_taxonomy_id'), (string) $record->getKey(), $data, Filament::auth()->user());
-        $this->record = $updated;
+        app(TaxonomyApi::class)->saveEventTerm((string) $record->getAttribute('event_taxonomy_id'), (string) $record->getKey(), $data, Filament::auth()->user());
 
-        return $updated;
+        return $record->refresh();
     }
 }

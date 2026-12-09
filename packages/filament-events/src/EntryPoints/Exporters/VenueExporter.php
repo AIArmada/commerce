@@ -4,40 +4,37 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\EntryPoints\Exporters;
 
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
-use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
-use AIArmada\Events\Features\Venues\Models\Venue;
-use AIArmada\Events\Platform\ModelResolver;
+use AIArmada\Events\Features\Venues\Api\VenueAddressData;
+use AIArmada\Events\Features\Venues\Api\VenuesApi;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class VenueExporter extends Exporter
 {
     /**
-     * @return class-string<Venue>
+     * @return class-string<Model>
      */
     public static function getModel(): string
     {
-        /** @var class-string<Venue> $model */
-        $model = ModelResolver::venueClass();
-
-        return $model;
+        return app(VenuesApi::class)->venueModelClass();
     }
 
     /**
-     * @param  Builder<Venue>  $query
-     * @return Builder<Venue>
+     * @param  Builder<Model>  $query
+     * @return Builder<Model>
      */
     public static function modifyQuery(Builder $query): Builder
     {
         return $query->with([
             'addresses',
-            'contactMethods' => static fn (MorphMany $relation): MorphMany => $relation
+            'contactMethods' => static fn (Relation $relation): Relation => $relation
                 ->whereIn('type', ['phone', 'email'])
                 ->whereNotNull('normalized_value')
                 ->where('is_primary', true)
@@ -51,19 +48,19 @@ final class VenueExporter extends Exporter
             ExportColumn::make('name'),
             ExportColumn::make('venue_type'),
             ExportColumn::make('line1')
-                ->state(static fn (Venue $record): ?string => static::address($record)?->line1),
+                ->state(static fn (Model $record): ?string => static::address($record)?->line1),
             ExportColumn::make('city')
-                ->state(static fn (Venue $record): ?string => static::address($record)?->city),
+                ->state(static fn (Model $record): ?string => static::address($record)?->city),
             ExportColumn::make('state')
-                ->state(static fn (Venue $record): ?string => static::address($record)?->state),
+                ->state(static fn (Model $record): ?string => static::address($record)?->state),
             ExportColumn::make('country_code')
                 ->label('Country')
-                ->state(static fn (Venue $record): ?string => static::address($record)?->country_code),
+                ->state(static fn (Model $record): ?string => static::address($record)?->countryCode),
             ExportColumn::make('status'),
             ExportColumn::make('phone')
-                ->state(static fn (Venue $record): ?string => static::contactValue($record, 'phone')),
+                ->state(static fn (Model $record): ?string => static::contactValue($record, 'phone')),
             ExportColumn::make('email')
-                ->state(static fn (Venue $record): ?string => static::contactValue($record, 'email')),
+                ->state(static fn (Model $record): ?string => static::contactValue($record, 'email')),
             ExportColumn::make('created_at'),
         ];
     }
@@ -79,14 +76,16 @@ final class VenueExporter extends Exporter
         return $body;
     }
 
-    public static function contactValue(Venue $venue, string $type): ?string
+    public static function contactValue(Model $venue, string $type): ?string
     {
         if (! $venue->relationLoaded('contactMethods')) {
-            return match ($type) {
-                'phone' => $venue->phone,
-                'email' => $venue->email,
+            $fallback = match ($type) {
+                'phone' => $venue->getAttribute('phone'),
+                'email' => $venue->getAttribute('email'),
                 default => null,
             };
+
+            return is_string($fallback) ? $fallback : null;
         }
 
         $contacts = $venue->getRelation('contactMethods');
@@ -97,25 +96,33 @@ final class VenueExporter extends Exporter
 
         $now = CarbonImmutable::now();
         $contact = $contacts->first(static function ($contact) use ($type, $now): bool {
-            return $contact instanceof ContactMethod
-                && $contact->type === $type
-                && $contact->is_primary
-                && $contact->normalized_value !== null
-                && ($contact->valid_from === null || $contact->valid_from->lessThanOrEqualTo($now))
-                && ($contact->valid_until === null || $contact->valid_until->greaterThanOrEqualTo($now));
+            if (! $contact instanceof Model) {
+                return false;
+            }
+
+            $validFrom = $contact->getAttribute('valid_from');
+            $validUntil = $contact->getAttribute('valid_until');
+
+            return $contact->getAttribute('type') === $type
+                && (bool) $contact->getAttribute('is_primary')
+                && $contact->getAttribute('normalized_value') !== null
+                && ($validFrom === null || ($validFrom instanceof DateTimeInterface && CarbonImmutable::createFromInterface($validFrom)->lessThanOrEqualTo($now)))
+                && ($validUntil === null || ($validUntil instanceof DateTimeInterface && CarbonImmutable::createFromInterface($validUntil)->greaterThanOrEqualTo($now)));
         });
 
-        if (! $contact instanceof ContactMethod) {
+        if (! $contact instanceof Model) {
             return null;
         }
 
-        $value = mb_trim($contact->normalized_value ?? $contact->value);
+        $normalizedValue = $contact->getAttribute('normalized_value');
+        $rawValue = $normalizedValue ?? $contact->getAttribute('value');
+        $value = is_string($rawValue) ? mb_trim($rawValue) : '';
 
         return $value === '' ? null : $value;
     }
 
-    private static function address(Venue $venue): ?Address
+    private static function address(Model $record): ?VenueAddressData
     {
-        return $venue->primaryAddress();
+        return app(VenuesApi::class)->venuePrimaryAddress((string) $record->getKey());
     }
 }

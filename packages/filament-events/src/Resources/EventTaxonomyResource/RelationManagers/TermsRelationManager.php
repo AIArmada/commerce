@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentEvents\Resources\EventTaxonomyResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\Events\Features\Taxonomy\Actions\ManageEventTermAction;
-use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
+use AIArmada\Events\Features\Taxonomy\Api\TaxonomyApi;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -18,6 +17,8 @@ use Filament\Forms\Components\Toggle;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class TermsRelationManager extends RelationManager
 {
@@ -51,7 +52,11 @@ final class TermsRelationManager extends RelationManager
             ->filters([])
             ->headerActions([
                 CreateAction::make()
-                    ->using(fn (array $data): EventTerm => app(ManageEventTermAction::class)->save((string) $this->getOwnerRecord()->getKey(), null, $data, Filament::auth()->user()))
+                    ->using(function (array $data): Model {
+                        $termId = app(TaxonomyApi::class)->saveEventTerm((string) $this->getOwnerRecord()->getKey(), null, $data, Filament::auth()->user());
+
+                        return $this->relatedRecord($termId);
+                    })
                     ->form([
                         TextInput::make('code')
                             ->required()
@@ -81,7 +86,11 @@ final class TermsRelationManager extends RelationManager
             ])
             ->actions([
                 EditAction::make()
-                    ->using(fn (EventTerm $record, array $data): EventTerm => app(ManageEventTermAction::class)->save((string) $this->getOwnerRecord()->getKey(), $record->id, $data, Filament::auth()->user()))
+                    ->using(function (Model $record, array $data): Model {
+                        app(TaxonomyApi::class)->saveEventTerm((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey(), $data, Filament::auth()->user());
+
+                        return $record->refresh();
+                    })
                     ->form([
                         TextInput::make('code')
                             ->required()
@@ -108,7 +117,18 @@ final class TermsRelationManager extends RelationManager
                         Toggle::make('is_active')
                             ->default(true),
                     ]),
-                DeleteAction::make()->using(fn (EventTerm $record): bool => app(ManageEventTermAction::class)->delete((string) $this->getOwnerRecord()->getKey(), $record->id, Filament::auth()->user())),
+                DeleteAction::make()->using(fn (Model $record): bool => app(TaxonomyApi::class)->deleteEventTerm((string) $this->getOwnerRecord()->getKey(), (string) $record->getKey(), Filament::auth()->user())),
             ]);
+    }
+
+    private function relatedRecord(string $id): Model
+    {
+        $relationship = $this->getRelationship();
+
+        if ($relationship instanceof Relation) {
+            return $relationship->getQuery()->findOrFail($id);
+        }
+
+        return $relationship->findOrFail($id);
     }
 }

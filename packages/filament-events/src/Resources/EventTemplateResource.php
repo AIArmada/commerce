@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentEvents\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\Events\Features\Catalog\Models\EventTemplate;
+use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\FilamentEvents\Resources\EventTemplateResource\Pages\CreateEventTemplate;
 use AIArmada\FilamentEvents\Resources\EventTemplateResource\Pages\EditEventTemplate;
 use AIArmada\FilamentEvents\Resources\EventTemplateResource\Pages\ListEventTemplates;
@@ -22,11 +22,18 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class EventTemplateResource extends Resource
 {
-    protected static ?string $model = EventTemplate::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(CatalogApi::class)->eventTemplateModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-document-duplicate';
 

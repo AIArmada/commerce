@@ -9,13 +9,7 @@ use AIArmada\Events\Contracts\EventCloneService;
 use AIArmada\Events\Contracts\EventLifecycleWorkflow;
 use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\RegistrationMode;
-use AIArmada\Events\Features\Catalog\Models\EventSession;
-use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Cancelled as CancelledState;
-use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Completed as CompletedState;
-use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Delayed as DelayedState;
-use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus as OccurrenceStatusState;
-use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Postponed as PostponedState;
-use AIArmada\Events\Platform\ModelResolver;
+use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\FilamentEvents\EntryPoints\Exporters\EventSessionExporter;
 use AIArmada\FilamentEvents\EntryPoints\Exporters\Jobs\OwnerAwarePrepareCsvExport;
 use AIArmada\FilamentEvents\EntryPoints\Importers\EventSessionImporter;
@@ -43,14 +37,18 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use UnitEnum;
 
 final class EventSessionResource extends Resource
 {
+    /**
+     * @return class-string<Model>
+     */
     public static function getModel(): string
     {
-        return ModelResolver::sessionClass();
+        return app(CatalogApi::class)->sessionModelClass();
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-list-bullet';
@@ -107,7 +105,7 @@ final class EventSessionResource extends Resource
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('status')
-                    ->options(OccurrenceStatusState::options()),
+                    ->options(app(CatalogApi::class)->occurrenceStatusOptions()),
                 Tables\Filters\SelectFilter::make('visibility')
                     ->options(EventVisibility::options()),
                 Tables\Filters\SelectFilter::make('event_id')
@@ -154,8 +152,8 @@ final class EventSessionResource extends Resource
                         Textarea::make('reason'),
                         DateTimePicker::make('expected_starts_at')->label('Expected New Start')->rules(['nullable', 'date']),
                     ])
-                    ->authorize(fn (EventSession $record): bool => Gate::forUser(Filament::auth()->user())->allows('update', $record))
-                    ->action(function (array $data, EventSession $record): void {
+                    ->authorize(fn (Model $record): bool => Gate::forUser(Filament::auth()->user())->allows('update', $record))
+                    ->action(function (array $data, Model $record): void {
                         Gate::forUser(Filament::auth()->user())->authorize('update', $record);
 
                         $expectedStartsAt = filled($data['expected_starts_at'] ?? null)
@@ -164,7 +162,7 @@ final class EventSessionResource extends Resource
 
                         app(EventLifecycleWorkflow::class)->delay('session', (string) $record->getKey(), $data['reason'] ?? null, $expectedStartsAt);
                     })
-                    ->visible(static fn (?EventSession $record): bool => $record?->status->canTransitionTo(DelayedState::class) ?? false)
+                    ->visible(static fn (?Model $record): bool => $record !== null && app(CatalogApi::class)->sessionCanTransitionTo((string) $record->getKey(), 'delayed'))
                     ->requiresConfirmation(),
                 Action::make('postpone')
                     ->label('Postpone')
@@ -173,13 +171,13 @@ final class EventSessionResource extends Resource
                     ->form([
                         Textarea::make('reason')->required(),
                     ])
-                    ->authorize(fn (EventSession $record): bool => Gate::forUser(Filament::auth()->user())->allows('update', $record))
-                    ->action(function (array $data, EventSession $record): void {
+                    ->authorize(fn (Model $record): bool => Gate::forUser(Filament::auth()->user())->allows('update', $record))
+                    ->action(function (array $data, Model $record): void {
                         Gate::forUser(Filament::auth()->user())->authorize('update', $record);
 
                         app(EventLifecycleWorkflow::class)->postpone('session', (string) $record->getKey(), $data['reason']);
                     })
-                    ->visible(static fn (?EventSession $record): bool => $record?->status->canTransitionTo(PostponedState::class) ?? false)
+                    ->visible(static fn (?Model $record): bool => $record !== null && app(CatalogApi::class)->sessionCanTransitionTo((string) $record->getKey(), 'postponed'))
                     ->requiresConfirmation(),
                 Action::make('cancel')
                     ->label('Cancel Session')
@@ -188,32 +186,32 @@ final class EventSessionResource extends Resource
                     ->form([
                         Textarea::make('reason')->required(),
                     ])
-                    ->authorize(fn (EventSession $record): bool => Gate::forUser(Filament::auth()->user())->allows('update', $record))
-                    ->action(function (array $data, EventSession $record): void {
+                    ->authorize(fn (Model $record): bool => Gate::forUser(Filament::auth()->user())->allows('update', $record))
+                    ->action(function (array $data, Model $record): void {
                         Gate::forUser(Filament::auth()->user())->authorize('update', $record);
 
                         app(EventLifecycleWorkflow::class)->cancel('session', (string) $record->getKey(), $data['reason']);
                     })
-                    ->visible(static fn (?EventSession $record): bool => $record?->status->canTransitionTo(CancelledState::class) ?? false)
+                    ->visible(static fn (?Model $record): bool => $record !== null && app(CatalogApi::class)->sessionCanTransitionTo((string) $record->getKey(), 'cancelled'))
                     ->requiresConfirmation(),
                 Action::make('complete')
                     ->label('Complete')
                     ->icon('heroicon-o-check')
                     ->color('success')
-                    ->authorize(fn (EventSession $record): bool => Gate::forUser(Filament::auth()->user())->allows('update', $record))
-                    ->action(function (EventSession $record): void {
+                    ->authorize(fn (Model $record): bool => Gate::forUser(Filament::auth()->user())->allows('update', $record))
+                    ->action(function (Model $record): void {
                         Gate::forUser(Filament::auth()->user())->authorize('update', $record);
 
                         app(EventLifecycleWorkflow::class)->complete('session', (string) $record->getKey());
                     })
-                    ->visible(static fn (?EventSession $record): bool => $record?->status->canTransitionTo(CompletedState::class) ?? false)
+                    ->visible(static fn (?Model $record): bool => $record !== null && app(CatalogApi::class)->sessionCanTransitionTo((string) $record->getKey(), 'completed'))
                     ->requiresConfirmation(),
                 Action::make('clone')
                     ->label('Clone')
                     ->icon('heroicon-o-document-duplicate')
                     ->color('gray')
-                    ->authorize(fn (EventSession $record): bool => Gate::forUser(Filament::auth()->user())->allows('update', $record) && static::canCreate())
-                    ->action(function (EventSession $record): void {
+                    ->authorize(fn (Model $record): bool => Gate::forUser(Filament::auth()->user())->allows('update', $record) && static::canCreate())
+                    ->action(function (Model $record): void {
                         Gate::forUser(Filament::auth()->user())->authorize('update', $record);
                         Gate::forUser(Filament::auth()->user())->authorize('create', static::getModel());
 
@@ -329,7 +327,7 @@ final class EventSessionResource extends Resource
                 Section::make('Lifecycle')
                     ->schema([
                         Select::make('status')
-                            ->options(OccurrenceStatusState::options())
+                            ->options(app(CatalogApi::class)->occurrenceStatusOptions())
                             ->default('scheduled')
                             ->hiddenOn('edit')
                             ->required(),

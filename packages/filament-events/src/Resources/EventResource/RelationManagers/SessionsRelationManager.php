@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentEvents\Resources\EventResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus as OccurrenceStatusState;
+use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\FilamentEvents\Support\EventStatePresentation;
 use Filament\Actions\ViewAction;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -36,7 +36,7 @@ final class SessionsRelationManager extends RelationManager
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('status')
-                    ->options(OccurrenceStatusState::options()),
+                    ->options(app(CatalogApi::class)->occurrenceStatusOptions()),
             ])
             ->headerActions([])
             ->actions([

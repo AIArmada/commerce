@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\Resources\EventTaxonomyResource\Pages;
 
-use AIArmada\Events\Features\Taxonomy\Actions\ManageEventTaxonomyAction;
+use AIArmada\Events\Features\Taxonomy\Api\TaxonomyApi;
 use AIArmada\FilamentEvents\Resources\EventTaxonomyResource;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\EditRecord;
@@ -17,9 +17,8 @@ final class EditEventTaxonomy extends EditRecord
     /** @param array<string, mixed> $data */
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        $updated = app(ManageEventTaxonomyAction::class)->save((string) $record->getKey(), $data, Filament::auth()->user());
-        $this->record = $updated;
+        app(TaxonomyApi::class)->saveEventTaxonomy((string) $record->getKey(), $data, Filament::auth()->user());
 
-        return $updated;
+        return $record->refresh();
     }
 }

@@ -6,7 +6,7 @@ namespace AIArmada\FilamentEvents\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\JsonDisplay;
-use AIArmada\Events\Platform\ModelResolver;
+use AIArmada\Events\Features\Changes\Api\ChangesApi;
 use AIArmada\FilamentEvents\Resources\EventChangeLogResource\Pages\ListEventChangeLogs;
 use AIArmada\FilamentEvents\Resources\EventChangeLogResource\Pages\ViewEventChangeLog;
 use BackedEnum;
@@ -18,13 +18,17 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class EventChangeLogResource extends Resource
 {
+    /**
+     * @return class-string<Model>
+     */
     public static function getModel(): string
     {
-        return ModelResolver::changeLogClass();
+        return app(ChangesApi::class)->changeLogModelClass();
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-document-text';

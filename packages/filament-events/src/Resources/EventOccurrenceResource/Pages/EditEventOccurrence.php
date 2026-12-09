@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\Resources\EventOccurrenceResource\Pages;
 
-use AIArmada\Events\Features\Catalog\Actions\ArchiveScheduleRecordAction;
-use AIArmada\Events\Features\Catalog\Actions\UpdateEventOccurrenceAction;
-use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
-use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Archived;
+use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\FilamentEvents\Resources\EventOccurrenceResource;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -25,16 +22,17 @@ final class EditEventOccurrence extends EditRecord
      */
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        if (! $record instanceof EventOccurrence) {
+        $modelClass = static::getResource()::getModel();
+
+        if (! $record instanceof $modelClass) {
             throw new LogicException('Unexpected occurrence record.');
         }
 
         Gate::forUser(Filament::auth()->user())->authorize('update', $record);
 
-        $updated = app(UpdateEventOccurrenceAction::class)->handle($record, $data)['occurrence'];
-        $this->record = $updated;
+        app(CatalogApi::class)->updateEventOccurrence((string) $record->getKey(), $data);
 
-        return $updated;
+        return $record->refresh();
     }
 
     protected function getHeaderActions(): array
@@ -44,10 +42,10 @@ final class EditEventOccurrence extends EditRecord
                 ->label('Archive')
                 ->color('warning')
                 ->requiresConfirmation()
-                ->authorize(fn (EventOccurrence $record): bool => Gate::forUser(Filament::auth()->user())->allows('delete', $record))
-                ->visible(fn (EventOccurrence $record): bool => $record->status->canTransitionTo(Archived::class))
-                ->action(function (EventOccurrence $record): void {
-                    app(ArchiveScheduleRecordAction::class)->handle('occurrence', (string) $record->getKey(), Filament::auth()->user());
+                ->authorize(fn (Model $record): bool => Gate::forUser(Filament::auth()->user())->allows('delete', $record))
+                ->visible(fn (Model $record): bool => app(CatalogApi::class)->occurrenceCanTransitionTo((string) $record->getKey(), 'archived'))
+                ->action(function (Model $record): void {
+                    app(CatalogApi::class)->archiveScheduleRecord('occurrence', (string) $record->getKey(), Filament::auth()->user());
                     $this->refreshFormData(['status', 'archived_at']);
                 }),
         ];

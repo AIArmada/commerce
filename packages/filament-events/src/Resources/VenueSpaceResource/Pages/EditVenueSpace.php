@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\Resources\VenueSpaceResource\Pages;
 
-use AIArmada\Events\Features\Venues\Actions\ManageVenueSpaceAction;
+use AIArmada\Events\Features\Venues\Api\VenuesApi;
 use AIArmada\FilamentEvents\Resources\VenueSpaceResource;
 use Filament\Actions\DeleteAction;
 use Filament\Facades\Filament;
@@ -18,16 +18,15 @@ class EditVenueSpace extends EditRecord
     /** @param array<string, mixed> $data */
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        $updated = app(ManageVenueSpaceAction::class)->save((string) $record->getKey(), $data, Filament::auth()->user());
-        $this->record = $updated;
+        app(VenuesApi::class)->saveVenueSpace((string) $record->getKey(), $data, Filament::auth()->user());
 
-        return $updated;
+        return $record->refresh();
     }
 
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make()->using(fn (Model $record): bool => app(ManageVenueSpaceAction::class)->delete((string) $record->getKey(), Filament::auth()->user())),
+            DeleteAction::make()->using(fn (Model $record): bool => app(VenuesApi::class)->deleteVenueSpace((string) $record->getKey(), Filament::auth()->user())),
         ];
     }
 }

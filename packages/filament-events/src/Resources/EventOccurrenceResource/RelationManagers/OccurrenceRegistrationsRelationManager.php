@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentEvents\Resources\EventOccurrenceResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\Events\Features\Registrations\States\RegistrationStatus\RegistrationStatus;
+use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\FilamentEvents\Support\EventStatePresentation;
 use Filament\Actions\ViewAction;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -34,7 +34,7 @@ final class OccurrenceRegistrationsRelationManager extends RelationManager
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('status')
-                    ->options(RegistrationStatus::options()),
+                    ->options(app(RegistrationsApi::class)->registrationStatusOptions()),
             ])
             ->headerActions([])
             ->actions([ViewAction::make()]);

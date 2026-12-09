@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\Resources;
 
-use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
+use AIArmada\Events\Features\Taxonomy\Api\TaxonomyApi;
 use AIArmada\FilamentEvents\Contracts\TermFormExtension;
 use AIArmada\FilamentEvents\Extensions\ConfiguredFormExtensions;
 use AIArmada\FilamentEvents\Resources\EventTermResource\Pages\CreateEventTerm;
@@ -24,11 +24,18 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class EventTermResource extends Resource
 {
-    protected static ?string $model = EventTerm::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(TaxonomyApi::class)->eventTermModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-tag';
 

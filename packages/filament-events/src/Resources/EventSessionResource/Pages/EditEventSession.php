@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\Resources\EventSessionResource\Pages;
 
-use AIArmada\Events\Features\Catalog\Actions\ArchiveScheduleRecordAction;
-use AIArmada\Events\Features\Catalog\Actions\UpdateEventSessionAction;
-use AIArmada\Events\Features\Catalog\Models\EventSession;
-use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Archived;
+use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\FilamentEvents\Resources\EventSessionResource;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -25,16 +22,17 @@ final class EditEventSession extends EditRecord
      */
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        if (! $record instanceof EventSession) {
+        $modelClass = static::getResource()::getModel();
+
+        if (! $record instanceof $modelClass) {
             throw new LogicException('Unexpected session record.');
         }
 
         Gate::forUser(Filament::auth()->user())->authorize('update', $record);
 
-        $updated = app(UpdateEventSessionAction::class)->handle($record, $data)['session'];
-        $this->record = $updated;
+        app(CatalogApi::class)->updateEventSession((string) $record->getKey(), $data);
 
-        return $updated;
+        return $record->refresh();
     }
 
     protected function getHeaderActions(): array
@@ -44,10 +42,10 @@ final class EditEventSession extends EditRecord
                 ->label('Archive')
                 ->color('warning')
                 ->requiresConfirmation()
-                ->authorize(fn (EventSession $record): bool => Gate::forUser(Filament::auth()->user())->allows('delete', $record))
-                ->visible(fn (EventSession $record): bool => $record->status->canTransitionTo(Archived::class))
-                ->action(function (EventSession $record): void {
-                    app(ArchiveScheduleRecordAction::class)->handle('session', (string) $record->getKey(), Filament::auth()->user());
+                ->authorize(fn (Model $record): bool => Gate::forUser(Filament::auth()->user())->allows('delete', $record))
+                ->visible(fn (Model $record): bool => app(CatalogApi::class)->sessionCanTransitionTo((string) $record->getKey(), 'archived'))
+                ->action(function (Model $record): void {
+                    app(CatalogApi::class)->archiveScheduleRecord('session', (string) $record->getKey(), Filament::auth()->user());
                     $this->refreshFormData(['status', 'archived_at']);
                 }),
         ];

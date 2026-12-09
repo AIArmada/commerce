@@ -11,11 +11,7 @@ use AIArmada\Events\Contracts\EventCloneService;
 use AIArmada\Events\Contracts\EventLifecycleWorkflow;
 use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\RegistrationMode;
-use AIArmada\Events\Features\Catalog\Models\Event;
-use AIArmada\Events\Features\Catalog\States\EventStatus\Archived as ArchivedState;
-use AIArmada\Events\Features\Catalog\States\EventStatus\Cancelled as CancelledState;
-use AIArmada\Events\Features\Catalog\States\EventStatus\Published as PublishedState;
-use AIArmada\Events\Platform\ModelResolver;
+use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\FilamentEvents\Contracts\EventFormExtension;
 use AIArmada\FilamentEvents\EntryPoints\Exporters\EventExporter;
 use AIArmada\FilamentEvents\EntryPoints\Exporters\Jobs\OwnerAwarePrepareCsvExport;
@@ -51,9 +47,12 @@ class EventResource extends Resource
 {
     protected static ?string $model = null;
 
+    /**
+     * @return class-string<Model>
+     */
     public static function getModel(): string
     {
-        return ModelResolver::eventClass();
+        return app(CatalogApi::class)->eventModelClass();
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-calendar';
@@ -191,25 +190,25 @@ class EventResource extends Resource
                 ->label('Publish')
                 ->icon('heroicon-o-check-circle')
                 ->color('success')
-                ->authorize(fn (Event $record): bool => Gate::forUser(Filament::auth()->user())->allows('publish', $record))
-                ->action(static function (Event $record): void {
+                ->authorize(fn (Model $record): bool => Gate::forUser(Filament::auth()->user())->allows('publish', $record))
+                ->action(static function (Model $record): void {
                     Gate::forUser(Filament::auth()->user())->authorize('publish', $record);
 
                     app(EventLifecycleWorkflow::class)->publish((string) $record->getKey());
                 })
-                ->visible(static fn (?Event $record): bool => $record?->status->canTransitionTo(PublishedState::class) ?? false)
+                ->visible(static fn (?Model $record): bool => $record !== null && app(CatalogApi::class)->eventCanTransitionTo((string) $record->getKey(), 'published'))
                 ->requiresConfirmation(),
             Action::make('archive')
                 ->label('Archive')
                 ->icon('heroicon-o-archive-box')
                 ->color('warning')
-                ->authorize(fn (Event $record): bool => Gate::forUser(Filament::auth()->user())->allows('archive', $record))
-                ->action(static function (Event $record): void {
+                ->authorize(fn (Model $record): bool => Gate::forUser(Filament::auth()->user())->allows('archive', $record))
+                ->action(static function (Model $record): void {
                     Gate::forUser(Filament::auth()->user())->authorize('archive', $record);
 
                     app(EventLifecycleWorkflow::class)->archive('event', (string) $record->getKey());
                 })
-                ->visible(static fn (?Event $record): bool => $record?->status->canTransitionTo(ArchivedState::class) ?? false)
+                ->visible(static fn (?Model $record): bool => $record !== null && app(CatalogApi::class)->eventCanTransitionTo((string) $record->getKey(), 'archived'))
                 ->requiresConfirmation(),
             Action::make('cancel')
                 ->label('Cancel')
@@ -218,20 +217,20 @@ class EventResource extends Resource
                 ->form([
                     Textarea::make('reason')->required(),
                 ])
-                ->authorize(fn (Event $record): bool => Gate::forUser(Filament::auth()->user())->allows('cancel', $record))
-                ->action(static function (array $data, Event $record): void {
+                ->authorize(fn (Model $record): bool => Gate::forUser(Filament::auth()->user())->allows('cancel', $record))
+                ->action(static function (array $data, Model $record): void {
                     Gate::forUser(Filament::auth()->user())->authorize('cancel', $record);
 
                     app(EventLifecycleWorkflow::class)->cancel('event', (string) $record->getKey(), $data['reason']);
                 })
-                ->visible(static fn (?Event $record): bool => $record?->status->canTransitionTo(CancelledState::class) ?? false)
+                ->visible(static fn (?Model $record): bool => $record !== null && app(CatalogApi::class)->eventCanTransitionTo((string) $record->getKey(), 'cancelled'))
                 ->requiresConfirmation(),
             Action::make('clone')
                 ->label('Clone')
                 ->icon('heroicon-o-document-duplicate')
                 ->color('gray')
-                ->authorize(fn (Event $record): bool => Gate::forUser(Filament::auth()->user())->allows('update', $record) && static::canCreate())
-                ->action(static function (Event $record): void {
+                ->authorize(fn (Model $record): bool => Gate::forUser(Filament::auth()->user())->allows('update', $record) && static::canCreate())
+                ->action(static function (Model $record): void {
                     Gate::forUser(Filament::auth()->user())->authorize('update', $record);
                     Gate::forUser(Filament::auth()->user())->authorize('create', static::getModel());
 
@@ -293,7 +292,7 @@ class EventResource extends Resource
                 ->schema([
                     TextInput::make('title')->required()->maxLength(255),
                     TextInput::make('slug')->required()->maxLength(255)->unique(ignoreRecord: true, modifyRuleUsing: static function (Unique $rule): Unique {
-                        $config = OwnerScopeConfigFactory::forModelClass(ModelResolver::eventClass());
+                        $config = OwnerScopeConfigFactory::forModelClass(static::getModel());
 
                         if (! $config->enabled) {
                             return $rule;

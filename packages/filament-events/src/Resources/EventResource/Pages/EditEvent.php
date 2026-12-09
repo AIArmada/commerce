@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\Resources\EventResource\Pages;
 
-use AIArmada\Events\Features\Catalog\Actions\ManageEventAction;
+use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\FilamentEvents\Resources\EventResource;
 use Filament\Actions\DeleteAction;
 use Filament\Facades\Filament;
@@ -20,16 +20,15 @@ final class EditEvent extends EditRecord
      */
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        $updated = app(ManageEventAction::class)->save((string) $record->getKey(), $data, Filament::auth()->user());
-        $this->record = $updated;
+        app(CatalogApi::class)->saveEvent((string) $record->getKey(), $data, Filament::auth()->user());
 
-        return $updated;
+        return $record->refresh();
     }
 
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make()->using(fn (Model $record): bool => app(ManageEventAction::class)->delete((string) $record->getKey(), Filament::auth()->user())),
+            DeleteAction::make()->using(fn (Model $record): bool => app(CatalogApi::class)->deleteEvent((string) $record->getKey(), Filament::auth()->user())),
         ];
     }
 }

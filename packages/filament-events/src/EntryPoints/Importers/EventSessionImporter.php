@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\EntryPoints\Importers;
 
-use AIArmada\Events\Features\Catalog\Actions\ImportEventSessionAction;
-use AIArmada\Events\Features\Catalog\Models\EventSession;
-use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus;
-use AIArmada\Events\Platform\ModelResolver;
+use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\FilamentEvents\EntryPoints\Importers\Concerns\AuthorizesImportedRecords;
 use AIArmada\FilamentEvents\EntryPoints\Importers\Concerns\ReadsMappedImportData;
 use Filament\Actions\Imports\Exceptions\RowImportFailedException;
@@ -15,6 +12,7 @@ use Filament\Actions\Imports\ImportColumn;
 use Filament\Actions\Imports\Importer;
 use Filament\Actions\Imports\Models\Import;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Validation\Rule;
 use LogicException;
@@ -25,14 +23,11 @@ final class EventSessionImporter extends Importer
     use ReadsMappedImportData;
 
     /**
-     * @return class-string<EventSession>
+     * @return class-string<Model>
      */
     public static function getModel(): string
     {
-        /** @var class-string<EventSession> $model */
-        $model = ModelResolver::sessionClass();
-
-        return $model;
+        return app(CatalogApi::class)->sessionModelClass();
     }
 
     public static function getColumns(): array
@@ -69,7 +64,7 @@ final class EventSessionImporter extends Importer
                 ->label('Timezone'),
             ImportColumn::make('status')
                 ->requiredMapping()
-                ->rules(['required', Rule::in(array_keys(OccurrenceStatus::options()))])
+                ->rules(['required', Rule::in(array_keys(app(CatalogApi::class)->occurrenceStatusOptions()))])
                 ->label('Status'),
             ImportColumn::make('capacity')
                 ->numeric()
@@ -82,13 +77,13 @@ final class EventSessionImporter extends Importer
         ];
     }
 
-    public function resolveRecord(): EventSession
+    public function resolveRecord(): Model
     {
         $sessionClass = static::getModel();
         $record = new $sessionClass;
 
-        if (! $record instanceof EventSession) {
-            throw new LogicException('Configured session model must extend EventSession.');
+        if (! $record instanceof Model) {
+            throw new LogicException('Configured session model must extend Model.');
         }
 
         return $record;
@@ -102,7 +97,9 @@ final class EventSessionImporter extends Importer
     public function saveRecord(): void
     {
         try {
-            $this->record = app(ImportEventSessionAction::class)->handle($this->mappedImportData(), $this->resolveImportUser());
+            $sessionId = app(CatalogApi::class)->importEventSession($this->mappedImportData(), $this->resolveImportUser());
+            $model = static::getModel();
+            $this->record = $model::query()->findOrFail($sessionId);
         } catch (AuthorizationException | ModelNotFoundException) {
             throw new RowImportFailedException('The selected event session could not be imported in the current scope.');
         }

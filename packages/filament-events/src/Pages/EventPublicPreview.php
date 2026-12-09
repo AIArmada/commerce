@@ -6,7 +6,6 @@ namespace AIArmada\FilamentEvents\Pages;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Platform\ModelResolver;
 use BackedEnum;
 use Filament\Facades\Filament;
@@ -14,6 +13,7 @@ use Filament\Infolists;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
@@ -37,7 +37,7 @@ final class EventPublicPreview extends Page
     public ?string $eventId = null;
 
     #[Locked]
-    public ?Event $event = null;
+    public ?Model $event = null;
 
     public function mount(?string $eventId = null): void
     {
@@ -47,7 +47,7 @@ final class EventPublicPreview extends Page
 
         $event = OwnerUiScope::apply(ModelResolver::eventClass()::query(), includeGlobal: false)->find($eventId);
 
-        if (! $event instanceof Event || ! Gate::forUser(Filament::auth()->user())->allows('view', $event)) {
+        if (! $event instanceof Model || ! Gate::forUser(Filament::auth()->user())->allows('view', $event)) {
             abort(404);
         }
 

@@ -6,11 +6,8 @@ namespace AIArmada\FilamentEvents\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
-use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
 use AIArmada\Customers\Models\Customer;
-use AIArmada\Events\Features\Registrations\Models\EventRegistration;
-use AIArmada\Events\Features\Registrations\States\RegistrationStatus\RegistrationStatus;
-use AIArmada\Events\Platform\ModelResolver;
+use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\FilamentEvents\EntryPoints\Exporters\EventRegistrationExporter;
 use AIArmada\FilamentEvents\EntryPoints\Exporters\Jobs\OwnerAwarePrepareCsvExport;
 use AIArmada\FilamentEvents\EntryPoints\Importers\EventRegistrationImporter;
@@ -29,6 +26,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -38,9 +36,12 @@ final class EventRegistrationResource extends Resource
 {
     protected static ?string $model = null;
 
+    /**
+     * @return class-string<Model>
+     */
     public static function getModel(): string
     {
-        return ModelResolver::registrationClass();
+        return app(RegistrationsApi::class)->registrationModelClass();
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-user-group';
@@ -87,13 +88,15 @@ final class EventRegistrationResource extends Resource
                     ->copyable(),
                 Tables\Columns\TextColumn::make('registrant.first_name')
                     ->label('Name')
-                    ->state(function (EventRegistration $record): string {
-                        $registrant = $record->registrant;
+                    ->state(function (Model $record): string {
+                        $registrant = $record->getRelationValue('registrant');
                         if ($registrant instanceof Customer) {
                             return mb_trim(($registrant->first_name ?? '') . ' ' . ($registrant->last_name ?? ''));
                         }
 
-                        return $record->displayParticipant->name ?? '';
+                        $participant = $record->getRelationValue('displayParticipant');
+
+                        return $participant instanceof Model ? (string) ($participant->getAttribute('name') ?? '') : '';
                     })
                     ->searchable(query: function (Builder $query, string $search): Builder {
                         $pattern = LikeSearch::contains($search);
@@ -111,14 +114,14 @@ final class EventRegistrationResource extends Resource
                     }),
                 Tables\Columns\TextColumn::make('registrant.email')
                     ->label('Email')
-                    ->state(function (EventRegistration $record): ?string {
-                        $registrant = $record->registrant;
+                    ->state(function (Model $record): ?string {
+                        $registrant = $record->getRelationValue('registrant');
                         if ($registrant instanceof Customer) {
                             return static::registrantContact($registrant, 'email')
-                                ?? $record->displayParticipant?->resolveEmail();
+                                ?? static::participantContact($record, 'email');
                         }
 
-                        return $record->displayParticipant?->resolveEmail();
+                        return static::participantContact($record, 'email');
                     })
                     ->copyable()
                     ->searchable(query: function (Builder $query, string $search): Builder {
@@ -148,20 +151,20 @@ final class EventRegistrationResource extends Resource
                     }),
                 Tables\Columns\TextColumn::make('registrant.phone')
                     ->label('Phone')
-                    ->state(function (EventRegistration $record): ?string {
-                        $registrant = $record->registrant;
+                    ->state(function (Model $record): ?string {
+                        $registrant = $record->getRelationValue('registrant');
                         if ($registrant instanceof Customer) {
                             return static::registrantContact($registrant, 'phone')
-                                ?? $record->displayParticipant?->resolvePhone();
+                                ?? static::participantContact($record, 'phone');
                         }
 
-                        return $record->displayParticipant?->resolvePhone();
+                        return static::participantContact($record, 'phone');
                     })
                     ->copyable(),
                 Tables\Columns\TextColumn::make('registrant.company')
                     ->label('Company')
-                    ->state(function (EventRegistration $record): ?string {
-                        $registrant = $record->registrant;
+                    ->state(function (Model $record): ?string {
+                        $registrant = $record->getRelationValue('registrant');
 
                         return $registrant instanceof Customer ? $registrant->company : null;
                     }),
@@ -182,7 +185,7 @@ final class EventRegistrationResource extends Resource
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('status')
-                    ->options(RegistrationStatus::options()),
+                    ->options(app(RegistrationsApi::class)->registrationStatusOptions()),
                 Tables\Filters\SelectFilter::make('registration_type'),
                 Tables\Filters\SelectFilter::make('source'),
             ])
@@ -213,12 +216,22 @@ final class EventRegistrationResource extends Resource
             return $type === 'email' ? $customer->resolveEmail() : $customer->resolvePhone();
         }
 
-        /** @var Collection<int, ContactMethod> $contacts */
+        /** @var Collection<int, Model> $contacts */
         $contacts = $customer->getRelation('resolvableContactMethods');
-        $value = $contacts->firstWhere('type', $type)?->normalized_value;
-        $value = is_string($value) ? mb_trim($value) : '';
+        $contact = $contacts->firstWhere('type', $type);
+        $rawValue = $contact instanceof Model ? $contact->getAttribute('normalized_value') : null;
+        $value = is_string($rawValue) ? mb_trim($rawValue) : '';
 
         return $value === '' ? null : $value;
+    }
+
+    private static function participantContact(Model $record, string $type): ?string
+    {
+        $participant = $record->getRelationValue('displayParticipant');
+
+        return $participant instanceof Model
+            ? app(RegistrationsApi::class)->participantContactValue((string) $participant->getKey(), $type)
+            : null;
     }
 
     public static function infolist(Schema $schema): Schema

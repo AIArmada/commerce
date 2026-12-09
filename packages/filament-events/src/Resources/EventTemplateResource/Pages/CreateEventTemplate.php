@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\Resources\EventTemplateResource\Pages;
 
-use AIArmada\Events\Features\Catalog\Actions\ManageEventTemplateAction;
+use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\FilamentEvents\Resources\EventTemplateResource;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\CreateRecord;
@@ -19,6 +19,9 @@ final class CreateEventTemplate extends CreateRecord
      */
     protected function handleRecordCreation(array $data): Model
     {
-        return app(ManageEventTemplateAction::class)->save(null, $data, Filament::auth()->user());
+        $templateId = app(CatalogApi::class)->saveEventTemplate(null, $data, Filament::auth()->user());
+        $model = static::getResource()::getModel();
+
+        return $model::query()->findOrFail($templateId);
     }
 }

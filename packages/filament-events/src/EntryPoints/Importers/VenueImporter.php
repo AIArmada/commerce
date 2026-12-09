@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\EntryPoints\Importers;
 
-use AIArmada\Events\Features\Venues\Actions\ImportVenueAction;
-use AIArmada\Events\Features\Venues\Models\Venue;
-use AIArmada\Events\Platform\ModelResolver;
+use AIArmada\Events\Features\Venues\Api\VenuesApi;
 use AIArmada\FilamentEvents\EntryPoints\Importers\Concerns\AuthorizesImportedRecords;
 use AIArmada\FilamentEvents\EntryPoints\Importers\Concerns\ReadsMappedImportData;
 use Filament\Actions\Imports\Exceptions\RowImportFailedException;
@@ -14,6 +12,7 @@ use Filament\Actions\Imports\ImportColumn;
 use Filament\Actions\Imports\Importer;
 use Filament\Actions\Imports\Models\Import;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use LogicException;
 
@@ -23,14 +22,11 @@ final class VenueImporter extends Importer
     use ReadsMappedImportData;
 
     /**
-     * @return class-string<Venue>
+     * @return class-string<Model>
      */
     public static function getModel(): string
     {
-        /** @var class-string<Venue> $model */
-        $model = ModelResolver::venueClass();
-
-        return $model;
+        return app(VenuesApi::class)->venueModelClass();
     }
 
     public static function getColumns(): array
@@ -69,13 +65,13 @@ final class VenueImporter extends Importer
         ];
     }
 
-    public function resolveRecord(): Venue
+    public function resolveRecord(): Model
     {
         $venueClass = static::getModel();
         $record = new $venueClass;
 
-        if (! $record instanceof Venue) {
-            throw new LogicException('Configured venue model must extend Venue.');
+        if (! $record instanceof Model) {
+            throw new LogicException('Configured venue model must extend Model.');
         }
 
         return $record;
@@ -89,7 +85,9 @@ final class VenueImporter extends Importer
     public function saveRecord(): void
     {
         try {
-            $this->record = app(ImportVenueAction::class)->handle(null, $this->mappedImportData(), $this->resolveImportUser());
+            $venueId = app(VenuesApi::class)->importVenue($this->mappedImportData(), $this->resolveImportUser());
+            $model = static::getModel();
+            $this->record = $model::query()->findOrFail($venueId);
         } catch (AuthorizationException | ModelNotFoundException) {
             throw new RowImportFailedException('The selected venue could not be imported in the current scope.');
         }
