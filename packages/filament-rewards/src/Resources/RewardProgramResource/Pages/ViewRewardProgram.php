@@ -9,10 +9,9 @@ use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardVerificationLevel;
-use AIArmada\Rewards\Features\Entitlements\Actions\PreviewRewardQualificationAction;
-use AIArmada\Rewards\Features\Programs\Actions\PublishRewardProgramVersionAction;
-use AIArmada\Rewards\Features\Programs\Actions\TransitionRewardProgramStatusAction;
-use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
+use AIArmada\Rewards\Enums\RewardProgramMode;
+use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardAdminApi;
+use AIArmada\Rewards\Features\Programs\Api\RewardProgramAdminApi;
 use AIArmada\Rewards\Support\RewardPresetBuilders;
 use AIArmada\Rewards\Support\RewardPublishAssembler;
 use AIArmada\Rewards\Support\RewardRuleValidator;
@@ -29,6 +28,7 @@ use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Auth\Access\Authorizable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -49,11 +49,12 @@ class ViewRewardProgram extends ViewRecord
         ];
     }
 
-    private function programRecord(): RewardProgram
+    private function programRecord(): Model
     {
         $record = $this->getRecord();
+        $modelClass = RewardProgramResource::getModel();
 
-        abort_unless($record instanceof RewardProgram, 404);
+        abort_unless($record instanceof $modelClass, 404);
         abort_unless(RewardProgramResource::canView($record), 403);
 
         return $record;
@@ -76,14 +77,14 @@ class ViewRewardProgram extends ViewRecord
                 abort_unless($staff instanceof Authorizable && Gate::forUser($staff)->allows('publishVersion', $program), 403);
 
                 try {
-                    $payload = RewardPublishAssembler::assemble($program->mode, $data);
+                    $payload = RewardPublishAssembler::assemble(RewardProgramMode::from(app(RewardProgramAdminApi::class)->programMode((string) $program->getKey())), $data);
                 } catch (InvalidArgumentException $exception) {
                     throw ValidationException::withMessages([$this->publishErrorField($exception) => $exception->getMessage()]);
                 }
 
                 try {
-                    PublishRewardProgramVersionAction::run(
-                        $program,
+                    app(RewardProgramAdminApi::class)->publishVersion(
+                        (string) $program->getKey(),
                         CarbonImmutable::parse((string) $data['effective_from']),
                         $payload['rules'],
                         $payload['terms'],
@@ -121,7 +122,7 @@ class ViewRewardProgram extends ViewRecord
      */
     private function publishSchema(): array
     {
-        $mode = $this->programRecord()->mode;
+        $mode = RewardProgramMode::from(app(RewardProgramAdminApi::class)->programMode((string) $this->programRecord()->getKey()));
         $preset = RewardPresetBuilders::for($mode);
         $rules = $preset['rules'];
         $terms = $preset['terms'];
@@ -398,7 +399,7 @@ class ViewRewardProgram extends ViewRecord
                 abort_unless($staff instanceof Authorizable && Gate::forUser($staff)->allows('transitionStatus', $program), 403);
 
                 try {
-                    TransitionRewardProgramStatusAction::run($program, (string) $data['to']);
+                    app(RewardProgramAdminApi::class)->transitionStatus((string) $program->getKey(), (string) $data['to']);
                 } catch (InvalidArgumentException $exception) {
                     throw ValidationException::withMessages(['to' => $exception->getMessage()]);
                 }
@@ -444,7 +445,7 @@ class ViewRewardProgram extends ViewRecord
                 Toggle::make('is_claimed_identity')->label('Claimed identity')->default(true),
                 Toggle::make('self_credit')->label('Actor is the sharer (self credit)')->default(false),
             ])
-            ->action(function (array $data, PreviewRewardQualificationAction $preview): void {
+            ->action(function (array $data): void {
                 $staff = RewardAdminPresenter::staffActor();
                 $program = $this->programRecord();
                 abort_unless($staff instanceof Authorizable && Gate::forUser($staff)->allows('previewQualification', $program), 403);
@@ -453,9 +454,9 @@ class ViewRewardProgram extends ViewRecord
                 $sharerId = ($data['self_credit'] ?? false) ? $actorId : '22222222-2222-4222-8222-222222222222';
 
                 try {
-                    $result = $preview->handle(
+                    $result = app(RewardAwardAdminApi::class)->previewQualification(
                         (string) $program->getKey(),
-                        RewardComponent::from((string) $data['component']),
+                        (string) $data['component'],
                         [
                             'source_business_key' => 'fixture:preview:' . (string) $data['outcome'],
                             'outcome' => (string) $data['outcome'],

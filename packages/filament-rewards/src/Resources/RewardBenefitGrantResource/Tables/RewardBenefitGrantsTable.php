@@ -6,13 +6,7 @@ namespace AIArmada\FilamentRewards\Resources\RewardBenefitGrantResource\Tables;
 
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Enums\RewardBenefitGrantStatus;
-use AIArmada\Rewards\Features\Benefits\Actions\CancelRewardBenefitGrantAction;
-use AIArmada\Rewards\Features\Benefits\Actions\ConsumeRewardBenefitAction;
-use AIArmada\Rewards\Features\Benefits\Actions\ExpireRewardBenefitGrantAction;
-use AIArmada\Rewards\Features\Benefits\Actions\FulfillRewardBenefitAction;
-use AIArmada\Rewards\Features\Benefits\Actions\RecordRewardBenefitRecallAction;
-use AIArmada\Rewards\Features\Benefits\Actions\RevokeRewardBenefitGrantAction;
-use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitGrant;
+use AIArmada\Rewards\Features\Benefits\Api\RewardBenefitAdminApi;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -22,6 +16,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Auth\Access\Authorizable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -36,10 +31,16 @@ class RewardBenefitGrantsTable
                 TextColumn::make('grant_key')->label('Grant')->searchable(),
                 TextColumn::make('item_title')
                     ->label('Benefit')
-                    ->state(fn (RewardBenefitGrant $record): string => (string) ($record->item->title ?? $record->item_id)),
+                    ->state(static function (Model $record): string {
+                        $item = $record->getRelationValue('item');
+
+                        return $item instanceof Model
+                            ? (string) ($item->getAttribute('title') ?? $record->getAttribute('item_id'))
+                            : (string) $record->getAttribute('item_id');
+                    }),
                 TextColumn::make('recipient_label')
                     ->label('Recipient')
-                    ->state(fn (RewardBenefitGrant $record): string => RewardAdminPresenter::recipientLabelFor($record))
+                    ->state(fn (Model $record): string => RewardAdminPresenter::recipientLabelFor($record))
                     ->searchable(query: fn ($query, string $search) => $query->where('recipient_id', $search)),
                 TextColumn::make('quantity')->numeric(),
                 TextColumn::make('status')->badge(),
@@ -67,14 +68,14 @@ class RewardBenefitGrantsTable
                     ->modalHeading('Fulfill grant')
                     ->modalDescription('Captures held points, consumes held stock, and issues once. Manual handoffs need a reference; coupons issue from frozen voucher terms.')
                     ->schema([TextInput::make('handoff_reference')->label('Handoff reference (manual only)')->maxLength(191)])
-                    ->visible(fn (RewardBenefitGrant $record): bool => $record->status === RewardBenefitGrantStatus::Reserved)
-                    ->action(function (RewardBenefitGrant $record, array $data, FulfillRewardBenefitAction $fulfill): void {
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === RewardBenefitGrantStatus::Reserved)
+                    ->action(function (Model $record, array $data): void {
                         $staff = RewardAdminPresenter::staffActor();
                         abort_unless($staff !== null, 403);
                         abort_unless($staff instanceof Authorizable && Gate::forUser($staff)->allows('fulfill', $record), 403);
 
                         try {
-                            $fulfill->handle($record, array_filter(['handoff_reference' => (string) ($data['handoff_reference'] ?? '')]), 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole());
+                            app(RewardBenefitAdminApi::class)->fulfillGrant((string) $record->getKey(), array_filter(['handoff_reference' => (string) ($data['handoff_reference'] ?? '')]), 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole());
                         } catch (InvalidArgumentException $exception) {
                             throw ValidationException::withMessages(['handoff_reference' => $exception->getMessage()]);
                         }
@@ -91,14 +92,14 @@ class RewardBenefitGrantsTable
                         TextInput::make('use_reference')->label('Use reference (manual)')->maxLength(191),
                         TextInput::make('voucher_usage_id')->label('Voucher usage id (coupon)')->maxLength(191),
                     ])
-                    ->visible(fn (RewardBenefitGrant $record): bool => $record->status === RewardBenefitGrantStatus::Issued)
-                    ->action(function (RewardBenefitGrant $record, array $data, ConsumeRewardBenefitAction $consume): void {
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === RewardBenefitGrantStatus::Issued)
+                    ->action(function (Model $record, array $data): void {
                         $staff = RewardAdminPresenter::staffActor();
                         abort_unless($staff !== null, 403);
                         abort_unless($staff instanceof Authorizable && Gate::forUser($staff)->allows('consume', $record), 403);
 
                         try {
-                            $consume->handle($record, array_filter($data), 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole());
+                            app(RewardBenefitAdminApi::class)->consumeGrant((string) $record->getKey(), array_filter($data), 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole());
                         } catch (InvalidArgumentException $exception) {
                             throw ValidationException::withMessages(['use_reference' => $exception->getMessage()]);
                         }
@@ -113,14 +114,14 @@ class RewardBenefitGrantsTable
                     ->modalHeading('Cancel reserved grant')
                     ->modalDescription('Restores held points and stock exactly once.')
                     ->schema([Textarea::make('reason')->label('Reason')->required()->maxLength(2000)->rows(3)])
-                    ->visible(fn (RewardBenefitGrant $record): bool => $record->status === RewardBenefitGrantStatus::Reserved)
-                    ->action(function (RewardBenefitGrant $record, array $data, CancelRewardBenefitGrantAction $cancel): void {
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === RewardBenefitGrantStatus::Reserved)
+                    ->action(function (Model $record, array $data): void {
                         $staff = RewardAdminPresenter::staffActor();
                         abort_unless($staff !== null, 403);
                         abort_unless($staff instanceof Authorizable && Gate::forUser($staff)->allows('cancel', $record), 403);
 
                         try {
-                            $cancel->handle($record, 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole(), (string) $data['reason']);
+                            app(RewardBenefitAdminApi::class)->cancelGrant((string) $record->getKey(), 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole(), (string) $data['reason']);
                         } catch (InvalidArgumentException $exception) {
                             throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
                         }
@@ -134,16 +135,21 @@ class RewardBenefitGrantsTable
                     ->modalHeading('Record manual recall')
                     ->modalDescription('Proof the handed-over benefit was taken back. Revocation of a manual grant requires this reference.')
                     ->schema([TextInput::make('recall_reference')->label('Recall reference')->required()->maxLength(191)])
-                    ->visible(fn (RewardBenefitGrant $record): bool => $record->status === RewardBenefitGrantStatus::Issued
-                        && (string) $record->fulfillment_adapter === 'manual'
-                        && mb_trim((string) (($record->evidence ?? [])['recall_reference'] ?? '')) === '')
-                    ->action(function (RewardBenefitGrant $record, array $data, RecordRewardBenefitRecallAction $recall): void {
+                    ->visible(static function (Model $record): bool {
+                        $evidence = $record->getAttribute('evidence');
+                        $evidence = is_array($evidence) ? $evidence : [];
+
+                        return $record->getAttribute('status') === RewardBenefitGrantStatus::Issued
+                            && (string) $record->getAttribute('fulfillment_adapter') === 'manual'
+                            && mb_trim((string) ($evidence['recall_reference'] ?? '')) === '';
+                    })
+                    ->action(function (Model $record, array $data): void {
                         $staff = RewardAdminPresenter::staffActor();
                         abort_unless($staff !== null, 403);
                         abort_unless($staff instanceof Authorizable && Gate::forUser($staff)->allows('recordRecall', $record), 403);
 
                         try {
-                            $recall->handle($record, (string) $data['recall_reference'], 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole());
+                            app(RewardBenefitAdminApi::class)->recordGrantRecall((string) $record->getKey(), (string) $data['recall_reference'], 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole());
                         } catch (InvalidArgumentException $exception) {
                             throw ValidationException::withMessages(['recall_reference' => $exception->getMessage()]);
                         }
@@ -158,14 +164,14 @@ class RewardBenefitGrantsTable
                     ->modalHeading('Revoke unused grant')
                     ->modalDescription('Revokes only when unused (coupon usage blocks). Manual grants need a recorded recall reference on the grant evidence.')
                     ->schema([Textarea::make('reason')->label('Reason')->required()->maxLength(2000)->rows(3)])
-                    ->visible(fn (RewardBenefitGrant $record): bool => $record->status === RewardBenefitGrantStatus::Issued)
-                    ->action(function (RewardBenefitGrant $record, array $data, RevokeRewardBenefitGrantAction $revoke): void {
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === RewardBenefitGrantStatus::Issued)
+                    ->action(function (Model $record, array $data): void {
                         $staff = RewardAdminPresenter::staffActor();
                         abort_unless($staff !== null, 403);
                         abort_unless($staff instanceof Authorizable && Gate::forUser($staff)->allows('revoke', $record), 403);
 
                         try {
-                            $revoke->handle($record, 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole(), (string) $data['reason']);
+                            app(RewardBenefitAdminApi::class)->revokeGrant((string) $record->getKey(), 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole(), (string) $data['reason']);
                         } catch (InvalidArgumentException $exception) {
                             throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
                         }
@@ -179,14 +185,14 @@ class RewardBenefitGrantsTable
                     ->requiresConfirmation()
                     ->modalHeading('Expire reserved grant')
                     ->modalDescription('Only for grants on expired catalog items; restores once and closes as expired.')
-                    ->visible(fn (RewardBenefitGrant $record): bool => $record->status === RewardBenefitGrantStatus::Reserved)
-                    ->action(function (RewardBenefitGrant $record, ExpireRewardBenefitGrantAction $expire): void {
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === RewardBenefitGrantStatus::Reserved)
+                    ->action(function (Model $record): void {
                         $staff = RewardAdminPresenter::staffActor();
                         abort_unless($staff !== null, 403);
                         abort_unless($staff instanceof Authorizable && Gate::forUser($staff)->allows('expire', $record), 403);
 
                         try {
-                            $expire->handle($record, 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole());
+                            app(RewardBenefitAdminApi::class)->expireGrant((string) $record->getKey(), 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole());
                         } catch (InvalidArgumentException $exception) {
                             Notification::make()->title('Expiry refused')->body($exception->getMessage())->danger()->send();
 

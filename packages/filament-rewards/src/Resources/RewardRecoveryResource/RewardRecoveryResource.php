@@ -8,11 +8,12 @@ use AIArmada\FilamentRewards\Queries\RewardProgramScopeQuery;
 use AIArmada\FilamentRewards\Resources\RewardRecoveryResource\Pages\ListRewardRecoveries;
 use AIArmada\FilamentRewards\Resources\RewardRecoveryResource\Tables\RewardRecoveriesTable;
 use AIArmada\FilamentRewards\Resources\StaffRewardResource;
-use AIArmada\Rewards\Features\Entitlements\Models\RewardRecovery;
+use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardAdminApi;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Override;
 use UnitEnum;
 
@@ -28,7 +29,13 @@ class RewardRecoveryResource extends StaffRewardResource
         return config('filament-rewards.navigation.sort.recoveries');
     }
 
-    protected static ?string $model = RewardRecovery::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(RewardAwardAdminApi::class)->recoveryModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedScale;
 

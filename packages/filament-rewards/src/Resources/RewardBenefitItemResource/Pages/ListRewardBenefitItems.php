@@ -7,8 +7,7 @@ namespace AIArmada\FilamentRewards\Resources\RewardBenefitItemResource\Pages;
 use AIArmada\FilamentRewards\Resources\Concerns\PreloadsRewardAdminLookups;
 use AIArmada\FilamentRewards\Resources\RewardBenefitItemResource\RewardBenefitItemResource;
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
-use AIArmada\Rewards\Features\Benefits\Actions\CreateRewardBenefitItemAction;
-use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitItem;
+use AIArmada\Rewards\Features\Benefits\Api\RewardBenefitAdminApi;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramDirectoryApi;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -62,10 +61,10 @@ class ListRewardBenefitItems extends ListRecords
                     TextInput::make('coupon_value')->label('Coupon value (minor units)')->numeric()->minValue(1),
                     TextInput::make('coupon_currency')->label('Coupon currency')->maxLength(3)->default('MYR'),
                 ])
-                ->action(function (array $data, CreateRewardBenefitItemAction $create): void {
+                ->action(function (array $data): void {
                     $staff = RewardAdminPresenter::staffActor();
                     abort_unless($staff !== null, 403);
-                    abort_unless($staff instanceof Authorizable && Gate::forUser($staff)->allows('create', [RewardBenefitItem::class, (string) ($data['program_id'] ?? '')]), 403);
+                    abort_unless($staff instanceof Authorizable && Gate::forUser($staff)->allows('create', [app(RewardBenefitAdminApi::class)->benefitItemModelClass(), (string) ($data['program_id'] ?? '')]), 403);
 
                     $conditions = array_values(array_filter(array_map(
                         static fn (string $line): string => mb_trim($line),
@@ -83,7 +82,7 @@ class ListRewardBenefitItems extends ListRecords
                     }
 
                     try {
-                        $create->handle(
+                        app(RewardBenefitAdminApi::class)->createBenefitItem(
                             (string) $data['program_id'],
                             (string) $data['benefit_key'],
                             (string) $data['title'],

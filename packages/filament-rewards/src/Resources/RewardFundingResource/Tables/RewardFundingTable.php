@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\FilamentRewards\Resources\RewardFundingResource\Tables;
 
 use AIArmada\FilamentRewards\Queries\RewardProgramScopeQuery;
-use AIArmada\Rewards\Features\Finance\Models\RewardFundingEntry;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 class RewardFundingTable
 {
@@ -20,13 +20,13 @@ class RewardFundingTable
             ->columns([
                 TextColumn::make('program_title')
                     ->label('Program')
-                    ->state(fn (RewardFundingEntry $record): string => (string) ($record->getAttribute('program_title') ?? $record->program_id)),
+                    ->state(fn (Model $record): string => (string) ($record->getAttribute('program_title') ?? $record->getAttribute('program_id'))),
                 TextColumn::make('currency')->badge(),
                 TextColumn::make('amount_minor')->label('Amount (minor)')->numeric(),
                 TextColumn::make('source_ref')->label('Source ref')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('balances')
                     ->label('Funded / Avail')
-                    ->state(fn (RewardFundingEntry $record): string => ((int) $record->getAttribute('funded_minor')) . ' / ' . ((int) $record->getAttribute('available_minor'))),
+                    ->state(fn (Model $record): string => ((int) $record->getAttribute('funded_minor')) . ' / ' . ((int) $record->getAttribute('available_minor'))),
                 TextColumn::make('funded_at')->dateTime()->sortable(),
             ]);
     }

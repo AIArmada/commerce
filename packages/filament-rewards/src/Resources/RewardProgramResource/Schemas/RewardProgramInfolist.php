@@ -9,11 +9,11 @@ use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramDirectoryApi;
 use AIArmada\Rewards\Features\Programs\Api\RewardVersionSummary;
-use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 
 class RewardProgramInfolist
 {
@@ -44,44 +44,44 @@ class RewardProgramInfolist
                     Grid::make(3)->schema([
                         TextEntry::make('current_version')
                             ->label('Version')
-                            ->state(fn (RewardProgram $record): string => self::currentVersionLabel($record)),
+                            ->state(fn (Model $record): string => self::currentVersionLabel($record)),
                         TextEntry::make('version_effective_from')
                             ->label('Effective from')
-                            ->state(fn (RewardProgram $record): ?string => self::currentVersionEffectiveFrom($record))
+                            ->state(fn (Model $record): ?string => self::currentVersionEffectiveFrom($record))
                             ->placeholder('-'),
                         TextEntry::make('material_terms_hash')
                             ->label('Material terms hash')
-                            ->state(fn (RewardProgram $record): ?string => self::currentVersionHash($record))
+                            ->state(fn (Model $record): ?string => self::currentVersionHash($record))
                             ->placeholder('-'),
                         TextEntry::make('version_count')
                             ->label('Published versions')
-                            ->state(fn (RewardProgram $record): int => app(RewardProgramDirectoryApi::class)->versionCount((string) $record->getKey())),
+                            ->state(fn (Model $record): int => app(RewardProgramDirectoryApi::class)->versionCount((string) $record->getKey())),
                         TextEntry::make('enrollment_count')
                             ->label('Enrollments')
-                            ->state(fn (RewardProgram $record): int => app(RewardEnrollmentConsentApi::class)->countForProgram((string) $record->getKey())),
+                            ->state(fn (Model $record): int => app(RewardEnrollmentConsentApi::class)->countForProgram((string) $record->getKey())),
                     ]),
                 ]),
         ]);
     }
 
-    private static function currentVersionLabel(RewardProgram $record): string
+    private static function currentVersionLabel(Model $record): string
     {
         $version = self::currentVersion($record);
 
         return $version !== null ? 'v' . $version->version : 'None published';
     }
 
-    private static function currentVersionEffectiveFrom(RewardProgram $record): ?string
+    private static function currentVersionEffectiveFrom(Model $record): ?string
     {
         return self::currentVersion($record)?->effectiveFrom;
     }
 
-    private static function currentVersionHash(RewardProgram $record): ?string
+    private static function currentVersionHash(Model $record): ?string
     {
         return self::currentVersion($record)?->materialTermsHash;
     }
 
-    private static function currentVersion(RewardProgram $record): ?RewardVersionSummary
+    private static function currentVersion(Model $record): ?RewardVersionSummary
     {
         return app(RewardAdminLookupCache::class)->remember(
             'program-current-version:' . (string) $record->getKey(),

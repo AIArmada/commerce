@@ -7,8 +7,7 @@ namespace AIArmada\FilamentRewards\Resources\RewardProgramResource\Pages;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentRewards\Queries\RewardProgramOwnerQuery;
 use AIArmada\FilamentRewards\Resources\RewardProgramResource\RewardProgramResource;
-use AIArmada\Rewards\Features\Programs\Actions\CreateRewardProgramAction;
-use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
+use AIArmada\Rewards\Features\Programs\Api\RewardProgramAdminApi;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
@@ -28,12 +27,12 @@ class CreateRewardProgram extends CreateRecord
         $owner = self::resolveOwner($data);
 
         try {
-            $program = OwnerContext::withOwner($owner, static fn (): RewardProgram => CreateRewardProgramAction::run(
+            $programId = OwnerContext::withOwner($owner, static fn (): string => app(RewardProgramAdminApi::class)->createProgram(
                 (string) ($data['family_key'] ?? ''),
                 (string) ($data['title'] ?? ''),
                 (string) ($data['mode'] ?? ''),
-                $owner,
-                null,
+                $owner?->getMorphClass(),
+                $owner !== null ? (string) $owner->getKey() : null,
                 (string) ($data['purpose'] ?? ''),
             ));
         } catch (InvalidArgumentException $exception) {
@@ -42,15 +41,17 @@ class CreateRewardProgram extends CreateRecord
             ]);
         }
 
-        return $program;
+        $model = static::getResource()::getModel();
+
+        return $model::query()->findOrFail($programId);
     }
 
     /**
      * Resolve the submitted owner alias against the panel's configured owner
      * types and load the referenced record server-side. The form's Select only
      * presents configured aliases; the handler never trusts the submitted
-     * alias or id, and hands the action a Model so it stores the morph class
-     * (never the config alias) as `owner_type`.
+     * alias or id, and hands the action the owner's morph class and key so it
+     * stores the morph class (never the config alias) as `owner_type`.
      *
      * @param  array<string, mixed>  $data
      */
@@ -94,7 +95,6 @@ class CreateRewardProgram extends CreateRecord
 
     protected function getRedirectUrl(): string
     {
-        /** @var RewardProgram $record */
         $record = $this->getRecord();
 
         return RewardProgramResource::getUrl('view', ['record' => $record]);

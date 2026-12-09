@@ -7,12 +7,12 @@ namespace AIArmada\FilamentRewards\Resources\RewardAppealResource\Schemas;
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardLockApi;
 use AIArmada\Rewards\Features\Entitlements\Api\RewardDecisionHistoryApi;
-use AIArmada\Rewards\Features\Entitlements\Models\RewardAppeal;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 
 class RewardAppealInfolist
 {
@@ -24,8 +24,8 @@ class RewardAppealInfolist
                     Grid::make(3)->schema([
                         TextEntry::make('member')
                             ->label('Member')
-                            ->state(function (RewardAppeal $record): string {
-                                $award = app(RewardAwardLockApi::class)->findAwardDecision((string) $record->award_id);
+                            ->state(function (Model $record): string {
+                                $award = app(RewardAwardLockApi::class)->findAwardDecision((string) $record->getAttribute('award_id'));
 
                                 return $award !== null
                                     ? RewardAdminPresenter::recipientLabel($award->recipientType, $award->recipientId)
@@ -48,7 +48,7 @@ class RewardAppealInfolist
                 ->schema([
                     RepeatableEntry::make('decisions')
                         ->label('')
-                        ->state(fn (RewardAppeal $record): array => app(RewardDecisionHistoryApi::class)->appealHistory((string) $record->getKey()))
+                        ->state(fn (Model $record): array => app(RewardDecisionHistoryApi::class)->appealHistory((string) $record->getKey()))
                         ->schema([
                             TextEntry::make('transition')->label('Transition'),
                             TextEntry::make('reason')->label('Reason')->columnSpan(2),

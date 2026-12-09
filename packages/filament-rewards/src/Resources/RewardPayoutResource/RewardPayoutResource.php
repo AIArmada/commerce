@@ -8,11 +8,12 @@ use AIArmada\FilamentRewards\Queries\RewardProgramScopeQuery;
 use AIArmada\FilamentRewards\Resources\RewardPayoutResource\Pages\ListRewardPayouts;
 use AIArmada\FilamentRewards\Resources\RewardPayoutResource\Tables\RewardPayoutsTable;
 use AIArmada\FilamentRewards\Resources\StaffRewardResource;
-use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
+use AIArmada\Rewards\Features\Finance\Api\RewardFinanceAdminApi;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Override;
 use UnitEnum;
 
@@ -28,7 +29,13 @@ class RewardPayoutResource extends StaffRewardResource
         return config('filament-rewards.navigation.sort.payouts');
     }
 
-    protected static ?string $model = RewardPayoutRequest::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(RewardFinanceAdminApi::class)->payoutRequestModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedCurrencyDollar;
 

@@ -9,7 +9,7 @@ use AIArmada\FilamentRewards\Resources\RewardFraudResource\Pages\ListRewardFraud
 use AIArmada\FilamentRewards\Resources\RewardFraudResource\Tables\RewardFraudTable;
 use AIArmada\FilamentRewards\Resources\StaffRewardResource;
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
-use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
+use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardAdminApi;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
@@ -30,7 +30,13 @@ class RewardFraudResource extends StaffRewardResource
         return config('filament-rewards.navigation.sort.fraud');
     }
 
-    protected static ?string $model = RewardAward::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(RewardAwardAdminApi::class)->awardModelClass();
+    }
 
     protected static ?string $slug = 'reward-fraud-stewardship';
 

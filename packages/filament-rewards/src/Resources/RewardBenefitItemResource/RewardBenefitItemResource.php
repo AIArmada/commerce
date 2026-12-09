@@ -8,11 +8,12 @@ use AIArmada\FilamentRewards\Queries\RewardProgramScopeQuery;
 use AIArmada\FilamentRewards\Resources\RewardBenefitItemResource\Pages\ListRewardBenefitItems;
 use AIArmada\FilamentRewards\Resources\RewardBenefitItemResource\Tables\RewardBenefitItemsTable;
 use AIArmada\FilamentRewards\Resources\StaffRewardResource;
-use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitItem;
+use AIArmada\Rewards\Features\Benefits\Api\RewardBenefitAdminApi;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Override;
 use UnitEnum;
 
@@ -28,7 +29,13 @@ class RewardBenefitItemResource extends StaffRewardResource
         return config('filament-rewards.navigation.sort.benefit_items');
     }
 
-    protected static ?string $model = RewardBenefitItem::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(RewardBenefitAdminApi::class)->benefitItemModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedGift;
 

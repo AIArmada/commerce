@@ -10,12 +10,13 @@ use AIArmada\FilamentRewards\Resources\RewardAwardResource\Pages\ViewRewardAward
 use AIArmada\FilamentRewards\Resources\RewardAwardResource\Schemas\RewardAwardInfolist;
 use AIArmada\FilamentRewards\Resources\RewardAwardResource\Tables\RewardAwardsTable;
 use AIArmada\FilamentRewards\Resources\StaffRewardResource;
-use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
+use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardAdminApi;
 use BackedEnum;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Override;
 use UnitEnum;
 
@@ -31,7 +32,13 @@ class RewardAwardResource extends StaffRewardResource
         return config('filament-rewards.navigation.sort.awards');
     }
 
-    protected static ?string $model = RewardAward::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(RewardAwardAdminApi::class)->awardModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedCheckBadge;
 

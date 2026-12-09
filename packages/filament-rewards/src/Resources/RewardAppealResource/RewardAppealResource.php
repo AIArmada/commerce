@@ -10,12 +10,13 @@ use AIArmada\FilamentRewards\Resources\RewardAppealResource\Pages\ViewRewardAppe
 use AIArmada\FilamentRewards\Resources\RewardAppealResource\Schemas\RewardAppealInfolist;
 use AIArmada\FilamentRewards\Resources\RewardAppealResource\Tables\RewardAppealsTable;
 use AIArmada\FilamentRewards\Resources\StaffRewardResource;
-use AIArmada\Rewards\Features\Entitlements\Models\RewardAppeal;
+use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardAdminApi;
 use BackedEnum;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Override;
 use UnitEnum;
 
@@ -31,7 +32,13 @@ class RewardAppealResource extends StaffRewardResource
         return config('filament-rewards.navigation.sort.appeals');
     }
 
-    protected static ?string $model = RewardAppeal::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(RewardAwardAdminApi::class)->appealModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedChatBubbleLeftRight;
 

@@ -6,9 +6,7 @@ namespace AIArmada\FilamentRewards\Resources\RewardRecoveryResource\Tables;
 
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Enums\RewardRecoveryStatus;
-use AIArmada\Rewards\Features\Entitlements\Actions\SettleRewardRecoveryAction;
-use AIArmada\Rewards\Features\Entitlements\Actions\WriteOffRewardRecoveryAction;
-use AIArmada\Rewards\Features\Entitlements\Models\RewardRecovery;
+use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardAdminApi;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -18,6 +16,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Auth\Access\Authorizable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -33,9 +32,17 @@ class RewardRecoveriesTable
                 TextColumn::make('kind')->badge(),
                 TextColumn::make('status')->badge(),
                 TextColumn::make('value')
-                    ->state(fn (RewardRecovery $record): string => $record->amount_minor !== null
-                        ? ((string) $record->amount_minor . ' ' . (string) $record->currency)
-                        : ($record->points !== null ? ((string) $record->points . ' ' . (string) $record->unit) : 'benefit unit')),
+                    ->state(static function (Model $record): string {
+                        $amountMinor = $record->getAttribute('amount_minor');
+
+                        if ($amountMinor !== null) {
+                            return (string) $amountMinor . ' ' . (string) $record->getAttribute('currency');
+                        }
+
+                        $points = $record->getAttribute('points');
+
+                        return $points !== null ? ((string) $points . ' ' . (string) $record->getAttribute('unit')) : 'benefit unit';
+                    }),
                 TextColumn::make('opened_at')->dateTime(),
             ])
             ->filters([
@@ -51,14 +58,14 @@ class RewardRecoveriesTable
                     ->modalHeading('Settle recovery')
                     ->modalDescription('Settlement requires proof that value actually returned. Settled cash replenishes the program budget.')
                     ->schema([TextInput::make('recovery_proof')->label('Recovery proof reference')->required()->maxLength(191)])
-                    ->visible(fn (RewardRecovery $record): bool => $record->status === RewardRecoveryStatus::Open)
-                    ->action(function (RewardRecovery $record, array $data, SettleRewardRecoveryAction $settle): void {
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === RewardRecoveryStatus::Open)
+                    ->action(function (Model $record, array $data): void {
                         $staff = RewardAdminPresenter::staffActor();
                         abort_unless($staff !== null, 403);
                         abort_unless($staff instanceof Authorizable && Gate::forUser($staff)->allows('settle', $record), 403);
 
                         try {
-                            $settle->handle($record, ['recovery_proof' => (string) $data['recovery_proof']], 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole());
+                            app(RewardAwardAdminApi::class)->settleRecovery((string) $record->getKey(), ['recovery_proof' => (string) $data['recovery_proof']], 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole());
                         } catch (InvalidArgumentException $exception) {
                             throw ValidationException::withMessages(['recovery_proof' => $exception->getMessage()]);
                         }
@@ -73,14 +80,14 @@ class RewardRecoveriesTable
                     ->modalHeading('Write off recovery')
                     ->modalDescription('Closes the case without pretending value returned. No budget movement.')
                     ->schema([Textarea::make('reason')->label('Reason')->required()->maxLength(2000)->rows(3)])
-                    ->visible(fn (RewardRecovery $record): bool => $record->status === RewardRecoveryStatus::Open)
-                    ->action(function (RewardRecovery $record, array $data, WriteOffRewardRecoveryAction $writeOff): void {
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === RewardRecoveryStatus::Open)
+                    ->action(function (Model $record, array $data): void {
                         $staff = RewardAdminPresenter::staffActor();
                         abort_unless($staff !== null, 403);
                         abort_unless($staff instanceof Authorizable && Gate::forUser($staff)->allows('writeOff', $record), 403);
 
                         try {
-                            $writeOff->handle($record, 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole(), (string) $data['reason']);
+                            app(RewardAwardAdminApi::class)->writeOffRecovery((string) $record->getKey(), 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole(), (string) $data['reason']);
                         } catch (InvalidArgumentException $exception) {
                             throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
                         }

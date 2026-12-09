@@ -12,11 +12,12 @@ use AIArmada\FilamentRewards\Resources\RewardProgramResource\Schemas\RewardProgr
 use AIArmada\FilamentRewards\Resources\RewardProgramResource\Tables\RewardProgramsTable;
 use AIArmada\FilamentRewards\Resources\StaffRewardResource;
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
-use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
+use AIArmada\Rewards\Features\Programs\Api\RewardProgramAdminApi;
 use BackedEnum;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Override;
 use UnitEnum;
 
@@ -32,7 +33,13 @@ class RewardProgramResource extends StaffRewardResource
         return config('filament-rewards.navigation.sort.programs');
     }
 
-    protected static ?string $model = RewardProgram::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(RewardProgramAdminApi::class)->programModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedGift;
 

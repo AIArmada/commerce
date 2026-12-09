@@ -7,8 +7,8 @@ namespace AIArmada\FilamentRewards\Support;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\FilamentRewards\Queries\RewardProgramScopeQuery;
+use AIArmada\FilamentRewards\Resources\RewardAwardResource\RewardAwardResource;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
-use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -151,7 +151,8 @@ final class RewardAdminLookupCache
             return;
         }
 
-        $awards = RewardAward::query()
+        $awardClass = RewardAwardResource::getModel();
+        $awards = $awardClass::query()
             ->whereIn('program_id', RewardProgramScopeQuery::scopedProgramIds())
             ->whereKey(array_keys($awardIds))
             ->get(['id', 'recipient_type', 'recipient_id']);
@@ -163,15 +164,15 @@ final class RewardAdminLookupCache
         $pairs = [];
 
         foreach ($awards as $award) {
-            $pairs[(string) $award->recipient_type][(string) $award->recipient_id] = true;
+            $pairs[(string) $award->getAttribute('recipient_type')][(string) $award->getAttribute('recipient_id')] = true;
         }
 
         $this->preloadRecipientPairs($pairs);
 
         foreach ($awards as $award) {
             $this->awardRecipients[$prefix . (string) $award->getKey()] = $this->recipients[
-                $this->recipientKey((string) $award->recipient_type, (string) $award->recipient_id)
-            ] ?? (string) $award->recipient_id;
+                $this->recipientKey((string) $award->getAttribute('recipient_type'), (string) $award->getAttribute('recipient_id'))
+            ] ?? (string) $award->getAttribute('recipient_id');
         }
     }
 

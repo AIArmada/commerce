@@ -7,8 +7,7 @@ namespace AIArmada\FilamentRewards\Resources\RewardPayeeResource\Pages;
 use AIArmada\FilamentRewards\Resources\Concerns\PreloadsRewardAdminLookups;
 use AIArmada\FilamentRewards\Resources\RewardPayeeResource\RewardPayeeResource;
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
-use AIArmada\Rewards\Features\Finance\Actions\VerifyRewardPayeeAction;
-use AIArmada\Rewards\Features\Finance\Models\RewardPayee;
+use AIArmada\Rewards\Features\Finance\Api\RewardFinanceAdminApi;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -53,13 +52,13 @@ class ListRewardPayees extends ListRecords
                     TextInput::make('account_display')->label('Masked display (e.g. Bank ••1234)')->required()->maxLength(191),
                     Textarea::make('evidence_note')->label('Verification evidence')->rows(2)->maxLength(500),
                 ])
-                ->action(function (array $data, VerifyRewardPayeeAction $verify): void {
+                ->action(function (array $data): void {
                     $staff = RewardAdminPresenter::staffActor();
                     abort_unless($staff !== null, 403);
-                    abort_unless($staff instanceof Authorizable && Gate::forUser($staff)->allows('verify', RewardPayee::class), 403);
+                    abort_unless($staff instanceof Authorizable && Gate::forUser($staff)->allows('verify', app(RewardFinanceAdminApi::class)->payeeModelClass()), 403);
 
                     try {
-                        $verify->handle(
+                        app(RewardFinanceAdminApi::class)->verifyPayee(
                             'user',
                             (string) $data['recipient_id'],
                             (string) $data['method'],

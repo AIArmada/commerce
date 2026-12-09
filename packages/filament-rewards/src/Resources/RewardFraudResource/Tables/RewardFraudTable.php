@@ -8,8 +8,7 @@ use AIArmada\FilamentRewards\Support\RewardAdminLookupCache;
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardSourceFraudStatus;
-use AIArmada\Rewards\Features\Entitlements\Actions\DismissRewardFraudAction;
-use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
+use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardAdminApi;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
@@ -17,6 +16,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -30,12 +30,12 @@ class RewardFraudTable
                 TextColumn::make('component')->badge(),
                 TextColumn::make('recipient_label')
                     ->label('Recipient')
-                    ->state(fn (RewardAward $record): string => RewardAdminPresenter::recipientLabelFor($record)),
+                    ->state(fn (Model $record): string => RewardAdminPresenter::recipientLabelFor($record)),
                 TextColumn::make('status')->badge(),
                 TextColumn::make('fraud_status')
                     ->label('Fraud')
                     ->badge()
-                    ->state(fn (RewardAward $record): string => self::fraudStatusFor($record)),
+                    ->state(fn (Model $record): string => self::fraudStatusFor($record)),
                 TextColumn::make('source_business_key')->label('Source key')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('held_at')->dateTime(),
                 TextColumn::make('pending_review_at')->dateTime(),
@@ -58,15 +58,15 @@ class RewardFraudTable
                     ->modalHeading('Dismiss fraud suspicion')
                     ->modalDescription('Dismissal records reason/actor/time evidence. It is NOT award approval and clears no financial hold by itself.')
                     ->schema([Textarea::make('reason')->label('Dismissal reason')->required()->maxLength(2000)->rows(3)])
-                    ->visible(fn (RewardAward $record): bool => self::fraudStatusFor($record) !== RewardSourceFraudStatus::Clear->value
+                    ->visible(fn (Model $record): bool => self::fraudStatusFor($record) !== RewardSourceFraudStatus::Clear->value
                         && RewardAdminPresenter::canStewardFraud())
-                    ->action(function (RewardAward $record, array $data, DismissRewardFraudAction $dismiss): void {
+                    ->action(function (Model $record, array $data): void {
                         $staff = RewardAdminPresenter::staffActor();
                         abort_unless($staff !== null, 403);
                         abort_unless(RewardAdminPresenter::canStewardFraud(), 403);
 
                         try {
-                            $dismiss->handle($record, 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole(), (string) $data['reason']);
+                            app(RewardAwardAdminApi::class)->dismissFraud((string) $record->getKey(), 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole(), (string) $data['reason']);
                         } catch (InvalidArgumentException $exception) {
                             throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
                         }
@@ -76,9 +76,9 @@ class RewardFraudTable
             ]);
     }
 
-    private static function fraudStatusFor(RewardAward $record): string
+    private static function fraudStatusFor(Model $record): string
     {
-        $key = (string) $record->source_business_key;
+        $key = (string) $record->getAttribute('source_business_key');
 
         return app(RewardAdminLookupCache::class)->fraudStatus(
             $key,

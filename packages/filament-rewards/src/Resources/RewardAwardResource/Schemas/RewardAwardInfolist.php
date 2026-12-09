@@ -6,13 +6,13 @@ namespace AIArmada\FilamentRewards\Resources\RewardAwardResource\Schemas;
 
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Features\Entitlements\Api\RewardDecisionHistoryApi;
-use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramDirectoryApi;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 
 class RewardAwardInfolist
 {
@@ -24,10 +24,10 @@ class RewardAwardInfolist
                     Grid::make(3)->schema([
                         TextEntry::make('program_title')
                             ->label('Program')
-                            ->state(fn (RewardAward $record): string => (string) (app(RewardProgramDirectoryApi::class)->title((string) $record->program_id) ?? $record->family_key)),
+                            ->state(fn (Model $record): string => (string) (app(RewardProgramDirectoryApi::class)->title((string) $record->getAttribute('program_id')) ?? $record->getAttribute('family_key'))),
                         TextEntry::make('recipient')
                             ->label('Recipient')
-                            ->state(fn (RewardAward $record): string => RewardAdminPresenter::recipientLabel((string) $record->recipient_type, (string) $record->recipient_id)),
+                            ->state(fn (Model $record): string => RewardAdminPresenter::recipientLabel((string) $record->getAttribute('recipient_type'), (string) $record->getAttribute('recipient_id'))),
                         TextEntry::make('beneficiary_role')->label('Role'),
                         TextEntry::make('component')
                             ->badge()
@@ -45,7 +45,7 @@ class RewardAwardInfolist
                 ->schema([
                     RepeatableEntry::make('entries')
                         ->label('')
-                        ->state(fn (RewardAward $record): array => app(RewardDecisionHistoryApi::class)->awardHistory((string) $record->getKey()))
+                        ->state(fn (Model $record): array => app(RewardDecisionHistoryApi::class)->awardHistory((string) $record->getKey()))
                         ->schema([
                             TextEntry::make('transition')->label('Transition'),
                             TextEntry::make('reason')->label('Reason')->columnSpan(2),

@@ -9,11 +9,8 @@ use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Enums\RewardPayoutRequestStatus;
-use AIArmada\Rewards\Features\Entitlements\Actions\DismissRewardFraudAction;
-use AIArmada\Rewards\Features\Entitlements\Actions\ReverseRewardFulfillmentAction;
-use AIArmada\Rewards\Features\Entitlements\Actions\TransitionRewardAwardAction;
-use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
-use AIArmada\Rewards\Features\Finance\Actions\RequestRewardPayoutAction;
+use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardAdminApi;
+use AIArmada\Rewards\Features\Finance\Api\RewardFinanceAdminApi;
 use AIArmada\Rewards\Features\Finance\Api\RewardPayeeSelectionApi;
 use AIArmada\Rewards\Features\Finance\Api\RewardPayoutQueryApi;
 use Filament\Actions\Action;
@@ -27,6 +24,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -40,10 +38,10 @@ class RewardAwardsTable
             ->columns([
                 TextColumn::make('program_title')
                     ->label('Program')
-                    ->state(fn (RewardAward $record): string => (string) ($record->getAttribute('program_title') ?? $record->family_key)),
+                    ->state(fn (Model $record): string => (string) ($record->getAttribute('program_title') ?? $record->getAttribute('family_key'))),
                 TextColumn::make('recipient_label')
                     ->label('Recipient')
-                    ->state(fn (RewardAward $record): string => RewardAdminPresenter::recipientLabelFor($record))
+                    ->state(fn (Model $record): string => RewardAdminPresenter::recipientLabelFor($record))
                     ->searchable(query: fn ($query, string $search) => $query->where('recipient_id', $search)),
                 TextColumn::make('component')
                     ->badge()
@@ -71,10 +69,10 @@ class RewardAwardsTable
                     ->schema([
                         Textarea::make('reason')->label('Decision reason')->required()->maxLength(2000)->rows(3),
                     ])
-                    ->visible(fn (RewardAward $record): bool => in_array($record->status, [RewardAwardStatus::Held, RewardAwardStatus::PendingReview], true)
+                    ->visible(fn (Model $record): bool => in_array($record->getAttribute('status'), [RewardAwardStatus::Held, RewardAwardStatus::PendingReview], true)
                         && RewardAdminPresenter::canDecideAward($record, 'approve'))
-                    ->action(function (RewardAward $record, array $data, TransitionRewardAwardAction $transition): void {
-                        self::transition($record, RewardAwardStatus::Approved, (string) $data['reason'], $transition, 'Award approved', 'approve');
+                    ->action(function (Model $record, array $data): void {
+                        self::transition($record, RewardAwardStatus::Approved, (string) $data['reason'], 'Award approved', 'approve');
                     }),
                 Action::make('reject')
                     ->label('Reject')
@@ -84,10 +82,10 @@ class RewardAwardsTable
                     ->schema([
                         Textarea::make('reason')->label('Decision reason')->required()->maxLength(2000)->rows(3),
                     ])
-                    ->visible(fn (RewardAward $record): bool => in_array($record->status, [RewardAwardStatus::Held, RewardAwardStatus::PendingReview], true)
+                    ->visible(fn (Model $record): bool => in_array($record->getAttribute('status'), [RewardAwardStatus::Held, RewardAwardStatus::PendingReview], true)
                         && RewardAdminPresenter::canDecideAward($record, 'review'))
-                    ->action(function (RewardAward $record, array $data, TransitionRewardAwardAction $transition): void {
-                        self::transition($record, RewardAwardStatus::Rejected, (string) $data['reason'], $transition, 'Award rejected', 'review');
+                    ->action(function (Model $record, array $data): void {
+                        self::transition($record, RewardAwardStatus::Rejected, (string) $data['reason'], 'Award rejected', 'review');
                     }),
                 Action::make('reverse')
                     ->label('Reverse')
@@ -99,10 +97,10 @@ class RewardAwardsTable
                     ->schema([
                         Textarea::make('reason')->label('Reversal reason')->required()->maxLength(2000)->rows(3),
                     ])
-                    ->visible(fn (RewardAward $record): bool => in_array($record->status, [RewardAwardStatus::Approved, RewardAwardStatus::Fulfilled], true)
+                    ->visible(fn (Model $record): bool => in_array($record->getAttribute('status'), [RewardAwardStatus::Approved, RewardAwardStatus::Fulfilled], true)
                         && RewardAdminPresenter::canDecideAward($record, 'reverse'))
-                    ->action(function (RewardAward $record, array $data, TransitionRewardAwardAction $transition): void {
-                        self::reverse($record, (string) $data['reason'], $transition);
+                    ->action(function (Model $record, array $data): void {
+                        self::reverse($record, (string) $data['reason']);
                     }),
                 Action::make('dismiss_fraud')
                     ->label('Dismiss fraud')
@@ -113,13 +111,13 @@ class RewardAwardsTable
                     ->schema([
                         Textarea::make('reason')->label('Dismissal reason')->required()->maxLength(2000)->rows(3),
                     ])
-                    ->visible(fn (RewardAward $record): bool => in_array($record->status, [RewardAwardStatus::Held, RewardAwardStatus::PendingReview], true)
+                    ->visible(fn (Model $record): bool => in_array($record->getAttribute('status'), [RewardAwardStatus::Held, RewardAwardStatus::PendingReview], true)
                         && RewardAdminPresenter::canDecideAward($record, 'dismissFraud'))
-                    ->action(function (RewardAward $record, array $data, DismissRewardFraudAction $dismiss): void {
+                    ->action(function (Model $record, array $data): void {
                         $staff = self::authorize($record, 'dismissFraud');
 
                         try {
-                            $dismiss->handle($record, 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole(), (string) $data['reason']);
+                            app(RewardAwardAdminApi::class)->dismissFraud((string) $record->getKey(), 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole(), (string) $data['reason']);
                         } catch (InvalidArgumentException $exception) {
                             throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
                         }
@@ -135,7 +133,7 @@ class RewardAwardsTable
                     ->schema([
                         Select::make('payee_id')
                             ->label('Verified destination')
-                            ->options(fn (RewardAward $record): array => self::verifiedPayeeOptions($record))
+                            ->options(fn (Model $record): array => self::verifiedPayeeOptions($record))
                             ->required()
                             ->searchable(),
                         Select::make('fee_payer')
@@ -144,10 +142,10 @@ class RewardAwardsTable
                             ->default('program')
                             ->required(),
                     ])
-                    ->visible(fn (RewardAward $record): bool => $record->status === RewardAwardStatus::Approved
-                        && $record->component === RewardComponent::Cash
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === RewardAwardStatus::Approved
+                        && $record->getAttribute('component') === RewardComponent::Cash
                         && RewardAdminPresenter::canDecideAward($record, 'requestPayout'))
-                    ->action(function (RewardAward $record, array $data, RequestRewardPayoutAction $request): void {
+                    ->action(function (Model $record, array $data): void {
                         $staff = self::authorize($record, 'requestPayout');
 
                         $payeeId = (string) ($data['payee_id'] ?? '');
@@ -159,7 +157,7 @@ class RewardAwardsTable
                                 throw new InvalidArgumentException('Select a verified destination.');
                             }
 
-                            $request->handle(
+                            app(RewardFinanceAdminApi::class)->requestPayout(
                                 (string) $record->getKey(),
                                 $payeeId,
                                 $method,
@@ -184,10 +182,10 @@ class RewardAwardsTable
                     ->schema([
                         Textarea::make('reason')->label('Fulfillment note')->required()->maxLength(2000)->rows(3),
                     ])
-                    ->visible(fn (RewardAward $record): bool => $record->status === RewardAwardStatus::Approved
-                        && $record->component === RewardComponent::Cash
+                    ->visible(fn (Model $record): bool => $record->getAttribute('status') === RewardAwardStatus::Approved
+                        && $record->getAttribute('component') === RewardComponent::Cash
                         && RewardAdminPresenter::canDecideAward($record, 'fulfill'))
-                    ->action(function (RewardAward $record, array $data, TransitionRewardAwardAction $transition): void {
+                    ->action(function (Model $record, array $data): void {
                         $staff = self::authorize($record, 'fulfill');
 
                         $confirmed = app(RewardPayoutQueryApi::class)->forAward((string) $record->getKey());
@@ -197,9 +195,9 @@ class RewardAwardsTable
                         }
 
                         try {
-                            $transition->handle(
-                                $record,
-                                RewardAwardStatus::Fulfilled,
+                            app(RewardAwardAdminApi::class)->transitionAward(
+                                (string) $record->getKey(),
+                                RewardAwardStatus::Fulfilled->value,
                                 'user',
                                 (string) $staff->getAuthIdentifier(),
                                 RewardAdminPresenter::staffRole(),
@@ -215,7 +213,7 @@ class RewardAwardsTable
             ]);
     }
 
-    private static function authorize(RewardAward $record, string $ability): Authenticatable
+    private static function authorize(Model $record, string $ability): Authenticatable
     {
         $staff = RewardAdminPresenter::staffActor();
         abort_unless($staff !== null, 403);
@@ -230,22 +228,21 @@ class RewardAwardsTable
      *
      * @return array<string, string>
      */
-    private static function verifiedPayeeOptions(RewardAward $record): array
+    private static function verifiedPayeeOptions(Model $record): array
     {
         return app(RewardPayeeSelectionApi::class)->optionsForAward((string) $record->getKey());
     }
 
     private static function reverse(
-        RewardAward $record,
+        Model $record,
         string $reason,
-        TransitionRewardAwardAction $transition,
     ): void {
-        if ($record->status === RewardAwardStatus::Fulfilled) {
+        if ($record->getAttribute('status') === RewardAwardStatus::Fulfilled) {
             $staff = self::authorize($record, 'reverse');
 
             try {
-                $outcome = ReverseRewardFulfillmentAction::run(
-                    $record,
+                $recoveries = app(RewardAwardAdminApi::class)->reverseFulfillment(
+                    (string) $record->getKey(),
                     'user',
                     (string) $staff->getAuthIdentifier(),
                     RewardAdminPresenter::staffRole(),
@@ -255,8 +252,6 @@ class RewardAwardsTable
                 throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
             }
 
-            $recoveries = count($outcome['recovery_ids']);
-
             Notification::make()
                 ->title($recoveries > 0 ? "Award reversed ({$recoveries} recoveries opened)" : 'Award reversed')
                 ->success()
@@ -265,21 +260,20 @@ class RewardAwardsTable
             return;
         }
 
-        self::transition($record, RewardAwardStatus::Reversed, $reason, $transition, 'Award reversed', 'reverse');
+        self::transition($record, RewardAwardStatus::Reversed, $reason, 'Award reversed', 'reverse');
     }
 
     private static function transition(
-        RewardAward $record,
+        Model $record,
         RewardAwardStatus $to,
         string $reason,
-        TransitionRewardAwardAction $transition,
         string $successTitle,
         string $ability,
     ): void {
         $staff = self::authorize($record, $ability);
 
         try {
-            $transition->handle($record, $to, 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole(), $reason);
+            app(RewardAwardAdminApi::class)->transitionAward((string) $record->getKey(), $to->value, 'user', (string) $staff->getAuthIdentifier(), RewardAdminPresenter::staffRole(), $reason);
         } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
         }

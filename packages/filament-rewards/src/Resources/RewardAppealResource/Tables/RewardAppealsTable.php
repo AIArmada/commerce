@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\FilamentRewards\Resources\RewardAppealResource\Tables;
 
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
-use AIArmada\Rewards\Features\Entitlements\Actions\AdvanceRewardAppealAction;
-use AIArmada\Rewards\Features\Entitlements\Models\RewardAppeal;
-use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
+use AIArmada\Rewards\Enums\RewardAppealStatus;
+use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardAdminApi;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
@@ -17,6 +16,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -29,7 +29,7 @@ class RewardAppealsTable
             ->columns([
                 TextColumn::make('award_recipient')
                     ->label('Member')
-                    ->state(fn (RewardAppeal $record): string => self::recipientLabel($record)),
+                    ->state(fn (Model $record): string => self::recipientLabel($record)),
                 TextColumn::make('status')
                     ->badge()
                     ->formatStateUsing(fn (mixed $state): string => RewardAdminPresenter::statusLabel($state))
@@ -56,23 +56,28 @@ class RewardAppealsTable
                     ->requiresConfirmation()
                     ->modalHeading('Decide appeal')
                     ->modalDescription('Overturning appends a merit override on the award; it never rewrites the original fact or policy.')
-                    ->schema(fn (RewardAppeal $record): array => [
+                    ->schema(fn (Model $record): array => [
                         Select::make('to')
                             ->label('Decision')
                             ->options(self::transitionOptions($record))
                             ->required(),
                         Textarea::make('reason')->label('Decision reason')->required()->maxLength(2000)->rows(3),
                     ])
-                    ->visible(fn (RewardAppeal $record): bool => $record->status->allowedTransitions() !== []
-                        && RewardAdminPresenter::canDecideAward($record, 'decide'))
-                    ->action(function (RewardAppeal $record, array $data, AdvanceRewardAppealAction $advance): void {
+                    ->visible(static function (Model $record): bool {
+                        $status = $record->getAttribute('status');
+
+                        return $status instanceof RewardAppealStatus
+                            && $status->allowedTransitions() !== []
+                            && RewardAdminPresenter::canDecideAward($record, 'decide');
+                    })
+                    ->action(function (Model $record, array $data): void {
                         $staff = RewardAdminPresenter::staffActor();
                         abort_unless($staff !== null, 403);
                         abort_unless(RewardAdminPresenter::canDecideAward($record, 'decide'), 403);
 
                         try {
-                            $advance->handle(
-                                $record,
+                            app(RewardAwardAdminApi::class)->advanceAppeal(
+                                (string) $record->getKey(),
                                 (string) $data['to'],
                                 'user',
                                 (string) $staff->getAuthIdentifier(),
@@ -88,11 +93,11 @@ class RewardAppealsTable
             ]);
     }
 
-    private static function recipientLabel(RewardAppeal $record): string
+    private static function recipientLabel(Model $record): string
     {
         $award = $record->relationLoaded('award') ? $record->getRelation('award') : null;
 
-        if (! $award instanceof RewardAward) {
+        if (! $award instanceof Model) {
             return '-';
         }
 
@@ -102,11 +107,17 @@ class RewardAppealsTable
     /**
      * @return array<string, string>
      */
-    private static function transitionOptions(RewardAppeal $record): array
+    private static function transitionOptions(Model $record): array
     {
         $options = [];
 
-        foreach ($record->status->allowedTransitions() as $to) {
+        $status = $record->getAttribute('status');
+
+        if (! $status instanceof RewardAppealStatus) {
+            return $options;
+        }
+
+        foreach ($status->allowedTransitions() as $to) {
             $options[$to->value] = RewardAdminPresenter::statusLabel($to);
         }
 

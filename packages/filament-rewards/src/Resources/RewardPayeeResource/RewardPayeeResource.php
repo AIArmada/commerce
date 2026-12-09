@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace AIArmada\FilamentRewards\Resources\RewardPayeeResource;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentRewards\Resources\RewardPayeeResource\Pages\ListRewardPayees;
 use AIArmada\FilamentRewards\Resources\RewardPayeeResource\Tables\RewardPayeesTable;
 use AIArmada\FilamentRewards\Resources\StaffRewardResource;
-use AIArmada\Rewards\Features\Finance\Models\RewardPayee;
+use AIArmada\Rewards\Features\Finance\Api\RewardFinanceAdminApi;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Override;
 use UnitEnum;
 
@@ -28,20 +32,26 @@ class RewardPayeeResource extends StaffRewardResource
         return config('filament-rewards.navigation.sort.payees');
     }
 
-    protected static ?string $model = RewardPayee::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(RewardFinanceAdminApi::class)->payeeModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedIdentification;
 
     protected static ?string $navigationLabel = 'Payees';
 
-    /** @return Builder<RewardPayee> */
+    /** @return Builder<Model> */
     #[Override]
     public static function getEloquentQuery(): Builder
     {
-        $config = RewardPayee::ownerScopeConfig();
+        $config = OwnerScopeConfigFactory::forModelClass(static::getModel());
 
         if (! $config->enabled) {
-            return RewardPayee::query();
+            return parent::getEloquentQuery();
         }
 
         $owner = OwnerContext::resolveConfigured($config);
@@ -51,7 +61,16 @@ class RewardPayeeResource extends StaffRewardResource
             'Reward payees require an owner context or explicit global context.',
         );
 
-        return RewardPayee::query()->forOwner($owner, $config->includeGlobal);
+        $query = parent::getEloquentQuery();
+        $query->withoutGlobalScope(OwnerScope::class);
+
+        return OwnerQuery::applyToEloquentBuilder(
+            $query,
+            $owner,
+            $config->includeGlobal,
+            $config->ownerTypeColumn,
+            $config->ownerIdColumn,
+        );
     }
 
     #[Override]

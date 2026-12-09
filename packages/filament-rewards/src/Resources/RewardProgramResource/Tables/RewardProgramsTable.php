@@ -6,11 +6,11 @@ namespace AIArmada\FilamentRewards\Resources\RewardProgramResource\Tables;
 
 use AIArmada\FilamentRewards\Resources\RewardProgramResource\RewardProgramResource;
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
-use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 class RewardProgramsTable
 {
@@ -21,7 +21,7 @@ class RewardProgramsTable
             ->columns([
                 TextColumn::make('title')
                     ->searchable()
-                    ->url(fn (RewardProgram $record): string => RewardProgramResource::getUrl('view', ['record' => $record])),
+                    ->url(fn (Model $record): string => RewardProgramResource::getUrl('view', ['record' => $record])),
                 TextColumn::make('family_key')
                     ->searchable()
                     ->toggleable(),

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentRewards\Queries;
 
+use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\FilamentRewards\Resources\RewardProgramResource\RewardProgramResource;
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
-use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -36,7 +38,7 @@ final readonly class RewardProgramOwnerQuery
 
     public function platformProgramsAllowed(): bool
     {
-        $config = RewardProgram::ownerScopeConfig();
+        $config = $this->programOwnerScopeConfig();
 
         if (! $config->enabled || OwnerContext::isExplicitGlobal()) {
             return true;
@@ -50,6 +52,11 @@ final readonly class RewardProgramOwnerQuery
 
         return $actor instanceof Authorizable
             && Gate::forUser($actor)->allows((string) config('filament-rewards.platform_program_ability', 'reward-platform'));
+    }
+
+    private function programOwnerScopeConfig(): OwnerScopeConfig
+    {
+        return OwnerScopeConfigFactory::forModelClass(RewardProgramResource::getModel());
     }
 
     /**
@@ -116,7 +123,7 @@ final readonly class RewardProgramOwnerQuery
         }
 
         $query = $model::query();
-        $config = RewardProgram::ownerScopeConfig();
+        $config = $this->programOwnerScopeConfig();
 
         if (! $config->enabled) {
             return $query;

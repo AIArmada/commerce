@@ -7,10 +7,7 @@ namespace AIArmada\FilamentRewards\Resources\RewardFundingResource\Pages;
 use AIArmada\FilamentRewards\Resources\Concerns\PreloadsRewardAdminLookups;
 use AIArmada\FilamentRewards\Resources\RewardFundingResource\RewardFundingResource;
 use AIArmada\FilamentRewards\Support\RewardAdminPresenter;
-use AIArmada\Rewards\Features\Finance\Actions\RecordRewardFundingAction;
-use AIArmada\Rewards\Features\Finance\Actions\RecordRewardFundingSourceAction;
-use AIArmada\Rewards\Features\Finance\Models\RewardFundingEntry;
-use AIArmada\Rewards\Features\Finance\Models\RewardFundingSource;
+use AIArmada\Rewards\Features\Finance\Api\RewardFinanceAdminApi;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramDirectoryApi;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -48,13 +45,13 @@ class ListRewardFunding extends ListRecords
                     TextInput::make('amount_minor')->label('Confirmed total (minor units)')->required()->numeric()->minValue(1),
                     Textarea::make('evidence_note')->label('Evidence note')->rows(2)->maxLength(500),
                 ])
-                ->action(function (array $data, RecordRewardFundingSourceAction $recorder): void {
+                ->action(function (array $data): void {
                     $staff = RewardAdminPresenter::staffActor();
                     abort_unless($staff !== null, 403);
-                    abort_unless($staff instanceof Authorizable && Gate::forUser($staff)->allows('record', RewardFundingSource::class), 403);
+                    abort_unless($staff instanceof Authorizable && Gate::forUser($staff)->allows('record', app(RewardFinanceAdminApi::class)->fundingSourceModelClass()), 403);
 
                     try {
-                        $recorder->handle(
+                        app(RewardFinanceAdminApi::class)->recordFundingSource(
                             (string) $data['source_ref'],
                             (string) $data['currency'],
                             (int) $data['amount_minor'],
@@ -87,13 +84,13 @@ class ListRewardFunding extends ListRecords
                     TextInput::make('source_ref')->label('Source reference')->required()->maxLength(191),
                     Textarea::make('evidence_note')->label('Evidence note')->rows(2)->maxLength(500),
                 ])
-                ->action(function (array $data, RecordRewardFundingAction $recorder): void {
+                ->action(function (array $data): void {
                     $staff = RewardAdminPresenter::staffActor();
                     abort_unless($staff !== null, 403);
-                    abort_unless($staff instanceof Authorizable && Gate::forUser($staff)->allows('record', [RewardFundingEntry::class, (string) ($data['program_id'] ?? '')]), 403);
+                    abort_unless($staff instanceof Authorizable && Gate::forUser($staff)->allows('record', [app(RewardFinanceAdminApi::class)->fundingEntryModelClass(), (string) ($data['program_id'] ?? '')]), 403);
 
                     try {
-                        $recorder->handle(
+                        app(RewardFinanceAdminApi::class)->recordFunding(
                             (string) $data['program_id'],
                             (string) $data['currency'],
                             (int) $data['amount_minor'],
