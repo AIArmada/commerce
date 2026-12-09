@@ -47,6 +47,7 @@ final readonly class IngestSignalEvent
 
         $revenueMinor = $trusted ? $this->normalizeRevenueMinor($payload['revenue_minor'] ?? 0) : 0;
         $refundedMinor = $trusted ? $this->normalizeRevenueMinor($payload['refunded_minor'] ?? 0) : 0;
+        $activeDuration = $this->normalizeActiveDuration($payload['active_duration_milliseconds'] ?? 0, $payload['session_identifier'] ?? null, $idempotencyKey);
         $propertyCurrency = SignalCurrency::code($trackedProperty->currency);
         $payloadCurrency = $trusted ? SignalCurrency::normalize($payload['currency'] ?? null) : null;
 
@@ -85,6 +86,7 @@ final readonly class IngestSignalEvent
                 $propertyTypes,
                 $revenueMinor,
                 $refundedMinor,
+                $activeDuration,
                 $currency
             ): SignalEvent {
                 $identity = $this->resolveIdentity($trackedProperty, $payload, $occurredAt);
@@ -110,6 +112,7 @@ final readonly class IngestSignalEvent
                     'term' => $payload['term'] ?? ($payload['utm_term'] ?? $session?->utm_term),
                     'revenue_minor' => $revenueMinor,
                     'refunded_minor' => $refundedMinor,
+                    'active_duration_milliseconds' => $activeDuration,
                     'currency' => $currency,
                     'properties' => $properties,
                     'property_types' => $propertyTypes,
@@ -129,7 +132,9 @@ final readonly class IngestSignalEvent
                         }
 
                         $hasOtherEvents = $fresh->events()->whereKeyNot($event->id)->sharedLock()->value('id') !== null;
-                        $fresh->bounced_at = $hasOtherEvents ? null : $fresh->bounced_at ?? CarbonImmutable::now();
+                        $fresh->active_duration_milliseconds = (int) $fresh->active_duration_milliseconds + $activeDuration;
+                        $engaged = $hasOtherEvents || $fresh->active_duration_milliseconds >= 10000 || $event->event_category === 'conversion';
+                        $fresh->bounced_at = $engaged ? null : $fresh->bounced_at ?? CarbonImmutable::now();
                         $fresh->save();
                     }
                 }
@@ -229,6 +234,19 @@ final readonly class IngestSignalEvent
         }
 
         return is_scalar($value) ? (string) $value : null;
+    }
+
+    private function normalizeActiveDuration(mixed $value, mixed $sessionIdentifier, ?string $idempotencyKey): int
+    {
+        if (! is_int($value) || $value < 0 || $value > 60000) {
+            throw new InvalidArgumentException('Active duration must be an integer between 0 and 60000 milliseconds.');
+        }
+
+        if ($value > 0 && (! is_string($sessionIdentifier) || mb_trim($sessionIdentifier) === '' || $idempotencyKey === null)) {
+            throw new InvalidArgumentException('Active duration requires a session identifier and idempotency key.');
+        }
+
+        return $value;
     }
 
     private function normalizeRevenueMinor(mixed $value): int

@@ -23,6 +23,8 @@ return new class extends Migration
             $table->unsignedInteger('screen_views')->default(0);
             $table->unsignedInteger('events')->default(0);
             $table->unsignedInteger('conversions')->default(0);
+            $table->unsignedInteger('converted_visitors')->default(0);
+            $table->unsignedBigInteger('active_duration_milliseconds')->default(0);
             $table->unsignedBigInteger('revenue_minor')->default(0);
             $table->unsignedBigInteger('refunded_minor')->default(0);
             $table->string('currency', 3)->default(config('signals.defaults.currency', 'MYR'));

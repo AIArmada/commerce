@@ -84,12 +84,14 @@ final readonly class ReadTelemetry implements TelemetryRead
         $counts = $events->toBase()
             ->selectRaw('COUNT(DISTINCT (tracked_property_id, signal_identity_id)) FILTER (WHERE signal_identity_id IS NOT NULL) AS identities')
             ->selectRaw('COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ')) AS visitors')
+            ->selectRaw("COUNT(DISTINCT (" . ReportActor::EVENT_KEY . ")) FILTER (WHERE event_category = 'conversion') AS converted_visitors")
             ->firstOrFail();
 
         return [
             'tracked_properties' => $properties->count(),
             'identities' => (int) $counts->identities,
             'visitors' => (int) $counts->visitors,
+            'converted_visitors' => (int) $counts->converted_visitors,
         ];
     }
 }

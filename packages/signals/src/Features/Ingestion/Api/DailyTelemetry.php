@@ -20,6 +20,8 @@ final readonly class DailyTelemetry
         public int $screenViews,
         public int $events,
         public int $conversions,
+        public int $convertedVisitors,
+        public int $activeDurationMilliseconds,
         public int $revenueMinor,
         public int $refundedMinor,
     ) {}

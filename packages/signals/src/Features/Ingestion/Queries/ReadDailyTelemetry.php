@@ -65,6 +65,8 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
             ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions")
             ->selectRaw('COUNT(DISTINCT signal_identity_id) as unique_identities')
             ->selectRaw('COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ')) as unique_visitors')
+            ->selectRaw("COUNT(DISTINCT (" . ReportActor::EVENT_KEY . ")) FILTER (WHERE event_category = 'conversion') as converted_visitors")
+            ->selectRaw('COALESCE(SUM(active_duration_milliseconds), 0) as active_duration_milliseconds')
             ->groupBy('tracked_property_id')->toBase()->get()->keyBy('tracked_property_id');
 
         $revenue = (clone $events)
@@ -105,6 +107,8 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
                 screenViews: (int) ($count->screen_views ?? 0),
                 events: (int) ($count->events ?? 0),
                 conversions: (int) ($count->conversions ?? 0),
+                convertedVisitors: (int) ($count->converted_visitors ?? 0),
+                activeDurationMilliseconds: (int) ($count->active_duration_milliseconds ?? 0),
                 revenueMinor: (int) ($amount->revenue_minor ?? 0),
                 refundedMinor: (int) ($amount->refunded_minor ?? 0),
             );

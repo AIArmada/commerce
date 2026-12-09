@@ -27,6 +27,7 @@ final readonly class BrowserEventController
             'traits' => ['nullable', 'array'],
             'session_identifier' => ['nullable', 'string', 'max:255'],
             'session_started_at' => ['nullable', 'date'],
+            'active_duration_milliseconds' => ['sometimes', 'integer', 'min:0', 'max:60000'],
             'occurred_at' => ['nullable', 'date'],
             'path' => ['nullable', 'string', 'max:255'],
             'url' => ['nullable', 'string'],
@@ -53,6 +54,17 @@ final readonly class BrowserEventController
             'idempotency_key' => ['nullable', 'string', 'max:255'],
             'properties' => ['nullable', 'array'],
         ]);
+
+        if (isset($payload['active_duration_milliseconds'])) {
+            $payload['active_duration_milliseconds'] = (int) $payload['active_duration_milliseconds'];
+        }
+
+        if (($payload['active_duration_milliseconds'] ?? 0) > 0) {
+            $request->validate([
+                'session_identifier' => ['required', 'string', 'max:255'],
+                'idempotency_key' => ['required', 'string', 'max:255'],
+            ]);
+        }
 
         $this->requestValidator->assertBrowserPayload(
             request: $request,

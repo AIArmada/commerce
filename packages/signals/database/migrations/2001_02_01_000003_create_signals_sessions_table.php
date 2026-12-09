@@ -19,6 +19,7 @@ return new class extends Migration
             $table->timestampTz('started_at');
             $table->timestampTz('ended_at')->nullable();
             $table->unsignedBigInteger('duration_milliseconds')->default(0);
+            $table->unsignedBigInteger('active_duration_milliseconds')->default(0);
             $table->string('entry_path')->nullable();
             $table->string('exit_path')->nullable();
             $table->string('country_code', 2)->nullable();

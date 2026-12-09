@@ -26,6 +26,8 @@ use InvalidArgumentException;
  * @property int $screen_views
  * @property int $events
  * @property int $conversions
+ * @property int $converted_visitors
+ * @property int $active_duration_milliseconds
  * @property int $revenue_minor
  * @property int $refunded_minor
  * @property string $currency
@@ -52,6 +54,8 @@ final class SignalDailyMetric extends Model
         'screen_views',
         'events',
         'conversions',
+        'converted_visitors',
+        'active_duration_milliseconds',
         'revenue_minor',
         'refunded_minor',
         'currency',
@@ -69,6 +73,8 @@ final class SignalDailyMetric extends Model
         'screen_views' => 'integer',
         'events' => 'integer',
         'conversions' => 'integer',
+        'converted_visitors' => 'integer',
+        'active_duration_milliseconds' => 'integer',
         'revenue_minor' => 'integer',
         'refunded_minor' => 'integer',
         'date' => 'date:Y-m-d',
