@@ -15,13 +15,11 @@ use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use InvalidArgumentException;
 
-final class RemoveConditionAction extends Action
+final readonly class RemoveConditionAction
 {
-    protected function setUp(): void
+    public static function make(?string $name = null): Action
     {
-        parent::setUp();
-
-        $this
+        return Action::make($name ?? self::getDefaultName())
             ->label('Remove')
             ->icon(Heroicon::OutlinedTrash)
             ->color('danger')
@@ -29,9 +27,9 @@ final class RemoveConditionAction extends Action
             ->modalHeading('Remove Condition')
             ->modalDescription('Are you sure you want to remove this condition from the cart?')
             ->modalSubmitActionLabel('Remove Condition')
-            ->action(function (CartCondition $record): void {
+            ->action(static function (CartCondition $record, RemoveStoredConditions $removeConditions): void {
                 try {
-                    $removed = app(RemoveStoredConditions::class)->removeSnapshotCondition((string) $record->getKey());
+                    $removed = $removeConditions->removeSnapshotCondition((string) $record->getKey());
 
                     if (! $removed) {
                         throw new Exception('Condition not found or could not be removed');
@@ -58,10 +56,7 @@ final class RemoveConditionAction extends Action
         return 'removeCondition';
     }
 
-    /**
-     * Create action for clearing all conditions from cart
-     */
-    public static function makeClearAll(): static
+    public static function makeClearAll(): Action
     {
         return self::make('clearAllConditions')
             ->label('Clear All Conditions')
@@ -71,11 +66,11 @@ final class RemoveConditionAction extends Action
             ->modalHeading('Clear All Conditions')
             ->modalDescription('Are you sure you want to remove all conditions from this cart? This action cannot be undone.')
             ->modalSubmitActionLabel('Clear All Conditions')
-            ->action(function ($record, $livewire): void {
+            ->action(static function ($record, $livewire, RemoveStoredConditions $removeConditions): void {
                 try {
                     $cart = self::resolveCartRecord($record, $livewire);
 
-                    app(RemoveStoredConditions::class)->clearAll((string) $cart->getKey());
+                    $removeConditions->clearAll((string) $cart->getKey());
 
                     Notification::make()
                         ->title('All Conditions Cleared')
@@ -93,12 +88,9 @@ final class RemoveConditionAction extends Action
             });
     }
 
-    /**
-     * Create action for clearing conditions by type
-     */
-    public static function makeClearByType(): static
+    public static function makeClearByType(): Action
     {
-        return static::make('clearConditionsByType')
+        return self::make('clearConditionsByType')
             ->label('Clear by Type')
             ->icon(Heroicon::OutlinedFunnel)
             ->color('warning')
@@ -120,11 +112,11 @@ final class RemoveConditionAction extends Action
                     ->native(false)
                     ->helperText('All conditions of this type will be removed'),
             ])
-            ->action(function (array $data, $record, $livewire): void {
+            ->action(static function (array $data, $record, $livewire, RemoveStoredConditions $removeConditions): void {
                 try {
                     $cart = self::resolveCartRecord($record, $livewire);
 
-                    app(RemoveStoredConditions::class)->clearByType((string) $cart->getKey(), (string) $data['type']);
+                    $removeConditions->clearByType((string) $cart->getKey(), (string) $data['type']);
 
                     Notification::make()
                         ->title('Conditions Cleared')

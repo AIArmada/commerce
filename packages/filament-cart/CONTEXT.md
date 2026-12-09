@@ -35,6 +35,8 @@ keywords:
 - If behavior or calculations change, move them to `cart` and keep this package UI-only.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- Cart condition UI factories compose native Filament actions, keep the distinct cart/item/custom/clear action names and owner-scoped search behavior, and resolve domain actions and rule factories at callback evaluation. Item choices exclude dynamic rules; all writes still go through owning Cart domain actions.
+
 ## Decide fast
 - Use when: Cart admin/monitoring UI.
 - Skip when: Cart math — see cart.

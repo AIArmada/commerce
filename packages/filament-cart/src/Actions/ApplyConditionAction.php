@@ -24,13 +24,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-final class ApplyConditionAction extends Action
+final readonly class ApplyConditionAction
 {
-    protected function setUp(): void
+    public static function make(?string $name = null): Action
     {
-        parent::setUp();
-
-        $this
+        return Action::make($name ?? self::getDefaultName())
             ->label('Apply Condition')
             ->icon(Heroicon::OutlinedTag)
             ->color('primary')
@@ -52,13 +50,12 @@ final class ApplyConditionAction extends Action
                     ->placeholder('Leave empty to use condition name')
                     ->helperText('Override the default condition name if needed'),
             ])
-            ->action(function (array $data, $record, $livewire): void {
+            ->action(static function (array $data, $record, $livewire, ApplyStoredCondition $applyCondition): void {
                 $customName = ! empty($data['custom_name']) ? $data['custom_name'] : null;
 
                 try {
                     $cart = self::resolveCartRecord($record, $livewire);
-                    $action = app(ApplyStoredCondition::class);
-                    $condition = $action->apply((string) $cart->getKey(), (string) $data['condition_id'], $customName);
+                    $condition = $applyCondition->apply((string) $cart->getKey(), (string) $data['condition_id'], $customName);
 
                     Notification::make()
                         ->title('Condition Applied')
@@ -81,10 +78,7 @@ final class ApplyConditionAction extends Action
         return 'applyCondition';
     }
 
-    /**
-     * Create action for applying condition to specific cart item
-     */
-    public static function makeForItem(): static
+    public static function makeForItem(): Action
     {
         return self::make('applyItemCondition')
             ->label('Apply Item Condition')
@@ -105,13 +99,12 @@ final class ApplyConditionAction extends Action
                     ->placeholder('Leave empty to use condition name')
                     ->helperText('Override the default condition name if needed'),
             ])
-            ->action(function (array $data, $record): void {
+            ->action(static function (array $data, $record, ApplyStoredCondition $applyCondition): void {
                 $customName = ! empty($data['custom_name']) ? $data['custom_name'] : null;
 
                 try {
                     $cart = self::resolveCartRecord($record->cart ?? null);
-                    $action = app(ApplyStoredCondition::class);
-                    $condition = $action->applyToItem((string) $cart->getKey(), $record->item_id, (string) $data['condition_id'], $customName);
+                    $condition = $applyCondition->applyToItem((string) $cart->getKey(), $record->item_id, (string) $data['condition_id'], $customName);
 
                     Notification::make()
                         ->title('Item Condition Applied')
@@ -198,12 +191,9 @@ final class ApplyConditionAction extends Action
         return $query->forOwner($owner, OwnerScopeConfigFactory::fromConfig('cart.owner')->includeGlobal);
     }
 
-    /**
-     * Create action for creating and applying custom condition
-     */
-    public static function makeCustom(): static
+    public static function makeCustom(): Action
     {
-        return static::make('applyCustomCondition')
+        return self::make('applyCustomCondition')
             ->label('Add Custom Condition')
             ->icon(Heroicon::OutlinedPlus)
             ->color('success')
@@ -267,7 +257,7 @@ final class ApplyConditionAction extends Action
 
                 Select::make('dynamic_rules.factory_keys')
                     ->label('Dynamic Rule Keys')
-                    ->options(self::ruleOptions())
+                    ->options(static fn (RulesFactoryInterface $factory): array => self::ruleOptions($factory))
                     ->helperText('Select the built-in rule factories that should govern this condition.')
                     ->placeholder('Select rule keys')
                     ->multiple()
@@ -284,7 +274,7 @@ final class ApplyConditionAction extends Action
                     ->columnSpanFull()
                     ->keyPlaceholder('e.g., min, amount, ids')
                     ->valuePlaceholder('e.g., 3 or ["VIP","GOLD"]')
-                    ->hint(static fn (): string => 'Available keys: ' . self::ruleOptionsHint())
+                    ->hint(static fn (RulesFactoryInterface $factory): string => 'Available keys: ' . self::ruleOptionsHint($factory))
                     ->hintIcon('heroicon-m-information-circle')
                     ->reorderable(false)
                     ->default([])
@@ -298,11 +288,10 @@ final class ApplyConditionAction extends Action
                     ->helperText('Additional attributes for this condition')
                     ->default([]),
             ])
-            ->action(function (array $data, $record, $livewire): void {
+            ->action(static function (array $data, $record, $livewire, ApplyStoredCondition $applyCondition): void {
                 try {
                     $cart = self::resolveCartRecord($record, $livewire);
-                    $action = app(ApplyStoredCondition::class);
-                    $condition = $action->applyCustom((string) $cart->getKey(), $data);
+                    $condition = $applyCondition->applyCustom((string) $cart->getKey(), $data);
 
                     Notification::make()
                         ->title('Custom Condition Applied')
@@ -323,10 +312,8 @@ final class ApplyConditionAction extends Action
     /**
      * @return array<string, string>
      */
-    private static function ruleOptions(): array
+    private static function ruleOptions(RulesFactoryInterface $factory): array
     {
-        $factory = app(RulesFactoryInterface::class);
-
         return collect($factory->getAvailableKeys())
             ->mapWithKeys(static fn (string $key): array => [
                 $key => Str::headline(str_replace('-', ' ', $key)),
@@ -334,9 +321,9 @@ final class ApplyConditionAction extends Action
             ->all();
     }
 
-    private static function ruleOptionsHint(): string
+    private static function ruleOptionsHint(RulesFactoryInterface $factory): string
     {
-        return collect(self::ruleOptions())->keys()->implode(', ');
+        return collect(self::ruleOptions($factory))->keys()->implode(', ');
     }
 
     private static function resolveCartRecord(mixed $record, mixed $livewire = null): CartSnapshot

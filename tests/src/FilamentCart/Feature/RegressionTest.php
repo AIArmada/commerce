@@ -31,6 +31,7 @@ use AIArmada\FilamentCart\Resources\ConditionResource;
 use AIArmada\FilamentCart\Support\ConditionTargetLabels;
 use AIArmada\FilamentCart\Widgets\CartStatsWidget;
 use AIArmada\FilamentCart\Widgets\RecentActivityWidget;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
@@ -522,4 +523,22 @@ describe('AUD B7 single-query activity chart', function (): void {
         expect(array_sum($chart))->toBe(2);
         expect($queries)->toHaveCount(1);
     });
+});
+
+it('composes native cart condition actions with distinct mount names', function (): void {
+    $actions = [
+        ApplyConditionAction::make(),
+        ApplyConditionAction::makeForItem(),
+        ApplyConditionAction::makeCustom(),
+        RemoveConditionAction::make(),
+        RemoveConditionAction::makeClearAll(),
+        RemoveConditionAction::makeClearByType(),
+    ];
+
+    foreach ($actions as $action) {
+        expect($action)->toBeInstanceOf(Action::class);
+    }
+
+    expect(array_map(static fn (Action $action): string => $action->getName(), $actions))
+        ->toBe(['applyCondition', 'applyItemCondition', 'applyCustomCondition', 'removeCondition', 'clearAllConditions', 'clearConditionsByType']);
 });
