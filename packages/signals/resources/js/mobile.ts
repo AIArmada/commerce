@@ -155,7 +155,13 @@ export async function createMobileSignals(options: MobileSignalsOptions) {
         await persist();
     }
 
-    await persist();
+    try {
+        await persist();
+    } catch (error) {
+        active = false;
+        transport.clear();
+        throw error;
+    }
 
     return Object.freeze({
         track,

@@ -16,6 +16,10 @@ final class AdministerDashboardLayout implements DashboardLayoutAdministration
     public function save(?string $id, string $name, array $widgets): string
     {
         OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Dashboard administration requires an owner context.');
+        if ($id !== null && ! Str::isUuid($id)) {
+            throw new InvalidArgumentException('Invalid dashboard identifier.');
+        }
+
         $name = mb_trim($name);
 
         if ($name === '' || mb_strlen($name) > 100 || $widgets === [] || count($widgets) > 12 || ! array_is_list($widgets)) {
@@ -54,6 +58,10 @@ final class AdministerDashboardLayout implements DashboardLayoutAdministration
     public function delete(string $id): void
     {
         OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Dashboard administration requires an owner context.');
+        if (! Str::isUuid($id)) {
+            throw new InvalidArgumentException('Invalid dashboard identifier.');
+        }
+
         (new SignalDashboard)->getConnection()->transaction(function () use ($id): void {
             SignalDashboard::query()->forOwner()->whereKey($id)->lockForUpdate()->firstOrFail()->delete();
         }, attempts: 3);

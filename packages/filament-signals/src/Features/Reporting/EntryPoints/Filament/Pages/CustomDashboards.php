@@ -92,7 +92,7 @@ final class CustomDashboards extends Page
             Action::make('editDashboard')->label('Edit layout')
                 ->visible(fn (): bool => $this->dashboardId !== '' && $this->canManage())
                 ->schema($this->layoutFields())
-                ->fillForm(fn (): array => app(DashboardLayoutRead::class)->layout($this->dashboardId))
+                ->fillForm(fn (): array => $this->dashboardId === '' ? [] : app(DashboardLayoutRead::class)->layout($this->dashboardId))
                 ->action(fn (array $data) => $this->saveLayout($this->dashboardId, $data)),
             Action::make('deleteDashboard')->label('Delete dashboard')->color('danger')->requiresConfirmation()
                 ->visible(fn (): bool => $this->dashboardId !== '' && $this->canManage())
@@ -128,7 +128,7 @@ final class CustomDashboards extends Page
     private function saveLayout(?string $id, array $data): void
     {
         abort_unless($this->canManage(), 403);
-        $this->dashboardId = app(DashboardLayoutAdministration::class)->save($id, (string) $data['name'], $data['widgets']);
+        $this->dashboardId = app(DashboardLayoutAdministration::class)->save($id, (string) $data['name'], array_values($data['widgets']));
     }
 
     /** @return list<Component> */

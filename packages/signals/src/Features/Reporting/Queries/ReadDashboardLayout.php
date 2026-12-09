@@ -11,6 +11,7 @@ use AIArmada\Signals\Features\Reporting\Api\DashboardLayoutRead;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Features\Reporting\Models\SignalDashboard;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 final readonly class ReadDashboardLayout implements DashboardLayoutRead
@@ -27,6 +28,10 @@ final readonly class ReadDashboardLayout implements DashboardLayoutRead
     public function layout(string $id): array
     {
         OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Dashboard viewing requires an owner context.');
+        if (! Str::isUuid($id)) {
+            throw new InvalidArgumentException('Invalid dashboard identifier.');
+        }
+
         $dashboard = SignalDashboard::query()->forOwner()->whereKey($id)->firstOrFail();
 
         return ['name' => $dashboard->name, 'widgets' => $dashboard->widgets];

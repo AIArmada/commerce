@@ -31,7 +31,11 @@ export function createSignalsTransport(options) {
   }
 
   function enqueue(data) {
-    if (closed || queue.length + inFlight >= 200 || !data || typeof data.event_name !== 'string') return false;
+    if (closed || !data || typeof data.event_name !== 'string') return false;
+    var before = queue.length;
+    queue = queue.filter(function (item) { return item.expiresAt > options.now() && item.attempts < 6; });
+    if (before !== queue.length) notify();
+    if (queue.length + inFlight >= 200) return false;
     var key = options.identifier();
     if (!key) return false;
     try {
