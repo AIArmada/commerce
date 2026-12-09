@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Tax\Actions\Exemption\ApproveExemptionAction;
 use AIArmada\Tax\Actions\Exemption\RejectExemptionAction;
 use AIArmada\Tax\Models\TaxExemption;
@@ -9,7 +10,8 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
 it('locks a bulk approval set once without per-record relocking', function (): void {
-    $exemptions = TaxExemption::factory()->pending()->count(3)->create();
+    $subject = User::factory()->create();
+    $exemptions = TaxExemption::factory()->forCustomer((string) $subject->getKey(), $subject->getMorphClass())->pending()->count(3)->create();
 
     DB::flushQueryLog();
     DB::enableQueryLog();
@@ -27,7 +29,8 @@ it('locks a bulk approval set once without per-record relocking', function (): v
 });
 
 it('locks a bulk rejection set once without per-record relocking', function (): void {
-    $exemptions = TaxExemption::factory()->pending()->count(3)->create();
+    $subject = User::factory()->create();
+    $exemptions = TaxExemption::factory()->forCustomer((string) $subject->getKey(), $subject->getMorphClass())->pending()->count(3)->create();
 
     DB::flushQueryLog();
     DB::enableQueryLog();
@@ -45,8 +48,9 @@ it('locks a bulk rejection set once without per-record relocking', function (): 
 });
 
 it('rolls back bulk approval when any requested exemption is not pending or under review', function (): void {
-    $pending = TaxExemption::factory()->pending()->create();
-    $rejected = TaxExemption::factory()->rejected()->create();
+    $subject = User::factory()->create();
+    $pending = TaxExemption::factory()->forCustomer((string) $subject->getKey(), $subject->getMorphClass())->pending()->create();
+    $rejected = TaxExemption::factory()->forCustomer((string) $subject->getKey(), $subject->getMorphClass())->rejected()->create();
 
     expect(fn () => app(ApproveExemptionAction::class)->executeMany([$pending->getKey(), $rejected->getKey()]))
         ->toThrow(AuthorizationException::class);

@@ -24,9 +24,9 @@ it('enforces exemption lifecycle state in record policies', function (): void {
     ]);
 
     $policy = new TaxExemptionPolicy;
-    $pending = TaxExemption::factory()->pending()->create();
-    $approved = TaxExemption::factory()->approved()->create();
-    $revoked = TaxExemption::factory()->approved()->create();
+    $pending = TaxExemption::factory()->forCustomer((string) $user->getKey(), $user->getMorphClass())->pending()->create();
+    $approved = TaxExemption::factory()->forCustomer((string) $user->getKey(), $user->getMorphClass())->approved()->create();
+    $revoked = TaxExemption::factory()->forCustomer((string) $user->getKey(), $user->getMorphClass())->approved()->create();
     $revoked->revoke();
 
     expect($policy->update($user, $pending))->toBeTrue()

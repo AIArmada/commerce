@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\FilamentTestCase;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentTax\Resources\TaxExemptionResource;
@@ -60,7 +61,8 @@ it('uses the same expiring exemption scope for the widget and cached navigation 
         ]);
     }
 
-    TaxExemption::factory()->approved()->create(['expires_at' => now()->addDays(10)]);
+    $subject = User::factory()->create();
+    TaxExemption::factory()->forCustomer((string) $subject->getKey(), $subject->getMorphClass())->approved()->create(['expires_at' => now()->addDays(10)]);
 
     $widget = app(ExpiringExemptionsWidget::class);
 

@@ -312,11 +312,13 @@ $exemption->expire();             // Sets expired
 
 ### Factory
 
+Supply an existing exemptable identity explicitly; the factory does not invent a host application's model or an unrelated ID.
+
 ```php
-TaxExemption::factory()->create();
+TaxExemption::factory()->forCustomer((string) $customer->getKey(), $customer->getMorphClass())->create();
 TaxExemption::factory()->create([
     'exemptable_id' => $customer->id,
-    'exemptable_type' => Customer::class,
+    'exemptable_type' => $customer->getMorphClass(),
     'reason' => 'Charity organization',
 ]);
 ```

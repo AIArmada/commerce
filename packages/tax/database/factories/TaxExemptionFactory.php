@@ -8,6 +8,7 @@ use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxZone;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use LogicException;
 
 /**
  * @extends Factory<TaxExemption>
@@ -22,8 +23,8 @@ class TaxExemptionFactory extends Factory
     public function definition(): array
     {
         return [
-            'exemptable_id' => $this->faker->uuid(),
-            'exemptable_type' => 'App\\Models\\Customer',
+            'exemptable_id' => static fn (): never => throw new LogicException('Supply the exemptable ID explicitly.'),
+            'exemptable_type' => static fn (): never => throw new LogicException('Supply the exemptable type explicitly.'),
             'tax_zone_id' => null,
             'reason' => $this->faker->randomElement([
                 'Non-profit organization',
@@ -42,7 +43,7 @@ class TaxExemptionFactory extends Factory
         ];
     }
 
-    public function forCustomer(string $customerId, string $customerType = 'App\\Models\\Customer'): static
+    public function forCustomer(string $customerId, string $customerType): static
     {
         return $this->state(fn (array $attributes) => [
             'exemptable_id' => $customerId,

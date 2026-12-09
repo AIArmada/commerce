@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\FilamentTestCase;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 
 uses(FilamentTestCase::class);
 
@@ -79,7 +80,8 @@ it('returns stats based on current tax data', function (): void {
         'expires_at' => now()->subDay(),
     ]);
 
-    TaxExemption::factory()->approved()->create(['expires_at' => now()->addDays(10)]);
+    $subject = User::factory()->create();
+    TaxExemption::factory()->forCustomer((string) $subject->getKey(), $subject->getMorphClass())->approved()->create(['expires_at' => now()->addDays(10)]);
 
     $widget = app(TaxStatsWidget::class);
 

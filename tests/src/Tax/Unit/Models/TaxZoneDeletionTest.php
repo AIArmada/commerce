@@ -73,7 +73,8 @@ describe('TaxZoneDeletion', function () use ($bindOwner): void {
 
         $zone = TaxZone::factory()->create();
         $rate = TaxRate::factory()->create(['zone_id' => $zone->id]);
-        $exemption = TaxExemption::factory()->create(['tax_zone_id' => $zone->id]);
+        $subject = User::factory()->create();
+        $exemption = TaxExemption::factory()->forCustomer((string) $subject->getKey(), $subject->getMorphClass())->create(['tax_zone_id' => $zone->id]);
 
         expect(fn () => app(DeleteTaxZonesAction::class)->execute([$zone->id]))
             ->toThrow(ValidationException::class);
@@ -313,7 +314,8 @@ it('preserves exempted zones even when deletion is quiet', function (): void {
     config(['tax.owner.enabled' => false]);
     $zone = TaxZone::factory()->create();
     $rate = TaxRate::factory()->create(['zone_id' => $zone->id]);
-    $exemption = TaxExemption::factory()->create(['tax_zone_id' => $zone->id]);
+    $subject = User::factory()->create();
+    $exemption = TaxExemption::factory()->forCustomer((string) $subject->getKey(), $subject->getMorphClass())->create(['tax_zone_id' => $zone->id]);
 
     expect(fn () => $zone->deleteQuietly())->toThrow(ValidationException::class)
         ->and($zone->fresh())->not->toBeNull()

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Customers\Models\Customer;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxZone;
@@ -344,4 +345,16 @@ describe('TaxExemption', function (): void {
         }
     });
 
+});
+
+it('requires explicit exemption factory identities and retains the supplied morph identity', function (): void {
+    $subject = User::factory()->create();
+
+    expect(fn () => TaxExemption::factory()->make())->toThrow(LogicException::class);
+
+    $exemption = TaxExemption::factory()->forCustomer((string) $subject->getKey(), $subject->getMorphClass())->create();
+
+    expect($exemption->exemptable_id)->toBe((string) $subject->getKey())
+        ->and($exemption->exemptable_type)->toBe($subject->getMorphClass())
+        ->and($exemption->exemptable->is($subject))->toBeTrue();
 });

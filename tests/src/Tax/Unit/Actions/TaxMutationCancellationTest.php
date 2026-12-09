@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Tax\Actions\DeleteTaxRatesAction;
 use AIArmada\Tax\Actions\Exemption\ApproveExemptionAction;
 use AIArmada\Tax\Actions\Exemption\DeleteTaxExemptionsAction;
@@ -34,7 +35,8 @@ it('rolls back a bulk rate deletion when a model event cancels a later deletion'
 });
 
 it('rolls back a bulk exemption deletion when a model event cancels a later deletion', function (): void {
-    $exemptions = TaxExemption::factory()->count(2)->create()->sortBy('id')->values();
+    $subject = User::factory()->create();
+    $exemptions = TaxExemption::factory()->forCustomer((string) $subject->getKey(), $subject->getMorphClass())->count(2)->create()->sortBy('id')->values();
     $first = $exemptions[0];
     $last = $exemptions[1];
 
@@ -77,7 +79,8 @@ it('does not report a cancelled rate creation as a successful save', function ()
 });
 
 it('rolls back bulk approval when a later state transition is cancelled', function (): void {
-    $exemptions = TaxExemption::factory()->pending()->count(2)->create()->sortBy('id')->values();
+    $subject = User::factory()->create();
+    $exemptions = TaxExemption::factory()->forCustomer((string) $subject->getKey(), $subject->getMorphClass())->pending()->count(2)->create()->sortBy('id')->values();
     $first = $exemptions[0];
     $last = $exemptions[1];
 
@@ -93,9 +96,10 @@ it('rolls back bulk approval when a later state transition is cancelled', functi
 });
 
 it('rejects renewal of non-approved exemptions', function (): void {
-    $pending = TaxExemption::factory()->pending()->create();
-    $rejected = TaxExemption::factory()->rejected()->create();
-    $revoked = TaxExemption::factory()->approved()->create();
+    $subject = User::factory()->create();
+    $pending = TaxExemption::factory()->forCustomer((string) $subject->getKey(), $subject->getMorphClass())->pending()->create();
+    $rejected = TaxExemption::factory()->forCustomer((string) $subject->getKey(), $subject->getMorphClass())->rejected()->create();
+    $revoked = TaxExemption::factory()->forCustomer((string) $subject->getKey(), $subject->getMorphClass())->approved()->create();
     $revoked->revoke();
 
     expect($revoked->fresh()->revoked_at)->not->toBeNull();
@@ -111,7 +115,8 @@ it('rejects renewal of non-approved exemptions', function (): void {
 
 it('requires an approved exemption renewal to extend its existing expiry', function (): void {
     $expiry = CarbonImmutable::today()->addDays(30);
-    $exemption = TaxExemption::factory()->approved()->create(['expires_at' => $expiry]);
+    $subject = User::factory()->create();
+    $exemption = TaxExemption::factory()->forCustomer((string) $subject->getKey(), $subject->getMorphClass())->approved()->create(['expires_at' => $expiry]);
     $action = app(RenewTaxExemptionAction::class);
 
     expect(fn () => $action->execute($exemption->id, $expiry->subDay()->toDateString()))
