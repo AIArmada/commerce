@@ -115,36 +115,43 @@ final class RetentionReportService implements ReportInterface, RetentionReportRe
     {
         [$from, $until] = $this->resolveBounds($from, $until);
 
-        $query = $this->baseQuery($trackedPropertyId, $from, $until, $signalSegmentId)
-            ->reorder()
-            ->selectRaw('CAST(first_seen_at AS date) AS cohort_date')
-            ->selectRaw('COUNT(*) AS cohort_size')
-            ->groupByRaw('CAST(first_seen_at AS date)')
-            ->orderByDesc('cohort_date');
+        $query = $this->baseQuery($trackedPropertyId, $from, $until, $signalSegmentId)->reorder();
+        $windows = $query->getModel()->getConnection()->query()->selectRaw(
+            'unnest(?::integer[]) AS days',
+            ['{' . implode(',', $retentionWindows) . '}'],
+        );
 
-        foreach ($retentionWindows as $index => $days) {
-            $query->selectRaw("COUNT(*) FILTER (WHERE last_seen_at >= first_seen_at + (? * INTERVAL '1 day')) AS retained_" . $index, [$days]);
+        $rows = $query->crossJoinSub($windows, 'retention_windows')
+            ->selectRaw('CAST(first_seen_at AS date) AS cohort_date')
+            ->selectRaw('retention_windows.days AS days')
+            ->selectRaw('COUNT(*) AS cohort_size')
+            ->selectRaw("COUNT(*) FILTER (WHERE last_seen_at >= first_seen_at + (retention_windows.days * INTERVAL '1 day')) AS retained")
+            ->groupByRaw('CAST(first_seen_at AS date)')
+            ->groupBy('retention_windows.days')
+            ->orderByDesc('cohort_date')
+            ->orderBy('retention_windows.days')
+            ->toBase()
+            ->get();
+
+        $cohorts = [];
+
+        foreach ($rows as $row) {
+            $cohortDate = (string) $row->cohort_date;
+            $cohortSize = (int) $row->cohort_size;
+            $retained = (int) $row->retained;
+            $cohorts[$cohortDate] ??= [
+                'cohort_date' => $cohortDate,
+                'cohort_size' => $cohortSize,
+                'windows' => [],
+            ];
+            $cohorts[$cohortDate]['windows'][] = [
+                'days' => (int) $row->days,
+                'retained' => $retained,
+                'retention_rate' => $this->rate($retained, $cohortSize),
+            ];
         }
 
-        return $query->toBase()->get()->map(function (object $row) use ($retentionWindows): array {
-            $cohortSize = (int) $row->cohort_size;
-            $windows = [];
-
-            foreach ($retentionWindows as $index => $days) {
-                $retained = (int) $row->{'retained_' . $index};
-                $windows[] = [
-                    'days' => $days,
-                    'retained' => $retained,
-                    'retention_rate' => $this->rate($retained, $cohortSize),
-                ];
-            }
-
-            return [
-                'cohort_date' => (string) $row->cohort_date,
-                'cohort_size' => $cohortSize,
-                'windows' => $windows,
-            ];
-        })->values();
+        return collect(array_values($cohorts));
     }
 
     private function rate(int $numerator, int $denominator): float
