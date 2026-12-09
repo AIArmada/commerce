@@ -22,9 +22,6 @@ use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Throwable;
 
-/**
- * Mailable for sending documents via email.
- */
 final class DocMail extends Mailable
 {
     use Queueable;

@@ -15,10 +15,6 @@ final class DocTrackingController extends Controller
         private readonly TrackDocEmail $tracking,
     ) {}
 
-    /**
-     * Handle email open tracking pixel.
-     * Returns a 1×1 transparent GIF. No auth required — token is self-contained.
-     */
     public function open(string $token): Response
     {
         $this->tracking->trackOpen($token);
@@ -32,10 +28,6 @@ final class DocTrackingController extends Controller
         ]);
     }
 
-    /**
-     * Handle email link click tracking then redirect.
-     * No auth required — token is self-contained.
-     */
     public function click(string $token): RedirectResponse
     {
         $url = $this->tracking->trackClick($token) ?? $this->fallbackRedirectUrl();

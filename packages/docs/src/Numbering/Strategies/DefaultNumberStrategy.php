@@ -8,15 +8,6 @@ use AIArmada\Docs\Numbering\Contracts\DocumentNumberStrategy;
 use AIArmada\Docs\Support\DocTypeKey;
 use Carbon\CarbonImmutable;
 
-/**
- * Configurable uniqid-based number strategy.
- *
- * Allows per-doc-type overrides via `config('docs.types.<type>.numbering.format')`:
- * - prefix (default: INV/RCP/TKT/DOC)
- * - year_format (default: y)
- * - separator (default: -)
- * - suffix_length (default: 6)
- */
 final class DefaultNumberStrategy implements DocumentNumberStrategy
 {
     public function generate(string $docType): string

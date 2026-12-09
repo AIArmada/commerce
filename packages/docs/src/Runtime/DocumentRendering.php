@@ -10,7 +10,6 @@ use AIArmada\Docs\Models\Doc;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 
-/** Runtime rendering boundary for document consumers. */
 interface DocumentRendering
 {
     public function renderHtml(Doc $doc, RenderAudience $audience): HtmlString;

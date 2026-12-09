@@ -69,9 +69,6 @@ final class DocWorkflow extends Model implements Auditable
         return $this->hasMany(DocWorkflowStep::class, 'workflow_id')->orderBy('order');
     }
 
-    /**
-     * Check if this workflow applies to the given document.
-     */
     public function appliesTo(Doc $doc): bool
     {
         if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled && ! WorkflowConditions::matchesOwner(

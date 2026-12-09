@@ -6,18 +6,8 @@ namespace AIArmada\Docs\Support;
 
 use AIArmada\Docs\Data\DocType;
 
-/**
- * Sanitizes persisted doc types before they are interpolated into config keys.
- *
- * Dots in a doc type would traverse the config array (for example
- * `docs.types.<type>.storage.disk`), so only safe keys are ever used for
- * lookups. Unknown keys fall back to the global defaults.
- */
 final class DocTypeKey
 {
-    /**
-     * Return the config-safe key for a doc type, or null when it must not be interpolated.
-     */
     public static function sanitize(?string $docType): ?string
     {
         if ($docType === null || $docType === '') {

@@ -81,17 +81,11 @@ final class DocWorkflowStep extends Model implements Auditable
         return $this->belongsTo(DocWorkflow::class, 'workflow_id');
     }
 
-    /**
-     * Check if this step requires approval.
-     */
     public function requiresApproval(): bool
     {
         return $this->action_type === self::ACTION_APPROVAL;
     }
 
-    /**
-     * Check if this step sends notifications.
-     */
     public function sendsNotification(): bool
     {
         return $this->action_type === self::ACTION_NOTIFICATION;
@@ -125,9 +119,6 @@ final class DocWorkflowStep extends Model implements Auditable
         return $config['recipients'] ?? [];
     }
 
-    /**
-     * Check if conditions are met for this step.
-     */
     public function conditionsMet(Doc $doc): bool
     {
         if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled && ! WorkflowConditions::matchesOwner(

@@ -6,9 +6,6 @@ namespace AIArmada\Docs\Features\Lifecycle\Actions;
 
 use InvalidArgumentException;
 
-/**
- * Calculates document totals using integer minor-unit amounts.
- */
 final readonly class CalculateDocumentTotals
 {
     /**

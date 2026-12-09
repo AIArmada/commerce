@@ -76,17 +76,11 @@ final class DocSequence extends Model implements Auditable
         return $this->hasMany(SequenceNumber::class);
     }
 
-    /**
-     * Get the current period key based on reset frequency.
-     */
     public function getCurrentPeriodKey(): string
     {
         return $this->reset_frequency->getCurrentPeriodKey();
     }
 
-    /**
-     * Format a number according to the sequence format.
-     */
     public function formatNumber(int $number): string
     {
         $format = $this->format;
@@ -106,9 +100,6 @@ final class DocSequence extends Model implements Auditable
         return str_replace(array_keys($replacements), array_values($replacements), $format);
     }
 
-    /**
-     * Preview what the next number would look like.
-     */
     public function previewNextNumber(): string
     {
         $periodKey = $this->getCurrentPeriodKey();

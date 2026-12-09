@@ -8,9 +8,6 @@ use AIArmada\Docs\Numbering\Contracts\DocumentNumberStrategy;
 use AIArmada\Docs\Numbering\Strategies\DefaultNumberStrategy;
 use AIArmada\Docs\Support\DocTypeKey;
 
-/**
- * Resolves document numbering strategies lazily for the current container scope.
- */
 final class DocumentNumberRegistry
 {
     /**
@@ -18,25 +15,16 @@ final class DocumentNumberRegistry
      */
     private array $strategies = [];
 
-    /**
-     * Register a numbering strategy for a document type.
-     */
     public function register(string $docType, DocumentNumberStrategy $strategy): void
     {
         $this->strategies[$docType] = $strategy;
     }
 
-    /**
-     * Resolve the numbering strategy for a document type.
-     */
     public function get(string $docType): DocumentNumberStrategy
     {
         return $this->strategies[$docType] ??= $this->resolveStrategy($docType);
     }
 
-    /**
-     * Generate a document number using the resolved strategy.
-     */
     public function generate(string $docType): string
     {
         return $this->get($docType)->generate($docType);

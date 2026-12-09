@@ -36,6 +36,12 @@ keywords:
 - If admin UI changes too, audit `filament-docs`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+## Numbering and delivery contracts
+- Document numbers come from the atomic per-owner sequence unless an explicit doc number is provided. Explicit totals must match the items-derived values (integer minor units); mismatches are rejected instead of persisted.
+- The default number strategy is uniqid-based with per-type overrides via `docs.types.<type>.numbering.format` (`prefix` default INV/RCP/TKT/DOC, `year_format` default `y`, `separator` default `-`, `suffix_length` default 6).
+- Persisted doc types are sanitized before interpolation into config keys: dots would traverse the config array, so only safe keys are used for lookups and unknown keys fall back to the global defaults.
+- Scheduled reminders are reserved one at a time under the document lock, with eligibility re-checked after locking, so a stale batch cannot send twice or use an outdated recipient.
+
 ## Decide fast
 - Use when: Generating/sending/approving business documents.
 - Skip when: Order state itself — see orders.

@@ -20,9 +20,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Manages document sequence number generation with atomic operations.
- */
 final readonly class SequenceManager implements DocumentSequence
 {
     public function nextNumber(string $docType): string
@@ -62,9 +59,6 @@ final readonly class SequenceManager implements DocumentSequence
         });
     }
 
-    /**
-     * Get the active sequence for a document type.
-     */
     public function getActiveSequence(string $docType, ?Model $owner = null, bool $forUpdate = true): ?DocSequence
     {
         $query = DocSequence::query()
@@ -79,9 +73,6 @@ final readonly class SequenceManager implements DocumentSequence
         return $query->first();
     }
 
-    /**
-     * Create a default sequence for a document type.
-     */
     public function createDefaultSequence(string $docType, ?Model $owner = null): DocSequence
     {
         $typeKey = DocTypeKey::sanitize($docType);
@@ -117,9 +108,6 @@ final readonly class SequenceManager implements DocumentSequence
         });
     }
 
-    /**
-     * Preview what the next number would be without generating it.
-     */
     public function preview(DocType | string $docType, ?Model $owner = null): string
     {
         $type = $docType instanceof DocType ? $docType->value : $docType;
@@ -136,9 +124,6 @@ final readonly class SequenceManager implements DocumentSequence
         return $sequence->previewNextNumber();
     }
 
-    /**
-     * Reserve a specific number for a sequence (useful for manual entry).
-     */
     public function reserve(DocType | string $docType, int $number, ?Model $owner = null): bool
     {
         if ($number < 1) {

@@ -14,9 +14,6 @@ use Throwable;
 
 final readonly class TrackDocEmail
 {
-    /**
-     * Generate a tracking pixel URL.
-     */
     public function getTrackingPixelUrl(DocEmail $email): string
     {
         $token = $this->generateTrackingToken($email, 'open');
@@ -24,9 +21,6 @@ final readonly class TrackDocEmail
         return route('docs.track.open', ['token' => $token]);
     }
 
-    /**
-     * Generate a tracked link URL.
-     */
     public function getTrackedLinkUrl(DocEmail $email, string $url): string
     {
         $token = $this->generateTrackingToken($email, 'click', $url);
@@ -34,9 +28,6 @@ final readonly class TrackDocEmail
         return route('docs.track.click', ['token' => $token]);
     }
 
-    /**
-     * Mark an email as opened via tracking.
-     */
     public function trackOpen(string $token): bool
     {
         $data = $this->decodeTrackingToken($token);
@@ -68,9 +59,6 @@ final readonly class TrackDocEmail
         });
     }
 
-    /**
-     * Mark an email link as clicked via tracking.
-     */
     public function trackClick(string $token): ?string
     {
         $data = $this->decodeTrackingToken($token);
@@ -147,9 +135,6 @@ final readonly class TrackDocEmail
             && (string) $doc->owner_id === (string) $email->owner_id;
     }
 
-    /**
-     * Generate a tracking token.
-     */
     private function generateTrackingToken(DocEmail $email, string $type, ?string $url = null): string
     {
         $data = [

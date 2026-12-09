@@ -49,29 +49,16 @@ final readonly class ManageDocumentRecords implements DocumentRecords
         private CalculateDocumentTotals $totals,
     ) {}
 
-    /**
-     * Generate a document number for the given type.
-     */
     public function generateNumber(string $docType = 'invoice'): string
     {
         return $this->numberRegistry->generate($docType);
     }
 
-    /**
-     * Resolve the storage disk for a document type.
-     */
     public function resolveStorageDiskForDocType(string $docType): string
     {
         return DocPdfPath::diskForType($docType);
     }
 
-    /**
-     * Create a new document from DocData DTO.
-     *
-     * Numbers come from the atomic per-owner sequence unless an explicit
-     * doc number is provided. Explicit totals must match the items-derived
-     * values; mismatches are rejected instead of persisted.
-     */
     public function create(DocData $data): Doc
     {
         $docType = $data->docType ?? 'invoice';
@@ -414,9 +401,6 @@ final readonly class ManageDocumentRecords implements DocumentRecords
         });
     }
 
-    /**
-     * Convert a document to another type.
-     */
     public function convert(Doc $source, DocType $targetType, ?Model $owner = null): Doc
     {
         [$source, $owner] = $this->resolveCopySource($source, $owner);
@@ -454,9 +438,6 @@ final readonly class ManageDocumentRecords implements DocumentRecords
         ], $owner, $source);
     }
 
-    /**
-     * Clone a document.
-     */
     public function clone(Doc $source, ?Model $owner = null): Doc
     {
         [$source, $owner] = $this->resolveCopySource($source, $owner);
@@ -541,18 +522,12 @@ final readonly class ManageDocumentRecords implements DocumentRecords
         return $this->generatePdf($doc);
     }
 
-    /**
-     * Mark a document as sent (typically after emailing).
-     */
     public function markAsSent(Doc $doc, ?string $notes = null): void
     {
         app(DocumentLifecycle::class)->changeStatus((string) $doc->getKey(), 'sent', $notes);
         $doc->refresh();
     }
 
-    /**
-     * Update a document's status with audit trail.
-     */
     public function updateStatus(Doc $doc, DocStatus | string $status, ?string $notes = null): void
     {
         app(DocumentLifecycle::class)->changeStatus((string) $doc->getKey(), DocStatus::resolveStateClassFor($status, $doc), $notes);
@@ -887,9 +862,6 @@ final readonly class ManageDocumentRecords implements DocumentRecords
             ->first();
     }
 
-    /**
-     * Resolve the current owner from the configured resolver.
-     */
     private function resolveOwner(): ?Model
     {
         if (! OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {

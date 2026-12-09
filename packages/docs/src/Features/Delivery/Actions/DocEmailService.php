@@ -20,9 +20,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
-/**
- * Document email service for sending emails.
- */
 final readonly class DocEmailService implements DocumentEmailSender
 {
     public function sendTo(
@@ -70,11 +67,6 @@ final readonly class DocEmailService implements DocumentEmailSender
         return $email;
     }
 
-    /**
-     * Reserve one scheduled reminder under the document lock. The eligibility
-     * query is repeated after locking, so a stale batch cannot send twice or
-     * use an outdated recipient.
-     */
     public function sendScheduledReminder(string $docId, int $days, bool $overdue, DueDocReminders $queries): ?DocEmail
     {
         $email = (new Doc)->getConnection()->transaction(function () use ($docId, $days, $overdue, $queries): ?DocEmail {
@@ -198,9 +190,6 @@ final readonly class DocEmailService implements DocumentEmailSender
         );
     }
 
-    /**
-     * Find a template for a document type and trigger.
-     */
     public function findTemplate(Doc $doc, string $trigger): ?DocEmailTemplate
     {
         $query = $this->getTemplateQueryForDoc($doc)
@@ -270,9 +259,6 @@ final readonly class DocEmailService implements DocumentEmailSender
         ], $additional);
     }
 
-    /**
-     * Get default subject when no template exists.
-     */
     private function getDefaultSubject(Doc $doc): string
     {
         $type = ucfirst(str_replace('_', ' ', $doc->doc_type));
@@ -280,9 +266,6 @@ final readonly class DocEmailService implements DocumentEmailSender
         return "{$type} #{$doc->doc_number}";
     }
 
-    /**
-     * Get default body when no template exists.
-     */
     private function getDefaultBody(Doc $doc): string
     {
         $type = ucfirst(str_replace('_', ' ', $doc->doc_type));
@@ -292,9 +275,6 @@ final readonly class DocEmailService implements DocumentEmailSender
         return "Dear Customer,\n\nPlease find attached {$type} #{$doc->doc_number}.\n\nTotal: {$formattedTotal}\n\nThank you for your business.\n\n{$company}";
     }
 
-    /**
-     * Queue an email for sending.
-     */
     private function queueEmail(DocEmail $email, string $docId): void
     {
         if (config('docs.email.queue_enabled', true)) {

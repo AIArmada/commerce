@@ -19,9 +19,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
-/**
- * Owns due-document queries and owner batching for reminder delivery.
- */
 final class DueDocReminders
 {
     /**

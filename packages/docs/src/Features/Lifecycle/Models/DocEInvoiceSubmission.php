@@ -118,9 +118,6 @@ final class DocEInvoiceSubmission extends Model implements Auditable
         return ! empty($this->warnings);
     }
 
-    /**
-     * Get the MyInvois portal URL for this submission.
-     */
     public function getPortalUrl(): ?string
     {
         if (! $this->long_id) {
