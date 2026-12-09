@@ -74,7 +74,6 @@ describe('Tracking event batch deduplication', function (): void {
             ->toBe(TrackingStatus::OutForDelivery);
     });
 
-
     it('fetches existing events once per shipment and skips duplicates', function (): void {
         $shipment = batchDedupShipment();
         $seenAt = CarbonImmutable::parse('2026-09-01 10:00:00');
