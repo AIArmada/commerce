@@ -69,27 +69,14 @@ final readonly class AnalyticsQuery
         }
 
         foreach ($conditions as $condition) {
-            if (mb_strlen($condition['field'], '8bit') > 255 || substr_count($condition['field'], '.') > 8 || SignalCondition::isSupportedField($condition['field']) === false || SignalCondition::isSupportedOperator($condition['operator']) === false
+            if (mb_strlen($condition['field'], '8bit') > 255 || mb_substr_count($condition['field'], '.') > 8 || SignalCondition::isSupportedField($condition['field']) === false || SignalCondition::isSupportedOperator($condition['operator']) === false
                 || mb_trim($condition['value']) === '' || mb_strlen($condition['value'], '8bit') > 1024
                 || (SignalCondition::operatorRequiresNumericComparison($condition['operator']) && (SignalCondition::fieldSupportsNumericComparison($condition['field']) === false || is_numeric($condition['value']) === false))) {
                 throw new InvalidArgumentException('Unsupported analytics filter.');
             }
         }
 
-        if (in_array('heatmap_cell', $dimensions, true) || in_array('scroll_depth', $dimensions, true)) {
-            $scroll = in_array('scroll_depth', $dimensions, true);
-            $required = ['path', 'properties.viewport_class', 'properties.page_version'];
-
-            foreach ($conditions as $condition) {
-                if ($condition['operator'] === 'equals') {
-                    $required = array_values(array_diff($required, [$condition['field']]));
-                }
-            }
-
-            if ($propertyId === null || $segmentId !== null || $metric !== ($scroll ? 'sessions' : 'count') || $eventNames !== [$scroll ? 'custom.engagement.heatmap_scroll' : 'custom.engagement.heatmap_click'] || $dimensions !== [$scroll ? 'scroll_depth' : 'heatmap_cell'] || count($conditions) !== 3 || $required !== []) {
-                throw new InvalidArgumentException('Heatmaps require one property, the corresponding event and metric, exact path, viewport and page-version filters, and no segment.');
-            }
-        }
+        self::validateHeatmap($propertyId, $segmentId, $metric, $eventNames, $dimensions, $conditions);
 
         if ($metric === 'event_ratio' && (count($eventNames) !== 2 || count(array_unique($eventNames)) !== 2 || in_array('event_name', $dimensions, true) || in_array('event_category', $dimensions, true))) {
             throw new InvalidArgumentException('Event ratio requires two distinct ordered event names (numerator, denominator) without an event name or category breakdown.');
@@ -110,6 +97,29 @@ final readonly class AnalyticsQuery
             }
         } elseif ($field !== null) {
             throw new InvalidArgumentException('This analytics metric does not accept a field.');
+        }
+    }
+
+    /**
+     * @param  list<string>  $eventNames
+     * @param  list<string>  $dimensions
+     * @param  list<array{field: string, operator: string, value: string}>  $conditions
+     */
+    private static function validateHeatmap(?string $propertyId, ?string $segmentId, string $metric, array $eventNames, array $dimensions, array $conditions): void
+    {
+        if (in_array('heatmap_cell', $dimensions, true) || in_array('scroll_depth', $dimensions, true)) {
+            $scroll = in_array('scroll_depth', $dimensions, true);
+            $required = ['path', 'properties.viewport_class', 'properties.page_version'];
+
+            foreach ($conditions as $condition) {
+                if ($condition['operator'] === 'equals') {
+                    $required = array_values(array_diff($required, [$condition['field']]));
+                }
+            }
+
+            if ($propertyId === null || $segmentId !== null || $metric !== ($scroll ? 'sessions' : 'count') || $eventNames !== [$scroll ? 'custom.engagement.heatmap_scroll' : 'custom.engagement.heatmap_click'] || $dimensions !== [$scroll ? 'scroll_depth' : 'heatmap_cell'] || count($conditions) !== 3 || $required !== []) {
+                throw new InvalidArgumentException('Heatmaps require one property, the corresponding event and metric, exact path, viewport and page-version filters, and no segment.');
+            }
         }
     }
 
