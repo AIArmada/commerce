@@ -369,12 +369,13 @@ test('voucher service redeem records the allocated checkout discount and voucher
         ->and($usage?->currency)->toBe('USD');
 });
 
-test('voucher service redeem derives the percentage discount from the order subtotal', function (): void {
+test('voucher service redeem derives the percentage discount from the order subtotal and honors the cap', function (?int $cap, int $expected): void {
     $voucher = Voucher::create([
         'code' => 'REDEEMPCT',
         'name' => 'Redeem Percentage',
         'type' => 'percentage',
         'value' => 1000,
+        'max_discount' => $cap,
         'currency' => 'MYR',
         'status' => 'active',
     ]);
@@ -393,9 +394,12 @@ test('voucher service redeem derives the percentage discount from the order subt
     $usage = VoucherUsage::where('voucher_id', $voucher->id)->first();
 
     expect($usage)->not->toBeNull()
-        ->and($usage?->discount_amount)->toBe(1000)
+        ->and($usage?->discount_amount)->toBe($expected)
         ->and($usage?->currency)->toBe('MYR');
-});
+})->with([
+    'uncapped' => [null, 1000],
+    'capped' => [400, 400],
+]);
 
 test('voucher service redeem prefers the supplied amount for percentage vouchers', function (): void {
     $voucher = Voucher::create([

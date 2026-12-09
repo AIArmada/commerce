@@ -14,14 +14,6 @@ use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Revoke an unused voucher.
- *
- * The voucher row is the serialization point for both usage and revocation:
- * RecordVoucherUsage locks the same row before writing a usage, so a revoke
- * either observes the usage and refuses, or expires the voucher first and
- * the concurrent usage is refused. Expiry is idempotent for replay.
- */
 final class RevokeVoucher implements VoucherRevocation
 {
     use AsAction;

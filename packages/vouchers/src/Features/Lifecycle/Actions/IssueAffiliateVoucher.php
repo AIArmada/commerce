@@ -10,7 +10,7 @@ use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Illuminate\Database\UniqueConstraintViolationException;
 use LogicException;
 
-final class IssueAffiliateVoucher implements AffiliateVoucherIssuer
+final readonly class IssueAffiliateVoucher implements AffiliateVoucherIssuer
 {
     public function connectionName(): string
     {

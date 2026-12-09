@@ -22,13 +22,14 @@ use Akaunting\Money\Money;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 
-final class RedeemVoucher implements VoucherRedemption
+final readonly class RedeemVoucher implements VoucherRedemption
 {
     use QueriesVouchers;
 
     public function __construct(
-        private readonly VoucherUsageRecorder $recorder,
-        private readonly OrdersTableAvailability $ordersTable,
+        private VoucherUsageRecorder $recorder,
+        private OrdersTableAvailability $ordersTable,
+        private VoucherDiscountCalculator $discountCalculator,
     ) {}
 
     /**
@@ -148,7 +149,7 @@ final class RedeemVoucher implements VoucherRedemption
             return 0;
         }
 
-        return app(VoucherDiscountCalculator::class)->calculate(VoucherSnapshot::fromModel($voucher), (int) $subtotal);
+        return $this->discountCalculator->calculate(VoucherSnapshot::fromModel($voucher), (int) $subtotal);
     }
 
     private function resolveOrder(string $orderId, VoucherModel $voucher): ?Order
