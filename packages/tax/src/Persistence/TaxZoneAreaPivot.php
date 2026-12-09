@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 
 final class TaxZoneAreaPivot extends Pivot
 {
+    protected $table = 'tax_zone_areas';
+
     /** @param array<string, mixed> $options */
     public function save(array $options = []): bool
     {

@@ -216,10 +216,7 @@ class TaxExemption extends TaxModel implements Auditable
         return TaxExemptionFactory::new();
     }
 
-    public function getTable(): string
-    {
-        return (string) config('tax.database.tables.tax_exemptions', 'tax_exemptions');
-    }
+    protected $table = 'tax_exemptions';
 
     /**
      * The exemptable entity (Customer, User, etc.).

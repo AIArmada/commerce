@@ -23,7 +23,7 @@ final readonly class TaxGeographyRemovalGuard implements GeographyRemovalGuard
         $referenced = match ($kind) {
             'country' => TaxZone::query()->withoutOwnerScope()->where('country_id', $id)->exists(),
             'state' => TaxZone::query()->withoutOwnerScope()->where('state_id', $id)->exists(),
-            'area' => $connection->table((string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas'))->where('address_area_id', $id)->exists(),
+            'area' => $connection->table('tax_zone_areas')->where('address_area_id', $id)->exists(),
             default => throw new LogicException('Unsupported geography reference kind.'),
         };
 

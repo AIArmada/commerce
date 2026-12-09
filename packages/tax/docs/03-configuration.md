@@ -13,26 +13,12 @@ The Tax package provides two layers of configuration:
 
 After publishing (`php artisan vendor:publish --tag=tax-config`), edit `config/tax.php`:
 
+The package owns `tax_zones`, `tax_zone_areas`, `tax_rates`, `tax_classes`, and `tax_exemptions` as fixed logical names. Configure physical prefixes on the Laravel database connection.
+
 ```php
 <?php
 
-$tablePrefix = (string) env('TAX_TABLE_PREFIX', env('COMMERCE_TABLE_PREFIX', ''));
-
 return [
-    /*
-    |--------------------------------------------------------------------------
-    | Database
-    |--------------------------------------------------------------------------
-    */
-    'database' => [
-        'tables' => [
-            'tax_zones' => $tablePrefix . 'tax_zones',
-            'tax_rates' => $tablePrefix . 'tax_rates',
-            'tax_classes' => $tablePrefix . 'tax_classes',
-            'tax_exemptions' => $tablePrefix . 'tax_exemptions',
-        ],
-        'table_prefix' => $tablePrefix,
-    ],
     /*
     |--------------------------------------------------------------------------
     | Defaults
@@ -89,12 +75,7 @@ return [
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `database.table_prefix` | string | `''` | Prefix applied to tax table names |
-| `database.tables.tax_zones` | string | `'tax_zones'` (with `table_prefix` prepended) | Tax zones table name |
-| `database.tables.tax_rates` | string | `'tax_rates'` (with `table_prefix` prepended) | Tax rates table name |
 | `defaults.currency` | string | `'MYR'` | Fallback ISO 4217 currency for tax results |
-| `database.tables.tax_classes` | string | `'tax_classes'` (with `table_prefix` prepended) | Tax classes table name |
-| `database.tables.tax_exemptions` | string | `'tax_exemptions'` (with `table_prefix` prepended) | Tax exemptions table name |
 
 ### Default Behavior Options
 

@@ -196,10 +196,7 @@ class TaxClass extends Model implements Auditable
         return $class;
     }
 
-    public function getTable(): string
-    {
-        return (string) config('tax.database.tables.tax_classes', 'tax_classes');
-    }
+    protected $table = 'tax_classes';
 
     /**
      * @param  Builder<static>  $query

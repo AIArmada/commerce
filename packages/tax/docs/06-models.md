@@ -339,16 +339,7 @@ All models use:
 
 ### Table Name Resolution
 
-All models use dynamic table names via `getTable()`:
-
-```php
-public function getTable(): string
-{
-    return (string) config('tax.database.tables.tax_zones', 'tax_zones');
-}
-```
-
-This allows table name customization without model changes.
+Each model declares its fixed logical table with a literal `$table` property (for example `protected $table = 'tax_zones';`). Physical prefixes come from the Laravel database connection.
 
 ### Activity Logging
 

@@ -262,7 +262,7 @@ it('rolls back the entire bulk zone deletion when a later deletion is cancelled'
 
 it('cleans only the deleted zone area associations without a database cascade', function (): void {
     config(['tax.owner.enabled' => false]);
-    $table = (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas');
+    $table = 'tax_zone_areas';
 
     $area = AddressArea::query()->where('source_id', 'my:district:kedah:langkawi')->firstOrFail();
     $country = TaxGeography::country('MY');
@@ -282,7 +282,7 @@ it('cleans only the deleted zone area associations without a database cascade', 
 
 it('restores tax zone area associations when deletion is cancelled without a database cascade', function (): void {
     config(['tax.owner.enabled' => false]);
-    $table = (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas');
+    $table = 'tax_zone_areas';
 
     $area = AddressArea::query()->where('source_id', 'my:district:kedah:langkawi')->firstOrFail();
     $zone = app(SaveTaxZoneAction::class)->execute(['name' => 'Cancel area deletion', 'code' => 'CANCEL-COVERAGE', 'country_id' => TaxGeography::country('MY')->id, 'area_ids' => [$area->id]]);
@@ -298,7 +298,7 @@ it('restores tax zone area associations when deletion is cancelled without a dat
 
 it('cleans area associations and rates when zone deletion is quiet', function (): void {
     config(['tax.owner.enabled' => false]);
-    $table = (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas');
+    $table = 'tax_zone_areas';
 
     $area = AddressArea::query()->where('source_id', 'my:district:kedah:langkawi')->firstOrFail();
     $zone = app(SaveTaxZoneAction::class)->execute(['name' => 'Quiet zone', 'code' => 'QUIET-ZONE', 'country_id' => TaxGeography::country('MY')->id, 'area_ids' => [$area->id]]);
@@ -364,7 +364,7 @@ it('rejects changed zone deletion identity without removing either record', func
 
 it('rejects event-bypassing zone builder deletion while allowing model destruction', function (): void {
     config(['tax.owner.enabled' => false]);
-    $table = (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas');
+    $table = 'tax_zone_areas';
 
     $area = AddressArea::query()->where('source_id', 'my:district:kedah:langkawi')->firstOrFail();
     $zone = app(SaveTaxZoneAction::class)->execute(['name' => 'Bulk deletion guard', 'code' => 'BULK-ZONE-GUARD', 'country_id' => TaxGeography::country('MY')->id, 'area_ids' => [$area->id]]);
@@ -410,7 +410,7 @@ it('protects tax geography from normal and quiet addressing deletion without dat
     config(['tax.owner.enabled' => false]);
 
     $zoneTable = (new TaxZone)->getTable();
-    $areaTable = (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas');
+    $areaTable = 'tax_zone_areas';
 
     expect(Schema::getForeignKeys($zoneTable))->toBe([])
         ->and(Schema::getForeignKeys($areaTable))->toBe([]);
@@ -458,7 +458,7 @@ it('rejects missing country and state references on normal and quiet tax zone sa
 it('guards direct tax area attachment after geography or zone deletion without database foreign keys', function (): void {
     config(['tax.owner.enabled' => false]);
 
-    $areaTable = (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas');
+    $areaTable = 'tax_zone_areas';
 
     $country = TaxGeography::country('MY');
     $area = AddressArea::query()->where('source_id', 'my:district:kedah:langkawi')->firstOrFail();

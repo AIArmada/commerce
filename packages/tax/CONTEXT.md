@@ -35,6 +35,7 @@ keywords:
 - Verify with `vendor/bin/dune architecture` from the Commerce monorepo root. Package Pest architecture tests are included in the monorepo test suite.
 
 ## Guardrails
+- Fixed logical tables: `tax_zones`, `tax_zone_areas`, `tax_rates`, `tax_classes`, `tax_exemptions`; all model and migration access follows the Laravel connection prefix.
 - Owns models, actions, services, events, calculations, and persistence rules.
 - If admin UI changes too, audit `filament-tax`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
@@ -53,7 +54,7 @@ keywords:
 ## Key surfaces
 - Models: `TaxClass`, `TaxExemption`, `TaxRate`, `TaxZone`
 - Actions/Services: `Actions/Exemption/ApproveExemptionAction`, `Actions/Exemption/RejectExemptionAction`, `Actions/Exemption/RequestTaxExemption`, `Services/RateApplier/StandardRateApplier`, `Services/TaxCalculator`, `Services/ZoneResolver/AddressZoneResolver`, `Services/ZoneResolver/CompositeZoneResolver`, `Services/ZoneResolver/DefaultZoneResolver`
-- Config `tax.php`: `database` (→ `table_prefix`, `tables.tax_zones`, `tables.tax_rates`, `tables.tax_classes`, `tables.tax_exemptions`), `defaults` (→ `currency`, `prices_include_tax`, `calculate_tax_on_shipping`, `round_per_rate`), `features` (→ `enabled`, `owner.*`, `zone_resolution.*`, `exemptions.enabled`)
+- Config `tax.php`: `defaults` (→ `currency`, `prices_include_tax`, `calculate_tax_on_shipping`, `round_per_rate`), `features` (→ `enabled`, `owner.*`, `zone_resolution.*`, `exemptions.enabled`)
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

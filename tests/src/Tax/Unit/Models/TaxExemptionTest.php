@@ -311,14 +311,10 @@ describe('TaxExemption', function (): void {
         $this->assertInstanceOf(ApprovedState::class, $exemption->refresh()->status);
     });
 
-    it('get table method with custom config', function (): void {
-        config(['tax.database.tables.tax_exemptions' => 'custom_tax_exemptions']);
-
+    it('uses the canonical tax_exemptions table', function (): void {
         $exemption = new TaxExemption;
 
-        $this->assertEquals('custom_tax_exemptions', $exemption->getTable());
-
-        config(['tax.database.tables.tax_exemptions' => 'tax_exemptions']);
+        $this->assertEquals('tax_exemptions', $exemption->getTable());
     });
 
     it('persists the canonical morph alias for exemptable types', function (): void {

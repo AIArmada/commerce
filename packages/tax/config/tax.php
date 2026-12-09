@@ -8,20 +8,7 @@ use AIArmada\Tax\Countries\Systems\IndiaTaxSystem;
 use AIArmada\Tax\Countries\Systems\MalaysiaTaxSystem;
 use AIArmada\Tax\Countries\Systems\UnitedStatesTaxSystem;
 
-$tablePrefix = (string) env('TAX_TABLE_PREFIX', env('COMMERCE_TABLE_PREFIX', ''));
-
 return [
-    'database' => [
-        'tables' => [
-            'tax_zones' => $tablePrefix . 'tax_zones',
-            'tax_zone_areas' => $tablePrefix . 'tax_zone_areas',
-            'tax_rates' => $tablePrefix . 'tax_rates',
-            'tax_classes' => $tablePrefix . 'tax_classes',
-            'tax_exemptions' => $tablePrefix . 'tax_exemptions',
-        ],
-        'table_prefix' => $tablePrefix,
-    ],
-
     'defaults' => [
         'currency' => env('TAX_DEFAULT_CURRENCY', 'MYR'),
         'prices_include_tax' => env('TAX_PRICES_INCLUDE_TAX', false),

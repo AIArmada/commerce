@@ -543,7 +543,7 @@ it('holds the area lock across a direct tax coverage attachment transaction', fu
         $country = AddressCountry::factory()->create(['iso2' => 'MY']);
         $area = AddressArea::factory()->create(['country_id' => $country->id, 'country_code' => 'MY']);
         $zone = TaxZone::factory()->create(['country_id' => $country->id]);
-        $areaTable = (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas');
+        $areaTable = 'tax_zone_areas';
 
         $first->beginTransaction();
         $zone->areas()->attach($area->id);

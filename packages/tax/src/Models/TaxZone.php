@@ -120,10 +120,7 @@ class TaxZone extends TaxZoneDeletionModel implements Auditable
         return TaxZoneFactory::new();
     }
 
-    public function getTable(): string
-    {
-        return (string) config('tax.database.tables.tax_zones', 'tax_zones');
-    }
+    protected $table = 'tax_zones';
 
     /**
      * @return HasMany<TaxRate, $this>
@@ -148,7 +145,7 @@ class TaxZone extends TaxZoneDeletionModel implements Auditable
     /** @return BelongsToMany<AddressArea, $this, TaxZoneAreaPivot, 'pivot'> */
     public function areas(): BelongsToMany
     {
-        return $this->belongsToMany(AddressArea::class, (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas'), 'tax_zone_id', 'address_area_id')->using(TaxZoneAreaPivot::class);
+        return $this->belongsToMany(AddressArea::class, 'tax_zone_areas', 'tax_zone_id', 'address_area_id')->using(TaxZoneAreaPivot::class);
     }
 
     /**

@@ -10,10 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $zones = (string) config('tax.database.tables.tax_zones', 'tax_zones');
-        $areas = (string) config('tax.database.tables.tax_zone_areas', 'tax_zone_areas');
-
-        Schema::create($zones, function (Blueprint $table): void {
+        Schema::create('tax_zones', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('name');
@@ -36,7 +33,7 @@ return new class extends Migration
             $table->index('is_default');
         });
 
-        Schema::create($areas, function (Blueprint $table): void {
+        Schema::create('tax_zone_areas', function (Blueprint $table): void {
             $table->uuid('tax_zone_id');
             $table->uuid('address_area_id');
             $table->primary(['tax_zone_id', 'address_area_id']);

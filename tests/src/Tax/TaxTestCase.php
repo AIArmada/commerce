@@ -42,11 +42,6 @@ abstract class TaxTestCase extends PackageDatabaseTestCase
         $app['config']->set('tax.owner.enabled', false);
         $app['config']->set('tax.owner.auto_assign_on_create', true);
 
-        $app['config']->set('tax.database.tables.tax_zones', 'tax_zones');
-        $app['config']->set('tax.database.tables.tax_classes', 'tax_classes');
-        $app['config']->set('tax.database.tables.tax_rates', 'tax_rates');
-        $app['config']->set('tax.database.tables.tax_exemptions', 'tax_exemptions');
-
         $app['config']->set('settings.default_repository', 'database');
         $app['config']->set('settings.repositories', [
             'database' => [

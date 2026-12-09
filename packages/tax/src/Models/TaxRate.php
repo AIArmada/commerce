@@ -182,10 +182,7 @@ class TaxRate extends TaxModel implements Auditable
         return TaxRateFactory::new();
     }
 
-    public function getTable(): string
-    {
-        return (string) config('tax.database.tables.tax_rates', 'tax_rates');
-    }
+    protected $table = 'tax_rates';
 
     /**
      * @return BelongsTo<TaxZone, $this>
