@@ -11,6 +11,11 @@ use Illuminate\Support\Arr;
 
 final readonly class AdministerSavedReport implements SavedReportAdministration
 {
+    public function savedReportModelClass(): string
+    {
+        return SavedSignalReport::class;
+    }
+
     public function create(array $data): string
     {
         return (new SavedSignalReport)->getConnection()->transaction(function () use ($data): string {

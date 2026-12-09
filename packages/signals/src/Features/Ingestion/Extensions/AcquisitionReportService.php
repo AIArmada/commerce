@@ -13,6 +13,7 @@ use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use AIArmada\Signals\Support\SignalReportRevenue;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
 final class AcquisitionReportService implements AcquisitionReportRead, ReportInterface
@@ -64,6 +65,16 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
             'campaigns' => (int) ($totals->campaigns ?? 0),
             ...SignalReportRevenue::shape($context['tracked_property_id'], SignalReportRevenue::byCurrency(clone $query)),
         ];
+    }
+
+    public function tableQuery(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $attributionModel = null, ?string $savedReportId = null): Closure
+    {
+        return fn (): Builder => $this->getTableQuery($trackedPropertyId, $from, $until, $signalSegmentId, $attributionModel, $savedReportId);
+    }
+
+    public function campaignSearch(?string $attributionModel = null, ?string $savedReportId = null): Closure
+    {
+        return fn (Builder $query, string $search): Builder => $this->applyCampaignSearch($query, $search, $attributionModel, $savedReportId);
     }
 
     /**

@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace AIArmada\Signals\Features\Ingestion\Extensions;
 
 use AIArmada\Signals\Contracts\ReportInterface;
+use AIArmada\Signals\Features\Ingestion\Api\PageViewReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
-final class PageViewReportService implements ReportInterface
+final class PageViewReportService implements PageViewReportRead, ReportInterface
 {
     public function type(): string
     {
@@ -23,6 +25,16 @@ final class PageViewReportService implements ReportInterface
     }
 
     public function __construct(private readonly SignalSegmentReportFilter $segmentReportFilter) {}
+
+    public function tableQuery(?string $signalSegmentId = null, ?string $trackedPropertyId = null, ?CarbonImmutable $from = null, ?CarbonImmutable $until = null): Closure
+    {
+        return fn (): Builder => $this->getTableQuery($signalSegmentId, $trackedPropertyId, $from, $until);
+    }
+
+    public function segmentFilter(?string $segmentId): Closure
+    {
+        return fn (Builder $query): Builder => $this->segmentReportFilter->applyToEventQuery($query, $segmentId);
+    }
 
     /**
      * @return Builder<SignalEvent>

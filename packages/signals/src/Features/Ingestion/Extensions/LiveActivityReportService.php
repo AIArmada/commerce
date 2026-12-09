@@ -9,6 +9,7 @@ use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
 use AIArmada\Signals\Support\SignalReportRevenue;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
 final class LiveActivityReportService implements LiveActivityReportRead, ReportInterface
@@ -38,6 +39,11 @@ final class LiveActivityReportService implements LiveActivityReportRead, ReportI
             'conversions' => (int) (clone $query)->where('event_category', 'conversion')->count(),
             ...SignalReportRevenue::shape($trackedPropertyId, SignalReportRevenue::byCurrency(clone $query)),
         ];
+    }
+
+    public function tableQuery(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null): Closure
+    {
+        return fn (): Builder => $this->getTableQuery($trackedPropertyId, $from, $until, $signalSegmentId);
     }
 
     /**

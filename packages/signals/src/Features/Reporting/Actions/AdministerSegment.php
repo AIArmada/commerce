@@ -11,6 +11,11 @@ use Illuminate\Support\Arr;
 
 final readonly class AdministerSegment implements SegmentAdministration
 {
+    public function segmentModelClass(): string
+    {
+        return SignalSegment::class;
+    }
+
     public function create(array $data): string
     {
         return (new SignalSegment)->getConnection()->transaction(function () use ($data): string {

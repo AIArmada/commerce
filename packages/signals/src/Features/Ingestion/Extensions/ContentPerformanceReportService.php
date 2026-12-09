@@ -14,6 +14,7 @@ use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use AIArmada\Signals\Support\SignalCurrency;
 use AIArmada\Signals\Support\SignalReportRevenue;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\LazyCollection;
 
@@ -80,6 +81,11 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
             'avg_conversion_rate' => round($paths > 0 ? $rateSum / $paths : 0, 2),
             ...SignalReportRevenue::shape($this->resolvePropertyId($trackedPropertyId, $savedReportId), $revenue),
         ];
+    }
+
+    public function tableQuery(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $savedReportId = null): Closure
+    {
+        return fn (): Builder => $this->getTableQuery($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId);
     }
 
     /**

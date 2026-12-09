@@ -6,6 +6,8 @@ namespace AIArmada\Signals\Features\Alerts\Api;
 
 interface AlertRuleAdministration
 {
+    public function alertRuleModelClass(): string;
+
     /** @param array<string, mixed> $data */
     public function create(array $data): string;
 

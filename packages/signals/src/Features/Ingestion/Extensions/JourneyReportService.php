@@ -10,6 +10,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
 final class JourneyReportService implements JourneyReportRead, ReportInterface
@@ -50,6 +51,11 @@ final class JourneyReportService implements JourneyReportRead, ReportInterface
             'bounced_sessions' => (int) (clone $query)->whereNotNull('bounced_at')->count(),
             'avg_duration_seconds' => round((float) (((clone $query)->avg('duration_milliseconds') ?? 0) / 1000), 2),
         ];
+    }
+
+    public function tableQuery(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $savedReportId = null): Closure
+    {
+        return fn (): Builder => $this->getTableQuery($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId);
     }
 
     /**

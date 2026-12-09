@@ -11,6 +11,11 @@ use Illuminate\Support\Arr;
 
 final readonly class AdministerTrackedProperty implements PropertyAdministration
 {
+    public function trackedPropertyModelClass(): string
+    {
+        return TrackedProperty::class;
+    }
+
     public function create(array $data): string
     {
         return (new TrackedProperty)->getConnection()->transaction(function () use ($data): string {

@@ -6,6 +6,8 @@ namespace AIArmada\Signals\Features\Reporting\Api;
 
 interface SegmentAdministration
 {
+    public function segmentModelClass(): string;
+
     /** @param array<string, mixed> $data */
     public function create(array $data): string;
 

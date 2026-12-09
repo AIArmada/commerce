@@ -14,6 +14,11 @@ final readonly class AdministerAlertRule implements AlertRuleAdministration
 {
     public function __construct(private AlertDestinationPolicy $destinations) {}
 
+    public function alertRuleModelClass(): string
+    {
+        return SignalAlertRule::class;
+    }
+
     public function create(array $data): string
     {
         return (new SignalAlertRule)->getConnection()->transaction(function () use ($data): string {

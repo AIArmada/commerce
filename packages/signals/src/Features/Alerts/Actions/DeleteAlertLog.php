@@ -11,6 +11,11 @@ use AIArmada\Signals\Features\Alerts\Models\SignalAlertLog;
 
 final readonly class DeleteAlertLog implements AlertLogAdministration
 {
+    public function alertLogModelClass(): string
+    {
+        return SignalAlertLog::class;
+    }
+
     public function delete(string $id): bool
     {
         $connection = (new SignalAlertLog)->getConnection();

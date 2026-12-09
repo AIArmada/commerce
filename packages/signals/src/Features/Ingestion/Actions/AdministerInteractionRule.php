@@ -19,6 +19,11 @@ final readonly class AdministerInteractionRule implements InteractionRuleAdminis
 {
     private const int MAX_SCAN_ATTEMPTS = 3;
 
+    public function interactionRuleModelClass(): string
+    {
+        return SignalInteractionRule::class;
+    }
+
     public function create(array $data): string
     {
         return (new SignalInteractionRule)->getConnection()->transaction(function () use ($data): string {

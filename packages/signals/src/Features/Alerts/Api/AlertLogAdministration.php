@@ -6,5 +6,7 @@ namespace AIArmada\Signals\Features\Alerts\Api;
 
 interface AlertLogAdministration
 {
+    public function alertLogModelClass(): string;
+
     public function delete(string $id): bool;
 }

@@ -6,6 +6,8 @@ namespace AIArmada\Signals\Features\Ingestion\Api;
 
 interface PropertyAdministration
 {
+    public function trackedPropertyModelClass(): string;
+
     /** @param array<string, mixed> $data */
     public function create(array $data): string;
 

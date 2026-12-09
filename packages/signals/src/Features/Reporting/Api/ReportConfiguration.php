@@ -20,4 +20,9 @@ interface ReportConfiguration
      * @return array<string, GoalDefinition>
      */
     public function goalsBySlug(?string $propertyId, array $slugs): array;
+
+    /** @return array<string, string> */
+    public function goalOptions(?string $trackedPropertyId): array;
+
+    public function activeGoalExists(string $slug, ?string $trackedPropertyId): bool;
 }

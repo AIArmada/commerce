@@ -6,6 +6,8 @@ namespace AIArmada\Signals\Features\Ingestion\Api;
 
 interface InteractionRuleAdministration
 {
+    public function interactionRuleModelClass(): string;
+
     /** @param array<string, mixed> $data */
     public function create(array $data): string;
 

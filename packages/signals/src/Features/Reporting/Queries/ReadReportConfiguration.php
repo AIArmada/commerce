@@ -94,6 +94,40 @@ final readonly class ReadReportConfiguration implements ReportConfiguration, Seg
         return $result;
     }
 
+    /** @return array<string, string> */
+    public function goalOptions(?string $trackedPropertyId = null): array
+    {
+        return SignalGoal::query()
+            ->forOwner()
+            ->where('is_active', true)
+            ->when(
+                filled($trackedPropertyId),
+                fn (Builder $query): Builder => $query->where(function (Builder $goalQuery) use ($trackedPropertyId): void {
+                    $goalQuery->where('tracked_property_id', $trackedPropertyId)
+                        ->orWhereNull('tracked_property_id');
+                }),
+            )
+            ->orderBy('name')
+            ->pluck('name', 'slug')
+            ->all();
+    }
+
+    public function activeGoalExists(string $slug, ?string $trackedPropertyId = null): bool
+    {
+        return SignalGoal::query()
+            ->forOwner()
+            ->where('slug', $slug)
+            ->where('is_active', true)
+            ->when(
+                $trackedPropertyId !== null,
+                fn (Builder $query): Builder => $query->where(function (Builder $goalQuery) use ($trackedPropertyId): void {
+                    $goalQuery->where('tracked_property_id', $trackedPropertyId)
+                        ->orWhereNull('tracked_property_id');
+                }),
+            )
+            ->exists();
+    }
+
     /** @param Collection<int, SignalGoal> $goals
      * @return list<GoalDefinition>
      */

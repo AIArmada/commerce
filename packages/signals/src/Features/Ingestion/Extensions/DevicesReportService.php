@@ -8,6 +8,7 @@ use AIArmada\Signals\Contracts\ReportInterface;
 use AIArmada\Signals\Features\Ingestion\Api\DevicesReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
 final class DevicesReportService implements DevicesReportRead, ReportInterface
@@ -103,6 +104,16 @@ final class DevicesReportService implements DevicesReportRead, ReportInterface
             ->selectRaw('COUNT(DISTINCT signal_identity_id) as visitors')
             ->groupBy('device_brand')
             ->orderByDesc('sessions');
+    }
+
+    public function dimensionQuery(string $dimension, ?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, bool $excludeBots = true): Closure
+    {
+        return fn (): Builder => match ($dimension) {
+            'browser' => $this->getBrowserQuery($trackedPropertyId, $from, $until, $signalSegmentId, $excludeBots),
+            'os' => $this->getOsQuery($trackedPropertyId, $from, $until, $signalSegmentId, $excludeBots),
+            'brand_model' => $this->getBrandModelQuery($trackedPropertyId, $from, $until, $signalSegmentId, $excludeBots),
+            default => $this->getDeviceTypeQuery($trackedPropertyId, $from, $until, $signalSegmentId, $excludeBots),
+        };
     }
 
     /**

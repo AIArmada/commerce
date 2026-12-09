@@ -11,6 +11,11 @@ use Illuminate\Support\Arr;
 
 final readonly class AdministerGoal implements GoalAdministration
 {
+    public function goalModelClass(): string
+    {
+        return SignalGoal::class;
+    }
+
     public function create(array $data): string
     {
         return (new SignalGoal)->getConnection()->transaction(function () use ($data): string {
