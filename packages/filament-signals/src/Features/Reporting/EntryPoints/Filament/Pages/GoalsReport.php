@@ -22,8 +22,8 @@ final class GoalsReport extends ReportPage
 
     /**
      * @var array{
-     *     summary: array{goals:int,goal_hits:int,visitors:int,avg_goal_rate:float,revenue_minor?:int,currency?:string,revenue?:array<string, int>},
-     *     rows: list<array{id:string,name:string,goal_type:string,event_name:string,event_category:?string,tracked_property_name:?string,goal_hits:int,visitors:int,goal_rate:float,last_hit_at:?string,revenue_minor?:int,currency?:string,revenue?:array<string, int>}>
+     *     summary: array{goals:int,goal_hits:int,eligible_visitors:int,converted_visitors:int,goal_rate:float,revenue_minor?:int,currency?:string,revenue?:array<string, int>},
+     *     rows: list<array{id:string,name:string,goal_type:string,event_name:string,event_category:?string,tracked_property_name:?string,goal_hits:int,eligible_visitors:int,converted_visitors:int,goal_rate:float,last_hit_at:?string,revenue_minor?:int,currency?:string,revenue?:array<string, int>}>
      * }|null
      */
     private ?array $reportCache = null;
@@ -48,7 +48,7 @@ final class GoalsReport extends ReportPage
     }
 
     /**
-     * @return array{goals:int,goal_hits:int,visitors:int,avg_goal_rate:float,revenue_minor?:int,currency?:string,revenue?:array<string, int>}
+     * @return array{goals:int,goal_hits:int,eligible_visitors:int,converted_visitors:int,goal_rate:float,revenue_minor?:int,currency?:string,revenue?:array<string, int>}
      */
     public function getSummary(): array
     {
@@ -56,7 +56,7 @@ final class GoalsReport extends ReportPage
     }
 
     /**
-     * @return list<array{id:string,name:string,goal_type:string,event_name:string,event_category:?string,tracked_property_name:?string,goal_hits:int,visitors:int,goal_rate:float,last_hit_at:?string,revenue_minor?:int,currency?:string,revenue?:array<string, int>}>
+     * @return list<array{id:string,name:string,goal_type:string,event_name:string,event_category:?string,tracked_property_name:?string,goal_hits:int,eligible_visitors:int,converted_visitors:int,goal_rate:float,last_hit_at:?string,revenue_minor?:int,currency?:string,revenue?:array<string, int>}>
      */
     public function getRows(): array
     {
@@ -65,8 +65,8 @@ final class GoalsReport extends ReportPage
 
     /**
      * @return array{
-     *     summary: array{goals:int,goal_hits:int,visitors:int,avg_goal_rate:float,revenue_minor?:int,currency?:string,revenue?:array<string, int>},
-     *     rows: list<array{id:string,name:string,goal_type:string,event_name:string,event_category:?string,tracked_property_name:?string,goal_hits:int,visitors:int,goal_rate:float,last_hit_at:?string,revenue_minor?:int,currency?:string,revenue?:array<string, int>}>
+     *     summary: array{goals:int,goal_hits:int,eligible_visitors:int,converted_visitors:int,goal_rate:float,revenue_minor?:int,currency?:string,revenue?:array<string, int>},
+     *     rows: list<array{id:string,name:string,goal_type:string,event_name:string,event_category:?string,tracked_property_name:?string,goal_hits:int,eligible_visitors:int,converted_visitors:int,goal_rate:float,last_hit_at:?string,revenue_minor?:int,currency?:string,revenue?:array<string, int>}>
      * }
      */
     private function report(): array

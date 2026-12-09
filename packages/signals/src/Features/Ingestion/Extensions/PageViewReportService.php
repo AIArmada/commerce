@@ -6,6 +6,7 @@ namespace AIArmada\Signals\Features\Ingestion\Extensions;
 
 use AIArmada\Signals\Contracts\ReportInterface;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Queries\ReportActor;
 use AIArmada\Signals\Features\Ingestion\Queries\ReportDateRange;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
 use Carbon\CarbonImmutable;
@@ -40,7 +41,7 @@ final class PageViewReportService implements ReportInterface
             ->selectRaw("COALESCE(path, '/') as page_path")
             ->selectRaw('MAX(url) as page_url')
             ->selectRaw('COUNT(*) as views')
-            ->selectRaw('COUNT(DISTINCT COALESCE(signal_identity_id, signal_session_id, id)) as visitors')
+            ->selectRaw('COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ')) as visitors')
             ->selectRaw('MIN(occurred_at) as first_seen_at')
             ->selectRaw('MAX(occurred_at) as last_seen_at')
             ->where('event_category', 'page_view')
@@ -65,8 +66,8 @@ final class PageViewReportService implements ReportInterface
         $row = $this->baseQuery($trackedPropertyId, $from, $until)
             ->toBase()
             ->selectRaw('COUNT(*) as total_page_views')
-            ->selectRaw('COUNT(DISTINCT COALESCE(signal_identity_id, signal_session_id, id)) as total_visitors')
-            ->selectRaw("COUNT(DISTINCT COALESCE(path, '/')) as total_pages")
+            ->selectRaw('COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ')) as total_visitors')
+            ->selectRaw("COUNT(DISTINCT (tracked_property_id, COALESCE(path, '/'))) as total_pages")
             ->first();
 
         return [

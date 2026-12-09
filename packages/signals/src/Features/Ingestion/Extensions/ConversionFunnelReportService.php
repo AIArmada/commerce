@@ -7,6 +7,7 @@ namespace AIArmada\Signals\Features\Ingestion\Extensions;
 use AIArmada\Signals\Contracts\ReportInterface;
 use AIArmada\Signals\Features\Ingestion\Api\ConversionFunnelReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Queries\ReportActor;
 use AIArmada\Signals\Features\Ingestion\Queries\ReportDateRange;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalEventConditionQueryService;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
@@ -240,8 +241,8 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
                 'identity' => $query->whereNotNull('signal_identity_id')->selectRaw("'identity' AS actor_kind, signal_identity_id AS actor_id"),
                 'session' => $query->whereNotNull('signal_session_id')->selectRaw("'session' AS actor_kind, signal_session_id AS actor_id"),
                 default => $query
-                    ->selectRaw("CASE WHEN signal_identity_id IS NOT NULL THEN 'identity' WHEN signal_session_id IS NOT NULL THEN 'session' ELSE 'event' END AS actor_kind")
-                    ->selectRaw('COALESCE(signal_identity_id, signal_session_id, id) AS actor_id'),
+                    ->selectRaw(ReportActor::EVENT_KIND . ' AS actor_kind')
+                    ->selectRaw(ReportActor::EVENT_ID . ' AS actor_id'),
             };
 
             $candidates = $query->toBase();

@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Signals\Contracts\ReportInterface;
 use AIArmada\Signals\Features\Ingestion\Api\AcquisitionReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Queries\ReportActor;
 use AIArmada\Signals\Features\Ingestion\Queries\ReportDateRange;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
@@ -53,7 +54,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
 
         $totals = (clone $query)->toBase()
             ->selectRaw('COUNT(*) as attributed_events')
-            ->selectRaw('COUNT(DISTINCT COALESCE(signal_identity_id, signal_session_id, id)) as visitors')
+            ->selectRaw('COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ')) as visitors')
             ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions")
             ->addSelect(new IdentifierExpression('COUNT(DISTINCT %s) as campaigns', [$campaignExpression]))
             ->first();
@@ -113,7 +114,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
             ->addSelect(new IdentifierExpression("COALESCE(%s, '(none)') as acquisition_term", [$termExpression]))
             ->addSelect(new IdentifierExpression("COALESCE(%s, '(direct)') as acquisition_referrer", [$referrerExpression]))
             ->selectRaw('COUNT(*) as events')
-            ->selectRaw('COUNT(DISTINCT COALESCE(signal_identity_id, signal_session_id, id)) as visitors')
+            ->selectRaw('COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ')) as visitors')
             ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions")
             ->addSelect(new IdentifierExpression('%s as revenue_minor', [SignalReportRevenue::conditionalRevenueExpression()]))
             ->selectRaw('MAX(occurred_at) as last_seen_at')
@@ -170,7 +171,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
     private function withAttributionDimensions(Builder $query, ?string $trackedPropertyId, ?string $until, string $attributionModel): Builder
     {
         $table = $query->getModel()->getTable();
-        $partition = 'tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id)';
+        $partition = 'owner_type, owner_id, ' . ReportActor::EVENT_KEY;
         $history = SignalEvent::query()
             ->when(filled($trackedPropertyId), fn (Builder $history): Builder => $history->where('tracked_property_id', $trackedPropertyId))
             ->when(filled($until), fn (Builder $history): Builder => ReportDateRange::apply($history, 'occurred_at', null, $until))

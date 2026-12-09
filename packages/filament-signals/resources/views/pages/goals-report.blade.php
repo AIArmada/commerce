@@ -26,8 +26,8 @@
 
             <x-filament::section>
                 <div class="text-center">
-                    <div class="text-2xl font-bold text-success-600">{{ number_format($summary['visitors']) }}</div>
-                    <div class="text-sm text-gray-500">Visitors</div>
+                    <div class="text-2xl font-bold text-success-600">{{ number_format($summary['converted_visitors']) }}</div>
+                    <div class="text-sm text-gray-500">Converted Visitors</div>
                 </div>
             </x-filament::section>
 
@@ -42,8 +42,9 @@
 
             <x-filament::section>
                 <div class="text-center">
-                    <div class="text-2xl font-bold text-warning-600">{{ number_format($summary['avg_goal_rate'], 2) }}%</div>
-                    <div class="text-sm text-gray-500">Avg Goal Rate</div>
+                    <div class="text-2xl font-bold text-warning-600">{{ number_format($summary['goal_rate'], 2) }}%</div>
+                    <div class="text-xs text-gray-500">{{ number_format($summary['eligible_visitors']) }} eligible</div>
+                    <div class="text-sm text-gray-500">Goal Conversion Rate</div>
                 </div>
             </x-filament::section>
         </div>
@@ -58,7 +59,8 @@
                             <th class="px-4 py-3 font-medium">Property</th>
                             <th class="px-4 py-3 font-medium">Event</th>
                             <th class="px-4 py-3 font-medium">Hits</th>
-                            <th class="px-4 py-3 font-medium">Visitors</th>
+                            <th class="px-4 py-3 font-medium">Converted Visitors</th>
+                            <th class="px-4 py-3 font-medium">Eligible Visitors</th>
                             <th class="px-4 py-3 font-medium">Goal Rate</th>
                             @if(config('signals.features.monetary.enabled', true))
                             <th class="px-4 py-3 font-medium">{{ $this->monetaryValueLabel() }}</th>
@@ -79,7 +81,8 @@
                                     @endif
                                 </td>
                                 <td class="px-4 py-3">{{ number_format($row['goal_hits']) }}</td>
-                                <td class="px-4 py-3">{{ number_format($row['visitors']) }}</td>
+                                <td class="px-4 py-3">{{ number_format($row['converted_visitors']) }}</td>
+                                <td class="px-4 py-3">{{ number_format($row['eligible_visitors']) }}</td>
                                 <td class="px-4 py-3">{{ number_format($row['goal_rate'], 2) }}%</td>
                                 @if(config('signals.features.monetary.enabled', true))
                                 <td class="px-4 py-3">{{ $this->formatRevenue($row['revenue'] ?? $row['revenue_minor'] ?? 0, $row['currency'] ?? null) }}</td>
@@ -88,7 +91,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ config('signals.features.monetary.enabled', true) ? '9' : '8' }}" class="px-4 py-8 text-center text-gray-500 dark:text-gray-400">
+                                <td colspan="{{ config('signals.features.monetary.enabled', true) ? '10' : '9' }}" class="px-4 py-8 text-center text-gray-500 dark:text-gray-400">
                                     Goal performance will appear here once active goals and matching events have been recorded.
                                 </td>
                             </tr>

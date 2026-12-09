@@ -62,7 +62,9 @@ final readonly class ReadReportConfiguration implements ReportConfiguration, Seg
     public function goals(?string $propertyId): array
     {
         return $this->definitions(SignalGoal::query()->where('is_active', true)
-            ->when(filled($propertyId), fn (Builder $query): Builder => $query->where('tracked_property_id', $propertyId))
+            ->when(filled($propertyId), fn (Builder $query): Builder => $query->where(function (Builder $query) use ($propertyId): void {
+                $query->where('tracked_property_id', $propertyId)->orWhereNull('tracked_property_id');
+            }))
             ->orderBy('name')->get());
     }
 
