@@ -6,15 +6,14 @@ namespace AIArmada\Growth\Actions;
 
 use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\Growth\Enums\ExperimentStatus;
 use AIArmada\Growth\Models\Assignment;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Models\Variant;
 use AIArmada\Growth\Queries\AssignmentQuery;
+use AIArmada\Growth\Queries\AssignmentResolutionCache;
 use AIArmada\Growth\Queries\ExperimentResolver;
 use AIArmada\Growth\Queries\ScopeSignalQueryToOwner;
-use AIArmada\Growth\Queries\VariantQuery;
 use AIArmada\Growth\Support\AnonymousSubjectKey;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
@@ -28,21 +27,13 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
-final class ResolveExperimentAssignment
+final readonly class ResolveExperimentAssignment
 {
-    /** @var array<string, Experiment> */
-    private array $resolvedExperimentCache = [];
-
-    /** @var array<string, EloquentCollection<int, Variant>> */
-    private array $activeVariantCache = [];
-
-    private ?string $cacheScope = null;
-
     public function __construct(
-        private readonly ExperimentResolver $experimentResolver,
-        private readonly AssignmentQuery $assignmentQuery,
-        private readonly VariantQuery $variantQuery,
-        private readonly ScopeSignalQueryToOwner $scopeSignalQueryToOwner,
+        private ExperimentResolver $experimentResolver,
+        private AssignmentQuery $assignmentQuery,
+        private AssignmentResolutionCache $resolutionCache,
+        private ScopeSignalQueryToOwner $scopeSignalQueryToOwner,
     ) {}
 
     public function handle(
@@ -66,8 +57,7 @@ final class ResolveExperimentAssignment
             throw new InvalidArgumentException('A signal identity, signal session, or anonymous id is required to resolve an assignment.');
         }
 
-        $this->ensureCacheScope();
-        unset($this->activeVariantCache[$this->runCacheKey((string) $experiment->getKey())]);
+        $this->resolutionCache->forgetActiveVariants($experiment);
 
         return $experiment->getConnection()->transaction(function () use ($candidateKeys, $experiment, $identity, $session): Assignment {
             $matchingAssignments = $this->matchingAssignments($experiment, $identity, $session, $candidateKeys);
@@ -252,7 +242,7 @@ final class ResolveExperimentAssignment
      */
     public function variantForSubject(Experiment $experiment, string $subjectKey): array
     {
-        $experiment = $this->cachedExperimentForCurrentOwner($experiment);
+        $experiment = $this->resolutionCache->experiment($experiment);
         $this->assertExperimentCanReceiveAssignments($experiment);
 
         if ($experiment->status !== ExperimentStatus::Active) {
@@ -262,72 +252,10 @@ final class ResolveExperimentAssignment
         return $this->pickVariant($experiment, $subjectKey);
     }
 
-    private function cachedExperimentForCurrentOwner(Experiment $experiment): Experiment
-    {
-        $this->ensureCacheScope();
-        $cacheKey = $this->runCacheKey((string) $experiment->getKey());
-
-        if (! isset($this->resolvedExperimentCache[$cacheKey])) {
-            $this->resolvedExperimentCache[$cacheKey] = $this->resolveExperimentForCurrentOwner($experiment);
-        }
-
-        return $this->resolvedExperimentCache[$cacheKey];
-    }
-
-    /**
-     * @return EloquentCollection<int, Variant>
-     */
-    private function cachedActiveVariants(Experiment $experiment): EloquentCollection
-    {
-        $this->ensureCacheScope();
-        $cacheKey = $this->runCacheKey((string) $experiment->getKey());
-
-        if (! isset($this->activeVariantCache[$cacheKey])) {
-            $this->activeVariantCache[$cacheKey] = $this->variantsForExperiment($experiment)
-                ->active()
-                ->where('traffic_percentage', '>', 0)
-                ->orderBy('position')
-                ->orderBy('created_at')
-                ->orderBy('id')
-                ->get();
-        }
-
-        return $this->activeVariantCache[$cacheKey];
-    }
-
-    private function ensureCacheScope(): void
-    {
-        $scope = $this->currentScopeKey();
-
-        if ($this->cacheScope === $scope) {
-            return;
-        }
-
-        $this->cacheScope = $scope;
-        $this->resolvedExperimentCache = [];
-        $this->activeVariantCache = [];
-    }
-
-    private function currentScopeKey(): string
-    {
-        if (OwnerContext::isExplicitGlobal()) {
-            return 'explicit-global';
-        }
-
-        $owner = OwnerContext::resolve();
-
-        return $owner === null ? 'unresolved' : OwnerScopeKey::forOwner($owner);
-    }
-
-    private function runCacheKey(string $experimentId): string
-    {
-        return $this->currentScopeKey() . '|' . $experimentId;
-    }
-
     /** @return array{Variant, int} */
     private function pickVariant(Experiment $experiment, string $subjectKey): array
     {
-        $variants = $this->cachedActiveVariants($experiment);
+        $variants = $this->resolutionCache->activeVariants($experiment);
 
         if ($variants->isEmpty()) {
             throw new InvalidArgumentException('At least one active variant with positive traffic is required.');
@@ -530,14 +458,6 @@ final class ResolveExperimentAssignment
     private function assignmentsForExperiment(Experiment $experiment): Builder
     {
         return $this->assignmentQuery->forExperiment($experiment);
-    }
-
-    /**
-     * @return Builder<Variant>
-     */
-    private function variantsForExperiment(Experiment $experiment): Builder
-    {
-        return $this->variantQuery->forExperiment($experiment);
     }
 
     private function resolveSignalIdentityForExperiment(Experiment $experiment, string $id, string $message): SignalIdentity

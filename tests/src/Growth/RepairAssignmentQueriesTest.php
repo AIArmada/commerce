@@ -112,6 +112,31 @@ describe('Variant resolution scoping and run caching', function (): void {
         expect($variantSelects)->toBe(1);
     });
 
+    it('discards warm assignment resolution caches when the owner changes', function (): void {
+        $ownerA = repairQueryOwner('Warm Cache Owner A');
+        $ownerB = repairQueryOwner('Warm Cache Owner B');
+        $experiment = repairQueryExperiment($ownerA);
+        $resolver = app(ResolveExperimentAssignment::class);
+        $variantSelects = 0;
+
+        DB::listen(function ($query) use (&$variantSelects): void {
+            if (str_starts_with(mb_ltrim($query->sql), 'select') && str_contains($query->sql, 'growth_variants')) {
+                $variantSelects++;
+            }
+        });
+
+        OwnerContext::withOwner($ownerA, fn (): array => $resolver->variantForSubject($experiment, 'identity:warm'));
+
+        expect(fn (): array => OwnerContext::withOwner(
+            $ownerB,
+            fn (): array => $resolver->variantForSubject($experiment, 'identity:foreign')
+        ))->toThrow(AuthorizationException::class);
+
+        OwnerContext::withOwner($ownerA, fn (): array => $resolver->variantForSubject($experiment, 'identity:home-again'));
+
+        expect($variantSelects)->toBe(2);
+    });
+
     it('rejects variant resolution for experiments outside the owner scope', function (): void {
         $ownerA = repairQueryOwner('Repair Owner A');
         $ownerB = repairQueryOwner('Repair Owner B');
