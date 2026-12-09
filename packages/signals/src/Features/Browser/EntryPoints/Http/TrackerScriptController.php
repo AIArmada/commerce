@@ -37,7 +37,9 @@ final class TrackerScriptController
   var identifyEndpoint = script.dataset.identifyEndpoint || null;
   var geoEndpoint = script.dataset.geoEndpoint || null;
   var externalId = script.dataset.externalId || null;
-  var email = script.dataset.email || null;
+  var enabled = true;
+  var marketing = script.dataset.enableMarketing === 'true';
+  window.addEventListener('signals:consent-withdrawn', function () { enabled = false; });
   var enableGeolocation = script.dataset.enableGeolocation === 'true';
   var inlineTrackingEnabled = script.dataset.inlineTracking !== 'false';
   var interactionRules = (function () {
@@ -110,25 +112,23 @@ final class TrackerScriptController
       write_key: writeKey,
       external_id: externalId,
       anonymous_id: anonymousId,
-      email: email,
       session_identifier: sessionId,
       session_started_at: sessionStartedAt,
       occurred_at: new Date().toISOString(),
-      path: window.location.pathname + window.location.search + window.location.hash,
-      url: window.location.href,
-      title: document.title || null,
-      referrer: document.referrer || null,
-      utm_source: params.get('utm_source'),
-      utm_medium: params.get('utm_medium'),
-      utm_campaign: params.get('utm_campaign'),
-      utm_content: params.get('utm_content'),
-      utm_term: params.get('utm_term'),
+      path: window.location.pathname,
+      url: window.location.origin + window.location.pathname,
+      referrer: marketing && document.referrer ? new URL(document.referrer).origin : null,
+      utm_source: marketing ? params.get('utm_source') : null,
+      utm_medium: marketing ? params.get('utm_medium') : null,
+      utm_campaign: marketing ? params.get('utm_campaign') : null,
+      utm_content: marketing ? params.get('utm_content') : null,
+      utm_term: marketing ? params.get('utm_term') : null,
       properties: Object.keys(properties).length > 0 ? properties : null
     };
   }
 
   function emit(endpointUrl, data) {
-    if (!endpointUrl) {
+    if (!enabled || !endpointUrl || new URL(endpointUrl, window.location.href).origin !== window.location.origin) {
       return;
     }
 
@@ -145,12 +145,12 @@ final class TrackerScriptController
       },
       body: body,
       keepalive: true,
-      credentials: 'omit'
+      credentials: 'same-origin'
     }).catch(function () {});
   }
 
   function sendIdentify() {
-    if (!identifyEndpoint || !externalId) {
+    if (!enabled || !identifyEndpoint || !externalId) {
       return;
     }
 
@@ -166,9 +166,8 @@ final class TrackerScriptController
       write_key: writeKey,
       external_id: externalId,
       anonymous_id: anonymousId,
-      email: email,
       seen_at: new Date().toISOString(),
-      url: window.location.href
+      url: window.location.origin + window.location.pathname
     });
   }
 
@@ -189,18 +188,17 @@ final class TrackerScriptController
       write_key: writeKey,
       external_id: externalId,
       anonymous_id: anonymousId,
-      email: email,
       session_identifier: sessionId,
       session_started_at: sessionStartedAt,
       occurred_at: new Date().toISOString(),
-      path: window.location.pathname + window.location.search + window.location.hash,
-      url: window.location.href,
-      referrer: document.referrer || null,
-      utm_source: params.get('utm_source'),
-      utm_medium: params.get('utm_medium'),
-      utm_campaign: params.get('utm_campaign'),
-      utm_content: params.get('utm_content'),
-      utm_term: params.get('utm_term')
+      path: window.location.pathname,
+      url: window.location.origin + window.location.pathname,
+      referrer: marketing && document.referrer ? new URL(document.referrer).origin : null,
+      utm_source: marketing ? params.get('utm_source') : null,
+      utm_medium: marketing ? params.get('utm_medium') : null,
+      utm_campaign: marketing ? params.get('utm_campaign') : null,
+      utm_content: marketing ? params.get('utm_content') : null,
+      utm_term: marketing ? params.get('utm_term') : null
     };
   }
 
@@ -227,8 +225,7 @@ final class TrackerScriptController
       properties.element_tag = String(element.tagName).toLowerCase();
       properties.element_id = element.id || null;
       properties.element_class = normalizeText(element.className);
-      properties.element_text = normalizeText(element.innerText || element.textContent);
-      properties.element_href = element.href || null;
+        properties.element_href = element instanceof HTMLAnchorElement ? element.origin + element.pathname : null;
     }
 
     if (extraProperties && typeof extraProperties === 'object') {
@@ -279,7 +276,7 @@ final class TrackerScriptController
   }
 
   function trackInteraction(rule, element, extraProperties) {
-    if (!shouldTrackRule(rule)) {
+    if (!enabled || !shouldTrackRule(rule)) {
       return;
     }
 
@@ -297,7 +294,6 @@ final class TrackerScriptController
       event_category: rule.event_category || 'engagement',
       external_id: context.external_id,
       anonymous_id: context.anonymous_id,
-      email: context.email,
       session_identifier: context.session_identifier,
       session_started_at: context.session_started_at,
       occurred_at: context.occurred_at,
@@ -477,7 +473,7 @@ final class TrackerScriptController
   });
 
   function captureGeolocation() {
-    if (!enableGeolocation) {
+    if (!enabled || !enableGeolocation) {
       return;
     }
 
@@ -493,6 +489,7 @@ final class TrackerScriptController
 
     navigator.geolocation.getCurrentPosition(
       function (position) {
+        if (!enabled) { return; }
         sessionStorage.setItem(geoKey, '1');
 
         emit(geoEndpoint, {
@@ -546,15 +543,7 @@ final class TrackerScriptController
       return normalizeText(element.dataset.signalLabel);
     }
 
-    if (element.getAttribute('aria-label')) {
-      return normalizeText(element.getAttribute('aria-label'));
-    }
-
-    if (element.getAttribute('title')) {
-      return normalizeText(element.getAttribute('title'));
-    }
-
-    return normalizeText(element.textContent);
+    return null;
   }
 
   function inlineEventPayload(name, category, element, extraProperties) {
@@ -581,7 +570,7 @@ final class TrackerScriptController
     props.entity_id = signalEntityId;
 
     if (element instanceof HTMLAnchorElement) {
-      props.href = element.href;
+      props.href = element.origin + element.pathname;
     }
 
     if (extraProperties && typeof extraProperties === 'object') {
@@ -598,7 +587,6 @@ final class TrackerScriptController
       event_category: category || name.split('.')[0] || 'ui',
       external_id: context.external_id,
       anonymous_id: context.anonymous_id,
-      email: context.email,
       session_identifier: context.session_identifier,
       session_started_at: context.session_started_at,
       occurred_at: context.occurred_at,
@@ -656,20 +644,13 @@ final class TrackerScriptController
 
       if (!trigger) { return; }
 
-      var includeValue = target.dataset.signalIncludeValue === 'true'
-        || (trigger.dataset.signalIncludeValue === 'true');
-
       emit(eventEndpoint, inlineEventPayload(
         trigger.dataset.signalChangeEvent,
         trigger.dataset.signalCategory || null,
         trigger,
         {
           field_name: target.getAttribute('name') || target.id || null,
-          field_type: target.getAttribute('type') || target.tagName.toLowerCase(),
-          field_value: includeValue ? (target.type === 'checkbox' || target.type === 'radio')
-            ? (target.checked ? target.value : null)
-            : target.value || null
-            : null
+          field_type: target.getAttribute('type') || target.tagName.toLowerCase()
         }
       ));
     }, true);

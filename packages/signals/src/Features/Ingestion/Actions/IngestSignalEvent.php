@@ -117,7 +117,9 @@ final readonly class IngestSignalEvent
                     unset($payload['external_id'], $payload['email'], $payload['traits']);
                 }
 
-                if (! $grant->allows('marketing', CarbonImmutable::now())) {
+                $marketing = $grant->allows('marketing', CarbonImmutable::now());
+
+                if (! $marketing) {
                     foreach (['source', 'medium', 'campaign', 'content', 'term', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'referrer'] as $field) {
                         unset($payload[$field]);
                     }
@@ -139,12 +141,12 @@ final readonly class IngestSignalEvent
                     'source_event_id' => $sourceEventId,
                     'path' => $payload['path'] ?? null,
                     'url' => $payload['url'] ?? null,
-                    'referrer' => $payload['referrer'] ?? $session?->referrer,
-                    'source' => $payload['source'] ?? ($payload['utm_source'] ?? $session?->utm_source),
-                    'medium' => $payload['medium'] ?? ($payload['utm_medium'] ?? $session?->utm_medium),
-                    'campaign' => $payload['campaign'] ?? ($payload['utm_campaign'] ?? $session?->utm_campaign),
-                    'content' => $payload['content'] ?? ($payload['utm_content'] ?? $session?->utm_content),
-                    'term' => $payload['term'] ?? ($payload['utm_term'] ?? $session?->utm_term),
+                    'referrer' => $marketing ? ($payload['referrer'] ?? $session?->referrer) : null,
+                    'source' => $marketing ? ($payload['source'] ?? ($payload['utm_source'] ?? $session?->utm_source)) : null,
+                    'medium' => $marketing ? ($payload['medium'] ?? ($payload['utm_medium'] ?? $session?->utm_medium)) : null,
+                    'campaign' => $marketing ? ($payload['campaign'] ?? ($payload['utm_campaign'] ?? $session?->utm_campaign)) : null,
+                    'content' => $marketing ? ($payload['content'] ?? ($payload['utm_content'] ?? $session?->utm_content)) : null,
+                    'term' => $marketing ? ($payload['term'] ?? ($payload['utm_term'] ?? $session?->utm_term)) : null,
                     'revenue_minor' => $revenueMinor,
                     'refunded_minor' => $refundedMinor,
                     'active_duration_milliseconds' => $activeDuration,

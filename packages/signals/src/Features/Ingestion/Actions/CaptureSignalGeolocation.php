@@ -10,7 +10,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Carbon\CarbonImmutable;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
-use AIArmada\Signals\Features\Ingestion\Exceptions\SignalConsentDenied;
+use AIArmada\Signals\Exceptions\SignalConsentDenied;
 
 final readonly class CaptureSignalGeolocation
 {
