@@ -3,11 +3,15 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Inventory\Fixtures\InventoryItem;
+use AIArmada\FilamentInventory\Actions\DeleteTraceabilityAction;
+use AIArmada\FilamentInventory\Actions\DeleteTraceabilityBulkAction;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Traceability\Actions\DeleteTraceabilityRecord;
 use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
 use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
 use AIArmada\Inventory\Features\Traceability\Persistence\SerialService;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
 
 it('preserves stock and rejects deletion even with stale batch balances', function (): void {
     $batch = InventoryBatch::factory()->create([
@@ -49,4 +53,29 @@ it('permits deletion of unused traceability records', function (): void {
         ->and($action->execute($serial))->toBeTrue()
         ->and($batch->fresh())->toBeNull()
         ->and($serial->fresh())->toBeNull();
+});
+
+it('composes native Filament delete actions and resolves traceability deletion at invocation', function (): void {
+    $batch = InventoryBatch::factory()->create([
+        'quantity_received' => 0,
+        'quantity_on_hand' => 0,
+        'quantity_reserved' => 0,
+    ]);
+    $sold = InventorySerial::factory()->sold()->create();
+    $serial = InventorySerial::factory()->create();
+    $single = DeleteTraceabilityAction::make();
+    $bulk = DeleteTraceabilityBulkAction::make('deleteUnused');
+
+    expect($single)->toBeInstanceOf(DeleteAction::class)
+        ->and($single->getName())->toBe('delete')
+        ->and($bulk)->toBeInstanceOf(DeleteBulkAction::class)
+        ->and($bulk->getName())->toBe('deleteUnused')
+        ->and($single->process(null, ['record' => $sold]))->toBeFalse()
+        ->and($single->process(null, ['record' => $batch]))->toBeTrue();
+
+    $bulk->process(null, ['records' => collect([$serial])]);
+
+    expect($batch->fresh())->toBeNull()
+        ->and($serial->fresh())->toBeNull()
+        ->and($sold->fresh())->not->toBeNull();
 });

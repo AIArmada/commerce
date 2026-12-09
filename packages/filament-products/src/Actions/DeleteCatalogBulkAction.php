@@ -16,32 +16,31 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\LazyCollection;
 use Throwable;
 
-final class DeleteCatalogBulkAction extends DeleteBulkAction
+final readonly class DeleteCatalogBulkAction
 {
-    protected function setUp(): void
+    public static function make(?string $name = null): DeleteBulkAction
     {
-        parent::setUp();
+        return DeleteBulkAction::make($name)
+            ->authorizeIndividualRecords('delete')
+            ->using(static function (DeleteBulkAction $action, Collection | LazyCollection $records, DeleteCatalogRecord $deleteRecord): void {
+                $reported = false;
 
-        $this->authorizeIndividualRecords('delete');
-        $this->using(static function (DeleteBulkAction $action, Collection | LazyCollection $records): void {
-            $reported = false;
-
-            foreach ($records as $record) {
-                try {
-                    if (! ($record instanceof Attribute || $record instanceof AttributeGroup || $record instanceof AttributeSet
-                        || $record instanceof Category || $record instanceof CatalogCollection || $record instanceof Product)
-                        || ! app(DeleteCatalogRecord::class)->execute($record)) {
+                foreach ($records as $record) {
+                    try {
+                        if (! ($record instanceof Attribute || $record instanceof AttributeGroup || $record instanceof AttributeSet
+                            || $record instanceof Category || $record instanceof CatalogCollection || $record instanceof Product)
+                            || ! $deleteRecord->execute($record)) {
+                            $action->reportBulkProcessingFailure();
+                        }
+                    } catch (Throwable $exception) {
                         $action->reportBulkProcessingFailure();
-                    }
-                } catch (Throwable $exception) {
-                    $action->reportBulkProcessingFailure();
 
-                    if (! $reported) {
-                        report($exception);
-                        $reported = true;
+                        if (! $reported) {
+                            report($exception);
+                            $reported = true;
+                        }
                     }
                 }
-            }
-        });
+            });
     }
 }

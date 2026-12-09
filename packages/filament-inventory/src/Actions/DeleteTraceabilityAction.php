@@ -9,12 +9,11 @@ use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
 use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
 use Filament\Actions\DeleteAction;
 
-final class DeleteTraceabilityAction extends DeleteAction
+final readonly class DeleteTraceabilityAction
 {
-    protected function setUp(): void
+    public static function make(?string $name = null): DeleteAction
     {
-        parent::setUp();
-
-        $this->using(static fn (InventoryBatch | InventorySerial $record): bool => app(DeleteTraceabilityRecord::class)->execute($record));
+        return DeleteAction::make($name)
+            ->using(static fn (InventoryBatch | InventorySerial $record, DeleteTraceabilityRecord $deleteRecord): bool => $deleteRecord->execute($record));
     }
 }

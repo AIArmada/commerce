@@ -15,37 +15,36 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\LazyCollection;
 use Throwable;
 
-final class DeletePricingBulkAction extends DeleteBulkAction
+final readonly class DeletePricingBulkAction
 {
-    protected function setUp(): void
+    public static function make(?string $name = null): DeleteBulkAction
     {
-        parent::setUp();
+        return DeleteBulkAction::make($name)
+            ->authorizeIndividualRecords('delete')
+            ->using(static function (DeleteBulkAction $action, Collection | LazyCollection $records, DeletePriceList $deleteList, SavePrice $savePrice, SavePriceTier $saveTier): void {
+                $reported = false;
 
-        $this->authorizeIndividualRecords('delete');
-        $this->using(static function (DeleteBulkAction $action, Collection | LazyCollection $records): void {
-            $reported = false;
+                foreach ($records as $record) {
+                    try {
+                        $deleted = match (true) {
+                            $record instanceof PriceList => $deleteList->execute($record),
+                            $record instanceof Price => $savePrice->delete($record),
+                            $record instanceof PriceTier => $saveTier->delete($record),
+                            default => false,
+                        };
 
-            foreach ($records as $record) {
-                try {
-                    $deleted = match (true) {
-                        $record instanceof PriceList => app(DeletePriceList::class)->execute($record),
-                        $record instanceof Price => app(SavePrice::class)->delete($record),
-                        $record instanceof PriceTier => app(SavePriceTier::class)->delete($record),
-                        default => false,
-                    };
-
-                    if (! $deleted) {
+                        if (! $deleted) {
+                            $action->reportBulkProcessingFailure();
+                        }
+                    } catch (Throwable $exception) {
                         $action->reportBulkProcessingFailure();
-                    }
-                } catch (Throwable $exception) {
-                    $action->reportBulkProcessingFailure();
 
-                    if (! $reported) {
-                        report($exception);
-                        $reported = true;
+                        if (! $reported) {
+                            report($exception);
+                            $reported = true;
+                        }
                     }
                 }
-            }
-        });
+            });
     }
 }
