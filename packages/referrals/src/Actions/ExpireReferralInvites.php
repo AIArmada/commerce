@@ -18,6 +18,8 @@ use Throwable;
 
 final readonly class ExpireReferralInvites
 {
+    public function __construct(private ReferralProgramGuard $guard) {}
+
     public function handle(CarbonImmutable $now): int
     {
         $config = OwnerScopeConfigFactory::forModelClass(ReferralProgram::class);
@@ -107,7 +109,7 @@ final readonly class ExpireReferralInvites
 
         foreach ($dueInvites as $dueInvite) {
             $count += ReferralDatabase::connection()->transaction(function () use ($dueInvite, $now): int {
-                $guard = app(ReferralProgramGuard::class);
+                $guard = $this->guard;
                 $invite = $guard->invite((string) $dueInvite->getKey(), true);
 
                 if (! in_array($invite->status, [ReferralInviteStatus::Pending, ReferralInviteStatus::Accepted], true)

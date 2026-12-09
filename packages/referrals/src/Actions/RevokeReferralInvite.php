@@ -16,12 +16,14 @@ final readonly class RevokeReferralInvite
 {
     use AsAction;
 
+    public function __construct(private ReferralProgramGuard $guard) {}
+
     public function handle(ReferralInvite | string $invite, ?string $reason = null): ReferralInvite
     {
         $inviteId = $invite instanceof ReferralInvite ? (string) $invite->getKey() : $invite;
 
         $revoked = ReferralDatabase::connection()->transaction(function () use ($inviteId, $reason): ReferralInvite {
-            $guard = app(ReferralProgramGuard::class);
+            $guard = $this->guard;
             $scopedInvite = $guard->invite($inviteId);
             $guard->program((string) $scopedInvite->program_id, true);
             $lockedInvite = ReferralInvite::query()

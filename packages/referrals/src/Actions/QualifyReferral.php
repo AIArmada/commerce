@@ -25,6 +25,11 @@ final readonly class QualifyReferral
 {
     use AsAction;
 
+    public function __construct(
+        private ReferralProgramGuard $guard,
+        private ReferralRewardSpecValidator $validator,
+    ) {}
+
     public function handle(
         ReferralInvite | string $inviteOrToken,
         string $businessKey,
@@ -37,7 +42,7 @@ final readonly class QualifyReferral
         }
 
         $at = ($occurredAt ?? CarbonImmutable::now())->toImmutable();
-        $guard = app(ReferralProgramGuard::class);
+        $guard = $this->guard;
         $inviteId = $inviteOrToken instanceof ReferralInvite
             ? (string) $inviteOrToken->getKey()
             : null;
@@ -106,9 +111,9 @@ final readonly class QualifyReferral
             }
 
             $rewards = [];
-            $referrerSpec = app(ReferralRewardSpecValidator::class)
+            $referrerSpec = $this->validator
                 ->validate($program->referrer_reward, $program->currency);
-            $refereeSpec = app(ReferralRewardSpecValidator::class)
+            $refereeSpec = $this->validator
                 ->validate($program->referee_reward, $program->currency);
 
             if ($referrerSpec !== null) {

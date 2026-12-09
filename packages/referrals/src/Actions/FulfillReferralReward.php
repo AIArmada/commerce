@@ -23,6 +23,11 @@ final readonly class FulfillReferralReward
 {
     use AsAction;
 
+    public function __construct(
+        private ReferralProgramGuard $guard,
+        private ReferralRewardFulfillment $fulfillment,
+    ) {}
+
     public function handle(ReferralReward | string $reward, ?string $manualReference = null): ReferralReward
     {
         $rewardId = $reward instanceof ReferralReward ? (string) $reward->getKey() : $reward;
@@ -30,7 +35,7 @@ final readonly class FulfillReferralReward
 
         /** @var array{reward: ReferralReward, fulfilled: bool} $outcome */
         $outcome = ReferralDatabase::connection()->transaction(function () use ($rewardId, $manualReference, &$failure): array {
-            $guard = app(ReferralProgramGuard::class);
+            $guard = $this->guard;
             $scopedReward = $guard->reward($rewardId);
             $invite = $guard->invite((string) $scopedReward->invite_id, true);
 
@@ -66,7 +71,7 @@ final readonly class FulfillReferralReward
 
             try {
                 $lockedReward->getConnection()->transaction(function () use ($lockedReward, $invite, $manualReference, &$result): void {
-                    $result = app(ReferralRewardFulfillment::class)->fulfill(ReferralRewardContextMapper::map($lockedReward, $invite->qualification_business_key, $manualReference));
+                    $result = $this->fulfillment->fulfill(ReferralRewardContextMapper::map($lockedReward, $invite->qualification_business_key, $manualReference));
 
                     if (! $result->success) {
                         throw new ReferralFulfillmentException($result->reason ?? 'The fulfilment adapter refused this reward.');

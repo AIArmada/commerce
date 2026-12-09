@@ -14,6 +14,8 @@ use Throwable;
 
 final class ReferralProgramAttributeNormalizer
 {
+    public function __construct(private readonly ReferralRewardSpecValidator $validator) {}
+
     /**
      * @param  array<string, mixed>  $attributes
      * @return array<string, mixed>
@@ -60,7 +62,7 @@ final class ReferralProgramAttributeNormalizer
         $maxInvites = $this->nullableNonNegativeInt($attributes['max_invites_per_referrer'] ?? null, 'max_invites_per_referrer');
         $maxQualified = $this->nullableNonNegativeInt($attributes['max_qualified_per_referrer_per_month'] ?? null, 'max_qualified_per_referrer_per_month');
 
-        $validator = app(ReferralRewardSpecValidator::class);
+        $validator = $this->validator;
         $referrerReward = $validator->validate($attributes['referrer_reward'] ?? null, $currency);
         $refereeReward = $validator->validate($attributes['referee_reward'] ?? null, $currency);
 

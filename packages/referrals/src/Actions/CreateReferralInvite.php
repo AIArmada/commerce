@@ -24,6 +24,11 @@ final readonly class CreateReferralInvite
 {
     use AsAction;
 
+    public function __construct(
+        private ReferralContactNormalizer $normalizer,
+        private ReferralProgramGuard $guard,
+    ) {}
+
     public function handle(
         ReferralProgram $program,
         Model $referrer,
@@ -34,7 +39,7 @@ final readonly class CreateReferralInvite
             throw new InvalidArgumentException('A persisted referrer model is required.');
         }
 
-        $normalizer = app(ReferralContactNormalizer::class);
+        $normalizer = $this->normalizer;
         $normalizedContact = $normalizer->normalize($inviteeContact);
         $inviteeHash = hash('sha256', $normalizedContact);
 
@@ -51,7 +56,7 @@ final readonly class CreateReferralInvite
         $rawToken = Str::random($tokenLength);
         $tokenHash = hash('sha256', $rawToken);
         $now = CarbonImmutable::now();
-        $guard = app(ReferralProgramGuard::class);
+        $guard = $this->guard;
 
         /** @var array{result: ReferralInviteCreationResult, created: bool} $created */
         $created = ReferralDatabase::connection()->transaction(function () use (

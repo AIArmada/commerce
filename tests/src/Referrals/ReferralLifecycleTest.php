@@ -305,19 +305,31 @@ it('prevents another owner from resolving, accepting, qualifying, or fulfilling 
     $accepted = $this->acceptInvite($ownerA, (string) $acceptedCreated->token, $acceptedInvitee, $acceptedInvitee->email);
     $rewardCreated = $this->newInvite($ownerA, $program, $referrer, $rewardInvitee->email);
     $rewardAccepted = $this->acceptInvite($ownerA, (string) $rewardCreated->token, $rewardInvitee, $rewardInvitee->email);
-    $qualified = OwnerContext::withOwner($ownerA, fn () => QualifyReferral::run($rewardAccepted, 'registration:tenant-reward'));
+    $guard = new ReferralProgramGuard;
+    $qualify = new QualifyReferral($guard, new ReferralRewardSpecValidator);
+    $fulfill = new FulfillReferralReward($guard, app(ReferralRewardFulfillment::class));
+    $revoke = new RevokeReferralInvite($guard);
+    $qualified = OwnerContext::withOwner($ownerA, fn () => $qualify->handle($rewardAccepted, 'registration:tenant-reward'));
     $reward = $qualified->rewards[0];
 
     expect(fn () => $this->acceptInvite($ownerB, (string) $pending->token, $pendingInvitee, $pendingInvitee->email))
         ->toThrow(ReferralInviteNotFoundException::class);
-    expect(fn () => OwnerContext::withOwner($ownerB, fn () => QualifyReferral::run($accepted, 'registration:foreign')))
+    expect(fn () => OwnerContext::withOwner($ownerB, fn () => $qualify->handle($accepted, 'registration:foreign')))
         ->toThrow(ModelNotFoundException::class);
-    expect(fn () => OwnerContext::withOwner($ownerB, fn () => FulfillReferralReward::run($reward)))
+    expect(fn () => OwnerContext::withOwner($ownerB, fn () => $fulfill->handle($reward)))
         ->toThrow(ModelNotFoundException::class);
     expect(fn () => OwnerContext::withOwner($ownerB, fn () => app(ReferralProgramGuard::class)->invite($accepted)))
         ->toThrow(ModelNotFoundException::class);
     expect(fn () => OwnerContext::withOwner($ownerB, fn () => app(ReferralProgramGuard::class)->reward($reward)))
         ->toThrow(ModelNotFoundException::class);
+    expect(fn () => OwnerContext::withOwner($ownerB, fn () => $revoke->handle($pending->invite, 'forged')))
+        ->toThrow(ModelNotFoundException::class);
+
+    expect($pending->invite->fresh()->status)->toBe(ReferralInviteStatus::Pending)
+        ->and($accepted->fresh()->status)->toBe(ReferralInviteStatus::Accepted);
+
+    $fulfilled = OwnerContext::withOwner($ownerA, fn () => $fulfill->handle($reward, 'owner-receipt'));
+    expect($fulfilled->status)->toBe(ReferralRewardStatus::Fulfilled);
 });
 
 it('requires a manual reference, fulfils only once, and returns a rewarded invite to qualified on reversal', function (): void {

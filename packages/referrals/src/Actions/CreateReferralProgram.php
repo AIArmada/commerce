@@ -15,12 +15,14 @@ final readonly class CreateReferralProgram
 {
     use AsAction;
 
+    public function __construct(private ReferralProgramAttributeNormalizer $normalizer) {}
+
     /**
      * @param  array<string, mixed>  $attributes
      */
     public function handle(array $attributes): ReferralProgram
     {
-        $normalized = app(ReferralProgramAttributeNormalizer::class)->normalize($attributes);
+        $normalized = $this->normalizer->normalize($attributes);
 
         $config = OwnerScopeConfigFactory::forModelClass(ReferralProgram::class);
 

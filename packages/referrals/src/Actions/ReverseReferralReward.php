@@ -21,6 +21,11 @@ final readonly class ReverseReferralReward
 {
     use AsAction;
 
+    public function __construct(
+        private ReferralProgramGuard $guard,
+        private ReferralRewardFulfillment $fulfillment,
+    ) {}
+
     public function handle(ReferralReward | string $reward, string $reason): ReferralReward
     {
         $reason = mb_trim($reason);
@@ -31,7 +36,7 @@ final readonly class ReverseReferralReward
 
         $rewardId = $reward instanceof ReferralReward ? (string) $reward->getKey() : $reward;
         $reversed = ReferralDatabase::connection()->transaction(function () use ($rewardId, $reason): array {
-            $guard = app(ReferralProgramGuard::class);
+            $guard = $this->guard;
             $scopedReward = $guard->reward($rewardId);
             $invite = $guard->invite((string) $scopedReward->invite_id, true);
 
@@ -55,7 +60,7 @@ final readonly class ReverseReferralReward
                 throw new LogicException('Only fulfilled referral rewards can be reversed.');
             }
 
-            $result = app(ReferralRewardFulfillment::class)->reverse(ReferralRewardContextMapper::map($lockedReward, $invite->qualification_business_key), $reason);
+            $result = $this->fulfillment->reverse(ReferralRewardContextMapper::map($lockedReward, $invite->qualification_business_key), $reason);
 
             if (! $result->success) {
                 throw new ReferralFulfillmentException($result->reason ?? 'The fulfilment adapter refused the reversal.');

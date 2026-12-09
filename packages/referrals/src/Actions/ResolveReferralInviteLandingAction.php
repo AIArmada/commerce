@@ -25,6 +25,7 @@ final readonly class ResolveReferralInviteLandingAction
     public function __construct(
         private VerifiedReferralContactReader $contacts,
         private ReferralContactNormalizer $normalizer,
+        private ReferralProgramGuard $guard,
     ) {}
 
     public function handle(string $token, Model $invitee, ?string $requiredHash = null): ReferralInviteLandingResult
@@ -37,7 +38,7 @@ final readonly class ResolveReferralInviteLandingAction
 
         return $connection->transaction(function () use ($token, $invitee, $requiredHash): ReferralInviteLandingResult {
             $actor = $invitee->newQuery()->whereKey($invitee->getKey())->lockForUpdate()->firstOrFail();
-            $guard = app(ReferralProgramGuard::class);
+            $guard = $this->guard;
 
             try {
                 $scoped = $guard->inviteByToken($token);

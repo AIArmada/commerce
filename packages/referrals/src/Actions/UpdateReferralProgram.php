@@ -15,15 +15,20 @@ final readonly class UpdateReferralProgram
 {
     use AsAction;
 
+    public function __construct(
+        private ReferralProgramAttributeNormalizer $normalizer,
+        private ReferralProgramGuard $guard,
+    ) {}
+
     /**
      * @param  array<string, mixed>  $attributes
      */
     public function handle(ReferralProgram | string $program, array $attributes): ReferralProgram
     {
-        $normalizer = app(ReferralProgramAttributeNormalizer::class);
+        $normalizer = $this->normalizer;
 
         return ReferralDatabase::connection()->transaction(function () use ($program, $attributes, $normalizer): ReferralProgram {
-            $resolved = app(ReferralProgramGuard::class)->program($program, lock: true);
+            $resolved = $this->guard->program($program, lock: true);
 
             $effective = array_replace($this->currentAttributes($resolved), $attributes);
 
