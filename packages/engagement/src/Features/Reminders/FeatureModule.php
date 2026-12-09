@@ -8,8 +8,10 @@ use AIArmada\Communications\CommunicationsServiceProvider;
 use AIArmada\Engagement\Events\ReminderDue;
 use AIArmada\Engagement\Features\Reminders\Actions\ManageRemindersAction;
 use AIArmada\Engagement\Features\Reminders\Api\ReadsReminderState;
+use AIArmada\Engagement\Features\Reminders\Api\RemindersApi;
 use AIArmada\Engagement\Features\Reminders\Api\WritesReminderRecords;
 use AIArmada\Engagement\Features\Reminders\EntryPoints\Listeners\DispatchReminderThroughCommunications;
+use AIArmada\Engagement\Features\Reminders\Queries\EloquentRemindersApi;
 use AIArmada\Engagement\Features\Reminders\Queries\ReadReminderStateQuery;
 use AIArmada\Engagement\Platform\FeatureModule as FeatureModuleContract;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -21,6 +23,7 @@ final class FeatureModule implements FeatureModuleContract
     {
         $app->bind(WritesReminderRecords::class, ManageRemindersAction::class);
         $app->bind(ReadsReminderState::class, ReadReminderStateQuery::class);
+        $app->bind(RemindersApi::class, EloquentRemindersApi::class);
 
         if (class_exists(CommunicationsServiceProvider::class)) {
             $app->make(Dispatcher::class)->listen(ReminderDue::class, DispatchReminderThroughCommunications::class);
