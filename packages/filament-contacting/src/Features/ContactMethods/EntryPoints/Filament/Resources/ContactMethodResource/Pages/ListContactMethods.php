@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\Resources\ContactMethodResource\Pages;
 
-use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
 use AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\Imports\ContactMethodImporter;
 use AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\Resources\ContactMethodResource;
 use AIArmada\FilamentContacting\Support\ContactingFilamentConfig;
@@ -47,7 +46,7 @@ final class ListContactMethods extends ListRecords
             return false;
         }
 
-        return Gate::getPolicyFor(ContactMethod::class) !== null
-            && Gate::allows('create', ContactMethod::class);
+        return Gate::getPolicyFor(ContactMethodResource::getModel()) !== null
+            && Gate::allows('create', ContactMethodResource::getModel());
     }
 }

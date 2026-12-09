@@ -5,15 +5,22 @@ declare(strict_types=1);
 namespace AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\Exports;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
+use AIArmada\Contacting\Features\ContactMethods\Api\ContactMethodsApi;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class ContactMethodExporter extends Exporter
 {
-    protected static ?string $model = ContactMethod::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(ContactMethodsApi::class)->contactMethodModelClass();
+    }
 
     public static function modifyQuery(Builder $query): Builder
     {

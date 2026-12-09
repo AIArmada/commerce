@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\Resources\SocialProfileResource\Pages;
 
-use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
 use AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\Imports\SocialProfileImporter;
 use AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\Resources\SocialProfileResource;
 use AIArmada\FilamentContacting\Support\ContactingFilamentConfig;
@@ -47,7 +46,7 @@ final class ListSocialProfiles extends ListRecords
             return false;
         }
 
-        return Gate::getPolicyFor(SocialProfile::class) !== null
-            && Gate::allows('create', SocialProfile::class);
+        return Gate::getPolicyFor(SocialProfileResource::getModel()) !== null
+            && Gate::allows('create', SocialProfileResource::getModel());
     }
 }

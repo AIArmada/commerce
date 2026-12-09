@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\Imports;
 
 use AIArmada\Contacting\Enums\SocialPlatform;
-use AIArmada\Contacting\Features\SocialProfiles\Actions\CreateSocialProfileAction;
-use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
+use AIArmada\Contacting\Features\SocialProfiles\Api\SocialProfilesApi;
 use AIArmada\Contacting\Support\ContactingModelReferenceGuard;
 use AIArmada\FilamentContacting\Support\AuthorizesContactingImports;
 use Filament\Actions\Imports\Exceptions\RowImportFailedException;
@@ -22,7 +21,13 @@ final class SocialProfileImporter extends Importer
 {
     use AuthorizesContactingImports;
 
-    protected static ?string $model = SocialProfile::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(SocialProfilesApi::class)->socialProfileModelClass();
+    }
 
     public static function getColumns(): array
     {
@@ -53,9 +58,11 @@ final class SocialProfileImporter extends Importer
         ];
     }
 
-    public function resolveRecord(): SocialProfile
+    public function resolveRecord(): Model
     {
-        return new SocialProfile;
+        $model = static::getModel();
+
+        return new $model;
     }
 
     public function saveRecord(): void
@@ -73,7 +80,9 @@ final class SocialProfileImporter extends Importer
             $data = $this->record?->getAttributes() ?? throw new RowImportFailedException('No social profile record to import.');
             unset($data['socialable_type'], $data['socialable_id']);
 
-            $this->record = app(CreateSocialProfileAction::class)->execute($target, $data);
+            $created = app(SocialProfilesApi::class)->createSocialProfile($target->getMorphClass(), (string) $target->getKey(), $data);
+            $model = static::getModel();
+            $this->record = $model::query()->findOrFail($created->id);
         } catch (QueryException $exception) {
             throw new RowImportFailedException($this->saveFailureMessage($exception), previous: $exception);
         }

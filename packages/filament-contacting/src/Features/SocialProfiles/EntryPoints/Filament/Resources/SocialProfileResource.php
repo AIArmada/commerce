@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
+use AIArmada\Contacting\Features\SocialProfiles\Api\SocialProfilesApi;
 use AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\Schemas\SocialProfileFormSchema;
 use AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\Schemas\SocialProfileInfolistSchema;
 use AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\Tables\SocialProfileTable;
@@ -19,7 +19,13 @@ use Illuminate\Database\Eloquent\Model;
 
 final class SocialProfileResource extends Resource
 {
-    protected static ?string $model = SocialProfile::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(SocialProfilesApi::class)->socialProfileModelClass();
+    }
 
     protected static BackedEnum | string | null $navigationIcon = 'heroicon-o-share';
 

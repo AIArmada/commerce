@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\Contacting\Features\ContactMethods\Actions\CreateContactMethodAction;
-use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
+use AIArmada\Contacting\Features\ContactMethods\Api\ContactMethodsApi;
 use AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\Schemas\ContactMethodFormSchema;
 use AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\Tables\ContactMethodTable;
 use AIArmada\FilamentContacting\Support\ContactingRelationOwnerScope;
@@ -15,6 +14,8 @@ use Filament\Actions\CreateAction;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class ContactMethodsRelationManager extends RelationManager
 {
@@ -46,11 +47,14 @@ final class ContactMethodsRelationManager extends RelationManager
                     })
                     ->visible(fn (): bool => ! $guard->contactMethodsReadOnly())
                     ->disabled(fn (): bool => $guard->contactMethodsReadOnly())
-                    ->using(function (array $data) use ($guard): ContactMethod {
+                    ->using(function (array $data) use ($guard): Model {
                         abort_if($guard->contactMethodsReadOnly(), 403);
                         abort_unless(ContactingRelationOwnerScope::canAccessParent($this->getOwnerRecord()), 403);
 
-                        return app(CreateContactMethodAction::class)->execute($this->getOwnerRecord(), $data);
+                        $owner = $this->getOwnerRecord();
+                        $created = app(ContactMethodsApi::class)->createContactMethod($owner->getMorphClass(), (string) $owner->getKey(), $data);
+
+                        return $this->relatedRecord((string) $created->id);
                     })
                     ->before(function (): void {
                         abort_unless(ContactingRelationOwnerScope::canAccessParent($this->getOwnerRecord()), 403);
@@ -58,5 +62,16 @@ final class ContactMethodsRelationManager extends RelationManager
             ]);
 
         return $tableConfig;
+    }
+
+    private function relatedRecord(string $id): Model
+    {
+        $relationship = $this->getRelationship();
+
+        if ($relationship instanceof Relation) {
+            return $relationship->getQuery()->findOrFail($id);
+        }
+
+        return $relationship->findOrFail($id);
     }
 }

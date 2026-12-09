@@ -5,15 +5,22 @@ declare(strict_types=1);
 namespace AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\Exports;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
+use AIArmada\Contacting\Features\SocialProfiles\Api\SocialProfilesApi;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class SocialProfileExporter extends Exporter
 {
-    protected static ?string $model = SocialProfile::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(SocialProfilesApi::class)->socialProfileModelClass();
+    }
 
     public static function modifyQuery(Builder $query): Builder
     {

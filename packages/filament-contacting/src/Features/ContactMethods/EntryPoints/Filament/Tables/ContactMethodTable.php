@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\Tables;
 
 use AIArmada\Contacting\Enums\ContactMethodType;
-use AIArmada\Contacting\Features\ContactMethods\Actions\DeleteContactMethodAction;
-use AIArmada\Contacting\Features\ContactMethods\Actions\UpdateContactMethodAction;
-use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
+use AIArmada\Contacting\Features\ContactMethods\Api\ContactMethodsApi;
 use AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\Exports\ContactMethodExporter;
 use AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\Resources\ContactMethodResource;
 use AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\Schemas\ContactMethodFormSchema;
@@ -22,6 +20,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\LazyCollection;
@@ -121,19 +120,21 @@ final class ContactMethodTable
 
                 EditAction::make()
                     ->schema(ContactMethodFormSchema::make())
-                    ->using(function (ContactMethod $record, array $data) use ($guard): ContactMethod {
+                    ->using(function (Model $record, array $data) use ($guard): Model {
                         abort_if($guard->contactMethodsReadOnly(), 403);
 
-                        return app(UpdateContactMethodAction::class)->execute($record, $data);
+                        app(ContactMethodsApi::class)->updateContactMethod((string) $record->getKey(), $data);
+
+                        return $record->refresh();
                     })
                     ->visible(fn (): bool => ! $guard->contactMethodsReadOnly())
                     ->disabled(fn (): bool => $guard->contactMethodsReadOnly()),
 
                 DeleteAction::make()
-                    ->using(function (ContactMethod $record) use ($guard): bool {
+                    ->using(function (Model $record) use ($guard): bool {
                         abort_if($guard->contactMethodsReadOnly(), 403);
 
-                        return app(DeleteContactMethodAction::class)->execute($record);
+                        return app(ContactMethodsApi::class)->deleteContactMethod((string) $record->getKey());
                     })
                     ->visible(fn (): bool => ! $guard->contactMethodsReadOnly())
                     ->disabled(fn (): bool => $guard->contactMethodsReadOnly()),
@@ -145,7 +146,7 @@ final class ContactMethodTable
 
                         foreach ($records as $record) {
                             try {
-                                if (! ContactMethodResource::canDelete($record) || ! app(DeleteContactMethodAction::class)->execute($record)) {
+                                if (! $record instanceof Model || ! ContactMethodResource::canDelete($record) || ! app(ContactMethodsApi::class)->deleteContactMethod((string) $record->getKey())) {
                                     $action->reportBulkProcessingFailure();
                                 }
                             } catch (Throwable $exception) {
@@ -165,13 +166,14 @@ final class ContactMethodTable
                             return false;
                         }
 
-                        $policy = Gate::getPolicyFor(ContactMethod::class);
+                        $modelClass = ContactMethodResource::getModel();
+                        $policy = Gate::getPolicyFor($modelClass);
 
                         if ($policy === null) {
                             return true;
                         }
 
-                        return Gate::allows(method_exists($policy, 'export') ? 'export' : 'viewAny', ContactMethod::class);
+                        return Gate::allows(method_exists($policy, 'export') ? 'export' : 'viewAny', $modelClass);
                     }),
             ]);
     }

@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\Tables;
 
 use AIArmada\Contacting\Enums\SocialPlatform;
-use AIArmada\Contacting\Features\SocialProfiles\Actions\DeleteSocialProfileAction;
-use AIArmada\Contacting\Features\SocialProfiles\Actions\UpdateSocialProfileAction;
-use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
+use AIArmada\Contacting\Features\SocialProfiles\Api\SocialProfilesApi;
 use AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\Exports\SocialProfileExporter;
 use AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\Resources\SocialProfileResource;
 use AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\Schemas\SocialProfileFormSchema;
@@ -21,6 +19,7 @@ use Filament\Actions\ExportBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\LazyCollection;
@@ -109,19 +108,21 @@ final class SocialProfileTable
 
                 EditAction::make()
                     ->schema(SocialProfileFormSchema::make())
-                    ->using(function (SocialProfile $record, array $data) use ($guard): SocialProfile {
+                    ->using(function (Model $record, array $data) use ($guard): Model {
                         abort_if($guard->socialProfilesReadOnly(), 403);
 
-                        return app(UpdateSocialProfileAction::class)->execute($record, $data);
+                        app(SocialProfilesApi::class)->updateSocialProfile((string) $record->getKey(), $data);
+
+                        return $record->refresh();
                     })
                     ->visible(fn (): bool => ! $guard->socialProfilesReadOnly())
                     ->disabled(fn (): bool => $guard->socialProfilesReadOnly()),
 
                 DeleteAction::make()
-                    ->using(function (SocialProfile $record) use ($guard): bool {
+                    ->using(function (Model $record) use ($guard): bool {
                         abort_if($guard->socialProfilesReadOnly(), 403);
 
-                        return app(DeleteSocialProfileAction::class)->execute($record);
+                        return app(SocialProfilesApi::class)->deleteSocialProfile((string) $record->getKey());
                     })
                     ->visible(fn (): bool => ! $guard->socialProfilesReadOnly())
                     ->disabled(fn (): bool => $guard->socialProfilesReadOnly()),
@@ -133,7 +134,7 @@ final class SocialProfileTable
 
                         foreach ($records as $record) {
                             try {
-                                if (! SocialProfileResource::canDelete($record) || ! app(DeleteSocialProfileAction::class)->execute($record)) {
+                                if (! $record instanceof Model || ! SocialProfileResource::canDelete($record) || ! app(SocialProfilesApi::class)->deleteSocialProfile((string) $record->getKey())) {
                                     $action->reportBulkProcessingFailure();
                                 }
                             } catch (Throwable $exception) {
@@ -153,13 +154,14 @@ final class SocialProfileTable
                             return false;
                         }
 
-                        $policy = Gate::getPolicyFor(SocialProfile::class);
+                        $modelClass = SocialProfileResource::getModel();
+                        $policy = Gate::getPolicyFor($modelClass);
 
                         if ($policy === null) {
                             return true;
                         }
 
-                        return Gate::allows(method_exists($policy, 'export') ? 'export' : 'viewAny', SocialProfile::class);
+                        return Gate::allows(method_exists($policy, 'export') ? 'export' : 'viewAny', $modelClass);
                     }),
             ]);
     }
