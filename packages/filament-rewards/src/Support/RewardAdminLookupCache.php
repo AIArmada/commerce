@@ -16,14 +16,6 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Str;
 use LogicException;
 
-/**
- * Request-scoped memoization for admin table lookups.
- *
- * Filament renders each column and action against the same rows, so an
- * uncached presenter repeats recipient and fraud lookups for every render.
- * The container registers this class as scoped: Octane flushes the instance
- * between requests, so no tenant-sensitive value crosses a request boundary.
- */
 final class RewardAdminLookupCache
 {
     private const int FRAUD_BATCH_SIZE = 100;

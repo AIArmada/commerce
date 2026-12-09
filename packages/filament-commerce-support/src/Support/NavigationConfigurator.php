@@ -137,9 +137,6 @@ class NavigationConfigurator
         return self::$originalItemsConfig;
     }
 
-    /**
-     * Restore the genuine file-based config before applying newly saved settings.
-     */
     public static function restoreGenuineDefaults(): void
     {
         if (! self::$captured) {
@@ -150,11 +147,6 @@ class NavigationConfigurator
         config()->set('commerce-support.filament.navigation.items', self::$originalItemsConfig);
     }
 
-    /**
-     * Clear captured defaults so the next apply() re-reads file config.
-     * Intended for long-lived workers after runtime config changes and for
-     * test isolation; the captured statics otherwise never refresh in-process.
-     */
     public static function reset(): void
     {
         self::$originalGroupConfig = [];
@@ -167,12 +159,6 @@ class NavigationConfigurator
         return self::$captured;
     }
 
-    /**
-     * Rebuild the applied navigation from genuine file defaults for a fresh
-     * request on a long-lived worker: restore the untampered defaults, then
-     * re-apply the currently persisted settings so no stale overrides leak
-     * across requests.
-     */
     public static function refreshForRequest(): void
     {
         if (! self::isCaptured()) {

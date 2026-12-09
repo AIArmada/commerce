@@ -62,9 +62,6 @@ trait InteractsWithAffiliate
         return $this->affiliate;
     }
 
-    /**
-     * Check if the current user has an affiliate account.
-     */
     public function hasAffiliate(): bool
     {
         return $this->getAffiliate() !== null;
@@ -187,9 +184,6 @@ trait InteractsWithAffiliate
         return $map;
     }
 
-    /**
-     * Get total clicks/visits for the affiliate.
-     */
     public function getTotalClicks(): int
     {
         $affiliate = $this->getAffiliate();
@@ -201,9 +195,6 @@ trait InteractsWithAffiliate
         return app(AttributionReportingReader::class)->count((string) $affiliate->getKey());
     }
 
-    /**
-     * Get total conversions count for the affiliate.
-     */
     public function getTotalConversions(): int
     {
         $affiliate = $this->getAffiliate();
@@ -263,12 +254,6 @@ trait InteractsWithAffiliate
             ->get();
     }
 
-    /**
-     * Format amount for display.
-     *
-     * Uses the affiliate's currency or falls back to the default currency.
-     * Formats with 2 decimal places which is standard for most currencies.
-     */
     public function formatAmount(int $amount, ?string $currency = null): string
     {
         $affiliate = $this->getAffiliate();

@@ -38,11 +38,6 @@ class RewardProgramResource extends StaffRewardResource
 
     protected static ?string $recordTitleAttribute = 'title';
 
-    /**
-     * Program families are the tenant boundary for the whole rewards ledger, so
-     * only staff panel users may open the create page (the page handler repeats
-     * the check as its own fail-closed boundary).
-     */
     #[Override]
     public static function canCreate(): bool
     {

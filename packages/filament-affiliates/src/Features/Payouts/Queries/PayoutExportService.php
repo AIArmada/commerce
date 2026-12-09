@@ -20,16 +20,8 @@ use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/**
- * Service for exporting affiliate payout data in multiple formats.
- *
- * Supports CSV, Excel (XLSX), and PDF formats.
- */
 final class PayoutExportService
 {
-    /**
-     * Download payout data as CSV.
-     */
     public function downloadCsv(AffiliatePayout $payout): StreamedResponse
     {
         $payout = $this->resolveOwnerScopedPayout($payout);
@@ -56,12 +48,6 @@ final class PayoutExportService
         );
     }
 
-    /**
-     * Download a multi-currency settlement summary as CSV.
-     *
-     * One row per payout, then per-currency legs and a single labeled
-     * converted total with rate provenance for finance reconciliation.
-     */
     public function downloadSettlementCsv(?string $startDate = null, ?string $endDate = null): StreamedResponse
     {
         $settlement = app(PayoutReconciliationQueries::class)->settlementExport($startDate, $endDate);
@@ -86,11 +72,6 @@ final class PayoutExportService
         );
     }
 
-    /**
-     * Download payout data as Excel (XLSX).
-     *
-     * Streams a genuine XLSX workbook using OpenSpout.
-     */
     public function downloadExcel(AffiliatePayout $payout): StreamedResponse
     {
         $payout = $this->resolveOwnerScopedPayout($payout);
@@ -116,11 +97,6 @@ final class PayoutExportService
         );
     }
 
-    /**
-     * Download payout data as PDF.
-     *
-     * Renders a genuine PDF using the configured Spatie Laravel PDF driver.
-     */
     public function downloadPdf(AffiliatePayout $payout): StreamedResponse
     {
         $payout = $this->resolveOwnerScopedPayout($payout);
@@ -196,11 +172,6 @@ final class PayoutExportService
         ];
     }
 
-    /**
-     * Neutralize CSV/XLSX formula injection: cells starting with a formula
-     * trigger character are prefixed with a single quote so spreadsheet
-     * applications treat them as plain text.
-     */
     private function sanitizeCell(string $value): string
     {
         if ($value === '') {
@@ -382,9 +353,6 @@ HTML;
         return $html;
     }
 
-    /**
-     * Get status value as string (handles model states, enums, and plain strings).
-     */
     private function getStatusValue(AffiliatePayout $payout): string
     {
         return $this->stringifyStatus($payout->status);

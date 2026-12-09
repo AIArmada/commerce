@@ -47,3 +47,7 @@ keywords:
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`
 - Deep dives: `05-billing-portal.md`, `06-widgets.md`
+
+## Billing portal invariants
+
+A payment-method setup attempt reuses its idempotency key until the attempt is successfully created, then resets the key for a new attempt. Billable resolution prefers a user matching the configured billable model, then the user's current team, then the user. Subscription status labels and colors are shared across tables and infolists. The plugin's `dashboard()` method delegates to `billingDashboard()`; `billingPortal()` controls the subscription, payment-method and invoice pages.
