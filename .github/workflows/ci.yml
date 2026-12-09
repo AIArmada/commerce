@@ -359,11 +359,11 @@ jobs:
               echo "No existing changed PHP files; skipping Pint."
               exit 0
             fi
-            vendor/bin/pint --test --parallel "${files[@]}"
+            vendor/bin/pint --test --parallel --verbose "${files[@]}"
             exit 0
           fi
           mkdir -p var/cache
-          vendor/bin/pint --test --parallel --cache-file=var/cache/pint.cache
+          vendor/bin/pint --test --parallel --verbose --cache-file=var/cache/pint.cache
       - name: Run Rector
         id: run-rector
         if: ${{ !cancelled() && steps.setup-php.outcome == 'success' }}

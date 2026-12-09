@@ -8,6 +8,7 @@ use AIArmada\FilamentSignals\Contracts\AdminPanelContribution as ContributionCon
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\AcquisitionReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ContentPerformanceReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ConversionFunnelReport;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\CustomDashboards;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\DevicesReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\EventExplorer;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\GoalsReport;
@@ -38,6 +39,7 @@ final class AdminPanelContribution implements ContributionContract
             10 => config('filament-signals.features.event_explorer', true) ? EventExplorer::class : null,
             11 => config('filament-signals.features.visitor_explorer', false) ? VisitorExplorer::class : null,
             12 => config('filament-signals.features.session_explorer', false) ? SessionExplorer::class : null,
+            13 => config('filament-signals.features.custom_dashboards', true) ? CustomDashboards::class : null,
         ], static fn (?string $class): bool => $class !== null);
     }
 

@@ -21,6 +21,7 @@ return [
             'goals' => $tablePrefix . 'goals',
             'segments' => $tablePrefix . 'segments',
             'saved_reports' => $tablePrefix . 'saved_reports',
+            'dashboards' => $tablePrefix . 'dashboards',
             'alert_rules' => $tablePrefix . 'alert_rules',
             'alert_logs' => $tablePrefix . 'alert_logs',
             'alert_deliveries' => $tablePrefix . 'alert_deliveries',

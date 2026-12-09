@@ -15,6 +15,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
+use AIArmada\Signals\Features\Reporting\Models\SignalDashboard;
 use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
 use AIArmada\Signals\Features\Reporting\Models\SignalHourlyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
@@ -36,6 +37,7 @@ function engineSignalsTables(): array
         (new SignalSession)->getTable(),
         (new SignalEvent)->getTable(),
         (new SignalDailyMetric)->getTable(),
+        (new SignalDashboard)->getTable(),
         (new SignalSegment)->getTable(),
         (new SavedSignalReport)->getTable(),
         (new SignalAlertRule)->getTable(),

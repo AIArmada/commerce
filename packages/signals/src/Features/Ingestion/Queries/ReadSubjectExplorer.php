@@ -168,8 +168,14 @@ final readonly class ReadSubjectExplorer implements SubjectExplorerRead
 
         $page = $query->cursorPaginate(max(1, min(100, $limit)), ['*'], 'cursor', $cursor);
 
+        $rows = [];
+
+        foreach ($page->items() as $row) {
+            $rows[] = $row->toArray();
+        }
+
         return [
-            'rows' => array_map(static fn (Model $row): array => $row->toArray(), array_values($page->items())),
+            'rows' => $rows,
             'next' => $page->nextCursor()?->encode(),
         ];
     }

@@ -28,6 +28,9 @@
       "AIArmada\\Signals\\Features\\Reporting\\Actions\\AppendProjectionWork",
       "AIArmada\\Signals\\Features\\Reporting\\Actions\\ProcessSignalProjections",
       "AIArmada\\Signals\\Features\\Reporting\\Actions\\DetachReportsFromProperty"
+    ],
+    "table:signal_dashboards": [
+      "AIArmada\\Signals\\Features\\Reporting\\Actions\\AdministerDashboardLayout"
     ]
   },
   "extensions": {}
