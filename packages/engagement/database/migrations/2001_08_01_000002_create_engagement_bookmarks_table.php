@@ -15,9 +15,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('engagement.database.tables.bookmarks', 'bookmarks');
-
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('engagement_bookmarks', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('bookmarker_type')->index();
             $table->uuid('bookmarker_id')->index();
@@ -42,8 +40,8 @@ return new class extends Migration
 
         $connection->statement(sprintf(
             'CREATE UNIQUE INDEX %s ON %s (bookmarker_type, bookmarker_id, bookmarkable_type, bookmarkable_id) WHERE owner_type IS NULL AND owner_id IS NULL',
-            $grammar->wrap('engagement_bookmarks_global_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrap($connection->getTablePrefix() . 'engagement_bookmarks_global_unique'),
+            $grammar->wrapTable('engagement_bookmarks'),
         ));
     }
 };

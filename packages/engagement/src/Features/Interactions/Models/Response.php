@@ -44,6 +44,8 @@ final class Response extends Model
 
     protected static string $ownerScopeConfigKey = 'engagement.owner';
 
+    protected $table = 'engagement_responses';
+
     protected $fillable = [
         'responder_type',
         'responder_id',
@@ -59,11 +61,6 @@ final class Response extends Model
         'source',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('engagement.database.tables.responses', 'responses');
-    }
 
     /**
      * @return MorphTo<Model, $this>

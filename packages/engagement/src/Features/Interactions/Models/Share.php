@@ -47,17 +47,14 @@ final class Share extends Model
 
     protected static string $ownerScopeConfigKey = 'engagement.owner';
 
+    protected $table = 'engagement_shares';
+
     protected $fillable = [
         'sharer_type', 'sharer_id', 'shareable_type', 'shareable_id',
         'channel', 'destination', 'share_url', 'share_token', 'message',
         'status', 'share_intent_at', 'shared_at', 'revoked_at', 'expired_at',
         'failed_at', 'failure_reason', 'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('engagement.database.tables.shares', 'engagement_shares');
-    }
 
     /** @return MorphTo<Model, $this> */
     public function sharer(): MorphTo

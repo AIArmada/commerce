@@ -54,6 +54,8 @@ final class Reminder extends Model
 
     protected static string $ownerScopeConfigKey = 'engagement.owner';
 
+    protected $table = 'engagement_reminders';
+
     protected $fillable = [
         'remindable_type',
         'remindable_id',
@@ -74,11 +76,6 @@ final class Reminder extends Model
         'failure_reason',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('engagement.database.tables.reminders', 'reminders');
-    }
 
     /**
      * @return MorphTo<Model, $this>

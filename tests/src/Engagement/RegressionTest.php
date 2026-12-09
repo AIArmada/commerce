@@ -24,7 +24,10 @@ use AIArmada\Engagement\Features\Interactions\Api\ReadsInteractionState;
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use AIArmada\Engagement\Features\Interactions\Models\BookmarkCollection;
 use AIArmada\Engagement\Features\Interactions\Models\BookmarkCollectionItem;
+use AIArmada\Engagement\Features\Interactions\Models\Follow;
+use AIArmada\Engagement\Features\Interactions\Models\Reaction;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
+use AIArmada\Engagement\Features\Interactions\Models\Share;
 use AIArmada\Engagement\Features\Reminders\Actions\ManageRemindersAction;
 use AIArmada\Engagement\Features\Reminders\Api\ReadsReminderState;
 use AIArmada\Engagement\Features\Reminders\Models\Reminder;
@@ -700,4 +703,26 @@ it('honors a subject private response default without resetting existing visibil
     expect($changed->visibility)->toBe('public');
 
     expect($action->respond($this->actor, $subject, 'going')->visibility)->toBe('public');
+});
+
+it('uses canonical manifest-owned engagement tables', function (): void {
+    $tables = [
+        EngagementCounter::class => 'engagement_counters',
+        Bookmark::class => 'engagement_bookmarks',
+        BookmarkCollection::class => 'engagement_bookmark_collections',
+        BookmarkCollectionItem::class => 'engagement_bookmark_collection_items',
+        Follow::class => 'engagement_follows',
+        Reaction::class => 'engagement_reactions',
+        Response::class => 'engagement_responses',
+        Share::class => 'engagement_shares',
+        Reminder::class => 'engagement_reminders',
+        Subscription::class => 'engagement_subscriptions',
+    ];
+
+    foreach ($tables as $class => $table) {
+        $model = new $class;
+
+        expect($model->getTable())->toBe($table)
+            ->and($model->getConnection()->getSchemaBuilder()->hasTable($table))->toBeTrue();
+    }
 });

@@ -3,25 +3,7 @@
 declare(strict_types=1);
 use AIArmada\Engagement\Notifications\EngagementReminderNotification;
 
-$tablePrefix = env('ENGAGEMENT_TABLE_PREFIX', 'engagement_');
-
 return [
-
-    'database' => [
-        'table_prefix' => $tablePrefix,
-        'tables' => [
-            'follows' => env('ENGAGEMENT_TABLE_FOLLOWS', $tablePrefix . 'follows'),
-            'bookmarks' => env('ENGAGEMENT_TABLE_BOOKMARKS', $tablePrefix . 'bookmarks'),
-            'bookmark_collections' => env('ENGAGEMENT_TABLE_BOOKMARK_COLLECTIONS', $tablePrefix . 'bookmark_collections'),
-            'bookmark_collection_items' => env('ENGAGEMENT_TABLE_BOOKMARK_COLLECTION_ITEMS', $tablePrefix . 'bookmark_collection_items'),
-            'responses' => env('ENGAGEMENT_TABLE_RESPONSES', $tablePrefix . 'responses'),
-            'reactions' => env('ENGAGEMENT_TABLE_REACTIONS', $tablePrefix . 'reactions'),
-            'subscriptions' => env('ENGAGEMENT_TABLE_SUBSCRIPTIONS', $tablePrefix . 'subscriptions'),
-            'reminders' => env('ENGAGEMENT_TABLE_REMINDERS', $tablePrefix . 'reminders'),
-            'shares' => env('ENGAGEMENT_TABLE_SHARES', $tablePrefix . 'shares'),
-            'engagement_counters' => env('ENGAGEMENT_TABLE_COUNTERS', $tablePrefix . 'engagement_counters'),
-        ],
-    ],
 
     'defaults' => [
         'follow_notification_level' => env('ENGAGEMENT_DEFAULT_FOLLOW_NOTIFICATION_LEVEL', 'all'),

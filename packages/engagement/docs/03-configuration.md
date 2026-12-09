@@ -8,25 +8,7 @@ The `config/engagement.php` file controls all Engagement package behavior.
 
 ### Database
 
-```php
-'database' => [
-    'table_prefix' => env('ENGAGEMENT_TABLE_PREFIX', 'engagement_'),
-    'tables' => [
-        'follows' => env('ENGAGEMENT_TABLE_FOLLOWS', $tablePrefix . 'follows'),
-        'bookmarks' => env('ENGAGEMENT_TABLE_BOOKMARKS', $tablePrefix . 'bookmarks'),
-        'bookmark_collections' => env('ENGAGEMENT_TABLE_BOOKMARK_COLLECTIONS', $tablePrefix . 'bookmark_collections'),
-        'bookmark_collection_items' => env('ENGAGEMENT_TABLE_BOOKMARK_COLLECTION_ITEMS', $tablePrefix . 'bookmark_collection_items'),
-        'responses' => env('ENGAGEMENT_TABLE_RESPONSES', $tablePrefix . 'responses'),
-        'reactions' => env('ENGAGEMENT_TABLE_REACTIONS', $tablePrefix . 'reactions'),
-        'subscriptions' => env('ENGAGEMENT_TABLE_SUBSCRIPTIONS', $tablePrefix . 'subscriptions'),
-        'reminders' => env('ENGAGEMENT_TABLE_REMINDERS', $tablePrefix . 'reminders'),
-        'shares' => env('ENGAGEMENT_TABLE_SHARES', $tablePrefix . 'shares'),
-        'engagement_counters' => env('ENGAGEMENT_TABLE_COUNTERS', $tablePrefix . 'engagement_counters'),
-    ],
-]
-```
-
-All table names are individually configurable via environment variables. All database JSON columns use PostgreSQL JSONB.
+The package owns ten canonical logical tables: `engagement_follows`, `engagement_bookmarks`, `engagement_bookmark_collections`, `engagement_bookmark_collection_items`, `engagement_responses`, `engagement_reactions`, `engagement_subscriptions`, `engagement_reminders`, `engagement_shares`, `engagement_counters`. Configure physical prefixes on the Laravel database connection. All database JSON columns use PostgreSQL JSONB.
 
 ### Defaults
 

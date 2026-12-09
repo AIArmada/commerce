@@ -15,7 +15,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('engagement.database.tables.shares', 'engagement_shares'), function (Blueprint $table): void {
+        Schema::create('engagement_shares', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('sharer_type')->nullable()->index();
             $table->uuid('sharer_id')->nullable()->index();

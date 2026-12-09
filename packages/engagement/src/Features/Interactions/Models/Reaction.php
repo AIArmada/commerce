@@ -41,6 +41,8 @@ final class Reaction extends Model
 
     protected static string $ownerScopeConfigKey = 'engagement.owner';
 
+    protected $table = 'engagement_reactions';
+
     protected $fillable = [
         'reactor_type',
         'reactor_id',
@@ -53,11 +55,6 @@ final class Reaction extends Model
         'source',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('engagement.database.tables.reactions', 'reactions');
-    }
 
     /**
      * @return MorphTo<Model, $this>

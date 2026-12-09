@@ -15,11 +15,10 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('engagement.database.tables.reminders', 'reminders');
         $schema = Schema::connection($this->getConnection());
         $connection = $schema->getConnection();
 
-        $schema->create($tableName, function (Blueprint $table): void {
+        $schema->create('engagement_reminders', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('remindable_type')->index();
             $table->uuid('remindable_id')->index();
@@ -55,26 +54,26 @@ return new class extends Migration
 
         $connection->statement(sprintf(
             "CREATE UNIQUE INDEX %s ON %s (recipient_type, recipient_id, remindable_type, remindable_id, reminder_type, remind_at) WHERE status IN ('pending', 'scheduled') AND remind_at IS NOT NULL AND owner_type IS NULL AND owner_id IS NULL AND channel IS NULL",
-            $grammar->wrap('engagement_reminders_global_default_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrap($connection->getTablePrefix() . 'engagement_reminders_global_default_unique'),
+            $grammar->wrapTable('engagement_reminders'),
         ));
 
         $connection->statement(sprintf(
             "CREATE UNIQUE INDEX %s ON %s (recipient_type, recipient_id, remindable_type, remindable_id, reminder_type, remind_at, channel) WHERE status IN ('pending', 'scheduled') AND remind_at IS NOT NULL AND owner_type IS NULL AND owner_id IS NULL AND channel IS NOT NULL",
-            $grammar->wrap('engagement_reminders_global_channel_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrap($connection->getTablePrefix() . 'engagement_reminders_global_channel_unique'),
+            $grammar->wrapTable('engagement_reminders'),
         ));
 
         $connection->statement(sprintf(
             "CREATE UNIQUE INDEX %s ON %s (recipient_type, recipient_id, remindable_type, remindable_id, reminder_type, remind_at, owner_type, owner_id) WHERE status IN ('pending', 'scheduled') AND remind_at IS NOT NULL AND owner_type IS NOT NULL AND owner_id IS NOT NULL AND channel IS NULL",
-            $grammar->wrap('engagement_reminders_owner_default_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrap($connection->getTablePrefix() . 'engagement_reminders_owner_default_unique'),
+            $grammar->wrapTable('engagement_reminders'),
         ));
 
         $connection->statement(sprintf(
             "CREATE UNIQUE INDEX %s ON %s (recipient_type, recipient_id, remindable_type, remindable_id, reminder_type, remind_at, owner_type, owner_id, channel) WHERE status IN ('pending', 'scheduled') AND remind_at IS NOT NULL AND owner_type IS NOT NULL AND owner_id IS NOT NULL AND channel IS NOT NULL",
-            $grammar->wrap('engagement_reminders_owner_channel_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrap($connection->getTablePrefix() . 'engagement_reminders_owner_channel_unique'),
+            $grammar->wrapTable('engagement_reminders'),
         ));
     }
 };

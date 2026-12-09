@@ -2,7 +2,7 @@
     "schema": 1,
     "name": "Subscriptions",
     "owns": {
-        "table:subscriptions": [
+        "table:engagement_subscriptions": [
             "AIArmada\\Engagement\\Features\\Subscriptions\\Actions\\ManageSubscriptionsAction"
         ]
     },

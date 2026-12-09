@@ -45,6 +45,8 @@ final class Bookmark extends Model
 
     protected static string $ownerScopeConfigKey = 'engagement.owner';
 
+    protected $table = 'engagement_bookmarks';
+
     protected $fillable = [
         'bookmarker_type',
         'bookmarker_id',
@@ -58,11 +60,6 @@ final class Bookmark extends Model
         'source',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('engagement.database.tables.bookmarks', 'bookmarks');
-    }
 
     /**
      * @return MorphTo<Model, $this>

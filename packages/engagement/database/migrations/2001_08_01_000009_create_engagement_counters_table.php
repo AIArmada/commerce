@@ -15,11 +15,10 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('engagement.database.tables.engagement_counters', 'engagement_counters');
         $schema = Schema::connection($this->getConnection());
         $connection = $schema->getConnection();
 
-        $schema->create($tableName, function (Blueprint $table): void {
+        $schema->create('engagement_counters', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('subject_type')->index();
             $table->uuid('subject_id')->index();
@@ -46,8 +45,8 @@ return new class extends Migration
 
         $connection->statement(sprintf(
             'CREATE UNIQUE INDEX %s ON %s (subject_type, subject_id, counter_type, counter_key) WHERE owner_type IS NULL AND owner_id IS NULL',
-            $grammar->wrap('engagement_counters_global_unique_idx'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrap($connection->getTablePrefix() . 'engagement_counters_global_unique_idx'),
+            $grammar->wrapTable('engagement_counters'),
         ));
     }
 };

@@ -44,6 +44,8 @@ final class Follow extends Model
 
     protected static string $ownerScopeConfigKey = 'engagement.owner';
 
+    protected $table = 'engagement_follows';
+
     protected $fillable = [
         'follower_type',
         'follower_id',
@@ -59,11 +61,6 @@ final class Follow extends Model
         'source',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('engagement.database.tables.follows', 'follows');
-    }
 
     /**
      * @return MorphTo<Model, $this>

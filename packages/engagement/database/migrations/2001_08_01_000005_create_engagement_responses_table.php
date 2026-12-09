@@ -15,9 +15,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('engagement.database.tables.responses', 'responses');
-
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('engagement_responses', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('responder_type')->index();
             $table->uuid('responder_id')->index();
@@ -51,8 +49,8 @@ return new class extends Migration
 
         $connection->statement(sprintf(
             'CREATE UNIQUE INDEX %s ON %s (responder_type, responder_id, respondable_type, respondable_id) WHERE owner_type IS NULL AND owner_id IS NULL',
-            $grammar->wrap('engagement_responses_global_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrap($connection->getTablePrefix() . 'engagement_responses_global_unique'),
+            $grammar->wrapTable('engagement_responses'),
         ));
     }
 };

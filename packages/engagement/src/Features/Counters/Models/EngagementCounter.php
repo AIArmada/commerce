@@ -36,6 +36,8 @@ final class EngagementCounter extends Model
 
     protected static string $ownerScopeConfigKey = 'engagement.owner';
 
+    protected $table = 'engagement_counters';
+
     protected $fillable = [
         'subject_type',
         'subject_id',
@@ -45,11 +47,6 @@ final class EngagementCounter extends Model
         'recalculated_at',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('engagement.database.tables.engagement_counters', 'engagement_counters');
-    }
 
     /**
      * @return MorphTo<Model, $this>

@@ -48,6 +48,8 @@ final class Subscription extends Model
 
     protected static string $ownerScopeConfigKey = 'engagement.owner';
 
+    protected $table = 'engagement_subscriptions';
+
     protected $fillable = [
         'subscriber_type',
         'subscriber_id',
@@ -71,11 +73,6 @@ final class Subscription extends Model
         static::saving(function (Subscription $subscription): void {
             $subscription->criteria_hash = SubscriptionCriteria::hash($subscription->criteria);
         });
-    }
-
-    public function getTable(): string
-    {
-        return config('engagement.database.tables.subscriptions', 'subscriptions');
     }
 
     /**

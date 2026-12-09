@@ -2,29 +2,29 @@
     "schema": 1,
     "name": "Interactions",
     "owns": {
-        "table:follows": [
+        "table:engagement_follows": [
             "AIArmada\\Engagement\\Features\\Interactions\\Actions\\ManageFollowsAction"
         ],
-        "table:bookmarks": [
+        "table:engagement_bookmarks": [
             "AIArmada\\Engagement\\Features\\Interactions\\Actions\\ManageBookmarksAction",
             "AIArmada\\Engagement\\Features\\Interactions\\Actions\\DeleteSubjectEngagementAction"
         ],
-        "table:responses": [
+        "table:engagement_responses": [
             "AIArmada\\Engagement\\Features\\Interactions\\Actions\\ManageResponsesAction",
             "AIArmada\\Engagement\\Features\\Interactions\\Actions\\DeleteSubjectEngagementAction"
         ],
-        "table:reactions": [
+        "table:engagement_reactions": [
             "AIArmada\\Engagement\\Features\\Interactions\\Actions\\ManageReactionsAction"
         ],
         "table:engagement_shares": [
             "AIArmada\\Engagement\\Features\\Interactions\\Actions\\CreateShareAction"
         ],
-        "table:bookmark_collection_items": [
+        "table:engagement_bookmark_collection_items": [
             "AIArmada\\Engagement\\Features\\Interactions\\Actions\\ManageBookmarkCollectionItemsAction",
             "AIArmada\\Engagement\\Features\\Interactions\\Actions\\DeleteBookmarkCollectionItemsAction",
             "AIArmada\\Engagement\\Features\\Interactions\\Actions\\DeleteSubjectEngagementAction"
         ],
-        "table:bookmark_collections": [
+        "table:engagement_bookmark_collections": [
             "AIArmada\\Engagement\\Features\\Interactions\\Actions\\CreateBookmarkCollectionAction",
             "AIArmada\\Engagement\\Features\\Interactions\\Actions\\UpdateBookmarkCollectionAction"
         ]

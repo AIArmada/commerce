@@ -409,8 +409,6 @@ abstract class TestCase extends Orchestra
         $app['config']->set('media-library.media_model', Media::class);
         $app['config']->set('media-library.disk_name', 'public');
 
-        $app['config']->set('engagement.database.table_prefix', 'engagement_');
-
         $app['config']->set('auth.providers.users.model', User::class);
         $app['config']->set('auth.guards.web.driver', 'authz-session');
     }

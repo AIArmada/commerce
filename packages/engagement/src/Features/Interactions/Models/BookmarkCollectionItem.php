@@ -38,6 +38,8 @@ final class BookmarkCollectionItem extends Model
 
     protected static string $ownerScopeConfigKey = 'engagement.owner';
 
+    protected $table = 'engagement_bookmark_collection_items';
+
     protected $fillable = [
         'bookmark_collection_id',
         'bookmark_id',
@@ -47,11 +49,6 @@ final class BookmarkCollectionItem extends Model
         'removed_at',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('engagement.database.tables.bookmark_collection_items', 'bookmark_collection_items');
-    }
 
     /**
      * @return BelongsTo<BookmarkCollection, $this>

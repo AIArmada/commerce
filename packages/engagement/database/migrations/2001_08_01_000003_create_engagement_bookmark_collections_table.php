@@ -15,7 +15,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('engagement.database.tables.bookmark_collections', 'bookmark_collections'), function (Blueprint $table): void {
+        Schema::create('engagement_bookmark_collections', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('name');

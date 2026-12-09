@@ -15,9 +15,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('engagement.database.tables.follows', 'follows');
-
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('engagement_follows', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('follower_type')->index();
             $table->uuid('follower_id')->index();
@@ -51,8 +49,8 @@ return new class extends Migration
 
         $connection->statement(sprintf(
             'CREATE UNIQUE INDEX %s ON %s (follower_type, follower_id, followable_type, followable_id) WHERE owner_type IS NULL AND owner_id IS NULL',
-            $grammar->wrap('engagement_follows_global_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrap($connection->getTablePrefix() . 'engagement_follows_global_unique'),
+            $grammar->wrapTable('engagement_follows'),
         ));
     }
 };

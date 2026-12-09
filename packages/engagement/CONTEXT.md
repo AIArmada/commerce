@@ -40,6 +40,8 @@ keywords:
 - Counter lifecycle events apply synchronous incremental changes inside the originating write transaction. Direct model writes/imports bypass those events; `engagement:reconcile-counters` calls `recalculate()` to repair drift.
 - Reminder creation uses a nested PostgreSQL transaction (savepoint) to isolate the attempted insert.
 
+- Engagement owns ten fixed logical tables named `engagement_*`. Manifest claims match the actual logical schema rather than unprefixed fallback names; counters use `engagement_counters` (one namespace prefix). The Laravel connection controls deployment-wide physical prefixes.
+
 ## Decide fast
 - Use when: Social-style interactions on any entity.
 - Skip when: Surveys/testimonials — see feedback; analytics ingestion — see signals.
@@ -48,7 +50,7 @@ keywords:
 ## Key surfaces
 - Models: `Bookmark`, `BookmarkCollection`, `BookmarkCollectionItem`, `EngagementCounter`, `Follow`, `Reaction`, `Reminder`, `Response`, `Share`, `Subscription`
 - Actions/Services: `Features/Counters/Actions/UpdateEngagementCountersAction`, `Features/Interactions/Actions/ManageInteractionsAction`, `Services/DefaultEngagementPolicyResolver`, `Features/Interactions/Queries/ReadInteractionStateQuery`, `Features/Subscriptions/Queries/ReadSubscriptionStateQuery`, `Features/Reminders/Queries/ReadReminderStateQuery`, `Features/Reminders/Actions/ManageRemindersAction`, `Services/DefaultShareUrlGenerator`, `Features/Subscriptions/Actions/ManageSubscriptionsAction`, `Support/EngagementModelGuard`
-- Config `engagement.php`: `database`, `table_prefix`, `tables`, `follows`, `bookmarks`, `bookmark_collections`, `bookmark_collection_items`, `responses`, `reactions`
+- Config `engagement.php`: `defaults`, `owner`, `reminder`, `notifications`, `state`
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

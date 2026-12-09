@@ -51,6 +51,8 @@ final class BookmarkCollection extends Model
 
     public const VISIBILITY_PUBLIC = 'public';
 
+    protected $table = 'engagement_bookmark_collections';
+
     protected $fillable = [
         'name',
         'slug',
@@ -68,11 +70,6 @@ final class BookmarkCollection extends Model
         static::deleting(function (BookmarkCollection $collection): void {
             app(DeleteBookmarkCollectionItemsAction::class)->execute($collection);
         });
-    }
-
-    public function getTable(): string
-    {
-        return config('engagement.database.tables.bookmark_collections', 'bookmark_collections');
     }
 
     /**

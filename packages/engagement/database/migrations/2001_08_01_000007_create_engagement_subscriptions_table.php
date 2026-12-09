@@ -15,9 +15,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('engagement.database.tables.subscriptions', 'subscriptions');
-
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('engagement_subscriptions', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('subscriber_type')->index();
             $table->uuid('subscriber_id')->index();
@@ -47,20 +45,20 @@ return new class extends Migration
 
         $connection->statement(sprintf(
             'CREATE UNIQUE INDEX %s ON %s (subscriber_type, subscriber_id, subscription_type, criteria_hash, subscribable_type, subscribable_id) WHERE owner_type IS NULL AND owner_id IS NULL AND subscribable_type IS NOT NULL AND subscribable_id IS NOT NULL',
-            $grammar->wrap('engagement_subscriptions_global_subject_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrap($connection->getTablePrefix() . 'engagement_subscriptions_global_subject_unique'),
+            $grammar->wrapTable('engagement_subscriptions'),
         ));
 
         $connection->statement(sprintf(
             'CREATE UNIQUE INDEX %s ON %s (subscriber_type, subscriber_id, subscription_type, criteria_hash) WHERE owner_type IS NULL AND owner_id IS NULL AND subscribable_type IS NULL AND subscribable_id IS NULL',
-            $grammar->wrap('engagement_subscriptions_global_unbound_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrap($connection->getTablePrefix() . 'engagement_subscriptions_global_unbound_unique'),
+            $grammar->wrapTable('engagement_subscriptions'),
         ));
 
         $connection->statement(sprintf(
             'CREATE UNIQUE INDEX %s ON %s (subscriber_type, subscriber_id, subscription_type, criteria_hash, owner_type, owner_id) WHERE owner_type IS NOT NULL AND owner_id IS NOT NULL AND subscribable_type IS NULL AND subscribable_id IS NULL',
-            $grammar->wrap('engagement_subscriptions_owner_unbound_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrap($connection->getTablePrefix() . 'engagement_subscriptions_owner_unbound_unique'),
+            $grammar->wrapTable('engagement_subscriptions'),
         ));
     }
 };
