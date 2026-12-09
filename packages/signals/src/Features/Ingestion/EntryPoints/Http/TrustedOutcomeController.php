@@ -22,6 +22,7 @@ final readonly class TrustedOutcomeController
         $this->requestValidator->assertTrustedPayloadWithinLimits($request);
         $payload = $request->validate([
             'write_key' => ['required', 'string', 'max:255'],
+            'consent_token' => ['nullable', 'string', 'size:64', 'regex:/^[a-f0-9]+$/D'],
             'event_name' => ['required', 'string', 'max:255'],
             'event_category' => ['required', 'string', 'max:100'],
             'idempotency_key' => ['required', 'string', 'max:255'],

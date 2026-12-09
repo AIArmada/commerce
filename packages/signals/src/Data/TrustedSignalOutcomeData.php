@@ -9,6 +9,7 @@ final readonly class TrustedSignalOutcomeData
     /** @param array<string, mixed>|null $properties */
     public function __construct(
         public string $writeKey,
+        public ?string $consentToken,
         public string $eventName,
         public string $eventCategory,
         public string $idempotencyKey,
@@ -28,6 +29,7 @@ final readonly class TrustedSignalOutcomeData
 
         return new self(
             writeKey: (string) $payload['write_key'],
+            consentToken: self::nullableString($payload['consent_token'] ?? null),
             eventName: (string) $payload['event_name'],
             eventCategory: (string) $payload['event_category'],
             idempotencyKey: (string) $payload['idempotency_key'],
@@ -49,6 +51,7 @@ final readonly class TrustedSignalOutcomeData
         $properties['transaction_id'] = $this->transactionId;
 
         return [
+            'consent_token' => $this->consentToken,
             'event_name' => $this->eventName,
             'event_category' => $this->eventCategory,
             'idempotency_key' => $this->idempotencyKey,
