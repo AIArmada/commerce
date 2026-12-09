@@ -12,7 +12,11 @@ final readonly class AnalyticsQuery
 {
     public const array METRICS = ['count', 'visitors', 'sessions', 'conversions', 'conversion_rate', 'event_ratio', 'distinct', 'sum', 'avg', 'min', 'max', 'median', 'percentile'];
 
-    public const array DIMENSIONS = ['day', 'event_name', 'event_category', 'tracked_property_id', 'path', 'source', 'medium', 'campaign', 'currency', 'heatmap_cell', 'scroll_depth', 'viewport_class', 'page_version', 'metric_name', 'metric_unit', 'client_platform', 'app_version', 'app_build', 'screen'];
+    public const array DIMENSIONS = ['day', 'event_name', 'event_category', 'tracked_property_id', 'path', 'source', 'medium', 'campaign', 'currency', 'heatmap_cell', 'scroll_depth', 'viewport_class', 'page_version', 'metric_name', 'metric_unit', 'client_platform', 'app_version', 'app_build', 'screen', 'approximate_country', 'country_source', 'resolved_country', 'region', 'city', 'device_type', 'browser', 'os'];
+
+    public const array PRECISE_GEOGRAPHY = ['resolved_country', 'region', 'city'];
+
+    public const array SESSION_DIMENSIONS = ['approximate_country', 'country_source', 'resolved_country', 'region', 'city', 'device_type', 'browser', 'os'];
 
     public const array NUMERIC_FIELDS = ['active_duration_milliseconds', 'revenue_minor', 'refunded_minor', 'net_revenue_minor'];
 
@@ -78,12 +82,16 @@ final readonly class AnalyticsQuery
 
         self::validateHeatmap($propertyId, $segmentId, $metric, $eventNames, $dimensions, $conditions);
 
+        if (array_intersect($dimensions, self::PRECISE_GEOGRAPHY) !== [] && ($propertyId === null || $segmentId !== null || $conditions !== [] || $eventNames !== [] || array_diff($dimensions, self::PRECISE_GEOGRAPHY) !== [] || ! in_array($metric, ['count', 'sessions', 'visitors'], true))) {
+            throw new InvalidArgumentException('Resolved geography requires one property, only geographic dimensions, and count, sessions or visitors without additional filters.');
+        }
+
         if ($metric === 'event_ratio' && (count($eventNames) !== 2 || count(array_unique($eventNames)) !== 2 || in_array('event_name', $dimensions, true) || in_array('event_category', $dimensions, true))) {
             throw new InvalidArgumentException('Event ratio requires two distinct ordered event names (numerator, denominator) without an event name or category breakdown.');
         }
 
         if ($metric === 'distinct') {
-            if ($field === null || in_array($field, ['day', 'heatmap_cell', 'scroll_depth'], true) || in_array($field, self::DIMENSIONS, true) === false) {
+            if ($field === null || in_array($field, ['day', 'heatmap_cell', 'scroll_depth', ...self::PRECISE_GEOGRAPHY], true) || in_array($field, self::DIMENSIONS, true) === false) {
                 throw new InvalidArgumentException('Distinct requires an allowed event dimension.');
             }
         } elseif (in_array($metric, ['sum', 'avg', 'min', 'max', 'median', 'percentile'], true)) {

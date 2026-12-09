@@ -3,12 +3,16 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
+use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
+use Carbon\CarbonImmutable;
 
 uses(SignalsTestCase::class);
 
@@ -129,4 +133,43 @@ it('does not expose heatmap observations through generic numeric or dimension qu
 
     expect($read->query(new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $property->id, eventNames: $name, metric: 'sum', field: 'properties.heatmap_cell'))['rows'][0]['value'])->toBeNull()
         ->and($read->query(new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $property->id, eventNames: $name, dimensions: ['page_version']))['rows'])->toBe([]);
+});
+
+it('separates approximate geography from consented resolved geography and suppresses small groups', function (): void {
+    config()->set('signals.features.geolocation.enabled', true);
+    config()->set('signals.features.geolocation.reverse_geocode.enabled', true);
+    $property = TrackedProperty::query()->create(['name' => 'Geography explorer', 'slug' => 'geography-explorer', 'currency' => 'MYR']);
+    $manage = app(ManageSignalConsent::class);
+    $now = CarbonImmutable::now();
+    $date = $now->toDateString();
+
+    for ($i = 0; $i < 6; $i++) {
+        $manage->grant($property->id, 'geo-' . $i, ['analytics', 'precise_location'], $now->addDay());
+        $consent = SignalConsent::query()->where('subject_hash', $manage->subjectHash($property->id, 'geo-' . $i))->firstOrFail();
+        $session = SignalSession::query()->create([
+            'tracked_property_id' => $property->id, 'consent_id' => $consent->id,
+            'session_identifier' => 'geo-' . $i, 'started_at' => $now,
+            'country_code' => 'SG', 'country_source' => 'cloudflare',
+            'resolved_country_code' => 'MY', 'resolved_state' => 'Selangor',
+            'resolved_city' => $i < 5 ? 'Shah Alam' : 'Subang Jaya',
+            'geolocation_captured_at' => $now->addSecond(), 'device_type' => 'mobile',
+        ]);
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id, 'consent_id' => $consent->id,
+            'signal_session_id' => $session->id, 'event_name' => 'page_view',
+            'event_category' => 'page_view', 'occurred_at' => $now,
+        ]);
+    }
+
+    $read = app(AnalyticsRead::class);
+    $approximate = new AnalyticsQuery($date, $date, propertyId: $property->id, metric: 'sessions', dimensions: ['approximate_country', 'country_source']);
+    $resolved = new AnalyticsQuery($date, $date, propertyId: $property->id, metric: 'sessions', dimensions: ['region', 'city']);
+
+    expect($read->query($approximate)['rows'])->toBe([['dimensions' => ['approximate_country' => 'SG', 'country_source' => 'cloudflare'], 'value' => '6']])
+        ->and($read->query($resolved)['rows'])->toBe([['dimensions' => ['region' => 'Selangor', 'city' => 'Shah Alam'], 'value' => '5']]);
+
+    $manage->withdraw($property->id, 'geo-0');
+
+    expect($read->query($resolved)['rows'])->toBe([])
+        ->and(fn () => new AnalyticsQuery($date, $date, metric: 'distinct', field: 'city'))->toThrow(InvalidArgumentException::class);
 });

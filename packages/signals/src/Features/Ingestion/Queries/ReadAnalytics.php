@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Ingestion\Queries;
 
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
+use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Support\SignalCondition;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\JoinClause;
 use InvalidArgumentException;
 
 final readonly class ReadAnalytics implements AnalyticsRead
@@ -42,6 +48,21 @@ final readonly class ReadAnalytics implements AnalyticsRead
 
         $query = ReportDateRange::apply($query, 'occurred_at', $specification->from, $specification->until);
         $base = SignalCondition::applyToQuery($query, $specification->conditions)->toBase();
+
+        $preciseGeography = array_intersect($specification->dimensions, AnalyticsQuery::PRECISE_GEOGRAPHY) !== [];
+        $sessionDimensions = array_intersect([...$specification->dimensions, $specification->field], AnalyticsQuery::SESSION_DIMENSIONS);
+
+        if ($sessionDimensions !== []) {
+            $this->joinSessions($base, $preciseGeography);
+
+            if ($preciseGeography) {
+                foreach ($specification->dimensions as $dimension) {
+                    $base->whereNotNull($this->dimension($dimension));
+                }
+
+                $base->havingRaw('COUNT(DISTINCT consent_id) >= 5');
+            }
+        }
 
         foreach ($specification->dimensions as $index => $dimension) {
             $alias = $index === 0 ? 'dimension_0' : 'dimension_1';
@@ -95,6 +116,47 @@ final readonly class ReadAnalytics implements AnalyticsRead
         return ['rows' => $rows, 'truncated' => $results->count() > $specification->limit, 'currency' => $property?->currency];
     }
 
+    private function joinSessions(Builder $query, bool $precise): void
+    {
+        $sessions = SignalSession::query()->forOwner();
+        $session = $sessions->getModel();
+        $event = new SignalEvent;
+        $sessions->select([
+            'id as dimension_session_id', 'tracked_property_id as dimension_property_id',
+            'owner_type as dimension_owner_type', 'owner_id as dimension_owner_id',
+            'consent_id as dimension_consent_id', 'country_code as approximate_country',
+            'country_source as approximate_country_source', 'device_type as session_device_type',
+            'browser as session_browser', 'os as session_os',
+        ]);
+
+        if ($precise) {
+            if (! config('signals.features.geolocation.enabled', false) || ! config('signals.features.geolocation.reverse_geocode.enabled', false)) {
+                throw new InvalidArgumentException('Resolved geography is disabled.');
+            }
+
+            $grants = SignalConsent::query()->forOwner();
+            $grant = $grants->getModel();
+            $grants->selectRaw('1')->where('status', 'granted')->where('expires_at', '>', CarbonImmutable::now())
+                ->whereJsonContains('purposes', 'analytics')->whereJsonContains('purposes', 'precise_location')
+                ->whereColumn($grant->qualifyColumn('id'), $session->qualifyColumn('consent_id'))
+                ->whereColumn($grant->qualifyColumn('tracked_property_id'), $session->qualifyColumn('tracked_property_id'))
+                ->whereRaw(new IdentifierExpression('%s IS NOT DISTINCT FROM %s', [$grant->qualifyColumn('owner_type'), $session->qualifyColumn('owner_type')]))
+                ->whereRaw(new IdentifierExpression('%s IS NOT DISTINCT FROM %s', [$grant->qualifyColumn('owner_id'), $session->qualifyColumn('owner_id')]))
+                ->whereColumn($session->qualifyColumn('geolocation_captured_at'), '>=', $grant->qualifyColumn('decided_at'));
+
+            $sessions->addSelect(['resolved_country_code as resolved_country', 'resolved_state as resolved_region', 'resolved_city as resolved_city'])
+                ->whereExists($grants->toBase());
+        }
+
+        $query->leftJoinSub($sessions->toBase(), 'session_dimensions', function (JoinClause $join) use ($event): void {
+            $join->on($event->qualifyColumn('signal_session_id'), '=', 'session_dimensions.dimension_session_id')
+                ->on($event->qualifyColumn('tracked_property_id'), '=', 'session_dimensions.dimension_property_id')
+                ->whereRaw(new IdentifierExpression('%s IS NOT DISTINCT FROM %s', [$event->qualifyColumn('owner_type'), 'session_dimensions.dimension_owner_type']))
+                ->whereRaw(new IdentifierExpression('%s IS NOT DISTINCT FROM %s', [$event->qualifyColumn('owner_id'), 'session_dimensions.dimension_owner_id']))
+                ->whereRaw(new IdentifierExpression('%s IS NOT DISTINCT FROM %s', [$event->qualifyColumn('consent_id'), 'session_dimensions.dimension_consent_id']));
+        });
+    }
+
     /** @return literal-string */
     private function dimension(string $dimension): string
     {
@@ -117,6 +179,14 @@ final readonly class ReadAnalytics implements AnalyticsRead
             'app_version' => "properties->>'app_version'",
             'app_build' => "properties->>'app_build'",
             'screen' => "properties->>'screen'",
+            'approximate_country' => 'approximate_country',
+            'country_source' => 'approximate_country_source',
+            'resolved_country' => 'resolved_country',
+            'region' => 'resolved_region',
+            'city' => 'resolved_city',
+            'device_type' => 'session_device_type',
+            'browser' => 'session_browser',
+            'os' => 'session_os',
             default => throw new InvalidArgumentException('Unsupported analytics dimension.'),
         };
     }
