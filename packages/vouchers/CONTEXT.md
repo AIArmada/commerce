@@ -40,6 +40,13 @@ keywords:
 - Depletion checks update status after usage is recorded and do not increment usage. Redemption truth comes from voucher usage rows; `usages_count` is only a query optimization.
 - Stacking compares exclusion groups for mutual exclusivity and uses stacking priority for ordering.
 
+## Cart integration and compound discount contracts
+- Voucher data money fields use integer minor units; percentage fields use integer basis points (10.50% = 1050). Affiliate upline integer fields must remain validated while commission shares remain decimal ratios.
+- Compound percentage configuration uses cart condition DSL strings such as `-10%`; convert to signed basis points once and round the minor-unit result half up without converting money to floats.
+- Voucher condition providers bridge applied vouchers to cart conditions and revalidate applicability at checkout. Provider priority is after shipping (50–99) and before tax (150–199).
+- Bundle discounts require the configured products together. A bundle-specific discount applies to bundle items, while a cart-wide discount can be unlocked by a qualifying bundle. Example bundle configuration: `{"required_products":[{"sku":"LAPTOP-001","quantity":1},{"sku":"MOUSE-001","quantity":1},{"sku":"KEYBOARD-001","quantity":1}],"discount":"-20%","discount_applies_to":"bundle","allow_multiples":false,"bundle_name":"Work From Home Kit"}`.
+- Voucher cart integration supports applying, removing and checking vouchers through the cart condition system and preserves the stacking policy.
+
 ## Decide fast
 - Use when: Coupons, wallets, or stacking rules.
 - Skip when: Auto discounts — see promotions.

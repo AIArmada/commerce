@@ -12,13 +12,6 @@ use DateTimeInterface;
 use InvalidArgumentException;
 use JsonSerializable;
 
-/**
- * Voucher data transfer object.
- *
- * Represents a voucher with all its properties and configuration.
- * All monetary values are stored in minor units (cents) as integers.
- * Percentage values are stored in basis points (e.g., 10.50% = 1050).
- */
 final readonly class VoucherData implements JsonSerializable
 {
     public ?DateTimeImmutable $startsAt;
@@ -254,10 +247,6 @@ final readonly class VoucherData implements JsonSerializable
         }
     }
 
-    /**
-     * Validate integer upline fields while preserving the affiliate contract
-     * that represents commission shares as decimal ratios.
-     */
     private static function validateAffiliateUplineLevels(mixed $levels): void
     {
         if (! is_array($levels)) {

@@ -18,19 +18,10 @@ use AIArmada\Vouchers\Stacking\Enums\StackingMode;
 use AIArmada\Vouchers\Stacking\Enums\StackingRuleType;
 use AIArmada\Vouchers\Stacking\StackingContext;
 
-/**
- * InteractsWithVouchers adds voucher management capabilities to the Cart.
- *
- * This trait provides convenient methods for applying, removing, and checking vouchers
- * while integrating seamlessly with the cart's condition system.
- */
 trait InteractsWithVouchers
 {
     protected ?StackingPolicyInterface $stackingPolicy = null;
 
-    /**
-     * Set the stacking policy for voucher combinations.
-     */
     public function setStackingPolicy(StackingPolicyInterface $policy): static
     {
         $this->stackingPolicy = $policy;
@@ -38,9 +29,6 @@ trait InteractsWithVouchers
         return $this;
     }
 
-    /**
-     * Get the current stacking policy.
-     */
     public function getStackingPolicy(): StackingPolicyInterface
     {
         if ($this->stackingPolicy !== null) {
@@ -69,7 +57,6 @@ trait InteractsWithVouchers
         return $this;
     }
 
-    /** Remove a voucher from the cart by code. */
     public function removeVoucher(string $code): self
     {
         app(CartVoucherRemoval::class)->handle($this->getUnderlyingCart(), $code);
@@ -77,9 +64,6 @@ trait InteractsWithVouchers
         return $this;
     }
 
-    /**
-     * Remove all vouchers from the cart.
-     */
     public function clearVouchers(): self
     {
         foreach ($this->getAppliedVouchers() as $voucher) {
@@ -176,9 +160,6 @@ trait InteractsWithVouchers
         return (float) $discount;
     }
 
-    /**
-     * Check if the cart can accept more vouchers.
-     */
     public function canAddVoucher(): bool
     {
         $currentVoucherCount = count($this->getAppliedVouchers());

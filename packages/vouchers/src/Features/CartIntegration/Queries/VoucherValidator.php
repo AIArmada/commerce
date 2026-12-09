@@ -115,9 +115,6 @@ final class VoucherValidator implements VoucherValidation
         return 0;
     }
 
-    /**
-     * Validate voucher targeting rules against the cart context.
-     */
     protected function validateTargeting(VoucherData $voucher, mixed $cart): VoucherValidationResult
     {
         $targetingData = $this->parseTargetingDefinition($voucher->targetDefinition);

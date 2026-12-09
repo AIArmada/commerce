@@ -65,19 +65,10 @@ abstract class CompoundVoucherCondition implements Arrayable, CartConditionConve
      */
     abstract public function calculateDiscount(Cart $cart): int;
 
-    /**
-     * Get a human-readable description of the discount.
-     */
     abstract public function getDiscountDescription(Cart $cart): string;
 
-    /**
-     * Check if the cart meets the requirements for this voucher.
-     */
     abstract public function meetsRequirements(Cart $cart): bool;
 
-    /**
-     * Create the appropriate compound condition based on voucher type.
-     */
     final public static function create(VoucherData $voucher, int $order = 0, bool $dynamic = true): ?self
     {
         $valueConfig = $voucher->valueConfig ?? [];
@@ -110,9 +101,6 @@ abstract class CompoundVoucherCondition implements Arrayable, CartConditionConve
         return $this->cartCondition;
     }
 
-    /**
-     * Validate that the voucher can still be applied.
-     */
     final public function validateVoucher(Cart $cart, ?CartItem $item = null): bool
     {
         $validationResult = Voucher::validate($this->voucher->code, $cart);
@@ -120,17 +108,11 @@ abstract class CompoundVoucherCondition implements Arrayable, CartConditionConve
         return $validationResult->matchesTerms($this->voucher->toArray());
     }
 
-    /**
-     * Get the voucher data.
-     */
     final public function getVoucher(): VoucherData
     {
         return $this->voucher;
     }
 
-    /**
-     * Get the voucher code.
-     */
     final public function getVoucherCode(): string
     {
         return $this->voucher->code;
@@ -204,9 +186,6 @@ abstract class CompoundVoucherCondition implements Arrayable, CartConditionConve
         ];
     }
 
-    /**
-     * Get a config value with optional default.
-     */
     protected function getConfig(string $key, mixed $default = null): mixed
     {
         $keys = explode('.', $key);
@@ -222,14 +201,6 @@ abstract class CompoundVoucherCondition implements Arrayable, CartConditionConve
         return $value;
     }
 
-    /**
-     * Calculate a percentage of a minor-unit amount without converting money
-     * to a float.
-     *
-     * Compound configuration stores percentages as strings because the cart
-     * condition DSL uses values such as "-10%". Convert that rate to basis
-     * points once, then round the minor-unit result half up.
-     */
     protected function calculatePercentageAmount(int $baseValue, string $percentage): int
     {
         $basisPoints = $this->parsePercentageBasisPoints($percentage);
@@ -237,9 +208,6 @@ abstract class CompoundVoucherCondition implements Arrayable, CartConditionConve
         return intdiv(($baseValue * $basisPoints) + 5000, 10000);
     }
 
-    /**
-     * Parse a signed percentage string into basis points.
-     */
     protected function parsePercentageBasisPoints(string $percentage): int
     {
         $value = mb_trim($percentage);
@@ -279,9 +247,6 @@ abstract class CompoundVoucherCondition implements Arrayable, CartConditionConve
         return collect($cart->getItems());
     }
 
-    /**
-     * Get the condition target for the cart condition.
-     */
     protected function getConditionTarget(): ConditionTarget
     {
         return Target::cart()
@@ -291,17 +256,11 @@ abstract class CompoundVoucherCondition implements Arrayable, CartConditionConve
             ->build();
     }
 
-    /**
-     * Get the condition phase for this voucher type.
-     */
     protected function getConditionPhase(): ConditionPhase
     {
         return ConditionPhase::CART_SUBTOTAL;
     }
 
-    /**
-     * Get the condition value string.
-     */
     protected function getConditionValue(): string
     {
         return '+0';

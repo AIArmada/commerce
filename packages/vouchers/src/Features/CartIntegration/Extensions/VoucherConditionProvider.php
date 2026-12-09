@@ -18,12 +18,6 @@ use AIArmada\Vouchers\Stacking\StackingContext;
 use AIArmada\Vouchers\Support\VoucherCartMetadata;
 use AIArmada\Vouchers\Support\VoucherDiscountBase;
 
-/**
- * Provides voucher-based cart conditions.
- *
- * This class bridges the Voucher package with the Cart package,
- * converting applied vouchers into CartCondition objects.
- */
 final readonly class VoucherConditionProvider implements ConditionProviderInterface
 {
     use NormalizesVoucherCodes;
@@ -97,11 +91,6 @@ final readonly class VoucherConditionProvider implements ConditionProviderInterf
         return $conditions;
     }
 
-    /**
-     * Validate that a condition is still applicable.
-     *
-     * Called during checkout to ensure vouchers are still valid.
-     */
     public function validate(CartCondition $condition, Cart $cart): bool
     {
         if ($condition->getType() !== self::CONDITION_TYPE) {
@@ -176,26 +165,16 @@ final readonly class VoucherConditionProvider implements ConditionProviderInterf
         return false;
     }
 
-    /**
-     * Get the condition type identifier.
-     */
     public function getType(): string
     {
         return self::CONDITION_TYPE;
     }
 
-    /**
-     * Get the priority for condition application.
-     * Vouchers are applied after shipping (50-99) but before tax (150-199).
-     */
     public function getPriority(): int
     {
         return self::PRIORITY;
     }
 
-    /**
-     * Create a CartCondition from voucher data.
-     */
     private function createConditionFromVoucher(
         VoucherData $voucher,
         VoucherCondition $voucherCondition,

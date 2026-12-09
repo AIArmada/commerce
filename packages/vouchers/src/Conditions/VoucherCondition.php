@@ -144,25 +144,16 @@ class VoucherCondition implements Arrayable, CartConditionConvertible
         return $validationResult->matchesTerms($this->voucher->toArray());
     }
 
-    /**
-     * Get the voucher data.
-     */
     public function getVoucher(): VoucherData
     {
         return $this->voucher;
     }
 
-    /**
-     * Get the voucher code.
-     */
     public function getVoucherCode(): string
     {
         return $this->voucher->code;
     }
 
-    /**
-     * Get the voucher ID.
-     */
     public function getVoucherId(): string
     {
         return $this->voucher->id;
@@ -185,9 +176,6 @@ class VoucherCondition implements Arrayable, CartConditionConvertible
         ];
     }
 
-    /**
-     * Check if this is a free shipping voucher.
-     */
     public function isFreeShipping(): bool
     {
         return $this->voucher->type === VoucherType::FreeShipping;
@@ -198,9 +186,6 @@ class VoucherCondition implements Arrayable, CartConditionConvertible
         return $this->isFreeShipping() ? null : $this->voucher->maxDiscount;
     }
 
-    /**
-     * Calculate the checkout discount in integer minor units.
-     */
     public function getCalculatedValue(int $baseValue): int
     {
         if ($baseValue <= 0 || $this->isFreeShipping()) {
@@ -220,9 +205,6 @@ class VoucherCondition implements Arrayable, CartConditionConvertible
         return -$discount;
     }
 
-    /**
-     * Check if condition is a discount
-     */
     public function isDiscount(): bool
     {
         $operator = $this->getOperator();
@@ -231,9 +213,6 @@ class VoucherCondition implements Arrayable, CartConditionConvertible
         return ($operator === '-') || ($operator === '%' && $value < 0);
     }
 
-    /**
-     * Check if condition is a charge/fee
-     */
     public function isCharge(): bool
     {
         $operator = $this->getOperator();
@@ -242,17 +221,11 @@ class VoucherCondition implements Arrayable, CartConditionConvertible
         return ($operator === '+') || ($operator === '%' && $value > 0);
     }
 
-    /**
-     * Check if condition is percentage-based
-     */
     public function isPercentage(): bool
     {
         return $this->getOperator() === '%';
     }
 
-    /**
-     * Check if this is a dynamic condition
-     */
     public function isDynamic(): bool
     {
         return $this->rules !== null && ! empty($this->rules);
@@ -268,33 +241,21 @@ class VoucherCondition implements Arrayable, CartConditionConvertible
         return $this->rules;
     }
 
-    /**
-     * Get the condition name.
-     */
     public function getName(): string
     {
         return $this->name;
     }
 
-    /**
-     * Get the condition type.
-     */
     public function getType(): string
     {
         return $this->type;
     }
 
-    /**
-     * Get the condition target definition.
-     */
     public function getTargetDefinition(): ConditionTarget
     {
         return $this->target;
     }
 
-    /**
-     * Get the condition value.
-     */
     public function getValue(): string | float
     {
         return $this->value;
@@ -310,17 +271,11 @@ class VoucherCondition implements Arrayable, CartConditionConvertible
         return $this->attributes;
     }
 
-    /**
-     * Get a specific attribute.
-     */
     public function getAttribute(string $key, mixed $default = null): mixed
     {
         return $this->attributes[$key] ?? $default;
     }
 
-    /**
-     * Get the condition order.
-     */
     public function getOrder(): int
     {
         return $this->order;
@@ -362,9 +317,6 @@ class VoucherCondition implements Arrayable, CartConditionConvertible
         return $array;
     }
 
-    /**
-     * Convert to JSON
-     */
     public function toJson(int $options = 0): string
     {
         $json = json_encode($this->jsonSerialize(), $options);
@@ -386,9 +338,6 @@ class VoucherCondition implements Arrayable, CartConditionConvertible
         return $this->toArray();
     }
 
-    /**
-     * Get the operator from value
-     */
     private function getOperator(): string
     {
         $value = (string) $this->value;
@@ -406,9 +355,6 @@ class VoucherCondition implements Arrayable, CartConditionConvertible
         };
     }
 
-    /**
-     * Parse the numeric value from the condition value
-     */
     private function parseValue(): float
     {
         $value = (string) $this->value;
@@ -426,9 +372,6 @@ class VoucherCondition implements Arrayable, CartConditionConvertible
         return $numericValue;
     }
 
-    /**
-     * Parse a percentage value string (e.g., '10%')
-     */
     private function parsePercentValue(string $value): float
     {
         $numericValue = (float) mb_substr($value, 0, -1);
@@ -451,9 +394,6 @@ class VoucherCondition implements Arrayable, CartConditionConvertible
         };
     }
 
-    /**
-     * Determine the condition target definition based on voucher metadata and type.
-     */
     public static function targetFor(VoucherData $voucher): ConditionTarget
     {
         if ($voucher->type === VoucherType::FreeShipping) {

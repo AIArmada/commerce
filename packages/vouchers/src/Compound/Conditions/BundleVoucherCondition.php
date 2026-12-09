@@ -7,24 +7,6 @@ namespace AIArmada\Vouchers\Compound\Conditions;
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Models\CartItem;
 
-/**
- * Bundle discount voucher condition.
- *
- * Applies discount when specific products are purchased together.
- *
- * Configuration example:
- * {
- *   "required_products": [
- *     { "sku": "LAPTOP-001", "quantity": 1 },
- *     { "sku": "MOUSE-001", "quantity": 1 },
- *     { "sku": "KEYBOARD-001", "quantity": 1 }
- *   ],
- *   "discount": "-20%",
- *   "discount_applies_to": "bundle",
- *   "allow_multiples": false,
- *   "bundle_name": "Work From Home Kit"
- * }
- */
 class BundleVoucherCondition extends CompoundVoucherCondition
 {
     public function calculateDiscount(Cart $cart): int
@@ -78,9 +60,6 @@ class BundleVoucherCondition extends CompoundVoucherCondition
         return $this->countCompleteBundles($cart) >= 1;
     }
 
-    /**
-     * Count how many complete bundles are in the cart.
-     */
     public function countCompleteBundles(Cart $cart): int
     {
         $required = $this->getRequiredProducts();
@@ -171,9 +150,6 @@ class BundleVoucherCondition extends CompoundVoucherCondition
         return $missing;
     }
 
-    /**
-     * Calculate the total value of bundle items.
-     */
     public function getBundleValue(Cart $cart, int $bundleCount = 1): int
     {
         $required = $this->getRequiredProducts();
@@ -198,9 +174,6 @@ class BundleVoucherCondition extends CompoundVoucherCondition
         return $totalValue;
     }
 
-    /**
-     * Calculate bundle-specific discount.
-     */
     protected function calculateBundleDiscount(Cart $cart, int $bundleCount, string $discount): int
     {
         $bundleValue = $this->getBundleValue($cart, $bundleCount);
@@ -214,9 +187,6 @@ class BundleVoucherCondition extends CompoundVoucherCondition
         return min($amount * $bundleCount, $bundleValue);
     }
 
-    /**
-     * Calculate cart-wide discount (when bundle unlocks cart discount).
-     */
     protected function calculateCartDiscount(Cart $cart, string $discount): int
     {
         $cartValue = $cart->getRawSubtotal();
@@ -230,9 +200,6 @@ class BundleVoucherCondition extends CompoundVoucherCondition
         return min($amount, $cartValue);
     }
 
-    /**
-     * Get the SKU from a cart item.
-     */
     protected function getItemSku(CartItem $item): string
     {
         $attributes = $item->attributes->toArray();
