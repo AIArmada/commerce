@@ -47,7 +47,7 @@ final readonly class PruneSignalTelemetry
             $consents = SignalConsent::query()->forOwner()->where('tracked_property_id', $property->id)
                 ->where('status', 'granted')->where('expires_at', '<=', $now);
             $ids = (clone $consents)->orderBy('id')->limit($limit)->lockForUpdate()->pluck('id');
-            SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)->whereIn('consent_id', $ids)->where('status', 'pending')->update([
+            SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)->whereIn('consent_id', $ids)->whereIn('status', ['pending', 'quarantined'])->update([
                 'status' => 'discarded', 'payload' => null, 'failure_code' => 'consent_expired', 'processed_at' => $now,
             ]);
             $count = $consents->whereIn('id', $ids)->update(['status' => 'expired', 'token_hash' => null, 'purposes' => '[]', 'decided_at' => $now]);
