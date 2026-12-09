@@ -63,3 +63,24 @@ it('round trips explorer definitions through the existing saved report and regis
         ->and(app(DashboardRead::class)->availableReports())->toHaveKey('event_explorer')
         ->and(AnalyticsQuery::fromSettings('2026-10-01', '2026-10-02', $property->id, null, $settings)->settings())->toBe($settings);
 });
+
+it('calculates an explicit event ratio and equal length previous period without zero division', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Ratio', 'slug' => 'ratio', 'timezone' => 'Asia/Kuala_Lumpur', 'currency' => 'MYR']);
+
+    foreach (['custom.start', 'custom.start', 'custom.finish'] as $name) {
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id, 'event_name' => $name,
+            'event_category' => 'engagement', 'occurred_at' => '2026-10-01T17:00:00Z',
+        ]);
+    }
+
+    $query = new AnalyticsQuery('2026-10-02', '2026-10-03', propertyId: $property->id, eventNames: ['custom.finish', 'custom.start'], metric: 'event_ratio');
+    $read = app(AnalyticsRead::class);
+    $previous = $query->previousPeriod();
+
+    expect((float) $read->query($query)['rows'][0]['value'])->toBe(0.5)
+        ->and($previous->from)->toBe('2026-09-30')
+        ->and($previous->until)->toBe('2026-10-01')
+        ->and($read->query($previous)['rows'][0]['value'])->toBeNull()
+        ->and(fn () => new AnalyticsQuery('2026-10-02', '2026-10-03', eventNames: ['custom.start'], metric: 'event_ratio'))->toThrow(InvalidArgumentException::class);
+});

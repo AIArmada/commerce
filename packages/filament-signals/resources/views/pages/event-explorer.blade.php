@@ -33,4 +33,19 @@
             @endif
         </div>
     </x-filament::section>
+    @if ($this->comparePreviousPeriod)
+        @php($previous = $this->getResult(true))
+        <x-filament::section heading="Previous equal-length calendar period">
+            @if (isset($previous['error']))
+                <p role="alert">{{ $previous['error'] }}</p>
+            @else
+                @if ($previous['truncated'])<p>Comparison groups are limited by the configured result cap.</p>@endif
+                <table class="w-full text-sm"><thead><tr><th class="text-left">Breakdown</th><th class="text-right">Value</th></tr></thead><tbody>
+                @foreach ($previous['rows'] as $row)
+                    <tr><td class="py-2">@foreach ($row['dimensions'] as $dimension => $value){{ $dimension }}: {{ $value ?? 'Unknown' }} @endforeach</td><td class="text-right tabular-nums">{{ $row['value'] ?? '—' }}</td></tr>
+                @endforeach
+                </tbody></table>
+            @endif
+        </x-filament::section>
+    @endif
 </x-filament-panels::page>

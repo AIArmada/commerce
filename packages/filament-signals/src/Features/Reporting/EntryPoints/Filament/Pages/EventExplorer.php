@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
+use AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerCsv;
 use AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerFields;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
@@ -12,6 +13,7 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Support\Icons\Heroicon;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class EventExplorer extends ReportPage
 {
@@ -28,6 +30,8 @@ final class EventExplorer extends ReportPage
     /** @var array<string, mixed> */
     public array $explorerSettings = [];
 
+    public bool $comparePreviousPeriod = false;
+
     protected function savedReportType(): string
     {
         return 'event_explorer';
@@ -42,6 +46,11 @@ final class EventExplorer extends ReportPage
     {
         return [
             ...parent::getHeaderActions(),
+            Action::make('comparePreviousPeriod')->label(fn (): string => $this->comparePreviousPeriod ? 'Hide comparison' : 'Compare previous period')->action(function (): void {
+                $this->comparePreviousPeriod = ! $this->comparePreviousPeriod;
+            }),
+            Action::make('exportCsv')->label('Export CSV')->action(fn (): StreamedResponse => $this->export('csv')),
+            Action::make('exportJson')->label('Export JSON')->action(fn (): StreamedResponse => $this->export('json')),
             Action::make('configureQuery')
                 ->label('Configure query')
                 ->schema(ExplorerFields::schema())
@@ -60,7 +69,7 @@ final class EventExplorer extends ReportPage
     }
 
     /** @return array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null, error?: string} */
-    public function getResult(): array
+    public function getResult(bool $previous = false): array
     {
         abort_unless(static::canAccess(), 403);
 
@@ -71,9 +80,27 @@ final class EventExplorer extends ReportPage
                 throw new InvalidArgumentException('Monetary reporting is disabled.');
             }
 
-            return app(AnalyticsRead::class)->query($query);
+            return app(AnalyticsRead::class)->query($previous ? $query->previousPeriod() : $query);
         } catch (InvalidArgumentException $exception) {
             return ['rows' => [], 'truncated' => false, 'currency' => null, 'error' => $exception->getMessage()];
         }
+    }
+
+    private function export(string $format): StreamedResponse
+    {
+        $result = $this->getResult();
+        abort_if(isset($result['error']) || $result['truncated'], 422, 'Refine the query before exporting a complete result.');
+
+        return response()->streamDownload(static function () use ($result, $format): void {
+            if ($format === 'json') {
+                echo json_encode($result, JSON_THROW_ON_ERROR);
+
+                return;
+            }
+
+            foreach (ExplorerCsv::lines($result['rows']) as $line) {
+                echo $line;
+            }
+        }, 'signals-explorer.' . $format, ['Content-Type' => $format === 'json' ? 'application/json' : 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
     }
 }

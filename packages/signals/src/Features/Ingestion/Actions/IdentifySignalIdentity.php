@@ -137,18 +137,15 @@ final readonly class IdentifySignalIdentity
             throw new SignalConsentDenied;
         }
 
-        if (isset($payload['anonymous_id'])) {
+        if ($identity->exists && isset($payload['anonymous_id']) && $identity->anonymous_id !== $payload['anonymous_id']) {
             $other = CrossTenantQuery::identitiesForProperty($trackedProperty)->where('consent_id', $grant->id)
                 ->where('anonymous_id', $payload['anonymous_id']);
 
-            if ($identity->exists) {
-                $other->whereKeyNot($identity->id);
-            }
-
-            if ($other->exists()) {
+            if ($other->whereKeyNot($identity->id)->exists()) {
                 throw new SignalConsentDenied;
             }
         }
+
         $identity->fill([
             'consent_id' => $grant->id,
             'email' => $linked ? ($payload['email'] ?? $identity->email) : null,

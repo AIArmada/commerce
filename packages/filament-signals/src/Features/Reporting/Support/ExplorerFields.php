@@ -21,7 +21,7 @@ final class ExplorerFields
         $options = self::options(...);
 
         return [
-            TagsInput::make($prefix . 'event_names')->label('Event names')->helperText('Leave empty for all events.'),
+            TagsInput::make($prefix . 'event_names')->label('Event names')->helperText('Leave empty for all events. Event ratio: enter numerator event, then denominator event; omit event name/category breakdowns.'),
             Select::make($prefix . 'metric')->options($options(AnalyticsQuery::METRICS))->default('count')->required(),
             TextInput::make($prefix . 'field')->maxLength(255)->helperText('For distinct or numeric metrics only, e.g. properties.duration.'),
             Select::make($prefix . 'dimensions')->multiple()->options($options(AnalyticsQuery::DIMENSIONS))->default(['event_name'])->maxItems(2),
