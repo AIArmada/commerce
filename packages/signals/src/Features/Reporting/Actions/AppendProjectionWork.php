@@ -19,8 +19,8 @@ final readonly class AppendProjectionWork implements RecordProjectionWork
             'tracked_property_id' => $propertyId,
             'owner_type' => $ownerType,
             'owner_id' => $ownerId,
-            'occurred_at' => $occurredAt,
-            'session_started_at' => $sessionStartedAt,
+            'occurred_at' => $occurredAt->utc(),
+            'session_started_at' => $sessionStartedAt?->utc(),
             'created_at' => $now,
             'updated_at' => $now,
         ]);
