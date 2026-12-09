@@ -69,7 +69,7 @@ final readonly class AnalyticsQuery
         }
 
         foreach ($conditions as $condition) {
-            if (SignalCondition::isSupportedField($condition['field']) === false || SignalCondition::isSupportedOperator($condition['operator']) === false
+            if (mb_strlen($condition['field'], '8bit') > 255 || substr_count($condition['field'], '.') > 8 || SignalCondition::isSupportedField($condition['field']) === false || SignalCondition::isSupportedOperator($condition['operator']) === false
                 || mb_trim($condition['value']) === '' || mb_strlen($condition['value'], '8bit') > 1024
                 || (SignalCondition::operatorRequiresNumericComparison($condition['operator']) && (SignalCondition::fieldSupportsNumericComparison($condition['field']) === false || is_numeric($condition['value']) === false))) {
                 throw new InvalidArgumentException('Unsupported analytics filter.');
@@ -86,7 +86,7 @@ final readonly class AnalyticsQuery
                 }
             }
 
-            if ($propertyId === null || $segmentId !== null || $metric !== ($scroll ? 'sessions' : 'count') || $eventNames !== [$scroll ? 'custom.engagement.heatmap_scroll' : 'custom.engagement.heatmap_click'] || $dimensions !== [$scroll ? 'scroll_depth' : 'heatmap_cell'] || $required !== []) {
+            if ($propertyId === null || $segmentId !== null || $metric !== ($scroll ? 'sessions' : 'count') || $eventNames !== [$scroll ? 'custom.engagement.heatmap_scroll' : 'custom.engagement.heatmap_click'] || $dimensions !== [$scroll ? 'scroll_depth' : 'heatmap_cell'] || count($conditions) !== 3 || $required !== []) {
                 throw new InvalidArgumentException('Heatmaps require one property, the corresponding event and metric, exact path, viewport and page-version filters, and no segment.');
             }
         }
@@ -96,7 +96,7 @@ final readonly class AnalyticsQuery
         }
 
         if ($metric === 'distinct') {
-            if ($field === null || $field === 'day' || in_array($field, self::DIMENSIONS, true) === false) {
+            if ($field === null || in_array($field, ['day', 'heatmap_cell', 'scroll_depth'], true) || in_array($field, self::DIMENSIONS, true) === false) {
                 throw new InvalidArgumentException('Distinct requires an allowed event dimension.');
             }
         } elseif (in_array($metric, ['sum', 'avg', 'min', 'max', 'median', 'percentile'], true)) {

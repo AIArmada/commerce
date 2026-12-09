@@ -381,5 +381,6 @@ return [
         'prefix' => 'api/signals',
         'middleware' => ['api'],
         'tracker_script' => 'tracker.js',
+        'analytics_enabled' => false,
     ],
 ];

@@ -17,6 +17,7 @@ use AIArmada\Signals\Features\Ingestion\Api\GoalsReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\JourneyReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\RetentionReportRead;
+use AIArmada\Signals\Features\Ingestion\EntryPoints\Console\DiscoverSignalCatalogCommand;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Console\ProcessSignalInboxCommand;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Console\PruneSignalsCommand;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Console\SignalsHealthCommand;
@@ -53,6 +54,8 @@ it('configures the package name, config, and migrations', function (): void {
     $package->shouldReceive('hasCommand')->once()->with(ProcessSignalInboxCommand::class)->andReturnSelf();
     $package->shouldReceive('hasCommand')->once()->with(ProcessSignalProjectionsCommand::class)->andReturnSelf();
     $package->shouldReceive('hasCommand')->once()->with(SignalsHealthCommand::class)->andReturnSelf();
+
+    $package->shouldReceive('hasCommand')->once()->with(DiscoverSignalCatalogCommand::class)->andReturnSelf();
 
     $provider = new SignalsServiceProvider(app());
     $provider->configurePackage($package);
@@ -179,6 +182,7 @@ it('preserves all signal route names, HTTP methods and middleware', function ():
     $prefix = mb_trim((string) config('signals.http.prefix', 'api/signals'), '/');
     $middleware = config('signals.http.middleware', ['api']);
     $routes = [
+        'signals.analytics.query' => ['analytics/query', ['POST'], [...$middleware, 'auth', 'throttle:60,1']],
         'signals.tracker.script' => [(string) config('signals.http.tracker_script', 'tracker.js'), ['GET', 'HEAD'], $middleware],
         'signals.collect.identify' => ['collect/identify', ['POST'], [...$middleware, 'throttle:signals-collect']],
         'signals.collect.browser-event' => ['collect/browser-event', ['POST'], [...$middleware, 'throttle:signals-collect']],

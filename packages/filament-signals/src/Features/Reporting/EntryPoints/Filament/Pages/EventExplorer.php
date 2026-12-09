@@ -76,10 +76,6 @@ final class EventExplorer extends ReportPage
         try {
             $query = AnalyticsQuery::fromSettings($this->dateFrom, $this->dateTo, $this->trackedPropertyId !== '' ? $this->trackedPropertyId : null, $this->signalSegmentId !== '' ? $this->signalSegmentId : null, $this->settings());
 
-            if (! config('signals.features.monetary.enabled', true) && in_array($query->field, ['revenue_minor', 'refunded_minor', 'net_revenue_minor'], true)) {
-                throw new InvalidArgumentException('Monetary reporting is disabled.');
-            }
-
             return app(AnalyticsRead::class)->query($previous ? $query->previousPeriod() : $query);
         } catch (InvalidArgumentException $exception) {
             return ['rows' => [], 'truncated' => false, 'currency' => null, 'error' => $exception->getMessage()];

@@ -99,3 +99,19 @@ it('requires a single property and exact heatmap context before grouping clicks'
 
     expect(app(AnalyticsRead::class)->query($query)['rows'])->toBe([]);
 });
+
+it('enforces monetary configuration at the shared analytics boundary', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Disabled money', 'slug' => 'disabled-money', 'currency' => 'MYR']);
+    config()->set('signals.features.monetary.enabled', false);
+
+    expect(fn () => app(AnalyticsRead::class)->query(new AnalyticsQuery('2026-10-01', '2026-10-02', propertyId: $property->id, metric: 'sum', field: 'revenue_minor')))
+        ->toThrow(InvalidArgumentException::class);
+});
+
+it('rejects raw heatmap dimension counts and unbounded property paths', function (): void {
+    expect(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', metric: 'distinct', field: 'heatmap_cell'))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', conditions: [
+            ['field' => 'properties.a.b.c.d.e.f.g.h.i', 'operator' => 'equals', 'value' => 'x'],
+        ]))->toThrow(InvalidArgumentException::class);
+});

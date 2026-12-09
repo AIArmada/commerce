@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Signals\Features\Ingestion\EntryPoints\Http\AnalyticsQueryController;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Http\BatchSignalController;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Http\BrowserEventController;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Http\GeolocationController;
@@ -14,6 +15,10 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(config('signals.http.middleware', ['api']))
     ->prefix(config('signals.http.prefix', 'api/signals'))
     ->group(function (): void {
+        Route::post('/analytics/query', AnalyticsQueryController::class)
+            ->middleware(['auth', 'throttle:60,1'])
+            ->name('signals.analytics.query');
+
         Route::middleware('throttle:signals-collect')->group(function (): void {
             Route::post('/collect/identify', IdentifyController::class)
                 ->name('signals.collect.identify');

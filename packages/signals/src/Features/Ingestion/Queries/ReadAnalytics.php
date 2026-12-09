@@ -19,6 +19,10 @@ final readonly class ReadAnalytics implements AnalyticsRead
     public function query(AnalyticsQuery $specification): array
     {
         OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Signals analytics requires an owner context or explicit global context.');
+        if (! config('signals.features.monetary.enabled', true) && in_array($specification->field, ['revenue_minor', 'refunded_minor', 'net_revenue_minor'], true)) {
+            throw new InvalidArgumentException('Monetary reporting is disabled.');
+        }
+
         $property = $specification->propertyId === null ? null : TrackedProperty::query()->forOwner()->whereKey($specification->propertyId)->firstOrFail();
         $query = $this->segments->applyToEventQuery(SignalEvent::query()->forOwner(), $specification->segmentId);
 
@@ -49,7 +53,9 @@ final readonly class ReadAnalytics implements AnalyticsRead
         $base->selectRaw($expression . ' AS metric_value', $bindings);
 
         if (in_array('heatmap_cell', $specification->dimensions, true) || in_array('scroll_depth', $specification->dimensions, true)) {
-            $base->whereNotNull('signal_identity_id')->havingRaw('COUNT(DISTINCT signal_identity_id) >= 5');
+            $base->whereNotNull('signal_identity_id')
+                ->whereRaw(in_array('heatmap_cell', $specification->dimensions, true) ? "properties->>'heatmap_cell' IS NOT NULL" : "properties->>'depth_percent' IS NOT NULL")
+                ->havingRaw('COUNT(DISTINCT signal_identity_id) >= 5');
         }
 
         if ($specification->dimensions !== []) {

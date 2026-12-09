@@ -111,6 +111,13 @@ final readonly class ManageSignalConsent
                     ]);
             }
 
+            if ($consent->exists && ! in_array('experience_recording', $purposes, true)) {
+                SignalEvent::query()->forOwner()->where('tracked_property_id', $lockedProperty->id)
+                    ->where('consent_id', $consent->id)
+                    ->whereIn('event_name', ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll'])
+                    ->update(['properties' => null, 'property_types' => null]);
+            }
+
             if ($consent->exists) {
                 SignalInbox::query()->forOwner()->where('tracked_property_id', $lockedProperty->id)
                     ->where('consent_id', $consent->id)->whereIn('status', ['pending', 'quarantined'])->update([

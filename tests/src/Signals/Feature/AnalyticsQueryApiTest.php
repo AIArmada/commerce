@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use Illuminate\Support\Facades\Gate;
+
+uses(SignalsTestCase::class);
+
+it('requires opt-in authentication and authorization and isolates owner-scoped queries', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'API', 'slug' => 'api', 'currency' => 'MYR']);
+    SignalEvent::query()->create(['tracked_property_id' => $property->id, 'event_name' => 'custom.api', 'event_category' => 'engagement', 'occurred_at' => '2026-10-01T12:00:00Z']);
+    $payload = ['from' => '2026-10-01', 'until' => '2026-10-02', 'property_id' => $property->id, 'settings' => ['metric' => 'count', 'dimensions' => []]];
+    $url = '/api/signals/analytics/query';
+    $user = User::query()->firstOrFail();
+
+    $this->postJson($url, $payload)->assertUnauthorized();
+    $this->actingAs($user)->postJson($url, $payload)->assertNotFound();
+    config()->set('signals.http.analytics_enabled', true);
+    Gate::define('signal-report.view', static fn (): bool => false);
+    $this->postJson($url, $payload)->assertForbidden();
+    Gate::define('signal-report.view', static fn (): bool => true);
+    $this->postJson($url, $payload)->assertOk()->assertJsonPath('rows.0.value', '1');
+    $this->postJson($url, [...$payload, 'settings' => ['sql' => 'SELECT 1']])->assertUnprocessable();
+
+    $other = User::query()->create(['name' => 'Other', 'email' => 'other-analytics-api@example.test', 'password' => 'secret']);
+    OwnerContext::withOwner($other, function () use ($payload, $url, $other): void {
+        $this->actingAs($other)->postJson($url, $payload)->assertNotFound();
+    });
+});
+
+it('discovers the configured event catalog without accessing telemetry', function (): void {
+    $this->artisan('signals:catalog')->expectsOutputToContain('unknown_event_policy')->expectsOutputToContain('event_ratio')->assertSuccessful();
+});
