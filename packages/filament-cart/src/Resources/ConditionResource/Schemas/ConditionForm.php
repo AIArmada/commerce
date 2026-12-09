@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCart\Resources\ConditionResource\Schemas;
 
 use AIArmada\Cart\Contracts\RulesFactoryInterface;
-use AIArmada\Cart\Features\Conditions\Models\Condition;
+use AIArmada\Cart\Features\Conditions\Api\ConditionsApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use Filament\Forms\Components\KeyValue;
@@ -208,12 +208,13 @@ final class ConditionForm
 
     private static function resolveOwnerScopeKey(): string
     {
-        $owner = Condition::resolveCurrentOwner();
+        $conditions = app(ConditionsApi::class);
+        $owner = $conditions->ownerScopingEnabled() ? OwnerContext::resolve() : null;
 
-        if (Condition::ownerScopingEnabled()) {
+        if ($conditions->ownerScopingEnabled()) {
             OwnerContext::assertResolvedOrExplicitGlobal(
                 $owner,
-                Condition::class . ' requires an owner context or explicit global context.',
+                'Condition requires an owner context or explicit global context.',
             );
         }
 

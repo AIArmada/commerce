@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCart\Resources\CartResource\Tables;
 
-use AIArmada\Cart\Features\Snapshots\Actions\ClearLiveCart;
-use AIArmada\Cart\Features\Snapshots\Actions\DestroyLiveCart;
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
+use AIArmada\Cart\Features\Snapshots\Api\SnapshotsApi;
 use AIArmada\Cart\Support\CartMoney;
 use AIArmada\FilamentCart\Resources\CartResource;
 use Exception;
@@ -23,6 +21,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 
 final class CartsTable
 {
@@ -74,18 +73,18 @@ final class CartsTable
                 TextColumn::make('subtotal')
                     ->label('Subtotal')
                     ->alignEnd()
-                    ->formatStateUsing(fn (int | string | null $state, Cart $record): string => CartMoney::formatMinor(
+                    ->formatStateUsing(fn (int | string | null $state, Model $record): string => CartMoney::formatMinor(
                         (int) $state,
-                        $record->currency,
+                        self::rowCurrency($record),
                     ))
                     ->sortable(),
 
                 TextColumn::make('total')
                     ->label('Total')
                     ->alignEnd()
-                    ->formatStateUsing(fn (int | string | null $state, Cart $record): string => CartMoney::formatMinor(
+                    ->formatStateUsing(fn (int | string | null $state, Model $record): string => CartMoney::formatMinor(
                         (int) $state,
-                        $record->currency,
+                        self::rowCurrency($record),
                     ))
                     ->sortable(),
 
@@ -95,9 +94,9 @@ final class CartsTable
                     ->badge()
                     ->color('success')
                     ->toggleable(isToggledHiddenByDefault: true)
-                    ->formatStateUsing(fn (int | string | null $state, Cart $record): string => CartMoney::formatMinor(
+                    ->formatStateUsing(fn (int | string | null $state, Model $record): string => CartMoney::formatMinor(
                         (int) $state,
-                        $record->currency,
+                        self::rowCurrency($record),
                     ))
                     ->sortable(),
 
@@ -121,25 +120,11 @@ final class CartsTable
             ])
             ->filters([
                 SelectFilter::make('instance')
-                    ->options(
-                        fn () => Cart::query()->forOwner(includeGlobal: Cart::includeGlobalRecords())
-                            ->select('instance')
-                            ->distinct()
-                            ->orderBy('instance')
-                            ->pluck('instance', 'instance')
-                            ->toArray()
-                    )
+                    ->options(fn (): array => app(SnapshotsApi::class)->distinctCartInstances())
                     ->multiple(),
 
                 SelectFilter::make('currency')
-                    ->options(
-                        fn () => Cart::query()->forOwner(includeGlobal: Cart::includeGlobalRecords())
-                            ->select('currency')
-                            ->distinct()
-                            ->orderBy('currency')
-                            ->pluck('currency', 'currency')
-                            ->toArray()
-                    ),
+                    ->options(fn (): array => app(SnapshotsApi::class)->distinctCartCurrencies()),
 
                 Filter::make('has_items')
                     ->label('Has Items')
@@ -171,21 +156,21 @@ final class CartsTable
                         ->icon(Heroicon::OutlinedTrash)
                         ->color('danger')
                         ->requiresConfirmation()
-                        ->action(function (Cart $record): void {
-                            app(ClearLiveCart::class)->execute($record);
+                        ->action(function (Model $record): void {
+                            app(SnapshotsApi::class)->clearLiveCart((string) $record->getKey());
                         })
-                        ->visible(fn (Cart $record): bool => $record->items_count > 0)
+                        ->visible(fn (Model $record): bool => (int) $record->getAttribute('items_count') > 0)
                         ->successNotificationTitle('Cart cleared'),
 
                     Action::make('view_items')
                         ->label('View Items')
                         ->icon(Heroicon::OutlinedListBullet)
-                        ->url(fn (Cart $record) => CartResource::getUrl('view', ['record' => $record])),
+                        ->url(fn (Model $record): string => CartResource::getUrl('view', ['record' => $record])),
 
                     DeleteAction::make()
                         ->icon(Heroicon::OutlinedXMark)
-                        ->using(function (Cart $record): void {
-                            app(DestroyLiveCart::class)->execute($record);
+                        ->using(function (Model $record): void {
+                            app(SnapshotsApi::class)->destroyLiveCart((string) $record->getKey());
                         })
                         ->successNotificationTitle('Cart deleted'),
                 ])
@@ -199,7 +184,7 @@ final class CartsTable
                     ->color('danger')
                     ->requiresConfirmation()
                     ->action(function (Collection $records): void {
-                        /** @var Collection<int|string, Cart> $records */
+                        /** @var Collection<int|string, Model> $records */
                         self::runBulkOperation($records, 'clear');
                     }),
 
@@ -209,7 +194,7 @@ final class CartsTable
                     ->color('danger')
                     ->requiresConfirmation()
                     ->action(function (Collection $records): void {
-                        /** @var Collection<int|string, Cart> $records */
+                        /** @var Collection<int|string, Model> $records */
                         self::runBulkOperation($records, 'delete');
                     }),
             ])
@@ -218,8 +203,15 @@ final class CartsTable
             ->striped();
     }
 
+    private static function rowCurrency(Model $record): ?string
+    {
+        $currency = $record->getAttribute('currency');
+
+        return is_string($currency) && $currency !== '' ? $currency : null;
+    }
+
     /**
-     * @param  Collection<int|string, Cart>  $records
+     * @param  Collection<int|string, Model>  $records
      * @param  'clear'|'delete'  $operation
      */
     private static function runBulkOperation(Collection $records, string $operation): void
@@ -228,13 +220,12 @@ final class CartsTable
         $failed = 0;
 
         foreach ($records->chunk(100) as $chunk) {
-            /** @var Cart $record */
             foreach ($chunk as $record) {
                 try {
                     if ($operation === 'delete') {
-                        app(DestroyLiveCart::class)->execute($record);
+                        app(SnapshotsApi::class)->destroyLiveCart((string) $record->getKey());
                     } else {
-                        app(ClearLiveCart::class)->execute($record);
+                        app(SnapshotsApi::class)->clearLiveCart((string) $record->getKey());
                     }
 
                     $processed++;

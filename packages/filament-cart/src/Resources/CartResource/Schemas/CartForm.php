@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCart\Resources\CartResource\Schemas;
 
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot;
+use AIArmada\Cart\Features\Snapshots\Api\SnapshotsApi;
 use AIArmada\Cart\Support\CartMoney;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
@@ -34,7 +34,7 @@ final class CartForm
                                     ->label('Cart Identifier')
                                     ->required()
                                     ->unique(
-                                        table: fn (): string => (new CartSnapshot)->getTable(),
+                                        table: fn (): string => app(SnapshotsApi::class)->snapshotTable(),
                                         modifyRuleUsing: fn (Unique $rule, Get $get): Unique => $rule
                                             ->where('instance', (string) ($get('instance') ?? 'default'))
                                             ->where('owner_scope', self::currentOwnerScopeKey()),
@@ -185,7 +185,7 @@ final class CartForm
 
     private static function currentOwnerScopeKey(): string
     {
-        if (! CartSnapshot::ownerScopingEnabled()) {
+        if (! app(SnapshotsApi::class)->ownerScopingEnabled()) {
             return OwnerScopeKey::forTypeAndId(null, null);
         }
 

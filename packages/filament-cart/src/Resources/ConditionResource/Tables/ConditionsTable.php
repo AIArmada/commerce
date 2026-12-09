@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCart\Resources\ConditionResource\Tables;
 
-use AIArmada\Cart\Features\Conditions\Actions\DeleteStoredCondition;
-use AIArmada\Cart\Features\Conditions\Models\Condition;
+use AIArmada\Cart\Features\Conditions\Api\ConditionsApi;
 use AIArmada\FilamentCart\Resources\ConditionResource;
 use AIArmada\FilamentCart\Support\ConditionTargetLabels;
 use Filament\Actions\BulkAction;
@@ -18,6 +17,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
 final class ConditionsTable
@@ -63,7 +63,7 @@ final class ConditionsTable
                     ->alignEnd()
                     ->badge()
                     ->color(fn (string $state): string => str_contains($state, '%') ? 'info' : 'secondary')
-                    ->formatStateUsing(fn (?string $state, Condition $record): string => $record->formatted_value)
+                    ->formatStateUsing(fn (?string $state, Model $record): string => (string) $record->getAttribute('formatted_value'))
                     ->sortable(),
 
                 TextColumn::make('operator')
@@ -197,11 +197,11 @@ final class ConditionsTable
             ])
             ->recordActions([
                 EditAction::make()
-                    ->visible(fn (Condition $record): bool => ConditionResource::canEdit($record)),
+                    ->visible(fn (Model $record): bool => ConditionResource::canEdit($record)),
                 DeleteAction::make()
-                    ->visible(fn (Condition $record): bool => ConditionResource::canDelete($record))
-                    ->using(function (Condition $record): void {
-                        app(DeleteStoredCondition::class)->execute($record);
+                    ->visible(fn (Model $record): bool => ConditionResource::canDelete($record))
+                    ->using(function (Model $record): void {
+                        app(ConditionsApi::class)->deleteCondition((string) $record->getKey());
                     }),
             ])
             ->toolbarActions([
@@ -210,13 +210,13 @@ final class ConditionsTable
                         ->label('Delete Selected')
                         ->requiresConfirmation()
                         ->action(function (Collection $records): void {
-                            /** @var Collection<int|string, Condition> $records */
+                            /** @var Collection<int|string, Model> $records */
                             foreach ($records as $record) {
-                                if (! ConditionResource::canDelete($record)) {
+                                if (! $record instanceof Model || ! ConditionResource::canDelete($record)) {
                                     throw new RuntimeException('Shared global conditions can only be modified from explicit global context.');
                                 }
 
-                                app(DeleteStoredCondition::class)->execute($record);
+                                app(ConditionsApi::class)->deleteCondition((string) $record->getKey());
                             }
                         }),
                 ]),

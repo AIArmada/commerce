@@ -2,10 +2,14 @@
 
 declare(strict_types=1);
 
+use AIArmada\Cart\Data\SnapshotExportData;
 use AIArmada\Cart\Events\CartAbandoned;
+use AIArmada\Cart\Features\Conditions\Api\ConditionsApi;
 use AIArmada\Cart\Features\Conditions\EntryPoints\Jobs\RemoveConditionFromAllCartsJob;
 use AIArmada\Cart\Features\Conditions\Models\Condition;
 use AIArmada\Cart\Features\LiveCart\Models\CartModel;
+use AIArmada\Cart\Features\Snapshots\Api\SnapshotConditionLookup;
+use AIArmada\Cart\Features\Snapshots\Api\SnapshotsApi;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\States\Pending;
@@ -16,6 +20,7 @@ use AIArmada\CommerceSupport\Data\OwnerJobContext;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\FilamentCart\Actions\ApplyConditionAction;
+use AIArmada\FilamentCart\Actions\BuildCartExport;
 use AIArmada\FilamentCart\Actions\NotifyAbandonedCart;
 use AIArmada\FilamentCart\Actions\RemoveConditionAction;
 use AIArmada\FilamentCart\EntryPoints\Http\DownloadCart;
@@ -90,7 +95,7 @@ describe('snapshot conditions relation manager', function (): void {
 
 describe('retry URL validation', function (): void {
     it('rejects non-http(s) retry URLs', function (): void {
-        $listener = new NotifyAbandonedCart;
+        $listener = app(NotifyAbandonedCart::class);
         $method = new ReflectionMethod($listener, 'resolveRetryUrl');
 
         config(['app.url' => 'https://shop.example.com']);
@@ -106,7 +111,7 @@ describe('retry URL validation', function (): void {
     });
 
     it('enforces the allowed retry hosts allowlist when configured', function (): void {
-        $listener = new NotifyAbandonedCart;
+        $listener = app(NotifyAbandonedCart::class);
         $method = new ReflectionMethod($listener, 'resolveRetryUrl');
 
         config(['app.url' => 'https://shop.example.com']);
@@ -324,11 +329,12 @@ describe('activity widget query', function (): void {
 
 describe('cart resolution failures', function (): void {
     it('throws a catchable exception for missing cart records', function (): void {
-        $apply = new ReflectionMethod(ApplyConditionAction::class, 'resolveCartRecord');
-        $remove = new ReflectionMethod(RemoveConditionAction::class, 'resolveCartRecord');
+        $apply = new ReflectionMethod(ApplyConditionAction::class, 'resolveCartSnapshotId');
+        $remove = new ReflectionMethod(RemoveConditionAction::class, 'resolveCartSnapshotId');
+        $snapshots = app(SnapshotConditionLookup::class);
 
-        expect(fn () => $apply->invoke(null, null))->toThrow(InvalidArgumentException::class);
-        expect(fn () => $remove->invoke(null, null))->toThrow(InvalidArgumentException::class);
+        expect(fn () => $apply->invoke(null, null, $snapshots))->toThrow(InvalidArgumentException::class);
+        expect(fn () => $remove->invoke(null, null, $snapshots))->toThrow(InvalidArgumentException::class);
     });
 });
 
@@ -345,10 +351,8 @@ describe('bounded condition search', function (): void {
             ]);
         }
 
-        $method = new ReflectionMethod(ApplyConditionAction::class, 'searchConditionOptions');
-
         /** @var array<string, string> $results */
-        $results = $method->invoke(null, 'bulk-searchable', false);
+        $results = app(ConditionsApi::class)->searchConditionOptions('bulk-searchable', false);
 
         expect($results)->toHaveCount(50);
     });
@@ -369,10 +373,10 @@ describe('bounded condition search', function (): void {
         ]);
         $condition->assignOwner($owner)->save();
 
-        $method = new ReflectionMethod(ApplyConditionAction::class, 'resolveConditionLabel');
+        $conditions = app(ConditionsApi::class);
 
-        expect($method->invoke(null, $condition->id))->toBe('Label Scope Check');
-        expect($method->invoke(null, '01920000-0000-7000-8000-000000000101'))->toBeNull();
+        expect($conditions->conditionLabel($condition->id))->toBe('Label Scope Check')
+            ->and($conditions->conditionLabel('01920000-0000-7000-8000-000000000101'))->toBeNull();
     });
 });
 
@@ -388,12 +392,18 @@ describe('condition target labels', function (): void {
 
 describe('download service', function (): void {
     it('throws on JSON encoding failure instead of exporting an empty payload', function (): void {
-        $cart = new Cart([
-            'identifier' => "\xB1\x31 invalid utf-8",
-            'instance' => 'default',
-        ]);
+        $snapshot = new SnapshotExportData(
+            id: 'cart-1',
+            identifier: "\xB1\x31 invalid utf-8",
+            instance: 'default',
+            ownerType: null,
+            ownerId: null,
+            items: null,
+            conditions: null,
+            metadata: null,
+        );
 
-        expect(fn () => app(DownloadCart::class)->download($cart))->toThrow(JsonException::class);
+        expect(fn () => app(BuildCartExport::class)->execute($snapshot))->toThrow(JsonException::class);
     });
 
     it('refuses cross-owner exports', function (): void {
@@ -412,7 +422,7 @@ describe('download service', function (): void {
             'currency' => 'USD',
         ]));
 
-        expect(fn () => app(DownloadCart::class)->download($foreign))->toThrow(AuthorizationException::class);
+        expect(fn () => app(DownloadCart::class)->download((string) $foreign->getKey()))->toThrow(AuthorizationException::class);
     });
 });
 
@@ -504,24 +514,25 @@ describe('AUD B7 single-query activity chart', function (): void {
         ]);
         Cart::query()->whereKey($old->id)->update(['updated_at' => now()->subDays(3)]);
 
-        $widget = new CartStatsWidget;
-        $method = (new ReflectionClass($widget))->getMethod('getActiveCartsChart');
-
         DB::enableQueryLog();
         DB::flushQueryLog();
 
-        /** @var array<int, int> $chart */
-        $chart = $method->invoke($widget);
+        $chart = app(SnapshotsApi::class)->cartStats()->activeChart;
 
         $queries = DB::getQueryLog();
 
         DB::disableQueryLog();
 
+        $groupedQueries = array_values(array_filter(
+            $queries,
+            static fn (array $query): bool => str_contains($query['query'], 'DATE(updated_at)'),
+        ));
+
         expect($chart)->toHaveCount(7);
         expect($chart[6])->toBe(1);
         expect($chart[3])->toBe(1);
         expect(array_sum($chart))->toBe(2);
-        expect($queries)->toHaveCount(1);
+        expect($groupedQueries)->toHaveCount(1);
     });
 });
 

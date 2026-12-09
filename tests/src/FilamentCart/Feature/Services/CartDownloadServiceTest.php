@@ -19,7 +19,7 @@ it('streams a cart export with a sanitized unique filename and json payload', fu
         'currency' => 'USD',
     ]);
 
-    $response = app(DownloadCart::class)->download($cart);
+    $response = app(DownloadCart::class)->download((string) $cart->getKey());
 
     expect($response)->toBeInstanceOf(StreamedResponse::class);
 

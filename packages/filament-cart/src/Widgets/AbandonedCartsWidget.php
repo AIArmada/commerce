@@ -4,16 +4,18 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCart\Widgets;
 
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
+use AIArmada\Cart\Features\Snapshots\Api\SnapshotsApi;
 use AIArmada\Cart\Support\CartMoney;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\FilamentCart\Resources\CartResource;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Filament\Actions\Action;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class AbandonedCartsWidget extends BaseWidget
 {
@@ -40,16 +42,16 @@ final class AbandonedCartsWidget extends BaseWidget
 
                 Tables\Columns\TextColumn::make('email')
                     ->label('Customer')
-                    ->getStateUsing(fn (Cart $record): string => $this->getCustomerEmail($record))
+                    ->getStateUsing(fn (Model $record): string => $this->getCustomerEmail($record))
                     ->searchable(query: fn (Builder $query, string $search): Builder => $this->applyMetadataSearch($query, $search)),
 
                 Tables\Columns\TextColumn::make('items_count')
                     ->label('Items')
-                    ->getStateUsing(fn (Cart $record): int => $this->getItemsCount($record)),
+                    ->getStateUsing(fn (Model $record): int => $this->getItemsCount($record)),
 
                 Tables\Columns\TextColumn::make('value')
                     ->label('Value')
-                    ->getStateUsing(fn (Cart $record): string => $this->getCartValue($record)),
+                    ->getStateUsing(fn (Model $record): string => $this->getCartValue($record)),
 
                 Tables\Columns\TextColumn::make('checkout_abandoned_at')
                     ->label('Abandoned')
@@ -58,13 +60,13 @@ final class AbandonedCartsWidget extends BaseWidget
 
                 Tables\Columns\TextColumn::make('time_since_abandonment')
                     ->label('Age')
-                    ->getStateUsing(fn (Cart $record): string => $this->getTimeSinceAbandonment($record)),
+                    ->getStateUsing(fn (Model $record): string => $this->getTimeSinceAbandonment($record)),
             ])
             ->defaultSort('checkout_abandoned_at', 'desc')
             ->recordActions([
                 Action::make('view')
                     ->icon('heroicon-o-eye')
-                    ->url(fn (Cart $record): string => CartResource::getUrl('view', ['record' => $record])),
+                    ->url(fn (Model $record): string => CartResource::getUrl('view', ['record' => $record])),
             ])
             ->emptyStateHeading('No abandoned carts')
             ->emptyStateDescription('Great! There are no currently abandoned carts.')
@@ -73,24 +75,33 @@ final class AbandonedCartsWidget extends BaseWidget
     }
 
     /**
-     * @return Builder<Cart>
+     * @return Builder<Model>
      */
     protected function getTableQuery(): Builder
     {
-        return Cart::query()->forOwner(includeGlobal: Cart::includeGlobalRecords())
+        $snapshots = app(SnapshotsApi::class);
+        $model = $snapshots->snapshotModelClass();
+
+        return $model::query()->forOwner(includeGlobal: $snapshots->includeGlobalRecords())
             ->whereNotNull('checkout_abandoned_at')
             ->where('checkout_abandoned_at', '>=', CarbonImmutable::now()->subDays(7));
     }
 
-    private function getCustomerEmail(Cart $record): string
+    private function getCustomerEmail(Model $record): string
     {
-        $metadata = $record->metadata ?? [];
+        $metadata = $record->getAttribute('metadata');
 
-        return $metadata['customer_email'] ?? $metadata['email'] ?? 'Unknown';
+        if (! is_array($metadata)) {
+            return 'Unknown';
+        }
+
+        $email = $metadata['customer_email'] ?? $metadata['email'] ?? 'Unknown';
+
+        return is_string($email) ? $email : 'Unknown';
     }
 
     /**
-     * @param  Builder<Cart>  $query
+     * @param  Builder<Model>  $query
      */
     private function applyMetadataSearch(Builder $query, string $search): Builder
     {
@@ -99,28 +110,32 @@ final class AbandonedCartsWidget extends BaseWidget
         return $query->whereRaw("COALESCE(metadata->>'customer_email', metadata->>'email', 'Unknown') ILIKE ? " . LikeSearch::escapeClause(), [$pattern]);
     }
 
-    private function getItemsCount(Cart $record): int
+    private function getItemsCount(Model $record): int
     {
-        $items = $record->items ?? [];
+        $items = $record->getAttribute('items');
 
         if (is_string($items)) {
             $items = json_decode($items, true) ?? [];
         }
 
-        return count($items);
+        return is_array($items) ? count($items) : 0;
     }
 
-    private function getCartValue(Cart $record): string
+    private function getCartValue(Model $record): string
     {
-        return CartMoney::formatMinor((int) $record->subtotal, $record->currency);
+        $currency = $record->getAttribute('currency');
+
+        return CartMoney::formatMinor((int) $record->getAttribute('subtotal'), is_string($currency) ? $currency : null);
     }
 
-    private function getTimeSinceAbandonment(Cart $record): string
+    private function getTimeSinceAbandonment(Model $record): string
     {
-        if (! $record->checkout_abandoned_at) {
+        $abandonedAt = $record->getAttribute('checkout_abandoned_at');
+
+        if (! $abandonedAt instanceof CarbonInterface) {
             return 'Unknown';
         }
 
-        return $record->checkout_abandoned_at->diffForHumans(['short' => true]);
+        return $abandonedAt->diffForHumans(['short' => true]);
     }
 }

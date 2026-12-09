@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCart\Actions;
 
-use AIArmada\Cart\Features\Conditions\Actions\RemoveStoredConditions;
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot;
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshotCondition as CartCondition;
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\Cart\Features\Conditions\Api\ConditionsApi;
+use AIArmada\Cart\Features\Snapshots\Api\SnapshotConditionLookup;
 use Exception;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
 final readonly class RemoveConditionAction
@@ -27,9 +26,9 @@ final readonly class RemoveConditionAction
             ->modalHeading('Remove Condition')
             ->modalDescription('Are you sure you want to remove this condition from the cart?')
             ->modalSubmitActionLabel('Remove Condition')
-            ->action(static function (CartCondition $record, RemoveStoredConditions $removeConditions): void {
+            ->action(static function (Model $record, ConditionsApi $conditions): void {
                 try {
-                    $removed = $removeConditions->removeSnapshotCondition((string) $record->getKey());
+                    $removed = $conditions->removeSnapshotCondition((string) $record->getKey());
 
                     if (! $removed) {
                         throw new Exception('Condition not found or could not be removed');
@@ -37,7 +36,7 @@ final readonly class RemoveConditionAction
 
                     Notification::make()
                         ->title('Condition Removed')
-                        ->body("The '{$record->name}' condition has been removed.")
+                        ->body("The '" . (string) $record->getAttribute('name') . "' condition has been removed.")
                         ->success()
                         ->send();
 
@@ -66,11 +65,11 @@ final readonly class RemoveConditionAction
             ->modalHeading('Clear All Conditions')
             ->modalDescription('Are you sure you want to remove all conditions from this cart? This action cannot be undone.')
             ->modalSubmitActionLabel('Clear All Conditions')
-            ->action(static function ($record, $livewire, RemoveStoredConditions $removeConditions): void {
+            ->action(static function ($record, $livewire, ConditionsApi $conditions, SnapshotConditionLookup $snapshots): void {
                 try {
-                    $cart = self::resolveCartRecord($record, $livewire);
+                    $snapshotId = self::resolveCartSnapshotId($record, $snapshots, $livewire);
 
-                    $removeConditions->clearAll((string) $cart->getKey());
+                    $conditions->clearSnapshotConditions($snapshotId);
 
                     Notification::make()
                         ->title('All Conditions Cleared')
@@ -112,11 +111,11 @@ final readonly class RemoveConditionAction
                     ->native(false)
                     ->helperText('All conditions of this type will be removed'),
             ])
-            ->action(static function (array $data, $record, $livewire, RemoveStoredConditions $removeConditions): void {
+            ->action(static function (array $data, $record, $livewire, ConditionsApi $conditions, SnapshotConditionLookup $snapshots): void {
                 try {
-                    $cart = self::resolveCartRecord($record, $livewire);
+                    $snapshotId = self::resolveCartSnapshotId($record, $snapshots, $livewire);
 
-                    $removeConditions->clearByType((string) $cart->getKey(), (string) $data['type']);
+                    $conditions->clearSnapshotConditionsByType($snapshotId, (string) $data['type']);
 
                     Notification::make()
                         ->title('Conditions Cleared')
@@ -134,31 +133,22 @@ final readonly class RemoveConditionAction
             });
     }
 
-    private static function resolveCartRecord(mixed $record, mixed $livewire = null): CartSnapshot
+    private static function resolveCartSnapshotId(mixed $record, SnapshotConditionLookup $snapshots, mixed $livewire = null): string
     {
-        $cart = $record instanceof CartSnapshot ? $record : null;
+        $cart = $record instanceof Model ? $record : null;
 
         if ($cart === null && is_object($livewire) && method_exists($livewire, 'getOwnerRecord')) {
             $ownerRecord = $livewire->getOwnerRecord();
-            $cart = $ownerRecord instanceof CartSnapshot ? $ownerRecord : null;
+            $cart = $ownerRecord instanceof Model ? $ownerRecord : null;
         }
 
-        if (! $cart instanceof CartSnapshot) {
+        if (! $cart instanceof Model) {
             throw new InvalidArgumentException('Cart actions require a cart snapshot record.');
         }
 
-        if (! CartSnapshot::ownerScopingEnabled()) {
-            return $cart;
-        }
+        $snapshotId = (string) $cart->getKey();
+        $snapshots->requireOwnedSnapshot($snapshotId);
 
-        /** @var CartSnapshot $validated */
-        $validated = OwnerWriteGuard::findOrFailForOwner(
-            CartSnapshot::class,
-            (string) $cart->getKey(),
-            includeGlobal: false,
-            message: 'Cart is not accessible in the current owner scope.',
-        );
-
-        return $validated;
+        return $snapshotId;
     }
 }

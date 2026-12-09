@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCart\Resources\CartItemResource\Tables;
 
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshotItem;
 use AIArmada\Cart\Support\CartMoney;
 use AIArmada\FilamentCart\Actions\ApplyConditionAction;
 use Filament\Forms\Components\TextInput;
@@ -13,6 +12,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class CartItemsTable
 {
@@ -140,21 +140,25 @@ final class CartItemsTable
     }
 
     /**
-     * @param  Builder<CartSnapshotItem>  $query
-     * @return Builder<CartSnapshotItem>
+     * @param  Builder<Model>  $query
+     * @return Builder<Model>
      */
     private static function withConditions(Builder $query): Builder
     {
-        return $query->withConditions();
+        return $query->whereNotNull('conditions')
+            ->whereJsonLength('conditions', '>', 0);
     }
 
     /**
-     * @param  Builder<CartSnapshotItem>  $query
-     * @return Builder<CartSnapshotItem>
+     * @param  Builder<Model>  $query
+     * @return Builder<Model>
      */
     private static function withoutConditions(Builder $query): Builder
     {
-        return $query->withoutConditions();
+        return $query->where(function (Builder $builder): void {
+            $builder->whereNull('conditions')
+                ->orWhereJsonLength('conditions', '=', 0);
+        });
     }
 
     private static function resolveCurrency(): string

@@ -2,14 +2,12 @@
 
 declare(strict_types=1);
 
+use AIArmada\Cart\Features\Conditions\Api\ConditionsApi;
 use AIArmada\Cart\Features\Conditions\Models\Condition;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
-use AIArmada\FilamentCart\Actions\ApplyConditionAction;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -62,10 +60,10 @@ it('scopes ApplyConditionAction condition options and lookups by resolved owner'
         'owner_id' => null,
     ]));
 
-    $optionsMethod = new ReflectionMethod(ApplyConditionAction::class, 'searchConditionOptions');
+    $conditions = app(ConditionsApi::class);
 
     /** @var array<string, string> $options */
-    $options = $optionsMethod->invoke(null, 'discount', false);
+    $options = $conditions->searchConditionOptions('discount', false);
 
     $hasConditionA = array_key_exists($conditionA->id, $options);
     $hasConditionB = array_key_exists($conditionB->id, $options);
@@ -75,13 +73,8 @@ it('scopes ApplyConditionAction condition options and lookups by resolved owner'
     expect($hasGlobal)->toBeTrue();
     expect($hasConditionB)->toBeFalse();
 
-    $queryMethod = new ReflectionMethod(ApplyConditionAction::class, 'getScopedConditionQuery');
-
-    /** @var Builder<Condition> $query */
-    $query = $queryMethod->invoke(null, false);
-
-    expect($query->findOrFail($conditionA->id)->id)->toBe($conditionA->id);
-    expect(fn () => $query->findOrFail($conditionB->id))->toThrow(ModelNotFoundException::class);
+    expect($conditions->conditionLabel($conditionA->id))->not->toBeNull();
+    expect($conditions->conditionLabel($conditionB->id))->toBeNull();
 });
 
 it('returns only item-level conditions for item actions', function (): void {
@@ -121,24 +114,16 @@ it('returns only item-level conditions for item actions', function (): void {
     ]);
     $cartCondition->assignOwner($owner)->save();
 
-    $optionsMethod = new ReflectionMethod(ApplyConditionAction::class, 'searchConditionOptions');
+    $conditions = app(ConditionsApi::class);
 
     /** @var array<string, string> $options */
-    $options = $optionsMethod->invoke(null, 'discount', true);
+    $options = $conditions->searchConditionOptions('discount', true);
 
     expect(array_key_exists($itemCondition->id, $options))->toBeTrue();
     expect(array_key_exists($dynamicItemCondition->id, $options))->toBeFalse();
     expect(array_key_exists($cartCondition->id, $options))->toBeFalse();
 
-    $labelMethod = new ReflectionMethod(ApplyConditionAction::class, 'resolveConditionLabel');
-
-    expect($labelMethod->invoke(null, $dynamicItemCondition->id, true))->toBeNull();
-
-    $queryMethod = new ReflectionMethod(ApplyConditionAction::class, 'getScopedConditionQuery');
-
-    /** @var Builder<Condition> $query */
-    $query = $queryMethod->invoke(null, true);
-
-    expect($query->findOrFail($itemCondition->id)->id)->toBe($itemCondition->id);
-    expect(fn () => $query->findOrFail($cartCondition->id))->toThrow(ModelNotFoundException::class);
+    expect($conditions->conditionLabel($dynamicItemCondition->id, true))->toBeNull();
+    expect($conditions->conditionLabel($itemCondition->id, true))->not->toBeNull();
+    expect($conditions->conditionLabel($cartCondition->id, true))->toBeNull();
 });

@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCart\Resources\CartResource\Tables;
 
-use AIArmada\Cart\Features\Conditions\Actions\RemoveStoredConditions;
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshotCondition;
+use AIArmada\Cart\Features\Conditions\Api\ConditionsApi;
 use AIArmada\FilamentCart\Actions\RemoveConditionAction;
 use AIArmada\FilamentCart\Support\ConditionTargetLabels;
 use Exception;
@@ -18,6 +17,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 
 final class CartSnapshotConditionsTable
 {
@@ -140,15 +140,14 @@ final class CartSnapshotConditionsTable
                         ->color('danger')
                         ->requiresConfirmation()
                         ->action(function (Collection $records): void {
-                            /** @var Collection<int|string, CartSnapshotCondition> $records */
+                            /** @var Collection<int|string, Model> $records */
                             $removed = 0;
                             $failed = 0;
 
                             foreach ($records->chunk(100) as $chunk) {
-                                /** @var CartSnapshotCondition $record */
                                 foreach ($chunk as $record) {
                                     try {
-                                        if (app(RemoveStoredConditions::class)->removeSnapshotCondition((string) $record->getKey())) {
+                                        if (app(ConditionsApi::class)->removeSnapshotCondition((string) $record->getKey())) {
                                             $removed++;
                                         } else {
                                             $failed++;

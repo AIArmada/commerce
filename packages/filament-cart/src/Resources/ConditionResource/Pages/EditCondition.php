@@ -4,16 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCart\Resources\ConditionResource\Pages;
 
-use AIArmada\Cart\Features\Conditions\Actions\DeleteStoredCondition;
-use AIArmada\Cart\Features\Conditions\Actions\SaveStoredCondition;
-use AIArmada\Cart\Features\Conditions\EntryPoints\Jobs\RemoveConditionFromAllCartsJob;
-use AIArmada\Cart\Features\Conditions\Models\Condition;
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\Cart\Features\Conditions\Api\ConditionsApi;
 use AIArmada\FilamentCart\Resources\ConditionResource;
 use Filament\Actions;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
 
 final class EditCondition extends EditRecord
 {
@@ -30,11 +27,11 @@ final class EditCondition extends EditRecord
                 ->modalHeading('Remove Condition from All Carts')
                 ->modalDescription('This will immediately remove this condition from all active carts. This action cannot be undone.')
                 ->modalSubmitActionLabel('Yes, Remove from All Carts')
-                ->visible(fn (Condition $record) => $record->is_global && ConditionResource::canEdit($record))
-                ->action(function (Condition $record): void {
-                    $record = self::authorizeCondition($record);
-
-                    dispatch(RemoveConditionFromAllCartsJob::forCondition($record));
+                ->visible(fn (Model $record): bool => (bool) $record->getAttribute('is_global') && ConditionResource::canEdit($record))
+                ->action(function (Model $record): void {
+                    $conditions = app(ConditionsApi::class);
+                    $conditions->requireOwnedCondition((string) $record->getKey());
+                    $conditions->dispatchRemoveConditionFromAllCarts((string) $record->getKey());
 
                     Notification::make()
                         ->title('Removal Queued')
@@ -44,17 +41,17 @@ final class EditCondition extends EditRecord
                 }),
 
             Actions\DeleteAction::make()
-                ->visible(fn (Condition $record) => ConditionResource::canDelete($record))
-                ->using(function (Condition $record): void {
-                    app(DeleteStoredCondition::class)->execute($record);
+                ->visible(fn (Model $record): bool => ConditionResource::canDelete($record))
+                ->using(function (Model $record): void {
+                    app(ConditionsApi::class)->deleteCondition((string) $record->getKey());
                 }),
         ];
     }
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        $data['rules'] = Condition::normalizeRulesDefinition(
-            $data['rules'] ?? null,
+        $data['rules'] = app(ConditionsApi::class)->normalizeRulesDefinition(
+            is_array($data['rules'] ?? null) ? $data['rules'] : null,
             ! empty($data['rules']['factory_keys'] ?? [])
         );
 
@@ -63,25 +60,14 @@ final class EditCondition extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        \assert($record instanceof Condition);
+        $modelClass = static::getResource()::getModel();
 
-        return app(SaveStoredCondition::class)->update($record, $data);
-    }
-
-    private static function authorizeCondition(Condition $condition): Condition
-    {
-        if (! Condition::ownerScopingEnabled()) {
-            return $condition;
+        if (! $record instanceof $modelClass) {
+            throw new InvalidArgumentException('Invalid Condition record.');
         }
 
-        /** @var Condition $validated */
-        $validated = OwnerWriteGuard::findOrFailForOwner(
-            Condition::class,
-            (string) $condition->getKey(),
-            includeGlobal: false,
-            message: 'Condition is not accessible in the current owner scope.',
-        );
+        app(ConditionsApi::class)->updateCondition((string) $record->getKey(), $data);
 
-        return $validated;
+        return $record->refresh();
     }
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCart\Resources;
 
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
+use AIArmada\Cart\Features\Snapshots\Api\SnapshotsApi;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\FilamentCart\Resources\CartResource\Pages\ListCarts;
 use AIArmada\FilamentCart\Resources\CartResource\Pages\ViewCart;
@@ -25,7 +25,10 @@ use UnitEnum;
 
 final class CartResource extends Resource
 {
-    protected static ?string $model = Cart::class;
+    public static function getModel(): string
+    {
+        return app(SnapshotsApi::class)->snapshotModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedShoppingCart;
 
@@ -53,11 +56,14 @@ final class CartResource extends Resource
     }
 
     /**
-     * @return Builder<Cart>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        return Cart::query()->forOwner(includeGlobal: Cart::includeGlobalRecords());
+        $snapshots = app(SnapshotsApi::class);
+        $model = $snapshots->snapshotModelClass();
+
+        return $model::query()->forOwner(includeGlobal: $snapshots->includeGlobalRecords());
     }
 
     public static function getRelations(): array
@@ -88,11 +94,11 @@ final class CartResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
+        $snapshots = app(SnapshotsApi::class);
         $context = OwnerScopedCacheContext::for(
             'filament-cart.nav.carts-count',
-            Cart::includeGlobalRecords(),
-            Cart::ownerScopingEnabled(),
-            Cart::resolveCurrentOwner(),
+            $snapshots->includeGlobalRecords(),
+            $snapshots->ownerScopingEnabled(),
         );
 
         $count = (int) OwnerCache::remember(

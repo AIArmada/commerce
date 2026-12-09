@@ -14,11 +14,13 @@ final readonly class OwnerScopedCacheContext
         public string $key,
     ) {}
 
-    public static function for(string $logicalKey, bool $includeGlobal, bool $ownerScopingEnabled, ?Model $owner): self
+    public static function for(string $logicalKey, bool $includeGlobal, bool $ownerScopingEnabled): self
     {
         if (! $ownerScopingEnabled) {
             return new self(null, $logicalKey . '.unscoped');
         }
+
+        $owner = OwnerContext::resolve();
 
         OwnerContext::assertResolvedOrExplicitGlobal(
             $owner,

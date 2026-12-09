@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCart\Resources;
 
-use AIArmada\Cart\Features\Conditions\Models\Condition;
+use AIArmada\Cart\Features\Conditions\Api\ConditionsApi;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -20,11 +20,15 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class ConditionResource extends Resource
 {
-    protected static ?string $model = Condition::class;
+    public static function getModel(): string
+    {
+        return app(ConditionsApi::class)->conditionModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedTag;
 
@@ -57,14 +61,16 @@ final class ConditionResource extends Resource
     }
 
     /**
-     * @return Builder<Condition>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<Condition> $query */
-        $query = parent::getEloquentQuery();
+        $conditions = app(ConditionsApi::class);
+        $model = $conditions->conditionModelClass();
 
-        if (! Condition::ownerScopingEnabled()) {
+        $query = $model::query();
+
+        if (! $conditions->ownerScopingEnabled()) {
             return $query;
         }
 
@@ -72,7 +78,7 @@ final class ConditionResource extends Resource
 
         OwnerContext::assertResolvedOrExplicitGlobal(
             $owner,
-            Condition::class . ' requires an owner context or explicit global context.',
+            'Condition requires an owner context or explicit global context.',
         );
 
         if ($owner === null) {
@@ -99,11 +105,11 @@ final class ConditionResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
+        $conditions = app(ConditionsApi::class);
         $context = OwnerScopedCacheContext::for(
             'filament-cart.nav.conditions-count',
-            OwnerScopeConfigFactory::fromConfig('cart.owner')->includeGlobal,
-            Condition::ownerScopingEnabled(),
-            Condition::resolveCurrentOwner(),
+            $conditions->includeGlobalRecords(),
+            $conditions->ownerScopingEnabled(),
         );
 
         $count = (int) OwnerCache::remember(
@@ -122,7 +128,7 @@ final class ConditionResource extends Resource
     }
 
     /**
-     * @param  Condition  $record
+     * @param  Model  $record
      */
     public static function canEdit($record): bool
     {
@@ -130,18 +136,21 @@ final class ConditionResource extends Resource
     }
 
     /**
-     * @param  Condition  $record
+     * @param  Model  $record
      */
     public static function canDelete($record): bool
     {
         return ! self::isGlobalRecordOutsideExplicitGlobalContext($record);
     }
 
-    public static function isGlobalRecordOutsideExplicitGlobalContext(Condition $record): bool
+    public static function isGlobalRecordOutsideExplicitGlobalContext(Model $record): bool
     {
-        return Condition::ownerScopingEnabled()
-            && $record->owner_type === null
-            && $record->owner_id === null
-            && ! OwnerContext::isExplicitGlobal();
+        $ownerType = $record->getAttribute('owner_type');
+        $ownerId = $record->getAttribute('owner_id');
+
+        return app(ConditionsApi::class)->isConditionGlobalOutsideExplicitGlobalContext(
+            is_string($ownerType) ? $ownerType : null,
+            is_string($ownerId) || is_int($ownerId) ? $ownerId : null,
+        );
     }
 }

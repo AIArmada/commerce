@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCart\Resources\CartResource\Pages;
 
-use AIArmada\Cart\Features\Snapshots\Actions\ClearLiveCart;
-use AIArmada\Cart\Features\Snapshots\Actions\DestroyLiveCart;
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
+use AIArmada\Cart\Features\Snapshots\Api\SnapshotsApi;
+use AIArmada\Cart\Support\CartMoney;
 use AIArmada\FilamentCart\EntryPoints\Http\DownloadCart;
 use AIArmada\FilamentCart\Resources\CartResource;
 use AIArmada\FilamentVouchers\Extensions\CartVoucherActions;
@@ -16,6 +15,7 @@ use AIArmada\FilamentVouchers\Widgets\VoucherSuggestionsWidget;
 use Filament\Actions;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 
 final class ViewCart extends ViewRecord
 {
@@ -23,34 +23,33 @@ final class ViewCart extends ViewRecord
 
     public function getTitle(): string
     {
-        \assert($this->record instanceof Cart);
+        \assert($this->record instanceof Model);
 
-        return 'Cart: ' . $this->record->identifier;
+        return 'Cart: ' . (string) $this->record->getAttribute('identifier');
     }
 
     public function getSubheading(): string
     {
-        \assert($this->record instanceof Cart);
+        \assert($this->record instanceof Model);
 
-        if ($this->record->isEmpty()) {
+        $summary = app(SnapshotsApi::class)->cartSummary((string) $this->record->getKey());
+
+        if ($summary->itemsCount === 0 || $summary->quantity === 0) {
             return 'This cart is empty';
         }
 
-        $itemCount = $this->record->items_count;
-        $totalQty = $this->record->quantity;
+        $text = "{$summary->itemsCount} " . str('item')->plural($summary->itemsCount) .
+            " ({$summary->quantity} " . str('unit')->plural($summary->quantity) . ')';
 
-        $summary = "{$itemCount} " . str('item')->plural($itemCount) .
-            " ({$totalQty} " . str('unit')->plural($totalQty) . ')';
+        $text .= ' • Subtotal ' . CartMoney::formatMinor($summary->subtotal, $summary->currency);
 
-        $summary .= ' • Subtotal ' . $this->record->formatMoney($this->record->subtotal);
-
-        if ($this->record->savings > 0) {
-            $summary .= ' • Savings ' . $this->record->formatMoney($this->record->savings);
+        if ($summary->savings > 0) {
+            $text .= ' • Savings ' . CartMoney::formatMinor($summary->savings, $summary->currency);
         }
 
-        $summary .= ' • Total ' . $this->record->formatMoney($this->record->total);
+        $text .= ' • Total ' . CartMoney::formatMinor($summary->total, $summary->currency);
 
-        return $summary;
+        return $text;
     }
 
     protected function getHeaderActions(): array
@@ -63,7 +62,7 @@ final class ViewCart extends ViewRecord
         }
 
         $actions[] = Actions\Action::make('clear_cart')
-            ->authorize(fn (): bool => $this->record instanceof Cart && CartResource::canEdit($this->record))
+            ->authorize(fn (): bool => $this->record instanceof Model && CartResource::canEdit($this->record))
             ->label('Clear Cart')
             ->icon(Heroicon::OutlinedXCircle)
             ->color('danger')
@@ -71,25 +70,27 @@ final class ViewCart extends ViewRecord
             ->modalHeading('Clear Cart')
             ->modalDescription('Are you sure you want to clear all items from this cart? This action cannot be undone.')
             ->action(function (): void {
-                \assert($this->record instanceof Cart);
-                app(ClearLiveCart::class)->execute($this->record);
+                \assert($this->record instanceof Model);
+                app(SnapshotsApi::class)->clearLiveCart((string) $this->record->getKey());
                 $this->redirect($this->getResource()::getUrl('view', ['record' => $this->record]));
             })
-            ->visible(fn (): bool => $this->record instanceof Cart && ! $this->record->isEmpty());
+            ->visible(fn (): bool => $this->record instanceof Model
+                && (int) $this->record->getAttribute('items_count') > 0
+                && (int) $this->record->getAttribute('quantity') > 0);
 
         $actions[] = Actions\Action::make('export_cart')
-            ->authorize(fn (): bool => $this->record instanceof Cart && CartResource::canView($this->record))
+            ->authorize(fn (): bool => $this->record instanceof Model && CartResource::canView($this->record))
             ->label('Export Cart')
             ->icon(Heroicon::OutlinedArrowDownTray)
             ->color('info')
             ->action(function () {
-                \assert($this->record instanceof Cart);
+                \assert($this->record instanceof Model);
 
-                return app(DownloadCart::class)->download($this->record);
+                return app(DownloadCart::class)->download((string) $this->record->getKey());
             });
 
         $actions[] = Actions\Action::make('delete_cart')
-            ->authorize(fn (): bool => $this->record instanceof Cart && CartResource::canDelete($this->record))
+            ->authorize(fn (): bool => $this->record instanceof Model && CartResource::canDelete($this->record))
             ->label('Delete Cart')
             ->icon(Heroicon::OutlinedTrash)
             ->color('danger')
@@ -97,8 +98,8 @@ final class ViewCart extends ViewRecord
             ->modalHeading('Delete Cart')
             ->modalDescription('This will delete the live cart and its synchronized snapshot.')
             ->action(function (): void {
-                \assert($this->record instanceof Cart);
-                app(DestroyLiveCart::class)->execute($this->record);
+                \assert($this->record instanceof Model);
+                app(SnapshotsApi::class)->destroyLiveCart((string) $this->record->getKey());
                 $this->redirect($this->getResource()::getUrl('index'));
             });
 

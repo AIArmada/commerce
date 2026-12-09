@@ -4,17 +4,20 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCart\EntryPoints\Http;
 
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot;
+use AIArmada\Cart\Features\Snapshots\Api\SnapshotsApi;
 use AIArmada\FilamentCart\Actions\BuildCartExport;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final readonly class DownloadCart
 {
-    public function __construct(private BuildCartExport $buildExport) {}
+    public function __construct(
+        private BuildCartExport $buildExport,
+        private SnapshotsApi $snapshots,
+    ) {}
 
-    public function download(CartSnapshot $cart): StreamedResponse
+    public function download(string $snapshotId): StreamedResponse
     {
-        $export = $this->buildExport->execute($cart);
+        $export = $this->buildExport->execute($this->snapshots->exportSnapshot($snapshotId));
 
         return response()->streamDownload(
             static function () use ($export): void {

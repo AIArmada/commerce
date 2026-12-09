@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCart\Resources;
 
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshotItem as CartItem;
+use AIArmada\Cart\Features\Snapshots\Api\SnapshotsApi;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\FilamentCart\Resources\CartItemResource\Pages\ListCartItems;
 use AIArmada\FilamentCart\Resources\CartItemResource\Pages\ViewCartItem;
@@ -18,11 +17,15 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 final class CartItemResource extends Resource
 {
-    protected static ?string $model = CartItem::class;
+    public static function getModel(): string
+    {
+        return app(SnapshotsApi::class)->snapshotItemModelClass();
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedShoppingBag;
 
@@ -55,16 +58,19 @@ final class CartItemResource extends Resource
     }
 
     /**
-     * @return Builder<CartItem>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<CartItem> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery();
+
+        $snapshots = app(SnapshotsApi::class);
+        $snapshotModel = $snapshots->snapshotModelClass();
 
         return $query
             ->with('cart')
-            ->whereIn('cart_id', Cart::query()->forOwner(includeGlobal: Cart::includeGlobalRecords())->select('id'));
+            ->whereIn('cart_id', $snapshotModel::query()->forOwner(includeGlobal: $snapshots->includeGlobalRecords())->select('id'));
     }
 
     public static function getRelations(): array
@@ -83,11 +89,11 @@ final class CartItemResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
+        $snapshots = app(SnapshotsApi::class);
         $context = OwnerScopedCacheContext::for(
             'filament-cart.nav.cart-items-count',
-            Cart::includeGlobalRecords(),
-            Cart::ownerScopingEnabled(),
-            Cart::resolveCurrentOwner(),
+            $snapshots->includeGlobalRecords(),
+            $snapshots->ownerScopingEnabled(),
         );
 
         $count = (int) OwnerCache::remember(
@@ -111,7 +117,7 @@ final class CartItemResource extends Resource
     }
 
     /**
-     * @param  CartItem  $record
+     * @param  Model  $record
      */
     public static function canEdit($record): bool
     {
@@ -119,7 +125,7 @@ final class CartItemResource extends Resource
     }
 
     /**
-     * @param  CartItem  $record
+     * @param  Model  $record
      */
     public static function canDelete($record): bool
     {

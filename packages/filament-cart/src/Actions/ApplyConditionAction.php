@@ -5,13 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCart\Actions;
 
 use AIArmada\Cart\Contracts\RulesFactoryInterface;
-use AIArmada\Cart\Features\Conditions\Actions\ApplyStoredCondition;
-use AIArmada\Cart\Features\Conditions\Models\Condition;
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot;
-use AIArmada\CommerceSupport\Support\LikeSearch;
-use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\Cart\Features\Conditions\Api\ConditionsApi;
+use AIArmada\Cart\Features\Snapshots\Api\SnapshotConditionLookup;
 use Exception;
 use Filament\Actions\Action;
 use Filament\Forms\Components\KeyValue;
@@ -20,7 +15,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -39,8 +34,8 @@ final readonly class ApplyConditionAction
                 Select::make('condition_id')
                     ->label('Condition')
                     ->placeholder('Search conditions...')
-                    ->getSearchResultsUsing(fn (string $search): array => self::searchConditionOptions($search, forItems: false))
-                    ->getOptionLabelUsing(fn ($value): ?string => self::resolveConditionLabel($value))
+                    ->getSearchResultsUsing(static fn (string $search, ConditionsApi $conditions): array => $conditions->searchConditionOptions($search, forItems: false))
+                    ->getOptionLabelUsing(static fn ($value, ConditionsApi $conditions): ?string => is_string($value) || is_int($value) ? $conditions->conditionLabel($value) : null)
                     ->required()
                     ->searchable()
                     ->helperText('Search available conditions'),
@@ -50,16 +45,16 @@ final readonly class ApplyConditionAction
                     ->placeholder('Leave empty to use condition name')
                     ->helperText('Override the default condition name if needed'),
             ])
-            ->action(static function (array $data, $record, $livewire, ApplyStoredCondition $applyCondition): void {
+            ->action(static function (array $data, $record, $livewire, ConditionsApi $conditions, SnapshotConditionLookup $snapshots): void {
                 $customName = ! empty($data['custom_name']) ? $data['custom_name'] : null;
 
                 try {
-                    $cart = self::resolveCartRecord($record, $livewire);
-                    $condition = $applyCondition->apply((string) $cart->getKey(), (string) $data['condition_id'], $customName);
+                    $snapshotId = self::resolveCartSnapshotId($record, $snapshots, $livewire);
+                    $conditionName = $conditions->applyCondition($snapshotId, (string) $data['condition_id'], $customName);
 
                     Notification::make()
                         ->title('Condition Applied')
-                        ->body("The '{$condition->getName()}' condition has been applied to the cart.")
+                        ->body("The '{$conditionName}' condition has been applied to the cart.")
                         ->success()
                         ->send();
 
@@ -88,8 +83,8 @@ final readonly class ApplyConditionAction
                 Select::make('condition_id')
                     ->label('Condition')
                     ->placeholder('Search conditions...')
-                    ->getSearchResultsUsing(fn (string $search): array => self::searchConditionOptions($search, forItems: true))
-                    ->getOptionLabelUsing(fn ($value): ?string => self::resolveConditionLabel($value, forItems: true))
+                    ->getSearchResultsUsing(static fn (string $search, ConditionsApi $conditions): array => $conditions->searchConditionOptions($search, forItems: true))
+                    ->getOptionLabelUsing(static fn ($value, ConditionsApi $conditions): ?string => is_string($value) || is_int($value) ? $conditions->conditionLabel($value, forItems: true) : null)
                     ->required()
                     ->searchable()
                     ->helperText('Only item-level conditions are shown'),
@@ -99,16 +94,18 @@ final readonly class ApplyConditionAction
                     ->placeholder('Leave empty to use condition name')
                     ->helperText('Override the default condition name if needed'),
             ])
-            ->action(static function (array $data, $record, ApplyStoredCondition $applyCondition): void {
+            ->action(static function (array $data, Model $record, ConditionsApi $conditions, SnapshotConditionLookup $snapshots): void {
                 $customName = ! empty($data['custom_name']) ? $data['custom_name'] : null;
 
                 try {
-                    $cart = self::resolveCartRecord($record->cart ?? null);
-                    $condition = $applyCondition->applyToItem((string) $cart->getKey(), $record->item_id, (string) $data['condition_id'], $customName);
+                    $cart = $record->getRelationValue('cart');
+                    $snapshotId = self::resolveCartSnapshotId($cart, $snapshots);
+                    $itemId = $record->getAttribute('item_id');
+                    $conditionName = $conditions->applyConditionToItem($snapshotId, (string) $itemId, (string) $data['condition_id'], $customName);
 
                     Notification::make()
                         ->title('Item Condition Applied')
-                        ->body("The '{$condition->getName()}' condition has been applied to the item.")
+                        ->body("The '{$conditionName}' condition has been applied to the item.")
                         ->success()
                         ->send();
 
@@ -120,75 +117,6 @@ final readonly class ApplyConditionAction
                         ->send();
                 }
             });
-    }
-
-    /**
-     * Search active conditions for the async modal select, bounded to one page.
-     *
-     * @return array<string, string>
-     */
-    private static function searchConditionOptions(string $search, bool $forItems): array
-    {
-        $needle = LikeSearch::contains(mb_trim($search));
-
-        return self::getScopedConditionQuery($forItems)
-            ->where(function (Builder $query) use ($needle): void {
-                LikeSearch::whereLike($query, 'name', $needle);
-                LikeSearch::orWhereLike($query, 'display_name', $needle);
-            })
-            ->orderBy('type')
-            ->orderBy('name')
-            ->limit(50)
-            ->pluck('display_name', 'id')
-            ->all();
-    }
-
-    private static function resolveConditionLabel(mixed $value, bool $forItems = false): ?string
-    {
-        if (! is_string($value) && ! is_int($value)) {
-            return null;
-        }
-
-        $condition = self::getScopedConditionQuery($forItems)->find($value);
-
-        if (! $condition instanceof Condition) {
-            return null;
-        }
-
-        $label = $condition->getAttribute('display_name') ?? $condition->getAttribute('name');
-
-        return is_string($label) ? $label : null;
-    }
-
-    /**
-     * @return Builder<Condition>
-     */
-    private static function getScopedConditionQuery(bool $forItems): Builder
-    {
-        $query = Condition::query()->active();
-
-        if ($forItems) {
-            $query
-                ->forItems()
-                ->where('is_dynamic', false);
-        }
-
-        if (! Condition::ownerScopingEnabled()) {
-            return $query;
-        }
-
-        $owner = OwnerContext::resolve();
-
-        OwnerContext::assertResolvedOrExplicitGlobal(
-            $owner,
-            Condition::class . ' requires an owner context or explicit global context.',
-        );
-
-        if ($owner === null) {
-            return $query->globalOnly();
-        }
-
-        return $query->forOwner($owner, OwnerScopeConfigFactory::fromConfig('cart.owner')->includeGlobal);
     }
 
     public static function makeCustom(): Action
@@ -288,14 +216,14 @@ final readonly class ApplyConditionAction
                     ->helperText('Additional attributes for this condition')
                     ->default([]),
             ])
-            ->action(static function (array $data, $record, $livewire, ApplyStoredCondition $applyCondition): void {
+            ->action(static function (array $data, $record, $livewire, ConditionsApi $conditions, SnapshotConditionLookup $snapshots): void {
                 try {
-                    $cart = self::resolveCartRecord($record, $livewire);
-                    $condition = $applyCondition->applyCustom((string) $cart->getKey(), $data);
+                    $snapshotId = self::resolveCartSnapshotId($record, $snapshots, $livewire);
+                    $conditionName = $conditions->applyCustomCondition($snapshotId, $data);
 
                     Notification::make()
                         ->title('Custom Condition Applied')
-                        ->body("The '{$condition->getName()}' condition has been applied to the cart.")
+                        ->body("The '{$conditionName}' condition has been applied to the cart.")
                         ->success()
                         ->send();
 
@@ -326,31 +254,22 @@ final readonly class ApplyConditionAction
         return collect(self::ruleOptions($factory))->keys()->implode(', ');
     }
 
-    private static function resolveCartRecord(mixed $record, mixed $livewire = null): CartSnapshot
+    private static function resolveCartSnapshotId(mixed $record, SnapshotConditionLookup $snapshots, mixed $livewire = null): string
     {
-        $cart = $record instanceof CartSnapshot ? $record : null;
+        $cart = $record instanceof Model ? $record : null;
 
         if ($cart === null && is_object($livewire) && method_exists($livewire, 'getOwnerRecord')) {
             $ownerRecord = $livewire->getOwnerRecord();
-            $cart = $ownerRecord instanceof CartSnapshot ? $ownerRecord : null;
+            $cart = $ownerRecord instanceof Model ? $ownerRecord : null;
         }
 
-        if (! $cart instanceof CartSnapshot) {
+        if (! $cart instanceof Model) {
             throw new InvalidArgumentException('Cart actions require a cart snapshot record.');
         }
 
-        if (! CartSnapshot::ownerScopingEnabled()) {
-            return $cart;
-        }
+        $snapshotId = (string) $cart->getKey();
+        $snapshots->requireOwnedSnapshot($snapshotId);
 
-        /** @var CartSnapshot $validated */
-        $validated = OwnerWriteGuard::findOrFailForOwner(
-            CartSnapshot::class,
-            (string) $cart->getKey(),
-            includeGlobal: false,
-            message: 'Cart is not accessible in the current owner scope.',
-        );
-
-        return $validated;
+        return $snapshotId;
     }
 }

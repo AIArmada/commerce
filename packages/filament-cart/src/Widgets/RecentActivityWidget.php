@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCart\Widgets;
 
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
+use AIArmada\Cart\Features\Snapshots\Api\SnapshotsApi;
 use AIArmada\Cart\Support\CartMoney;
 use AIArmada\FilamentCart\Resources\CartResource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 class RecentActivityWidget extends BaseWidget
 {
@@ -65,11 +66,14 @@ class RecentActivityWidget extends BaseWidget
     }
 
     /**
-     * @return Builder<Cart>
+     * @return Builder<Model>
      */
     private function getActivityQuery(): Builder
     {
-        $query = Cart::query()
+        $snapshots = app(SnapshotsApi::class);
+        $model = $snapshots->snapshotModelClass();
+
+        $query = $model::query()
             ->selectRaw("
                 id,
                 owner_type,
@@ -87,7 +91,7 @@ class RecentActivityWidget extends BaseWidget
             ")
             ->orderByDesc('updated_at');
 
-        $query->forOwner(includeGlobal: Cart::includeGlobalRecords());
+        $query->forOwner(includeGlobal: $snapshots->includeGlobalRecords());
 
         return $query;
     }

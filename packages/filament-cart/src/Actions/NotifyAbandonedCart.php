@@ -5,18 +5,19 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCart\Actions;
 
 use AIArmada\Cart\Events\CartAbandoned;
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot;
-use AIArmada\Cart\Runtime\CartInstanceManager;
+use AIArmada\Cart\Features\Snapshots\Api\SnapshotsApi;
+use AIArmada\Cart\Support\CartMoney;
 use AIArmada\Checkout\Contracts\CheckoutSessionLookup;
 use AIArmada\CommerceSupport\Support\AbsoluteHttpUrl;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentCart\Notifications\CartAbandonedNotification;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Notification;
 use Throwable;
 
 final readonly class NotifyAbandonedCart
 {
+    public function __construct(private SnapshotsApi $snapshots) {}
+
     public function execute(CartAbandoned $event): void
     {
         if (! app()->bound(CheckoutSessionLookup::class)) {
@@ -29,15 +30,13 @@ final readonly class NotifyAbandonedCart
             return;
         }
 
-        $cart = OwnerContext::withOwner($owner, function () use ($event, $owner): ?CartSnapshot {
-            return CartSnapshot::query()->forOwner($owner, false)->find($event->cartId);
-        });
+        $recovery = $this->snapshots->abandonedCartRecoveryData($event->cartId, $event->ownerType, $event->ownerId);
 
-        if ($cart === null) {
+        if ($recovery === null) {
             return;
         }
 
-        $liveCartId = $this->resolveLiveCartId($cart, $owner);
+        $liveCartId = $this->snapshots->liveCartId($recovery->instance, $recovery->identifier, $event->ownerType, $event->ownerId);
 
         if ($liveCartId === null) {
             return;
@@ -59,29 +58,15 @@ final readonly class NotifyAbandonedCart
             return;
         }
 
-        $items = is_array($cart->items) ? array_values($cart->items) : [];
-        $firstItem = $items[0] ?? [];
-        $itemAttributes = is_array($firstItem['attributes'] ?? null) ? $firstItem['attributes'] : [];
-        $offerName = is_string($firstItem['name'] ?? null) ? $firstItem['name'] : 'Event';
-        $preferredDate = $itemAttributes['preferred_date'] ?? null;
-        $formattedTotal = $cart->formatMoney($cart->total);
+        $formattedTotal = CartMoney::formatMinor($recovery->total, $recovery->currency);
         $retryUrl = $this->resolveRetryUrl($session->paymentRedirectUrl);
 
         Notification::route('mail', $purchaserEmail)->notify(new CartAbandonedNotification([
-            'offer_name' => $offerName,
-            'preferred_date' => is_string($preferredDate) ? $preferredDate : null,
+            'offer_name' => $recovery->firstItemName ?? 'Event',
+            'preferred_date' => $recovery->preferredDate,
             'formatted_total' => $formattedTotal,
             'retry_url' => $retryUrl,
         ]));
-    }
-
-    private function resolveLiveCartId(CartSnapshot $snapshot, ?Model $owner): ?string
-    {
-        return OwnerContext::withOwner($owner, function () use ($snapshot): ?string {
-            $cart = app(CartInstanceManager::class)->resolve($snapshot->instance, $snapshot->identifier);
-
-            return $cart->getId();
-        });
     }
 
     private function resolveRetryUrl(?string $candidate): string
