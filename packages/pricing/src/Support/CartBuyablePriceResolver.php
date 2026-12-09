@@ -10,9 +10,6 @@ use AIArmada\CommerceSupport\Contracts\Buyable;
 use AIArmada\CommerceSupport\Contracts\Priceable;
 use AIArmada\Pricing\Contracts\PriceCalculatorInterface;
 
-/**
- * Quotes catalog cart lines through the canonical pricing calculator.
- */
 final class CartBuyablePriceResolver implements BuyablePriceResolver
 {
     public function __construct(

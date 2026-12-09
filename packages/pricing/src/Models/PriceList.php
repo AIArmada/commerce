@@ -144,18 +144,12 @@ class PriceList extends AtomicPriceListPersistence implements Auditable
         return $query->where('is_default', true);
     }
 
-    /**
-     * Single transition helper: keeps is_active and deactivated_at in sync.
-     */
     public function activate(): void
     {
         $this->is_active = true;
         $this->deactivated_at = null;
     }
 
-    /**
-     * Single transition helper: keeps is_active and deactivated_at in sync.
-     */
     public function deactivate(): void
     {
         $this->is_active = false;

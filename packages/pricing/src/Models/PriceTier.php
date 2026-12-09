@@ -197,9 +197,6 @@ class PriceTier extends Model implements Auditable
         return $query->orderBy('min_quantity', 'asc');
     }
 
-    /**
-     * Check if quantity falls within this tier.
-     */
     public function appliesTo(int $quantity): bool
     {
         if ($quantity < $this->min_quantity) {
@@ -213,9 +210,6 @@ class PriceTier extends Model implements Auditable
         return true;
     }
 
-    /**
-     * Get the tier description (e.g., "10-49 units").
-     */
     public function getDescription(): string
     {
         if ($this->max_quantity === null) {
@@ -244,9 +238,6 @@ class PriceTier extends Model implements Auditable
         }
     }
 
-    /**
-     * Get the discount description (e.g., "10% off").
-     */
     public function getDiscountDescription(): ?string
     {
         if (! $this->discount_type || ! $this->discount_value) {

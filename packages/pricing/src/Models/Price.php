@@ -156,9 +156,6 @@ class Price extends Model implements Auditable
         });
     }
 
-    /**
-     * The priceable item (Product, Variant, etc.).
-     */
     public function priceable(): MorphTo
     {
         return $this->morphTo();

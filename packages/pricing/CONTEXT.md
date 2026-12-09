@@ -34,6 +34,10 @@ keywords:
 - If admin UI changes too, audit `filament-pricing`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- Price list activation/deactivation keeps `is_active` and `deactivated_at` synchronized; cart buyable quotes use the canonical pricing calculator. Tier descriptions display quantity ranges and discount descriptions.
+- `PricingSettings`: ISO 4217 default currency, display decimal places/tax inclusion, rounding (`up`, `down`, `half_up`, `half_down`), minimum/maximum order values in minor units, and promotional/tier/customer-group feature switches. Amount formatting accepts minor units.
+- `PromotionalPricingSettings`: flash sale enablement and default duration in hours, maximum discount percentage, promotion stacking and maximum count, original-price display and countdown display.
+
 ## Decide fast
 - Use when: Price resolution or list/tier management.
 - Skip when: Discount campaigns — see promotions; vouchers — see vouchers.
