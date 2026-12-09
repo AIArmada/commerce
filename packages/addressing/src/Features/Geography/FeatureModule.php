@@ -48,11 +48,13 @@ use AIArmada\Addressing\Features\Geography\Api\AreaAliasMatcher;
 use AIArmada\Addressing\Features\Geography\Api\AreaAssignmentValidator;
 use AIArmada\Addressing\Features\Geography\Api\AreaReferenceReader;
 use AIArmada\Addressing\Features\Geography\Api\AreaStateLookup;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Addressing\Features\Geography\Api\GeographyReferenceMaintenance;
 use AIArmada\Addressing\Features\Geography\Api\PlaceGeographyResolver;
 use AIArmada\Addressing\Features\Geography\Api\ResolutionAliasMaintenance;
 use AIArmada\Addressing\Features\Geography\EntryPoints\Commands\ImportAddressAreasCommand;
 use AIArmada\Addressing\Features\Geography\EntryPoints\Commands\SeedCountryGeographiesCommand;
+use AIArmada\Addressing\Features\Geography\Queries\EloquentGeographyAdminApi;
 use AIArmada\Addressing\Features\Geography\Support\GooglePlaceGeographyMatcher;
 use AIArmada\Addressing\Features\Geography\Support\GooglePlaceGeographyResolver;
 use AIArmada\Addressing\Features\Geography\Support\GooglePlaceResolutionGapLogger;
@@ -65,6 +67,7 @@ final class FeatureModule implements FeatureModuleContract
     public function register(Application $app): void
     {
         $app->singleton(AreaStateLookup::class, ResolveAreaStateAction::class);
+        $app->singleton(GeographyAdminApi::class, EloquentGeographyAdminApi::class);
         $app->scoped(AddressGeographyResolver::class, ResolveAddressGeographyAction::class);
         $app->singleton(GooglePlaceGeographyMatcher::class);
         $app->singleton(GooglePlaceResolutionGapLogger::class);

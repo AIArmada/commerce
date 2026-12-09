@@ -15,9 +15,11 @@ use AIArmada\Addressing\Features\AddressLifecycle\Actions\DeleteAddressReference
 use AIArmada\Addressing\Features\AddressLifecycle\Actions\SaveAddressAction;
 use AIArmada\Addressing\Features\AddressLifecycle\Actions\SyncAddressAreaAssignmentsAction;
 use AIArmada\Addressing\Features\AddressLifecycle\Actions\UpdateAddressAttachmentAction;
+use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
 use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressDeletionCleanup;
 use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressReferenceMaintenance;
 use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressReferenceReader;
+use AIArmada\Addressing\Features\AddressLifecycle\Queries\EloquentAddressAdminApi;
 use AIArmada\Addressing\Platform\FeatureModule as FeatureModuleContract;
 use Illuminate\Contracts\Foundation\Application;
 
@@ -26,6 +28,7 @@ final class FeatureModule implements FeatureModuleContract
     public function register(Application $app): void
     {
         $app->singleton(AddressReferenceReader::class, CheckAddressReferencesAction::class);
+        $app->singleton(AddressAdminApi::class, EloquentAddressAdminApi::class);
         $app->singleton(AddressDeletionCleanup::class, DeleteAddressReferencesAction::class);
         $app->singleton(AddressReferenceMaintenance::class, ClearAddressGeographyReferencesAction::class);
         $app->singleton(AddressWriter::class, SaveAddressAction::class);

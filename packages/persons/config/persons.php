@@ -1,7 +1,7 @@
 <?php
 
 declare(strict_types=1);
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Persons\Models\Person;
 
 $tablePrefix = (string) env('PERSONS_TABLE_PREFIX', '');
@@ -27,14 +27,14 @@ return [
     // Host application may subclass package models. Resolved through ModelResolver.
     'models' => [
         'person' => env('PERSONS_MODEL_PERSON', Person::class),
-        'country' => env('PERSONS_MODEL_COUNTRY', class_exists(AddressCountry::class) ? AddressCountry::class : null),
+        'country' => env('PERSONS_MODEL_COUNTRY', class_exists(GeographyAdminApi::class) ? GeographyAdminApi::COUNTRY_MODEL : null),
         'institution' => env('PERSONS_MODEL_INSTITUTION'),
     ],
 
     // Optional integration toggles.
     'integrations' => [
         'addressing' => [
-            'enabled' => (bool) env('PERSONS_ADDRESSING_ENABLED', class_exists(AddressCountry::class)),
+            'enabled' => (bool) env('PERSONS_ADDRESSING_ENABLED', class_exists(GeographyAdminApi::class)),
         ],
     ],
 

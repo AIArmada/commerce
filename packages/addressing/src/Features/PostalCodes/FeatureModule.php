@@ -18,7 +18,9 @@ use AIArmada\Addressing\Features\PostalCodes\Actions\SavePostalCodeAction;
 use AIArmada\Addressing\Features\PostalCodes\Actions\SeedPostalCodesAction;
 use AIArmada\Addressing\Features\PostalCodes\Api\AreaCoverageMaintenance;
 use AIArmada\Addressing\Features\PostalCodes\Api\PostalAreaLookup;
+use AIArmada\Addressing\Features\PostalCodes\Api\PostalCodeAdminApi;
 use AIArmada\Addressing\Features\PostalCodes\EntryPoints\Commands\SeedPostalCodesCommand;
+use AIArmada\Addressing\Features\PostalCodes\Queries\EloquentPostalCodeAdminApi;
 use AIArmada\Addressing\Platform\FeatureModule as FeatureModuleContract;
 use Illuminate\Console\Application as Artisan;
 use Illuminate\Contracts\Foundation\Application;
@@ -28,6 +30,7 @@ final class FeatureModule implements FeatureModuleContract
     public function register(Application $app): void
     {
         $app->singleton(PostalAreaLookup::class, FindPostalAreaCandidatesAction::class);
+        $app->singleton(PostalCodeAdminApi::class, EloquentPostalCodeAdminApi::class);
         $app->singleton(AreaCoverageMaintenance::class, ClearAreaCoverageAction::class);
         $app->singleton(PostalCodeSeeder::class, SeedPostalCodesAction::class);
         $app->singleton(PostalCodeWriter::class, SavePostalCodeAction::class);
