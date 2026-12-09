@@ -16,9 +16,6 @@ use RuntimeException;
 use Stripe\Webhook;
 use Throwable;
 
-/**
- * Stripe webhook handler implementing commerce-support's universal WebhookHandlerInterface.
- */
 final class StripeWebhookHandler implements ValidatesWebhookConfiguration, WebhookHandlerInterface
 {
     public function validateWebhookConfiguration(): void

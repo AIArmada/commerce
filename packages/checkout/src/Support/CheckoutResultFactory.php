@@ -51,10 +51,6 @@ final readonly class CheckoutResultFactory
         );
     }
 
-    /**
-     * A payment attempt owned by another flow is still in flight. The caller
-     * must wait for its outcome instead of driving a second charge.
-     */
     public static function processing(CheckoutSession $session, ?string $message = null): CheckoutResult
     {
         return new CheckoutResult(
@@ -68,11 +64,6 @@ final readonly class CheckoutResultFactory
         );
     }
 
-    /**
-     * The current attempt generation's outcome is unknown or unrecorded and
-     * must be reconciled against the same frozen charge identity. Callers can
-     * distinguish recovery-in-progress from a newly failed checkout.
-     */
     public static function reconciliation(CheckoutSession $session, ?string $message = null): CheckoutResult
     {
         return new CheckoutResult(

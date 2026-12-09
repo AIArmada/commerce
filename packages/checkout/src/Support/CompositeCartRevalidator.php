@@ -15,14 +15,6 @@ use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
-/**
- * Rechecks a composite cart immediately before payment.
- *
- * The shopper is charged against a frozen composition. If the live cart
- * contents, current catalog composition, or a computed price has drifted, the
- * checkout must stop and ask the shopper to review instead of charging a
- * total they have not seen.
- */
 final class CompositeCartRevalidator
 {
     public const string ERROR_KEY = 'cart';

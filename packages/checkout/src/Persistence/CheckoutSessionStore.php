@@ -31,11 +31,6 @@ final readonly class CheckoutSessionStore
         }
     }
 
-    /**
-     * Synchronize the caller with an authoritative row without another SELECT.
-     * Clear cached casts before syncing originals; otherwise Eloquent can merge
-     * the caller's stale state object back over the newly loaded attributes.
-     */
     public static function syncFromLocked(CheckoutSession $session, CheckoutSession $locked): void
     {
         $session->setRawAttributes($locked->getAttributes());
@@ -55,9 +50,6 @@ final readonly class CheckoutSessionStore
         self::persist($session, ['step_states' => $states]);
     }
 
-    /**
-     * Mark a step started and advance the pipeline pointer in one write.
-     */
     public static function beginStep(CheckoutSession $session, string $identifier): void
     {
         $states = $session->step_states ?? [];

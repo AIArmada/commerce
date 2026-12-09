@@ -10,13 +10,6 @@ use AIArmada\Checkout\States\Completed;
 use AIArmada\Vouchers\Runtime\VoucherServiceInterface;
 use InvalidArgumentException;
 
-/**
- * Redeems voucher commitments only after checkout has created its order.
- *
- * Discount evaluation happens before order creation, so consuming a voucher
- * from a discount provider's commit method would either attach usage to the
- * checkout-session id or consume it before the payment can succeed.
- */
 final readonly class RedeemCheckoutVouchers
 {
     public function handle(CheckoutSession $session): void

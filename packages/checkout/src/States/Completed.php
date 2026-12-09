@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\States;
 
-/**
- * Checkout completed successfully - terminal state.
- */
 final class Completed extends CheckoutState
 {
     public static string $name = 'completed';

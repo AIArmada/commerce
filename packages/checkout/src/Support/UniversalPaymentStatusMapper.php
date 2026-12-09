@@ -7,10 +7,6 @@ namespace AIArmada\Checkout\Support;
 use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentStatus as UniversalPaymentStatus;
 
-/**
- * Maps commerce-support's universal PaymentStatus enum into checkout's
- * boundary PaymentStatus enum and callback types.
- */
 final readonly class UniversalPaymentStatusMapper
 {
     public static function toCheckoutStatus(UniversalPaymentStatus $status): PaymentStatus

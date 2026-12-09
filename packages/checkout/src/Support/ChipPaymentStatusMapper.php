@@ -10,10 +10,6 @@ use AIArmada\Chip\Support\ChipPaymentStatusMapper as CanonicalChipPaymentStatusM
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentStatus as UniversalPaymentStatus;
 use InvalidArgumentException;
 
-/**
- * Translate CHIP's canonical universal payment status into checkout's result
- * enum. CHIP owns provider status mapping; checkout owns this boundary type.
- */
 final readonly class ChipPaymentStatusMapper
 {
     public function fromPurchaseStatus(string $status): PaymentStatus

@@ -8,15 +8,6 @@ use AIArmada\Checkout\Data\PaymentAttemptClaim;
 use AIArmada\Checkout\Data\PaymentFailureOrigin;
 use Throwable;
 
-/**
- * A gateway execution failed after it had claimed an attempt generation.
- *
- * Carries the claimed identity out of the payment step so the pipeline can
- * decide under the session row lock whether the failing execution still owns
- * the attempt before it writes step state, compensates, or fails the checkout.
- * Callers of the public checkout API receive the original exception; this
- * wrapper never escapes the service boundary.
- */
 final class PaymentAttemptExecutionException extends CheckoutException
 {
     private function __construct(

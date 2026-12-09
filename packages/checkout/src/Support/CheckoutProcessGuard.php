@@ -4,12 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Support;
 
-/**
- * Request-scoped guard tracking checkout sessions currently being processed.
- *
- * Stored as a scoped container binding (not static mutable state) so it
- * cannot leak across Octane requests.
- */
 final class CheckoutProcessGuard
 {
     /** @var array<string, true> */

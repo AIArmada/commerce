@@ -15,13 +15,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Route;
 
-/**
- * Builds the complete provider-relevant creation request exactly once, at
- * the moment a new attempt generation is claimed.
- *
- * Every later replay reads the frozen snapshot instead of re-deriving
- * customer, billing, metadata, or callback values from mutable session state.
- */
 final class PaymentRequestBuilder
 {
     public function build(CheckoutSession $session, PaymentAttemptClaim $claim): PaymentRequest

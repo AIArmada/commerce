@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\States;
 
-/**
- * Payment attempt failed - can retry.
- */
 final class PaymentFailed extends CheckoutState
 {
     public static string $name = 'payment_failed';

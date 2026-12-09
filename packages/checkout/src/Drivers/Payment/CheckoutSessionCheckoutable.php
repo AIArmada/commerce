@@ -12,12 +12,6 @@ use AIArmada\CommerceSupport\Contracts\Payment\LineItemInterface;
 use Akaunting\Money\Currency;
 use Akaunting\Money\Money;
 
-/**
- * Adapts a CheckoutSession + frozen PaymentRequest into commerce-support's
- * universal CheckoutableInterface so any PaymentGatewayInterface can charge it.
- * The gateway receives one net settlement line, not an itemized tax invoice.
- * Its price and the exposed breakdown must reconcile to the frozen amount.
- */
 final readonly class CheckoutSessionCheckoutable implements CheckoutableInterface
 {
     public function __construct(

@@ -22,9 +22,6 @@ final readonly class ChipPurchasePayloadBuilder
             'checkout_session_id' => (string) $session->getKey(),
         ]);
 
-        // The first attempt keeps the bare session key. Retries must not
-        // reuse it: CHIP would return the original (possibly stale-amount)
-        // purchase instead of creating a fresh one.
         $attempts = (int) ($session->payment_attempts ?? 0);
 
         if ($attempts <= 0) {
@@ -50,10 +47,6 @@ final readonly class ChipPurchasePayloadBuilder
             'currency' => $request->currency,
         ];
 
-        // CHIP echoes purchase metadata on webhooks. Persist the attempt
-        // generation and gateway with the purchase so callbacks that arrive
-        // before the create response can still be bound to the attempt that
-        // owns them instead of relying on a session-level reference.
         $metadata = array_filter(
             $request->metadata,
             static fn (mixed $value): bool => $value !== null
@@ -120,8 +113,6 @@ final readonly class ChipPurchasePayloadBuilder
             'city' => $billingData['city'] ?? null,
             'state' => $billingData['state'] ?? null,
             'zip_code' => $billingData['postcode'] ?? null,
-            // ISO 3166-1 alpha-2 code: the sandbox accepts the full country name too,
-            // but the code is the documented/choice-field-safe form.
             'country' => $billingData['country_code'] ?? null,
         ];
     }

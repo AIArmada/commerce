@@ -23,10 +23,6 @@ use Akaunting\Money\Money;
 use Illuminate\Support\Facades\Route;
 use Throwable;
 
-/**
- * Universal adapter that bridges any commerce-support PaymentGatewayInterface
- * into checkout's native PaymentProcessorInterface + webhook + compensation pipeline.
- */
 final readonly class PaymentGatewayAdapter implements CurrencyAwarePaymentRefund, PaymentCompensationInterface, WebhookCapablePaymentProcessorInterface
 {
     public function __construct(

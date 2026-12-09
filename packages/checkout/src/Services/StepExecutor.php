@@ -205,20 +205,6 @@ final readonly class StepExecutor
         return $result;
     }
 
-    /**
-     * Fence a thrown step failure by the execution's authoritative attempt.
-     *
-     * The ownership decision and the failed-step write run under the session
-     * row lock. When the execution no longer owns the attempt — a newer
-     * generation was claimed, a callback completed/redirected the session,
-     * or another flow recorded a definitive outcome — the failure is routed
-     * through the same observation outcome as a stale returned result:
-     * nothing is written, no event is emitted, and nothing is thrown.
-     *
-     * A genuine current-attempt failure keeps its previous behavior: the
-     * step is marked failed, the failure event is emitted, and the failure
-     * (with its claimed attempt context) reaches the service failure handler.
-     */
     private function recordThrownStep(
         CheckoutSession $session,
         string $stepIdentifier,

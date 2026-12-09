@@ -234,12 +234,6 @@ final class CalculatePricingStep extends AbstractCheckoutStep
         return $priceables;
     }
 
-    /**
-     * Defense-in-depth: reject models whose owner tuple is inconsistent
-     * with the checkout session. This blocks crafted
-     * associated_model.class/id payloads from resolving cross-tenant
-     * records, whether or not owner mode is enabled.
-     */
     private function priceableOwnerConsistent(Model $model, CheckoutSession $session): bool
     {
         $attributes = $model->getAttributes();

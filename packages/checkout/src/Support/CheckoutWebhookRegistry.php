@@ -9,10 +9,6 @@ use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Runtime\WebhookCapablePaymentProcessorInterface;
 use AIArmada\CommerceSupport\Contracts\Payment\WebhookHandlerInterface;
 
-/**
- * Resolves registered checkout webhook endpoints, their Spatie config definitions,
- * expected payment gateway identifiers, and WebhookHandlerInterface instances.
- */
 final class CheckoutWebhookRegistry
 {
     /** @var array<string, array{path: string, config: string, gateways: array<int, string>, headers: array<int, string>}>|null */
@@ -111,9 +107,6 @@ final class CheckoutWebhookRegistry
         return $this->cachedDefinitions = $definitions;
     }
 
-    /**
-     * Resolve the webhook route key (e.g. 'chip', 'stripe', 'toyyibpay') for a Spatie config name.
-     */
     public function keyForConfigName(string $configName): ?string
     {
         foreach ($this->definitions() as $key => $definition) {
@@ -135,9 +128,6 @@ final class CheckoutWebhookRegistry
         return $this->definitions()[$key]['gateways'] ?? [];
     }
 
-    /**
-     * Resolve the WebhookHandlerInterface for a webhook key or gateway identifier.
-     */
     public function handlerForKey(string $key): ?WebhookHandlerInterface
     {
         $definition = $this->definitions()[$key] ?? null;

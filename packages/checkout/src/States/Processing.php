@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\States;
 
-/**
- * Checkout is being processed (steps executing).
- */
 final class Processing extends CheckoutState
 {
     public static string $name = 'processing';

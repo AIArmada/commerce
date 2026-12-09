@@ -10,15 +10,6 @@ use AIArmada\Checkout\Services\PaymentGatewayResolver;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentGatewayInterface;
 use InvalidArgumentException;
 
-/**
- * Registers payment processors and universal commerce-support payment gateways
- * contributed by optional or third-party packages.
- *
- * A provider package can either:
- * - bind a checkout-native `PaymentProcessorInterface` and tag it with `checkout.payment_processors`, or
- * - bind a universal `PaymentGatewayInterface` and tag it with `commerce.payment_gateways`
- *   (automatically adapted via `PaymentGatewayAdapter`).
- */
 final class RegisterTaggedPaymentProcessors
 {
     public const TAG = 'checkout.payment_processors';

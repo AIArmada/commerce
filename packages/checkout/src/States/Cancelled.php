@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\States;
 
-/**
- * Checkout was cancelled by user or system - terminal state.
- */
 final class Cancelled extends CheckoutState
 {
     public static string $name = 'cancelled';

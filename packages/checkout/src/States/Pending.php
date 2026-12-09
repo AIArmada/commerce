@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\States;
 
-/**
- * Initial state when checkout session is created.
- */
 final class Pending extends CheckoutState
 {
     public static string $name = 'pending';

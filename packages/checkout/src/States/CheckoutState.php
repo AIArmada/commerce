@@ -7,60 +7,14 @@ namespace AIArmada\Checkout\States;
 use Spatie\ModelStates\State;
 use Spatie\ModelStates\StateConfig;
 
-/**
- * Abstract base class for all checkout session states.
- *
- * State Diagram:
- *
- *                    ┌─────────┐
- *                    │ PENDING │
- *                    └────┬────┘
- *                         │
- *                         ▼
- *                  ┌─────────────┐
- *         ┌───────▶│ PROCESSING  │◀───────┐
- *         │        └──────┬──────┘        │
- *         │               │               │
- *         │               ▼               │
- *         │     ┌─────────────────┐       │
- *         │     │AWAITING_PAYMENT │       │
- *         │     └────────┬────────┘       │
- *         │              │                │
- *         │     ┌────────┴────────┐       │
- *         │     ▼                 ▼       │
- *  ┌──────┴──────┐       ┌───────────────┐│
- *  │PAYMENT_FAILED│◀────▶│PAYMENT_PROCESS││
- *  └──────┬──────┘       └───────┬───────┘│
- *         │                      │        │
- *         │ (retry)              ▼        │
- *         └───────┐       ┌───────────┐   │
- *                 │       │ COMPLETED │   │
- *                 │       └───────────┘   │
- *                 │                       │
- *         ┌───────┴───────┐       ┌───────┴───┐
- *         │   CANCELLED   │       │  EXPIRED  │
- *         └───────────────┘       └───────────┘
- */
 abstract class CheckoutState extends State
 {
-    /**
-     * Get the display color for Filament badges.
-     */
     abstract public function color(): string;
 
-    /**
-     * Get the heroicon name for display.
-     */
     abstract public function icon(): string;
 
-    /**
-     * Get the translatable label.
-     */
     abstract public function label(): string;
 
-    /**
-     * Configure all allowed state transitions.
-     */
     final public static function config(): StateConfig
     {
         return parent::config()
@@ -91,41 +45,26 @@ abstract class CheckoutState extends State
             ->allowTransition(PaymentFailed::class, Cancelled::class);
     }
 
-    /**
-     * Whether the checkout session can be cancelled in this state.
-     */
     public function canCancel(): bool
     {
         return false;
     }
 
-    /**
-     * Whether the checkout session can be modified in this state.
-     */
     public function canModify(): bool
     {
         return false;
     }
 
-    /**
-     * Whether a payment retry is allowed in this state.
-     */
     public function canRetryPayment(): bool
     {
         return false;
     }
 
-    /**
-     * Whether this is a terminal/final state.
-     */
     public function isTerminal(): bool
     {
         return false;
     }
 
-    /**
-     * Get the state name (e.g., 'pending', 'completed').
-     */
     final public function name(): string
     {
         return $this->getValue();

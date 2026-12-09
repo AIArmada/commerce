@@ -31,9 +31,6 @@ final readonly class ChipRefundGateway implements PaymentCompensationInterface
                 default => PaymentStatus::Processing,
             };
 
-            // CHIP returns the original PurchaseData while a refund is still
-            // pending. Its identifiers belong to the original purchase, not
-            // to the refund operation.
             $transactionId = $refund instanceof PaymentData
                 ? $this->refundTransactionId($response, $paymentId)
                 : null;

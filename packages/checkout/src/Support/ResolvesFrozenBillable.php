@@ -11,25 +11,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Throwable;
 
-/**
- * Resolves the owner-safe billable model behind a payment request.
- *
- * This trait owns only frozen model identity and the owner boundary. It does
- * not require any Cashier contract: each adapter validates the resolved model
- * against its own contract, so a native CashierChip model is never rejected
- * because it lacks the unified Cashier interface.
- *
- * A frozen request is authoritative. A frozen model that cannot be resolved
- * fails closed instead of falling back to the session's current billable, and
- * an explicitly frozen guest identity can never become a billable charge on
- * replay.
- */
 trait ResolvesFrozenBillable
 {
-    /**
-     * Whether the request carries a frozen customer identity. An explicit
-     * frozen guest (null type and id) counts: that null is the decision.
-     */
     protected function hasFrozenBillableIdentity(?PaymentRequest $request): bool
     {
         return $request !== null && (
@@ -39,11 +22,6 @@ trait ResolvesFrozenBillable
         );
     }
 
-    /**
-     * Resolve the exact model frozen into the request. Returns null for an
-     * explicit frozen guest and for any frozen identity that cannot be
-     * resolved safely; callers must not substitute live state in that case.
-     */
     protected function resolveFrozenBillableModel(CheckoutSession $session, PaymentRequest $request): ?Model
     {
         $type = $request->billableType;
@@ -76,11 +54,6 @@ trait ResolvesFrozenBillable
         return $this->billableBelongsToSessionOwner($session, $model) ? $model : null;
     }
 
-    /**
-     * The request frozen into the session's current attempt claim, if the
-     * snapshot exists. Null means the session has no frozen identity and the
-     * caller may consult live session relations.
-     */
     protected function frozenBillableRequestFromSession(CheckoutSession $session): ?PaymentRequest
     {
         $snapshot = data_get($session->payment_data ?? [], 'payment_attempt.request');

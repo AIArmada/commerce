@@ -24,7 +24,6 @@ final class CheckoutSpatieSignatureValidator implements SignatureValidator
 
     public function isValid(Request $request, WebhookConfig $config): bool
     {
-        // Gateways sign the body, not URL query parameters. Spatie stores request input.
         if ($request->query->count() !== 0) {
             return false;
         }

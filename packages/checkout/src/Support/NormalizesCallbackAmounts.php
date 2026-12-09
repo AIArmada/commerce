@@ -4,11 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Support;
 
-/**
- * Normalize untrusted gateway callback values into the strict types the
- * payment pipeline requires: integer minor-unit amounts, ISO currency
- * codes, and non-empty string identifiers.
- */
 trait NormalizesCallbackAmounts
 {
     private function minorAmount(mixed $amount): ?int

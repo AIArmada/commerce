@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\States;
 
-/**
- * Checkout session has expired - terminal state.
- */
 final class Expired extends CheckoutState
 {
     public static string $name = 'expired';

@@ -7,10 +7,6 @@ namespace AIArmada\Checkout\Runtime;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Inventory\Data\ScopedCapacityLine;
 
-/**
- * Optional application seam: derive pool demands from a frozen cart selection.
- * This contract does not model appointments, media or booking windows.
- */
 interface ScopedCapacityCheckoutProviderInterface
 {
     /** @return list<ScopedCapacityLine> */

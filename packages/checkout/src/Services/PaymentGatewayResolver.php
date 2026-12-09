@@ -52,12 +52,6 @@ final class PaymentGatewayResolver implements PaymentGatewayResolverInterface
 
     public function getDefaultGateway(): string
     {
-        /**
-         * Resolution order is explicit gateway, configured default, configured
-         * priority, then the first registered processor. The provider passes
-         * no defaults, so changing checkout.payment changes this order without
-         * relying on a constructor fallback.
-         */
         $defaultGateway = $this->defaultGateway ?? config('checkout.payment.default_gateway');
 
         if (is_string($defaultGateway) && $defaultGateway !== '' && $this->hasGateway($defaultGateway)) {
