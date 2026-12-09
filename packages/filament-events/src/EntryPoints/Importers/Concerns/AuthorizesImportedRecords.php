@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\FilamentEvents\Actions\Importer\Concerns;
+namespace AIArmada\FilamentEvents\EntryPoints\Importers\Concerns;
 
 use Filament\Actions\Imports\Exceptions\RowImportFailedException;
 use Illuminate\Contracts\Auth\Authenticatable;

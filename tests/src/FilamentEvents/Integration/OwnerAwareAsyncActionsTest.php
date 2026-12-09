@@ -7,7 +7,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Venues\Models\Venue;
 use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwareExportCsv;
 use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwarePrepareCsvExport;
-use AIArmada\FilamentEvents\Actions\Importer\Jobs\OwnerAwareImportCsv;
+use AIArmada\FilamentEvents\EntryPoints\Importers\Jobs\OwnerAwareImportCsv;
 use AIArmada\FilamentEvents\Resources\EventSessionResource;
 use AIArmada\FilamentEvents\Resources\VenueResource;
 use AIArmada\FilamentEvents\Support\OwnerContextOptions;

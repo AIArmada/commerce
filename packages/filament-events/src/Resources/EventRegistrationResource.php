@@ -13,8 +13,8 @@ use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Registratio
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\FilamentEvents\EntryPoints\Exporters\EventRegistrationExporter;
 use AIArmada\FilamentEvents\Actions\Exporter\Jobs\OwnerAwarePrepareCsvExport;
-use AIArmada\FilamentEvents\Actions\Importer\EventRegistrationImporter;
-use AIArmada\FilamentEvents\Actions\Importer\Jobs\OwnerAwareImportCsv;
+use AIArmada\FilamentEvents\EntryPoints\Importers\EventRegistrationImporter;
+use AIArmada\FilamentEvents\EntryPoints\Importers\Jobs\OwnerAwareImportCsv;
 use AIArmada\FilamentEvents\Support\EventStatePresentation;
 use AIArmada\FilamentEvents\Support\OwnerContextOptions;
 use BackedEnum;

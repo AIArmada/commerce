@@ -38,6 +38,8 @@ keywords:
 - If behavior or calculations change, move them to `events` and keep this package UI-only. The stats widget reads the owner-scoped `EventAdministrationStats` contract.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- Native importers, exporters, and their owner-aware queued jobs reside under EntryPoints. Preserve actor policy checks and captured owner context in each queue phase. This is a clean FQCN cutover, with no aliases or migration of old export/import history or queued payloads; drain old jobs before upgrading.
+
 ## Decide fast
 - Use when: Event operations UI.
 - Skip when: Registration rules — see events; ticket CRUD — see filament-ticketing.
@@ -48,7 +50,7 @@ keywords:
 - Pages: `CheckInConsole`, `ApprovalQueue`, `EventPublicPreview`
 - Widgets: `EventStatsWidget`; host embedding: `RelationManagers\EventsRelationManager`
 - Extensions: `Contracts\EventFormExtension`, `Contracts\EventOccurrenceFormExtension`, `Contracts\TermFormExtension`; default `Extensions\DefaultEventMediaExtension`
-- Import/Export: `Actions\Importer\{EventRegistrationImporter,EventSessionImporter,VenueImporter}`, `EntryPoints\Exporters\{EventAttendanceExporter,EventExporter,EventOccurrenceExporter,EventRegistrationExporter,EventSessionExporter,VenueExporter}`
+- Import/Export: `EntryPoints\Importers\{EventRegistrationImporter,EventSessionImporter,VenueImporter}`, `EntryPoints\Exporters\{EventAttendanceExporter,EventExporter,EventOccurrenceExporter,EventRegistrationExporter,EventSessionExporter,VenueExporter}`
 - Config `filament-events.php`: `navigation.group`; `resources.enabled`, `resources.navigation_sort`, `resources.navigation_group`, `resources.event_form_extensions`, `resources.occurrence_form_extensions`, `resources.term_form_extensions`, `resources.*_relation_managers`
 - Model bindings: configured Event/Occurrence/Session/Venue/VenueSpace/etc. subclasses resolve through `ModelResolver`; `EventTemplate`, `EventTaxonomy`, `EventTerm`, `EventClassification`, approval/escalation, participant, change-log/update, search-document, walk-in/headcount models are final. Register policies against configured subclasses.
 

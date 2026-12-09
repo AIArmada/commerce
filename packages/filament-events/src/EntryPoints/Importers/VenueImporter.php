@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\FilamentEvents\Actions\Importer;
+namespace AIArmada\FilamentEvents\EntryPoints\Importers;
 
 use AIArmada\Events\Features\Venues\Actions\ImportVenueAction;
 use AIArmada\Events\Features\Venues\Models\Venue;
 use AIArmada\Events\Platform\ModelResolver;
-use AIArmada\FilamentEvents\Actions\Importer\Concerns\AuthorizesImportedRecords;
-use AIArmada\FilamentEvents\Actions\Importer\Concerns\ReadsMappedImportData;
+use AIArmada\FilamentEvents\EntryPoints\Importers\Concerns\AuthorizesImportedRecords;
+use AIArmada\FilamentEvents\EntryPoints\Importers\Concerns\ReadsMappedImportData;
 use Filament\Actions\Imports\Exceptions\RowImportFailedException;
 use Filament\Actions\Imports\ImportColumn;
 use Filament\Actions\Imports\Importer;
