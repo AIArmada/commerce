@@ -49,6 +49,7 @@ final class SignalsServiceProvider extends PackageServiceProvider
         $package
             ->name('signals')
             ->hasConfigFile()
+            ->hasViews()
             ->runsMigrations()
             ->discoversMigrations()
             ->hasCommand(AggregateDailyMetricsCommand::class)
@@ -92,6 +93,7 @@ final class SignalsServiceProvider extends PackageServiceProvider
         $this->registerIngestionRateLimiter();
         $this->registerMorphMap();
         $this->loadRoutesFrom(__DIR__ . '/Features/Browser/Routes/api.php');
+        $this->loadRoutesFrom(__DIR__ . '/Features/Browser/Routes/web.php');
         $this->loadRoutesFrom(__DIR__ . '/Features/Ingestion/Routes/api.php');
         $this->loadRoutesFrom(__DIR__ . '/Features/Reporting/Routes/api.php');
     }

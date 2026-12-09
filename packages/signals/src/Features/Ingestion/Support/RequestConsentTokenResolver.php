@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Ingestion\Support;
 
+use AIArmada\Signals\Features\Ingestion\Api\BrowserConsentCookie;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use Illuminate\Http\Request;
 
@@ -23,6 +24,15 @@ final class RequestConsentTokenResolver implements ConsentTokenResolver
         }
 
         $token = $explicit ?? ($request instanceof Request ? $request->attributes->get('signals.consent_token') : null);
+
+        if ($token === null && $request instanceof Request && config('signals.integrations.browser.consent.enabled', false)
+            && ! $request->routeIs('signals.collect.server-*')) {
+            $cookie = BrowserConsentCookie::read($request);
+
+            if ($cookie !== null && $cookie->propertyId === $propertyId) {
+                $token = $cookie->token;
+            }
+        }
 
         return is_string($token) && preg_match('/\A[a-f0-9]{64}\z/', $token) === 1 ? $token : null;
     }

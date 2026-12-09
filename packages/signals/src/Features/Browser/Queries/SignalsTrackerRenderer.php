@@ -36,7 +36,7 @@ final class SignalsTrackerRenderer implements TrackerMarkup
 
         $request = $this->request();
 
-        if (! $request instanceof Request) {
+        if (! $request instanceof Request || $request->routeIs('signals.consent.*')) {
             return '';
         }
 

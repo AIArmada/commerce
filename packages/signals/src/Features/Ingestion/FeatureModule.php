@@ -10,12 +10,14 @@ use AIArmada\Signals\Features\Ingestion\Actions\AdministerInteractionRule;
 use AIArmada\Signals\Features\Ingestion\Actions\AdministerTrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Actions\CommerceSignalsRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignal;
+use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\ResolveBrowserProperty;
 use AIArmada\Signals\Features\Ingestion\Actions\SignalLocationResolverPipeline;
 use AIArmada\Signals\Features\Ingestion\Api\AcquisitionReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Ingestion\Api\BrowserInteractionRules;
 use AIArmada\Signals\Features\Ingestion\Api\BrowserPropertyResolver;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentAdministration;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentRead;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Api\ContentPerformanceReportRead;
@@ -60,6 +62,7 @@ final class FeatureModule implements FeatureModuleContract
     {
         $app->bindIf(ConsentTokenResolver::class, RequestConsentTokenResolver::class);
         $app->bind(ConsentRead::class, ReadSignalConsent::class);
+        $app->bind(ConsentAdministration::class, ManageSignalConsent::class);
         $app->bind(GoalsReportRead::class, GoalsReportService::class);
         $app->bind(RetentionReportRead::class, RetentionReportService::class);
         $app->bind(ConversionFunnelReportRead::class, ConversionFunnelReportService::class);

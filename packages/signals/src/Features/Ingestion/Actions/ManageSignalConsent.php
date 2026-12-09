@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Ingestion\Actions;
 
+use AIArmada\Signals\Features\Ingestion\Api\ConsentAdministration;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
@@ -15,7 +16,7 @@ use AIArmada\Signals\Features\Reporting\Api\InvalidatePropertyExports;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
-final readonly class ManageSignalConsent
+final readonly class ManageSignalConsent implements ConsentAdministration
 {
     public const array PURPOSES = ['analytics', 'identity_linkage', 'marketing', 'precise_location', 'experience_recording'];
 

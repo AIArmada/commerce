@@ -10,6 +10,7 @@ use AIArmada\Signals\Features\Ingestion\EntryPoints\Http\IdentifyController;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Http\Middleware\VerifyTrustedSignalSignature;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Http\PageViewController;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Http\TrustedOutcomeController;
+use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(config('signals.http.middleware', ['api']))
@@ -19,7 +20,8 @@ Route::middleware(config('signals.http.middleware', ['api']))
             ->middleware(['auth', 'throttle:60,1'])
             ->name('signals.analytics.query');
 
-        Route::middleware('throttle:signals-collect')->group(function (): void {
+        Route::middleware(config('signals.integrations.browser.consent.enabled', false)
+            ? [EncryptCookies::class, 'throttle:signals-collect'] : ['throttle:signals-collect'])->group(function (): void {
             Route::post('/collect/identify', IdentifyController::class)
                 ->name('signals.collect.identify');
 

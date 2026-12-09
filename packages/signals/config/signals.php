@@ -212,6 +212,7 @@ return [
             'auto_register_middleware' => true,
             'middleware_group' => 'web',
             'auto_inject' => true,
+            'consent' => ['enabled' => false, 'view' => 'signals::browser-consent'],
             'engagement' => ['enabled' => true],
             'heatmaps' => ['enabled' => false],
             'performance' => ['enabled' => false],
