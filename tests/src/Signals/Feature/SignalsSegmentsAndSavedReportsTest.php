@@ -338,6 +338,7 @@ it('normalizes structured saved report settings and rejects invalid funnel setti
         ->and($acquisition->fresh()?->normalizedSettings())
         ->toBe([
             'attribution_model' => SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_TOUCH,
+            'lookback_days' => 30,
             'conversion_event_name' => 'subscription_activated',
         ]);
 
