@@ -6,7 +6,7 @@ namespace AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resou
 
 use AIArmada\Affiliates\Contracts\MerchantIdentity;
 use AIArmada\Affiliates\Features\Upline\Api\RankAdministration;
-use AIArmada\Affiliates\Features\Upline\Models\AffiliateRank;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
@@ -37,7 +37,13 @@ use UnitEnum;
 
 final class AffiliateRankResource extends Resource
 {
-    protected static ?string $model = AffiliateRank::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(RankAdministration::class)->rankModelClass();
+    }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';
 
@@ -81,7 +87,6 @@ final class AffiliateRankResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<AffiliateRank> $query */
         $query = parent::getEloquentQuery();
         $model = $query->getModel();
         $connection = $model->getConnection();
@@ -112,7 +117,7 @@ final class AffiliateRankResource extends Resource
             return $unscopedQuery;
         }
 
-        $scopedQuery = $query->forOwner();
+        $scopedQuery = OwnerUiScope::apply($query, includeGlobal: false);
 
         /** @var Builder<Model> $modelQuery */
         $modelQuery = $scopedQuery;
@@ -132,7 +137,7 @@ final class AffiliateRankResource extends Resource
                     Forms\Components\TextInput::make('slug')
                         ->required()
                         ->maxLength(255)
-                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, AffiliateRank::class)),
+                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, self::getModel())),
 
                     Forms\Components\TextInput::make('level')
                         ->numeric()

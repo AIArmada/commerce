@@ -21,6 +21,11 @@ final readonly class AdministerRank implements RankAdministration
         private AffiliateAccessGuard $accessGuard,
     ) {}
 
+    public function rankModelClass(): string
+    {
+        return AffiliateRank::class;
+    }
+
     public function create(array $data): string
     {
         return (string) AffiliateRank::query()->create($this->attributes($data, creating: true))->getKey();

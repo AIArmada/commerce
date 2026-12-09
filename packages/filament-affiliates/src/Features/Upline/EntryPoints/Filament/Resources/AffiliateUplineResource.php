@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources;
 
-use AIArmada\Affiliates\Features\Upline\Models\AffiliateUpline;
+use AIArmada\Affiliates\Features\Upline\Api\UplineApi;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateUplineResource\Pages\ListAffiliateUplines;
@@ -22,7 +23,13 @@ use UnitEnum;
 
 final class AffiliateUplineResource extends Resource
 {
-    protected static ?string $model = AffiliateUpline::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(UplineApi::class)->uplineModelClass();
+    }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';
 
@@ -66,7 +73,6 @@ final class AffiliateUplineResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<AffiliateUpline> $query */
         $query = parent::getEloquentQuery()->with(['ancestor', 'descendant']);
 
         if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
@@ -76,7 +82,7 @@ final class AffiliateUplineResource extends Resource
             return $unscopedQuery;
         }
 
-        $scopedQuery = $query->forOwner();
+        $scopedQuery = OwnerUiScope::apply($query, includeGlobal: false);
 
         /** @var Builder<Model> $modelQuery */
         $modelQuery = $scopedQuery;

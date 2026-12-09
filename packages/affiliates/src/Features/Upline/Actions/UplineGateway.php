@@ -6,12 +6,24 @@ namespace AIArmada\Affiliates\Features\Upline\Actions;
 
 use AIArmada\Affiliates\Features\Upline\Api\UplineApi;
 use AIArmada\Affiliates\Features\Upline\Api\UplineMember;
+use AIArmada\Affiliates\Features\Upline\Models\AffiliateRankHistory;
+use AIArmada\Affiliates\Features\Upline\Models\AffiliateUpline;
 use AIArmada\Affiliates\Features\Upline\Queries\UplineQuery;
 use Carbon\CarbonImmutable;
 
 final readonly class UplineGateway implements UplineApi
 {
     public function __construct(private ManageUpline $write, private UplineQuery $read) {}
+
+    public function uplineModelClass(): string
+    {
+        return AffiliateUpline::class;
+    }
+
+    public function rankHistoryModelClass(): string
+    {
+        return AffiliateRankHistory::class;
+    }
 
     public function add(string $affiliateId, ?string $sponsorId = null): void
     {

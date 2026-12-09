@@ -8,6 +8,10 @@ use Carbon\CarbonImmutable;
 
 interface UplineApi
 {
+    public function uplineModelClass(): string;
+
+    public function rankHistoryModelClass(): string;
+
     public function add(string $affiliateId, ?string $sponsorId = null): void;
 
     public function remove(string $affiliateId): void;

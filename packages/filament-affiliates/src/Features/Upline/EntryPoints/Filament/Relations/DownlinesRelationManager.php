@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Relations;
 
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\FilamentAffiliates\Features\Identity\Api\AffiliateAdminLinks;
 use AIArmada\FilamentAffiliates\Support\ConversionCountProjection;
@@ -15,6 +14,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class DownlinesRelationManager extends RelationManager
 {
@@ -81,7 +81,7 @@ final class DownlinesRelationManager extends RelationManager
                 Action::make('view')
                     ->label('View')
                     ->icon(Heroicon::OutlinedEye)
-                    ->url(fn (Affiliate $record): string => app(AffiliateAdminLinks::class)->view((string) $record->getKey()))
+                    ->url(fn (Model $record): string => app(AffiliateAdminLinks::class)->view((string) $record->getKey()))
                     ->openUrlInNewTab(),
             ])
             ->bulkActions([])

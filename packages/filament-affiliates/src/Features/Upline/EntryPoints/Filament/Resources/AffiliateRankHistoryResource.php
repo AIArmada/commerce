@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources;
 
-use AIArmada\Affiliates\Features\Upline\Models\AffiliateRankHistory;
+use AIArmada\Affiliates\Features\Upline\Api\UplineApi;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateRankHistoryResource\Pages\ListAffiliateRankHistories;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateRankHistoryResource\Pages\ViewAffiliateRankHistory;
@@ -24,7 +24,13 @@ use UnitEnum;
 
 final class AffiliateRankHistoryResource extends Resource
 {
-    protected static ?string $model = AffiliateRankHistory::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return app(UplineApi::class)->rankHistoryModelClass();
+    }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';
 
@@ -66,10 +72,8 @@ final class AffiliateRankHistoryResource extends Resource
         return static::canViewAny();
     }
 
-    /** @return Builder<AffiliateRankHistory> */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<AffiliateRankHistory> $query */
         $query = AffiliateReferenceProjection::apply(parent::getEloquentQuery())->with(['fromRank', 'toRank']);
 
         return $query;

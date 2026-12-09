@@ -6,6 +6,8 @@ namespace AIArmada\Affiliates\Features\Upline\Api;
 
 interface RankAdministration
 {
+    public function rankModelClass(): string;
+
     /** @param array<string, mixed> $data */
     public function create(array $data): string;
 
