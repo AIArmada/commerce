@@ -6,6 +6,7 @@ namespace AIArmada\Signals\Features\Ingestion\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Contracts\UserAgentParser;
+use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
@@ -174,6 +175,10 @@ final readonly class ResolveSession
         ?string $capturedIp,
         bool $isBot,
     ): void {
+        if ($session->signal_identity_id !== null && $identity !== null && $session->signal_identity_id !== $identity->id) {
+            throw new SignalConsentDenied('Session belongs to a different identity. Rotate the session identifier.');
+        }
+
         $session->fill([
             'signal_identity_id' => $identity->id ?? $session->signal_identity_id,
             'entry_path' => $session->entry_path ?? ($payload['path'] ?? null),

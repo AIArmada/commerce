@@ -185,6 +185,8 @@ return [
     ],
 
     'integrations' => [
+        'customers' => ['enabled' => false],
+        'membership' => ['enabled' => false],
         'browser' => [
             'enabled' => false,
             'auto_register_middleware' => true,
@@ -329,6 +331,8 @@ return [
     'ingestion' => [
         'unknown_event_policy' => 'allow',
         'event_definitions' => [
+            'customer.created' => ['producer' => 'customers', 'sources' => ['trusted'], 'properties' => []],
+            'membership.application.approved' => ['producer' => 'membership', 'sources' => ['trusted'], 'properties' => []],
             'page_view' => ['producer' => 'signals', 'sources' => ['browser', 'trusted'], 'properties' => []],
             'product.viewed' => ['producer' => 'products', 'sources' => ['browser', 'trusted'], 'properties' => []],
             'checkout_progressed' => ['producer' => 'checkout', 'sources' => ['browser', 'trusted'], 'properties' => []],

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Signals\SignalsEngineTestCase;
+use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Actions\ResolveSession;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -48,7 +49,7 @@ function engineSessionRendezvous(string $workdir, string $role, string $peer, st
     });
 }
 
-it('retains the latest session end under genuine concurrent creation and update', function (): void {
+it('rejects conflicting identities under genuine concurrent session creation', function (): void {
     $this->useEngine();
 
     for ($round = 0; $round < engineSessionRepeats(); $round++) {
@@ -81,12 +82,18 @@ it('retains the latest session end under genuine concurrent creation and update'
             'earlier' => static function (string $workdir) use ($propertyId, $payloads, $sessionIdentifier): array {
                 engineSessionRendezvous($workdir, 'earlier', 'later', $sessionIdentifier);
 
-                return [
-                    'event_id' => (string) app(IngestSignalEvent::class)->handle(
+                try {
+                    $eventId = (string) app(IngestSignalEvent::class)->handle(
                         TrackedProperty::query()->withoutOwnerScope()->findOrFail($propertyId),
                         $payloads['earlier'],
                         true
-                    )->id,
+                    )->id;
+                } catch (SignalConsentDenied) {
+                    $eventId = null;
+                }
+
+                return [
+                    'event_id' => $eventId,
                     'barrier' => [
                         'reached' => is_file($workdir . '/session-ready-earlier'),
                         'peer_seen' => is_file($workdir . '/session-ready-later'),
@@ -96,12 +103,18 @@ it('retains the latest session end under genuine concurrent creation and update'
             'later' => static function (string $workdir) use ($propertyId, $payloads, $sessionIdentifier): array {
                 engineSessionRendezvous($workdir, 'later', 'earlier', $sessionIdentifier);
 
-                return [
-                    'event_id' => (string) app(IngestSignalEvent::class)->handle(
+                try {
+                    $eventId = (string) app(IngestSignalEvent::class)->handle(
                         TrackedProperty::query()->withoutOwnerScope()->findOrFail($propertyId),
                         $payloads['later'],
                         true
-                    )->id,
+                    )->id;
+                } catch (SignalConsentDenied) {
+                    $eventId = null;
+                }
+
+                return [
+                    'event_id' => $eventId,
                     'barrier' => [
                         'reached' => is_file($workdir . '/session-ready-later'),
                         'peer_seen' => is_file($workdir . '/session-ready-earlier'),
@@ -112,19 +125,19 @@ it('retains the latest session end under genuine concurrent creation and update'
 
         expect($results['earlier']['barrier'])->toBe(['reached' => true, 'peer_seen' => true])
             ->and($results['later']['barrier'])->toBe(['reached' => true, 'peer_seen' => true])
-            ->and($results['earlier']['event_id'])->not->toBe($results['later']['event_id']);
+            ->and(count(array_filter([$results['earlier']['event_id'], $results['later']['event_id']])))->toBe(1);
 
         $sessions = SignalSession::query()->withoutOwnerScope()->where('tracked_property_id', $propertyId)->get();
 
         expect($sessions)->toHaveCount(1)
-            ->and(SignalEvent::query()->withoutOwnerScope()->where('tracked_property_id', $propertyId)->count())->toBe(2);
+            ->and(SignalEvent::query()->withoutOwnerScope()->where('tracked_property_id', $propertyId)->count())->toBe(1);
 
         $session = $sessions->sole();
 
-        expect($session->ended_at?->toAtomString())->toBe('2026-10-04T10:10:00+00:00')
-            ->and($session->exit_path)->toBe('/later')
-            ->and($session->duration_milliseconds)->toBe(600000)
-            ->and($session->bounced_at)->toBeNull();
+        $event = SignalEvent::query()->withoutOwnerScope()->where('tracked_property_id', $propertyId)->sole();
+
+        expect($session->signal_identity_id)->toBe($event->signal_identity_id)
+            ->and($session->bounced_at)->not->toBeNull();
     }
 });
 
@@ -231,7 +244,6 @@ it('serializes overlapping session transactions in deterministic lock order', fu
         ];
         $laterPayload = [
             'event_name' => 'custom.session-overlap',
-            'anonymous_id' => 'eng-overlap-anon-b-' . Str::lower(Str::random(6)),
             'session_identifier' => $sessionIdentifier,
             'session_started_at' => '2026-10-04T10:00:00Z',
             'occurred_at' => '2026-10-04T10:10:00Z',

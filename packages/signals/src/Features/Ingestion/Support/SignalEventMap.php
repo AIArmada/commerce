@@ -133,6 +133,14 @@ final class SignalEventMap
                     ['property' => 'click', 'type' => 'model'],
                 ],
             ],
+            'AIArmada\\Customers\\Events\\CustomerCreated' => [
+                'method' => 'recordCustomerCreated',
+                'arguments' => [['property' => 'customer', 'type' => 'model']],
+            ],
+            'AIArmada\\Membership\\Events\\MembershipApplicationApproved' => [
+                'method' => 'recordMembershipApplicationApproved',
+                'arguments' => [['property' => 'application', 'type' => 'model']],
+            ],
         ][$eventClass] ?? null;
     }
 }

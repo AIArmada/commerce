@@ -79,6 +79,11 @@ export function createSignalsTransport(options) {
       });
     }).then(function (response) {
       if (!response || closed) return;
+      if (response.status === 401 || response.status === 403) {
+        clear();
+        if (typeof options.onConsentDenied === 'function') options.onConsentDenied();
+        return;
+      }
       if (!response.ok) {
         if (response.status >= 400 && response.status < 500 && response.status !== 429) retry = [];
         return;
