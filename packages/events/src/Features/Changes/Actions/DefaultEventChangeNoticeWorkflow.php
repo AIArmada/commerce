@@ -13,7 +13,7 @@ use AIArmada\Events\Features\Changes\Models\EventUpdate;
 use AIArmada\Events\Platform\EventWriteGuard;
 use Illuminate\Support\Facades\DB;
 
-final class DefaultEventChangeNoticeWorkflow implements EventChangeNoticeWorkflow
+final readonly class DefaultEventChangeNoticeWorkflow implements EventChangeNoticeWorkflow
 {
     /**
      * @param  array<string, mixed>  $options

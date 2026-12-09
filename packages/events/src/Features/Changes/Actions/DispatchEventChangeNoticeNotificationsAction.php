@@ -11,10 +11,10 @@ use AIArmada\Events\Features\Changes\Models\EventChangeLog;
 use AIArmada\Events\Features\Changes\Models\EventUpdate;
 use AIArmada\Events\Platform\EventWriteGuard;
 
-final class DispatchEventChangeNoticeNotificationsAction
+final readonly class DispatchEventChangeNoticeNotificationsAction
 {
     public function __construct(
-        private readonly EventChangeNoticeNotificationDispatcher $dispatcher,
+        private EventChangeNoticeNotificationDispatcher $dispatcher,
     ) {}
 
     public function handle(string $changeLogId): void

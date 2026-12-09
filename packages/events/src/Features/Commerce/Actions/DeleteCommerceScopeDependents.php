@@ -8,11 +8,11 @@ use AIArmada\Events\Contracts\EventSeatingDriver;
 use AIArmada\Events\Contracts\EventTicketingDriver;
 use Illuminate\Support\Facades\DB;
 
-final class DeleteCommerceScopeDependents
+final readonly class DeleteCommerceScopeDependents
 {
     public function __construct(
-        private readonly EventTicketingDriver $ticketing,
-        private readonly EventSeatingDriver $seating,
+        private EventTicketingDriver $ticketing,
+        private EventSeatingDriver $seating,
     ) {}
 
     public function deleteForScope(string $scopeType, string $scopeId, ?string $morphClass = null): void

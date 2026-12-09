@@ -12,10 +12,10 @@ use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
-final class AssertEventTicketTypePricingConsistencyAction
+final readonly class AssertEventTicketTypePricingConsistencyAction
 {
     public function __construct(
-        private readonly CatalogApi $catalog,
+        private CatalogApi $catalog,
     ) {}
 
     public function handle(string $ticketTypeId): void

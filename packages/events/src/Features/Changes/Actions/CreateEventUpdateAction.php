@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class CreateEventUpdateAction
+final readonly class CreateEventUpdateAction
 {
     /** @param array<string, mixed> $attributes */
     public function handle(array $attributes): EventUpdate

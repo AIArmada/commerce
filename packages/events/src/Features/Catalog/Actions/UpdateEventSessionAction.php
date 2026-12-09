@@ -17,10 +17,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
-final class UpdateEventSessionAction
+final readonly class UpdateEventSessionAction
 {
     public function __construct(
-        private readonly EventContentNormalizer $contentNormalizer,
+        private EventContentNormalizer $contentNormalizer,
     ) {}
 
     /**

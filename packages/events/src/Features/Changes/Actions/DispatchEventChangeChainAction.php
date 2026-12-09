@@ -14,10 +14,10 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-final class DispatchEventChangeChainAction
+final readonly class DispatchEventChangeChainAction
 {
     public function __construct(
-        private readonly CatalogApi $catalog,
+        private CatalogApi $catalog,
     ) {}
 
     /**

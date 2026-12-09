@@ -20,14 +20,14 @@ use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-final class IssueEventRegistrationPassesAction implements EventPassIssuanceService
+final readonly class IssueEventRegistrationPassesAction implements EventPassIssuanceService
 {
     public function __construct(
-        private readonly RegistrationsApi $registrations,
-        private readonly EventTicketingDriver $ticketing,
-        private readonly CatalogApi $catalog,
-        private readonly EventRegistrationScopeResolver $scopeResolver,
-        private readonly LifecyclePolicy $lifecycle,
+        private RegistrationsApi $registrations,
+        private EventTicketingDriver $ticketing,
+        private CatalogApi $catalog,
+        private EventRegistrationScopeResolver $scopeResolver,
+        private LifecyclePolicy $lifecycle,
     ) {}
 
     /**

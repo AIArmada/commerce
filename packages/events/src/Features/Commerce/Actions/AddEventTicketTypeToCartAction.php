@@ -14,10 +14,10 @@ use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
-final class AddEventTicketTypeToCartAction
+final readonly class AddEventTicketTypeToCartAction
 {
     public function __construct(
-        private readonly EventCartDriver $cartDriver,
+        private EventCartDriver $cartDriver,
     ) {}
 
     /**

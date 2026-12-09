@@ -20,14 +20,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-final class CreateRegistrationsFromOrderAction
+final readonly class CreateRegistrationsFromOrderAction
 {
     public function __construct(
-        private readonly RegistrationServiceInterface $registrationService,
-        private readonly EventRegistrationScopeResolver $scopeResolver,
-        private readonly EventRegistrationEligibility $eligibility,
-        private readonly RegistrationsApi $registrationsApi,
-        private readonly EventOrderDriver $orders,
+        private RegistrationServiceInterface $registrationService,
+        private EventRegistrationScopeResolver $scopeResolver,
+        private EventRegistrationEligibility $eligibility,
+        private RegistrationsApi $registrationsApi,
+        private EventOrderDriver $orders,
     ) {}
 
     /**

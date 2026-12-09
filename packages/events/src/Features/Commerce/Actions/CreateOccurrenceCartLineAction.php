@@ -11,11 +11,11 @@ use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class CreateOccurrenceCartLineAction
+final readonly class CreateOccurrenceCartLineAction
 {
     public function __construct(
-        private readonly CatalogApi $catalog,
-        private readonly AddEventTicketTypeToCartAction $addToCart,
+        private CatalogApi $catalog,
+        private AddEventTicketTypeToCartAction $addToCart,
     ) {}
 
     /**

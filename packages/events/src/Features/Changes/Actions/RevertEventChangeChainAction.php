@@ -11,7 +11,7 @@ use AIArmada\Events\Platform\EventWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
-final class RevertEventChangeChainAction
+final readonly class RevertEventChangeChainAction
 {
     public function handle(string $changeLogId): void
     {
