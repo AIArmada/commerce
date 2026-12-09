@@ -20,9 +20,6 @@ use Illuminate\Support\Facades\Auth;
 
 final readonly class CycleCountAction
 {
-    /**
-     * Create the cycle count action for a record.
-     */
     public static function make(string $name = 'cycle_count'): Action
     {
         return Action::make($name)

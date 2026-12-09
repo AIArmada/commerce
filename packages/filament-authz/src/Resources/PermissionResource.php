@@ -46,7 +46,6 @@ class PermissionResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        // Spatie permissions are global records; the model has no tenant scope to opt out of.
         return parent::getEloquentQuery();
     }
 

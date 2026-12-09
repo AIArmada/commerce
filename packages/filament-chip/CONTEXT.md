@@ -35,6 +35,7 @@ keywords:
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
 - Native Filament exporters are framework entrypoints; they are not domain actions. Persisted export records and queued jobs from older namespaces are not migrated or aliased.
+- Livewire-exposed analytics periods accept only the supported ranges (otherwise reset to 30) so tampered values cannot trigger unbounded scans. Payout aggregates convert CHIP Send major units once at the integration boundary with explicit half-up rounding.
 
 ## Decide fast
 - Use when: CHIP transaction visibility.

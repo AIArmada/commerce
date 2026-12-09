@@ -30,12 +30,6 @@ use Illuminate\Support\Facades\Gate;
 use Throwable;
 use UnitEnum;
 
-/**
- * Fulfillment queue page for processing orders ready to ship.
- *
- * This page displays orders in "Processing" state and allows warehouse
- * staff to create shipments with tracking numbers.
- */
 class FulfillmentQueue extends Page implements HasTable
 {
     use InteractsWithTable;
@@ -315,9 +309,6 @@ class FulfillmentQueue extends Page implements HasTable
         return $handler instanceof FulfillmentHandler ? $handler->availableCarriers() : [];
     }
 
-    /**
-     * Get the URL to view an order.
-     */
     private function hasPackageUnits(Order $order): bool
     {
         return $order->items->contains(fn ($item): bool => PackageUnit::hasShippableComponents($item));

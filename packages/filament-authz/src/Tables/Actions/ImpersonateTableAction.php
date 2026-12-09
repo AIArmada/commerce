@@ -14,24 +14,6 @@ use Filament\Panel;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Table action to impersonate a user.
- *
- * Add this action to the UserResource table to allow impersonation.
- *
- * @example
- * ```php
- * use AIArmada\FilamentAuthz\Tables\Actions\ImpersonateTableAction;
- *
- * public static function table(Table $table): Table
- * {
- *     return $table
- *         ->actions([
- *             ImpersonateTableAction::make(),
- *         ]);
- * }
- * ```
- */
 class ImpersonateTableAction extends Action
 {
     public static function getDefaultName(): ?string
@@ -117,10 +99,6 @@ class ImpersonateTableAction extends Action
         return $manager->canAccessTarget($record);
     }
 
-    /**
-     * Verify the acting user has permission to perform impersonation.
-     * Called both from canImpersonate() (visibility) and impersonate() (execution).
-     */
     private function isActorAuthorizedToImpersonate(Authenticatable $actor): bool
     {
         return app(ImpersonationActorAuth::class)->isAuthorized($actor, function () use ($actor): bool {
@@ -138,12 +116,6 @@ class ImpersonateTableAction extends Action
         });
     }
 
-    /**
-     * Impersonate the given user.
-     *
-     * Returns true to signal to Filament that the action completed successfully
-     * and should not continue processing (which would trigger another Livewire request).
-     */
     protected function impersonate(Model $record, string $redirectTo = '/'): bool
     {
         if (! $record instanceof Authenticatable) {
@@ -190,10 +162,6 @@ class ImpersonateTableAction extends Action
         return false;
     }
 
-    /**
-     * Validate that the redirect path is an allowed panel path.
-     * Rejects absolute URLs and any path not matching a registered panel.
-     */
     private function sanitizeRedirectPath(string $path): string
     {
         if ($path === '' || preg_match('/^[a-zA-Z][a-zA-Z0-9+\-.]*:\/\//', $path) === 1 || ! str_starts_with($path, '/') || str_starts_with($path, '//')) {

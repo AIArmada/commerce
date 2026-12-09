@@ -20,14 +20,6 @@ use function Laravel\Prompts\note;
 use function Laravel\Prompts\select;
 use function Laravel\Prompts\warning;
 
-/**
- * Generate a seeder file from existing roles and permissions.
- *
- * Features:
- * - Cleaner seeder output
- * - Option for permissions only or with roles
- * - Better formatting
- */
 class SeederCommand extends Command
 {
     use Prohibitable;
@@ -292,9 +284,6 @@ PHP;
             $guard = $data['guard'];
             $permissions = $data['permissions'];
 
-            // Role, permission, and guard names are admin-controlled; var_export()
-            // keeps the generated string literals valid PHP. A single reused
-            // variable avoids collisions between sanitized role names.
             $code .= '        $role = Role::findOrCreate(' . var_export($roleName, true) . ', ' . var_export($guard, true) . ");\n";
 
             if (! empty($permissions)) {

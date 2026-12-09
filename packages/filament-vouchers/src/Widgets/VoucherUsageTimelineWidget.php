@@ -21,10 +21,6 @@ use Illuminate\Support\Collection;
 use Livewire\Attributes\Lazy;
 use Livewire\Attributes\Locked;
 
-/**
- * Displays voucher usage history as a timeline
- * Uses existing voucher_usage table data - no database changes needed!
- */
 #[Lazy]
 final class VoucherUsageTimelineWidget extends Widget
 {
@@ -255,9 +251,6 @@ final class VoucherUsageTimelineWidget extends Widget
         ];
     }
 
-    /**
-     * Get customer name from redeemed by relationship
-     */
     protected function getCustomerName(VoucherUsage $usage): string
     {
         if (! $usage->redeemedBy) {
@@ -275,9 +268,6 @@ final class VoucherUsageTimelineWidget extends Widget
         return (string) ($usage->user_identifier ?? 'Guest');
     }
 
-    /**
-     * Get icon for event based on usage details
-     */
     protected function getEventIcon(VoucherUsage $usage): string
     {
         if ($usage->isOrderRedemption()) {
@@ -291,9 +281,6 @@ final class VoucherUsageTimelineWidget extends Widget
         return 'heroicon-o-check-circle';
     }
 
-    /**
-     * Get color for event based on usage details
-     */
     protected function getEventColor(VoucherUsage $usage): string
     {
         if ($usage->isOrderRedemption()) {

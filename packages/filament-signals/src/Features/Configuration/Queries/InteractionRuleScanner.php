@@ -18,11 +18,6 @@ use RecursiveIteratorIterator;
 
 final class InteractionRuleScanner
 {
-    /**
-     * Safety bounds for local source scans: the candidate cap alone does not
-     * bound work when a tree holds thousands of files or huge generated
-     * views, so files and bytes are capped independently.
-     */
     public const MAX_SCAN_FILES = 500;
 
     public const MAX_SCAN_FILE_BYTES = 262144;

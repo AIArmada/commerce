@@ -11,13 +11,6 @@ use AIArmada\Promotions\Support\PromotionPerformanceInsights;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
-/**
- * Owner-scoped, short-TTL cache in front of the promotion analytics engine.
- *
- * The underlying insights aggregate orders on every call, which is too
- * expensive to run on each widget render. Reads stay owner-isolated via
- * OwnerCache keys; the engine itself remains the source of truth.
- */
 final class CachedPromotionInsights
 {
     public function __construct(

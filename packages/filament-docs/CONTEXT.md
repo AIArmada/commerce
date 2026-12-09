@@ -33,6 +33,7 @@ keywords:
 - Filament tenancy is not a security boundary; revalidate every submitted ID server-side (owner scope).
 - If behavior or calculations change, move them to `docs` and keep this package UI-only.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
+- Document UI abilities use dedicated namespaces and never reuse the CHIP `purchase.*` namespace, so granting payment visibility never grants document access.
 
 ## Decide fast
 - Use when: Document admin UI.

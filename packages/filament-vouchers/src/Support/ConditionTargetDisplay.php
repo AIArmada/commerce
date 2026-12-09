@@ -7,13 +7,6 @@ namespace AIArmada\FilamentVouchers\Support;
 use AIArmada\Cart\Conditions\ConditionTarget;
 use Throwable;
 
-/**
- * Crash-safe reads of stored condition-target definitions.
- *
- * Legacy or hand-edited rows can hold definitions the current DSL parser
- * rejects; display and edit hydration must fall back to the default preset
- * instead of breaking the whole page.
- */
 final class ConditionTargetDisplay
 {
     public static function dsl(mixed $definition): string

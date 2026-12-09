@@ -150,9 +150,6 @@ class FilamentShippingPlugin implements Plugin
         return $this;
     }
 
-    /**
-     * Check if a feature is enabled in config, with safe fallback for tests.
-     */
     protected function isFeatureEnabled(string $key, bool $default = true): bool
     {
         try {

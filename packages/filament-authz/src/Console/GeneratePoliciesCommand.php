@@ -18,14 +18,6 @@ use function Laravel\Prompts\note;
 use function Laravel\Prompts\select;
 use function Laravel\Prompts\warning;
 
-/**
- * Generate Laravel policies for Filament resources.
- *
- * Features:
- * - Cleaner policy stubs
- * - Support for UUID models
- * - Proper type hints
- */
 class GeneratePoliciesCommand extends Command
 {
     use Prohibitable;
@@ -200,8 +192,6 @@ class GeneratePoliciesCommand extends Command
 
             $needsModel = in_array($methodName, ['view', 'update', 'delete', 'restore', 'forceDelete', 'replicate'], true);
 
-            // Permission names are discovery-derived but can contain quotes;
-            // var_export() keeps the generated string literal valid PHP.
             $permissionLiteral = var_export($permission, true);
 
             if ($needsModel) {

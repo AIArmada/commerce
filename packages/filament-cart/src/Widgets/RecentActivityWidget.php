@@ -12,9 +12,6 @@ use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Database\Eloquent\Builder;
 
-/**
- * Recent cart activity feed widget.
- */
 class RecentActivityWidget extends BaseWidget
 {
     public static function canView(): bool

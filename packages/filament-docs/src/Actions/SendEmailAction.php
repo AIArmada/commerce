@@ -21,9 +21,6 @@ use Throwable;
 
 final readonly class SendEmailAction
 {
-    /**
-     * Create the send email action.
-     */
     public static function make(string $name = 'send_email'): Action
     {
         return Action::make($name)

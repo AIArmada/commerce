@@ -14,16 +14,6 @@ use Filament\Panel;
 use Filament\Support\Concerns\EvaluatesClosures;
 use Throwable;
 
-/**
- * Filament Authz Plugin with comprehensive fluent API.
- *
- * Features:
- * - Multi-panel support with per-panel configuration
- * - Tenant-scoped permissions (optional)
- * - Central app mode for multi-tenant architectures
- * - Customizable layout (grid columns, checkbox columns, section spans)
- * - Localized permission labels
- */
 class FilamentAuthzPlugin implements Plugin
 {
     use EvaluatesClosures;
@@ -125,13 +115,6 @@ class FilamentAuthzPlugin implements Plugin
         return $plugin;
     }
 
-    /**
-     * Resolve this plugin's instance for a panel (current panel by default).
-     *
-     * Returns null outside a panel context or when the panel does not
-     * register this plugin. Readers prefer the instance's explicit
-     * per-panel overrides and fall back to global config.
-     */
     public static function resolveForPanel(?Panel $panel = null): ?static
     {
         try {
@@ -446,12 +429,6 @@ class FilamentAuthzPlugin implements Plugin
         return $this;
     }
 
-    /**
-     * Configure as central app for multi-tenant architectures.
-     *
-     * In central app mode, the RoleResource shows a team selector
-     * so admins can manage roles across all tenants from a single panel.
-     */
     public function centralApp(bool | Closure $condition = true): static
     {
         $this->centralApp = $condition;

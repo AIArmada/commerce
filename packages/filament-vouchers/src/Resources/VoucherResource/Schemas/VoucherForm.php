@@ -34,19 +34,11 @@ use InvalidArgumentException;
 
 final class VoucherForm
 {
-    /**
-     * Maximum display value for the voucher amount field: percentages are
-     * capped at 100, other types are unbounded.
-     */
     public static function maxValueForType(?string $type): ?int
     {
         return $type === VoucherType::Percentage->value ? 100 : null;
     }
 
-    /**
-     * Normalize a repeater upline value without truncating fractional
-     * percentages.
-     */
     public static function normalizeUplineValue(mixed $state, ?string $type): mixed
     {
         if ($state === null || $state === '') {

@@ -32,6 +32,7 @@ keywords:
 - Filament tenancy is not a security boundary; revalidate every submitted ID server-side (owner scope).
 - If behavior or calculations change, move them to `promotions` and keep this package UI-only.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
+- `CachedPromotionInsights` is an owner-scoped, short-TTL `OwnerCache` cache in front of the promotion analytics engine (which aggregates orders on every call); the engine remains the source of truth.
 
 ## Decide fast
 - Use when: Promotion admin UI.

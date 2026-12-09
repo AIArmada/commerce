@@ -18,12 +18,6 @@ use Filament\Contracts\Plugin;
 use Filament\Panel;
 use Filament\Widgets\Widget;
 
-/**
- * Filament CHIP Plugin
- *
- * Provides admin panel integration for CHIP payment gateway data.
- * Resources are grouped by audience: operator (default) and developer.
- */
 final class FilamentChipPlugin implements Plugin
 {
     private bool $hasOperatorResources = true;
@@ -48,9 +42,6 @@ final class FilamentChipPlugin implements Plugin
         return 'filament-chip';
     }
 
-    /**
-     * Enable operator-facing resources (default: transactions, purchases, clients).
-     */
     public function operatorResources(bool $enabled = true): static
     {
         $this->hasOperatorResources = $enabled;

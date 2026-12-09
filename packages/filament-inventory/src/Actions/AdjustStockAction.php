@@ -20,9 +20,6 @@ use Illuminate\Support\Facades\Auth;
 
 final readonly class AdjustStockAction
 {
-    /**
-     * Create the adjust stock action for a record.
-     */
     public static function make(string $name = 'adjust_stock'): Action
     {
         return Action::make($name)

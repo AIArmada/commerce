@@ -30,9 +30,6 @@ use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Throwable;
 
-/**
- * Action to record a payment against a document.
- */
 final readonly class RecordPaymentAction
 {
     public static function make(): Action

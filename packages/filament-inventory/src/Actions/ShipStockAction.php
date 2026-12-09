@@ -23,9 +23,6 @@ use Illuminate\Support\Facades\Auth;
 
 final readonly class ShipStockAction
 {
-    /**
-     * Create the ship stock action for a record.
-     */
     public static function make(string $name = 'ship_stock'): Action
     {
         return Action::make($name)

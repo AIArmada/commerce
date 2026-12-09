@@ -52,9 +52,6 @@ final class FilamentCartServiceProvider extends PackageServiceProvider
         ];
     }
 
-    /**
-     * Register event listeners for cart synchronization
-     */
     protected function registerEventListeners(): void
     {
         if ((bool) config('filament-cart.notifications.abandoned_cart.enabled', true)) {

@@ -45,8 +45,6 @@ final class FilamentVouchersServiceProvider extends PackageServiceProvider
 
     protected function registerLivewireComponents(): void
     {
-        // Register all widget components with Livewire
-        // Class-based components require manual registration
         Livewire::component(
             'a-i-armada.filament-vouchers.widgets.voucher-usage-timeline-widget',
             Widgets\VoucherUsageTimelineWidget::class

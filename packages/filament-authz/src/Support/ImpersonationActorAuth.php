@@ -6,14 +6,6 @@ namespace AIArmada\FilamentAuthz\Support;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 
-/**
- * Memoize impersonation actor-authorization verdicts for the current request.
- *
- * Table visibility checks run once per row for the same actor; without
- * memoization every row pays for a role reload. The binding is
- * container-scoped (see FilamentAuthzServiceProvider), so verdicts never
- * leak across requests under Octane.
- */
 final class ImpersonationActorAuth
 {
     /** @var array<string, bool> */

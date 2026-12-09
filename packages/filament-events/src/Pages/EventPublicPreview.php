@@ -41,11 +41,6 @@ final class EventPublicPreview extends Page
 
     public function mount(?string $eventId = null): void
     {
-        // Uniform 404: missing, malformed, and cross-owner ids are
-        // indistinguishable, so the URL never leaks event existence across
-        // owners. The UUID check also keeps malformed ids from reaching a
-        // uuid-typed column comparison (a 500 on PostgreSQL) — events use
-        // HasUuids keys.
         if ($eventId === null || $eventId === '' || ! Str::isUuid($eventId)) {
             abort(404);
         }

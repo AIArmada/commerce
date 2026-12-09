@@ -37,10 +37,6 @@ final class InventoryValuationWidget extends StatsOverviewWidget
 
         $currency = config('inventory.defaults.currency', 'MYR');
         $totalValueMinor = $valuation['total_value'];
-        /**
-         * ValuationService returns integer minor units; average cost rounds half-up
-         * because a fractional minor unit cannot be represented in money storage.
-         */
         $averageUnitCostMinor = $valuation['total_quantity'] > 0
             ? (int) round($valuation['total_value'] / $valuation['total_quantity'], 0, PHP_ROUND_HALF_UP)
             : 0;

@@ -43,9 +43,6 @@ final class RedemptionTrendChart extends ChartWidget
 
     protected function getData(): array
     {
-        // The Livewire filter is tamperable input: only the offered ranges
-        // are accepted, anything else falls back to the 30-day default so a
-        // forged value cannot force a multi-million-iteration render.
         $days = in_array($this->filter, ['7', '14', '30', '90'], true)
             ? (int) $this->filter
             : 30;

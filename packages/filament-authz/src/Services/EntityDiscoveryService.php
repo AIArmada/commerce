@@ -14,9 +14,6 @@ use Filament\Widgets\Widget;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
-/**
- * Discovers Filament entities (Resources, Pages, Widgets) and generates permission names.
- */
 class EntityDiscoveryService
 {
     public function __construct(

@@ -11,17 +11,6 @@ use Illuminate\Http\Request;
 use Spatie\Permission\PermissionRegistrar;
 use Symfony\Component\HttpFoundation\Response;
 
-/**
- * Middleware that syncs the Spatie permissions team context with the current Filament tenant.
- *
- * Add this to your panel's tenant middleware when using multi-tenancy:
- *
- * ```php
- * ->tenantMiddleware([
- *     SyncAuthzTenant::class,
- * ], isPersistent: true)
- * ```
- */
 class SyncAuthzTenant
 {
     /**

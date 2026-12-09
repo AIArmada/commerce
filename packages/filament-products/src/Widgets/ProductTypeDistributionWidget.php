@@ -13,9 +13,6 @@ use AIArmada\Products\Models\Product;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
-/**
- * Displays catalog distribution across physical, digital, service, and subscription offerings.
- */
 final class ProductTypeDistributionWidget extends BaseWidget
 {
     public static function canView(): bool

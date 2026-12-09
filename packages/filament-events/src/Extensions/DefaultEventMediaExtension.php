@@ -11,14 +11,6 @@ use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
 use Spatie\MediaLibrary\HasMedia;
 
-/**
- * Default event media section: cover, poster, and gallery uploads.
- *
- * Registered out of the box via `filament-events.resources.event_form_extensions`.
- * Hosts with different media needs can remove or replace it in config; the
- * collections and conversions come from the `events` package media profile.
- * Resolves the configured event model before rendering uploads.
- */
 final class DefaultEventMediaExtension implements EventFormExtension
 {
     /**

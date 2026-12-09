@@ -18,9 +18,6 @@ use Livewire\Attributes\Lazy;
 use Livewire\Attributes\Locked;
 use Throwable;
 
-/**
- * Widget showing cart usage statistics for a voucher
- */
 #[Lazy]
 final class VoucherCartStatsWidget extends BaseWidget
 {
@@ -68,9 +65,6 @@ final class VoucherCartStatsWidget extends BaseWidget
         return $stats;
     }
 
-    /**
-     * Get count of active carts using this voucher
-     */
     protected function getActiveCartsCount(): int
     {
         if (! $this->record instanceof Voucher) {

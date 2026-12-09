@@ -14,11 +14,6 @@ use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
 use UnitEnum;
 
-/**
- * Cart analytics dashboard page.
- *
- * Provides an overview of cart activity and abandonment.
- */
 class CartDashboard extends Page
 {
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-chart-bar';

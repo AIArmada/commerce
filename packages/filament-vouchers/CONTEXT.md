@@ -36,6 +36,9 @@ keywords:
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
 - Voucher UI factories compose native Filament `Action` instances using the existing names and form, confirmation and authorization contracts. Domain APIs are typed callback dependencies resolved by Filament when invoked; do not resolve owner-specific services during rendering.
+- Money form state stores integer cents and basis points (`1050` displays as `10.50`); the voucher amount field caps percentages at 100 while other types stay unbounded.
+- Widget Livewire inputs are tamperable: the redemption trend accepts only its offered ranges and otherwise falls back to 30 days, and voucher suggestions pass the record key (never the code), resolving the code server-side in the current owner scope. Savings estimates delegate to the domain discount calculator so they cannot drift from checkout math.
+- Condition-target display and edit hydration fall back to the default preset when a legacy or hand-edited definition is rejected by the current DSL parser, instead of breaking the page.
 
 ## Decide fast
 - Use when: Voucher admin UI.

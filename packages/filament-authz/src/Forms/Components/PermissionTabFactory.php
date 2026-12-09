@@ -407,12 +407,6 @@ final class PermissionTabFactory
             ]);
     }
 
-    /**
-     * Maximum direct-permission options rendered in the role editor. The
-     * checkbox list renders every option into the DOM, so the pluck is
-     * bounded; direct (non-discovered) permissions beyond this indicate a
-     * modeling problem — discovered resource permissions should be used.
-     */
     public const int MAX_DIRECT_PERMISSION_OPTIONS = 500;
 
     /**
@@ -490,12 +484,6 @@ final class PermissionTabFactory
             ->all());
     }
 
-    /**
-     * Set permission state from record for edit/view operations.
-     *
-     * Every checkbox section calls this during hydration, so the relation is
-     * loaded once and reused instead of issuing one pluck per section.
-     */
     public static function setPermissionStateForRecord(CheckboxList $component, ?Model $record): void
     {
         if ($record === null || method_exists($record, 'permissions') === false) {
@@ -578,9 +566,6 @@ final class PermissionTabFactory
         return Str::headline($label);
     }
 
-    /**
-     * Escape a value interpolated into a single-quoted visibleJs expression.
-     */
     public static function escapeForVisibleJs(string $value): string
     {
         return str_replace(

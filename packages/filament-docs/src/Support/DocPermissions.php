@@ -6,12 +6,6 @@ namespace AIArmada\FilamentDocs\Support;
 
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 
-/**
- * Dedicated ability namespaces for the documents UI.
- *
- * These intentionally do not reuse the CHIP `purchase.*` namespace: granting
- * payment visibility must never grant document access.
- */
 final class DocPermissions
 {
     public const string DOCUMENT = 'document';

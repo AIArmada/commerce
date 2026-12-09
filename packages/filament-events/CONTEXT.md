@@ -39,6 +39,8 @@ keywords:
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
 - Native importers, exporters, and their owner-aware queued jobs reside under EntryPoints. Preserve actor policy checks and captured owner context in each queue phase. This is a clean FQCN cutover, with no aliases or migration of old export/import history or queued payloads; drain old jobs before upgrading.
+- Public preview returns a uniform 404 for missing, malformed and cross-owner ids so event existence never leaks across owners; the UUID check also keeps malformed ids from reaching a PostgreSQL uuid-column comparison (500).
+- Create-only import rows enforce the registered Laravel policies for the target record.
 
 ## Decide fast
 - Use when: Event operations UI.

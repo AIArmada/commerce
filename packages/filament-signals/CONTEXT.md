@@ -34,6 +34,8 @@ keywords:
 - Filament tenancy is not a security boundary; revalidate every submitted ID server-side (owner scope).
 - If behavior or calculations change, move them to `signals` and keep this package UI-only.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
+- Interaction-rule source scans cap files and bytes independently; a candidate cap alone does not bound work on large trees or generated views.
+- The signals dashboard must never inherit the default `/` route: a gated plugin page claiming the panel home route would 403 everyone without its ability instead of landing on the panel redirect.
 
 ## Decide fast
 - Use when: Analytics dashboards UI.

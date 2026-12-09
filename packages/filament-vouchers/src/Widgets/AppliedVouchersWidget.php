@@ -102,9 +102,6 @@ final class AppliedVouchersWidget extends BaseWidget
         return 'Vouchers currently applied to this cart';
     }
 
-    /**
-     * Get query builder for applied vouchers
-     */
     protected function getAppliedVouchersQuery(): mixed
     {
         if (! $this->record instanceof Cart) {

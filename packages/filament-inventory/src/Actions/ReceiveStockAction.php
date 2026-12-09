@@ -22,9 +22,6 @@ use Illuminate\Support\Facades\Auth;
 
 final readonly class ReceiveStockAction
 {
-    /**
-     * Create the receive stock action for a record.
-     */
     public static function make(string $name = 'receive_stock'): Action
     {
         return Action::make($name)

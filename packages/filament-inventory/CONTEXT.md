@@ -34,6 +34,7 @@ keywords:
 - Filament tenancy is not a security boundary; revalidate every submitted ID server-side (owner scope).
 - If behavior or calculations change, move them to `inventory` and keep this package UI-only.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
+- Valuation amounts are integer minor units; average cost rounds half-up because a fractional minor unit cannot be represented in money storage.
 
 ## Decide fast
 - Use when: Inventory operations UI.

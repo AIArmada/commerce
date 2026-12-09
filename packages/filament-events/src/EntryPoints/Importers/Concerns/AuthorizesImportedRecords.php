@@ -8,9 +8,6 @@ use Filament\Actions\Imports\Exceptions\RowImportFailedException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Gate;
 
-/**
- * Enforces registered Laravel policies for create-only import rows.
- */
 trait AuthorizesImportedRecords
 {
     protected function authorizeRecordCreate(): void

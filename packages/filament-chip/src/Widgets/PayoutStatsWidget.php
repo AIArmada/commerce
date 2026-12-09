@@ -92,8 +92,6 @@ final class PayoutStatsWidget extends BaseWidget
             fn (): string => (string) $query->sum('amount'),
         );
 
-        // CHIP stores Send amounts in major units; convert the aggregate once
-        // at the integration boundary with explicit half-up rounding.
         $scale = 10 ** MoneyFormatter::precisionFor((string) config('filament-chip.default_currency', 'MYR'));
 
         return BigDecimal::of($totalMajor)->multipliedBy($scale)->toScale(0, RoundingMode::HalfUp)->toInt();

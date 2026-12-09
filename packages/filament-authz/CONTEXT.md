@@ -36,6 +36,9 @@ keywords:
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
 - Impersonation page and leave factories compose native Filament actions. Resolve current-session impersonation and scoped actor authorization collaborators at invocation; never retain them in the factory. The page action checks actor/target eligibility again before execution. Successful switching requires a full non-SPA redirect to a sanitized return URL. Non-Eloquent authenticatables use the explicit `target:` factory argument; the POST menu item is created via `LeaveImpersonationAction::asMenuItem()`.
+- Panel access resolves in order: configurable super-admin role, then the `panel.{panelId}` permission, then denied. Panel permissions are auto-discovered from registered panels. Page and widget authz use discovered permissions (never hardcoded names) with super-admin bypass and graceful fallback when a permission is not found; the case format of generated permission names is configurable.
+- Super admins can impersonate by default and cannot be impersonated by default. Impersonation actor verdicts are memoized in a container-scoped binding per request, so they never leak across Octane requests.
+- Panel entity exclusions resolve per panel first (fluent setting wins over global config), keeping multi-panel discovery isolated.
 
 ## Decide fast
 - Use when: Admin UI for roles/users/impersonation.

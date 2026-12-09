@@ -65,8 +65,6 @@ class AnalyticsDashboardPage extends Page
     {
         abort_unless(static::canAccess(), 403);
 
-        // Livewire-exposed period is user input: accept only the supported
-        // ranges so a tampered value cannot trigger unbounded scans.
         if (! in_array($this->period, ['7', '30', '90'], true)) {
             $this->period = '30';
         }

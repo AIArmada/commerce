@@ -38,9 +38,6 @@ use Livewire\Attributes\Lazy;
 use Livewire\Attributes\Locked;
 use Throwable;
 
-/**
- * Smart widget that suggests eligible vouchers based on cart contents
- */
 #[Lazy]
 final class VoucherSuggestionsWidget extends Widget
 {
@@ -145,13 +142,6 @@ final class VoucherSuggestionsWidget extends Widget
         }
     }
 
-    /**
-     * Apply a suggested voucher.
-     *
-     * The blade passes the voucher record key (never the code) so quoted
-     * payloads cannot break out of the Livewire action argument; the code
-     * is resolved server-side inside the current owner scope.
-     */
     public function applySuggestion(string $voucherId): void
     {
         abort_unless($this->record instanceof Cart && CartSnapshotAccess::canApply($this->record), 403);
@@ -262,13 +252,6 @@ final class VoucherSuggestionsWidget extends Widget
         return $voucher;
     }
 
-    /**
-     * Calculate potential savings for a voucher.
-     *
-     * Estimates delegate to the domain discount calculator so checkout math
-     * cannot drift from suggestions; unpersisted models fall back to the
-     * local simple-type estimate.
-     */
     protected function calculatePotentialSavings(Voucher $voucher, int $cartTotal, ?VoucherData $snapshot = null): int
     {
         if ($voucher->exists) {
@@ -294,9 +277,6 @@ final class VoucherSuggestionsWidget extends Widget
         };
     }
 
-    /**
-     * Generate recommendation text
-     */
     protected function generateRecommendation(Voucher $voucher, int $cartTotal, int $potentialSavings): string
     {
         if ($voucher->type === VoucherType::FreeShipping) {

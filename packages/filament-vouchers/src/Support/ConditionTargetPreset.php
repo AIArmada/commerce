@@ -9,9 +9,6 @@ use AIArmada\Cart\Conditions\Enums\ConditionPhase;
 use AIArmada\Cart\Conditions\Target;
 use Throwable;
 
-/**
- * Provides friendly labels and helpers for common condition targeting presets.
- */
 enum ConditionTargetPreset: string
 {
     case CartSubtotal = 'cart_subtotal';

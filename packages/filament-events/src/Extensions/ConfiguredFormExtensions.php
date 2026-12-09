@@ -9,7 +9,6 @@ use AIArmada\FilamentEvents\Contracts\EventOccurrenceFormExtension;
 use AIArmada\FilamentEvents\Contracts\TermFormExtension;
 use Filament\Schemas\Components\Component;
 
-/** Resolves host-configured UI extensions without sharing mutable components. */
 final class ConfiguredFormExtensions
 {
     /**
