@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Support\SignalCurrency;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -17,7 +18,7 @@ use InvalidArgumentException;
  * @property string $tracked_property_id
  * @property string|null $owner_type
  * @property string|null $owner_id
- * @property \Carbon\CarbonImmutable $hour_start
+ * @property CarbonImmutable $hour_start
  * @property int $unique_identities
  * @property int $unique_visitors
  * @property int $sessions
