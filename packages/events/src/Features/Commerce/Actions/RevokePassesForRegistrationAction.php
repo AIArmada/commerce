@@ -7,11 +7,11 @@ namespace AIArmada\Events\Features\Commerce\Actions;
 use AIArmada\Events\Contracts\EventTicketingDriver;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 
-final class RevokePassesForRegistrationAction
+final readonly class RevokePassesForRegistrationAction
 {
     public function __construct(
-        private readonly EventTicketingDriver $ticketing,
-        private readonly RegistrationsApi $registrations,
+        private EventTicketingDriver $ticketing,
+        private RegistrationsApi $registrations,
     ) {}
 
     /**

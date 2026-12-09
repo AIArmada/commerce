@@ -7,11 +7,11 @@ namespace AIArmada\Events\Features\Commerce\Actions;
 use AIArmada\Events\Contracts\EventSeatingDriver;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 
-final class ReleaseSeatsOnRegistrationRefundedAction
+final readonly class ReleaseSeatsOnRegistrationRefundedAction
 {
     public function __construct(
-        private readonly EventSeatingDriver $seating,
-        private readonly RegistrationsApi $registrations,
+        private EventSeatingDriver $seating,
+        private RegistrationsApi $registrations,
     ) {}
 
     public function handle(string $registrationId): int

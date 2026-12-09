@@ -7,11 +7,11 @@ namespace AIArmada\Events\Features\Commerce\Actions;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\Events\Platform\EventWriteGuard;
 
-final class FulfillEventOrderAction
+final readonly class FulfillEventOrderAction
 {
     public function __construct(
-        private readonly RegistrationsApi $registrations,
-        private readonly FulfillEventOrderItemAction $fulfillItem,
+        private RegistrationsApi $registrations,
+        private FulfillEventOrderItemAction $fulfillItem,
     ) {}
 
     public function handle(string $registrationId): void

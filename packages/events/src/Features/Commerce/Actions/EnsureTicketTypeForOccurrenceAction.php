@@ -9,11 +9,11 @@ use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Platform\EventWriteGuard;
 use InvalidArgumentException;
 
-final class EnsureTicketTypeForOccurrenceAction
+final readonly class EnsureTicketTypeForOccurrenceAction
 {
     public function __construct(
-        private readonly EventTicketingDriver $ticketing,
-        private readonly CatalogApi $catalog,
+        private EventTicketingDriver $ticketing,
+        private CatalogApi $catalog,
     ) {}
 
     /**

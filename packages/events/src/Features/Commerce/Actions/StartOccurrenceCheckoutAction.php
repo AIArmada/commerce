@@ -6,10 +6,10 @@ namespace AIArmada\Events\Features\Commerce\Actions;
 
 use AIArmada\Events\Contracts\EventCheckoutIntentResolver;
 
-final class StartOccurrenceCheckoutAction
+final readonly class StartOccurrenceCheckoutAction
 {
     public function __construct(
-        private readonly EventCheckoutIntentResolver $checkoutIntentResolver,
+        private EventCheckoutIntentResolver $checkoutIntentResolver,
     ) {}
 
     public function handle(string $scopeType, string $scopeId, string $registrationId): mixed

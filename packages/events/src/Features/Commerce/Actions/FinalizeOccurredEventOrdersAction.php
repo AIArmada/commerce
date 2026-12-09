@@ -9,12 +9,12 @@ use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\Events\Platform\EventWriteGuard;
 use InvalidArgumentException;
 
-final class FinalizeOccurredEventOrdersAction
+final readonly class FinalizeOccurredEventOrdersAction
 {
     public function __construct(
-        private readonly CatalogApi $catalog,
-        private readonly RegistrationsApi $registrations,
-        private readonly FulfillEventOrderAction $fulfillOrder,
+        private CatalogApi $catalog,
+        private RegistrationsApi $registrations,
+        private FulfillEventOrderAction $fulfillOrder,
     ) {}
 
     public function handle(string $scopeType, string $scopeId): void

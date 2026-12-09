@@ -6,10 +6,10 @@ namespace AIArmada\Events\Features\Commerce\Actions;
 
 use AIArmada\Events\Contracts\EventOrderItemFulfillmentResolver;
 
-final class FulfillEventOrderItemAction
+final readonly class FulfillEventOrderItemAction
 {
     public function __construct(
-        private readonly EventOrderItemFulfillmentResolver $fulfillmentResolver,
+        private EventOrderItemFulfillmentResolver $fulfillmentResolver,
     ) {}
 
     public function handle(string $registrationItemId): void

@@ -8,10 +8,10 @@ use AIArmada\Events\Contracts\EventSeatingDriver;
 use AIArmada\Events\Exceptions\InconsistentSeatingModeException;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 
-final class EnsureEventScopeSeatingAction
+final readonly class EnsureEventScopeSeatingAction
 {
     public function __construct(
-        private readonly EventSeatingDriver $seating,
+        private EventSeatingDriver $seating,
     ) {}
 
     /**

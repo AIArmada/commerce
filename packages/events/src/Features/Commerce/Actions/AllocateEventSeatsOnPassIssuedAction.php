@@ -6,10 +6,10 @@ namespace AIArmada\Events\Features\Commerce\Actions;
 
 use AIArmada\Events\Contracts\EventSeatingDriver;
 
-final class AllocateEventSeatsOnPassIssuedAction
+final readonly class AllocateEventSeatsOnPassIssuedAction
 {
     public function __construct(
-        private readonly EventSeatingDriver $seating,
+        private EventSeatingDriver $seating,
     ) {}
 
     public function handle(string $passId): void

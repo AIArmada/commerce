@@ -8,10 +8,10 @@ use AIArmada\Events\Contracts\EventSeatingDriver;
 use AIArmada\Seating\Contracts\SeatingMode;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 
-final class EnsureCartSeatHoldAction
+final readonly class EnsureCartSeatHoldAction
 {
     public function __construct(
-        private readonly EventSeatingDriver $seating,
+        private EventSeatingDriver $seating,
     ) {}
 
     /**
