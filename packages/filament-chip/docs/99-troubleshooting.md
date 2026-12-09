@@ -39,7 +39,7 @@ FilamentChipPlugin::make()
 **Causes:**
 1. Owner scoping filtering out all records
 2. No data synced from CHIP
-3. Wrong database table prefix
+3. Wrong database connection prefix
 
 **Solutions:**
 
@@ -52,11 +52,9 @@ Purchase::withoutOwnerScope()->count();  // Should show total
 // 2. Verify data exists
 DB::table('chip_purchases')->count();
 
-// 3. Check table prefix in config
-// config/chip.php
-'database' => [
-    'table_prefix' => 'chip_',
-],
+// 3. Check the connection prefix in config/database.php
+// CHIP tables are fixed logical names (chip_purchases, chip_clients, ...);
+// any physical prefix comes from the Laravel database connection.
 ```
 
 ### Widgets Not Showing Stats

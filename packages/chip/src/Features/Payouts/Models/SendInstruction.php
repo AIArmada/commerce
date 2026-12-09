@@ -85,10 +85,7 @@ class SendInstruction extends ChipIntegerModel
         };
     }
 
-    public function getTable(): string
-    {
-        return (string) config('chip.database.table_prefix', 'chip_') . 'send_instructions';
-    }
+    protected $table = 'chip_send_instructions';
 
     /**
      * @return array<string, string>

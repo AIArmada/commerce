@@ -106,10 +106,7 @@ class Client extends ChipModel
         });
     }
 
-    public function getTable(): string
-    {
-        return (string) config('chip.database.table_prefix', 'chip_') . 'clients';
-    }
+    protected $table = 'chip_clients';
 
     /**
      * @return array<string, string>

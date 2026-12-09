@@ -33,6 +33,7 @@ keywords:
 6. `docs/02-installation.md` when setup or publishing changes are involved
 
 ## Guardrails
+- Fixed logical tables: `chip_purchases`, `chip_payments`, `chip_clients`, `chip_customers`, `chip_bank_accounts`, `chip_send_instructions`, `chip_send_limits`, `chip_send_webhooks`, `chip_company_statements`; all model and migration access follows the Laravel connection prefix. Webhook deliveries use the shared `webhook_calls` table owned by commerce-support.
 - Owns models, actions, services, events, calculations, and persistence rules.
 - If admin UI changes too, audit `filament-chip`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
@@ -45,7 +46,7 @@ keywords:
 ## Key surfaces
 - Models: `BankAccount`, `Features/Collect/Models/ChipCustomerLink`, `ChipIntegerModel`, `ChipModel`, `Client`, `CompanyStatement`, `Payment`, `Purchase`, `SendInstruction`, `SendLimit`
 - Actions/Services: `Actions/DispatchChipWebhookAction`, `Actions/Purchases/CancelPurchase`, `Actions/Purchases/CapturePurchase`, `Actions/Purchases/ChargePurchase`, `Actions/Purchases/CreatePurchase`, `Actions/Purchases/RefundPurchase`, `Actions/Purchases/SyncPurchaseRefundState`
-- Config `chip.php`: `database`, `table_prefix`, `environment`, `collect`, `base_url`, `api_key`, `brand_id`, `public_key`, `send`
+- Config `chip.php`: `environment`, `collect`, `base_url`, `api_key`, `brand_id`, `public_key`, `send`
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

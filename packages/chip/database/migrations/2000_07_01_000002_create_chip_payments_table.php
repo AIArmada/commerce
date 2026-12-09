@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tablePrefix = config('chip.database.table_prefix', 'chip_');
-
-        Schema::create($tablePrefix . 'payments', function (Blueprint $table): void {
+        Schema::create('chip_payments', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('purchase_id');
 

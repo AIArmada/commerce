@@ -75,10 +75,7 @@ class CompanyStatement extends ChipModel
         };
     }
 
-    public function getTable(): string
-    {
-        return (string) config('chip.database.table_prefix', 'chip_') . 'company_statements';
-    }
+    protected $table = 'chip_company_statements';
 
     /**
      * @return array<string, string>

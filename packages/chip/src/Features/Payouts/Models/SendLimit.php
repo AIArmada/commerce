@@ -77,10 +77,7 @@ class SendLimit extends ChipIntegerModel
         };
     }
 
-    public function getTable(): string
-    {
-        return (string) config('chip.database.table_prefix', 'chip_') . 'send_limits';
-    }
+    protected $table = 'chip_send_limits';
 
     /**
      * @return array<string, string>

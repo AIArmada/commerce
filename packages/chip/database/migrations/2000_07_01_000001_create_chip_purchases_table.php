@@ -11,9 +11,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tablePrefix = config('chip.database.table_prefix', 'chip_');
-
-        Schema::create($tablePrefix . 'purchases', function (Blueprint $table): void {
+        Schema::create('chip_purchases', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('type')->default('purchase');
             $table->bigInteger('created_on');
@@ -112,19 +110,17 @@ return new class extends Migration
             $table->index('order_id');
             $table->index(['payment_method', 'status', 'created_at']);
             $table->index(['status', 'created_at']);
+            $table->index('metadata', 'chip_purchases_metadata_gin_index', 'gin');
         });
-
-        $tableName = $tablePrefix . 'purchases';
-        DB::statement("CREATE INDEX chip_purchases_metadata_gin_index ON \"{$tableName}\" USING GIN (\"metadata\")");
 
         DB::statement("
             CREATE INDEX chip_purchases_metadata_cart_id_idx
-            ON {$tablePrefix}purchases ((metadata->>'cart_id'))
+            ON chip_purchases ((metadata->>'cart_id'))
         ");
 
         DB::statement("
             CREATE INDEX chip_purchases_status_cart_id_idx
-            ON {$tablePrefix}purchases (status, ((metadata->>'cart_id')))
+            ON chip_purchases (status, ((metadata->>'cart_id')))
         ");
     }
 };

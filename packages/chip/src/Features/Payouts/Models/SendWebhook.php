@@ -32,10 +32,7 @@ class SendWebhook extends ChipIntegerModel
         'updated_at',
     ];
 
-    public function getTable(): string
-    {
-        return (string) config('chip.database.table_prefix', 'chip_') . 'send_webhooks';
-    }
+    protected $table = 'chip_send_webhooks';
 
     /**
      * @return array<string, string>

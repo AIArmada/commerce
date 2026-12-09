@@ -14,7 +14,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function (): void {
-    config(['chip.owner.enabled' => false, 'chip.database.table_prefix' => 'chip_']);
+    config(['chip.owner.enabled' => false]);
 });
 
 it('persists the complete remote bank account and creates an exact-cent payout', function (): void {

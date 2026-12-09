@@ -43,10 +43,7 @@ class ChipCustomerLink extends ChipModel
         return $this->morphTo();
     }
 
-    public function getTable(): string
-    {
-        return (string) config('chip.database.table_prefix', 'chip_') . 'customers';
-    }
+    protected $table = 'chip_customers';
 
     /**
      * @return array<string, string>

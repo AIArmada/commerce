@@ -12,7 +12,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
-use Override;
 use Spatie\WebhookClient\Models\WebhookCall;
 
 /**
@@ -113,11 +112,7 @@ class Webhook extends WebhookCall
         });
     }
 
-    #[Override]
-    public function getTable(): string
-    {
-        return 'webhook_calls';
-    }
+    protected $table = 'webhook_calls';
 
     /**
      * @param  Builder<static>  $query

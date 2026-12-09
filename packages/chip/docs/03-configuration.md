@@ -8,15 +8,7 @@ The `config/chip.php` file contains all package settings organized by concern.
 
 ## Database
 
-```php
-'database' => [
-    'table_prefix' => env('CHIP_TABLE_PREFIX', 'chip_'),
-],
-```
-
-| Key | Description | Default |
-|-----|-------------|---------|
-| `table_prefix` | Prefix for all CHIP tables | `chip_` |
+CHIP owns `chip_purchases`, `chip_payments`, `chip_clients`, `chip_customers`, `chip_bank_accounts`, `chip_send_instructions`, `chip_send_limits`, `chip_send_webhooks`, and `chip_company_statements` as fixed logical table names. Webhook deliveries are stored on the shared `webhook_calls` table owned by commerce-support. Configure physical prefixes on the Laravel database connection.
 
 All database JSON columns use PostgreSQL JSONB.
 

@@ -58,10 +58,7 @@ class BankAccount extends ChipIntegerModel
         return (string) str($this->status ?? 'unknown')->headline();
     }
 
-    public function getTable(): string
-    {
-        return (string) config('chip.database.table_prefix', 'chip_') . 'bank_accounts';
-    }
+    protected $table = 'chip_bank_accounts';
 
     /**
      * @return array<string, string>

@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tablePrefix = config('chip.database.table_prefix', 'chip_');
-
-        Schema::create($tablePrefix . 'send_webhooks', function (Blueprint $table): void {
+        Schema::create('chip_send_webhooks', function (Blueprint $table): void {
             // CHIP Send webhooks use integer identifiers instead of UUIDs
             $table->integer('id')->primary();
 

@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tablePrefix = config('chip.database.table_prefix', 'chip_');
-
-        Schema::create($tablePrefix . 'bank_accounts', function (Blueprint $table): void {
+        Schema::create('chip_bank_accounts', function (Blueprint $table): void {
             $table->integer('id')->primary(); // API uses integer IDs, not UUIDs
 
             $table->string('account_number');

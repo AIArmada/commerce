@@ -4,15 +4,13 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        $table = (string) config('chip.database.table_prefix', 'chip_') . 'customers';
-        Schema::create($table, function (Blueprint $table): void {
+        Schema::create('chip_customers', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuidMorphs('subject');
             $table->nullableUuidMorphs('owner');
@@ -21,8 +19,7 @@ return new class extends Migration
             $table->timestampsTz();
 
             $table->unique(['subject_type', 'subject_id']);
+            $table->index('metadata', 'chip_customers_metadata_gin_index', 'gin');
         });
-
-        DB::statement("CREATE INDEX chip_customers_metadata_gin_index ON \"{$table}\" USING GIN (\"metadata\")");
     }
 };

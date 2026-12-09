@@ -122,10 +122,7 @@ class Payment extends ChipModel
         return $this->belongsTo(Purchase::class, 'purchase_id');
     }
 
-    public function getTable(): string
-    {
-        return (string) config('chip.database.table_prefix', 'chip_') . 'payments';
-    }
+    protected $table = 'chip_payments';
 
     /**
      * @return array<string, string>

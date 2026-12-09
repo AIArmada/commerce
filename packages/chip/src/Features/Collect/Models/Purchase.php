@@ -229,10 +229,7 @@ class Purchase extends ChipModel
         });
     }
 
-    public function getTable(): string
-    {
-        return (string) config('chip.database.table_prefix', 'chip_') . 'purchases';
-    }
+    protected $table = 'chip_purchases';
 
     protected static function booted(): void
     {

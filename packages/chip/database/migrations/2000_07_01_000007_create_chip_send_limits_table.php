@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tablePrefix = config('chip.database.table_prefix', 'chip_');
-
-        Schema::create($tablePrefix . 'send_limits', function (Blueprint $table): void {
+        Schema::create('chip_send_limits', function (Blueprint $table): void {
             $table->integer('id')->primary();
 
             // CHIP Send expresses these amounts in major currency units (for example, 1 = RM1).

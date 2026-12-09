@@ -21,10 +21,6 @@ if (is_string($sendWebhookKeysEnv)) {
 }
 
 return [
-    'database' => [
-        'table_prefix' => env('CHIP_TABLE_PREFIX', 'chip_'),
-    ],
-
     'environment' => env('CHIP_ENVIRONMENT', 'sandbox'),
 
     'collect' => [
