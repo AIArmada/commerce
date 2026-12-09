@@ -164,6 +164,7 @@ final class SignalEventMap
             'AIArmada\\Ticketing\\Events\\PassIssued' => ['integration' => 'ticketing', 'name' => 'ticket.pass.issued', 'kind' => 'pass', 'subject' => 'pass', 'timestamp' => 'issuedAt'],
             'AIArmada\\Cashier\\Events\\PaymentSucceeded' => ['integration' => 'cashier', 'name' => 'cashier.payment.succeeded', 'kind' => 'payment', 'subject' => 'payment', 'timestamp' => null],
             'AIArmada\\Cashier\\Events\\PaymentFailed' => ['integration' => 'cashier', 'name' => 'cashier.payment.failed', 'kind' => 'payment', 'subject' => 'payment', 'timestamp' => null],
+            'AIArmada\\Rewards\\Events\\RewardProgramVersionPublished' => ['integration' => 'rewards', 'name' => 'reward.program.version.published', 'kind' => 'reference', 'subject' => 'versionId', 'timestamp' => 'occurredAt'],
             'AIArmada\\Growth\\Events\\ExperimentCreated' => ['integration' => 'growth', 'name' => 'growth.experiment.created', 'kind' => 'reference', 'subject' => 'experimentId', 'timestamp' => 'occurredAt'],
         ];
     }

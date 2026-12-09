@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Programs\Actions;
 
+use AIArmada\Rewards\Events\RewardProgramVersionPublished;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgramPublication;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgramVersion;
@@ -146,6 +147,13 @@ final readonly class PublishRewardProgramVersionAction
                 ]);
 
                 $locked->forceFill(['current_version_id' => $version->getKey()])->save();
+
+                event(new RewardProgramVersionPublished(
+                    versionId: (string) $version->getKey(),
+                    ownerType: $locked->owner_type,
+                    ownerId: $locked->owner_id === null ? null : (string) $locked->owner_id,
+                    occurredAt: $publishedAt,
+                ));
 
                 return $version->refresh();
             } catch (QueryException $exception) {
