@@ -206,7 +206,7 @@ final readonly class IdentifySignalIdentity
 
         if (is_string($seenAt) && $seenAt !== '') {
             try {
-                return CarbonImmutable::parse($seenAt);
+                return CarbonImmutable::parse($seenAt)->utc();
             } catch (InvalidFormatException) {
             }
         }
