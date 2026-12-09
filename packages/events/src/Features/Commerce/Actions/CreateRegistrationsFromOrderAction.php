@@ -266,13 +266,6 @@ final readonly class CreateRegistrationsFromOrderAction
         return $ids;
     }
 
-    /**
-     * A genuinely free ticket stays on the canonical free path even when
-     * sibling paid tickets make the scope Mixed. Genuineness comes from the
-     * ticket catalog price, never from the order line total: a paid line
-     * discounted to zero keeps paid semantics (flag-gated capacity), while a
-     * zero-price ticket always enforces scope capacity.
-     */
     private function isMixedScopeFreeTicket(EventRegistrationScopeData $scope, TicketType $ticketType): bool
     {
         return $scope->pricingMode === PricingMode::Mixed

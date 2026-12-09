@@ -120,12 +120,6 @@ class VenueSpace extends Model
         return $this->hasMany(EventLocation::class, 'venue_space_id');
     }
 
-    /**
-     * A persisted venue_id change would leave attached VenueFacility rows
-     * pointing at the old venue, so reparenting is rejected while any
-     * facility is attached. Remove the space facilities first, then move the
-     * space. Spaces without facilities move freely in either direction.
-     */
     private function guardVenueReference(): void
     {
         $venueId = $this->getAttribute('venue_id');

@@ -232,12 +232,6 @@ final class VenueFacility extends Model
         }
     }
 
-    /**
-     * Only null is a legitimate empty place id. Non-string values and empty
-     * strings are rejected instead of being silently treated as null, so a
-     * malformed inbound id can never bypass the existence checks or persist
-     * unchecked.
-     */
     private function normalizePlaceId(mixed $value, string $field): ?string
     {
         if ($value === null) {

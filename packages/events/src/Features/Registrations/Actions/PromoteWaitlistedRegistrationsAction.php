@@ -45,12 +45,6 @@ final readonly class PromoteWaitlistedRegistrationsAction
         });
     }
 
-    /**
-     * Promote every waitlisted registration in request order.
-     *
-     * Promotion stops when the next reservation does not fit the remaining
-     * capacity so later requests cannot overtake earlier ones.
-     */
     public function handleScope(string $scopeType, string $scopeId): int
     {
         return DB::transaction(function () use ($scopeType, $scopeId): int {

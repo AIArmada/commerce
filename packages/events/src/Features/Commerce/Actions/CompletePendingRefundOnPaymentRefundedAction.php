@@ -11,9 +11,6 @@ use AIArmada\Events\Platform\CommerceIntegration;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-/**
- * Completes an event registration refund after an asynchronous provider webhook confirms it.
- */
 final readonly class CompletePendingRefundOnPaymentRefundedAction
 {
     public function __construct(

@@ -14,8 +14,6 @@ abstract class RegistrationStatus extends State
 
     public static function config(): StateConfig
     {
-        // Spatie rebuilds this config (including a directory scan) on every
-        // state instantiation, i.e. on every status attribute read.
         return self::$configCache[static::class] ??= self::buildConfig();
     }
 

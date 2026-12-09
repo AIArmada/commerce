@@ -15,7 +15,6 @@ final class DefaultEventTranslationProvider implements EventTranslationProvider
             return null;
         }
 
-        /** @see HasCommerceTranslations::translate() */
         $result = $target->translate($field, $locale);
 
         return is_string($result) ? $result : null;

@@ -130,11 +130,6 @@ class EventRegistrationQuestion extends Model implements Sortable
         return $this->belongsTo($modelClass, 'event_session_id');
     }
 
-    /**
-     * Keep question ordering independent for each event/occurrence/session
-     * scope. Without this, creating a question for one event could continue
-     * the global order sequence from another event.
-     */
     public function buildSortQuery(): Builder
     {
         return static::query()

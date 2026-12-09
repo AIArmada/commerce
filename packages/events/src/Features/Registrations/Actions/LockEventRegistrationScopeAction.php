@@ -8,12 +8,6 @@ use AIArmada\Events\Data\EventRegistrationScopeData;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Serializes capacity-sensitive registration writes for one event scope.
- *
- * Locks run parent-first (event, occurrence, session) so sibling sessions
- * contending on their shared occurrence aggregate serialize in one order.
- */
 final readonly class LockEventRegistrationScopeAction
 {
     public function handle(EventRegistrationScopeData $scope): void

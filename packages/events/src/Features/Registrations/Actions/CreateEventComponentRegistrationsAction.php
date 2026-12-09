@@ -17,12 +17,6 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-/**
- * Creates event registrations for ticketing components.
- *
- * Ticketing owns component discovery; events owns the event-registration
- * projection because ticketing cannot depend on this package's event models.
- */
 final readonly class CreateEventComponentRegistrationsAction
 {
     public function __construct(

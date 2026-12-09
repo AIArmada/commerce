@@ -94,13 +94,6 @@ class EventRegistration extends Model
     use Notifiable;
     use ScopesByEventOwner;
 
-    /**
-     * Registration statuses that reserve capacity.
-     *
-     * `interested` is deliberately excluded: optional free RSVPs must not
-     * consume seats. Seats are reserved when an interested registration is
-     * promoted to confirmed.
-     */
     public const array CAPACITY_BLOCKING_STATUSES = [
         'pending',
         'confirmed',
@@ -178,13 +171,6 @@ class EventRegistration extends Model
         ];
     }
 
-    /**
-     * Set the initial registration state before the model is persisted.
-     *
-     * Any registered state may be used for an explicit import or fixture
-     * creation. Every later change must use transitionStatus() so its
-     * lifecycle timestamp is recorded together with the state transition.
-     */
     public function initializeStatus(RegistrationStatusState | string $status): static
     {
         if ($this->exists) {
@@ -202,14 +188,6 @@ class EventRegistration extends Model
         return $this;
     }
 
-    /**
-     * Transition a persisted registration and record its lifecycle time.
-     *
-     * Set `$overwriteLifecycleTimestamp` to false when returning from a
-     * temporary state, so the original lifecycle timestamp remains intact.
-     * A same-state call only prepares lifecycle timestamps: callers persist
-     * them when they need the repair.
-     */
     public function transitionStatus(RegistrationStatusState | string $status, bool $overwriteLifecycleTimestamp = true): static
     {
         if (! $this->exists) {

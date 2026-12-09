@@ -17,9 +17,6 @@ use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Orchestrates paid event registration refunds via the Orders and Checkout abstractions.
- */
 final readonly class ProcessEventRegistrationRefundAction
 {
     public function __construct(

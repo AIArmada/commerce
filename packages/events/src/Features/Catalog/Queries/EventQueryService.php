@@ -87,9 +87,6 @@ final class EventQueryService
             ->get();
     }
 
-    /**
-     * Event slugs are not unique, so the earliest created match wins.
-     */
     public function findBySlug(string $slug): ?Model
     {
         $eventClass = ModelResolver::eventClass();

@@ -46,6 +46,11 @@ keywords:
 - Clone media only after the outer database transaction commits; storage is not transactional.
 - Language and involvement synchronization replaces rows only in the persisted event/occurrence/session scope. Preserve organizers unless explicitly included in the role filter; reject roles outside it. Resolve scope from persisted identity, not dirty attributes.
 - Primary occurrence schedule changes for published, postponed, delayed and rescheduled occurrences use the lifecycle workflow, including open-ended schedules. Live or terminal occurrences refuse schedule changes; identical schedules are no-ops while non-schedule attributes can change.
+- EventSeriesItem is the aggregate model; EventSeriesItemPivot is the native BelongsToMany adapter. Non-unique event slugs resolve to the earliest created match. Default translations follow HasCommerceTranslations::translate().
+- Provider webhook confirmation completes asynchronous registration refunds. Orders remain the financial source of truth; restore only ticket inventory represented by the refunded registration, not all admissions on the order. Genuinely free tickets are determined from catalog price, not discounted order totals; they always enforce capacity even in a mixed scope, whereas paid tickets discounted to zero retain paid semantics.
+- Ticketing owns component discovery; Events owns the registration projection. Acquire capacity locks parent-first (event, occurrence, session). Waitlist promotion preserves request order and stops at the first reservation that cannot fit.
+- Interested registrations do not reserve seats; confirmation does. Initial imports may choose a registered state, but subsequent transitions record lifecycle time. Temporary-state restoration can preserve the original lifecycle timestamp; same-state transitions prepare timestamps for explicit persistence. Cache Spatie state configuration to avoid repeated directory scans on every attribute read.
+- Question ordering is independent for each event/occurrence/session. Only null is a valid empty facility place ID; malformed values must not bypass existence checks. A space with attached facilities cannot be moved to another venue until those facilities are removed.
 
 ## Decide fast
 - Use when: Event scheduling, venues, registrations, attendance, governance, search indexing.

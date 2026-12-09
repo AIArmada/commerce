@@ -9,13 +9,6 @@ use AIArmada\Events\Contracts\EventTicketingDriver;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Restores ticket inventory for the admissions that were actually refunded.
- *
- * Orders can contain several admissions. The order refund event therefore
- * remains the financial source of truth, while the registration event restores
- * only the inventory represented by that registration's ticket item.
- */
 final readonly class RestoreTicketInventoryOnRegistrationRefundedAction
 {
     public function __construct(

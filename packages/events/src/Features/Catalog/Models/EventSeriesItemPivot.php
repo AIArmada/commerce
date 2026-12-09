@@ -8,13 +8,6 @@ use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
-/**
- * Pivot representation of an event-series item.
- *
- * EventSeriesItem remains the package's aggregate model; this class provides
- * the BelongsToMany adapter for hosts that expose series as an attachable
- * relation.
- */
 final class EventSeriesItemPivot extends Pivot
 {
     use HasUuids;
