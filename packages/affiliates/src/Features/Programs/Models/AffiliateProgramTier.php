@@ -56,10 +56,7 @@ class AffiliateProgramTier extends Model implements Auditable
         'benefits' => 'array',
     ];
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.program_tiers', 'affiliate_program_tiers');
-    }
+    protected $table = 'affiliate_program_tiers';
 
     /**
      * @return BelongsTo<AffiliateProgram, $this>

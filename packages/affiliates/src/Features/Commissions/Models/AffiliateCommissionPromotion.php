@@ -63,10 +63,7 @@ class AffiliateCommissionPromotion extends Model implements Auditable
         'affiliate_ids' => 'array',
     ];
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.commission_promotions', 'affiliate_commission_promotions');
-    }
+    protected $table = 'affiliate_commission_promotions';
 
     public function isActive(): bool
     {

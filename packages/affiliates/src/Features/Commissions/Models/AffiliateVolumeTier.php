@@ -49,10 +49,7 @@ class AffiliateVolumeTier extends Model implements Auditable
         'commission_rate_basis_points' => 'integer',
     ];
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.volume_tiers', 'affiliate_volume_tiers');
-    }
+    protected $table = 'affiliate_volume_tiers';
 
     /**
      * Tier currency; volume thresholds are denominated in this code.

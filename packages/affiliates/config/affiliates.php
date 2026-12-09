@@ -2,46 +2,7 @@
 
 declare(strict_types=1);
 
-$tablePrefix = env('AFFILIATES_TABLE_PREFIX', 'affiliate_');
-$tables = [
-    'affiliates' => $tablePrefix . 'affiliates',
-    'attributions' => $tablePrefix . 'attributions',
-    'conversions' => $tablePrefix . 'conversions',
-    'payouts' => $tablePrefix . 'payouts',
-    'payout_events' => $tablePrefix . 'payout_events',
-    'support_tickets' => $tablePrefix . 'support_tickets',
-    'support_messages' => $tablePrefix . 'support_messages',
-    'tax_documents' => $tablePrefix . 'tax_documents',
-    'touchpoints' => $tablePrefix . 'touchpoints',
-    'ranks' => $tablePrefix . 'ranks',
-    'upline' => $tablePrefix . 'upline',
-    'rank_histories' => $tablePrefix . 'rank_histories',
-    'daily_stats' => $tablePrefix . 'daily_stats',
-    'fraud_signals' => $tablePrefix . 'fraud_signals',
-    'balances' => $tablePrefix . 'balances',
-    'payout_methods' => $tablePrefix . 'payout_methods',
-    'payout_holds' => $tablePrefix . 'payout_holds',
-    'programs' => $tablePrefix . 'programs',
-    'program_tiers' => $tablePrefix . 'program_tiers',
-    'program_memberships' => $tablePrefix . 'program_memberships',
-    'program_creatives' => $tablePrefix . 'program_creatives',
-    'creative_asset_cleanups' => $tablePrefix . 'creative_asset_cleanups',
-    'links' => $tablePrefix . 'links',
-    'commission_rules' => $tablePrefix . 'commission_rules',
-    'volume_tiers' => $tablePrefix . 'volume_tiers',
-    'commission_promotions' => $tablePrefix . 'commission_promotions',
-    'commission_templates' => $tablePrefix . 'commission_templates',
-    'credentials' => $tablePrefix . 'credentials',
-    'ownership_capabilities' => $tablePrefix . 'ownership_capabilities',
-    'claims' => $tablePrefix . 'claims',
-];
-
 return [
-    'database' => [
-        'table_prefix' => $tablePrefix,
-        'tables' => $tables,
-    ],
-
     'currency' => [
         'default' => env('AFFILIATES_DEFAULT_CURRENCY', 'MYR'),
         'percentage_scale' => env('AFFILIATES_PERCENTAGE_SCALE', 100), // basis points (100 = 1%)

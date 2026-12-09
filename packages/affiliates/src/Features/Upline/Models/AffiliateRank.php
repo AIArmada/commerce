@@ -73,10 +73,7 @@ class AffiliateRank extends Model implements Auditable
         'metadata' => 'array',
     ];
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.ranks', 'affiliate_ranks');
-    }
+    protected $table = 'affiliate_ranks';
 
     public function toQualifiedRank(): QualifiedRank
     {

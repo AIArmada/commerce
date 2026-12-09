@@ -68,10 +68,7 @@ class AffiliateProgramMembership extends Pivot
         'custom_terms' => 'array',
     ];
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.program_memberships', 'affiliate_program_memberships');
-    }
+    protected $table = 'affiliate_program_memberships';
 
     /**
      * @return BelongsTo<AffiliateProgram, $this>

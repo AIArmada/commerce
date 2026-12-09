@@ -71,10 +71,7 @@ class AffiliateTaxDocument extends Model implements Auditable
         'sent_at' => 'immutable_datetime',
     ];
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.tax_documents', 'affiliate_tax_documents');
-    }
+    protected $table = 'affiliate_tax_documents';
 
     public function isGenerated(): bool
     {

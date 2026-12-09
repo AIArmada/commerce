@@ -30,7 +30,7 @@ final readonly class ReadLinkConversions implements LinkConversionReader
             return false;
         }
 
-        $attributions = $connection->table((string) config('affiliates.database.tables.attributions', 'affiliate_attributions'))
+        $attributions = $connection->table('affiliate_attributions')
             ->where('affiliate_link_id', $linkId)->select('id');
 
         return AffiliateConversion::query()->withoutOwnerScope()
@@ -49,9 +49,9 @@ final readonly class ReadLinkConversions implements LinkConversionReader
 
         $affiliate = app(AffiliateReferenceReader::class)->ownerReference($affiliateId, $connectionIdentity, includeGlobal: true)
             ?? throw new ModelNotFoundException('Affiliate not found.');
-        $links = $connection->table((string) config('affiliates.database.tables.links', 'affiliate_links'))
+        $links = $connection->table('affiliate_links')
             ->where('affiliate_id', $affiliateId)->where('program_id', $programId)->select('id');
-        $attributions = $connection->table((string) config('affiliates.database.tables.attributions', 'affiliate_attributions'))
+        $attributions = $connection->table('affiliate_attributions')
             ->where('affiliate_id', $affiliateId)->whereIn('affiliate_link_id', clone $links)->select('id');
 
         $query = AffiliateConversion::query()->where('affiliate_id', $affiliateId);

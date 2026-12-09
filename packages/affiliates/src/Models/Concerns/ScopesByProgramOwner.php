@@ -89,7 +89,7 @@ trait ScopesByProgramOwner
         OwnerContext::assertResolvedOrExplicitGlobal($owner);
 
         return OwnerQuery::applyToQueryBuilder(
-            $connection->table((string) config('affiliates.database.tables.programs', 'affiliate_programs'))->select('id'),
+            $connection->table('affiliate_programs')->select('id'),
             $owner,
             ! OwnerScopeOverride::suppressIncludeGlobal() && $config->includeGlobal,
             $config->ownerTypeColumn,

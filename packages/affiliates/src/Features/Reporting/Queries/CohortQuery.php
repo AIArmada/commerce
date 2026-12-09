@@ -307,7 +307,7 @@ final class CohortQuery implements CohortApi
         $connection = $this->connection();
 
         $this->attributions->assertSharedConnection(spl_object_id($connection));
-        $attributionsTable = (string) config('affiliates.database.tables.attributions', 'affiliate_attributions');
+        $attributionsTable = 'affiliate_attributions';
         $sourceExpression = "COALESCE(aa.source, 'direct')";
         $revenueExpression = 'COALESCE(c.value_minor, 0)';
 
@@ -526,7 +526,7 @@ final class CohortQuery implements CohortApi
     {
         $this->conversions->assertConnection(spl_object_id($this->connection()));
 
-        return (string) config('affiliates.database.tables.conversions', 'affiliate_conversions');
+        return 'affiliate_conversions';
     }
 
     private function applyConversionsOwnerScope(QueryBuilder $query, string $conversionsTable): void

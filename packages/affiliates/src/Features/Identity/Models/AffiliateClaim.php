@@ -58,10 +58,7 @@ class AffiliateClaim extends Model
         'revoked_at' => 'immutable_datetime',
     ];
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.claims', 'affiliate_claims');
-    }
+    protected $table = 'affiliate_claims';
 
     /**
      * @return BelongsTo<Affiliate, $this>

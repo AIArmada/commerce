@@ -338,9 +338,9 @@ describe('AffiliateProgramMembership Model', function (): void {
         expect($membership->expires_at)->toBeInstanceOf(CarbonImmutable::class);
     });
 
-    test('uses correct table name from config', function (): void {
+    test('uses canonical table name', function (): void {
         $membership = new AffiliateProgramMembership;
 
-        expect($membership->getTable())->toBe(config('affiliates.database.tables.program_memberships', 'affiliate_program_memberships'));
+        expect($membership->getTable())->toBe('affiliate_program_memberships');
     });
 });

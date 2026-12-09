@@ -149,11 +149,6 @@ class AffiliateAttribution extends Model
         );
     }
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.attributions', parent::getTable());
-    }
-
     public function scopeActive(Builder $query): Builder
     {
         return $query->where(function (Builder $builder): void {

@@ -51,8 +51,5 @@ class AffiliateUpline extends Model implements Auditable
         return 'affiliates';
     }
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.upline', 'affiliate_upline');
-    }
+    protected $table = 'affiliate_upline';
 }

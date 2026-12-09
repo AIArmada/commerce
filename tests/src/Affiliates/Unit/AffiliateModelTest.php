@@ -657,9 +657,9 @@ describe('Affiliate Model - Cascade Deletes', function (): void {
 });
 
 describe('Affiliate Model - Table Configuration', function (): void {
-    test('uses correct table name from config', function (): void {
+    test('uses canonical table name', function (): void {
         $affiliate = new Affiliate;
-        expect($affiliate->getTable())->toBe('affiliate_affiliates');
+        expect($affiliate->getTable())->toBe('affiliates');
     });
 });
 
@@ -773,5 +773,5 @@ it('honors an aliased table for self-join queries', function (): void {
     $affiliate->setTable('affiliate_alias');
 
     expect($affiliate->getTable())->toBe('affiliate_alias')
-        ->and($default)->toBe(config('affiliates.database.tables.affiliates', 'affiliates'));
+        ->and($default)->toBe('affiliates');
 });

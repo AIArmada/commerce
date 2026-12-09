@@ -58,10 +58,7 @@ final class AffiliatePayoutOperation extends Model
 
     protected $hidden = ['provider_reference'];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('affiliates.database.tables.payout_operations', 'affiliate_payout_operations');
-    }
+    protected $table = 'affiliate_payout_operations';
 
     /** @return BelongsTo<AffiliatePayout, $this> */
     public function payout(): BelongsTo

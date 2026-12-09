@@ -57,10 +57,7 @@ class AffiliateProgramCreative extends Model implements Auditable, HasMedia
         'metadata' => 'array',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('affiliates.database.tables.program_creatives', 'affiliate_program_creatives');
-    }
+    protected $table = 'affiliate_program_creatives';
 
     /**
      * @return BelongsTo<AffiliateProgram, $this>|BelongsTo<Model, $this>

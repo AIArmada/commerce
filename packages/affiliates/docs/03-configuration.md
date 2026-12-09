@@ -8,26 +8,7 @@ The package is configured via `config/affiliates.php`. This document reflects th
 
 ## Database
 
-```php
-'database' => [
-    'table_prefix' => env('AFFILIATES_TABLE_PREFIX', 'affiliate_'),
-    'tables' => [
-        'affiliates' => 'affiliate_affiliates',
-        'attributions' => 'affiliate_attributions',
-        'conversions' => 'affiliate_conversions',
-        // ... 28 entries
-    ],
-],
-```
-
-| Key | Description |
-|-----|-------------|
-| `table_prefix` | Prefix for all affiliate tables |
-| `tables` | Override individual table names |
-
-> **warning**: `tables.payout_operations` and `tables.webhook_deliveries` are read by their models
-> and migrations but are missing from the shipped `tables` map, and they ignore `table_prefix`.
-> Setting `AFFILIATES_TABLE_PREFIX` alone will not rename those two tables.
+There is no `database` config. Every Affiliates model declares its fixed logical table name (for example `affiliates`, `affiliate_attributions`, `affiliate_conversions`, `affiliate_payouts`), each feature manifest owns exactly those logical tables, and the base migrations create the same literal names. Deployment-wide physical prefixes belong to the database connection prefix, not package config.
 
 ## Defaults
 

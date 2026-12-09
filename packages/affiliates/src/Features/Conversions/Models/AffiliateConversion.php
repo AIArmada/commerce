@@ -165,10 +165,7 @@ class AffiliateConversion extends Model
         );
     }
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('affiliates.database.tables.conversions', parent::getTable());
-    }
+    protected $table = 'affiliate_conversions';
 
     /**
      * Refuse to leave Approved while an open payout reserves this row.

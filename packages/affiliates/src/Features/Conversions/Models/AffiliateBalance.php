@@ -43,10 +43,7 @@ class AffiliateBalance extends Model implements Auditable
         'payout_sequence',
     ];
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.balances', 'affiliate_balances');
-    }
+    protected $table = 'affiliate_balances';
 
     public function toSnapshot(): BalanceSnapshot
     {

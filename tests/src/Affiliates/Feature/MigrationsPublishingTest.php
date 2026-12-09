@@ -23,7 +23,7 @@ describe('Affiliates migrations', function (): void {
     });
 
     test('does not create unsupported per-affiliate api credentials', function (): void {
-        expect(Schema::hasColumn(config('affiliates.database.tables.affiliates', 'affiliates'), 'api_token'))->toBeFalse();
+        expect(Schema::hasColumn('affiliates', 'api_token'))->toBeFalse();
     });
 
     test('registers expected console commands', function (): void {

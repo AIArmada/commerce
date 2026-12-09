@@ -58,10 +58,7 @@ final class AffiliateWebhookDelivery extends Model
 
     protected $hidden = ['endpoint', 'headers', 'body_json', 'signature'];
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.webhook_deliveries', 'affiliate_webhook_deliveries');
-    }
+    protected $table = 'affiliate_webhook_deliveries';
 
     protected function casts(): array
     {

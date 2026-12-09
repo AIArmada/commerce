@@ -10,9 +10,8 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = config('affiliates.database.tables.upline', 'affiliate_upline');
 
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('affiliate_upline', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('ancestor_id');
             $table->foreignUuid('descendant_id');

@@ -57,10 +57,7 @@ class AffiliateOwnershipCapability extends Model
         'revoked_at' => 'immutable_datetime',
     ];
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.ownership_capabilities', 'affiliate_ownership_capabilities');
-    }
+    protected $table = 'affiliate_ownership_capabilities';
 
     /**
      * @return BelongsTo<Affiliate, $this>

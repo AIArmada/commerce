@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('affiliates.database.tables.payouts', 'affiliate_payouts'), function (Blueprint $table): void {
+        Schema::create('affiliate_payouts', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('reference')->unique();
             $table->uuid('affiliate_payout_operation_id')->nullable()->unique();

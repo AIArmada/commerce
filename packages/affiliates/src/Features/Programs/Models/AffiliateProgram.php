@@ -96,10 +96,7 @@ class AffiliateProgram extends Model implements Auditable
         'metadata' => 'array',
     ];
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.programs', 'affiliate_programs');
-    }
+    protected $table = 'affiliate_programs';
 
     public function isActive(): bool
     {

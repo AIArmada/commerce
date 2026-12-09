@@ -38,10 +38,7 @@ class AffiliateSupportMessage extends Model
         'is_staff_reply' => 'boolean',
     ];
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.support_messages', 'affiliate_support_messages');
-    }
+    protected $table = 'affiliate_support_messages';
 
     /**
      * @return BelongsTo<AffiliateSupportTicket, $this>

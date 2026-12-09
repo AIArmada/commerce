@@ -46,10 +46,7 @@ class AffiliateRankHistory extends Model implements Auditable
         'qualified_at' => 'immutable_datetime',
     ];
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.rank_histories', 'affiliate_rank_histories');
-    }
+    protected $table = 'affiliate_rank_histories';
 
     /**
      * @return BelongsTo<AffiliateRank, $this>

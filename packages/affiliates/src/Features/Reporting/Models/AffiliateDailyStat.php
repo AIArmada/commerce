@@ -78,8 +78,5 @@ class AffiliateDailyStat extends Model
         $this->attributes['date'] = CarbonImmutable::parse($value)->toDateString();
     }
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.daily_stats', 'affiliate_daily_stats');
-    }
+    protected $table = 'affiliate_daily_stats';
 }

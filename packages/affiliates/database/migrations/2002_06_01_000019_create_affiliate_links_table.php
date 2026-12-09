@@ -10,8 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = config('affiliates.database.tables.links', 'affiliate_links');
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('affiliate_links', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('affiliate_id');
             $table->foreignUuid('program_id')->nullable()->index();

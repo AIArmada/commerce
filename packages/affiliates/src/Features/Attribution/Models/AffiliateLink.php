@@ -105,10 +105,7 @@ class AffiliateLink extends Model implements Auditable
         'deactivated_at' => 'immutable_datetime',
     ];
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.links', 'affiliate_links');
-    }
+    protected $table = 'affiliate_links';
 
     /**
      * @return HasMany<AffiliateAttribution, $this>

@@ -46,10 +46,7 @@ class AffiliatePayoutHold extends Model implements Auditable
         'released_at' => 'immutable_datetime',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('affiliates.database.tables.payout_holds', 'affiliate_payout_holds');
-    }
+    protected $table = 'affiliate_payout_holds';
 
     /**
      * @param  Builder<self>  $query

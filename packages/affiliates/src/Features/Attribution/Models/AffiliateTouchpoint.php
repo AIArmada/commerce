@@ -85,10 +85,7 @@ class AffiliateTouchpoint extends Model
         'touched_at' => 'immutable_datetime',
     ];
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.touchpoints', parent::getTable());
-    }
+    protected $table = 'affiliate_touchpoints';
 
     /**
      * @return BelongsTo<AffiliateAttribution, $this>

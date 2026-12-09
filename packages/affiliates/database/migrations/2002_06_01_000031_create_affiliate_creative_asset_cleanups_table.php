@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('affiliates.database.tables.creative_asset_cleanups', 'affiliate_creative_asset_cleanups'), function (Blueprint $table): void {
+        Schema::create('affiliate_creative_asset_cleanups', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('media_class');
             $table->text('media_attributes');

@@ -34,6 +34,7 @@ keywords:
 
 ## Guardrails
 - Owns models, actions, services, events, calculations, and persistence rules.
+- Canonical tables: each model declares a literal `protected $table` (`affiliates`, `affiliate_*`), feature manifests own exactly those 32 logical tables, and base migrations create the same names. There is no `affiliates.database` config; physical prefixes come from the database connection. The `LOWER(code)` unique index on `affiliates` uses the native connection prefix.
 - Global affiliates and global configuration are readable only when `affiliates.owner.include_global` is enabled or the caller enters explicit global context; conversion accounting and upline allocation re-enter the canonical owner (including explicit global) before writing.
 - Payout reconciliation and reversal honor active processing leases; provider I/O never runs inside the payout transaction.
 - PostgreSQL enforces affiliate-code uniqueness using a functional `LOWER(code)` index.

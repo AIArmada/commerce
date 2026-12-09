@@ -123,7 +123,7 @@ Webhook + link utilities
 
 Key options exposed via `config/affiliates.php`:
 
-- `database.table_prefix` / `database.tables` – override table names per tenant or schema layout.
+- Table names are canonical logical names declared by each model (`affiliates`, `affiliate_conversions`, …); physical prefixes come from the database connection, not package config.
 - `owner` – plug in a resolver to scope queries per marketplace merchant.
 - `integrations.vouchers` – attach affiliates from the voucher's native `affiliate_id` or its configured default voucher code.
 - `tracking.block_self_referral` – prevent owners/tenants from crediting their own affiliate code when they are the active owner.

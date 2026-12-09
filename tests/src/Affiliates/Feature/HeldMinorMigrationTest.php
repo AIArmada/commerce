@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 it('creates conversions with held_minor defaulting to zero', function (): void {
-    $conversions = (string) config('affiliates.database.tables.conversions', 'affiliate_conversions');
+    $conversions = 'affiliate_conversions';
 
     expect(Schema::hasColumn($conversions, 'held_minor'))->toBeTrue();
 

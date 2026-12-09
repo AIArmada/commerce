@@ -41,10 +41,7 @@ class AffiliateSupportTicket extends Model implements Auditable
         'status',
     ];
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.support_tickets', 'affiliate_support_tickets');
-    }
+    protected $table = 'affiliate_support_tickets';
 
     /**
      * @return HasMany<AffiliateSupportMessage, $this>

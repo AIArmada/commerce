@@ -24,10 +24,7 @@ final class AffiliateCreativeAssetCleanup extends Model
 
     protected $hidden = ['media_attributes'];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('affiliates.database.tables.creative_asset_cleanups', parent::getTable());
-    }
+    protected $table = 'affiliate_creative_asset_cleanups';
 
     protected function casts(): array
     {

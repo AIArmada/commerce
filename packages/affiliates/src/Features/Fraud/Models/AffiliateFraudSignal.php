@@ -78,10 +78,7 @@ class AffiliateFraudSignal extends Model implements Auditable
         'confirmed_at' => 'immutable_datetime',
     ];
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.fraud_signals', 'affiliate_fraud_signals');
-    }
+    protected $table = 'affiliate_fraud_signals';
 
     public function scopePending(Builder $query): Builder
     {

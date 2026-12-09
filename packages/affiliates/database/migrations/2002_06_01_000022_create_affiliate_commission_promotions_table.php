@@ -10,9 +10,8 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = config('affiliates.database.tables.commission_promotions', 'affiliate_commission_promotions');
 
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('affiliate_commission_promotions', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('program_id')->nullable();
             $table->string('name');

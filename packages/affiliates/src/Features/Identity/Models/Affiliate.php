@@ -187,10 +187,7 @@ class Affiliate extends Model implements Auditable
         );
     }
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('affiliates.database.tables.affiliates', parent::getTable());
-    }
+    protected $table = 'affiliates';
 
     /**
      * @return BelongsTo<self, $this>

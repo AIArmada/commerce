@@ -93,10 +93,7 @@ class AffiliatePayout extends Model implements Auditable
         'cancelled_at' => 'immutable_datetime',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('affiliates.database.tables.payouts', parent::getTable());
-    }
+    protected $table = 'affiliate_payouts';
 
     /**
      * Polymorphic payee (typically an Affiliate).

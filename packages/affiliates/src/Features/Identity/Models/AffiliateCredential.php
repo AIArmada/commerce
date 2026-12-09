@@ -57,10 +57,7 @@ class AffiliateCredential extends Model
         'revoked_at' => 'immutable_datetime',
     ];
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.credentials', 'affiliate_credentials');
-    }
+    protected $table = 'affiliate_credentials';
 
     /**
      * @return BelongsTo<Affiliate, $this>

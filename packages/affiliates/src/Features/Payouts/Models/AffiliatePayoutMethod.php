@@ -61,10 +61,7 @@ class AffiliatePayoutMethod extends Model implements Auditable
         'details',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('affiliates.database.tables.payout_methods', 'affiliate_payout_methods');
-    }
+    protected $table = 'affiliate_payout_methods';
 
     public function isVerified(): bool
     {

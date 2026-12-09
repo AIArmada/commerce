@@ -10,10 +10,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = config('affiliates.database.tables.affiliates', 'affiliates');
         $connection = Schema::getConnection();
 
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('affiliates', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('code', 64)->index();
             $table->string('handle', 40)->unique();
@@ -48,11 +47,11 @@ return new class extends Migration
         });
 
         $grammar = $connection->getQueryGrammar();
-        $indexName = mb_substr($tableName, 0, 40) . '_code_ci_unique';
+        $indexName = $connection->getTablePrefix() . 'affiliates_code_ci_unique';
         $connection->statement(sprintf(
             'CREATE UNIQUE INDEX %s ON %s (LOWER(%s))',
             $grammar->wrap($indexName),
-            $grammar->wrapTable($tableName),
+            $grammar->wrapTable('affiliates'),
             $grammar->wrap('code'),
         ));
     }

@@ -123,10 +123,7 @@ class AffiliateCommissionTemplate extends Model implements Auditable
         return $this->rules['mlm_overrides'] ?? [];
     }
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.commission_templates', 'affiliate_commission_templates');
-    }
+    protected $table = 'affiliate_commission_templates';
 
     /**
      * @param  Builder<static>  $query

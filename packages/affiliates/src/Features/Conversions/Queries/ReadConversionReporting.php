@@ -148,7 +148,7 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
         $model = new AffiliateConversion;
         $this->attributions->assertSharedConnection(spl_object_id($model->getConnection()));
         $conversions = $model->getTable();
-        $attributions = (string) config('affiliates.database.tables.attributions', 'affiliate_attributions');
+        $attributions = 'affiliate_attributions';
 
         $rows = $this->window($start, $end, $affiliateId)
             ->join($attributions, static function (JoinClause $join) use ($conversions, $attributions): void {

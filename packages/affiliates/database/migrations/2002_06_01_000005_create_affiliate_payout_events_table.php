@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('affiliates.database.tables.payout_events', 'affiliate_payout_events'), function (Blueprint $table): void {
+        Schema::create('affiliate_payout_events', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('affiliate_payout_id')->index();
             $table->string('from_status', 32)->nullable();

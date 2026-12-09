@@ -41,10 +41,7 @@ class AffiliatePayoutEvent extends Model implements Auditable
         'metadata' => 'array',
     ];
 
-    public function getTable(): string
-    {
-        return $this->table ?? config('affiliates.database.tables.payout_events', parent::getTable());
-    }
+    protected $table = 'affiliate_payout_events';
 
     /** @return BelongsTo<AffiliatePayout, $this> */
     public function payout(): BelongsTo

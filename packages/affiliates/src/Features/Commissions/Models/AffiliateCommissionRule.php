@@ -65,10 +65,7 @@ class AffiliateCommissionRule extends Model implements Auditable
         'metadata' => 'array',
     ];
 
-    public function getTable(): string
-    {
-        return config('affiliates.database.tables.commission_rules', 'affiliate_commission_rules');
-    }
+    protected $table = 'affiliate_commission_rules';
 
     public function isActive(): bool
     {

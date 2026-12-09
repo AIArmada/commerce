@@ -381,9 +381,9 @@ describe('AffiliateConversion Model', function (): void {
         expect($conversion->channel)->toBe('mobile_app');
     });
 
-    test('uses correct table name from config', function (): void {
+    test('uses canonical table name', function (): void {
         $conversion = new AffiliateConversion;
 
-        expect($conversion->getTable())->toBe(config('affiliates.database.tables.conversions', 'affiliate_conversions'));
+        expect($conversion->getTable())->toBe('affiliate_conversions');
     });
 });
