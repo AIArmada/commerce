@@ -47,7 +47,11 @@ final readonly class ProcessReportExports
                 $record->attempts++;
 
                 try {
-                    $result = $connection->transaction(fn (): array => $this->generate($record));
+                    $result = $connection->transaction(function () use ($record, $connection): array {
+                        $connection->statement("SET LOCAL statement_timeout = '30s'");
+
+                        return $this->generate($record);
+                    });
                     $record->fill([...$result, 'status' => 'ready', 'failure_code' => null])->save();
 
                     return 'ready';
