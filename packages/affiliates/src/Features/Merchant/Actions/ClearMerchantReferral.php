@@ -6,7 +6,7 @@ namespace AIArmada\Affiliates\Features\Merchant\Actions;
 
 use Illuminate\Contracts\Session\Session;
 
-final class ClearMerchantReferral
+final readonly class ClearMerchantReferral
 {
     public function execute(Session $session): void
     {

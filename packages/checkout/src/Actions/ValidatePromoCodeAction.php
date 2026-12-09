@@ -19,10 +19,10 @@ use AIArmada\Vouchers\Runtime\VoucherServiceInterface;
 use AIArmada\Vouchers\Services\VoucherDiscountCalculator;
 use AIArmada\Vouchers\Support\VoucherDiscountBase;
 
-final class ValidatePromoCodeAction
+final readonly class ValidatePromoCodeAction
 {
     public function __construct(
-        private readonly ?VoucherDiscountCalculator $discountCalculator = null,
+        private ?VoucherDiscountCalculator $discountCalculator = null,
     ) {}
 
     /**

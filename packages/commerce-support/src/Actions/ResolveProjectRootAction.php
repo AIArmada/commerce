@@ -6,7 +6,7 @@ namespace AIArmada\CommerceSupport\Actions;
 
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class ResolveProjectRootAction
+final readonly class ResolveProjectRootAction
 {
     use AsAction;
 

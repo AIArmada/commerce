@@ -20,13 +20,13 @@ use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;
 
-final class ApplyStoredCondition
+final readonly class ApplyStoredCondition
 {
     /** @param RulesFactoryInterface<Cart, CartItem> $rulesFactory */
     public function __construct(
-        private readonly CartInstanceManager $cartInstanceManager,
-        private readonly RulesFactoryInterface $rulesFactory,
-        private readonly SnapshotConditionLookup $snapshots,
+        private CartInstanceManager $cartInstanceManager,
+        private RulesFactoryInterface $rulesFactory,
+        private SnapshotConditionLookup $snapshots,
     ) {}
 
     /**

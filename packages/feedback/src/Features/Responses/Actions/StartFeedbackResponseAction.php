@@ -17,13 +17,13 @@ use Illuminate\Database\DeadlockException;
 use RuntimeException;
 use Throwable;
 
-final class StartFeedbackResponseAction
+final readonly class StartFeedbackResponseAction
 {
     public function __construct(
-        private readonly FeedbackModelReferenceGuard $referenceGuard,
-        private readonly FeedbackSubmissionGuard $submissionGuard,
-        private readonly ReadsSubmissionForm $forms,
-        private readonly ManagesInvitationLifecycle $invitationLifecycle,
+        private FeedbackModelReferenceGuard $referenceGuard,
+        private FeedbackSubmissionGuard $submissionGuard,
+        private ReadsSubmissionForm $forms,
+        private ManagesInvitationLifecycle $invitationLifecycle,
     ) {}
 
     /** @param array<string, mixed>|null $metadata */

@@ -13,7 +13,7 @@ use InvalidArgumentException;
 use LogicException;
 use RuntimeException;
 
-final class LinkCustomerToPerson
+final readonly class LinkCustomerToPerson
 {
     public function executeByKey(Customer $customer, string $personId): Customer
     {

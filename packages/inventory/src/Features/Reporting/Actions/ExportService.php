@@ -9,7 +9,7 @@ use Generator;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class ExportService
+final readonly class ExportService
 {
     public function toCsv(ExportableInterface $export): string
     {

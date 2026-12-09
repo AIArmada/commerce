@@ -16,12 +16,12 @@ use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class SendFeedbackInvitationAction
+final readonly class SendFeedbackInvitationAction
 {
     public function __construct(
-        private readonly InvitationUrlGenerator $urlGenerator,
-        private readonly FeedbackModelReferenceGuard $referenceGuard,
-        private readonly ReadsOwnedFormIdentity $forms,
+        private InvitationUrlGenerator $urlGenerator,
+        private FeedbackModelReferenceGuard $referenceGuard,
+        private ReadsOwnedFormIdentity $forms,
     ) {}
 
     /** @return array{invitation: FeedbackInvitation, url: string} */

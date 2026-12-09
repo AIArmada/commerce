@@ -15,7 +15,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
 /**
  * Approve a reorder suggestion.
  */
-final class ApproveReorderSuggestion
+final readonly class ApproveReorderSuggestion
 {
     use AsAction;
 

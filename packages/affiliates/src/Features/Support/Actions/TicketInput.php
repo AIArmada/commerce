@@ -6,7 +6,7 @@ namespace AIArmada\Affiliates\Features\Support\Actions;
 
 use InvalidArgumentException;
 
-final class TicketInput
+final readonly class TicketInput
 {
     public static function validate(string $subject, string $category, string $priority, string $status): void
     {

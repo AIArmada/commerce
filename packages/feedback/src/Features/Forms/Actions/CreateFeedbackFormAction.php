@@ -10,10 +10,10 @@ use AIArmada\Feedback\Features\Forms\Models\FeedbackForm;
 use AIArmada\Feedback\Support\FeedbackModelReferenceGuard;
 use RuntimeException;
 
-final class CreateFeedbackFormAction
+final readonly class CreateFeedbackFormAction
 {
     public function __construct(
-        private readonly FeedbackModelReferenceGuard $referenceGuard,
+        private FeedbackModelReferenceGuard $referenceGuard,
     ) {}
 
     public function execute(CreateFeedbackFormData $data): FeedbackForm

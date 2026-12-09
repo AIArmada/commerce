@@ -7,10 +7,10 @@ namespace AIArmada\Feedback\Features\Responses\Actions;
 use AIArmada\Feedback\Features\Forms\Api\QuestionDefinition;
 use AIArmada\Feedback\Support\ScoreCalculator;
 
-final class CalculateFeedbackAnswerScoreAction
+final readonly class CalculateFeedbackAnswerScoreAction
 {
     public function __construct(
-        private readonly ScoreCalculator $calculator,
+        private ScoreCalculator $calculator,
     ) {}
 
     public function execute(QuestionDefinition $question, mixed $value): ?float

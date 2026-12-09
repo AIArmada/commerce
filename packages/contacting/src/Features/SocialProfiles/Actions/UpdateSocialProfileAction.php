@@ -13,10 +13,10 @@ use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use RuntimeException;
 
-final class UpdateSocialProfileAction
+final readonly class UpdateSocialProfileAction
 {
     public function __construct(
-        private readonly SocialProfileNormalizer $normalizer,
+        private SocialProfileNormalizer $normalizer,
     ) {}
 
     private static function toImmutable(DateTimeInterface | string | null $value): ?CarbonImmutable

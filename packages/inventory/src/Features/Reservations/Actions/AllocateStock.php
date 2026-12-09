@@ -11,12 +11,12 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class AllocateStock
+final readonly class AllocateStock
 {
     use AsAction;
 
     public function __construct(
-        private readonly InventoryAllocationService $allocationService,
+        private InventoryAllocationService $allocationService,
     ) {}
 
     /**

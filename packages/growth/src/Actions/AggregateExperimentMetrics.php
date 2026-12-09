@@ -28,17 +28,17 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
-final class AggregateExperimentMetrics
+final readonly class AggregateExperimentMetrics
 {
     private const string BATCH_CACHE_ATTRIBUTE = 'growth.aggregate_metrics.batch';
 
     public function __construct(
-        private readonly ExperimentResolver $experimentResolver,
-        private readonly VariantQuery $variantQuery,
-        private readonly AssignmentQuery $assignmentQuery,
-        private readonly SignalEventQuery $signalEventQuery,
-        private readonly MetricsCalculator $metricsCalculator,
-        private readonly ScopeSignalQueryToOwner $scopeSignalQueryToOwner,
+        private ExperimentResolver $experimentResolver,
+        private VariantQuery $variantQuery,
+        private AssignmentQuery $assignmentQuery,
+        private SignalEventQuery $signalEventQuery,
+        private MetricsCalculator $metricsCalculator,
+        private ScopeSignalQueryToOwner $scopeSignalQueryToOwner,
     ) {}
 
     /**

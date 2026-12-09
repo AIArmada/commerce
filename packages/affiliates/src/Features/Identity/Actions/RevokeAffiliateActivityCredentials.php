@@ -12,7 +12,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use LogicException;
 use RuntimeException;
 
-final class RevokeAffiliateActivityCredentials
+final readonly class RevokeAffiliateActivityCredentials
 {
     public function handle(AffiliateLifecycleReference $reference): void
     {

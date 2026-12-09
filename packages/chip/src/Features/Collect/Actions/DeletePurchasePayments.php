@@ -6,7 +6,7 @@ namespace AIArmada\Chip\Features\Collect\Actions;
 
 use AIArmada\Chip\Features\Collect\Models\Purchase;
 
-final class DeletePurchasePayments
+final readonly class DeletePurchasePayments
 {
     public function handle(Purchase $purchase): void
     {

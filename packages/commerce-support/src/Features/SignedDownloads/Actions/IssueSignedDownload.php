@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\URL;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class IssueSignedDownload
+final readonly class IssueSignedDownload
 {
     /**
      * @param  array<string, mixed>  $routeParameters

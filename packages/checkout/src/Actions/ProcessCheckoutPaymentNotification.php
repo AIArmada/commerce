@@ -13,13 +13,13 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class ProcessCheckoutPaymentNotification
+final readonly class ProcessCheckoutPaymentNotification
 {
     use AsAction;
 
     public function __construct(
-        private readonly HandleCheckoutPaymentCallback $handleCallback,
-        private readonly CheckoutNotificationCallbackResolver $callbackResolver,
+        private HandleCheckoutPaymentCallback $handleCallback,
+        private CheckoutNotificationCallbackResolver $callbackResolver,
     ) {}
 
     /**

@@ -23,7 +23,7 @@ use InvalidArgumentException;
 /**
  * Document email service for sending emails.
  */
-final class DocEmailService implements DocumentEmailSender
+final readonly class DocEmailService implements DocumentEmailSender
 {
     public function sendTo(
         string $docId,

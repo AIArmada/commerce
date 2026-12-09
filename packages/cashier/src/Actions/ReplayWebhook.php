@@ -11,7 +11,7 @@ use AIArmada\Cashier\Support\ActionGuard;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class ReplayWebhook
+final readonly class ReplayWebhook
 {
     use AsAction;
 

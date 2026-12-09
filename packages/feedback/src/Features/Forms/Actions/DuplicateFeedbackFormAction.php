@@ -9,11 +9,11 @@ use AIArmada\Feedback\Data\CreateFeedbackFormData;
 use AIArmada\Feedback\Features\Forms\Models\FeedbackForm;
 use AIArmada\Feedback\Features\Forms\Models\FeedbackQuestion;
 
-final class DuplicateFeedbackFormAction
+final readonly class DuplicateFeedbackFormAction
 {
     public function __construct(
-        private readonly CreateFeedbackFormAction $createForm,
-        private readonly SaveFeedbackFormStructureAction $saveStructure,
+        private CreateFeedbackFormAction $createForm,
+        private SaveFeedbackFormStructureAction $saveStructure,
     ) {}
 
     /** @param array<string, mixed> $overrides */

@@ -13,10 +13,10 @@ use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use RuntimeException;
 
-final class UpdateContactMethodAction
+final readonly class UpdateContactMethodAction
 {
     public function __construct(
-        private readonly ContactMethodNormalizer $normalizer,
+        private ContactMethodNormalizer $normalizer,
     ) {}
 
     private static function toImmutable(DateTimeInterface | string | null $value): ?CarbonImmutable

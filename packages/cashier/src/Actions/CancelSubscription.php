@@ -9,7 +9,7 @@ use AIArmada\Cashier\Events\SubscriptionCanceled;
 use AIArmada\Cashier\Support\ActionGuard;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class CancelSubscription
+final readonly class CancelSubscription
 {
     use AsAction;
 

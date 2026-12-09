@@ -29,7 +29,7 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 
-final class CreateChipSubscription implements CreateSubscription
+final readonly class CreateChipSubscription implements CreateSubscription
 {
     public function create(SubscriptionDraft $draft): RecordReference
     {

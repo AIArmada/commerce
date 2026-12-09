@@ -7,7 +7,7 @@ namespace AIArmada\CommerceSupport\Actions;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class EnsureCustomGuidelinesSymlinkAction
+final readonly class EnsureCustomGuidelinesSymlinkAction
 {
     use AsAction;
 

@@ -9,7 +9,7 @@ use AIArmada\Cashier\Support\ActionGuard;
 use Lorisleiva\Actions\Concerns\AsAction;
 use Symfony\Component\HttpFoundation\HeaderBag;
 
-final class SyncWebhook
+final readonly class SyncWebhook
 {
     use AsAction;
 

@@ -8,7 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Customers\Models\Customer;
 use InvalidArgumentException;
 
-final class TransferSegmentMemberships
+final readonly class TransferSegmentMemberships
 {
     public function execute(Customer $source, Customer $target): void
     {

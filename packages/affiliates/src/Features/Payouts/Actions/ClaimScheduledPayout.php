@@ -22,14 +22,14 @@ use Carbon\CarbonImmutable;
 use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class ClaimScheduledPayout
+final readonly class ClaimScheduledPayout
 {
     use AsAction;
 
     public function __construct(
-        private readonly PayoutReservation $reservation,
-        private readonly BalanceReader $balances,
-        private readonly PayoutConversionSelection $selection,
+        private PayoutReservation $reservation,
+        private BalanceReader $balances,
+        private PayoutConversionSelection $selection,
     ) {}
 
     public function isEligibleSnapshot(string $affiliateId, int $minimumAmountMinor, ?string $currency = null): bool

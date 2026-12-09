@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
 use SensitiveParameter;
 
-final class ChargeChipCustomer
+final readonly class ChargeChipCustomer
 {
     use AsAction;
 

@@ -14,10 +14,10 @@ use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class CreateContactMethodAction
+final readonly class CreateContactMethodAction
 {
     public function __construct(
-        private readonly ContactMethodNormalizer $normalizer,
+        private ContactMethodNormalizer $normalizer,
     ) {}
 
     private static function toImmutable(DateTimeInterface | string | null $value): ?CarbonImmutable

@@ -8,10 +8,10 @@ use AIArmada\Feedback\Contracts\InvitationUrlGenerator;
 use AIArmada\Feedback\Features\Invitations\Models\FeedbackInvitation;
 use InvalidArgumentException;
 
-final class GenerateFeedbackInvitationUrlAction
+final readonly class GenerateFeedbackInvitationUrlAction
 {
     public function __construct(
-        private readonly InvitationUrlGenerator $urlGenerator,
+        private InvitationUrlGenerator $urlGenerator,
     ) {}
 
     public function execute(FeedbackInvitation $invitation, string $rawToken): string

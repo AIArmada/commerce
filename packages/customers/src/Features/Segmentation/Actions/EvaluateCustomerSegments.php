@@ -14,7 +14,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
-final class EvaluateCustomerSegments
+final readonly class EvaluateCustomerSegments
 {
     /**
      * Evaluate and update segment memberships for a single customer.

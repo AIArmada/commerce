@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class ResolveOwnedModelOrFailAction
+final readonly class ResolveOwnedModelOrFailAction
 {
     use AsAction;
 

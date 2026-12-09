@@ -7,10 +7,10 @@ namespace AIArmada\Feedback\Features\Analytics\Actions;
 use AIArmada\Feedback\Data\FeedbackAnalyticsData;
 use AIArmada\Feedback\Features\Analytics\Queries\FeedbackAnalyticsQuery;
 
-final class CalculateFeedbackFormAnalyticsAction
+final readonly class CalculateFeedbackFormAnalyticsAction
 {
     public function __construct(
-        private readonly FeedbackAnalyticsQuery $analytics,
+        private FeedbackAnalyticsQuery $analytics,
     ) {}
 
     public function execute(string $formId): FeedbackAnalyticsData

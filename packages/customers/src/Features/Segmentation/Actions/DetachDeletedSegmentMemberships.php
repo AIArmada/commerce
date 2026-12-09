@@ -8,7 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Customers\Features\Segmentation\Models\Segment;
 use AIArmada\Customers\Models\Customer;
 
-final class DetachDeletedSegmentMemberships
+final readonly class DetachDeletedSegmentMemberships
 {
     public function forCustomer(Customer $customer): void
     {

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class CreateCustomer
+final readonly class CreateCustomer
 {
     /**
      * @param  array<string, mixed>  $billingData

@@ -8,7 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
 use RuntimeException;
 
-final class SetPrimarySocialProfileAction
+final readonly class SetPrimarySocialProfileAction
 {
     public function execute(SocialProfile $profile): SocialProfile
     {

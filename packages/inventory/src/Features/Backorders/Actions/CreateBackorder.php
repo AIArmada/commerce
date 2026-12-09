@@ -11,12 +11,12 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class CreateBackorder
+final readonly class CreateBackorder
 {
     use AsAction;
 
     public function __construct(
-        private readonly BackorderService $backorderService,
+        private BackorderService $backorderService,
     ) {}
 
     public function handle(

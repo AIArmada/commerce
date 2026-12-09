@@ -12,7 +12,7 @@ use AIArmada\CommerceSupport\Data\RecordReference;
 use Carbon\CarbonImmutable;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class CancelChipSubscription
+final readonly class CancelChipSubscription
 {
     use AsAction;
 

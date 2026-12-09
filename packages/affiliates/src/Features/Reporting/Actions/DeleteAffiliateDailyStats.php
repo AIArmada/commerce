@@ -7,9 +7,9 @@ namespace AIArmada\Affiliates\Features\Reporting\Actions;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Reporting\Models\AffiliateDailyStat;
 
-final class DeleteAffiliateDailyStats
+final readonly class DeleteAffiliateDailyStats
 {
-    public function __construct(private readonly AffiliateAccessGuard $affiliates) {}
+    public function __construct(private AffiliateAccessGuard $affiliates) {}
 
     public function execute(string $affiliateId): void
     {

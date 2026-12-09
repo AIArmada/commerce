@@ -17,12 +17,12 @@ use AIArmada\Customers\Models\Customer;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class MergeCustomers
+final readonly class MergeCustomers
 {
     public function __construct(
-        private readonly MoveContactMethodAction $moveContactMethod,
-        private readonly MoveSocialProfileAction $moveSocialProfile,
-        private readonly CustomerMembershipTransfer $membershipTransfer,
+        private MoveContactMethodAction $moveContactMethod,
+        private MoveSocialProfileAction $moveSocialProfile,
+        private CustomerMembershipTransfer $membershipTransfer,
     ) {}
 
     public function execute(Customer $target, Customer $source): Customer

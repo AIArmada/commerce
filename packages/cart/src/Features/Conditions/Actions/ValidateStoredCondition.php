@@ -7,7 +7,7 @@ namespace AIArmada\Cart\Features\Conditions\Actions;
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Features\Conditions\Queries\ActiveGlobalConditions;
 
-final class ValidateStoredCondition
+final readonly class ValidateStoredCondition
 {
     /**
      * @return array{

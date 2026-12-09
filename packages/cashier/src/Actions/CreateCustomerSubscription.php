@@ -17,7 +17,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
-final class CreateCustomerSubscription
+final readonly class CreateCustomerSubscription
 {
     /** @param array<string, mixed> $data */
     public function handle(Model $actor, array $data): Model

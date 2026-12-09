@@ -12,11 +12,11 @@ use AIArmada\Feedback\Features\Forms\Models\FeedbackForm;
 use AIArmada\Feedback\Features\Forms\Models\FeedbackTemplate;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
-final class CreateFeedbackFormFromTemplateAction implements CreatesFormsFromTemplates
+final readonly class CreateFeedbackFormFromTemplateAction implements CreatesFormsFromTemplates
 {
     public function __construct(
-        private readonly CreateFeedbackFormAction $createForm,
-        private readonly SaveFeedbackFormStructureAction $saveStructure,
+        private CreateFeedbackFormAction $createForm,
+        private SaveFeedbackFormStructureAction $saveStructure,
     ) {}
 
     public function createForSubject(string $templateSlug, string $subjectType, string $subjectId, array $overrides = []): string

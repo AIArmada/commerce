@@ -8,12 +8,12 @@ use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationServ
 use AIArmada\Inventory\Features\Stock\Api\CommittedStockMovement;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class CommitStock
+final readonly class CommitStock
 {
     use AsAction;
 
     public function __construct(
-        private readonly InventoryAllocationService $allocationService,
+        private InventoryAllocationService $allocationService,
     ) {}
 
     /**

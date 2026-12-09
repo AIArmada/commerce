@@ -17,7 +17,7 @@ use RuntimeException;
  * reissues ownership proof: claiming history requires a separate
  * ownership capability.
  */
-final class IssueActivityCredential
+final readonly class IssueActivityCredential
 {
     use AsAction;
 

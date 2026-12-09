@@ -11,7 +11,7 @@ use AIArmada\Cashier\Support\ActionGuard;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class RefundPayment
+final readonly class RefundPayment
 {
     use AsAction;
 

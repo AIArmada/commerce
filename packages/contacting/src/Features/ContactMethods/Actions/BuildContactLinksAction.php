@@ -10,12 +10,12 @@ use AIArmada\Contacting\Support\NormalizesUrl;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
-final class BuildContactLinksAction
+final readonly class BuildContactLinksAction
 {
     private const array TELEGRAM_HOSTS = ['t.me', 'telegram.me', 'telegram.dog'];
 
     public function __construct(
-        private readonly NormalizesUrl $urlNormalizer = new NormalizesUrl,
+        private NormalizesUrl $urlNormalizer = new NormalizesUrl,
     ) {}
 
     public function forContactable(Model $contactable, ?int $limit = null): ContactLinksData

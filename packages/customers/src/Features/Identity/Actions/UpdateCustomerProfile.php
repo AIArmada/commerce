@@ -11,7 +11,7 @@ use AIArmada\Customers\Models\Customer;
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
-final class UpdateCustomerProfile
+final readonly class UpdateCustomerProfile
 {
     /**
      * @param  array<string, mixed>  $billingData

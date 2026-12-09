@@ -13,7 +13,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use JsonException;
 
-final class EnqueueWebhook implements WebhookApi
+final readonly class EnqueueWebhook implements WebhookApi
 {
     /** @param array<string, mixed> $payload */
     public function dispatch(string $type, array $payload): void

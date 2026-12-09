@@ -9,12 +9,12 @@ use AIArmada\Inventory\Features\Backorders\Persistence\BackorderService;
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class ResolveBackorder
+final readonly class ResolveBackorder
 {
     use AsAction;
 
     public function __construct(
-        private readonly BackorderService $backorderService,
+        private BackorderService $backorderService,
     ) {}
 
     public function fulfill(InventoryBackorder $backorder, int $quantity): bool

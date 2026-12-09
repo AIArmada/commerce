@@ -11,7 +11,7 @@ use AIArmada\Customers\Models\Customer;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 
-final class SyncManualSegmentMemberships
+final readonly class SyncManualSegmentMemberships
 {
     /** @param list<string> $ids */
     public function forCustomer(Customer $customer, array $ids): void

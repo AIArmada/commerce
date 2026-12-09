@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class SyncChipPurchaseStatus
+final readonly class SyncChipPurchaseStatus
 {
     use AsAction;
 

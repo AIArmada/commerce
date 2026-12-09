@@ -9,7 +9,7 @@ use AIArmada\Customers\Features\Segmentation\Queries\LockSegmentMembership;
 use AIArmada\Customers\Features\Segmentation\Support\DeferredSegmentEvents;
 use AIArmada\Customers\Models\Customer;
 
-final class AssignCustomerToSegment
+final readonly class AssignCustomerToSegment
 {
     public function execute(Customer $customer, Segment $segment): void
     {

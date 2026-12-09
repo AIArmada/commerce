@@ -9,7 +9,7 @@ use AIArmada\Customers\Models\Customer;
 use InvalidArgumentException;
 use LogicException;
 
-final class SetDefaultCustomerAddress
+final readonly class SetDefaultCustomerAddress
 {
     public function execute(Customer $customer, Address $address, string $kind): void
     {

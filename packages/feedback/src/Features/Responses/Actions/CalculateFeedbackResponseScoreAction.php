@@ -11,11 +11,11 @@ use AIArmada\Feedback\Features\Responses\Models\FeedbackResponse;
 use AIArmada\Feedback\Support\ScoreCalculator;
 use RuntimeException;
 
-final class CalculateFeedbackResponseScoreAction
+final readonly class CalculateFeedbackResponseScoreAction
 {
     public function __construct(
-        private readonly ScoreCalculator $scores,
-        private readonly ReadsOwnedFormIdentity $forms,
+        private ScoreCalculator $scores,
+        private ReadsOwnedFormIdentity $forms,
     ) {}
 
     public function execute(FeedbackResponse $response): FeedbackResponse

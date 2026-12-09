@@ -12,7 +12,7 @@ use AIArmada\Cashier\Support\ActionGuard;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class CreateSubscription
+final readonly class CreateSubscription
 {
     use AsAction;
 

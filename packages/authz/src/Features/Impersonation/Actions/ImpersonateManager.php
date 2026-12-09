@@ -23,7 +23,7 @@ use Throwable;
  * Manages user impersonation using session-based state tracking.
  * Uses custom SessionGuard methods to switch identities without auth events.
  */
-final class ImpersonateManager implements ImpersonationApi
+final readonly class ImpersonateManager implements ImpersonationApi
 {
     public const SESSION_IMPERSONATOR_ID = 'authz_impersonator_id';
 
@@ -34,7 +34,7 @@ final class ImpersonateManager implements ImpersonationApi
     public const SESSION_BACK_TO = 'authz_impersonator_back_to';
 
     public function __construct(
-        private readonly Application $app
+        private Application $app
     ) {}
 
     /**

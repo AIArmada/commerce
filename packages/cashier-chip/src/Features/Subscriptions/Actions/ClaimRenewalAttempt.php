@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class ClaimRenewalAttempt
+final readonly class ClaimRenewalAttempt
 {
     use AsAction;
 

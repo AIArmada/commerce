@@ -11,9 +11,9 @@ use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use RuntimeException;
 
-final class DeleteProgramCommissionConfiguration implements ProgramCommissionCleanup
+final readonly class DeleteProgramCommissionConfiguration implements ProgramCommissionCleanup
 {
-    public function __construct(private readonly ProgramReferenceReader $programs) {}
+    public function __construct(private ProgramReferenceReader $programs) {}
 
     public function deleteForProgram(string $programId): void
     {

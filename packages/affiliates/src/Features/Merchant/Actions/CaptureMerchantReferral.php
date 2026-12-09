@@ -7,7 +7,7 @@ namespace AIArmada\Affiliates\Features\Merchant\Actions;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Session\Session;
 
-final class CaptureMerchantReferral
+final readonly class CaptureMerchantReferral
 {
     /** @param array<string, mixed> $query */
     public function execute(Session $session, array $query): void

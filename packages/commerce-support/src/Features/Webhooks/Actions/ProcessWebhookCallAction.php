@@ -13,7 +13,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
 use Spatie\WebhookClient\Models\WebhookCall;
 use Throwable;
 
-final class ProcessWebhookCallAction
+final readonly class ProcessWebhookCallAction
 {
     use AsAction;
 

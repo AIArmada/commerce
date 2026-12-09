@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Log;
 use Lorisleiva\Actions\Concerns\AsAction;
 use Throwable;
 
-final class CreatePayment
+final readonly class CreatePayment
 {
     use AsAction;
 

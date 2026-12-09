@@ -15,7 +15,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
-final class RebuildAllSegments
+final readonly class RebuildAllSegments
 {
     /**
      * Rebuild automatic segments for a specific owner.

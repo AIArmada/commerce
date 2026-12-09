@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\File;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class UpsertEnvVariablesAction
+final readonly class UpsertEnvVariablesAction
 {
     use AsAction;
 

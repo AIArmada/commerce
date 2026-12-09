@@ -18,9 +18,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-final class BuildExperimentSignalProperties
+final readonly class BuildExperimentSignalProperties
 {
-    public function __construct(private readonly ExperimentResolver $experimentResolver) {}
+    public function __construct(private ExperimentResolver $experimentResolver) {}
 
     /**
      * @return array<string, string>

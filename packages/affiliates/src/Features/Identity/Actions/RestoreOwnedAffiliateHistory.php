@@ -12,7 +12,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use LogicException;
 use RuntimeException;
 
-final class RestoreOwnedAffiliateHistory
+final readonly class RestoreOwnedAffiliateHistory
 {
     public function handle(AffiliateHistoryRow $row): bool
     {

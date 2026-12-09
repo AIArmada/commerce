@@ -8,7 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
 use RuntimeException;
 
-final class SetPrimaryContactMethodAction
+final readonly class SetPrimaryContactMethodAction
 {
     public function execute(ContactMethod $contactMethod): ContactMethod
     {

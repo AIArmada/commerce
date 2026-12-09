@@ -14,7 +14,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class RefundChipPayment
+final readonly class RefundChipPayment
 {
     use AsAction;
 

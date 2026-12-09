@@ -13,9 +13,9 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Validator;
 
-final class AdministerVolumeTier implements VolumeTierAdministration
+final readonly class AdministerVolumeTier implements VolumeTierAdministration
 {
-    public function __construct(private readonly ProgramReferenceReader $programs) {}
+    public function __construct(private ProgramReferenceReader $programs) {}
 
     public function create(array $data): string
     {

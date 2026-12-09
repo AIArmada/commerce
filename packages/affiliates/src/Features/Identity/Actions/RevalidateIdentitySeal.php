@@ -22,7 +22,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * instead of appending to sealed history. On failure the caller issues a
  * fresh identity.
  */
-final class RevalidateIdentitySeal
+final readonly class RevalidateIdentitySeal
 {
     use AsAction;
 

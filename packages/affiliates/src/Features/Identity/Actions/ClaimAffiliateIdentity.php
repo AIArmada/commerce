@@ -25,7 +25,7 @@ use SensitiveParameter;
  * claimant returns the active claim; any other claimant — and any replay
  * after revocation — meets the permanent seal.
  */
-final class ClaimAffiliateIdentity
+final readonly class ClaimAffiliateIdentity
 {
     use AsAction;
 

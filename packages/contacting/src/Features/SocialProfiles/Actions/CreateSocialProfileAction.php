@@ -14,10 +14,10 @@ use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class CreateSocialProfileAction
+final readonly class CreateSocialProfileAction
 {
     public function __construct(
-        private readonly SocialProfileNormalizer $normalizer,
+        private SocialProfileNormalizer $normalizer,
     ) {}
 
     private static function toImmutable(DateTimeInterface | string | null $value): ?CarbonImmutable

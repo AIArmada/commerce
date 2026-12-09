@@ -19,11 +19,11 @@ use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-final class CheckoutFinalizer
+final readonly class CheckoutFinalizer
 {
     public function __construct(
-        private readonly Dispatcher $events,
-        private readonly ?CartManagerInterface $cartManager = null,
+        private Dispatcher $events,
+        private ?CartManagerInterface $cartManager = null,
     ) {}
 
     public function finalize(CheckoutSession $session, bool $consumeCallbackToken = false): CheckoutResult

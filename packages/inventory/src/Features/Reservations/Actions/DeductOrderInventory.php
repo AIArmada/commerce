@@ -40,12 +40,12 @@ use RuntimeException;
  * 2. **Without a reservation**: If the order was created directly without cart
  *    allocations (API, admin, etc.), deduct inventory directly.
  */
-final class DeductOrderInventory
+final readonly class DeductOrderInventory
 {
     public function __construct(
-        private readonly ShipOrderStock $stockShipment,
-        private readonly InventoryAllocationService $allocationService,
-        private readonly CheckoutReservationService $reservationService,
+        private ShipOrderStock $stockShipment,
+        private InventoryAllocationService $allocationService,
+        private CheckoutReservationService $reservationService,
     ) {}
 
     public function execute(InventoryDeductionRequired $event): void

@@ -7,7 +7,7 @@ namespace AIArmada\CommerceSupport\Actions;
 use Illuminate\Support\ServiceProvider;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class DiscoverCommercePublishTagsAction
+final readonly class DiscoverCommercePublishTagsAction
 {
     use AsAction;
 

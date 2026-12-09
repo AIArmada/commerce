@@ -18,7 +18,7 @@ use RuntimeException;
  * capability exists, no replacement is issued: a lost capability is
  * permanently unverifiable.
  */
-final class IssueOwnershipCapability
+final readonly class IssueOwnershipCapability
 {
     use AsAction;
 

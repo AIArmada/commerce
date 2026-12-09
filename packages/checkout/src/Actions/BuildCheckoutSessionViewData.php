@@ -9,7 +9,7 @@ use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Illuminate\Support\Arr;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-final class BuildCheckoutSessionViewData
+final readonly class BuildCheckoutSessionViewData
 {
     use AsAction;
 

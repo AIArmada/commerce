@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 use LogicException;
 
-final class SetPreferredGateway
+final readonly class SetPreferredGateway
 {
     public function handle(Model $billable, string $gateway): void
     {

@@ -21,19 +21,19 @@ use Illuminate\Database\QueryException;
 use RuntimeException;
 use Throwable;
 
-final class SubmitFeedbackResponseAction
+final readonly class SubmitFeedbackResponseAction
 {
     public function __construct(
-        private readonly StartFeedbackResponseAction $startResponse,
-        private readonly ValidateFeedbackAnswersAction $validateAnswers,
-        private readonly NormalizeFeedbackAnswerAction $normalizeAnswer,
-        private readonly CalculateFeedbackAnswerScoreAction $calculateAnswerScore,
-        private readonly CalculateFeedbackResponseScoreAction $calculateResponseScore,
-        private readonly ExtractsTestimonials $extractTestimonial,
-        private readonly FeedbackSubmissionGuard $submissionGuard,
-        private readonly ReadsSubmissionForm $forms,
-        private readonly FeedbackModelReferenceGuard $referenceGuard,
-        private readonly ManagesInvitationLifecycle $invitationLifecycle,
+        private StartFeedbackResponseAction $startResponse,
+        private ValidateFeedbackAnswersAction $validateAnswers,
+        private NormalizeFeedbackAnswerAction $normalizeAnswer,
+        private CalculateFeedbackAnswerScoreAction $calculateAnswerScore,
+        private CalculateFeedbackResponseScoreAction $calculateResponseScore,
+        private ExtractsTestimonials $extractTestimonial,
+        private FeedbackSubmissionGuard $submissionGuard,
+        private ReadsSubmissionForm $forms,
+        private FeedbackModelReferenceGuard $referenceGuard,
+        private ManagesInvitationLifecycle $invitationLifecycle,
     ) {}
 
     public function execute(SubmitFeedbackResponseData $data): FeedbackResponse
