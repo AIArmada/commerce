@@ -245,7 +245,7 @@ final class SavedSignalReportDefinition
             }
 
             if (! in_array($stepType, ['goal', 'event', 'route', 'conditions'], true)) {
-                $stepType = 'event';
+                throw new InvalidArgumentException('Invalid funnel step type.');
             }
 
             if ($stepType === 'goal' && $goalSlug === '') {
@@ -278,8 +278,8 @@ final class SavedSignalReportDefinition
                 'optional' => filter_var($step['optional'] ?? false, FILTER_VALIDATE_BOOLEAN),
                 'event_name' => $eventName !== '' ? $eventName : null,
                 'event_category' => $eventCategory !== '' ? $eventCategory : null,
-                'goal_slug' => $goalSlug !== '' ? $goalSlug : null,
-                'route_name' => $routeName !== '' ? $routeName : null,
+                'goal_slug' => $stepType === 'goal' && $goalSlug !== '' ? $goalSlug : null,
+                'route_name' => $stepType === 'route' && $routeName !== '' ? $routeName : null,
                 'condition_match_type' => in_array($conditionMatchType, ['all', 'any'], true) ? $conditionMatchType : 'all',
                 'conditions' => $conditions !== [] ? $conditions : null,
             ];
@@ -604,7 +604,7 @@ final class SavedSignalReportDefinition
 
         $normalizedSteps = self::funnelSteps($settings);
 
-        if ($steps !== [] && count($normalizedSteps) < 2) {
+        if ($steps !== [] && (count($normalizedSteps) < 2 || count($normalizedSteps) !== count($steps))) {
             throw new InvalidArgumentException('Invalid saved report settings: funnel reports require at least two valid steps.');
         }
 

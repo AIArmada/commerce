@@ -14,6 +14,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
+use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
 use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
 use Carbon\CarbonImmutable;
 
@@ -597,4 +598,51 @@ it('keeps each actor in one entry breakdown and preserves zero-count groups', fu
         ->and(array_column($stages[1]['breakdown'], 'rate_from_start'))->toBe([0.0, 100.0])
         ->and($stages[1]['breakdown'][1]['revenue'])->toBe(['MYR' => 7000])
         ->and(array_sum(array_column($stages[1]['breakdown'], 'count')))->toBe($stages[1]['count']);
+});
+
+it('preserves unavailable required goal steps and restricts property-bound goals', function (): void {
+    $first = TrackedProperty::query()->create(['name' => 'First Funnel Site', 'slug' => 'first-funnel-site', 'write_key' => 'first-funnel-site']);
+    $second = TrackedProperty::query()->create(['name' => 'Second Funnel Site', 'slug' => 'second-funnel-site', 'write_key' => 'second-funnel-site']);
+    $goal = SignalGoal::query()->create([
+        'tracked_property_id' => $first->id,
+        'name' => 'First Site Goal',
+        'slug' => 'first-site-goal',
+        'goal_type' => 'conversion',
+        'event_name' => 'purchase',
+    ]);
+
+    foreach ([$first, $second] as $property) {
+        $identity = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'visitor']);
+
+        foreach ([['visit', '09:00:00'], ['purchase', '09:01:00']] as [$event, $time]) {
+            SignalEvent::query()->create([
+                'tracked_property_id' => $property->id,
+                'signal_identity_id' => $identity->id,
+                'event_name' => $event,
+                'occurred_at' => CarbonImmutable::parse('2026-03-10 ' . $time),
+            ]);
+        }
+    }
+
+    $saved = SavedSignalReport::query()->create([
+        'name' => 'Property Goal Funnel',
+        'slug' => 'property-goal-funnel',
+        'report_type' => 'conversion_funnel',
+        'settings' => [
+            'funnel_steps' => [
+                ['label' => 'Visit', 'event_name' => 'visit'],
+                ['label' => 'Purchase', 'step_type' => 'goal', 'goal_slug' => $goal->slug],
+            ],
+        ],
+    ]);
+    $service = app(ConversionFunnelReportService::class);
+
+    expect(array_column($service->stages(from: '2026-03-10', until: '2026-03-10', savedReportId: $saved->id), 'count'))->toBe([2, 1]);
+
+    $goal->update(['is_active' => false]);
+    $stages = $service->stages(from: '2026-03-10', until: '2026-03-10', savedReportId: $saved->id);
+
+    expect(array_column($stages, 'count'))->toBe([2, 0])
+        ->and($stages[1]['label'])->toBe('Purchase')
+        ->and($stages[1]['event_name'])->toBe('(unavailable)');
 });

@@ -134,7 +134,7 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
      */
     private function buildStages(?string $trackedPropertyId, ?string $from, ?string $until, ?string $signalSegmentId, ?SavedReportSnapshot $savedReport): array
     {
-        $steps = $this->resolveFunnelSteps($savedReport);
+        $steps = $this->resolveFunnelSteps($savedReport, $trackedPropertyId);
 
         if ($steps === []) {
             return [];
@@ -180,7 +180,7 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
 
             $stages[] = [
                 'label' => $step['label'],
-                'event_name' => $step['event_name'],
+                'event_name' => $step['event_name'] ?? '(unavailable)',
                 'count' => $count,
                 'optional' => $step['optional'],
                 'matched_count' => $progress[$index]['matched_count'] ?? 0,
@@ -232,7 +232,7 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
     }
 
     /**
-     * @param  list<array{label:string,event_name:string,event_category:string|null,optional:bool,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>  $steps
+     * @param  list<array{label:string,event_name:string|null,event_category:string|null,optional:bool,condition_match_type:string,conditions:array<int, array<string, mixed>>|null,goal_property_id:string|null,route_condition:array{field:string,operator:string,value:string}|null}>  $steps
      * @return list<array{count:int,matched_count:int,average_duration_seconds:float|null,revenue:array<string, int>,breakdown:array<string, array{value:string|null,count:int,matched_count:int,duration_seconds:float,revenue:array<string, int>}>}>
      */
     private function calculateStageProgress(?string $trackedPropertyId, ?string $from, ?string $until, ?string $signalSegmentId, array $steps, ?SavedReportSnapshot $savedReport): array
@@ -265,7 +265,21 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
         };
 
         foreach ($steps as $index => $step) {
-            $query = (clone $base)->where('event_name', $step['event_name']);
+            $query = clone $base;
+
+            if ($step['event_name'] === null) {
+                $this->conditionQueryService->failClosed($query);
+            } else {
+                $query->where('event_name', $step['event_name']);
+            }
+
+            if ($step['goal_property_id'] !== null) {
+                $query->where('tracked_property_id', $step['goal_property_id']);
+            }
+
+            if ($step['route_condition'] !== null) {
+                $this->conditionQueryService->apply($query, [$step['route_condition']], 'all');
+            }
 
             if ($step['event_category'] !== null) {
                 $query->where('event_category', $step['event_category']);
@@ -434,18 +448,14 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
     }
 
     /**
-     * @return list<array{label:string,event_name:string,event_category:string|null,optional:bool,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>
+     * @return list<array{label:string,event_name:string|null,event_category:string|null,optional:bool,condition_match_type:string,conditions:array<int, array<string, mixed>>|null,goal_property_id:string|null,route_condition:array{field:string,operator:string,value:string}|null}>
      */
-    private function resolveFunnelSteps(?SavedReportSnapshot $savedReport): array
+    private function resolveFunnelSteps(?SavedReportSnapshot $savedReport, ?string $trackedPropertyId): array
     {
         $steps = SavedSignalReportDefinition::funnelSteps($savedReport?->settings);
 
         if ($steps !== []) {
-            $resolvedSteps = $this->resolveConfiguredSteps($steps, $savedReport?->trackedPropertyId);
-
-            if ($resolvedSteps !== []) {
-                return $resolvedSteps;
-            }
+            return $this->resolveConfiguredSteps($steps, $trackedPropertyId);
         }
 
         $configuredSteps = config('signals.defaults.starter_funnel', []);
@@ -484,6 +494,8 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
                 'optional' => false,
                 'condition_match_type' => 'all',
                 'conditions' => null,
+                'goal_property_id' => null,
+                'route_condition' => null,
             ];
         }
 
@@ -495,7 +507,7 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
     }
 
     /**
-     * @return list<array{label:string,event_name:string,event_category:string|null,optional:bool,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>
+     * @return list<array{label:string,event_name:string|null,event_category:string|null,optional:bool,condition_match_type:string,conditions:array<int, array<string, mixed>>|null,goal_property_id:string|null,route_condition:array{field:string,operator:string,value:string}|null}>
      */
     private function defaultFunnelSteps(): array
     {
@@ -507,6 +519,8 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
                 'optional' => false,
                 'condition_match_type' => 'all',
                 'conditions' => null,
+                'goal_property_id' => null,
+                'route_condition' => null,
             ],
             [
                 'label' => 'Explored Further',
@@ -515,6 +529,8 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
                 'optional' => false,
                 'condition_match_type' => 'all',
                 'conditions' => null,
+                'goal_property_id' => null,
+                'route_condition' => null,
             ],
             [
                 'label' => 'Completed Outcome',
@@ -523,13 +539,15 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
                 'optional' => false,
                 'condition_match_type' => 'all',
                 'conditions' => null,
+                'goal_property_id' => null,
+                'route_condition' => null,
             ],
         ];
     }
 
     /**
      * @param  list<array{label:string,step_type:string,optional:bool,event_name:string|null,event_category:string|null,goal_slug:string|null,route_name:string|null,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>  $steps
-     * @return list<array{label:string,event_name:string,event_category:string|null,optional:bool,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>
+     * @return list<array{label:string,event_name:string|null,event_category:string|null,optional:bool,condition_match_type:string,conditions:array<int, array<string, mixed>>|null,goal_property_id:string|null,route_condition:array{field:string,operator:string,value:string}|null}>
      */
     private function resolveConfiguredSteps(array $steps, ?string $trackedPropertyId): array
     {
@@ -543,52 +561,30 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
         $resolved = [];
 
         foreach ($steps as $step) {
-            $goal = $step['goal_slug'] !== null ? ($goalsBySlug[$step['goal_slug']] ?? null) : null;
-
-            if ($goal instanceof GoalDefinition) {
-                $resolved[] = [
-                    'label' => $step['label'],
-                    'event_name' => $goal->eventName,
-                    'event_category' => $goal->eventCategory,
-                    'optional' => $step['optional'],
-                    'condition_match_type' => 'all',
-                    'conditions' => $goal->conditions,
-                ];
-
-                continue;
-            }
-
-            if ($step['route_name'] !== null) {
-                $routeCondition = app(SignalRouteCatalog::class)->conditionForRouteName($step['route_name']);
-
-                if ($routeCondition !== null) {
-                    $routeConditions = $step['conditions'] ?? [];
-                    array_unshift($routeConditions, $routeCondition);
-
-                    $resolved[] = [
-                        'label' => $step['label'],
-                        'event_name' => (string) config('signals.defaults.page_view_event_name', 'page_view'),
-                        'event_category' => 'page_view',
-                        'optional' => $step['optional'],
-                        'condition_match_type' => $step['condition_match_type'],
-                        'conditions' => $routeConditions,
-                    ];
-                }
-
-                continue;
-            }
-
-            if ($step['event_name'] === null) {
-                continue;
-            }
+            $goal = $step['step_type'] === 'goal' && $step['goal_slug'] !== null
+                ? ($goalsBySlug[$step['goal_slug']] ?? null)
+                : null;
+            $route = $step['step_type'] === 'route' && $step['route_name'] !== null
+                ? app(SignalRouteCatalog::class)->conditionForRouteName($step['route_name'])
+                : null;
 
             $resolved[] = [
                 'label' => $step['label'],
-                'event_name' => $step['event_name'],
-                'event_category' => $step['event_category'],
+                'event_name' => match ($step['step_type']) {
+                    'goal' => $goal instanceof GoalDefinition ? $goal->eventName : null,
+                    'route' => $route !== null ? (string) config('signals.defaults.page_view_event_name', 'page_view') : null,
+                    default => $step['event_name'],
+                },
+                'event_category' => match ($step['step_type']) {
+                    'goal' => $goal instanceof GoalDefinition ? $goal->eventCategory : null,
+                    'route' => 'page_view',
+                    default => $step['event_category'],
+                },
                 'optional' => $step['optional'],
-                'condition_match_type' => $step['condition_match_type'],
-                'conditions' => $step['conditions'],
+                'condition_match_type' => $step['step_type'] === 'goal' ? 'all' : $step['condition_match_type'],
+                'conditions' => $step['step_type'] === 'goal' ? $goal?->conditions : $step['conditions'],
+                'goal_property_id' => $goal?->trackedPropertyId,
+                'route_condition' => $route,
             ];
         }
 
