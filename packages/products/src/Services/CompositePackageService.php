@@ -259,7 +259,6 @@ final class CompositePackageService
         return $mode;
     }
 
-    /** Shipping is the union of physical leaf components, never a parent allocation. */
     public function requiresShippingFor(Product $product, ?Variant $parentVariant = null): bool
     {
         $this->assertParentAccessible($product);
@@ -323,8 +322,6 @@ final class CompositePackageService
                 throw new InvalidCompositePackageException('Composite discount basis points must be between 0 and 10000.');
             }
 
-            // Compute a half-up rounded discount without multiplying a potentially
-            // 64-bit basket amount by 10000 (which would overflow PHP integers).
             $discount = intdiv($total, 10000) * $basisPoints
                 + intdiv(($total % 10000) * $basisPoints + 5000, 10000);
 

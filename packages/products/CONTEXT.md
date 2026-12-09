@@ -35,6 +35,13 @@ keywords:
 - If admin UI changes too, audit `filament-products`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+## Variant and composite contracts
+- Default matrix SKU generation derives a deterministic identity suffix from the canonical combination key, preventing ambiguous option-code boundaries from collapsing combinations. The complete SKU must fit varchar(255); preserve the identity suffix while shortening the readable prefix and reserving 33 characters for collision disambiguation.
+- Only the default pattern disambiguates a collision with another variant of the same product. Custom patterns are used verbatim and fail on collisions or oversized output. Sibling-product collisions fail the owner-level uniqueness guard rather than silently inventing a SKU.
+- Concurrent generation uses a nested savepoint so a failed PostgreSQL statement does not abort the enclosing transaction. Combination-key repair reconciles stored keys with actual option membership; if the true key belongs to a sibling, the repaired row becomes keyless. Identical membership yields the same suffix across regeneration and concurrency.
+- Composite shipping is the union of physical leaf components, never a parent allocation. Half-up basket discount arithmetic must avoid overflowing 64-bit integers by multiplying an entire basket by 10000.
+- Variant display images and effective price fall back to the parent product when variant-specific values are absent. Option summaries and full names remain human-readable. Category counts including descendants count distinct products; category paths represent ancestors and slugs in tree order.
+
 ## Decide fast
 - Use when: Catalog modeling or variant generation.
 - Skip when: Pricing — see pricing; stock — see inventory.

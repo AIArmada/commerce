@@ -211,9 +211,6 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         }
     }
 
-    /**
-     * Get display images - variant specific or fall back to product.
-     */
     public function getDisplayImagesAttribute(): Collection
     {
         $variantImages = $this->getMedia('variant_images');
@@ -231,9 +228,6 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
             ?? $this->product->getFeaturedImageUrl($conversion);
     }
 
-    /**
-     * Get the effective price (variant price or parent product price).
-     */
     public function getEffectivePrice(): int
     {
         return $this->product->isCompositeProduct()
@@ -241,9 +235,6 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
             : ($this->price ?? $this->product->price);
     }
 
-    /**
-     * Get formatted price.
-     */
     public function getFormattedPrice(): string
     {
         $currency = mb_strtoupper($this->product?->currency ?: config('products.defaults.currency', 'MYR'));
@@ -251,9 +242,6 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         return ProductPricing::formatMinorAmount($this->getEffectivePrice(), $currency);
     }
 
-    /**
-     * Get effective compare price.
-     */
     public function getEffectiveComparePrice(): ?int
     {
         return $this->compare_price ?? $this->product->compare_price;
@@ -406,9 +394,6 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         return ProductPricing::discountPercentage($this->getBasePrice(), $comparePrice);
     }
 
-    /**
-     * Get formatted compare price.
-     */
     public function getFormattedComparePrice(): ?string
     {
         $comparePrice = $this->getEffectiveComparePrice();
@@ -422,19 +407,11 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         return ProductPricing::formatMinorAmount($comparePrice, $currency);
     }
 
-    /**
-     * Get the option values as a readable string.
-     * e.g., "Red / Large"
-     */
     public function getOptionSummary(): string
     {
         return $this->orderedOptionValues()->pluck('name')->implode(' / ');
     }
 
-    /**
-     * Get the full variant name including product name.
-     * e.g., "T-Shirt - Red / Large"
-     */
     public function getFullName(): string
     {
         $summary = $this->getOptionSummary();
@@ -536,9 +513,6 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         return $values->sortBy('option.position')->values();
     }
 
-    /**
-     * Generate a SKU based on the configured pattern.
-     */
     public function generateSku(): string
     {
         $pattern = config('products.features.variants.sku_pattern', '{parent_sku}-{option_codes}');

@@ -175,9 +175,6 @@ final readonly class SerialService
         }, 3);
     }
 
-    /**
-     * Transfer serial to a new location.
-     */
     public function transfer(
         InventorySerial $serial,
         string $newLocationId,
@@ -206,9 +203,6 @@ final readonly class SerialService
         }, 3);
     }
 
-    /**
-     * Reserve a serial for an order.
-     */
     public function reserve(
         InventorySerial $serial,
         ?string $orderId = null,
@@ -239,9 +233,6 @@ final readonly class SerialService
         }, 3);
     }
 
-    /**
-     * Release a reserved serial.
-     */
     public function release(InventorySerial $serial, ?string $userId = null): InventorySerial
     {
         return $this->connection()->transaction(function () use ($serial, $userId): InventorySerial {
@@ -264,9 +255,6 @@ final readonly class SerialService
         }, 3);
     }
 
-    /**
-     * Mark serial as sold.
-     */
     public function sell(
         InventorySerial $serial,
         string $orderId,
@@ -307,9 +295,6 @@ final readonly class SerialService
         }, 3);
     }
 
-    /**
-     * Ship a sold serial.
-     */
     public function ship(InventorySerial $serial, ?string $trackingNumber = null, ?string $userId = null): InventorySerial
     {
         return $this->connection()->transaction(function () use ($serial, $trackingNumber, $userId): InventorySerial {
@@ -342,9 +327,6 @@ final readonly class SerialService
         }, 3);
     }
 
-    /**
-     * Process a return.
-     */
     public function processReturn(
         InventorySerial $serial,
         string $locationId,
@@ -389,9 +371,6 @@ final readonly class SerialService
         }, 3);
     }
 
-    /**
-     * Start repair process.
-     */
     public function startRepair(InventorySerial $serial, ?string $repairNotes = null, ?string $userId = null): InventorySerial
     {
         return $this->connection()->transaction(function () use ($serial, $repairNotes, $userId): InventorySerial {
@@ -415,9 +394,6 @@ final readonly class SerialService
         }, 3);
     }
 
-    /**
-     * Complete repair.
-     */
     public function completeRepair(
         InventorySerial $serial,
         SerialCondition $newCondition,
@@ -455,9 +431,6 @@ final readonly class SerialService
         }, 3);
     }
 
-    /**
-     * Dispose of a serial.
-     */
     public function dispose(InventorySerial $serial, string $reason, ?string $userId = null): InventorySerial
     {
         return $this->connection()->transaction(function () use ($serial, $reason, $userId): InventorySerial {
@@ -489,9 +462,6 @@ final readonly class SerialService
         }, 3);
     }
 
-    /**
-     * Update warranty expiration.
-     */
     public function updateWarranty(
         InventorySerial $serial,
         CarbonImmutable $newExpiryDate,

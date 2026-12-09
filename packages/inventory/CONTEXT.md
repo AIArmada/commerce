@@ -36,6 +36,12 @@ keywords:
 - If admin UI changes too, audit `filament-inventory`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+## Reservation and hierarchy contracts
+- Checkout reservation locks serialize concurrent reservations of the same reference. Nullable owner components cannot alone enforce global reference uniqueness; the distributed service lock remains the serializer even with the partial unique index as an additional database guard.
+- Scoped capacity is domain-neutral, durable and concurrency-safe: every writer acquires the pool row lock; each reference transition is serialized using a distributed cache lock. No dates, media, ticketing or other domain interpretation belong in this service.
+- Location hierarchy depth is capped at 100; deeper paths are treated as corrupt or cyclic. The updating hook records the previous path so the saved hook can rewrite descendants without recursion.
+- Backorder fulfillment/cancellation may be partial, with locked transitions; serial and batch operations retain existing lifecycle, location and warranty semantics.
+
 ## Decide fast
 - Use when: Stock, allocation, costing, or replenishment.
 - Skip when: Admin UI — see filament-inventory.

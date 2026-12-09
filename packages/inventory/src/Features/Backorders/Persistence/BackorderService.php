@@ -24,9 +24,6 @@ use RuntimeException;
 
 final class BackorderService
 {
-    /**
-     * Create a new backorder.
-     */
     public function create(
         Model $model,
         int $quantity,
@@ -78,9 +75,6 @@ final class BackorderService
         return $backorder;
     }
 
-    /**
-     * Fulfill backorder when stock becomes available.
-     */
     public function fulfill(InventoryBackorder $backorder, int $quantity): bool
     {
         if ($quantity <= 0) {
@@ -90,9 +84,6 @@ final class BackorderService
         return $this->mutate($backorder, fn (InventoryBackorder $locked): bool => $this->fulfillLocked($locked, $quantity));
     }
 
-    /**
-     * Cancel a backorder.
-     */
     public function cancel(InventoryBackorder $backorder, ?int $quantity = null, ?string $reason = null): bool
     {
         if ($quantity !== null && $quantity <= 0) {
@@ -242,9 +233,6 @@ final class BackorderService
         });
     }
 
-    /**
-     * Escalate overdue backorders.
-     */
     public function escalateOverdue(): int
     {
         $overdue = InventoryOwnerScope::forMutation(InventoryBackorder::query())->overdue()->reorder()->lazyById(500);
@@ -259,9 +247,6 @@ final class BackorderService
         return $escalated;
     }
 
-    /**
-     * Expire old backorders.
-     */
     public function expireOld(int $daysOld = 90): int
     {
         if ($daysOld < 0) {
@@ -369,17 +354,11 @@ final class BackorderService
         });
     }
 
-    /**
-     * Update promised date.
-     */
     public function updatePromisedDate(InventoryBackorder $backorder, CarbonImmutable $promisedAt): bool
     {
         return $this->mutate($backorder, fn (InventoryBackorder $locked): bool => $locked->update(['promised_at' => $promisedAt]));
     }
 
-    /**
-     * Get total backordered quantity for a model.
-     */
     public function getTotalBackorderedQuantity(Model $model): int
     {
         $query = InventoryBackorder::query()
@@ -402,9 +381,6 @@ final class BackorderService
         return $this->mutate($backorder, fn (InventoryBackorder $locked): bool => $this->escalateLocked($locked));
     }
 
-    /**
-     * Fulfill a portion of the backorder.
-     */
     private function fulfillLocked(InventoryBackorder $backorder, int $quantity): bool
     {
         if (! $backorder->canFulfill()) {
@@ -425,9 +401,6 @@ final class BackorderService
         ]);
     }
 
-    /**
-     * Cancel a portion or all of the backorder.
-     */
     private function cancelLocked(InventoryBackorder $backorder, ?int $quantity, ?string $reason): bool
     {
         if (! $backorder->canCancel() || $backorder->quantityRemaining() <= 0) {
@@ -457,9 +430,6 @@ final class BackorderService
         ]);
     }
 
-    /**
-     * Mark as expired.
-     */
     private function expireLocked(InventoryBackorder $backorder): bool
     {
         if (! $backorder->isOpen()) {
@@ -472,9 +442,6 @@ final class BackorderService
         ]);
     }
 
-    /**
-     * Escalate priority.
-     */
     private function escalateLocked(InventoryBackorder $backorder): bool
     {
         if (! $backorder->isOpen() || $backorder->priority === BackorderPriority::Urgent) {

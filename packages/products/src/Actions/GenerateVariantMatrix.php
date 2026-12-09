@@ -23,28 +23,10 @@ use RuntimeException;
 
 final readonly class GenerateVariantMatrix implements VariantGeneratorInterface
 {
-    /**
-     * The built-in pattern. Generation appends a deterministic suffix
-     * derived from the canonical combination key so option codes that are
-     * ambiguous across option boundaries cannot collapse two combinations
-     * onto one sku, and bounds the complete sku to the variants sku column
-     * capacity. Any other configured pattern is used verbatim; its
-     * collisions and oversized output fail generation explicitly.
-     */
     private const DEFAULT_SKU_PATTERN = '{parent_sku}-{option_codes}';
 
-    /**
-     * The variants sku column is declared as string() (varchar(255) on
-     * PostgreSQL). Every generated sku must fit the schema capacity.
-     */
     private const MAX_SKU_LENGTH = 255;
 
-    /**
-     * Room kept for the collision disambiguator appended by availableSku():
-     * one separator plus the candidate loop's nominal 32-character hash
-     * bound. Reserving the nominal bound keeps every collision sku inside
-     * the column even when the longest candidate is reached.
-     */
     private const COLLISION_SUFFIX_RESERVE = 33;
 
     /**
@@ -310,9 +292,6 @@ final readonly class GenerateVariantMatrix implements VariantGeneratorInterface
         $owner = $product->owner;
 
         try {
-            // Nested (savepoint) transaction so a losing concurrent generator
-            // can recover on databases where a failed statement aborts the
-            // surrounding transaction, such as PostgreSQL.
             return DB::transaction(function () use ($product, $owner, $combination): Variant {
                 $variant = Variant::create([
                     'product_id' => $product->id,
@@ -352,15 +331,6 @@ final readonly class GenerateVariantMatrix implements VariantGeneratorInterface
         }
     }
 
-    /**
-     * Opinionated disambiguation for the built-in pattern only: when this
-     * product already uses the candidate sku for a different row (manual
-     * edits, legacy data), append a deterministic hash suffix. Custom
-     * patterns never reach this path — their collisions fail generation.
-     * A collision with a sibling product keeps the candidate so the
-     * owner-level sku uniqueness guard fails loudly instead of silently
-     * inventing skus.
-     */
     private function availableSku(Product $product, ?Model $owner, string $combinationKey, string $sku): string
     {
         $candidate = $sku;
@@ -409,11 +379,6 @@ final readonly class GenerateVariantMatrix implements VariantGeneratorInterface
         return $membership === $ids;
     }
 
-    /**
-     * The stored key no longer describes the actual membership. Repair it to
-     * the real combination, demoting the row to a legacy (keyless) variant
-     * when the true key is already taken by a sibling.
-     */
     private function repairCombinationKey(Variant $variant, ?Model $owner): void
     {
         $actualIds = $variant->relationLoaded('optionValues')
@@ -583,12 +548,6 @@ final readonly class GenerateVariantMatrix implements VariantGeneratorInterface
         return $sku;
     }
 
-    /**
-     * Bound the complete default-generated sku to the sku column capacity.
-     * The identity suffix is preserved verbatim and the readable prefix is
-     * shortened so the longest collision suffix still fits afterwards, which
-     * keeps collision handling and regeneration within the same bound.
-     */
     private function boundedDefaultSku(string $sku, string $combinationKey): string
     {
         $suffix = '-' . $this->combinationSuffix($combinationKey);
@@ -613,11 +572,6 @@ final readonly class GenerateVariantMatrix implements VariantGeneratorInterface
         return $this->skuPattern() === self::DEFAULT_SKU_PATTERN;
     }
 
-    /**
-     * Bounded, deterministic disambiguator derived from the canonical
-     * combination key: identical membership always yields the same suffix,
-     * so repeated and concurrent generation stay stable.
-     */
     private function combinationSuffix(string $combinationKey): string
     {
         return mb_strtoupper(mb_substr(hash('sha256', $combinationKey), 0, 8));

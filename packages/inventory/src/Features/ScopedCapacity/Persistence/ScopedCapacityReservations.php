@@ -21,13 +21,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Durable, concurrency-safe reservation of application-defined resources.
- *
- * Every writer acquires the pool row lock and every reference transition is
- * serialized via a distributed cache lock. No date, media, ticketing or other
- * domain interpretation exists in this service.
- */
 final class ScopedCapacityReservations implements ScopedCapacityReservationServiceInterface
 {
     /** @param list<ScopedCapacityLine> $lines */

@@ -148,9 +148,6 @@ final readonly class BatchService
         });
     }
 
-    /**
-     * Quarantine a batch.
-     */
     public function quarantine(InventoryBatch $batch, string $reason): InventoryBatch
     {
         return $this->connection()->transaction(function () use ($batch, $reason): InventoryBatch {
@@ -245,9 +242,6 @@ final readonly class BatchService
         }, 3);
     }
 
-    /**
-     * Transfer batch to a new location.
-     */
     public function transferBatch(InventoryBatch $batch, string $newLocationId): InventoryBatch
     {
         return $this->connection()->transaction(function () use ($batch, $newLocationId): InventoryBatch {
@@ -418,9 +412,6 @@ final readonly class BatchService
         });
     }
 
-    /**
-     * Check and update expired batches.
-     */
     public function processExpiredBatches(): int
     {
         return $this->connection()->transaction(function (): int {

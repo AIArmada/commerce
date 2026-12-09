@@ -417,16 +417,8 @@ final class InventoryLocation extends Model implements Auditable
         return false;
     }
 
-    /**
-     * Hard ceiling for hierarchy depth. Hierarchies deeper than this are
-     * treated as corrupt (or cyclic) rather than recursed into.
-     */
     public const int MAX_HIERARCHY_DEPTH = 100;
 
-    /**
-     * Stashed by the updating hook so the saved hook can rewrite
-     * descendant paths without recursion.
-     */
     public ?string $previousPathForRebuild = null;
 
     public ?int $previousDepthForRebuild = null;

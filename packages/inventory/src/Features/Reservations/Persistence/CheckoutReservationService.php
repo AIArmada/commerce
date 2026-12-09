@@ -41,10 +41,6 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
             throw new InvalidArgumentException('Reservation reference and TTL must be valid.');
         }
 
-        // Serializes concurrent reserves for the same reference. NULL-owner
-        // rows defeat the composite unique key, so the service lock remains
-        // the serializer for global references even when a partial unique
-        // index provides an additional database guard.
         return Cache::lock($this->reservationLockKey($reference), 10)->block(5, function () use (
             $reference,
             $lines,

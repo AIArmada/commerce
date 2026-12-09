@@ -269,25 +269,16 @@ class Category extends Model implements Auditable, HasMedia
         return 'slug';
     }
 
-    /**
-     * Check if this is a root category.
-     */
     public function isRoot(): bool
     {
         return $this->parent_id === null;
     }
 
-    /**
-     * Check if this category has children.
-     */
     public function hasChildren(): bool
     {
         return $this->children()->exists();
     }
 
-    /**
-     * Get all ancestors (parents, grandparents, etc.).
-     */
     public function getAncestors(): Collection
     {
         $ancestors = collect();
@@ -310,18 +301,11 @@ class Category extends Model implements Auditable, HasMedia
         return $ancestors->reverse();
     }
 
-    /**
-     * Get the depth of this category in the tree.
-     */
     public function getDepth(): int
     {
         return $this->getAncestors()->count();
     }
 
-    /**
-     * Get the full path of category names.
-     * e.g., "Electronics > Phones > Smartphones"
-     */
     public function getFullPath(string $separator = ' > '): string
     {
         $path = $this->getAncestors()
@@ -331,10 +315,6 @@ class Category extends Model implements Auditable, HasMedia
         return $path->implode($separator);
     }
 
-    /**
-     * Get the full slug path.
-     * e.g., "electronics/phones/smartphones"
-     */
     public function getFullSlug(): string
     {
         $path = $this->getAncestors()
@@ -363,9 +343,6 @@ class Category extends Model implements Auditable, HasMedia
         ];
     }
 
-    /**
-     * Get the distinct product count including descendants.
-     */
     public function getProductCount(bool $includeDescendants = true): int
     {
         if (! $includeDescendants) {
