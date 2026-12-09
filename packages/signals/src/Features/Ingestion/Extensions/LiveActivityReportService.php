@@ -54,7 +54,13 @@ final class LiveActivityReportService implements LiveActivityReportRead, ReportI
 
         $query = $this->baseQuery($trackedPropertyId, $from, $until, $signalSegmentId)
             ->orderByDesc('occurred_at')->orderByDesc('id');
-        $page = $query->cursorPaginate(max(1, min(1000, $limit)), ['*'], 'cursor', $cursor);
+        $columns = ['id', 'tracked_property_id', 'occurred_at', 'event_name', 'event_category', 'path', 'source', 'medium', 'campaign', 'active_duration_milliseconds'];
+
+        if (config('signals.features.monetary.enabled', true)) {
+            $columns = [...$columns, 'revenue_minor', 'refunded_minor', 'currency'];
+        }
+
+        $page = $query->cursorPaginate(max(1, min(1000, $limit)), $columns, 'cursor', $cursor);
 
         return [
             'items' => array_values(array_map(static fn (SignalEvent $event): array => $event->toArray(), $page->items())),

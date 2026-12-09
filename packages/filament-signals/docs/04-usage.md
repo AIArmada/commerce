@@ -114,3 +114,5 @@ Local source scans stop after 500 files, skip views larger than 256 KiB, and exc
 ### Subject-level explorers
 
 Visitor and Session Explorers are opt-in (`filament-signals.features.visitor_explorer` and `session_explorer`). Both require the `signal-report.view` and `signal-subject.view` abilities and an owner-resolved context. Select a property and calendar range, optionally a behavioural segment. Open a pseudonymous record's keyset-paginated timeline or navigate from a visitor to its sessions. No raw identity aliases, account IDs, contact details, traits, IP addresses, precise coordinates or raw property payloads are shown. This is a restricted subject-level reporting surface, not a customer profile or data export permission.
+
+Live Activity's account/session identifiers and anonymized IP columns also require the subject-view ability, not general report access alone.

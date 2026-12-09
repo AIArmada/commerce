@@ -56,3 +56,5 @@ The first observed anonymous identifier is immutable. Additional identifiers, bo
 ## Subject explorers
 
 The `SubjectExplorerRead` contract accepts the calendar/property/segment scope from `AnalyticsQuery`; select one property. Visitor lists include identities with matching events, first/last observations and event/outcome/session counts; session lists use session-start dates, optionally filtered by visitor. Lists and timelines use keyset cursors with a maximum of 100 rows per page. Timelines exclude heatmap observations and raw properties, consent identifiers, external/account IDs, emails, traits, IP addresses and precise coordinates. Session records show device, approximate country/source and acquisition context. General live activity also excludes heatmap observations. Host callers must authorize subject-level access separately from general report viewing.
+
+General live-activity keyset pages now return only event ID, property, time, category, path, attribution, active duration and enabled monetary amounts; they do not serialize full event models or raw payloads. Use the restricted subject explorer for actor-linked histories.
