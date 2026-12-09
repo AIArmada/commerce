@@ -42,6 +42,12 @@ keywords:
 - If admin UI changes too, audit `filament-persons`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- `PersistPerson` checks contested slugs only after the savepoint has rolled back.
+- The first feature assignment allocates a curated position; re-featuring appends a new position, and explicitly supplied creation positions are preserved.
+- Formatted names order titles by category and then title sort order within before/after-name positions. `PersonTitleFormatting` is an Eloquent runtime integration for the accessor and its eager-loaded title graph, not a cross-feature domain API.
+- Status lifecycle synchronization mutates in memory only; callers save, avoiding recursion through the saving event. `ModelResolver` resolves configured host model subclasses.
+- `persons_register_morph_map` is called once from the host provider boot method; it registers a stable short alias instead of a FQCN. Table names are resolved from persons configuration.
+
 ## Decide fast
 - Use when: Shared human identity with titles/credentials/affiliations, including generated slug and searchable display values.
 - Skip when: Event roles — see events; customer CRM — see customers.

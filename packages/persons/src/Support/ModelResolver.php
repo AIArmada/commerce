@@ -8,9 +8,6 @@ use AIArmada\Persons\Models\Person;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
-/**
- * Resolves host application model subclasses configured for the persons package.
- */
 final class ModelResolver
 {
     /**

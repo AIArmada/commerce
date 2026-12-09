@@ -43,6 +43,8 @@ keywords:
 - If admin UI changes too, audit `filament-links`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- `ResolveLink` returns null when the slug is missing or resolves successfully; core blocked reasons are `deactivated`, `expired`, and `limit_reached`; other reasons come from the bound link gate.
+
 ## Decide fast
 
 - Use when: Cloaked/redirect links, click counting, UTM management, link expiry or limits.

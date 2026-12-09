@@ -32,12 +32,6 @@ final readonly class ResolveLink
         return $link;
     }
 
-    /**
-     * Why a slug does not resolve. Null when the slug is missing or resolves fine.
-     *
-     * Core reasons are 'deactivated', 'expired' and 'limit_reached'; anything
-     * else comes from the bound link gate.
-     */
     public function blockedReason(string $slug): ?string
     {
         $link = $this->findBySlug($slug);

@@ -178,11 +178,6 @@ class Person extends Model implements Sortable
             ->with('title.category')]);
     }
 
-    /**
-     * Assign a curated position the first time a person is featured, and
-     * append a new position when a previously featured person is re-featured.
-     * Explicit positions supplied on create are preserved.
-     */
     protected function syncFeaturedOrder(): void
     {
         if (! $this->is_featured) {
@@ -267,20 +262,11 @@ class Person extends Model implements Sortable
             ->all());
     }
 
-    /**
-     * Display name with ordered titles, e.g. "Datuk Dr. Ahmad Rahman, PhD".
-     * Titles are ordered by category sort order, then title sort order, within
-     * each usage_position scope (before/after name).
-     */
     public function getFormattedNameAttribute(): string
     {
         return app(PersonTitleFormatting::class)->format($this);
     }
 
-    /**
-     * Mutate the status lifecycle in memory only; the caller must save.
-     * (Persisting here would recurse via the `saving` → `syncStatusLifecycle` path.)
-     */
     public function transitionStatus(PersonStatus $status, ?CarbonImmutable $at = null): void
     {
         $this->status = $status;

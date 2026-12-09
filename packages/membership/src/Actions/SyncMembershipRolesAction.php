@@ -16,22 +16,6 @@ use LogicException;
 use Spatie\Permission\Guard;
 use Spatie\Permission\PermissionRegistrar;
 
-/**
- * Membership owns the mapped role assignment for a member in a subject scope.
- *
- * Role-definition reconciliation is additive by default: missing mapped roles
- * and permissions are created, while permissions already attached to those
- * roles are retained. Passing $prune = true makes the configured permission
- * list authoritative and removes unconfigured permissions from mapped roles.
- * Neither mode removes roles assigned to users.
- *
- * Member assignment is additive for unrelated user roles. A membership role
- * change or removal revokes only the previous mapped role in the current
- * subject team. Authz cannot distinguish that same mapped role from a direct
- * external grant in the same team, so such a grant is treated as the
- * membership-owned assignment; independent grants must use a different role
- * name. Other team assignments are preserved.
- */
 final readonly class SyncMembershipRolesAction
 {
     public function __construct(

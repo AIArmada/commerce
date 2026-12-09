@@ -83,9 +83,6 @@ class MembershipInvitation extends Model
         ];
     }
 
-    /**
-     * Issue a new invitation and hash its bearer token before persistence.
-     */
     public function issue(string $rawToken, ?CarbonInterface $expiresAt = null): static
     {
         if ($this->exists) {
@@ -105,9 +102,6 @@ class MembershipInvitation extends Model
         return $this;
     }
 
-    /**
-     * Transition an invitation and record the actor and lifecycle timestamp.
-     */
     public function transitionStatusTo(InvitationStatus | string $status, ?Model $actor = null): static
     {
         if (! $this->exists) {

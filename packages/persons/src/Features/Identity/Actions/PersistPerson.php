@@ -15,7 +15,6 @@ final readonly class PersistPerson
         try {
             $this->save($person);
         } catch (UniqueConstraintViolationException $exception) {
-            // The savepoint has rolled back before checking the contested slug.
             $collision = $person->newQuery()->where('slug', $person->slug);
 
             if ($person->exists) {

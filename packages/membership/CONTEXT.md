@@ -35,6 +35,10 @@ keywords:
 
 - Membership pivot ID column detection is cached per actual database connection and table within the container scope. The next request or job rechecks schema capability; no process-wide static cache or manual action reset is required.
 
+- Membership owns the mapped role assignment for a member in the subject scope. Role-definition reconciliation creates missing roles and permissions and preserves attached permissions unless `prune` makes the configured permission list authoritative; neither mode removes assigned user roles.
+- Membership role changes and removals revoke only the previous mapped role in the current subject team; unrelated roles and other teams remain untouched. Authz cannot distinguish an independent direct grant of the identical mapped role in the same team; independent grants must use a different role name.
+- New invitations hash bearer tokens before persistence; transitions record actors and lifecycle timestamps. `MembershipPivot` is the host-extensible base pivot, with the concrete table supplied by the host relationship.
+
 ## Decide fast
 - Use when: Join/invite flows for any model.
 - Skip when: Org aggregate itself — see organizations; permissions — see authz.
