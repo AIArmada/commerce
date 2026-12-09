@@ -1027,10 +1027,10 @@ it('assigns and removes members using persisted owner tuples rather than partial
 });
 
 it('uses canonical customer and segmentation table identities', function (): void {
-    $customer = new \AIArmada\Customers\Models\Customer;
-    $note = new \AIArmada\Customers\Features\Identity\Models\CustomerNote;
-    $segment = new \AIArmada\Customers\Features\Segmentation\Models\Segment;
-    $group = new \AIArmada\Customers\Features\Segmentation\Models\CustomerGroup;
+    $customer = new Customer;
+    $note = new CustomerNote;
+    $segment = new Segment;
+    $group = new CustomerGroup;
 
     expect($customer->getTable())->toBe('customers')
         ->and($note->getTable())->toBe('customer_notes')
@@ -1039,5 +1039,5 @@ it('uses canonical customer and segmentation table identities', function (): voi
         ->and($customer->segments()->getTable())->toBe('customer_segment_customer')
         ->and($customer->groups()->getTable())->toBe('customer_group_members')
         ->and($segment->customers()->getTable())->toBe('customer_segment_customer')
-        ->and($group->customers()->getTable())->toBe('customer_group_members');
+        ->and($group->members()->getTable())->toBe('customer_group_members');
 });
