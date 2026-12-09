@@ -8,22 +8,6 @@ use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
-/**
- * Reported when an automatic commerce signal recording attempt fails.
- *
- * Automatic listeners report recoverable recording failures with bounded
- * diagnostic context instead of rethrowing them. Transaction-recovery
- * failures still propagate so the dispatching caller fails honestly:
- * callback-originated concurrency errors, lost connections, and
- * deadlocks propagate from the outer-transaction branch, while without
- * an outer transaction the ingestor first exhausts its bounded retries
- * and terminal callback-originated failures are then reported and
- * skipped. Control-originated transaction-control failures and disturbed
- * transaction state propagate unreported from both branches. Direct
- * recorder calls keep throwing loudly. The retained previous chain is
- * subject to the host application's exception-reporting redaction
- * policy.
- */
 final class CommerceSignalRecordingFailed extends RuntimeException
 {
     /**

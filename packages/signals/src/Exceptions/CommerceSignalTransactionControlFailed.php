@@ -7,19 +7,6 @@ namespace AIArmada\Signals\Exceptions;
 use RuntimeException;
 use Throwable;
 
-/**
- * Marks a transaction-control failure at a recording-owned boundary.
- *
- * Begin, savepoint, commit, and rollback machinery failures are
- * infrastructure failures: they must propagate to the dispatching caller
- * unreported so the host transaction contract stays honest. The automatic
- * listener never wraps, reports, or swallows this marker; without an
- * outer transaction the marker itself crosses the boundary, while inside
- * an outer transaction a marker with a recognized contention cause is
- * unwrapped to that cause so the host keeps its retry classification.
- * The retained previous chain is subject to the host application's
- * exception-reporting redaction policy.
- */
 final class CommerceSignalTransactionControlFailed extends RuntimeException
 {
     /**

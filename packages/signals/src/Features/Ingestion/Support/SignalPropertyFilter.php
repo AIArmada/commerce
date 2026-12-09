@@ -4,18 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Ingestion\Support;
 
-/**
- * Privacy filter shared by event properties and identity traits.
- *
- * The PII blocklist applies recursively to every nested map and to maps
- * inside lists, so a blocked key cannot survive by nesting it. The
- * allowlist only gates top-level keys: an allowed container does not
- * exempt its descendants from the blocklist. Lists keep their shape and
- * drop entries that collapse to empty containers; maps drop keys that
- * collapse the same way. Traversal is bounded fail-closed: subtrees past
- * the depth bound are dropped, and keys past the node budget are dropped
- * without throwing.
- */
 final class SignalPropertyFilter
 {
     /** @var list<string> */

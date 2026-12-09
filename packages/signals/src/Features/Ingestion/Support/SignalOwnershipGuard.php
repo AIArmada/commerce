@@ -16,14 +16,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-/**
- * Shared write boundary for Signals child models.
- *
- * Telemetry integrity (referenced rows must exist, tracked_property_id
- * immutability, and same-property membership) always applies. Owner tenant
- * checks additionally apply when owner scoping is enabled; explicit global
- * context may only reference global-only rows.
- */
 final class SignalOwnershipGuard
 {
     public static function ownerScopingEnabled(): bool
@@ -229,11 +221,6 @@ final class SignalOwnershipGuard
         }
     }
 
-    /**
-     * A property has one reporting currency. Events may only carry a
-     * matching nonzero revenue amount; zero-value or missing currencies are
-     * normalized onto the property so every persisted event is explicit.
-     */
     private static function assertEventCurrency(SignalEvent $event, TrackedProperty $property): void
     {
         $propertyCurrency = SignalCurrency::code($property->currency);

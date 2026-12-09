@@ -81,13 +81,6 @@ final readonly class ProcessAlertDelivery
         });
     }
 
-    /**
-     * Finalize a transport outcome under a fresh row lock.
-     *
-     * The network send runs outside any transaction; only this narrow
-     * reread-and-write is locked. Terminal sent/dead rows win, and a stale
-     * completion never regresses a newer claim (identified by attempt_count).
-     */
     private function finalizeAttempt(string $deliveryId, int $claimedAttempt, ?int $status, ?Throwable $error): void
     {
         $this->connection()->transaction(function () use ($deliveryId, $claimedAttempt, $status, $error): void {

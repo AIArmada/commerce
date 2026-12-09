@@ -34,8 +34,6 @@ final class RecordCommerceSignal
         $entryPdo = $this->currentPdo();
 
         if ($entryLevel > 0) {
-            // Nested savepoint: a failed recording attempt rolls back its
-            // own writes without poisoning the dispatcher's transaction.
             try {
                 DB::transaction(function () use ($event, $mapping): void {
                     $this->attempt($event, $mapping);
@@ -53,10 +51,6 @@ final class RecordCommerceSignal
 
             $this->assertTransactionStateRestored($event, $mapping, $entryLevel, $entryServerTransaction, $entryPdo);
 
-            // Anything else propagates: concurrency and lost-connection
-            // errors belong to the enclosing transaction, and this
-            // savepoint's own machinery failures leave the host
-            // transaction state unknown.
             return;
         }
 
@@ -102,13 +96,6 @@ final class RecordCommerceSignal
                 || $e instanceof DeadlockException
                 || TransactionFailureClassifier::causedByConcurrencyError($e)
                 || TransactionFailureClassifier::causedByLostConnection($e)) {
-                // Marked transaction-control failures propagate untouched:
-                // matching bookkeeping cannot make an infrastructure
-                // failure recoverable. Let the caller classify the
-                // original database exception so enclosing transactions
-                // can retry correctly. A lost connection is equally
-                // unrecoverable here: Laravel may have replaced the
-                // connection, leaving bookkeeping behind.
                 throw $e;
             }
 
@@ -123,17 +110,6 @@ final class RecordCommerceSignal
     }
 
     /**
-     * The listener may only swallow a failure — or return normally — when
-     * the connection transaction state is exactly as found: same nesting
-     * level, same server-side transaction presence, and same underlying
-     * connection object. Anything else means a leaked level, a vanished
-     * transaction, or a replaced connection. The entry PDO is retained for
-     * the whole attempt, so a replacement is always a different instance:
-     * comparing retained objects defeats object-ID reuse. The state change
-     * itself is thrown, never reported here: the original failure was
-     * already reported, and the host reports what it catches. The original
-     * failure is preserved as the cause so the host sees the full chain.
-     *
      * @param  array{method: string, arguments: list<array{property: string|null, type: string}>}  $mapping
      */
     private function assertTransactionStateRestored(
@@ -261,9 +237,6 @@ final class RecordCommerceSignal
     }
 
     /**
-     * Bounded failure context: raw attributes only, no relationship or
-     * accessor calls, so context assembly can never query or throw.
-     *
      * @param  list<mixed>  $resolved
      * @return array<string, mixed>
      */

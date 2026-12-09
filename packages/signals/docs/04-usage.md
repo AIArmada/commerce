@@ -352,6 +352,24 @@ $event->idempotencyKey;
 
 The API resolves the property inside the current owner scope and rejects inactive properties and missing or invalid event names. When owner scoping is enabled, a global property requires an explicit `OwnerContext::withOwner(null, ...)` around the call; a property owned by another owner throws `AuthorizationException`. `trusted: true` records revenue and idempotency fields. `trusted: false` enforces the browser event-name allowlist, structural payload limits and forbidden financial fields, applies the configured property allowlist, and forces revenue to zero. Application-owned endpoints must still enforce authentication, request byte limits and rate limits before invoking the API.
 
+## Recording and ingestion invariants
+
+- `CommerceSignalsRecorder` is the stable dispatcher for optional commerce integrations. Source recorders own event-specific field mapping; `SignalRecorderSupport` owns common conversion and persistence/enrichment operations.
+- Browser tracking context (write key, identity and session) is resolved at one HTTP boundary from cookies, headers and query strings. Origin/Referer domain matching is browser policy, not authentication: these headers are spoofable.
+- Identity observation time takes a valid payload `seen_at` first, then the caller's observation time (event occurrence for ingestion), then the current time. Authenticated user type and ID come only from Laravel's authenticated user when auth tracking is enabled; payload values are not trusted. Top-level identity transactions retry serialization collisions up to five times and merge onto the committed winner. A nested deadlock wrapper is unwrapped to restore the host retry classification.
+- Telemetry references must exist, retain their tracked-property identity, and belong to the same property, even with owner scoping disabled. Owner checks apply in addition when enabled; explicit global context may reference only global rows. Intentional cross-tenant reads reapply the resolved property's owner tuple as well as its property ID.
+- A property's reporting currency is canonical. Missing or zero-value event currency is normalized to that property; nonzero revenue must match it. Currency codes are uppercase, compared case-insensitively, with missing or blank values falling back to the configured default.
+- `SignalPropertyFilter` recursively blocks PII keys in nested maps and maps inside lists. The allowlist gates only top-level keys; allowed containers do not exempt their descendants. Empty collapsed containers are dropped while list shape is preserved. Subtrees beyond the depth or node budget are dropped fail-closed without throwing.
+- `SignalCondition` is the canonical condition definition, in-memory matcher and SQL compiler.
+
+### Automatic recording and transaction recovery
+
+Direct recorder calls propagate failures. Automatic commerce listeners report recoverable recording failures with bounded context and skip them. Inside an enclosing transaction, the recording attempt uses a nested savepoint; callback-originated concurrency errors, deadlocks and lost connections propagate so the host can retry or fail honestly. Without an outer transaction, the ingestor first exhausts its bounded retries and terminal callback-originated failures are then reported and skipped. The classifier mirrors Laravel's detector traits, including rebound detector contracts.
+
+`RecordingTransaction` distinguishes callback exceptions by object identity: Laravel rethrows the same callback exception when its transaction machinery succeeds. A different exception from begin, savepoint, commit or rollback is infrastructure failure; it is marked with `CommerceSignalTransactionControlFailed` and propagates unreported, even if bookkeeping appears restored. Deadlock replacements pass through for host retry. Recognized contention causes are unwrapped at the enclosing transaction boundary to restore SQLSTATE/message classification (including PostgreSQL 40001); message-recognized or custom deadlocks pass through unchanged. Lost connections and unrecognized control failures carry the marker itself; without an outer transaction control markers also cross unchanged.
+
+The listener may swallow an error or return normally only if nesting level, server-side transaction presence and the retained underlying PDO object all match entry. Keeping the original PDO alive prevents object-ID reuse from concealing replacement. Changed transaction state propagates unreported with the original failure as its cause. Diagnostic context uses bounded raw attributes, never relationships or accessors; retained exception chains remain subject to the host's exception-reporting redaction policy.
+
 ## Actions
 
 Signals provides reusable Laravel Actions for core ingest, session, and alert operations:

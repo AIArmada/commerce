@@ -66,6 +66,8 @@ $condition = app(SignalRouteCatalog::class)->conditionForRouteName('pricing.show
 
 Routes with path parameters return a `starts_with` condition instead.
 
+Revenue helpers expose a scalar only together with the single property's reporting currency; cross-property totals use a map keyed by currency. SQL aggregates count event revenue only when the event currency matches its property's currency; unexpected foreign-currency rows contribute zero. Property-scoped revenue alert rules inherit the property currency; global rules must declare `event_filters.currency`.
+
 ## Alert lifecycle
 
 1. `SignalEvent` records event name, category, owner, tracked property, revenue, and allowlisted properties.
@@ -74,6 +76,8 @@ Routes with path parameters return a `starts_with` condition instead.
 4. `SignalAlertDispatcher` writes `SignalAlertLog` records and dispatches configured channels.
 5. `signals:process-alerts` runs scheduled evaluation.
 6. `DispatchSignalAlertDelivery` claims each delivery, sends outside any database transaction, then finalizes under a fresh row lock: a terminal `sent`/`dead` row always wins, a stale completion never regresses a newer claim, and `sent_at`/`dead_at` are preserved once set.
+
+Alert transport sends run outside a transaction. Completion is finalized under a fresh row lock; terminal sent/dead rows win, and a completion from a stale attempt never regresses a newer claim, fenced by `attempt_count`.
 
 ## Generic filters
 

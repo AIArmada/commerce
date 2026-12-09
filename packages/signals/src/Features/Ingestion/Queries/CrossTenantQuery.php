@@ -10,13 +10,6 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Database\Eloquent\Builder;
 
-/**
- * Helper for cross-tenant queries that intentionally bypass owner scoping.
- *
- * These queries stay safe by scoping to a resolved tracked property and
- * reapplying that property's owner tuple as defense in depth, so a forged
- * or reassigned property id can never leak rows across tenants.
- */
 final class CrossTenantQuery
 {
     public static function findExistingEvent(

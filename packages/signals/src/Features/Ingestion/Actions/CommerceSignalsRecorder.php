@@ -20,12 +20,6 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Public dispatcher for commerce integrations.
- *
- * The event-specific field mapping lives in source recorders. These methods
- * remain the stable integration surface used by optional package listeners.
- */
 final readonly class CommerceSignalsRecorder
 {
     private CheckoutSignalRecorder $checkout;

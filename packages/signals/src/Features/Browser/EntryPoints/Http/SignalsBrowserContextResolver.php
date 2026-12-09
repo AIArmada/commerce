@@ -7,11 +7,6 @@ namespace AIArmada\Signals\Features\Browser\EntryPoints\Http;
 use AIArmada\Signals\Contracts\BrowserContextResolverInterface;
 use Illuminate\Http\Request;
 
-/**
- * Resolves browser-side tracking context (write key, identity, session)
- * from the current HTTP request. Acts as the single entry point for
- * extracting tracking parameters from cookies, headers, and query strings.
- */
 final class SignalsBrowserContextResolver implements BrowserContextResolverInterface
 {
     public function __construct(

@@ -22,8 +22,6 @@ final class SignalsIngestionRequestValidator
     {
         $trackedProperty = $this->findActiveProperty($writeKey);
 
-        // Domain matching is a browser policy check only. It is intentionally not
-        // treated as authentication because Origin and Referer are spoofable.
         $this->assertRequestMatchesTrackedPropertyDomain($request, $trackedProperty);
 
         return $trackedProperty;

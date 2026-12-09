@@ -147,12 +147,6 @@ final class SignalAlertRule extends Model implements Auditable
         return (int) CarbonImmutable::now()->diffInMinutes($this->last_triggered_at->copy()->addMinutes($this->cooldown_minutes));
     }
 
-    /**
-     * Currency code the rule's revenue metric is evaluated in.
-     *
-     * Property-scoped rules inherit the property reporting currency.
-     * Global rules must declare the currency through `event_filters.currency`.
-     */
     public function revenueCurrency(): ?string
     {
         if ($this->metric_key !== 'revenue_minor') {

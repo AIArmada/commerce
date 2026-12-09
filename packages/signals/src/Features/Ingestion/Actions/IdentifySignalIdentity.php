@@ -26,10 +26,6 @@ final readonly class IdentifySignalIdentity
     ) {}
 
     /**
-     * Observation time precedence: a valid payload `seen_at` wins, then the
-     * caller-provided observation time (event occurrence for ingestion),
-     * then the current time.
-     *
      * @param  array<string, mixed>  $payload
      */
     public function handle(TrackedProperty $trackedProperty, array $payload, ?CarbonImmutable $observedAt = null): SignalIdentity
@@ -68,14 +64,8 @@ final readonly class IdentifySignalIdentity
                 $this->applyObservation($identity, $trackedProperty, $payload, $traits, $seenAt, $authUserType, $authUserId);
 
                 return $identity;
-                // Bounded top-level retries: a repeatable read transaction
-                // racing the same identity row surfaces a serialization
-                // failure; the retry merges onto the committed winner.
             }, 5));
         } catch (DeadlockException $e) {
-            // Nested transaction handling replaces the serialization failure
-            // with a wrapper whose code destroys host retry classification;
-            // hand the enclosing transaction the recognized root instead.
             throw TransactionFailureClassifier::unwrapForHostRetry($e);
         } catch (QueryException $e) {
             if (! DuplicateKeyViolation::is($e) || ($payload['external_id'] ?? null) === null) {
@@ -215,9 +205,6 @@ final readonly class IdentifySignalIdentity
     }
 
     /**
-     * Resolve auth user type and ID from the currently authenticated Laravel
-     * user when auth_tracking is enabled. Payload values are never trusted.
-     *
      * @return array{string|null, string|null}
      */
     private function resolveAuthUser(): array

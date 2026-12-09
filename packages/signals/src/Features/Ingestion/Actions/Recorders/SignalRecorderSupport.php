@@ -13,12 +13,6 @@ use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-/**
- * Shared boundary operations for trusted commerce sources.
- *
- * Source recorders own the field mapping. This class only provides the
- * explicit conversions and common persistence/enrichment boundary they share.
- */
 final readonly class SignalRecorderSupport
 {
     public function __construct(
