@@ -8,7 +8,7 @@ use AIArmada\Events\Features\Attendance\Models\EventAttendance;
 use AIArmada\Events\Features\Attendance\Models\EventAttendanceLog;
 use LogicException;
 
-final class DeleteAttendanceDependents
+final readonly class DeleteAttendanceDependents
 {
     public function handle(EventAttendance $attendance): void
     {

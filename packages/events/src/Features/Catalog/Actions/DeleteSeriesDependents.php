@@ -9,7 +9,7 @@ use AIArmada\Events\Features\Catalog\Models\EventSeriesItem;
 use AIArmada\Events\Features\Catalog\Models\EventSeriesRule;
 use RuntimeException;
 
-final class DeleteSeriesDependents
+final readonly class DeleteSeriesDependents
 {
     public function handle(EventSeries $series): void
     {

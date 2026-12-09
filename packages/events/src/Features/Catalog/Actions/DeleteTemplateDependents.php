@@ -8,7 +8,7 @@ use AIArmada\Events\Features\Catalog\Models\EventTemplate;
 use AIArmada\Events\Features\Catalog\Models\EventTemplateItem;
 use Illuminate\Support\Facades\DB;
 
-final class DeleteTemplateDependents
+final readonly class DeleteTemplateDependents
 {
     public function handle(EventTemplate $template): void
     {

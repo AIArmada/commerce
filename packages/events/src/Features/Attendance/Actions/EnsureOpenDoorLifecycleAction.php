@@ -9,11 +9,11 @@ use AIArmada\Events\Exceptions\EventRegistrationNotAvailableException;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Platform\LifecyclePolicy;
 
-final class EnsureOpenDoorLifecycleAction
+final readonly class EnsureOpenDoorLifecycleAction
 {
     public function __construct(
-        private readonly CatalogApi $catalog,
-        private readonly LifecyclePolicy $lifecycle,
+        private CatalogApi $catalog,
+        private LifecyclePolicy $lifecycle,
     ) {}
 
     public function handle(EventRegistrationScopeData $scope): void

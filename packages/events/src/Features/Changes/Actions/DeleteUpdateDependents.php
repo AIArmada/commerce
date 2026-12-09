@@ -7,7 +7,7 @@ namespace AIArmada\Events\Features\Changes\Actions;
 use AIArmada\Events\Features\Changes\Models\EventUpdate;
 use Illuminate\Support\Facades\DB;
 
-final class DeleteUpdateDependents
+final readonly class DeleteUpdateDependents
 {
     public function handle(EventUpdate $update): void
     {

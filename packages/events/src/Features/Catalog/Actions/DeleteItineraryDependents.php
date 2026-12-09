@@ -8,7 +8,7 @@ use AIArmada\Events\Features\Catalog\Models\EventItinerary;
 use AIArmada\Events\Features\Catalog\Models\EventItineraryItem;
 use Illuminate\Support\Facades\DB;
 
-final class DeleteItineraryDependents
+final readonly class DeleteItineraryDependents
 {
     public function handle(EventItinerary $itinerary): void
     {
