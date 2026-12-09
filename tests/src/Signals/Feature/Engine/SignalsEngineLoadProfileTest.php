@@ -149,7 +149,9 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
         return ['uncached_ms' => $uncached, 'warm_ms' => $warm];
     };
 
+    $profileStarted = hrtime(true);
     $results = EngineRace::run($workers, $seconds + 150);
+    $profileElapsed = (hrtime(true) - $profileStarted) / 1_000_000_000;
     $p95 = static function (array $samples): float {
         sort($samples, SORT_NUMERIC);
 
@@ -192,6 +194,9 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
         'burst_events' => $burstPerProducer * $producers,
         'accepted_events' => $total,
         'producer_elapsed_seconds' => round($elapsed, 3),
+        'profile_elapsed_seconds' => round($profileElapsed, 3),
+        'acceptance_samples' => count($acceptance),
+        'dashboard_samples' => count($results['dashboard']['uncached_ms']),
         'acceptance_p95_ms' => $p95($acceptance),
         'scheduled_to_commit_p95_ms' => $p95($arrival),
         'burst_scheduled_to_commit_p95_ms' => $p95($burst),
@@ -213,5 +218,9 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
         ->and($results['consumer-0'] + $results['consumer-1'])->toBe($total)
         ->and($results['projection'])->toBe($total)
         ->and($pending())->toBeFalse()
-        ->and(SignalProjectionWork::query()->forOwner()->where('tracked_property_id', $propertyId)->exists())->toBeFalse();
+        ->and(SignalProjectionWork::query()->forOwner()->where('tracked_property_id', $propertyId)->exists())->toBeFalse()
+        ->and(count($acceptance))->toBe($total)
+        ->and(count($results['dashboard']['uncached_ms']))->toBeGreaterThan(0)
+        ->and($profile['acceptance_p95_ms'])->toBeLessThanOrEqual(100.0)
+        ->and($profile['dashboard_uncached_p95_ms'])->toBeLessThanOrEqual(500.0);
 })->with([1000000, 10000000]);
