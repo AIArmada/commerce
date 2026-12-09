@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Drivers;
 
-use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
-use AIArmada\CommerceSupport\Data\RecordReference;
+use AIArmada\Events\Contracts\AuthzPort;
 use AIArmada\Events\Contracts\EventAuthzDriver;
 use AIArmada\Events\Data\EventAssignmentData;
 use Illuminate\Database\Eloquent\Model;
@@ -14,9 +13,15 @@ use Illuminate\Support\Facades\Log;
 
 final class AuthzDriver implements EventAuthzDriver
 {
+    public function __construct(
+        private readonly ?AuthzPort $authz = null,
+    ) {}
+
     public function syncAssignment(EventAssignmentData $assignment): void
     {
-        if (! interface_exists(RoleAdministrationApi::class) || ! config('authz.scopes.enabled', false)) {
+        $authz = $this->authz;
+
+        if ($authz === null || ! $authz->available()) {
             return;
         }
 
@@ -26,7 +31,7 @@ final class AuthzDriver implements EventAuthzDriver
             return;
         }
 
-        $scopeId = app(RoleAdministrationApi::class)->resolveRecordScope(new RecordReference($manageable->getMorphClass(), (string) $manageable->getKey()));
+        $scopeId = $authz->resolveRecordScope($manageable->getMorphClass(), (string) $manageable->getKey());
 
         if ($scopeId === null) {
             return;
@@ -38,13 +43,14 @@ final class AuthzDriver implements EventAuthzDriver
             return;
         }
 
-        $this->assignManagerToScope($manager, $scopeId, $assignment->role);
+        $this->assignManagerToScope($authz, $manager, $scopeId, $assignment->role);
     }
 
-    private function assignManagerToScope(Model $manager, string | int $scopeId, string $roleName): void
+    private function assignManagerToScope(AuthzPort $authz, Model $manager, string | int $scopeId, string $roleName): void
     {
-        $assigned = app(RoleAdministrationApi::class)->assignExistingRole(
-            new RecordReference($manager->getMorphClass(), (string) $manager->getKey()),
+        $assigned = $authz->assignExistingRole(
+            $manager->getMorphClass(),
+            (string) $manager->getKey(),
             $roleName,
             (string) config('authz.guards.0', 'web'),
             $scopeId,

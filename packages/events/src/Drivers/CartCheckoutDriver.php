@@ -8,10 +8,9 @@ use AIArmada\Cart\Cart;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
 use AIArmada\Events\Contracts\EventCartDriver;
+use AIArmada\Events\Contracts\TicketTypePort;
 use AIArmada\Events\Data\EventCartLineData;
 use AIArmada\Events\Platform\CommerceIntegration;
-use AIArmada\Ticketing\Features\TicketTypes\Actions\AutoAddRequiredTicketBundlesAction;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
@@ -20,7 +19,7 @@ final class CartCheckoutDriver implements EventCartDriver
     public function __construct(
         private readonly ?CartManagerInterface $cartManager = null,
         private readonly ?CheckoutServiceInterface $checkoutService = null,
-        private readonly ?AutoAddRequiredTicketBundlesAction $requiredBundles = null,
+        private readonly ?TicketTypePort $ticketTypes = null,
     ) {}
 
     public function currentCartId(): ?string
@@ -58,17 +57,11 @@ final class CartCheckoutDriver implements EventCartDriver
 
     public function addRequiredBundles(Cart $cart, string $ticketTypeId): void
     {
-        if (! CommerceIntegration::aiArmadaCheckoutAvailable() || $this->requiredBundles === null) {
+        if (! CommerceIntegration::aiArmadaCheckoutAvailable() || $this->ticketTypes === null) {
             return;
         }
 
-        $ticketType = TicketType::query()->find($ticketTypeId);
-
-        if (! $ticketType instanceof TicketType) {
-            return;
-        }
-
-        $this->requiredBundles->handle($cart, $ticketType);
+        $this->ticketTypes->addRequiredBundles($cart, $ticketTypeId);
     }
 
     public function startCheckout(string $cartId, ?string $customerId = null): mixed

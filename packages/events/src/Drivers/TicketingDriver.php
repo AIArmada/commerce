@@ -5,36 +5,22 @@ declare(strict_types=1);
 namespace AIArmada\Events\Drivers;
 
 use AIArmada\Events\Contracts\EventTicketingDriver;
+use AIArmada\Events\Contracts\PassPort;
+use AIArmada\Events\Contracts\TicketStockPort;
+use AIArmada\Events\Contracts\TicketTypePort;
 use AIArmada\Events\Data\EventPassIssuanceData;
 use AIArmada\Events\Platform\ModelResolver;
-use AIArmada\Inventory\Enums\MovementType;
-use AIArmada\Inventory\Features\Stock\Actions\SetDefaultInventoryQuantity;
-use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
-use AIArmada\Inventory\Features\Stock\Services\InventoryService;
 use AIArmada\Ticketing\Contracts\PassDeliveryServiceInterface;
-use AIArmada\Ticketing\Data\PassIssuanceContext;
-use AIArmada\Ticketing\Features\Passes\Actions\DeletePass;
-use AIArmada\Ticketing\Features\Passes\Actions\IssuePassesAction;
-use AIArmada\Ticketing\Features\Passes\Actions\RevokePassAction;
-use AIArmada\Ticketing\Features\Passes\Models\Pass;
-use AIArmada\Ticketing\Features\TicketTypes\Actions\DeleteTicketType;
-use AIArmada\Ticketing\Features\TicketTypes\Actions\EnsureTicketTypeAction;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
-use AIArmada\Ticketing\States\Activated;
-use AIArmada\Ticketing\States\Issued;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
+use RuntimeException;
 
 final class TicketingDriver implements EventTicketingDriver
 {
     public function __construct(
-        private readonly EnsureTicketTypeAction $ensureTicketType,
-        private readonly IssuePassesAction $issuePasses,
-        private readonly RevokePassAction $revokePass,
-        private readonly DeletePass $deletePass,
-        private readonly DeleteTicketType $deleteTicketType,
-        private readonly InventoryService $inventory,
+        private readonly ?TicketTypePort $ticketTypes = null,
+        private readonly ?PassPort $passes = null,
+        private readonly ?TicketStockPort $stock = null,
         private readonly ?PassDeliveryServiceInterface $passDelivery = null,
     ) {}
 
@@ -43,88 +29,38 @@ final class TicketingDriver implements EventTicketingDriver
         $quota = $attributes['quota'] ?? null;
         unset($attributes['quota']);
 
-        $ticketType = $this->ensureTicketType->handle($this->scopeModel($targetType, $targetId), $attributes);
+        $ticketTypeId = $this->ticketTypePort()->ensureTicketType($targetType, $targetId, $attributes);
 
         if (is_numeric($quota) && (int) $quota > 0) {
-            $this->syncQuota((string) $ticketType->getKey(), (int) $quota);
+            $this->syncQuota($ticketTypeId, (int) $quota);
         }
 
-        return (string) $ticketType->getKey();
+        return $ticketTypeId;
     }
 
     public function syncQuota(string $ticketTypeId, int $quantity): void
     {
-        $ticketType = TicketType::query()->findOrFail($ticketTypeId);
-        app(SetDefaultInventoryQuantity::class)->execute($ticketType, $quantity);
+        $this->stockPort()->syncQuota($ticketTypeId, $quantity);
     }
 
     public function issuePasses(EventPassIssuanceData $issuance): array
     {
-        $ticketType = TicketType::query()->findOrFail($issuance->ticketTypeId);
-
-        $passes = $this->issuePasses->handle(new PassIssuanceContext(
-            ticketTypeId: (string) $ticketType->getKey(),
-            quantity: max(1, $issuance->quantity),
-            holderAttributes: $issuance->holderAttributes,
-            metadata: $issuance->metadata,
-            registrationType: $issuance->registrationType,
-            registrationId: $issuance->registrationId,
-            occurrenceId: $issuance->occurrenceId,
-            sessionId: $issuance->sessionId,
-        ));
-
-        return array_values($passes
-            ->map(static fn (Pass $pass): string => (string) $pass->getKey())
-            ->all());
+        return $this->passPort()->issuePasses($issuance);
     }
 
     public function revokePasses(string $registrationType, string $registrationId, ?string $reason = null): int
     {
-        $passes = Pass::query()
-            ->where('registration_type', $registrationType)
-            ->where('registration_id', $registrationId)
-            ->get();
-
-        $revoked = 0;
-
-        foreach ($passes as $pass) {
-            if ($pass->status instanceof Issued || $pass->status instanceof Activated) {
-                $this->revokePass->handle($pass, $reason ?? 'Registration terminal');
-                $revoked++;
-            }
-        }
-
-        return $revoked;
+        return $this->passPort()->revokePasses($registrationType, $registrationId, $reason);
     }
 
     public function revokePassesByIds(array $passIds, string $reason): int
     {
-        if ($passIds === []) {
-            return 0;
-        }
-
-        $passes = Pass::query()->whereKey($passIds)->get();
-        $revoked = 0;
-
-        foreach ($passes as $pass) {
-            if (! ($pass->status instanceof Issued || $pass->status instanceof Activated)) {
-                continue;
-            }
-
-            $this->revokePass->handle($pass, $reason);
-            $revoked++;
-        }
-
-        return $revoked;
+        return $this->passPort()->revokePassesByIds($passIds, $reason);
     }
 
     public function countPassesForRegistrationTicket(string $registrationType, string $registrationId, string $ticketTypeId): int
     {
-        return Pass::query()
-            ->where('registration_type', $registrationType)
-            ->where('registration_id', $registrationId)
-            ->where('ticket_type_id', $ticketTypeId)
-            ->count();
+        return $this->passPort()->countPassesForRegistrationTicket($registrationType, $registrationId, $ticketTypeId);
     }
 
     public function deliverPasses(array $passIds): void
@@ -148,9 +84,7 @@ final class TicketingDriver implements EventTicketingDriver
             return;
         }
 
-        $ticketType = TicketType::query()->findOrFail($ticketTypeId);
-
-        $this->inventory->shipFromDefault($ticketType, $quantity, $reason, $reference);
+        $this->stockPort()->ship($ticketTypeId, $quantity, $reason, $reference);
     }
 
     public function restoreRefundedRegistrationItemInventory(
@@ -164,82 +98,13 @@ final class TicketingDriver implements EventTicketingDriver
             return;
         }
 
-        $reason = 'event_registration_item_refunded:' . $registrationItemId;
-        $note = sprintf('Restored from refunded event registration item %s', $registrationItemId);
-
-        $ticketType = TicketType::query()->findOrFail($ticketTypeId);
-        $morphType = $ticketType->getMorphClass();
-
-        $restored = (int) InventoryMovement::query()
-            ->where('type', MovementType::Receipt->value)
-            ->where('reason', $reason)
-            ->where('inventoryable_type', $morphType)
-            ->where('inventoryable_id', $ticketType->getKey())
-            ->sum('quantity');
-
-        $remaining = max(0, $quantity - $restored);
-
-        if ($remaining === 0) {
-            return;
-        }
-
-        $restoredByLocation = InventoryMovement::query()
-            ->where('type', MovementType::Receipt->value)
-            ->where('reason', $reason)
-            ->where('inventoryable_type', $morphType)
-            ->where('inventoryable_id', $ticketType->getKey())
-            ->whereNotNull('to_location_id')
-            ->selectRaw('to_location_id, SUM(quantity) as restored_quantity')
-            ->groupBy('to_location_id')
-            ->pluck('restored_quantity', 'to_location_id')
-            ->all();
-
-        $references = array_values(array_filter(
-            [$orderId, $orderNumber],
-            static fn (?string $value): bool => $value !== null && $value !== '',
-        ));
-
-        $shipments = InventoryMovement::query()
-            ->where('type', MovementType::Shipment->value)
-            ->whereIn('reference', $references)
-            ->where('inventoryable_type', $morphType)
-            ->where('inventoryable_id', $ticketType->getKey())
-            ->orderBy('created_at')
-            ->get();
-
-        foreach ($shipments as $shipment) {
-            if ($remaining === 0 || ! $shipment instanceof InventoryMovement || $shipment->from_location_id === null) {
-                continue;
-            }
-
-            $locationId = (string) $shipment->from_location_id;
-            $alreadyRestored = (int) ($restoredByLocation[$locationId] ?? 0);
-            $restorable = min($remaining, max(0, (int) $shipment->quantity - $alreadyRestored));
-
-            if ($restorable < 1) {
-                continue;
-            }
-
-            $this->inventory->receive(
-                model: $ticketType,
-                locationId: $locationId,
-                quantity: $restorable,
-                reason: $reason,
-                note: $note,
-            );
-
-            $restoredByLocation[$locationId] = $alreadyRestored + $restorable;
-            $remaining -= $restorable;
-        }
-
-        if ($remaining > 0) {
-            Log::warning('Could not restore all ticket inventory for the refunded registration item.', [
-                'order_id' => $orderId,
-                'ticket_type_id' => $ticketTypeId,
-                'quantity_remaining' => $remaining,
-                'registration_item_id' => $registrationItemId,
-            ]);
-        }
+        $this->stockPort()->restoreRefundedRegistrationItemInventory(
+            $orderId,
+            $orderNumber,
+            $registrationItemId,
+            $ticketTypeId,
+            $quantity,
+        );
     }
 
     public function deleteScopeChildren(string $scopeType, string $scopeId, ?string $morphClass = null): void
@@ -248,14 +113,7 @@ final class TicketingDriver implements EventTicketingDriver
             $registrationClass = ModelResolver::registrationClass();
             $type = $morphClass ?? (new $registrationClass)->getMorphClass();
 
-            Pass::query()
-                ->where('registration_type', $type)
-                ->where('registration_id', $scopeId)
-                ->chunkById(200, function (iterable $passes): void {
-                    foreach ($passes as $pass) {
-                        $this->deletePass->handle($pass);
-                    }
-                });
+            $this->passPort()->deletePassesForRegistration($type, $scopeId);
 
             return;
         }
@@ -263,32 +121,23 @@ final class TicketingDriver implements EventTicketingDriver
         $modelClass = $this->scopeModelClass($scopeType);
         $type = $morphClass ?? (new $modelClass)->getMorphClass();
 
-        TicketType::query()
-            ->where('ticketable_type', $type)
-            ->where('ticketable_id', $scopeId)
-            ->chunkById(200, function (iterable $ticketTypes): void {
-                foreach ($ticketTypes as $ticketType) {
-                    $this->deleteTicketType->handle($ticketType);
-                }
-            });
-
-        Pass::query()
-            ->where('ticketable_type', $type)
-            ->where('ticketable_id', $scopeId)
-            ->chunkById(200, function (iterable $passes): void {
-                foreach ($passes as $pass) {
-                    $this->deletePass->handle($pass);
-                }
-            });
+        $this->ticketTypePort()->deleteTicketTypesForTicketable($type, $scopeId);
+        $this->passPort()->deletePassesForTicketable($type, $scopeId);
     }
 
-    private function scopeModel(string $scopeType, string $scopeId): Model
+    private function ticketTypePort(): TicketTypePort
     {
-        $modelClass = $this->scopeModelClass($scopeType);
+        return $this->ticketTypes ?? throw new RuntimeException('The AIArmada ticketing integration is unavailable.');
+    }
 
-        $model = $modelClass::query()->findOrFail($scopeId);
+    private function passPort(): PassPort
+    {
+        return $this->passes ?? throw new RuntimeException('The AIArmada ticketing integration is unavailable.');
+    }
 
-        return $model;
+    private function stockPort(): TicketStockPort
+    {
+        return $this->stock ?? throw new RuntimeException('The AIArmada inventory integration is unavailable.');
     }
 
     /**

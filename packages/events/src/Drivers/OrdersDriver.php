@@ -11,6 +11,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Events\Contracts\EventOrderDriver;
+use AIArmada\Events\Contracts\TicketTypePort;
 use AIArmada\Events\Data\EventOrderData;
 use AIArmada\Events\Data\EventOrderItemData;
 use AIArmada\Events\Data\EventRefundMatchData;
@@ -23,7 +24,6 @@ use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Models\OrderItem;
 use AIArmada\Orders\Models\OrderPayment;
 use AIArmada\Orders\Models\OrderRefund;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -35,6 +35,7 @@ final class OrdersDriver implements EventOrderDriver
         private readonly ?OrderRefunds $orders,
         private readonly ?PaymentGatewayResolverInterface $gateways,
         private readonly ?OrderItemFulfillmentMarker $itemMarkers,
+        private readonly ?TicketTypePort $ticketTypes = null,
     ) {}
 
     public function isPaidOrder(string $orderId): bool
@@ -434,6 +435,7 @@ final class OrdersDriver implements EventOrderDriver
     private function orderItemData(OrderItem $orderItem, Order $order): EventOrderItemData
     {
         $purchasable = $orderItem->getRelationValue('purchasable');
+        $purchasableKey = $purchasable instanceof Model ? $purchasable->getKey() : null;
         $options = $orderItem->getAttribute('options');
 
         return new EventOrderItemData(
@@ -441,7 +443,7 @@ final class OrdersDriver implements EventOrderDriver
             orderId: (string) $order->getKey(),
             orderClass: Order::class,
             orderItemClass: $orderItem::class,
-            ticketTypeId: $purchasable instanceof TicketType ? (string) $purchasable->getKey() : null,
+            ticketTypeId: $purchasable instanceof Model && (is_string($purchasableKey) || is_int($purchasableKey)) ? $this->ticketTypes?->ticketTypeIdIfTicketType($purchasable->getMorphClass(), $purchasableKey) : null,
             quantity: (int) $orderItem->getAttribute('quantity'),
             unitPrice: (int) $orderItem->getAttribute('unit_price'),
             total: (int) $orderItem->getAttribute('total'),

@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\Events\Platform;
 
 use AIArmada\Events\Data\EventRegistrationScopeData;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Illuminate\Database\Eloquent\Model;
 
 final class EventTicketScope
 {
-    public static function event(TicketType $ticketType): ?Model
+    public static function event(Model $ticketType): ?Model
     {
         $ticketable = self::ticketable($ticketType);
 
@@ -29,7 +28,7 @@ final class EventTicketScope
         return $event instanceof Model ? $event : null;
     }
 
-    public static function occurrence(TicketType $ticketType): ?Model
+    public static function occurrence(Model $ticketType): ?Model
     {
         $ticketable = self::ticketable($ticketType);
 
@@ -54,7 +53,7 @@ final class EventTicketScope
         return $occurrence instanceof Model ? $occurrence : null;
     }
 
-    public static function session(TicketType $ticketType): ?Model
+    public static function session(Model $ticketType): ?Model
     {
         $ticketable = self::ticketable($ticketType);
 
@@ -67,7 +66,7 @@ final class EventTicketScope
         return $ticketable instanceof $sessionClass ? $ticketable : null;
     }
 
-    public static function target(TicketType $ticketType): ?Model
+    public static function target(Model $ticketType): ?Model
     {
         return self::session($ticketType)
             ?? self::occurrence($ticketType)
@@ -77,7 +76,7 @@ final class EventTicketScope
     /**
      * @return array{event_id: string|null, event_occurrence_id: string|null, event_session_id: string|null}
      */
-    public static function ids(TicketType $ticketType): array
+    public static function ids(Model $ticketType): array
     {
         return [
             'event_id' => self::keyOf(self::event($ticketType)),
@@ -86,7 +85,7 @@ final class EventTicketScope
         ];
     }
 
-    public static function belongsToRegistrationScope(TicketType $ticketType, EventRegistrationScopeData $scope): bool
+    public static function belongsToRegistrationScope(Model $ticketType, EventRegistrationScopeData $scope): bool
     {
         $event = self::event($ticketType);
 
@@ -109,7 +108,7 @@ final class EventTicketScope
         return true;
     }
 
-    private static function ticketable(TicketType $ticketType): ?Model
+    private static function ticketable(Model $ticketType): ?Model
     {
         $ticketable = $ticketType->getRelationValue('ticketable');
 

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\Events;
 
+use AIArmada\Authz\AuthzServiceProvider;
 use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
+use AIArmada\Events\Contracts\AuthzPort;
 use AIArmada\Events\Contracts\EventAdministrationStats;
 use AIArmada\Events\Contracts\EventAuthzDriver;
 use AIArmada\Events\Contracts\EventCartDriver;
@@ -21,7 +23,11 @@ use AIArmada\Events\Contracts\EventSearchRelationProvider;
 use AIArmada\Events\Contracts\EventSeatingDriver;
 use AIArmada\Events\Contracts\EventTicketingDriver;
 use AIArmada\Events\Contracts\EventTranslationProvider;
+use AIArmada\Events\Contracts\PassPort;
 use AIArmada\Events\Contracts\ResolvesEventTimeExpression;
+use AIArmada\Events\Contracts\SeatingPort;
+use AIArmada\Events\Contracts\TicketStockPort;
+use AIArmada\Events\Contracts\TicketTypePort;
 use AIArmada\Events\Drivers\AuthzDriver;
 use AIArmada\Events\Drivers\CartCheckoutDriver;
 use AIArmada\Events\Drivers\DefaultEventDisplayTimezoneDriver;
@@ -34,6 +40,11 @@ use AIArmada\Events\Drivers\OrdersDriver;
 use AIArmada\Events\Drivers\SeatingDriver;
 use AIArmada\Events\Drivers\TicketingDriver;
 use AIArmada\Events\Features\Search\Actions\IndexEventSearchTargetAction;
+use AIArmada\Events\Integrations\Authz\AuthzPortAdapter;
+use AIArmada\Events\Integrations\Inventory\InventoryTicketStockPort;
+use AIArmada\Events\Integrations\Seating\SeatingPortAdapter;
+use AIArmada\Events\Integrations\Ticketing\TicketingPassPort;
+use AIArmada\Events\Integrations\Ticketing\TicketingTicketTypePort;
 use AIArmada\Events\Platform\DefaultEventSearchRelationProvider;
 use AIArmada\Events\Platform\EventSubmissionOwnerScope;
 use AIArmada\Events\Platform\ExtensionRegistry;
@@ -41,8 +52,11 @@ use AIArmada\Events\Platform\FeatureCatalog;
 use AIArmada\Events\Platform\FeatureModule;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\Queries\OwnerScopedEventAdministrationStats;
+use AIArmada\Inventory\InventoryServiceProvider;
 use AIArmada\Orders\Contracts\OrderItemFulfillmentMarker;
 use AIArmada\Orders\Contracts\OrderRefunds;
+use AIArmada\Seating\SeatingServiceProvider;
+use AIArmada\Ticketing\TicketingServiceProvider;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use RuntimeException;
@@ -134,9 +148,12 @@ final class EventsServiceProvider extends PackageServiceProvider
             orders: $app->bound(OrderRefunds::class) ? $app->make(OrderRefunds::class) : null,
             itemMarkers: $app->bound(OrderItemFulfillmentMarker::class) ? $app->make(OrderItemFulfillmentMarker::class) : null,
             gateways: $app->bound(PaymentGatewayResolverInterface::class) ? $app->make(PaymentGatewayResolverInterface::class) : null,
+            ticketTypes: $app->bound(TicketTypePort::class) ? $app->make(TicketTypePort::class) : null,
         ));
         $this->app->bind(EventCartDriver::class, CartCheckoutDriver::class);
         $this->app->bind(EventAuthzDriver::class, AuthzDriver::class);
+
+        $this->bindIntegrationPorts();
 
         $this->bindEngagementManager();
 
@@ -166,6 +183,26 @@ final class EventsServiceProvider extends PackageServiceProvider
 
         $this->app->bind(EventChangeNoticeNotificationDispatcher::class, EventChangeNoticeNotificationDriver::class);
         $this->app->bind(EventSearchIndexer::class, fn (): EventSearchIndexer => $this->app->make($this->searchIndexerClass()));
+    }
+
+    private function bindIntegrationPorts(): void
+    {
+        if (class_exists(TicketingServiceProvider::class)) {
+            $this->app->bind(TicketTypePort::class, TicketingTicketTypePort::class);
+            $this->app->bind(PassPort::class, TicketingPassPort::class);
+        }
+
+        if (class_exists(SeatingServiceProvider::class)) {
+            $this->app->bind(SeatingPort::class, SeatingPortAdapter::class);
+        }
+
+        if (class_exists(InventoryServiceProvider::class)) {
+            $this->app->bind(TicketStockPort::class, InventoryTicketStockPort::class);
+        }
+
+        if (class_exists(AuthzServiceProvider::class)) {
+            $this->app->bind(AuthzPort::class, AuthzPortAdapter::class);
+        }
     }
 
     private function bindEngagementManager(): void
