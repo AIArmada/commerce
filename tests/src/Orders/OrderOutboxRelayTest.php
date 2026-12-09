@@ -56,7 +56,7 @@ function insertOutboxRelayRow(Order $order, array $overrides = []): string
 {
     $id = (string) Str::uuid();
 
-    DB::table(config('orders.database.tables.order_outbox', 'order_outbox_messages'))->insert([
+    DB::table('order_outbox_messages')->insert([
         'id' => $id,
         'order_id' => $order->getKey(),
         'owner_type' => $order->owner_type,
@@ -80,7 +80,7 @@ function insertOutboxRelayRow(Order $order, array $overrides = []): string
 
 function outboxRelayRows(): array
 {
-    return DB::table(config('orders.database.tables.order_outbox', 'order_outbox_messages'))
+    return DB::table('order_outbox_messages')
         ->orderBy('event_class')
         ->get()
         ->all();
@@ -184,7 +184,7 @@ it('relays backdated pending rows and marks them relayed', function (): void {
             && $event->gateway === 'stripe'
     );
 
-    $row = DB::table(config('orders.database.tables.order_outbox', 'order_outbox_messages'))->find($id);
+    $row = DB::table('order_outbox_messages')->find($id);
 
     expect($row->status)->toBe(OutboxStatus::Relayed->value)
         ->and($row->relayed_at)->not->toBeNull();
@@ -239,7 +239,7 @@ it('fails with backoff when dispatch throws, then deads after max attempts', fun
         throw new RuntimeException('boom');
     });
 
-    $table = config('orders.database.tables.order_outbox', 'order_outbox_messages');
+    $table = 'order_outbox_messages';
 
     $id = insertOutboxRelayRow($order, [
         'created_at' => CarbonImmutable::now()->subMinutes(10),
@@ -273,7 +273,7 @@ it('deads unknown event classes immediately without dispatching', function (): v
 
     Event::fake([OrderProcessingStarted::class]);
 
-    $table = config('orders.database.tables.order_outbox', 'order_outbox_messages');
+    $table = 'order_outbox_messages';
 
     $id = insertOutboxRelayRow($order, [
         'event_class' => 'App\\Removed\\Nope',
@@ -291,7 +291,7 @@ it('deads unknown event classes immediately without dispatching', function (): v
 it('deads rows whose order is gone', function (): void {
     $order = makeOutboxRelayOrder('ORD-RELAY-6');
 
-    $table = config('orders.database.tables.order_outbox', 'order_outbox_messages');
+    $table = 'order_outbox_messages';
 
     $id = insertOutboxRelayRow($order, [
         'created_at' => CarbonImmutable::now()->subMinutes(10),
@@ -369,7 +369,7 @@ it('relay suppresses aged rows for cancelled orders instead of dispatching', fun
 
     Event::assertNotDispatched(OrderFulfillmentRequired::class);
 
-    $table = config('orders.database.tables.order_outbox', 'order_outbox_messages');
+    $table = 'order_outbox_messages';
 
     expect(DB::table($table)->find($id)->status)->toBe(OutboxStatus::Suppressed->value);
 });
@@ -504,7 +504,7 @@ it('relay suppresses aged rows for fraud orders instead of dispatching', functio
 
     Event::assertNotDispatched(OrderFulfillmentRequired::class);
 
-    $table = config('orders.database.tables.order_outbox', 'order_outbox_messages');
+    $table = 'order_outbox_messages';
 
     expect(DB::table($table)->find($id)->status)->toBe(OutboxStatus::Suppressed->value);
 });
@@ -661,7 +661,7 @@ it('suppresses the next live event when cancellation commits during the first li
         'stripe',
     );
 
-    $table = config('orders.database.tables.order_outbox', 'order_outbox_messages');
+    $table = 'order_outbox_messages';
 
     expect($fulfilled)->toBeFalse()
         ->and(DB::table($table)->find($processingId)->status)->toBe(OutboxStatus::Relayed->value)
@@ -695,7 +695,7 @@ it('keeps the first live event relayed when the second listener fails and retrie
         'stripe',
     ))->toThrow(RuntimeException::class, 'fulfillment boom');
 
-    $table = config('orders.database.tables.order_outbox', 'order_outbox_messages');
+    $table = 'order_outbox_messages';
 
     expect(DB::table($table)->find($processingId)->status)->toBe(OutboxStatus::Relayed->value)
         ->and(DB::table($table)->find($fulfillmentId)->status)->toBe(OutboxStatus::Failed->value)
@@ -715,7 +715,7 @@ it('does not let a stale live worker finalize a newer claim', function (): void 
     $id = insertOutboxRelayRow($order, ['event_class' => OrderProcessingStarted::class]);
 
     Event::listen(OrderProcessingStarted::class, static function () use ($id): void {
-        DB::table(config('orders.database.tables.order_outbox', 'order_outbox_messages'))
+        DB::table('order_outbox_messages')
             ->where('id', $id)
             ->update([
                 'status' => OutboxStatus::Relaying->value,
@@ -727,7 +727,7 @@ it('does not let a stale live worker finalize a newer claim', function (): void 
 
     app(OrderOutboxWriter::class)->dispatchReplayable((string) $order->getKey(), [$id], 'txn-relay-1', 'stripe');
 
-    $row = DB::table(config('orders.database.tables.order_outbox', 'order_outbox_messages'))->find($id);
+    $row = DB::table('order_outbox_messages')->find($id);
 
     expect($row->status)->toBe(OutboxStatus::Relaying->value)
         ->and($row->claim_token)->toBe('newer-claim-token')
@@ -742,7 +742,7 @@ it('does not let a stale relay worker finalize a newer claim', function (): void
     ]);
 
     Event::listen(OrderProcessingStarted::class, static function () use ($id): void {
-        DB::table(config('orders.database.tables.order_outbox', 'order_outbox_messages'))
+        DB::table('order_outbox_messages')
             ->where('id', $id)
             ->update([
                 'status' => OutboxStatus::Relaying->value,
@@ -754,7 +754,7 @@ it('does not let a stale relay worker finalize a newer claim', function (): void
 
     app(RelayOrderOutbox::class)->execute();
 
-    $row = DB::table(config('orders.database.tables.order_outbox', 'order_outbox_messages'))->find($id);
+    $row = DB::table('order_outbox_messages')->find($id);
 
     expect($row->status)->toBe(OutboxStatus::Relaying->value)
         ->and($row->claim_token)->toBe('newer-relay-token')

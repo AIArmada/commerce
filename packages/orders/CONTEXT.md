@@ -36,6 +36,7 @@ keywords:
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
 ## Lifecycle and refund contracts
+- All six Orders tables have fixed logical names; deployment-wide physical prefixes use Laravel's database connection prefix, not package-level table overrides.
 - Domain transition actions are immutable and invoked through their handle methods or the owning public contracts. The Spatie state graph supplies native state changes inside those actions, not a second custom transition implementation. Replaying the same payment action must retain the original caller model identity and the existing payment identity.
 - Every refund path preserves parent order → refund → payment lock order. held_at is a toggle timestamp, cleared when a hold is released.
 - Order deletion and owned-record cleanup are atomic. Paid or final orders must be cancelled/refunded rather than deleted; forced deletion is reserved for explicit retention or administrative work.

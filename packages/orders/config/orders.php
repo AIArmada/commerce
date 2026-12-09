@@ -5,14 +5,6 @@ declare(strict_types=1);
 return [
     'database' => [
         'connection' => env('ORDERS_DB_CONNECTION'),
-        'tables' => [
-            'orders' => 'orders',
-            'order_items' => 'order_items',
-            'order_payments' => 'order_payments',
-            'order_refunds' => 'order_refunds',
-            'order_notes' => 'order_notes',
-            'order_outbox' => 'order_outbox_messages',
-        ],
     ],
 
     'currency' => [

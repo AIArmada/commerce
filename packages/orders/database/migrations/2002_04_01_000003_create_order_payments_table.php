@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('orders.database.tables.order_payments', 'order_payments'), function (Blueprint $table): void {
+        Schema::create('order_payments', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('order_id');
 

@@ -35,7 +35,7 @@ function insertOutboxSweepRow(Order $order, array $overrides = []): string
 {
     $id = (string) Str::uuid();
 
-    DB::table(config('orders.database.tables.order_outbox', 'order_outbox_messages'))->insert([
+    DB::table('order_outbox_messages')->insert([
         'id' => $id,
         'order_id' => $order->getKey(),
         'owner_type' => $order->owner_type,
@@ -59,7 +59,7 @@ function insertOutboxSweepRow(Order $order, array $overrides = []): string
 
 function outboxSweepTable(): string
 {
-    return config('orders.database.tables.order_outbox', 'order_outbox_messages');
+    return 'order_outbox_messages';
 }
 
 it('requeues rows stuck in relaying past the claim timeout', function (): void {

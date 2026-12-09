@@ -123,10 +123,7 @@ class OrderItem extends Model implements Auditable
         'status' => 'active',
     ];
 
-    public function getTable(): string
-    {
-        return config('orders.database.tables.order_items', 'order_items');
-    }
+    protected $table = 'order_items';
 
     /**
      * @param  Builder<static>  $query

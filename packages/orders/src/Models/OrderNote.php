@@ -61,10 +61,7 @@ final class OrderNote extends Model
         'visibility' => 'internal',
     ];
 
-    public function getTable(): string
-    {
-        return config('orders.database.tables.order_notes', 'order_notes');
-    }
+    protected $table = 'order_notes';
 
     /**
      * @param  Builder<OrderNote>  $query

@@ -67,7 +67,7 @@ it('scopes Order::forOwner() to current owner plus global and excludes corrupt p
         ]);
     });
 
-    $ordersTable = (string) config('orders.database.tables.orders', 'orders');
+    $ordersTable = 'orders';
 
     $orderCorruptId = (string) Str::uuid();
     DB::table($ordersTable)->insert([
@@ -137,7 +137,7 @@ it('returns strict global-only when owner resolver returns null', function (): v
         ]);
     });
 
-    $ordersTable = (string) config('orders.database.tables.orders', 'orders');
+    $ordersTable = 'orders';
 
     $orderCorruptId = (string) Str::uuid();
     DB::table($ordersTable)->insert([

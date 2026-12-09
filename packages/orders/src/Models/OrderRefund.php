@@ -87,10 +87,7 @@ final class OrderRefund extends Model implements Auditable
         'currency' => 'MYR',
     ];
 
-    public function getTable(): string
-    {
-        return config('orders.database.tables.order_refunds', 'order_refunds');
-    }
+    protected $table = 'order_refunds';
 
     /**
      * @param  Builder<OrderRefund>  $query

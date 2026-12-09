@@ -84,10 +84,7 @@ class OrderPayment extends Model implements Auditable
         'currency' => 'MYR',
     ];
 
-    public function getTable(): string
-    {
-        return config('orders.database.tables.order_payments', 'order_payments');
-    }
+    protected $table = 'order_payments';
 
     /**
      * @param  Builder<static>  $query

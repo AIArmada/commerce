@@ -118,7 +118,7 @@ function ordersEngineCompleteRefundOutcome(string $refundId, string $providerTra
  */
 function ordersEngineOutboxRows(string $orderId): array
 {
-    return DB::table(config('orders.database.tables.order_outbox', 'order_outbox_messages'))
+    return DB::table('order_outbox_messages')
         ->where('order_id', $orderId)
         ->get()
         ->all();

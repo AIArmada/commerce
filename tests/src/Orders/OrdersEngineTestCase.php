@@ -179,7 +179,7 @@ abstract class OrdersEngineTestCase extends Orchestra
 
         try {
             flock($lock, LOCK_EX);
-            $ordersTable = (string) config('orders.database.tables.orders', 'orders');
+            $ordersTable = 'orders';
             if (! Schema::connection($this->engineConnection)->hasTable($ordersTable)) {
                 $this->artisan('migrate', ['--database' => $this->engineConnection]);
             }

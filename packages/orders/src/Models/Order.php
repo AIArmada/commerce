@@ -174,10 +174,7 @@ class Order extends Model implements Auditable
         return implode($separator, $parts);
     }
 
-    public function getTable(): string
-    {
-        return config('orders.database.tables.orders', 'orders');
-    }
+    protected $table = 'orders';
 
     /**
      * @param  Builder<static>  $query

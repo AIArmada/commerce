@@ -38,7 +38,7 @@ function makePartialPaymentOrder(int $grandTotal = 10000, string $status = Pendi
  */
 function partialPaymentOutboxRows(): array
 {
-    return DB::table(config('orders.database.tables.order_outbox', 'order_outbox_messages'))
+    return DB::table('order_outbox_messages')
         ->orderBy('event_class')
         ->get()
         ->all();

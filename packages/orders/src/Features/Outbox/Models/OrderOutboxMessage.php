@@ -96,10 +96,7 @@ final class OrderOutboxMessage extends Model
         ];
     }
 
-    public function getTable(): string
-    {
-        return config('orders.database.tables.order_outbox', 'order_outbox_messages');
-    }
+    protected $table = 'order_outbox_messages';
 
     /** @return BelongsTo<Order, $this> */
     public function order(): BelongsTo
