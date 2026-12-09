@@ -14,7 +14,6 @@ use AIArmada\Orders\Support\PackageUnit;
 use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Support\Arr;
-use Spatie\ModelStates\Transition;
 
 /**
  * Transition from Processing → Shipped.
@@ -22,7 +21,7 @@ use Spatie\ModelStates\Transition;
  * This transition is triggered when a shipment is created.
  * It records the shipping details and updates the order state.
  */
-final class ShipmentCreated extends Transition
+final readonly class ShipmentCreated
 {
     use AssertsOrderOwnerBoundary;
 

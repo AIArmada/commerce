@@ -37,6 +37,10 @@ describe('Order Transitions', function (): void {
             expect($order->paid_at)->not->toBeNull();
             expect($order->payments)->toHaveCount(1);
             expect($order->payments->first()->transaction_id)->toBe('txn_123');
+
+            expect($transition->handle())->toBe($order)
+                ->and($order->payments()->count())->toBe(1)
+                ->and($order->status)->toBeInstanceOf(Processing::class);
         });
     });
 

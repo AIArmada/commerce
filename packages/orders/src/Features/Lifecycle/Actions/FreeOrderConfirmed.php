@@ -14,9 +14,8 @@ use AIArmada\Orders\States\PendingPayment;
 use AIArmada\Orders\States\Processing;
 use AIArmada\Orders\Support\AssertsOrderOwnerBoundary;
 use InvalidArgumentException;
-use Spatie\ModelStates\Transition;
 
-final class FreeOrderConfirmed extends Transition
+final readonly class FreeOrderConfirmed
 {
     use AssertsOrderOwnerBoundary;
 

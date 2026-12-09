@@ -36,6 +36,7 @@ keywords:
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
 ## Lifecycle and refund contracts
+- Domain transition actions are immutable and invoked through their handle methods or the owning public contracts. The Spatie state graph supplies native state changes inside those actions, not a second custom transition implementation. Replaying the same payment action must retain the original caller model identity and the existing payment identity.
 - Every refund path preserves parent order → refund → payment lock order. held_at is a toggle timestamp, cleared when a hold is released.
 - Order deletion and owned-record cleanup are atomic. Paid or final orders must be cancelled/refunded rather than deleted; forced deletion is reserved for explicit retention or administrative work.
 - Stage outbox rows in the caller transaction. Terminal suppression of unrelayed rows commits atomically with cancellation or full refund. Already-claimed worker rows revalidate terminal order state before dispatch and remain fenced by the claim token.

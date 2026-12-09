@@ -10,7 +10,6 @@ use AIArmada\Orders\States\OnHold;
 use AIArmada\Orders\Support\AssertsOrderOwnerBoundary;
 use Carbon\CarbonImmutable;
 use RuntimeException;
-use Spatie\ModelStates\Transition;
 
 /**
  * Transition to OnHold state.
@@ -18,7 +17,7 @@ use Spatie\ModelStates\Transition;
  * Records held_at as a toggle timestamp: set here, cleared by
  * OrderHoldReleased. "Currently on hold" is therefore held_at !== null.
  */
-final class OrderHeld extends Transition
+final readonly class OrderHeld
 {
     use AssertsOrderOwnerBoundary;
 

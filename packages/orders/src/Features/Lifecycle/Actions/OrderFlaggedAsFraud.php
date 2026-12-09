@@ -11,14 +11,13 @@ use AIArmada\Orders\States\Fraud;
 use AIArmada\Orders\Support\AssertsOrderOwnerBoundary;
 use Carbon\CarbonImmutable;
 use RuntimeException;
-use Spatie\ModelStates\Transition;
 
 /**
  * Transition to Fraud state (terminal).
  *
  * Records flagged_at once; Fraud is final so the timestamp is never cleared.
  */
-final class OrderFlaggedAsFraud extends Transition
+final readonly class OrderFlaggedAsFraud
 {
     use AssertsOrderOwnerBoundary;
 

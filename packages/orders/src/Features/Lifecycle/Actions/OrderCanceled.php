@@ -16,7 +16,6 @@ use Carbon\CarbonImmutable;
 use DomainException;
 use InvalidArgumentException;
 use RuntimeException;
-use Spatie\ModelStates\Transition;
 
 /**
  * Transition to Canceled state.
@@ -25,7 +24,7 @@ use Spatie\ModelStates\Transition;
  * Processing, OnHold). It records the cancellation reason and optionally
  * releases inventory reservations and issues refunds.
  */
-final class OrderCanceled extends Transition
+final readonly class OrderCanceled
 {
     use AssertsOrderOwnerBoundary;
 

@@ -10,7 +10,6 @@ use AIArmada\Orders\States\OnHold;
 use AIArmada\Orders\States\Processing;
 use AIArmada\Orders\Support\AssertsOrderOwnerBoundary;
 use RuntimeException;
-use Spatie\ModelStates\Transition;
 
 /**
  * Release an order from OnHold back to Processing.
@@ -18,7 +17,7 @@ use Spatie\ModelStates\Transition;
  * Clears the held_at toggle so held_at !== null always means
  * "currently on hold".
  */
-final class OrderHoldReleased extends Transition
+final readonly class OrderHoldReleased
 {
     use AssertsOrderOwnerBoundary;
 

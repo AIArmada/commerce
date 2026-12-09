@@ -12,7 +12,6 @@ use AIArmada\Orders\Support\PackageUnit;
 use Carbon\CarbonImmutable;
 use DomainException;
 use RuntimeException;
-use Spatie\ModelStates\Transition;
 
 /**
  * Transition to Returned state.
@@ -20,7 +19,7 @@ use Spatie\ModelStates\Transition;
  * Records returned_at once (historical fact, mirrors order_items.returned_at
  * at the order level). A subsequent refund transitions Returned → Refunded.
  */
-final class OrderReturned extends Transition
+final readonly class OrderReturned
 {
     use AssertsOrderOwnerBoundary;
 

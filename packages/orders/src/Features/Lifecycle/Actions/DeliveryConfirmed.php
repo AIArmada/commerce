@@ -11,14 +11,13 @@ use AIArmada\Orders\States\Delivered;
 use AIArmada\Orders\Support\AssertsOrderOwnerBoundary;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
-use Spatie\ModelStates\Transition;
 
 /**
  * Transition from Shipped → Delivered.
  *
  * This transition is triggered when delivery is confirmed.
  */
-final class DeliveryConfirmed extends Transition
+final readonly class DeliveryConfirmed
 {
     use AssertsOrderOwnerBoundary;
 

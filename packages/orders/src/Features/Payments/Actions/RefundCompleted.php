@@ -14,7 +14,6 @@ use AIArmada\Orders\Support\AssertsOrderOwnerBoundary;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use RuntimeException;
-use Spatie\ModelStates\Transition;
 
 /**
  * Complete a provider-confirmed pending refund.
@@ -23,7 +22,7 @@ use Spatie\ModelStates\Transition;
  * RegisterOrderRefund), so completion only settles that reservation; no
  * additional allocation or request-level metadata validation runs here.
  */
-final class RefundCompleted extends Transition
+final readonly class RefundCompleted
 {
     use AssertsOrderOwnerBoundary;
 

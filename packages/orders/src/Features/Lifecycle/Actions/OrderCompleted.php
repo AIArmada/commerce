@@ -10,7 +10,6 @@ use AIArmada\Orders\States\Completed;
 use AIArmada\Orders\Support\AssertsOrderOwnerBoundary;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
-use Spatie\ModelStates\Transition;
 
 /**
  * Transition from Processing → Completed.
@@ -18,7 +17,7 @@ use Spatie\ModelStates\Transition;
  * This transition is used when an order's fulfillment lifecycle is complete
  * without requiring a shipping / delivery path.
  */
-final class OrderCompleted extends Transition
+final readonly class OrderCompleted
 {
     use AssertsOrderOwnerBoundary;
 

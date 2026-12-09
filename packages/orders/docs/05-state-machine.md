@@ -101,7 +101,7 @@ $order->status->isFinal();            // bool
 
 ## Transitions
 
-Transitions are explicit classes that handle state changes:
+The domain transition actions are explicit, immutable classes invoked through `handle()` (or the public lifecycle contracts below). They perform their own locked business operations and call the native Spatie state graph internally. Do not pass these action objects as extra arguments to `State::transitionTo()`; the state graph does not register them as custom Spatie transitions.
 
 ### PaymentConfirmed
 
@@ -123,12 +123,12 @@ payment timestamps.
 ```php
 use AIArmada\Orders\Features\Payments\Actions\PaymentConfirmed;
 
-$order->status->transitionTo(Processing::class, new PaymentConfirmed(
+$order = (new PaymentConfirmed(
     $order,
     transactionId: 'txn_123',
     gateway: 'stripe',
     amount: 9900,
-));
+))->handle();
 ```
 
 ### ShipmentCreated
@@ -138,13 +138,13 @@ $order->status->transitionTo(Processing::class, new PaymentConfirmed(
 ```php
 use AIArmada\Orders\Features\Lifecycle\Actions\ShipmentCreated;
 
-$order->status->transitionTo(Shipped::class, new ShipmentCreated(
+$order = (new ShipmentCreated(
     $order,
     carrier: 'DHL',
     trackingNumber: 'DHL123',
     shipmentId: 'ship_456',
     metadata: ['weight' => 500],
-));
+))->handle();
 ```
 
 ### DeliveryConfirmed
@@ -154,7 +154,7 @@ $order->status->transitionTo(Shipped::class, new ShipmentCreated(
 ```php
 use AIArmada\Orders\Features\Lifecycle\Actions\DeliveryConfirmed;
 
-$order->status->transitionTo(Delivered::class, new DeliveryConfirmed($order));
+$order = (new DeliveryConfirmed($order))->handle();
 ```
 
 ### OrderCanceled
@@ -164,11 +164,11 @@ $order->status->transitionTo(Delivered::class, new DeliveryConfirmed($order));
 ```php
 use AIArmada\Orders\Features\Lifecycle\Actions\OrderCanceled;
 
-$order->status->transitionTo(Canceled::class, new OrderCanceled(
+$order = (new OrderCanceled(
     $order,
     reason: 'Customer requested',
     canceledBy: auth()->id(),
-));
+))->handle();
 ```
 
 When the order has received money (`paid_total > 0`) and `issueRefund` is enabled, the transition reserves the remaining refundable balance as pending refunds through `RegisterOrderRefund::createCancellationReservations()`. The remainder is total paid minus settled refunds minus existing pending reservations, allocated FIFO across the completed payments and never beyond each payment's own remaining balance. Reservations carry the stable identity `cancel:{order}:{payment}` in `allocation_key`, so retried or concurrent cancellations cannot reserve twice, and a never-paid order reserves nothing. Fulfillment staged but not yet relayed is suppressed in the same transaction.
@@ -182,11 +182,11 @@ Records `held_at` as a toggle timestamp (set on hold, cleared by `OrderHoldRelea
 ```php
 use AIArmada\Orders\Features\Lifecycle\Actions\OrderHeld;
 
-$order->status->transitionTo(OnHold::class, new OrderHeld(
+$order = (new OrderHeld(
     $order,
     reason: 'Manual review',
     heldBy: auth()->id(),
-));
+))->handle();
 ```
 
 ### OrderHoldReleased
@@ -198,10 +198,10 @@ Clears `held_at` to signal the order is no longer on hold.
 ```php
 use AIArmada\Orders\Features\Lifecycle\Actions\OrderHoldReleased;
 
-$order->status->transitionTo(Processing::class, new OrderHoldReleased(
+$order = (new OrderHoldReleased(
     $order,
     reason: 'Approved after review',
-));
+))->handle();
 ```
 
 ### OrderFlaggedAsFraud
@@ -213,11 +213,11 @@ Records `flagged_at` once. Fraud is terminal — the timestamp is never cleared.
 ```php
 use AIArmada\Orders\Features\Lifecycle\Actions\OrderFlaggedAsFraud;
 
-$order->status->transitionTo(Fraud::class, new OrderFlaggedAsFraud(
+$order = (new OrderFlaggedAsFraud(
     $order,
     reason: 'Chargeback pattern detected',
     flaggedBy: auth()->id(),
-));
+))->handle();
 ```
 
 ### OrderReturned
@@ -229,10 +229,10 @@ Records `returned_at` as a historical fact (mirrors `order_items.returned_at` at
 ```php
 use AIArmada\Orders\Features\Lifecycle\Actions\OrderReturned;
 
-$order->status->transitionTo(Returned::class, new OrderReturned(
+$order = (new OrderReturned(
     $order,
     reason: 'Damaged goods',
-));
+))->handle();
 ```
 
 ### Processing a refund
@@ -268,10 +268,10 @@ Marks the pending `OrderPayment` as failed and records `payment_failed_at`.
 ```php
 use AIArmada\Orders\Features\Payments\Actions\PaymentFailed as PaymentFailedTransition;
 
-$order->status->transitionTo(PaymentFailed::class, new PaymentFailedTransition(
+$order = (new PaymentFailedTransition(
     $order,
     reason: 'Card declined',
-));
+))->handle();
 ```
 
 > **warning**
@@ -288,7 +288,7 @@ The no-shipping path for digital goods and admissions. Records `completed_at`.
 ```php
 use AIArmada\Orders\Features\Lifecycle\Actions\OrderCompleted;
 
-$order->status->transitionTo(Completed::class, new OrderCompleted($order));
+$order = (new OrderCompleted($order))->handle();
 ```
 
 ### RefundCompleted

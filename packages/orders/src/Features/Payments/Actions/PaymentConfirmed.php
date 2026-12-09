@@ -19,7 +19,6 @@ use AIArmada\Orders\Support\AssertsOrderOwnerBoundary;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use InvalidArgumentException;
-use Spatie\ModelStates\Transition;
 
 /**
  * Transition from PendingPayment → Processing.
@@ -29,7 +28,7 @@ use Spatie\ModelStates\Transition;
  * completed payments cover the order total, and only the settling payment
  * transitions the order, stamps paid_at, and stages fulfillment.
  */
-final class PaymentConfirmed extends Transition
+final readonly class PaymentConfirmed
 {
     use AssertsOrderOwnerBoundary;
 
@@ -57,31 +56,31 @@ final class PaymentConfirmed extends Transition
         $originalOrder = $this->order;
 
         return $originalOrder->getConnection()->transaction(function () use ($originalOrder): Order {
-            $this->order = $this->order->newQuery()
+            $order = $originalOrder->newQuery()
                 ->lockForUpdate()
-                ->whereKey($this->order->getKey())
+                ->whereKey($order->getKey())
                 ->firstOrFail();
-            $this->assertOwnerBoundaryForMutation($this->order, __METHOD__);
+            $this->assertOwnerBoundaryForMutation($order, __METHOD__);
 
-            if (($this->expectedGrandTotal !== null && (int) $this->order->grand_total !== $this->expectedGrandTotal)
-                || ($this->expectedCurrency !== null && MoneyFormatter::normalizeCurrency($this->order->currency) !== MoneyFormatter::normalizeCurrency($this->expectedCurrency))) {
+            if (($this->expectedGrandTotal !== null && (int) $order->grand_total !== $this->expectedGrandTotal)
+                || ($this->expectedCurrency !== null && MoneyFormatter::normalizeCurrency($order->currency) !== MoneyFormatter::normalizeCurrency($this->expectedCurrency))) {
                 throw new InvalidArgumentException('Checkout payment does not match the locked order total and currency.');
             }
 
-            $existingPayment = $this->order->payments()
+            $existingPayment = $order->payments()
                 ->where('gateway', $this->gateway)
                 ->where('transaction_id', $this->transactionId)
                 ->first();
 
             if ($existingPayment !== null) {
-                return $this->handleExistingPayment($existingPayment, $originalOrder);
+                return $this->handleExistingPayment($existingPayment, $originalOrder, $order);
             }
 
-            if (! $this->order->status->canReceivePayment()) {
-                throw OrderNotAwaitingPayment::forPaymentState(class_basename($this->order->status));
+            if (! $order->status->canReceivePayment()) {
+                throw OrderNotAwaitingPayment::forPaymentState(class_basename($order->status));
             }
 
-            $balanceDue = $this->order->getBalanceDue();
+            $balanceDue = $order->getBalanceDue();
 
             if ($this->amount > $balanceDue) {
                 throw new InvalidArgumentException(
@@ -90,17 +89,17 @@ final class PaymentConfirmed extends Transition
             }
 
             try {
-                $this->order->getConnection()->transaction(fn (): OrderPayment => $this->order->payments()->create([
+                $order->getConnection()->transaction(fn (): OrderPayment => $order->payments()->create([
                     'transaction_id' => $this->transactionId,
                     'gateway' => $this->gateway,
                     'amount' => $this->amount,
-                    'currency' => $this->order->currency,
+                    'currency' => $order->currency,
                     'status' => PaymentStatus::Completed,
                     'paid_at' => CarbonImmutable::now(),
                     'metadata' => $this->metadata,
                 ]));
             } catch (PaymentIdentityConflict | UniqueConstraintViolationException $e) {
-                $existingPayment = $this->order->payments()
+                $existingPayment = $order->payments()
                     ->where('gateway', $this->gateway)
                     ->where('transaction_id', $this->transactionId)
                     ->first();
@@ -109,28 +108,27 @@ final class PaymentConfirmed extends Transition
                     throw $e;
                 }
 
-                return $this->handleExistingPayment($existingPayment, $originalOrder);
+                return $this->handleExistingPayment($existingPayment, $originalOrder, $order);
             }
 
-            $this->order->refresh();
+            $order->refresh();
 
-            $isSettlingPayment = $this->order->isFullyPaid();
+            $isSettlingPayment = $order->isFullyPaid();
 
             if ($isSettlingPayment) {
-                app(OrderPaymentLifecycle::class)->markPaid((string) $this->order->getKey());
-                $this->order->refresh();
+                app(OrderPaymentLifecycle::class)->markPaid((string) $order->getKey());
+                $order->refresh();
             }
 
-            $this->syncOriginalOrder($originalOrder);
+            $this->syncOriginalOrder($originalOrder, $order);
 
             $outboxIds = $isSettlingPayment
                 ? [
-                    app(OrderOutboxWriter::class)->stage((string) $this->order->getKey(), OrderProcessingStarted::class, $this->transactionId, $this->gateway),
-                    app(OrderOutboxWriter::class)->stage((string) $this->order->getKey(), OrderFulfillmentRequired::class, $this->transactionId, $this->gateway),
+                    app(OrderOutboxWriter::class)->stage((string) $order->getKey(), OrderProcessingStarted::class, $this->transactionId, $this->gateway),
+                    app(OrderOutboxWriter::class)->stage((string) $order->getKey(), OrderFulfillmentRequired::class, $this->transactionId, $this->gateway),
                 ]
                 : [];
 
-            $order = $this->order;
             $transactionId = $this->transactionId;
             $gateway = $this->gateway;
             $amount = $this->amount;
@@ -149,11 +147,11 @@ final class PaymentConfirmed extends Transition
         });
     }
 
-    private function handleExistingPayment(OrderPayment $existingPayment, Order $originalOrder): Order
+    private function handleExistingPayment(OrderPayment $existingPayment, Order $originalOrder, Order $order): Order
     {
         if (
             (int) $existingPayment->amount !== $this->amount
-            || (string) $existingPayment->currency !== (string) $this->order->currency
+            || (string) $existingPayment->currency !== (string) $order->currency
         ) {
             throw new InvalidArgumentException(sprintf(
                 'Payment identity %s/%s was already recorded with a different amount or currency.',
@@ -166,15 +164,15 @@ final class PaymentConfirmed extends Transition
             throw new InvalidArgumentException('Payment identity exists but has not been completed.');
         }
 
-        $this->syncOriginalOrder($originalOrder);
+        $this->syncOriginalOrder($originalOrder, $order);
 
         return $originalOrder;
     }
 
-    private function syncOriginalOrder(Order $originalOrder): void
+    private function syncOriginalOrder(Order $originalOrder, Order $order): void
     {
-        $originalOrder->setRawAttributes($this->order->getAttributes());
-        $originalOrder->setRelations($this->order->getRelations());
+        $originalOrder->setRawAttributes($order->getAttributes());
+        $originalOrder->setRelations($order->getRelations());
         $originalOrder->syncOriginal();
     }
 }
