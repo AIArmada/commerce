@@ -10,6 +10,7 @@ use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Extensions\ConversionFunnelReportService;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
+use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
@@ -456,4 +457,50 @@ it('requires sequential funnel progression and allows a later valid attempt with
         ->and($stages[1]['count'])->toBe(1)
         ->and($stages[2]['count'])->toBe(1)
         ->and($stages[2]['revenue_minor'])->toBe(5400);
+});
+
+it('supports optional intermediate steps, explicit actor scope and total conversion windows', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Funnel Modes', 'slug' => 'funnel-modes', 'write_key' => 'funnel-modes']);
+    $identity = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'visitor']);
+    $firstSession = SignalSession::query()->create(['tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id, 'started_at' => CarbonImmutable::parse('2026-03-10 09:00:00')]);
+    $secondSession = SignalSession::query()->create(['tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id, 'started_at' => CarbonImmutable::parse('2026-03-10 09:15:00')]);
+
+    foreach ([[$firstSession, 'landing', '09:00:00'], [$secondSession, 'outcome', '09:15:00']] as [$session, $event, $time]) {
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id,
+            'signal_identity_id' => $identity->id,
+            'signal_session_id' => $session->id,
+            'event_name' => $event,
+            'occurred_at' => CarbonImmutable::parse('2026-03-10 ' . $time),
+        ]);
+    }
+
+    $settings = [
+        'funnel_steps' => [
+            ['label' => 'Landing', 'event_name' => 'landing'],
+            ['label' => 'Optional', 'event_name' => 'optional', 'optional' => true],
+            ['label' => 'Outcome', 'event_name' => 'outcome'],
+        ],
+        'funnel_actor' => 'identity',
+        'conversion_window_minutes' => 20,
+    ];
+    $report = SavedSignalReport::query()->create([
+        'name' => 'Funnel Modes',
+        'slug' => 'funnel-modes',
+        'tracked_property_id' => $property->id,
+        'report_type' => 'conversion_funnel',
+        'settings' => $settings,
+    ]);
+    $service = app(ConversionFunnelReportService::class);
+    $stages = $service->stages(from: '2026-03-10', until: '2026-03-10', savedReportId: $report->id);
+
+    expect(array_column($stages, 'count'))->toBe([1, 1, 1])
+        ->and(array_column($stages, 'matched_count'))->toBe([1, 0, 1])
+        ->and($stages[2]['average_duration_seconds'])->toBe(900.0);
+
+    $report->update(['settings' => [...$settings, 'conversion_window_minutes' => 10]]);
+    expect($service->summary(from: '2026-03-10', until: '2026-03-10', savedReportId: $report->id)['paid'])->toBe(0);
+
+    $report->update(['settings' => [...$settings, 'funnel_actor' => 'session']]);
+    expect($service->summary(from: '2026-03-10', until: '2026-03-10', savedReportId: $report->id)['paid'])->toBe(0);
 });

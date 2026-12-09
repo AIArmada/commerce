@@ -193,7 +193,7 @@ final class SavedSignalReportDefinition
 
     /**
      * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
-     * @return list<array{label:string,step_type:string,event_name:string|null,event_category:string|null,goal_slug:string|null,route_name:string|null,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>
+     * @return list<array{label:string,step_type:string,optional:bool,event_name:string|null,event_category:string|null,goal_slug:string|null,route_name:string|null,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>
      */
     public static function funnelSteps(?array $settings): array
     {
@@ -204,7 +204,7 @@ final class SavedSignalReportDefinition
             return [];
         }
 
-        /** @var list<array{label:string,step_type:string,event_name:string|null,event_category:string|null,goal_slug:string|null,route_name:string|null,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}> $normalizedSteps */
+        /** @var list<array{label:string,step_type:string,optional:bool,event_name:string|null,event_category:string|null,goal_slug:string|null,route_name:string|null,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}> $normalizedSteps */
         $normalizedSteps = [];
 
         foreach ($steps as $step) {
@@ -275,6 +275,7 @@ final class SavedSignalReportDefinition
             $normalizedSteps[] = [
                 'label' => $label,
                 'step_type' => $stepType,
+                'optional' => filter_var($step['optional'] ?? false, FILTER_VALIDATE_BOOLEAN),
                 'event_name' => $eventName !== '' ? $eventName : null,
                 'event_category' => $eventCategory !== '' ? $eventCategory : null,
                 'goal_slug' => $goalSlug !== '' ? $goalSlug : null,
@@ -368,6 +369,40 @@ final class SavedSignalReportDefinition
         }
 
         return (string) config('signals.integrations.orders.event_name', 'order.paid');
+    }
+
+    /**
+     * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
+     */
+    public static function funnelActor(?array $settings): string
+    {
+        $value = self::normalizeSettingsShape($settings)['funnel_actor'] ?? 'visitor';
+
+        if (! in_array($value, ['visitor', 'identity', 'session'], true)) {
+            throw new InvalidArgumentException('Invalid funnel actor scope.');
+        }
+
+        return $value;
+    }
+
+    /**
+     * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
+     */
+    public static function conversionWindowMinutes(?array $settings): ?int
+    {
+        $value = self::normalizeSettingsShape($settings)['conversion_window_minutes'] ?? null;
+
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        $minutes = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+        if ($minutes === false) {
+            throw new InvalidArgumentException('Invalid funnel conversion window.');
+        }
+
+        return $minutes;
     }
 
     /**
@@ -515,9 +550,9 @@ final class SavedSignalReportDefinition
 
     /**
      * @param  array<string, mixed>  $settings
-     * @return array<string, mixed>|null
+     * @return array<string, mixed>
      */
-    private static function normalizeFunnelSettings(array $settings): ?array
+    private static function normalizeFunnelSettings(array $settings): array
     {
         $steps = $settings['funnel_steps'] ?? [];
 
@@ -534,7 +569,18 @@ final class SavedSignalReportDefinition
         $normalized = [];
 
         if ($normalizedSteps !== []) {
+            if ($normalizedSteps[0]['optional'] || $normalizedSteps[array_key_last($normalizedSteps)]['optional']) {
+                throw new InvalidArgumentException('The first and final funnel steps must be required.');
+            }
+
             $normalized['funnel_steps'] = self::serializeFunnelSteps($normalizedSteps);
+        }
+
+        $normalized['funnel_actor'] = self::funnelActor($settings);
+        $conversionWindow = self::conversionWindowMinutes($settings);
+
+        if ($conversionWindow !== null) {
+            $normalized['conversion_window_minutes'] = $conversionWindow;
         }
 
         $stepWindowMinutes = self::stepWindowMinutes($settings);
@@ -543,11 +589,11 @@ final class SavedSignalReportDefinition
             $normalized['step_window_minutes'] = $stepWindowMinutes;
         }
 
-        return $normalized === [] ? null : $normalized;
+        return $normalized;
     }
 
     /**
-     * @param  list<array{label:string,step_type:string,event_name:string|null,event_category:string|null,goal_slug:string|null,route_name:string|null,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>  $steps
+     * @param  list<array{label:string,step_type:string,optional:bool,event_name:string|null,event_category:string|null,goal_slug:string|null,route_name:string|null,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>  $steps
      * @return list<array<string, mixed>>
      */
     private static function serializeFunnelSteps(array $steps): array
@@ -557,6 +603,8 @@ final class SavedSignalReportDefinition
         foreach ($steps as $step) {
             $serializedStep = [
                 'label' => $step['label'],
+                'step_type' => $step['step_type'],
+                'optional' => $step['optional'],
             ];
 
             if ($step['event_name'] !== null) {

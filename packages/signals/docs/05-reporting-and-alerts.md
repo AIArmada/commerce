@@ -162,3 +162,5 @@ For specialized report reads, inject the Ingestion `GoalsReportRead`, `Retention
 To add a custom report, implement `ReportInterface` and register it on the Reporting feature's `ReportRegistry` singleton in your service provider. Built-in telemetry readers implement the interface directly and are discovered through the `signals.reports` extension slot.
 
 Saved reports use the same report type identifiers as the report registry, including `page_view`, `journey`, `goals` and `devices`. The Filament report pages apply saved property, segment and date filters through a shared report-page lifecycle. The dashboard is not a saved report type.
+
+Ordered funnels support visitor, identity and session actor scopes, optional intermediate steps, a per-step window and an overall conversion window. The first and final steps must be required. Reached counts include valid optional-step skips; matched counts show actual matching activity. Average elapsed seconds is measured from the latest viable entry to each actor's earliest reachable matched event. An optional skip preserves the last matched event and does not reset either window.

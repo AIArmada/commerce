@@ -57,7 +57,9 @@
                         <tr class="text-left text-gray-500 dark:text-gray-400">
                             <th class="px-4 py-3 font-medium">Stage</th>
                             <th class="px-4 py-3 font-medium">Event</th>
-                            <th class="px-4 py-3 font-medium">Count</th>
+                            <th class="px-4 py-3 font-medium">Reached</th>
+                            <th class="px-4 py-3 font-medium">Matched</th>
+                            <th class="px-4 py-3 font-medium">Average elapsed (s)</th>
                             <th class="px-4 py-3 font-medium">From Previous</th>
                             <th class="px-4 py-3 font-medium">From Start</th>
                             <th class="px-4 py-3 font-medium">Drop Off</th>
@@ -69,9 +71,11 @@
                     <tbody class="divide-y divide-gray-100 dark:divide-white/5">
                         @forelse ($stages as $stage)
                             <tr>
-                                <td class="px-4 py-3 font-medium text-gray-950 dark:text-white">{{ $stage['label'] }}</td>
+                                <td class="px-4 py-3 font-medium text-gray-950 dark:text-white">{{ $stage['label'] }}{{ $stage['optional'] ? ' (optional)' : '' }}</td>
                                 <td class="px-4 py-3 text-gray-600 dark:text-gray-300">{{ $stage['event_name'] }}</td>
                                 <td class="px-4 py-3">{{ number_format($stage['count']) }}</td>
+                                <td class="px-4 py-3">{{ number_format($stage['matched_count']) }}</td>
+                                <td class="px-4 py-3">{{ $stage['average_duration_seconds'] === null ? '—' : number_format($stage['average_duration_seconds'], 2) }}</td>
                                 <td class="px-4 py-3">{{ number_format($stage['rate_from_previous'], 2) }}%</td>
                                 <td class="px-4 py-3">{{ number_format($stage['rate_from_start'], 2) }}%</td>
                                 <td class="px-4 py-3">{{ number_format($stage['drop_off']) }}</td>
@@ -81,7 +85,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ config('signals.features.monetary.enabled', true) ? '7' : '6' }}" class="px-4 py-8 text-center text-gray-500 dark:text-gray-400">
+                                <td colspan="{{ config('signals.features.monetary.enabled', true) ? '9' : '8' }}" class="px-4 py-8 text-center text-gray-500 dark:text-gray-400">
                                     Funnel activity will appear here once the selected steps start recording events.
                                 </td>
                             </tr>

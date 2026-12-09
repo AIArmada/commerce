@@ -92,6 +92,15 @@ final class SavedSignalReportForm
                     Section::make('Funnel Settings')
                         ->description('Build the journey step by step using an existing goal, a page route, a simple event name, or a detailed event rule.')
                         ->schema([
+                            Forms\Components\Select::make('settings.funnel_actor')
+                                ->label('Funnel actor')
+                                ->options(['visitor' => 'Visitor', 'identity' => 'Identified visitor', 'session' => 'Session'])
+                                ->default('visitor')
+                                ->required(),
+                            Forms\Components\TextInput::make('settings.conversion_window_minutes')
+                                ->label('Overall conversion window (minutes)')
+                                ->numeric()
+                                ->minValue(1),
                             Forms\Components\Repeater::make('settings.funnel_steps')
                                 ->label('Funnel steps')
                                 ->schema([
@@ -101,6 +110,9 @@ final class SavedSignalReportForm
                                         ->maxLength(100)
                                         ->placeholder('Example: Viewed the event page')
                                         ->helperText('This is the name people will see in the funnel report.'),
+                                    Forms\Components\Toggle::make('optional')
+                                        ->label('Optional step')
+                                        ->helperText('Only intermediate steps may be optional.'),
                                     Forms\Components\Select::make('step_type')
                                         ->label('How this step should be matched')
                                         ->options([
@@ -234,7 +246,7 @@ final class SavedSignalReportForm
                             Forms\Components\TextInput::make('settings.step_window_minutes')
                                 ->numeric()
                                 ->minValue(1)
-                                ->helperText('Optional: future funnel analysis can use this as the maximum time allowed between steps.'),
+                                ->helperText('Maximum time allowed between matched steps.'),
                         ])
                         ->visible(fn (Get $get): bool => $get('report_type') === 'conversion_funnel')
                         ->columnSpanFull(),

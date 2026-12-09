@@ -56,7 +56,7 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
      *
      * @return array{
      *     summary: array{started:int,completed:int,paid:int,started_label:string,completed_label:string,paid_label:string,start_to_complete_rate:float,complete_to_paid_rate:float,overall_rate:float,start_drop_off:int,complete_drop_off:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>},
-     *     stages: list<array{label:string,event_name:string,count:int,rate_from_previous:float,rate_from_start:float,drop_off:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>}>
+     *     stages: list<array{label:string,event_name:string,count:int,optional:bool,matched_count:int,average_duration_seconds:float|null,rate_from_previous:float,rate_from_start:float,drop_off:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>}>
      * }
      */
     public function report(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $savedReportId = null): array
@@ -71,7 +71,7 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
     }
 
     /**
-     * @param  list<array{label:string,event_name:string,count:int,rate_from_previous:float,rate_from_start:float,drop_off:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>}>  $stages
+     * @param  list<array{label:string,event_name:string,count:int,optional:bool,matched_count:int,average_duration_seconds:float|null,rate_from_previous:float,rate_from_start:float,drop_off:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>}>  $stages
      * @return array{started:int,completed:int,paid:int,started_label:string,completed_label:string,paid_label:string,start_to_complete_rate:float,complete_to_paid_rate:float,overall_rate:float,start_drop_off:int,complete_drop_off:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>}
      */
     private function summarize(array $stages, ?string $trackedPropertyId): array
@@ -119,7 +119,7 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
     }
 
     /**
-     * @return list<array{label:string,event_name:string,count:int,rate_from_previous:float,rate_from_start:float,drop_off:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>}>
+     * @return list<array{label:string,event_name:string,count:int,optional:bool,matched_count:int,average_duration_seconds:float|null,rate_from_previous:float,rate_from_start:float,drop_off:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>}>
      */
     public function stages(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $savedReportId = null): array
     {
@@ -129,7 +129,7 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
     }
 
     /**
-     * @return list<array{label:string,event_name:string,count:int,rate_from_previous:float,rate_from_start:float,drop_off:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>}>
+     * @return list<array{label:string,event_name:string,count:int,optional:bool,matched_count:int,average_duration_seconds:float|null,rate_from_previous:float,rate_from_start:float,drop_off:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>}>
      */
     private function buildStages(?string $trackedPropertyId, ?string $from, ?string $until, ?string $signalSegmentId, ?SavedReportSnapshot $savedReport): array
     {
@@ -157,6 +157,9 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
                 'label' => $step['label'],
                 'event_name' => $step['event_name'],
                 'count' => $count,
+                'optional' => $step['optional'],
+                'matched_count' => $progress[$index]['matched_count'] ?? 0,
+                'average_duration_seconds' => $progress[$index]['average_duration_seconds'] ?? null,
                 'rate_from_previous' => $previousCount === null ? 100.0 : $this->rate($count, $previousCount),
                 'rate_from_start' => $this->rate($count, $entryCount),
                 'drop_off' => $nextCount === null ? 0 : max($count - $nextCount, 0),
@@ -202,13 +205,17 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
     }
 
     /**
-     * @param  list<array{label:string,event_name:string,event_category:string|null,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>  $steps
-     * @return list<array{count:int,revenue:array<string, int>}>
+     * @param  list<array{label:string,event_name:string,event_category:string|null,optional:bool,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>  $steps
+     * @return list<array{count:int,matched_count:int,average_duration_seconds:float|null,revenue:array<string, int>}>
      */
     private function calculateStageProgress(?string $trackedPropertyId, ?string $from, ?string $until, ?string $signalSegmentId, array $steps, ?SavedReportSnapshot $savedReport): array
     {
-        $stepWindowMinutes = SavedSignalReportDefinition::stepWindowMinutes($savedReport?->settings);
+        $stepWindow = SavedSignalReportDefinition::stepWindowMinutes($savedReport?->settings);
+        $conversionWindow = SavedSignalReportDefinition::conversionWindowMinutes($savedReport?->settings);
+        $actor = SavedSignalReportDefinition::funnelActor($savedReport?->settings);
         $counts = array_fill(0, count($steps), 0);
+        $matchedCounts = array_fill(0, count($steps), 0);
+        $durations = array_fill(0, count($steps), 0.0);
         $revenues = array_fill(0, count($steps), []);
 
         [$from, $until] = $this->resolveBounds($from, $until);
@@ -216,6 +223,7 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
         $ctes = [];
         $bindings = [];
         $summaries = [];
+        $columns = 'tracked_property_id, id, occurred_at, currency, revenue_minor, actor_kind, actor_id';
 
         foreach ($steps as $index => $step) {
             $query = (clone $base)->where('event_name', $step['event_name']);
@@ -225,40 +233,72 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
             }
 
             $this->conditionQueryService->apply($query, $step['conditions'], $step['condition_match_type']);
+            $query->select(['tracked_property_id', 'id', 'occurred_at', 'currency', 'revenue_minor']);
 
-            $candidates = $query->select(['tracked_property_id', 'id', 'occurred_at', 'currency', 'revenue_minor'])
-                ->selectRaw("CASE WHEN signal_identity_id IS NOT NULL THEN 'identity' WHEN signal_session_id IS NOT NULL THEN 'session' ELSE 'event' END AS actor_kind")
-                ->selectRaw('COALESCE(signal_identity_id, signal_session_id, id) AS actor_id')
-                ->toBase();
+            match ($actor) {
+                'identity' => $query->whereNotNull('signal_identity_id')->selectRaw("'identity' AS actor_kind, signal_identity_id AS actor_id"),
+                'session' => $query->whereNotNull('signal_session_id')->selectRaw("'session' AS actor_kind, signal_session_id AS actor_id"),
+                default => $query
+                    ->selectRaw("CASE WHEN signal_identity_id IS NOT NULL THEN 'identity' WHEN signal_session_id IS NOT NULL THEN 'session' ELSE 'event' END AS actor_kind")
+                    ->selectRaw('COALESCE(signal_identity_id, signal_session_id, id) AS actor_id'),
+            };
 
+            $candidates = $query->toBase();
             $stage = 'stage_' . $index;
+            $matched = $stage . '_matched';
             $candidateSql = $candidates->toSql();
             $bindings = [...$bindings, ...$candidates->getBindings()];
 
             if ($index === 0) {
-                $ctes[] = $stage . ' AS (' . $candidateSql . ')';
+                $ctes[] = $matched . ' AS (SELECT candidates.*, occurred_at AS started_at FROM (' . $candidateSql . ') AS candidates)';
             } else {
                 $previous = 'stage_' . ($index - 1);
-                $window = $stepWindowMinutes === null
-                    ? ''
-                    : " AND candidate.occurred_at <= prior.occurred_at + (? * INTERVAL '1 minute')";
 
-                if ($stepWindowMinutes !== null) {
-                    $bindings[] = $stepWindowMinutes;
+                if ($stepWindow === null) {
+                    $reachable = 'SELECT ' . $columns . ', MAX(started_at) OVER (PARTITION BY tracked_property_id, actor_kind, actor_id'
+                        . ' ORDER BY occurred_at, id, source_rank ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS started_at, source_rank'
+                        . ' FROM (SELECT ' . $columns . ', NULL::timestamptz AS started_at, 0 AS source_rank FROM (' . $candidateSql . ') AS candidate'
+                        . ' UNION ALL SELECT ' . $columns . ', started_at, 1 AS source_rank FROM ' . $previous . ') AS timeline';
+                    $reachable = 'SELECT ' . $columns . ', started_at FROM (' . $reachable . ') AS ranked WHERE source_rank = 0 AND started_at IS NOT NULL';
+                } else {
+                    $reachable = 'SELECT candidate.*, prior.started_at FROM (' . $candidateSql . ') AS candidate'
+                        . ' CROSS JOIN LATERAL (SELECT MAX(started_at) AS started_at FROM ' . $previous . ' AS prior'
+                        . ' WHERE candidate.tracked_property_id = prior.tracked_property_id'
+                        . ' AND candidate.actor_kind = prior.actor_kind AND candidate.actor_id = prior.actor_id'
+                        . ' AND (candidate.occurred_at, candidate.id) > (prior.occurred_at, prior.id)'
+                        . " AND candidate.occurred_at <= prior.occurred_at + (? * INTERVAL '1 minute')) AS prior"
+                        . ' WHERE prior.started_at IS NOT NULL';
+                    $bindings[] = $stepWindow;
                 }
 
-                $ctes[] = $stage . ' AS (SELECT candidate.* FROM (' . $candidateSql . ') AS candidate'
-                    . ' WHERE EXISTS (SELECT 1 FROM ' . $previous . ' AS prior'
-                    . ' WHERE candidate.tracked_property_id = prior.tracked_property_id'
-                    . ' AND candidate.actor_kind = prior.actor_kind AND candidate.actor_id = prior.actor_id'
-                    . ' AND (candidate.occurred_at, candidate.id) > (prior.occurred_at, prior.id)'
-                    . $window . '))';
+                if ($conversionWindow !== null) {
+                    $reachable = 'SELECT * FROM (' . $reachable . ') AS reached'
+                        . " WHERE occurred_at <= started_at + (? * INTERVAL '1 minute')";
+                    $bindings[] = $conversionWindow;
+                }
+
+                $ctes[] = $matched . ' AS (' . $reachable . ')';
+            }
+
+            if ($index > 0 && $step['optional']) {
+                $previous = 'stage_' . ($index - 1);
+                $ctes[] = $stage . ' AS (SELECT DISTINCT ON (tracked_property_id, actor_kind, actor_id, id) *'
+                    . ' FROM (SELECT * FROM ' . $matched . ' UNION ALL SELECT * FROM ' . $previous . ') AS paths'
+                    . ' ORDER BY tracked_property_id, actor_kind, actor_id, id, started_at DESC)';
+            } else {
+                $ctes[] = $stage . ' AS (SELECT * FROM ' . $matched . ')';
             }
 
             $summaries[] = 'SELECT ' . $index . ' AS stage_index, UPPER(currency) AS currency,'
-                . ' COUNT(*) AS event_count, SUM(revenue_minor) AS revenue_minor'
-                . ' FROM (SELECT DISTINCT ON (tracked_property_id, actor_kind, actor_id) currency, revenue_minor'
+                . ' COUNT(*) AS event_count, 0 AS matched_count, 0::numeric AS duration_seconds, 0::numeric AS revenue_minor'
+                . ' FROM (SELECT DISTINCT ON (tracked_property_id, actor_kind, actor_id) currency'
                 . ' FROM ' . $stage . ' ORDER BY tracked_property_id, actor_kind, actor_id, occurred_at, id) AS reached'
+                . ' GROUP BY UPPER(currency)';
+            $summaries[] = 'SELECT ' . $index . ' AS stage_index, UPPER(currency) AS currency,'
+                . ' 0 AS event_count, COUNT(*) AS matched_count, SUM(EXTRACT(EPOCH FROM occurred_at - started_at)) AS duration_seconds,'
+                . ' SUM(revenue_minor) AS revenue_minor'
+                . ' FROM (SELECT DISTINCT ON (tracked_property_id, actor_kind, actor_id) currency, revenue_minor, occurred_at, started_at'
+                . ' FROM ' . $matched . ' ORDER BY tracked_property_id, actor_kind, actor_id, occurred_at, id) AS reached'
                 . ' GROUP BY UPPER(currency)';
         }
 
@@ -268,6 +308,8 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
         foreach ($rows as $row) {
             $index = (int) $row->stage_index;
             $counts[$index] += (int) $row->event_count;
+            $matchedCounts[$index] += (int) $row->matched_count;
+            $durations[$index] += (float) $row->duration_seconds;
 
             if ($index === array_key_last($steps)) {
                 $currency = SignalCurrency::code($row->currency);
@@ -276,17 +318,21 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
         }
 
         return array_map(
-            static fn (int $count, array $revenue): array => [
+            static fn (int $count, int $matchedCount, float $duration, array $revenue): array => [
                 'count' => $count,
+                'matched_count' => $matchedCount,
+                'average_duration_seconds' => $matchedCount > 0 ? round($duration / $matchedCount, 2) : null,
                 'revenue' => $revenue,
             ],
             $counts,
+            $matchedCounts,
+            $durations,
             $revenues,
         );
     }
 
     /**
-     * @return list<array{label:string,event_name:string,event_category:string|null,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>
+     * @return list<array{label:string,event_name:string,event_category:string|null,optional:bool,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>
      */
     private function resolveFunnelSteps(?SavedReportSnapshot $savedReport): array
     {
@@ -333,6 +379,7 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
                 'event_category' => is_string($eventCategory) && $eventCategory !== ''
                     ? $eventCategory
                     : null,
+                'optional' => false,
                 'condition_match_type' => 'all',
                 'conditions' => null,
             ];
@@ -346,7 +393,7 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
     }
 
     /**
-     * @return list<array{label:string,event_name:string,event_category:string|null,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>
+     * @return list<array{label:string,event_name:string,event_category:string|null,optional:bool,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>
      */
     private function defaultFunnelSteps(): array
     {
@@ -355,6 +402,7 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
                 'label' => 'Visited',
                 'event_name' => (string) config('signals.defaults.page_view_event_name', 'page_view'),
                 'event_category' => 'page_view',
+                'optional' => false,
                 'condition_match_type' => 'all',
                 'conditions' => null,
             ],
@@ -362,6 +410,7 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
                 'label' => 'Explored Further',
                 'event_name' => (string) config('signals.defaults.page_view_event_name', 'page_view'),
                 'event_category' => 'page_view',
+                'optional' => false,
                 'condition_match_type' => 'all',
                 'conditions' => null,
             ],
@@ -369,6 +418,7 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
                 'label' => 'Completed Outcome',
                 'event_name' => (string) config('signals.defaults.primary_outcome_event_name', 'conversion.completed'),
                 'event_category' => null,
+                'optional' => false,
                 'condition_match_type' => 'all',
                 'conditions' => null,
             ],
@@ -376,8 +426,8 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
     }
 
     /**
-     * @param  list<array{label:string,step_type:string,event_name:string|null,event_category:string|null,goal_slug:string|null,route_name:string|null,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>  $steps
-     * @return list<array{label:string,event_name:string,event_category:string|null,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>
+     * @param  list<array{label:string,step_type:string,optional:bool,event_name:string|null,event_category:string|null,goal_slug:string|null,route_name:string|null,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>  $steps
+     * @return list<array{label:string,event_name:string,event_category:string|null,optional:bool,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>
      */
     private function resolveConfiguredSteps(array $steps, ?string $trackedPropertyId): array
     {
@@ -398,6 +448,7 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
                     'label' => $step['label'],
                     'event_name' => $goal->eventName,
                     'event_category' => $goal->eventCategory,
+                    'optional' => $step['optional'],
                     'condition_match_type' => 'all',
                     'conditions' => $goal->conditions,
                 ];
@@ -416,6 +467,7 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
                         'label' => $step['label'],
                         'event_name' => (string) config('signals.defaults.page_view_event_name', 'page_view'),
                         'event_category' => 'page_view',
+                        'optional' => $step['optional'],
                         'condition_match_type' => $step['condition_match_type'],
                         'conditions' => $routeConditions,
                     ];
@@ -432,6 +484,7 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
                 'label' => $step['label'],
                 'event_name' => $step['event_name'],
                 'event_category' => $step['event_category'],
+                'optional' => $step['optional'],
                 'condition_match_type' => $step['condition_match_type'],
                 'conditions' => $step['conditions'],
             ];
