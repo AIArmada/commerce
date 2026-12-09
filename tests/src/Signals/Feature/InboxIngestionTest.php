@@ -69,7 +69,6 @@ it('scrubs deferred telemetry on withdrawal and deletes receipts during subject 
         ->and(SignalEvent::query()->count())->toBe(0);
 });
 
-
 it('requires signatures for server batches and prevents browser financial events', function (): void {
     $property = TrackedProperty::query()->create(['name' => 'Signed batch', 'slug' => 'signed-batch', 'currency' => 'MYR']);
     $token = app(ManageSignalConsent::class)->grant($property->id, 'subject', ['analytics'], CarbonImmutable::now()->addDay());
