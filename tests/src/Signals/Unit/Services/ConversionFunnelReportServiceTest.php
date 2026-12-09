@@ -360,7 +360,7 @@ it('uses saved funnel definitions for custom conversion funnel reports', functio
         ->toBe([$savedReport->id => 'Signup Activation Funnel']);
 });
 
-it('requires sequential funnel progression and honors step windows', function (): void {
+it('requires sequential funnel progression and allows a later valid attempt within step windows', function (): void {
     /** @var User $owner */
     $owner = User::query()->create([
         'name' => 'Sequential Funnel Owner',
@@ -402,6 +402,9 @@ it('requires sequential funnel progression and honors step windows', function ()
         ['identity' => $identityExpired->id, 'event_name' => 'landing_viewed', 'event_category' => 'page_view', 'occurred_at' => '2026-03-10 10:00:00', 'revenue_minor' => 0],
         ['identity' => $identityExpired->id, 'event_name' => 'signup_started', 'event_category' => 'engagement', 'occurred_at' => '2026-03-10 11:10:00', 'revenue_minor' => 0],
         ['identity' => $identityExpired->id, 'event_name' => 'subscription_activated', 'event_category' => 'conversion', 'occurred_at' => '2026-03-10 11:15:00', 'revenue_minor' => 9900],
+        ['identity' => $identitySequential->id, 'event_name' => 'landing_viewed', 'event_category' => 'page_view', 'occurred_at' => '2026-03-10 07:00:00', 'revenue_minor' => 0],
+        ['identity' => $identitySequential->id, 'event_name' => 'signup_started', 'event_category' => 'engagement', 'occurred_at' => '2026-03-10 07:05:00', 'revenue_minor' => 0],
+        ['identity' => $identitySequential->id, 'event_name' => 'subscription_activated', 'event_category' => 'conversion', 'occurred_at' => '2026-03-10 09:12:00', 'revenue_minor' => 6100],
     ] as $eventData) {
         SignalEvent::query()->create([
             'tracked_property_id' => $property->id,

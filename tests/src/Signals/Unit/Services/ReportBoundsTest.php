@@ -12,6 +12,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 uses(SignalsTestCase::class);
 
@@ -135,4 +136,53 @@ it('includes all matching identities in retention reports', function (): void {
 
     expect($summary['cohorts'])->toBe(2)
         ->and($summary['identities'])->toBe(2);
+});
+
+it('counts funnel progress after more than twenty-five thousand matching events', function (): void {
+    $property = createBoundedReportProperty('funnel-scale');
+    $identity = SignalIdentity::query()->create([
+        'tracked_property_id' => $property->id,
+        'external_id' => 'scale-funnel-visitor',
+    ]);
+
+    DB::insert(
+        "INSERT INTO signal_events (id, tracked_property_id, signal_identity_id, owner_type, owner_id, occurred_at, event_name, event_category, revenue_minor, currency)
+         SELECT uuidv7(), ?::uuid, ?::uuid, ?, ?::uuid, TIMESTAMPTZ '2026-03-10 09:00:00+00' + n * INTERVAL '1 millisecond', 'page_view', 'page_view', 0, ?
+         FROM generate_series(1, 25001) AS series(n)",
+        [$property->id, $identity->id, $property->owner_type, $property->owner_id, $property->currency],
+    );
+
+    SignalEvent::query()->create([
+        'tracked_property_id' => $property->id,
+        'signal_identity_id' => $identity->id,
+        'occurred_at' => CarbonImmutable::parse('2026-03-10 10:00:00+00'),
+        'event_name' => 'conversion.completed',
+        'event_category' => 'conversion',
+        'revenue_minor' => 5000,
+    ]);
+
+    $summary = app(ConversionFunnelReportService::class)->summary($property->id, '2026-03-10', '2026-03-10');
+
+    expect($summary['started'])->toBe(1)
+        ->and($summary['completed'])->toBe(1)
+        ->and($summary['paid'])->toBe(1)
+        ->and($summary['revenue_minor'])->toBe(5000);
+});
+
+it('counts every cohort member beyond twenty-five thousand identities', function (): void {
+    $property = createBoundedReportProperty('retention-scale');
+
+    DB::insert(
+        "INSERT INTO signal_identities (id, tracked_property_id, owner_type, owner_id, external_id, first_seen_at, last_seen_at)
+         SELECT uuidv7(), ?::uuid, ?, ?::uuid, 'scale-visitor-' || n, TIMESTAMPTZ '2026-01-01 10:00:00+00', TIMESTAMPTZ '2026-01-10 10:00:00+00'
+         FROM generate_series(1, 25001) AS series(n)",
+        [$property->id, $property->owner_type, $property->owner_id],
+    );
+
+    $summary = app(RetentionReportService::class)->summary($property->id, '2026-01-01', '2026-01-31');
+
+    expect($summary['cohorts'])->toBe(1)
+        ->and($summary['identities'])->toBe(25001)
+        ->and($summary['windows'][0]['retained'])->toBe(25001)
+        ->and($summary['windows'][0]['avg_retention_rate'])->toBe(100.0);
 });

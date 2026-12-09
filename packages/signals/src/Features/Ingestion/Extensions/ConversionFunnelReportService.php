@@ -235,9 +235,7 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
             $bindings = [...$bindings, ...$candidates->getBindings()];
 
             if ($index === 0) {
-                $ctes[] = $stage . ' AS (SELECT DISTINCT ON (tracked_property_id, actor_kind, actor_id) candidates.*'
-                    . ' FROM (' . $candidateSql . ') AS candidates'
-                    . ' ORDER BY tracked_property_id, actor_kind, actor_id, occurred_at, id)';
+                $ctes[] = $stage . ' AS (' . $candidateSql . ')';
             } else {
                 $previous = 'stage_' . ($index - 1);
                 $window = $stepWindowMinutes === null
@@ -248,17 +246,19 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
                     $bindings[] = $stepWindowMinutes;
                 }
 
-                $ctes[] = $stage . ' AS (SELECT next_event.* FROM ' . $previous . ' AS prior'
-                    . ' CROSS JOIN LATERAL (SELECT candidate.* FROM (' . $candidateSql . ') AS candidate'
+                $ctes[] = $stage . ' AS (SELECT candidate.* FROM (' . $candidateSql . ') AS candidate'
+                    . ' WHERE EXISTS (SELECT 1 FROM ' . $previous . ' AS prior'
                     . ' WHERE candidate.tracked_property_id = prior.tracked_property_id'
                     . ' AND candidate.actor_kind = prior.actor_kind AND candidate.actor_id = prior.actor_id'
                     . ' AND (candidate.occurred_at, candidate.id) > (prior.occurred_at, prior.id)'
-                    . $window
-                    . ' ORDER BY candidate.occurred_at, candidate.id LIMIT 1) AS next_event)';
+                    . $window . '))';
             }
 
             $summaries[] = 'SELECT ' . $index . ' AS stage_index, UPPER(currency) AS currency,'
-                . ' COUNT(*) AS event_count, SUM(revenue_minor) AS revenue_minor FROM ' . $stage . ' GROUP BY UPPER(currency)';
+                . ' COUNT(*) AS event_count, SUM(revenue_minor) AS revenue_minor'
+                . ' FROM (SELECT DISTINCT ON (tracked_property_id, actor_kind, actor_id) currency, revenue_minor'
+                . ' FROM ' . $stage . ' ORDER BY tracked_property_id, actor_kind, actor_id, occurred_at, id) AS reached'
+                . ' GROUP BY UPPER(currency)';
         }
 
         $sql = 'WITH ' . implode(', ', $ctes) . ' ' . implode(' UNION ALL ', $summaries);
