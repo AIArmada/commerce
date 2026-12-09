@@ -120,14 +120,7 @@ $this->app->bind(StorageInterface::class, function ($app): StorageInterface {
 
 ### Table Names
 
-Customize table names via environment or config:
-
-```php
-'database' => [
-    'table' => env('CART_DB_TABLE', 'carts'),
-    'conditions_table' => env('CART_CONDITIONS_TABLE', 'conditions'),
-],
-```
+Cart uses fixed logical table names. Configure a Laravel connection prefix for physical table naming.
 
 ### TTL (Time-To-Live)
 

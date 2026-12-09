@@ -28,7 +28,7 @@ describe('CART-06 guarded automatic empty-cart cleanup', function (): void {
 
         /** @var ConnectionInterface $connection */
         $connection = app('db')->connection();
-        $this->storage = new DatabaseStorage($connection, 'carts');
+        $this->storage = new DatabaseStorage($connection);
         $this->seed = function (string $identifier, array $items): void {
             $this->storage->putItems($identifier, 'default', $items, CartRevision::none());
         };

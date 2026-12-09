@@ -36,7 +36,7 @@ it('exits successfully when abandonment tracking feature is disabled', function 
 });
 
 it('skips malformed owner tuples during all-owner abandoned-cart marking', function (): void {
-    $table = config('cart.database.tables.snapshots', 'cart_snapshots');
+    $table = 'cart_snapshots';
     $now = now();
 
     DB::table($table)->truncate();
@@ -94,7 +94,7 @@ it('skips malformed owner tuples during all-owner abandoned-cart marking', funct
 });
 
 it('aborts in strict mode when malformed owner tuples are encountered', function (): void {
-    $table = config('cart.database.tables.snapshots', 'cart_snapshots');
+    $table = 'cart_snapshots';
     $now = now();
 
     DB::table($table)->truncate();
@@ -141,7 +141,7 @@ it('requires explicit confirmation flag for non-dry all-owner mutation', functio
 });
 
 it('aborts when affected carts exceed max-affected threshold', function (): void {
-    $table = config('cart.database.tables.snapshots', 'cart_snapshots');
+    $table = 'cart_snapshots';
     $now = now();
 
     DB::table($table)->truncate();

@@ -37,7 +37,7 @@ function migrationSourceItem(string $id, int $quantity = 1): array
 beforeEach(function (): void {
     config(['cart.events' => false]);
 
-    $this->storage = new DatabaseStorage(app('db')->connection(), 'carts');
+    $this->storage = new DatabaseStorage(app('db')->connection());
     $this->registry = app(CartMergeStrategyRegistry::class);
 });
 

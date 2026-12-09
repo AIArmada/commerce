@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 function createConditionTestCart(string $identifier = 'condition-test'): Cart
 {
-    $storage = new DatabaseStorage(DB::connection('testing'), 'carts');
+    $storage = new DatabaseStorage(DB::connection('testing'));
 
     return new Cart(
         storage: $storage,

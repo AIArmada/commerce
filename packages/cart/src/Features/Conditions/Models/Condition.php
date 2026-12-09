@@ -200,10 +200,7 @@ class Condition extends Model implements Auditable
         ];
     }
 
-    public function getTable(): string
-    {
-        return config('cart.database.conditions_table', 'conditions');
-    }
+    protected $table = 'conditions';
 
     public static function ownerScopingEnabled(): bool
     {

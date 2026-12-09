@@ -69,10 +69,7 @@ class CartModel extends Model implements Auditable
         'merged_into_id',
     ];
 
-    public function getTable(): string
-    {
-        return config('cart.database.table', 'carts');
-    }
+    protected $table = 'carts';
 
     /**
      * Get items as a CartCollection of CartItem objects.

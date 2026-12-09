@@ -10,8 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('cart.database.tables.snapshot_items', 'cart_snapshot_items');
-        Schema::create($tableName, function (Blueprint $table) use ($tableName): void {
+        Schema::create('cart_snapshot_items', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('cart_id');
             $table->string('item_id')->index();
@@ -32,8 +31,8 @@ return new class extends Migration
             $table->index('created_at');
             $table->index('updated_at');
 
-            $table->index('attributes', $tableName . '_attributes_gin_index', 'gin');
-            $table->index('conditions', $tableName . '_conditions_gin_index', 'gin');
+            $table->index('attributes', 'cart_snapshot_items_attributes_gin_index', 'gin');
+            $table->index('conditions', 'cart_snapshot_items_conditions_gin_index', 'gin');
         });
     }
 };

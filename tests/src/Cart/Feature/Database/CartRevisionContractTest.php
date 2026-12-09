@@ -25,7 +25,7 @@ describe('cart revision write contract', function (): void {
         /** @var ConnectionInterface $connection */
         $connection = app('db')->connection();
 
-        $this->storage = new DatabaseStorage($connection, 'carts');
+        $this->storage = new DatabaseStorage($connection);
         $this->item = fn (string $id): array => [
             'id' => $id,
             'name' => 'Item ' . $id,
@@ -256,7 +256,7 @@ describe('cart merge consumption contract', function (): void {
         /** @var ConnectionInterface $connection */
         $connection = app('db')->connection();
 
-        $this->storage = new DatabaseStorage($connection, 'carts');
+        $this->storage = new DatabaseStorage($connection);
         $this->item = fn (string $id): array => [
             'id' => $id,
             'name' => 'Item ' . $id,
@@ -350,7 +350,7 @@ describe('cart guarded cleanup contract', function (): void {
         /** @var ConnectionInterface $connection */
         $connection = app('db')->connection();
 
-        $this->storage = new DatabaseStorage($connection, 'carts');
+        $this->storage = new DatabaseStorage($connection);
         $this->item = fn (string $id): array => [
             'id' => $id,
             'name' => 'Item ' . $id,

@@ -52,7 +52,7 @@ final class RecordingRulesFactory implements RulesFactoryInterface
 
 beforeEach(function (): void {
     $connection = DB::connection('testing');
-    $this->storage = new DatabaseStorage($connection, 'carts');
+    $this->storage = new DatabaseStorage($connection);
     $this->identifier = 'dynamic-user-' . uniqid();
 });
 

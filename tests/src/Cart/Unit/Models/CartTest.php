@@ -559,7 +559,7 @@ describe('Storage layer tests', function (): void {
     });
 
     it('persists data correctly with database storage', function (): void {
-        $storage = new DatabaseStorage(database: app('db')->connection(), table: 'carts');
+        $storage = new DatabaseStorage(database: app('db')->connection());
 
         $dbCart = new Cart(
             $storage,
@@ -575,7 +575,7 @@ describe('Storage layer tests', function (): void {
         $dbCart->add('db-test', 'Database Product', 15.99, 3);
 
         $newDbCart = new Cart(
-            new DatabaseStorage(database: app('db')->connection(), table: 'carts'),
+            new DatabaseStorage(database: app('db')->connection()),
             'db_test_bulletproof',
             app('events'),
             'db_test_bulletproof',

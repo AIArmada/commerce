@@ -16,7 +16,6 @@ describe('ValidateStoredCondition', function (): void {
         $validator = new ValidateStoredCondition;
         $storage = new DatabaseStorage(
             database: DB::connection('testing'),
-            table: 'carts',
         );
 
         $cart = new Cart(
@@ -42,7 +41,6 @@ describe('ValidateStoredCondition', function (): void {
         $validator = new ValidateStoredCondition;
         $storage = new DatabaseStorage(
             database: DB::connection('testing'),
-            table: 'carts',
         );
 
         $cart = new Cart(
@@ -80,7 +78,6 @@ describe('ValidateStoredCondition', function (): void {
         $validator = new ValidateStoredCondition;
         $storage = new DatabaseStorage(
             database: DB::connection('testing'),
-            table: 'carts',
         );
 
         $cart = new Cart(
@@ -125,7 +122,6 @@ describe('ValidateStoredCondition', function (): void {
         $validator = new ValidateStoredCondition;
         $storage = new DatabaseStorage(
             database: DB::connection('testing'),
-            table: 'carts',
         );
 
         $cart = new Cart(

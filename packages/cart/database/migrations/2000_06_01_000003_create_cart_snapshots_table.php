@@ -10,8 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('cart.database.tables.snapshots', 'cart_snapshots');
-        Schema::create($tableName, function (Blueprint $table) use ($tableName): void {
+        Schema::create('cart_snapshots', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('identifier');
             $table->string('instance')->default('default');
@@ -31,10 +30,10 @@ return new class extends Migration
             $table->timestampTz('checkout_abandoned_at')->nullable();
             $table->timestampsTz();
 
-            $table->unique(['owner_scope', 'identifier', 'instance'], $tableName . '_owner_scope_identifier_instance_unique');
+            $table->unique(['owner_scope', 'identifier', 'instance'], 'cart_snapshots_owner_scope_identifier_instance_unique');
             $table->index('identifier');
             $table->index('instance');
-            $table->index('owner_scope', $tableName . '_owner_scope_index');
+            $table->index('owner_scope', 'cart_snapshots_owner_scope_index');
             $table->index('items_count');
             $table->index('quantity');
             $table->index('subtotal');
@@ -46,9 +45,9 @@ return new class extends Migration
             $table->index('created_at');
             $table->index('updated_at');
 
-            $table->index('items', $tableName . '_items_gin_index', 'gin');
-            $table->index('conditions', $tableName . '_conditions_gin_index', 'gin');
-            $table->index('metadata', $tableName . '_metadata_gin_index', 'gin');
+            $table->index('items', 'cart_snapshots_items_gin_index', 'gin');
+            $table->index('conditions', 'cart_snapshots_conditions_gin_index', 'gin');
+            $table->index('metadata', 'cart_snapshots_metadata_gin_index', 'gin');
         });
     }
 };

@@ -13,10 +13,9 @@ interface AbandonedCartCleanup
      *
      * @return list<array<string, string|int|null>>
      */
-    public function owners(string $table): array;
+    public function owners(): array;
 
     public function count(
-        string $table,
         bool $useExpired,
         int $days,
         CarbonInterface $now,
@@ -26,7 +25,6 @@ interface AbandonedCartCleanup
     ): int;
 
     public function execute(
-        string $table,
         bool $useExpired,
         int $days,
         CarbonInterface $now,

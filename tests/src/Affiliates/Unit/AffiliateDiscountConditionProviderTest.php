@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 function createAffiliateTestCart(string $identifier = 'affiliate-test'): Cart
 {
-    $storage = new DatabaseStorage(DB::connection('testing'), 'carts');
+    $storage = new DatabaseStorage(DB::connection('testing'));
 
     return new Cart(
         storage: $storage,

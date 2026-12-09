@@ -38,7 +38,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
      */
     public function __construct(
         private Database $database,
-        private string $table = 'carts',
         private ?int $ttl = null,
         private ?string $ownerType = null,
         private string | int | null $ownerId = null,
@@ -48,7 +47,6 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
     {
         return new self(
             database: $this->database,
-            table: $this->table,
             ttl: $this->ttl,
             ownerType: $owner?->getMorphClass(),
             ownerId: $owner?->getKey(),
@@ -67,12 +65,12 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
 
     public function backingKey(): string
     {
-        return spl_object_id($this->database) . ':' . $this->table;
+        return spl_object_id($this->database) . ':carts';
     }
 
     public function findSnapshotById(string $uuid): ?CartIdentity
     {
-        $query = $this->database->table($this->table)->where('id', $uuid);
+        $query = $this->database->table('carts')->where('id', $uuid);
 
         $this->applyOwnerConstraints($query);
 
@@ -191,7 +189,7 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             throw new RuntimeException('Flush operation is only allowed in testing and local environments');
         }
 
-        $query = $this->database->table($this->table);
+        $query = $this->database->table('carts');
         CartOwnerScope::applyForOwner($query, $this->ownerType, $this->ownerId);
         $query->delete();
     }
@@ -203,7 +201,7 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
      */
     public function getInstances(string $identifier): array
     {
-        $query = $this->database->table($this->table)
+        $query = $this->database->table('carts')
             ->where('identifier', $identifier);
 
         $this->applyOwnerConstraints($query);
@@ -213,7 +211,7 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
 
     public function forgetIdentifier(string $identifier): void
     {
-        $query = $this->database->table($this->table)
+        $query = $this->database->table('carts')
             ->where('identifier', $identifier);
 
         $this->applyOwnerConstraints($query);
@@ -632,7 +630,7 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
 
     private function baseQuery(string $identifier, string $instance): Builder
     {
-        $query = $this->database->table($this->table)
+        $query = $this->database->table('carts')
             ->where('identifier', $identifier)
             ->where('instance', $instance);
 
@@ -846,7 +844,7 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
 
             try {
                 $this->database->transaction(function () use ($insertData): void {
-                    $this->database->table($this->table)->insert($insertData);
+                    $this->database->table('carts')->insert($insertData);
                 });
             } catch (QueryException $exception) {
                 if (! $this->isUniqueViolation($exception)) {
@@ -946,7 +944,7 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
                         'updated_at' => CarbonImmutable::now(),
                     ]);
 
-                    $this->database->table($this->table)->insert($insertData);
+                    $this->database->table('carts')->insert($insertData);
 
                     return CartRevision::of((string) $insertData['id'], 1);
                 });

@@ -50,7 +50,7 @@ beforeEach(function (): void {
 it('requires explicit global context to enumerate owners', function (): void {
     config()->set('cart.owner.enabled', true);
 
-    expect(fn () => app(AbandonedCartCleanup::class)->owners('carts'))
+    expect(fn () => app(AbandonedCartCleanup::class)->owners())
         ->toThrow(AuthorizationException::class);
 });
 
@@ -63,7 +63,6 @@ it('requires the cleanup owner tuple to match the ambient owner scope', function
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
     expect(fn () => app(AbandonedCartCleanup::class)->count(
-        'carts',
         false,
         0,
         now(),
@@ -98,7 +97,6 @@ it('continues keyset cleanup past rows whose conditional delete no longer matche
     });
 
     $deleted = app(AbandonedCartCleanup::class)->execute(
-        'carts',
         false,
         0,
         now(),
@@ -122,7 +120,6 @@ it('clears owner-tagged carts without owner filtering when scoping is disabled',
     ]));
 
     $deleted = app(AbandonedCartCleanup::class)->execute(
-        'carts',
         false,
         0,
         CarbonImmutable::now(),
@@ -154,7 +151,6 @@ it('keeps per-owner cleanup scoped to the authorized owner tuple', function (): 
     ]);
 
     $deleted = OwnerContext::withOwner($ownerA, fn (): int => app(AbandonedCartCleanup::class)->execute(
-        'carts',
         false,
         0,
         CarbonImmutable::now(),

@@ -12,7 +12,7 @@ describe('DatabaseStorage Integration', function (): void {
     beforeEach(function (): void {
         /** @var ConnectionInterface $connection */
         $connection = app('db')->connection();
-        $this->storage = new DatabaseStorage($connection, 'carts');
+        $this->storage = new DatabaseStorage($connection);
     });
 
     describe('basic operations', function (): void {

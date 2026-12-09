@@ -68,10 +68,7 @@ final class CartSnapshotItem extends Model
         return CartSnapshotItemFactory::new();
     }
 
-    public function getTable(): string
-    {
-        return (string) config('cart.database.tables.snapshot_items', 'cart_snapshot_items');
-    }
+    protected $table = 'cart_snapshot_items';
 
     public function getSubtotalAttribute(): int
     {

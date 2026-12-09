@@ -25,7 +25,7 @@ describe('CART-02 cart read/modify/write protection', function (): void {
 
         /** @var ConnectionInterface $connection */
         $connection = app('db')->connection();
-        $this->storage = new DatabaseStorage($connection, 'carts');
+        $this->storage = new DatabaseStorage($connection);
         $this->seed = function (string $identifier, array $items): void {
             $this->storage->putItems($identifier, 'default', $items, CartRevision::none());
         };

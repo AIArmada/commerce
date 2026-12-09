@@ -67,7 +67,7 @@ it('can migrate guest cart to user cart', function (): void {
         $table->unique(['owner_scope', 'identifier', 'instance']);
     });
 
-    $storage = new DatabaseStorage($connection, 'carts');
+    $storage = new DatabaseStorage($connection);
     $guestSessionId = session()->getId();
     $cart = new AIArmada\Cart\Cart($storage, $guestSessionId);
 
@@ -225,7 +225,7 @@ it('dispatches cart merged event on successful migration', function (): void {
 
 it('handles user login event automatically when configured', function (): void {
     $connection = app('db')->connection();
-    $storage = new DatabaseStorage($connection, 'carts');
+    $storage = new DatabaseStorage($connection);
     $cart = new AIArmada\Cart\Cart($storage, 'migration_test');
 
     config(['cart.migration.auto_migrate_on_login' => true]);
@@ -276,7 +276,7 @@ it('migrates guest carts into the authenticated owner cart when owner scoping is
     config(['cart.migration.auto_migrate_on_login' => true]);
 
     $connection = app('db')->connection();
-    $storage = new DatabaseStorage($connection, 'carts');
+    $storage = new DatabaseStorage($connection);
 
     $owner = User::query()->create([
         'name' => 'Owner User',
@@ -332,7 +332,7 @@ it('binds the merged event source cart to the global guest storage while the tar
     config(['cart.events' => true]);
 
     $connection = app('db')->connection();
-    $storage = new DatabaseStorage($connection, 'carts');
+    $storage = new DatabaseStorage($connection);
 
     $owner = User::query()->create([
         'name' => 'Event Owner',
@@ -421,7 +421,7 @@ it('uses the resolved owner boundary when migrating carts in owner mode', functi
     config(['cart.events' => false]);
 
     $connection = app('db')->connection();
-    $storage = new DatabaseStorage($connection, 'carts');
+    $storage = new DatabaseStorage($connection);
 
     $owner = User::query()->create([
         'name' => 'Store Owner',
@@ -473,7 +473,7 @@ it('does not mark a same-identity cart belonging to another owner as merged', fu
     config(['cart.events' => false]);
 
     $connection = app('db')->connection();
-    $storage = new DatabaseStorage($connection, 'carts');
+    $storage = new DatabaseStorage($connection);
     $ownerA = User::query()->create([
         'name' => 'Merge Owner A',
         'email' => 'merge-owner-a@example.com',

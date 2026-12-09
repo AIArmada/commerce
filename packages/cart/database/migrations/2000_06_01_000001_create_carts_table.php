@@ -13,8 +13,7 @@ return new class extends Migration
 
     public function up(): void
     {
-        $tableName = config('cart.database.table', 'carts');
-        Schema::create($tableName, function (Blueprint $table) use ($tableName): void {
+        Schema::create('carts', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('identifier')->index();
             $table->string('owner_scope')->default('global');
@@ -32,43 +31,48 @@ return new class extends Migration
             $table->timestampsTz();
 
             $table->unique(['owner_scope', 'identifier', 'instance']);
-            $table->index(['identifier', 'instance', 'version'], $tableName . '_identifier_instance_version_index');
+            $table->index(['identifier', 'instance', 'version'], 'carts_identifier_instance_version_index');
             $table->index('expired_at');
             $table->index('checked_out_at');
             $table->index('abandoned_at');
             $table->index('merged_into_id');
+            $table->index('items', 'carts_items_gin_index', 'gin');
+            $table->index('conditions', 'carts_conditions_gin_index', 'gin');
+            $table->index('metadata', 'carts_metadata_gin_index', 'gin');
         });
 
-        DB::statement("CREATE INDEX {$tableName}_items_gin_index ON \"{$tableName}\" USING GIN (\"items\")");
-        DB::statement("CREATE INDEX {$tableName}_conditions_gin_index ON \"{$tableName}\" USING GIN (\"conditions\")");
-        DB::statement("CREATE INDEX {$tableName}_metadata_gin_index ON \"{$tableName}\" USING GIN (\"metadata\")");
-
-        $this->addPostgreSQLIndexes($tableName);
+        $this->addPostgreSQLIndexes();
     }
 
-    private function addPostgreSQLIndexes(string $tableName): void
+    private function addPostgreSQLIndexes(): void
     {
-        DB::statement("
-            CREATE INDEX {$tableName}_lookup_covering
-            ON \"{$tableName}\" (owner_type, owner_id, identifier, instance)
-            INCLUDE (id, version, updated_at, expires_at)
-        ");
+        $connection = DB::connection();
+        $grammar = $connection->getQueryGrammar();
+        $table = $grammar->wrapTable('carts');
+        $prefix = $connection->getTablePrefix();
 
-        DB::statement("
-            CREATE INDEX {$tableName}_active
-            ON \"{$tableName}\" (owner_type, owner_id, expires_at, identifier, instance)
-        ");
+        $connection->statement(sprintf(
+            "CREATE INDEX %s ON %s (owner_type, owner_id, identifier, instance) INCLUDE (id, version, updated_at, expires_at)",
+            $grammar->wrap($prefix . 'carts_lookup_covering'),
+            $table,
+        ));
 
-        DB::statement("
-            CREATE INDEX {$tableName}_expired
-            ON \"{$tableName}\" (owner_type, owner_id, expires_at)
-            WHERE expires_at IS NOT NULL
-        ");
+        $connection->statement(sprintf(
+            "CREATE INDEX %s ON %s (owner_type, owner_id, expires_at, identifier, instance)",
+            $grammar->wrap($prefix . 'carts_active'),
+            $table,
+        ));
 
-        DB::statement("
-            CREATE INDEX {$tableName}_analytics
-            ON \"{$tableName}\" (owner_type, owner_id, updated_at, instance)
-            WHERE items IS NOT NULL AND items NOT IN ('[]'::jsonb, '{}'::jsonb, 'null'::jsonb)
-        ");
+        $connection->statement(sprintf(
+            "CREATE INDEX %s ON %s (owner_type, owner_id, expires_at) WHERE expires_at IS NOT NULL",
+            $grammar->wrap($prefix . 'carts_expired'),
+            $table,
+        ));
+
+        $connection->statement(sprintf(
+            "CREATE INDEX %s ON %s (owner_type, owner_id, updated_at, instance) WHERE items IS NOT NULL AND items NOT IN ('[]'::jsonb, '{}'::jsonb, 'null'::jsonb)",
+            $grammar->wrap($prefix . 'carts_analytics'),
+            $table,
+        ));
     }
 };

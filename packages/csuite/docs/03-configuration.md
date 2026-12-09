@@ -60,13 +60,6 @@ Keys from `config/cart.php` (the file has further top-level keys such as `migrat
 
 ```php
 'database' => [
-    'table' => env('CART_DB_TABLE', 'carts'),
-    'conditions_table' => env('CART_CONDITIONS_TABLE', 'conditions'),
-    'tables' => [
-        'snapshots' => env('CART_SNAPSHOTS_TABLE', 'cart_snapshots'),
-        'snapshot_items' => env('CART_SNAPSHOT_ITEMS_TABLE', 'cart_snapshot_items'),
-        'snapshot_conditions' => env('CART_SNAPSHOT_CONDITIONS_TABLE', 'cart_snapshot_conditions'),
-    ],
 ],
 'money' => [
     'default_currency' => env('CART_DEFAULT_CURRENCY', 'MYR'),

@@ -15,7 +15,7 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     config(['cart.events' => false]);
 
-    $this->storage = new DatabaseStorage(app('db')->connection(), 'carts');
+    $this->storage = new DatabaseStorage(app('db')->connection());
     $this->action = new MigrateGuestCartToUserAction(app(CartMergeStrategyRegistry::class));
 });
 

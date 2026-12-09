@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 
 function createJntTestCart(string $identifier = 'test-user'): Cart
 {
-    $storage = new DatabaseStorage(DB::connection('testing'), 'carts');
+    $storage = new DatabaseStorage(DB::connection('testing'));
 
     return new Cart(
         storage: $storage,

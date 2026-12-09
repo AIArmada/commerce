@@ -32,6 +32,7 @@ keywords:
 6. `docs/02-installation.md` when setup or publishing changes are involved
 
 ## Guardrails
+- Cart uses five canonical logical tables: `carts`, `conditions`, `cart_snapshots`, `cart_snapshot_items`, `cart_snapshot_conditions`. Physical prefixes belong to the Laravel database connection. Storage and cleanup do not accept arbitrary table names.
 - Owns models, actions, services, events, calculations, and persistence rules.
 - If admin UI changes too, audit `filament-cart`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.

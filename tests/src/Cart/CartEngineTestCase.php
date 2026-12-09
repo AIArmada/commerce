@@ -55,7 +55,6 @@ abstract class CartEngineTestCase extends Orchestra
         $app['config']->set('session.driver', 'array');
         $app['config']->set('auth.providers.users.model', User::class);
         $app['config']->set('cart.storage', 'database');
-        $app['config']->set('cart.database.table', 'carts');
         $app['config']->set('cart.money.default_currency', 'USD');
         $app['config']->set('cart.events', false);
     }
@@ -95,7 +94,7 @@ abstract class CartEngineTestCase extends Orchestra
      */
     protected function engineStorage(?Model $owner = null): DatabaseStorage
     {
-        $storage = new DatabaseStorage(DB::connection($this->engineConnection), 'carts');
+        $storage = new DatabaseStorage(DB::connection($this->engineConnection));
 
         return $owner === null ? $storage : $storage->withOwner($owner);
     }
@@ -176,7 +175,7 @@ abstract class CartEngineTestCase extends Orchestra
 
         try {
             flock($lock, LOCK_EX);
-            $table = (string) config('cart.database.table', 'carts');
+            $table = 'carts';
             if (! Schema::connection($this->engineConnection)->hasTable($table)) {
                 $this->artisan('migrate', ['--database' => $this->engineConnection]);
             }

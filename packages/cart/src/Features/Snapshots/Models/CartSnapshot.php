@@ -155,10 +155,7 @@ class CartSnapshot extends Model
         return CartSnapshotFactory::new();
     }
 
-    public function getTable(): string
-    {
-        return (string) config('cart.database.tables.snapshots', 'cart_snapshots');
-    }
+    protected $table = 'cart_snapshots';
 
     public static function ownerScopingEnabled(): bool
     {

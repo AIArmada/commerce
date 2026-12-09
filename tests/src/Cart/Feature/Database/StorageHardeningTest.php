@@ -16,7 +16,7 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     config(['cart.events' => false]);
 
-    $this->storage = new DatabaseStorage(app('db')->connection(), 'carts');
+    $this->storage = new DatabaseStorage(app('db')->connection());
 });
 
 it('keeps manager swaps inside the current owner scope', function (): void {

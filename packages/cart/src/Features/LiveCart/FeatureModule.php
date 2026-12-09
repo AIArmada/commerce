@@ -24,7 +24,6 @@ final class FeatureModule implements FeatureModuleContract
 
             $storage = new DatabaseStorage(
                 $connection,
-                config('cart.database.table', 'carts'),
                 config('cart.database.ttl'),
             );
 

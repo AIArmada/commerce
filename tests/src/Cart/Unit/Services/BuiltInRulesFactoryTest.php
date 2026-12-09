@@ -13,7 +13,7 @@ if (! function_exists('makeRulesFactoryCart')) {
     function makeRulesFactoryCart(string $suffix = ''): Cart
     {
         $identifier = 'builtin-rules-' . ($suffix !== '' ? $suffix : uniqid());
-        $storage = new DatabaseStorage(DB::connection('testing'), 'carts');
+        $storage = new DatabaseStorage(DB::connection('testing'));
 
         return new Cart($storage, $identifier, events: null);
     }

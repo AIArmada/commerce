@@ -93,10 +93,7 @@ final class CartSnapshotCondition extends Model
         return CartSnapshotConditionFactory::new();
     }
 
-    public function getTable(): string
-    {
-        return (string) config('cart.database.tables.snapshot_conditions', 'cart_snapshot_conditions');
-    }
+    protected $table = 'cart_snapshot_conditions';
 
     /**
      * Get the cart that owns this condition.

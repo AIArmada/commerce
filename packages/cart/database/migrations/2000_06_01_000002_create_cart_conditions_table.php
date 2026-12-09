@@ -4,15 +4,13 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = config('cart.database.conditions_table', 'conditions');
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('conditions', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('owner_scope')->default('global');
 
@@ -55,10 +53,9 @@ return new class extends Migration
             $table->index('is_global');
             $table->index('order');
             $table->index('deactivated_at');
+            $table->index('attributes', 'conditions_attributes_gin_index', 'gin');
+            $table->index('rules', 'conditions_rules_gin_index', 'gin');
+            $table->index('target_definition', 'conditions_target_definition_gin_index', 'gin');
         });
-
-        DB::statement("CREATE INDEX {$tableName}_attributes_gin_index ON \"{$tableName}\" USING GIN (\"attributes\")");
-        DB::statement("CREATE INDEX {$tableName}_rules_gin_index ON \"{$tableName}\" USING GIN (\"rules\")");
-        DB::statement("CREATE INDEX {$tableName}_target_definition_gin_index ON \"{$tableName}\" USING GIN (\"target_definition\")");
     }
 };

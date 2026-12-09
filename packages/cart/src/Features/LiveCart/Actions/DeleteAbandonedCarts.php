@@ -17,10 +17,8 @@ use InvalidArgumentException;
 
 final readonly class DeleteAbandonedCarts implements AbandonedCartCleanup
 {
-    public function owners(string $table): array
+    public function owners(): array
     {
-        $this->assertTable($table);
-
         if (! CartModel::ownerScopingEnabled()) {
             return [];
         }
@@ -33,7 +31,7 @@ final readonly class DeleteAbandonedCarts implements AbandonedCartCleanup
 
         $owners = [];
 
-        foreach (DB::table($table)->select([$columns->ownerTypeColumn, $columns->ownerIdColumn])->distinct()->get() as $row) {
+        foreach (DB::table('carts')->select([$columns->ownerTypeColumn, $columns->ownerIdColumn])->distinct()->get() as $row) {
             $type = $row->{$columns->ownerTypeColumn};
             $id = $row->{$columns->ownerIdColumn};
 
@@ -48,7 +46,6 @@ final readonly class DeleteAbandonedCarts implements AbandonedCartCleanup
     }
 
     public function count(
-        string $table,
         bool $useExpired,
         int $days,
         CarbonInterface $now,
@@ -56,11 +53,10 @@ final readonly class DeleteAbandonedCarts implements AbandonedCartCleanup
         string | int | null $ownerId,
         bool $deleteMode,
     ): int {
-        return $this->query($table, $useExpired, $days, $now, $ownerType, $ownerId, $deleteMode)->count();
+        return $this->query($useExpired, $days, $now, $ownerType, $ownerId, $deleteMode)->count();
     }
 
     public function execute(
-        string $table,
         bool $useExpired,
         int $days,
         CarbonInterface $now,
@@ -77,7 +73,7 @@ final readonly class DeleteAbandonedCarts implements AbandonedCartCleanup
         $lastId = null;
 
         while (true) {
-            $query = $this->query($table, $useExpired, $days, $now, $ownerType, $ownerId, $deleteMode);
+            $query = $this->query($useExpired, $days, $now, $ownerType, $ownerId, $deleteMode);
 
             if ($lastId !== null) {
                 $query->where('id', '>', $lastId);
@@ -91,7 +87,7 @@ final readonly class DeleteAbandonedCarts implements AbandonedCartCleanup
 
             $lastId = (string) $ids->last();
 
-            $deleted = $this->query($table, $useExpired, $days, $now, $ownerType, $ownerId, $deleteMode)
+            $deleted = $this->query($useExpired, $days, $now, $ownerType, $ownerId, $deleteMode)
                 ->whereIn('id', $ids->all())
                 ->delete();
 
@@ -100,7 +96,6 @@ final readonly class DeleteAbandonedCarts implements AbandonedCartCleanup
     }
 
     private function query(
-        string $table,
         bool $useExpired,
         int $days,
         CarbonInterface $now,
@@ -108,13 +103,11 @@ final readonly class DeleteAbandonedCarts implements AbandonedCartCleanup
         string | int | null $ownerId,
         bool $deleteMode,
     ): Builder {
-        $this->assertTable($table);
-
         if ($days < 0) {
             throw new InvalidArgumentException('Cart cleanup age must not be negative.');
         }
 
-        $query = DB::table($table);
+        $query = DB::table('carts');
 
         if (CartModel::ownerScopingEnabled()) {
             $this->assertOwnerScopeMatches($ownerType, $ownerId);
@@ -152,13 +145,6 @@ final readonly class DeleteAbandonedCarts implements AbandonedCartCleanup
             || (string) $ambient->getKey() !== (string) $ownerId
         ) {
             throw new AuthorizationException('Cart cleanup must run inside the owner scope being cleaned.');
-        }
-    }
-
-    private function assertTable(string $table): void
-    {
-        if ($table !== config('cart.database.table', 'carts')) {
-            throw new InvalidArgumentException('Cart cleanup may only access the configured cart table.');
         }
     }
 }

@@ -20,7 +20,7 @@ beforeEach(function (): void {
 });
 
 it('migrates the guest cart through the session stash on login', function (): void {
-    $storage = new DatabaseStorage(app('db')->connection(), 'carts');
+    $storage = new DatabaseStorage(app('db')->connection());
     $guestSessionId = session()->getId();
 
     $storage->putItems($guestSessionId, 'default', [
@@ -54,7 +54,7 @@ it('migrates the guest cart through the session stash on login', function (): vo
 });
 
 it('ignores identifier-keyed cache entries planted by another session', function (): void {
-    $storage = new DatabaseStorage(app('db')->connection(), 'carts');
+    $storage = new DatabaseStorage(app('db')->connection());
 
     $storage->putItems('attacker-session', 'default', [
         'evil' => [
@@ -83,7 +83,7 @@ it('ignores identifier-keyed cache entries planted by another session', function
 });
 
 it('migrates the guest cart to the exact UUID user key on login', function (): void {
-    $storage = new DatabaseStorage(app('db')->connection(), 'carts');
+    $storage = new DatabaseStorage(app('db')->connection());
     $guestSessionId = session()->getId();
 
     $storage->putItems($guestSessionId, 'default', [

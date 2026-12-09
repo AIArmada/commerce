@@ -29,10 +29,8 @@ describe('Condition Model Instantiation', function (): void {
         expect(mb_strlen($condition->id))->toBe(36);
     });
 
-    it('uses custom table name from config', function (): void {
-        config()->set('cart.database.conditions_table', 'custom_conditions');
-
-        expect((new Condition)->getTable())->toBe('custom_conditions');
+    it('uses the canonical condition table', function (): void {
+        expect((new Condition)->getTable())->toBe('conditions');
     });
 });
 

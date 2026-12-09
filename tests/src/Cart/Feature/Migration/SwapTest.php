@@ -20,30 +20,8 @@ uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
     $connection = app('db')->connection();
-    $connection->getSchemaBuilder()->dropIfExists('carts_swap_test');
-    $connection->getSchemaBuilder()->create('carts_swap_test', function ($table): void {
-        $table->uuid('id')->primary();
-        $table->string('identifier')->index();
-        $table->string('owner_type')->nullable();
-        $table->string('owner_id')->nullable();
-        $table->string('owner_scope')->default('global');
-        $table->string('instance')->default('default')->index();
-        $table->longText('items')->nullable();
-        $table->longText('conditions')->nullable();
-        $table->longText('metadata')->nullable();
-        $table->bigInteger('version')->default(1)->index()->comment('Version number for optimistic locking');
-        $table->timestamp('expires_at')->nullable()->index();
-        $table->timestamps();
-        $table->unique(['owner_scope', 'identifier', 'instance']);
-    });
-
-    $this->storage = new DatabaseStorage($connection, 'carts_swap_test');
+    $this->storage = new DatabaseStorage($connection);
     $this->cartMigration = new CartMigrationService([], $this->storage);
-});
-
-afterEach(function (): void {
-    $connection = app('db')->connection();
-    $connection->getSchemaBuilder()->dropIfExists('carts_swap_test');
 });
 
 it('refuses to swap when the target identifier already holds a cart', function (): void {

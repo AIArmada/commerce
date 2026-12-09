@@ -4,13 +4,6 @@ declare(strict_types=1);
 
 return [
     'database' => [
-        'table' => env('CART_DB_TABLE', 'carts'),
-        'conditions_table' => env('CART_CONDITIONS_TABLE', 'conditions'),
-        'tables' => [
-            'snapshots' => env('CART_SNAPSHOTS_TABLE', 'cart_snapshots'),
-            'snapshot_items' => env('CART_SNAPSHOT_ITEMS_TABLE', 'cart_snapshot_items'),
-            'snapshot_conditions' => env('CART_SNAPSHOT_CONDITIONS_TABLE', 'cart_snapshot_conditions'),
-        ],
         'ttl' => env('CART_DB_TTL', 60 * 60 * 24 * 30), // 30 days, null to disable
         'lock_for_update' => env('CART_DB_LOCK_FOR_UPDATE', false),
     ],

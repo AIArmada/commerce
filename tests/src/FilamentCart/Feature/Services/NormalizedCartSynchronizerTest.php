@@ -496,7 +496,7 @@ describe('NormalizedCartSynchronizer', function (): void {
     it('reads one live snapshot per sync and does not re-fetch children after upsert', function (): void {
         config(['cart.events' => false, 'cart.owner.enabled' => false]);
 
-        $storage = new DatabaseStorage(app('db')->connection(), 'carts');
+        $storage = new DatabaseStorage(app('db')->connection());
         $cart = new BaseCart($storage, 'query-budget-cart', null, 'default');
         $cart->add('sku-1', 'Product', 1000, 1);
 
@@ -537,7 +537,7 @@ describe('NormalizedCartSynchronizer', function (): void {
     it('dispatches snapshot events only for committed syncs', function (): void {
         config(['cart.events' => false, 'cart.owner.enabled' => false]);
 
-        $storage = new DatabaseStorage(app('db')->connection(), 'carts');
+        $storage = new DatabaseStorage(app('db')->connection());
         $cart = new BaseCart($storage, 'rollback-sync-cart', null, 'default');
         $cart->add('sku-1', 'Product', 1000, 1);
 
@@ -568,7 +568,7 @@ describe('NormalizedCartSynchronizer', function (): void {
         config(['cart.events' => false, 'cart.owner.enabled' => false]);
 
         $connection = (new Cart)->getConnection();
-        $cart = new BaseCart(new DatabaseStorage($connection, 'carts'), 'outer-transaction-cart', null, 'default');
+        $cart = new BaseCart(new DatabaseStorage($connection), 'outer-transaction-cart', null, 'default');
         $cart->add('sku-1', 'Product', 1000, 1);
         Event::fake([CartSnapshotSynced::class]);
 

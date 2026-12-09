@@ -51,7 +51,6 @@ final class ClearAbandonedCartsCommand extends Command
         $allOwners = (bool) $this->option('all-owners');
         $strictOwnerTuples = (bool) $this->option('strict-owner-tuples');
         $batchSize = max(1, (int) $this->option('batch-size'));
-        $table = config('cart.database.table', 'carts');
         $now = CarbonImmutable::now();
 
         if ($deleteMode) {
@@ -68,7 +67,6 @@ final class ClearAbandonedCartsCommand extends Command
             if ($owner === null) {
                 if (OwnerContext::isExplicitGlobal()) {
                     return $this->handleForOwner(
-                        table: $table,
                         useExpired: $useExpired,
                         days: $days,
                         now: $now,
@@ -87,7 +85,6 @@ final class ClearAbandonedCartsCommand extends Command
                 }
 
                 return $this->handleAllOwners(
-                    table: $table,
                     useExpired: $useExpired,
                     days: $days,
                     now: $now,
@@ -99,7 +96,6 @@ final class ClearAbandonedCartsCommand extends Command
             }
 
             return $this->handleForOwner(
-                table: $table,
                 useExpired: $useExpired,
                 days: $days,
                 now: $now,
@@ -112,7 +108,6 @@ final class ClearAbandonedCartsCommand extends Command
         }
 
         return $this->handleForOwner(
-            table: $table,
             useExpired: $useExpired,
             days: $days,
             now: $now,
@@ -276,7 +271,6 @@ final class ClearAbandonedCartsCommand extends Command
     }
 
     private function handleAllOwners(
-        string $table,
         bool $useExpired,
         int $days,
         CarbonInterface $now,
@@ -286,11 +280,10 @@ final class ClearAbandonedCartsCommand extends Command
         bool $deleteMode = false,
     ): int {
         $columns = OwnerTupleColumns::forConfigKey('cart.owner');
-        $owners = OwnerContext::withOwner(null, fn (): array => app(AbandonedCartCleanup::class)->owners($table));
+        $owners = OwnerContext::withOwner(null, fn (): array => app(AbandonedCartCleanup::class)->owners());
 
         if ($owners === []) {
             return OwnerContext::withOwner(null, fn (): int => $this->handleForOwner(
-                table: $table,
                 useExpired: $useExpired,
                 days: $days,
                 now: $now,
@@ -338,7 +331,7 @@ final class ClearAbandonedCartsCommand extends Command
 
             $count = OwnerContext::withOwner(
                 $owner,
-                fn (): int => $this->countForOwner($table, $useExpired, $days, $now, $owner_type, $owner_id, $deleteMode),
+                fn (): int => $this->countForOwner($useExpired, $days, $now, $owner_type, $owner_id, $deleteMode),
             );
             $ownerBatches[] = [
                 'owner' => $owner,
@@ -371,7 +364,6 @@ final class ClearAbandonedCartsCommand extends Command
                 $processedCount += OwnerContext::withOwner(
                     $batch['owner'],
                     fn (): int => $this->processForOwner(
-                        table: $table,
                         useExpired: $useExpired,
                         days: $days,
                         now: $now,
@@ -406,7 +398,6 @@ final class ClearAbandonedCartsCommand extends Command
             $processedCount += OwnerContext::withOwner(
                 $batch['owner'],
                 fn (): int => $this->processForOwner(
-                    table: $table,
                     useExpired: $useExpired,
                     days: $days,
                     now: $now,
@@ -425,7 +416,6 @@ final class ClearAbandonedCartsCommand extends Command
     }
 
     private function handleForOwner(
-        string $table,
         bool $useExpired,
         int $days,
         CarbonInterface $now,
@@ -439,7 +429,7 @@ final class ClearAbandonedCartsCommand extends Command
             $this->warn('DRY RUN MODE - No data will be deleted');
         }
 
-        $totalCount = $this->countForOwner($table, $useExpired, $days, $now, $ownerType, $ownerId, $deleteMode);
+        $totalCount = $this->countForOwner($useExpired, $days, $now, $ownerType, $ownerId, $deleteMode);
 
         if ($totalCount === 0) {
             $this->info('No abandoned carts found.');
@@ -451,7 +441,6 @@ final class ClearAbandonedCartsCommand extends Command
 
         if ($dryRun) {
             $processedCount = $this->processForOwner(
-                table: $table,
                 useExpired: $useExpired,
                 days: $days,
                 now: $now,
@@ -475,7 +464,6 @@ final class ClearAbandonedCartsCommand extends Command
         }
 
         $processedCount = $this->processForOwner(
-            table: $table,
             useExpired: $useExpired,
             days: $days,
             now: $now,
@@ -492,7 +480,6 @@ final class ClearAbandonedCartsCommand extends Command
     }
 
     private function countForOwner(
-        string $table,
         bool $useExpired,
         int $days,
         CarbonInterface $now,
@@ -500,11 +487,10 @@ final class ClearAbandonedCartsCommand extends Command
         string | int | null $ownerId,
         bool $deleteMode = false,
     ): int {
-        return app(AbandonedCartCleanup::class)->count($table, $useExpired, $days, $now, $ownerType, $ownerId, $deleteMode);
+        return app(AbandonedCartCleanup::class)->count($useExpired, $days, $now, $ownerType, $ownerId, $deleteMode);
     }
 
     private function processForOwner(
-        string $table,
         bool $useExpired,
         int $days,
         CarbonInterface $now,
@@ -515,9 +501,9 @@ final class ClearAbandonedCartsCommand extends Command
         string | int | null $ownerId,
     ): int {
         if ($dryRun) {
-            return $this->countForOwner($table, $useExpired, $days, $now, $ownerType, $ownerId, $deleteMode);
+            return $this->countForOwner($useExpired, $days, $now, $ownerType, $ownerId, $deleteMode);
         }
 
-        return app(AbandonedCartCleanup::class)->execute($table, $useExpired, $days, $now, $batchSize, $ownerType, $ownerId, $deleteMode);
+        return app(AbandonedCartCleanup::class)->execute($useExpired, $days, $now, $batchSize, $ownerType, $ownerId, $deleteMode);
     }
 }
