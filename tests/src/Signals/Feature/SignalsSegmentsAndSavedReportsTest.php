@@ -183,7 +183,7 @@ it('blocks saved reports from referencing another owners property or segment', f
         'signal_segment_id' => $segmentA->id,
         'name' => 'Cross Tenant Property Reference',
         'slug' => 'cross-tenant-property-reference',
-        'report_type' => 'page_views',
+        'report_type' => 'page_view',
     ]))->toThrow(RuntimeException::class, 'Invalid tracked_property_id: does not belong to the current owner scope.');
 
     expect(fn (): SavedSignalReport => SavedSignalReport::query()->create([
@@ -191,7 +191,7 @@ it('blocks saved reports from referencing another owners property or segment', f
         'signal_segment_id' => $segmentB->id,
         'name' => 'Cross Tenant Segment Reference',
         'slug' => 'cross-tenant-segment-reference',
-        'report_type' => 'page_views',
+        'report_type' => 'page_view',
     ]))->toThrow(RuntimeException::class, 'Invalid signal_segment_id: does not belong to the current owner scope.');
 
     expect(fn (): SavedSignalReport => SavedSignalReport::query()->create([
@@ -199,7 +199,7 @@ it('blocks saved reports from referencing another owners property or segment', f
         'signal_segment_id' => $segmentA->id,
         'name' => 'Invalid Saved Report Filters',
         'slug' => 'invalid-saved-report-filters',
-        'report_type' => 'page_views',
+        'report_type' => 'page_view',
         'filters' => [
             ['key' => 'event_name', 'value' => 'page_view'],
         ],
@@ -210,7 +210,7 @@ it('blocks saved reports from referencing another owners property or segment', f
         'signal_segment_id' => $segmentA->id,
         'name' => 'Invalid Saved Report Date Range',
         'slug' => 'invalid-saved-report-date-range',
-        'report_type' => 'page_views',
+        'report_type' => 'page_view',
         'filters' => [
             ['key' => 'date_from', 'value' => '2026-03-10'],
             ['key' => 'date_to', 'value' => '2026-03-01'],

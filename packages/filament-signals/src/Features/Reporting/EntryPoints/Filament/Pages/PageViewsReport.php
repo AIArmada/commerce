@@ -32,7 +32,7 @@ final class PageViewsReport extends ReportPage implements HasTable
 
     protected function savedReportType(): string
     {
-        return 'page_views';
+        return 'page_view';
     }
 
     public static function getNavigationSort(): int

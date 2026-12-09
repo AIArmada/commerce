@@ -79,7 +79,7 @@ final class JourneyReportService implements JourneyReportRead, ReportInterface
 
     public function getBreakdownLabel(?string $savedReportId = null): string
     {
-        $savedReport = $this->configuration->savedReport('journeys', $savedReportId);
+        $savedReport = $this->configuration->savedReport('journey', $savedReportId);
         $dimension = SavedSignalReportDefinition::journeyBreakdownDimension($savedReport?->settings);
 
         return SavedSignalReportDefinition::journeyBreakdownDimensionOptions()[$dimension] ?? 'Path Pair';
@@ -106,7 +106,7 @@ final class JourneyReportService implements JourneyReportRead, ReportInterface
      */
     private function resolveReportContext(?string $trackedPropertyId, ?string $from, ?string $until, ?string $signalSegmentId, ?string $savedReportId): array
     {
-        $savedReport = $this->configuration->savedReport('journeys', $savedReportId);
+        $savedReport = $this->configuration->savedReport('journey', $savedReportId);
         $filters = $savedReport->filters ?? [];
         $settings = $savedReport->settings ?? [];
 

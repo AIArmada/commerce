@@ -24,6 +24,7 @@ use AIArmada\Signals\Features\Ingestion\Support\SignalEventMap;
 use AIArmada\Signals\Features\Reporting\EntryPoints\Console\AggregateDailyMetricsCommand;
 use AIArmada\Signals\Features\Reporting\Queries\ReportRegistry;
 use AIArmada\Signals\SignalsServiceProvider;
+use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Mockery\MockInterface;
@@ -156,6 +157,8 @@ it('discovers and resolves every built-in report extension', function (): void {
         'page_view',
         'retention',
     ]);
+
+    expect(array_keys(SavedSignalReportDefinition::reportTypeOptions()))->toEqualCanonicalizing(array_keys($registry->all()));
 
     foreach ($registry->all() as $type => $report) {
         expect($report->type())->toBe($type)

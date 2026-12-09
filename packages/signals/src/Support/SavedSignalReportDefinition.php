@@ -17,11 +17,10 @@ final class SavedSignalReportDefinition
 
     /** @var array<string, string> */
     private const REPORT_TYPES = [
-        'dashboard' => 'Dashboard',
-        'page_views' => 'Page Views',
+        'page_view' => 'Page Views',
         'conversion_funnel' => 'Conversion Funnel',
         'acquisition' => 'Acquisition',
-        'journeys' => 'Journeys',
+        'journey' => 'Journeys',
         'retention' => 'Retention',
         'content_performance' => 'Content Performance',
         'live_activity' => 'Live Activity',
@@ -185,7 +184,7 @@ final class SavedSignalReportDefinition
         return match ($reportType) {
             'conversion_funnel' => self::normalizeFunnelSettings($structuredSettings),
             'acquisition' => self::normalizeAcquisitionSettings($structuredSettings),
-            'journeys' => self::normalizeJourneySettings($structuredSettings),
+            'journey' => self::normalizeJourneySettings($structuredSettings),
             'content_performance' => self::normalizeContentPerformanceSettings($structuredSettings),
             'retention' => self::normalizeRetentionSettings($structuredSettings),
             default => $structuredSettings === [] ? null : $structuredSettings,

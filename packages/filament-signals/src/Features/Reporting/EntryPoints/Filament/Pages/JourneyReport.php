@@ -29,7 +29,7 @@ final class JourneyReport extends ReportPage implements HasTable
 
     protected function savedReportType(): string
     {
-        return 'journeys';
+        return 'journey';
     }
 
     public static function getNavigationSort(): int

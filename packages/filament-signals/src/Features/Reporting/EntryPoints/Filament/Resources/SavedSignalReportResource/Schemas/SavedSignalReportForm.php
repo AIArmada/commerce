@@ -263,7 +263,7 @@ final class SavedSignalReportForm
                                 ->default('path_pair')
                                 ->required(),
                         ])
-                        ->visible(fn (Get $get): bool => $get('report_type') === 'journeys')
+                        ->visible(fn (Get $get): bool => $get('report_type') === 'journey')
                         ->columnSpanFull(),
 
                     Section::make('Content Settings')

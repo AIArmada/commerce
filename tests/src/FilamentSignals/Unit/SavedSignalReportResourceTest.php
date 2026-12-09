@@ -37,7 +37,7 @@ it('scopes saved signal reports to the current owner', function (): void {
     $reportA = SavedSignalReport::query()->create([
         'name' => 'Owner A Report',
         'slug' => 'owner-a-report',
-        'report_type' => 'page_views',
+        'report_type' => 'page_view',
     ]);
     $reportA->assignOwner($ownerA)->save();
 
