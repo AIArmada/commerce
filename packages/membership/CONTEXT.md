@@ -33,6 +33,8 @@ keywords:
 - For `organizations.Organization`, the aggregate's `membersTable()` is authoritative. Do not configure an organization membership table through `membership.pivot.table_suffix`; that suffix remains the default for other `HasMembers` subjects.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
+- Membership pivot ID column detection is cached per actual database connection and table within the container scope. The next request or job rechecks schema capability; no process-wide static cache or manual action reset is required.
+
 ## Decide fast
 - Use when: Join/invite flows for any model.
 - Skip when: Org aggregate itself — see organizations; permissions — see authz.

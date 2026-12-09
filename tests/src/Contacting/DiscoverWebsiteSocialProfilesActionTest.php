@@ -37,7 +37,7 @@ test('social profile discovery accepts a substituted public HTML driver', functi
         }
     });
 
-    $profiles = app(DiscoverWebsiteSocialProfilesAction::class)->handle('https://example.com');
+    $profiles = DiscoverWebsiteSocialProfilesAction::run('https://example.com');
 
     expect($profiles)->toHaveCount(1)
         ->and($profiles[0]['handle'])->toBe('ilmu360official');

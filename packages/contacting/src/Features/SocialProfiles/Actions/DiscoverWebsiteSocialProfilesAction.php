@@ -13,13 +13,13 @@ use DOMElement;
 use Lorisleiva\Actions\Concerns\AsAction;
 use Throwable;
 
-class DiscoverWebsiteSocialProfilesAction
+final readonly class DiscoverWebsiteSocialProfilesAction
 {
     use AsAction;
 
     public function __construct(
-        private readonly SocialProfileConfig $socialProfileConfig,
-        private readonly PublicHtmlFetcher $htmlFetcher,
+        private SocialProfileConfig $socialProfileConfig,
+        private PublicHtmlFetcher $htmlFetcher,
     ) {}
 
     /**

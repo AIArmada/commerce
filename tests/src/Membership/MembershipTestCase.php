@@ -7,7 +7,6 @@ namespace AIArmada\Membership\Tests;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\TestCase as BaseTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Membership\Actions\AddMemberAction;
 use AIArmada\Membership\MembershipServiceProvider;
 use AIArmada\Membership\Models\MembershipApplication;
 use AIArmada\Membership\Models\MembershipInvitation;
@@ -81,7 +80,6 @@ abstract class MembershipTestCase extends BaseTestCase
         app(PermissionRegistrar::class);
         request()->attributes->remove(OwnerContext::REQUEST_KEY);
         Model::clearBootedModels();
-        AddMemberAction::flushPivotIdColumnCache();
     }
 
     protected function getPackageProviders($app): array

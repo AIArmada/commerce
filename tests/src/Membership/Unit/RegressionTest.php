@@ -318,7 +318,7 @@ it('keeps lifecycle fields out of mass assignment', function (): void {
     expect($bare->status)->toBeNull();
 });
 
-it('caches the pivot id column probe until flushed', function (): void {
+it('caches the pivot id column probe only for the current container scope', function (): void {
     $user = User::query()->create(['name' => 'Cache Probe', 'email' => 'cache-probe@app.com', 'password' => 'secret']);
 
     AddMemberAction::make()->handle($this->subject, $user, MemberRole::Viewer);
@@ -335,7 +335,7 @@ it('caches the pivot id column probe until flushed', function (): void {
 
     expect(DB::table('test_subject_members')->where('user_id', $stale->getKey())->value('id'))->toBeNull();
 
-    AddMemberAction::flushPivotIdColumnCache();
+    app()->forgetScopedInstances();
 
     $second = User::query()->create(['name' => 'Cache Probe Two', 'email' => 'cache-probe-two@app.com', 'password' => 'secret']);
 

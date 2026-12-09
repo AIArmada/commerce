@@ -10,6 +10,7 @@ use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Persistence\MembershipUniqueViolation;
 use AIArmada\Membership\Queries\MembershipIdentityMapper;
 use AIArmada\Membership\Queries\MembershipMembersQuery;
+use AIArmada\Membership\Queries\MembershipPivotSchema;
 use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use Carbon\CarbonImmutable;
@@ -22,20 +23,16 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class AddMemberAction
+final readonly class AddMemberAction
 {
     use AsAction;
 
     public function __construct(
-        private readonly MembershipMembersQuery $members,
-        private readonly MembershipSubjectGuard $subjectGuard,
-        private readonly SyncMembershipRolesAction $roleSync,
+        private MembershipMembersQuery $members,
+        private MembershipSubjectGuard $subjectGuard,
+        private SyncMembershipRolesAction $roleSync,
+        private MembershipPivotSchema $pivotSchema,
     ) {}
-
-    /**
-     * @var array<string, bool>
-     */
-    private static array $pivotIdColumnCache = [];
 
     public function handle(Model | LockedMembershipSubject $subject, Model $user, MemberRole $role, bool $requireNew = false): void
     {
@@ -152,11 +149,6 @@ final class AddMemberAction
         });
     }
 
-    public static function flushPivotIdColumnCache(): void
-    {
-        self::$pivotIdColumnCache = [];
-    }
-
     private function persist(Model $subject, Model $user, MemberRole $role, ?Model $existingMember): void
     {
         $relation = $this->members->relationForMember($subject, $user);
@@ -177,7 +169,7 @@ final class AddMemberAction
             if ($existingMember === null) {
                 $pivotData['joined_at'] = CarbonImmutable::now();
 
-                if ($this->pivotHasIdColumn($subject, $membershipTable)) {
+                if ($this->pivotSchema->hasIdColumn($subject->getConnection(), $membershipTable)) {
                     $pivotData['id'] = (string) Str::uuid();
                 }
             }
@@ -235,15 +227,6 @@ final class AddMemberAction
         $subject->getConnection()->afterCommit(static function () use ($subjectIdentity, $userIdentity, $oldRole, $role): void {
             app(MembershipHook::class)->onMemberRoleChanged($subjectIdentity, $userIdentity, $oldRole, $role->value);
         });
-    }
-
-    private function pivotHasIdColumn(Model $subject, string $membershipTable): bool
-    {
-        $key = $subject->getConnection()->getName() . '.' . $subject->getConnection()->getDatabaseName() . '.' . $membershipTable;
-
-        return self::$pivotIdColumnCache[$key] ??= $subject->getConnection()
-            ->getSchemaBuilder()
-            ->hasColumn($membershipTable, 'id');
     }
 
     private function membershipTable(Model $subject): string
