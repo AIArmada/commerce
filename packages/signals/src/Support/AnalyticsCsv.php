@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\FilamentSignals\Features\Reporting\Support;
+namespace AIArmada\Signals\Support;
 
 use Generator;
 
-final class ExplorerCsv
+final class AnalyticsCsv
 {
     /**
      * @param  list<array{dimensions: array<string, string|null>, value: string|null}>  $rows

@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\Signals\Features\Reporting\Actions;
+
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
+use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
+use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
+use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
+
+final readonly class RequestReportExport
+{
+    public function __construct(private TelemetryRead $telemetry, private ReportConfiguration $configuration) {}
+
+    public function run(AnalyticsQuery $query, string $format, Model $requester): string
+    {
+        $owner = OwnerContext::resolve();
+        OwnerContext::assertResolvedOrExplicitGlobal($owner, 'Report export requires an owner context.');
+        $query->assertExportable();
+
+        if (! in_array($format, ['csv', 'json'], true) || $query->propertyId === null) {
+            throw new InvalidArgumentException('Invalid report export request.');
+        }
+
+        $this->telemetry->requirePropertyCurrency($query->propertyId);
+
+        if ($query->segmentId !== null && $this->configuration->segment($query->segmentId) === null) {
+            throw new InvalidArgumentException('Report export segment is unavailable.');
+        }
+
+        $type = $requester->getMorphClass();
+        $id = (string) $requester->getKey();
+
+        if ($id === '' || mb_strlen($id) > 255 || mb_strlen($type) > 255) {
+            throw new InvalidArgumentException('Invalid report export requester.');
+        }
+
+        return (new SignalReportExport)->getConnection()->transaction(function () use ($query, $format, $type, $id, $owner): string {
+            $now = CarbonImmutable::now();
+            $lock = json_encode(['signals:report-export', $owner?->getMorphClass(), $owner?->getKey(), $type, $id], JSON_THROW_ON_ERROR);
+            (new SignalReportExport)->getConnection()->selectOne('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$lock]);
+
+            if (SignalReportExport::query()->forOwner()->where('requester_type', $type)->where('requester_id', $id)
+                ->where('expires_at', '>', $now)->count() >= 10) {
+                throw new InvalidArgumentException('The maximum number of unexpired exports has been reached.');
+            }
+
+            $record = new SignalReportExport([
+                'requester_type' => $type, 'requester_id' => $id, 'tracked_property_id' => $query->propertyId,
+                'query_specification' => ['from' => $query->from, 'until' => $query->until, 'segment_id' => $query->segmentId, 'settings' => $query->settings()],
+                'format' => $format, 'status' => 'pending', 'attempts' => 0,
+                'available_at' => $now, 'expires_at' => $now->addDay(),
+            ]);
+
+            if ($owner !== null && SignalReportExport::ownerScopeConfig()->enabled) {
+                $record->owner()->associate($owner);
+            }
+
+            $record->save();
+
+            return $record->id;
+        }, attempts: 3);
+    }
+}

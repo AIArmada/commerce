@@ -22,6 +22,7 @@ return [
             'segments' => $tablePrefix . 'segments',
             'saved_reports' => $tablePrefix . 'saved_reports',
             'dashboards' => $tablePrefix . 'dashboards',
+            'report_exports' => $tablePrefix . 'report_exports',
             'alert_rules' => $tablePrefix . 'alert_rules',
             'alert_logs' => $tablePrefix . 'alert_logs',
             'alert_deliveries' => $tablePrefix . 'alert_deliveries',
@@ -403,5 +404,6 @@ return [
         'middleware' => ['api'],
         'tracker_script' => 'tracker.js',
         'analytics_enabled' => false,
+        'exports_enabled' => false,
     ],
 ];

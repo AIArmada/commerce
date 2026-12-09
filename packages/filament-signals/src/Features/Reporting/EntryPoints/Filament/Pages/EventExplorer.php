@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
-use AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerCsv;
 use AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerFields;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
+use AIArmada\Signals\Support\AnalyticsCsv;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Support\Icons\Heroicon;
@@ -94,7 +94,7 @@ final class EventExplorer extends ReportPage
                 return;
             }
 
-            foreach (ExplorerCsv::lines($result['rows']) as $line) {
+            foreach (AnalyticsCsv::lines($result['rows']) as $line) {
                 echo $line;
             }
         }, 'signals-explorer.' . $format, ['Content-Type' => $format === 'json' ? 'application/json' : 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);

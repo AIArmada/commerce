@@ -8,4 +8,7 @@ interface AnalyticsRead
 {
     /** @return array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null} */
     public function query(AnalyticsQuery $specification): array;
+
+    /** @return array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null} */
+    public function queryForExport(AnalyticsQuery $specification): array;
 }

@@ -139,6 +139,13 @@ final readonly class AnalyticsQuery
         }
     }
 
+    public function assertExportable(): void
+    {
+        if ($this->propertyId === null || array_intersect($this->dimensions, [...self::PRECISE_GEOGRAPHY, 'heatmap_cell', 'scroll_depth']) !== []) {
+            throw new InvalidArgumentException('Asynchronous exports require one property and exclude experience recording and resolved geography.');
+        }
+    }
+
     public function previousPeriod(): self
     {
         $from = new DateTimeImmutable($this->from);

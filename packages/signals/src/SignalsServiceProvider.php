@@ -24,6 +24,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalInteractionRule;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\EntryPoints\Console\AggregateDailyMetricsCommand;
+use AIArmada\Signals\Features\Reporting\EntryPoints\Console\ProcessReportExportsCommand;
 use AIArmada\Signals\Features\Reporting\EntryPoints\Console\ProcessSignalProjectionsCommand;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
@@ -54,6 +55,7 @@ final class SignalsServiceProvider extends PackageServiceProvider
             ->hasCommand(PruneSignalsCommand::class)
             ->hasCommand(ProcessSignalInboxCommand::class)
             ->hasCommand(ProcessSignalProjectionsCommand::class)
+            ->hasCommand(ProcessReportExportsCommand::class)
             ->hasCommand(SignalsHealthCommand::class)
             ->hasCommand(DiscoverSignalCatalogCommand::class);
     }
@@ -89,6 +91,7 @@ final class SignalsServiceProvider extends PackageServiceProvider
         $this->registerMorphMap();
         $this->loadRoutesFrom(__DIR__ . '/Features/Browser/Routes/api.php');
         $this->loadRoutesFrom(__DIR__ . '/Features/Ingestion/Routes/api.php');
+        $this->loadRoutesFrom(__DIR__ . '/Features/Reporting/Routes/api.php');
     }
 
     private function registerIngestionRateLimiter(): void

@@ -31,6 +31,10 @@
     ],
     "table:signal_dashboards": [
       "AIArmada\\Signals\\Features\\Reporting\\Actions\\AdministerDashboardLayout"
+    ],
+    "table:signal_report_exports": [
+      "AIArmada\\Signals\\Features\\Reporting\\Actions\\RequestReportExport",
+      "AIArmada\\Signals\\Features\\Reporting\\Actions\\ProcessReportExports"
     ]
   },
   "extensions": {}

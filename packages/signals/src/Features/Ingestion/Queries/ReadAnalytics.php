@@ -24,6 +24,19 @@ final readonly class ReadAnalytics implements AnalyticsRead
 
     public function query(AnalyticsQuery $specification): array
     {
+        return $this->read($specification, $specification->limit);
+    }
+
+    public function queryForExport(AnalyticsQuery $specification): array
+    {
+        $specification->assertExportable();
+
+        return $this->read($specification, 10000);
+    }
+
+    /** @return array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null} */
+    private function read(AnalyticsQuery $specification, int $limit): array
+    {
         OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Signals analytics requires an owner context or explicit global context.');
         if (! config('signals.features.monetary.enabled', true) && in_array($specification->field, ['revenue_minor', 'refunded_minor', 'net_revenue_minor'], true)) {
             throw new InvalidArgumentException('Monetary reporting is disabled.');
@@ -99,10 +112,10 @@ final readonly class ReadAnalytics implements AnalyticsRead
             }
         }
 
-        $results = $base->limit($specification->limit + 1)->get();
+        $results = $base->limit($limit + 1)->get();
         $rows = [];
 
-        foreach ($results->take($specification->limit) as $result) {
+        foreach ($results->take($limit) as $result) {
             $dimensions = [];
 
             foreach ($specification->dimensions as $index => $dimension) {
@@ -113,7 +126,7 @@ final readonly class ReadAnalytics implements AnalyticsRead
             $rows[] = ['dimensions' => $dimensions, 'value' => $result->metric_value === null ? null : (string) $result->metric_value];
         }
 
-        return ['rows' => $rows, 'truncated' => $results->count() > $specification->limit, 'currency' => $property?->currency];
+        return ['rows' => $rows, 'truncated' => $results->count() > $limit, 'currency' => $property?->currency];
     }
 
     private function joinSessions(Builder $query, bool $precise): void

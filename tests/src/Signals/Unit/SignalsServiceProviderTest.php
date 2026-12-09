@@ -27,6 +27,7 @@ use AIArmada\Signals\Features\Ingestion\EntryPoints\Listeners\RecordCommerceSign
 use AIArmada\Signals\Features\Ingestion\Support\CommerceSignalsIntegrationRegistrar;
 use AIArmada\Signals\Features\Ingestion\Support\SignalEventMap;
 use AIArmada\Signals\Features\Reporting\EntryPoints\Console\AggregateDailyMetricsCommand;
+use AIArmada\Signals\Features\Reporting\EntryPoints\Console\ProcessReportExportsCommand;
 use AIArmada\Signals\Features\Reporting\EntryPoints\Console\ProcessSignalProjectionsCommand;
 use AIArmada\Signals\Features\Reporting\Queries\ReportRegistry;
 use AIArmada\Signals\SignalsServiceProvider;
@@ -54,6 +55,7 @@ it('configures the package name, config, and migrations', function (): void {
     $package->shouldReceive('hasCommand')->once()->with(PruneSignalsCommand::class)->andReturnSelf();
     $package->shouldReceive('hasCommand')->once()->with(ProcessSignalInboxCommand::class)->andReturnSelf();
     $package->shouldReceive('hasCommand')->once()->with(ProcessSignalProjectionsCommand::class)->andReturnSelf();
+    $package->shouldReceive('hasCommand')->once()->with(ProcessReportExportsCommand::class)->andReturnSelf();
     $package->shouldReceive('hasCommand')->once()->with(SignalsHealthCommand::class)->andReturnSelf();
     $package->shouldReceive('hasCommand')->once()->with(DiscoverSignalCatalogCommand::class)->andReturnSelf();
 
