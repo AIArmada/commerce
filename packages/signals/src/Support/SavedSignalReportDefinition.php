@@ -388,6 +388,20 @@ final class SavedSignalReportDefinition
     /**
      * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
      */
+    public static function funnelOrder(?array $settings): string
+    {
+        $value = self::normalizeSettingsShape($settings)['funnel_order'] ?? 'ordered';
+
+        if (! in_array($value, ['ordered', 'unordered'], true)) {
+            throw new InvalidArgumentException('Invalid funnel ordering.');
+        }
+
+        return $value;
+    }
+
+    /**
+     * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
+     */
     public static function conversionWindowMinutes(?array $settings): ?int
     {
         $value = self::normalizeSettingsShape($settings)['conversion_window_minutes'] ?? null;
@@ -577,6 +591,8 @@ final class SavedSignalReportDefinition
         }
 
         $normalized['funnel_actor'] = self::funnelActor($settings);
+        $order = self::funnelOrder($settings);
+        $normalized['funnel_order'] = $order;
         $conversionWindow = self::conversionWindowMinutes($settings);
 
         if ($conversionWindow !== null) {
@@ -586,6 +602,10 @@ final class SavedSignalReportDefinition
         $stepWindowMinutes = self::stepWindowMinutes($settings);
 
         if ($stepWindowMinutes !== null) {
+            if ($order === 'unordered') {
+                throw new InvalidArgumentException('Unordered funnels support an overall conversion window, not a per-step window.');
+            }
+
             $normalized['step_window_minutes'] = $stepWindowMinutes;
         }
 

@@ -92,6 +92,12 @@ final class SavedSignalReportForm
                     Section::make('Funnel Settings')
                         ->description('Build the journey step by step using an existing goal, a page route, a simple event name, or a detailed event rule.')
                         ->schema([
+                            Forms\Components\Select::make('settings.funnel_order')
+                                ->label('Step ordering')
+                                ->options(['ordered' => 'Ordered', 'unordered' => 'Any order'])
+                                ->default('ordered')
+                                ->live()
+                                ->required(),
                             Forms\Components\Select::make('settings.funnel_actor')
                                 ->label('Funnel actor')
                                 ->options(['visitor' => 'Visitor', 'identity' => 'Identified visitor', 'session' => 'Session'])
@@ -246,6 +252,8 @@ final class SavedSignalReportForm
                             Forms\Components\TextInput::make('settings.step_window_minutes')
                                 ->numeric()
                                 ->minValue(1)
+                                ->visible(fn (Get $get): bool => $get('settings.funnel_order') !== 'unordered')
+                                ->dehydrated(fn (Get $get): bool => $get('settings.funnel_order') !== 'unordered')
                                 ->helperText('Maximum time allowed between matched steps.'),
                         ])
                         ->visible(fn (Get $get): bool => $get('report_type') === 'conversion_funnel')

@@ -317,15 +317,21 @@ it('normalizes structured saved report settings and rejects invalid funnel setti
             'funnel_steps' => [
                 [
                     'label' => 'Landing',
+                    'step_type' => 'event',
+                    'optional' => false,
                     'event_name' => 'landing_viewed',
                     'event_category' => 'page_view',
                 ],
                 [
                     'label' => 'Signup',
+                    'step_type' => 'event',
+                    'optional' => false,
                     'event_name' => 'signup_started',
                     'event_category' => 'engagement',
                 ],
             ],
+            'funnel_actor' => 'visitor',
+            'funnel_order' => 'ordered',
             'step_window_minutes' => 45,
         ])
         ->and($acquisition->fresh()?->normalizedSettings())

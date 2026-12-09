@@ -504,3 +504,52 @@ it('supports optional intermediate steps, explicit actor scope and total convers
     $report->update(['settings' => [...$settings, 'funnel_actor' => 'session']]);
     expect($service->summary(from: '2026-03-10', until: '2026-03-10', savedReportId: $report->id)['paid'])->toBe(0);
 });
+
+it('matches unordered funnel steps with distinct events inside the complete time span', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Unordered Funnel', 'slug' => 'unordered-funnel', 'write_key' => 'unordered-funnel']);
+    $identity = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'unordered-visitor']);
+
+    foreach ([['outcome', '09:00:00', 4000], ['visit', '09:10:00', 0], ['visit', '09:20:00', 0]] as [$event, $time, $revenue]) {
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id,
+            'signal_identity_id' => $identity->id,
+            'event_name' => $event,
+            'occurred_at' => CarbonImmutable::parse('2026-03-10 ' . $time),
+            'revenue_minor' => $revenue,
+        ]);
+    }
+
+    $settings = [
+        'funnel_order' => 'unordered',
+        'conversion_window_minutes' => 20,
+        'funnel_steps' => [
+            ['label' => 'First visit', 'event_name' => 'visit'],
+            ['label' => 'Optional', 'event_name' => 'optional', 'optional' => true],
+            ['label' => 'Second visit', 'event_name' => 'visit'],
+            ['label' => 'Outcome', 'event_name' => 'outcome'],
+        ],
+    ];
+    $report = SavedSignalReport::query()->create([
+        'tracked_property_id' => $property->id,
+        'name' => 'Unordered Funnel',
+        'slug' => 'unordered-funnel',
+        'report_type' => 'conversion_funnel',
+        'settings' => $settings,
+    ]);
+    $service = app(ConversionFunnelReportService::class);
+    $stages = $service->stages(from: '2026-03-10', until: '2026-03-10', savedReportId: $report->id);
+
+    expect(array_column($stages, 'count'))->toBe([1, 1, 1, 1])
+        ->and(array_column($stages, 'matched_count'))->toBe([1, 0, 1, 1])
+        ->and($stages[3]['average_duration_seconds'])->toBe(1200.0)
+        ->and($stages[3]['revenue_minor'])->toBe(4000);
+
+    $report->update(['settings' => [...$settings, 'conversion_window_minutes' => 19]]);
+    expect($service->summary(from: '2026-03-10', until: '2026-03-10', savedReportId: $report->id)['paid'])->toBe(0);
+
+    $report->update(['settings' => [...$settings, 'funnel_order' => 'ordered']]);
+    expect($service->summary(from: '2026-03-10', until: '2026-03-10', savedReportId: $report->id)['paid'])->toBe(0);
+
+    expect(fn (): bool => $report->update(['settings' => [...$settings, 'step_window_minutes' => 5]]))
+        ->toThrow(InvalidArgumentException::class, 'Unordered funnels support an overall conversion window');
+});

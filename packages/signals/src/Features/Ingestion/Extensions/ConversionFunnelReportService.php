@@ -213,6 +213,7 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
         $stepWindow = SavedSignalReportDefinition::stepWindowMinutes($savedReport?->settings);
         $conversionWindow = SavedSignalReportDefinition::conversionWindowMinutes($savedReport?->settings);
         $actor = SavedSignalReportDefinition::funnelActor($savedReport?->settings);
+        $unordered = SavedSignalReportDefinition::funnelOrder($savedReport?->settings) === 'unordered';
         $counts = array_fill(0, count($steps), 0);
         $matchedCounts = array_fill(0, count($steps), 0);
         $durations = array_fill(0, count($steps), 0.0);
@@ -250,7 +251,29 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
             $bindings = [...$bindings, ...$candidates->getBindings()];
 
             if ($index === 0) {
-                $ctes[] = $matched . ' AS (SELECT candidates.*, occurred_at AS started_at FROM (' . $candidateSql . ') AS candidates)';
+                $initial = 'SELECT candidates.*, occurred_at AS started_at';
+
+                if ($unordered) {
+                    $initial .= ', occurred_at AS finished_at, ARRAY[id] AS used_ids';
+                }
+
+                $ctes[] = $matched . ' AS (' . $initial . ' FROM (' . $candidateSql . ') AS candidates)';
+            } elseif ($unordered) {
+                $previous = 'stage_' . ($index - 1);
+                $reachable = 'SELECT DISTINCT candidate.*, LEAST(candidate.occurred_at, prior.started_at) AS started_at'
+                    . ', GREATEST(candidate.occurred_at, prior.finished_at) AS finished_at, array_append(prior.used_ids, candidate.id) AS used_ids'
+                    . ' FROM (' . $candidateSql . ') AS candidate JOIN ' . $previous . ' AS prior'
+                    . ' ON candidate.tracked_property_id = prior.tracked_property_id'
+                    . ' AND candidate.actor_kind = prior.actor_kind AND candidate.actor_id = prior.actor_id'
+                    . ' AND NOT (candidate.id = ANY(prior.used_ids))';
+
+                if ($conversionWindow !== null) {
+                    $reachable = 'SELECT * FROM (' . $reachable . ') AS reached'
+                        . " WHERE finished_at <= started_at + (? * INTERVAL '1 minute')";
+                    $bindings[] = $conversionWindow;
+                }
+
+                $ctes[] = $matched . ' AS (' . $reachable . ')';
             } else {
                 $previous = 'stage_' . ($index - 1);
 
@@ -280,7 +303,10 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
                 $ctes[] = $matched . ' AS (' . $reachable . ')';
             }
 
-            if ($index > 0 && $step['optional']) {
+            if ($index > 0 && $step['optional'] && $unordered) {
+                $previous = 'stage_' . ($index - 1);
+                $ctes[] = $stage . ' AS (SELECT * FROM ' . $matched . ' UNION SELECT * FROM ' . $previous . ')';
+            } elseif ($index > 0 && $step['optional']) {
                 $previous = 'stage_' . ($index - 1);
                 $ctes[] = $stage . ' AS (SELECT DISTINCT ON (tracked_property_id, actor_kind, actor_id, id) *'
                     . ' FROM (SELECT * FROM ' . $matched . ' UNION ALL SELECT * FROM ' . $previous . ') AS paths'
@@ -289,16 +315,19 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
                 $ctes[] = $stage . ' AS (SELECT * FROM ' . $matched . ')';
             }
 
+            $completion = $unordered ? 'finished_at' : 'occurred_at';
+            $selectionOrder = $completion . ', started_at DESC, occurred_at, id';
+
             $summaries[] = 'SELECT ' . $index . ' AS stage_index, UPPER(currency) AS currency,'
                 . ' COUNT(*) AS event_count, 0 AS matched_count, 0::numeric AS duration_seconds, 0::numeric AS revenue_minor'
                 . ' FROM (SELECT DISTINCT ON (tracked_property_id, actor_kind, actor_id) currency'
-                . ' FROM ' . $stage . ' ORDER BY tracked_property_id, actor_kind, actor_id, occurred_at, id) AS reached'
+                . ' FROM ' . $stage . ' ORDER BY tracked_property_id, actor_kind, actor_id, ' . $selectionOrder . ') AS reached'
                 . ' GROUP BY UPPER(currency)';
             $summaries[] = 'SELECT ' . $index . ' AS stage_index, UPPER(currency) AS currency,'
-                . ' 0 AS event_count, COUNT(*) AS matched_count, SUM(EXTRACT(EPOCH FROM occurred_at - started_at)) AS duration_seconds,'
+                . ' 0 AS event_count, COUNT(*) AS matched_count, SUM(EXTRACT(EPOCH FROM completed_at - started_at)) AS duration_seconds,'
                 . ' SUM(revenue_minor) AS revenue_minor'
-                . ' FROM (SELECT DISTINCT ON (tracked_property_id, actor_kind, actor_id) currency, revenue_minor, occurred_at, started_at'
-                . ' FROM ' . $matched . ' ORDER BY tracked_property_id, actor_kind, actor_id, occurred_at, id) AS reached'
+                . ' FROM (SELECT DISTINCT ON (tracked_property_id, actor_kind, actor_id) currency, revenue_minor, ' . $completion . ' AS completed_at, started_at'
+                . ' FROM ' . $matched . ' ORDER BY tracked_property_id, actor_kind, actor_id, ' . $selectionOrder . ') AS reached'
                 . ' GROUP BY UPPER(currency)';
         }
 
