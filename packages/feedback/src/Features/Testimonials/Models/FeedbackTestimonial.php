@@ -55,6 +55,8 @@ final class FeedbackTestimonial extends Model
 
     protected static string $ownerScopeConfigKey = 'feedback.owner';
 
+    protected $table = 'feedback_testimonials';
+
     protected $fillable = [
         'feedback_response_id', 'feedback_answer_id',
         'subject_type', 'subject_id',
@@ -65,13 +67,6 @@ final class FeedbackTestimonial extends Model
         'published_at', 'hidden_at',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        $prefix = (string) config('feedback.database.table_prefix', '');
-
-        return $prefix . (string) config('feedback.database.tables.testimonials', 'feedback_testimonials');
-    }
 
     protected function casts(): array
     {

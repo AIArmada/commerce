@@ -15,6 +15,7 @@ use AIArmada\Feedback\Enums\FeedbackResponseStatus;
 use AIArmada\Feedback\Events\FeedbackFormCreated;
 use AIArmada\Feedback\Events\FeedbackInvitationCreated;
 use AIArmada\Feedback\Events\FeedbackInvitationSent;
+use AIArmada\Feedback\Features\Analytics\Models\FeedbackFormAnalytics;
 use AIArmada\Feedback\Features\Analytics\Queries\FeedbackAnalyticsQuery;
 use AIArmada\Feedback\Features\Forms\Actions\ArchiveFeedbackFormAction;
 use AIArmada\Feedback\Features\Forms\Actions\CloseFeedbackFormAction;
@@ -24,6 +25,8 @@ use AIArmada\Feedback\Features\Forms\Actions\PublishFeedbackFormAction;
 use AIArmada\Feedback\Features\Forms\Actions\SaveFeedbackFormStructureAction;
 use AIArmada\Feedback\Features\Forms\Models\FeedbackForm;
 use AIArmada\Feedback\Features\Forms\Models\FeedbackQuestion;
+use AIArmada\Feedback\Features\Forms\Models\FeedbackQuestionOption;
+use AIArmada\Feedback\Features\Forms\Models\FeedbackSection;
 use AIArmada\Feedback\Features\Forms\Models\FeedbackTemplate;
 use AIArmada\Feedback\Features\Invitations\Actions\MarkFeedbackInvitationOpenedAction;
 use AIArmada\Feedback\Features\Invitations\Actions\ResolveFeedbackInvitationTokenAction;
@@ -652,11 +655,42 @@ it('hides the invitation token hash from serialized output', function (): void {
         ->and($invitation->token_hash)->toBe(hash('sha256', 'hidden-hash'));
 });
 
-it('applies the configured table prefix to feedback models', function (): void {
-    config()->set('feedback.database.table_prefix', 'tenant_');
+it('uses manifest-owned logical tables and the native connection prefix', function (): void {
+    $tables = [
+        FeedbackForm::class => 'feedback_forms',
+        FeedbackSection::class => 'feedback_sections',
+        FeedbackQuestion::class => 'feedback_questions',
+        FeedbackQuestionOption::class => 'feedback_question_options',
+        FeedbackResponse::class => 'feedback_responses',
+        FeedbackAnswer::class => 'feedback_answers',
+        FeedbackInvitation::class => 'feedback_invitations',
+        FeedbackTemplate::class => 'feedback_templates',
+        FeedbackTestimonial::class => 'feedback_testimonials',
+        FeedbackFormAnalytics::class => 'feedback_form_analytics',
+    ];
 
-    expect((new FeedbackForm)->getTable())->toBe('tenant_feedback_forms')
-        ->and((new FeedbackResponse)->getTable())->toBe('tenant_feedback_responses');
+    $connection = (new FeedbackForm)->getConnection();
+    $prefix = $connection->getTablePrefix();
+
+    try {
+        foreach ($tables as $class => $table) {
+            $model = new $class;
+
+            expect($model->getTable())->toBe($table)
+                ->and($connection->getSchemaBuilder()->hasTable($table))->toBeTrue();
+        }
+
+        $connection->setTablePrefix('tenant_');
+
+        foreach ($tables as $class => $table) {
+            $model = new $class;
+
+            expect($model->getTable())->toBe($table)
+                ->and($model->newQueryWithoutScopes()->toSql())->toContain('"tenant_' . $table . '"');
+        }
+    } finally {
+        $connection->setTablePrefix($prefix);
+    }
 });
 
 it('averages per-question scores over answers on the trait', function (): void {

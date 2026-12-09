@@ -40,6 +40,8 @@ final class FeedbackSection extends Model
 
     protected static string $ownerScopeConfigKey = 'feedback.owner';
 
+    protected $table = 'feedback_sections';
+
     protected $fillable = [
         'feedback_form_id', 'key', 'title', 'description', 'order_column',
         'settings', 'metadata',
@@ -50,13 +52,6 @@ final class FeedbackSection extends Model
         static::deleting(function (self $section): void {
             app(DeleteFeedbackSectionDependentsAction::class)->execute($section);
         });
-    }
-
-    public function getTable(): string
-    {
-        $prefix = (string) config('feedback.database.table_prefix', '');
-
-        return $prefix . (string) config('feedback.database.tables.sections', 'feedback_sections');
     }
 
     protected function casts(): array

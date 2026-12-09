@@ -24,8 +24,7 @@ final class AnswerQuestionFilter
     {
         $answerTable = $answers->getModel()->getTable();
         $responseTable = (new FeedbackResponse)->getTable();
-        $questionTable = (string) config('feedback.database.table_prefix', '')
-            . (string) config('feedback.database.tables.questions', 'feedback_questions');
+        $questionTable = 'feedback_questions';
         $questionConfig = FeedbackAnswer::ownerScopeConfig();
         $responseConfig = FeedbackResponse::ownerScopeConfig();
 

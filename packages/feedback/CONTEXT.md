@@ -40,6 +40,8 @@ keywords:
 - Answer/question analytics are read-only projections; correlate each question with its response form. Forms owns question writes.
 - HTTP callers must bind the respondent to the authenticated user. `FeedbackModelReferenceGuard` verifies existence, owner scope and the optional allowed model classes, not authentication.
 
+- All ten feedback models and base migrations use manifest-owned fixed logical table names. Physical prefixes are handled by the Laravel connection; the conditional respondent uniqueness index uses the connection grammar for its physical identifiers.
+
 ## Decide fast
 - Use when: Collecting or analyzing survey feedback.
 - Skip when: Social reactions — see engagement.
@@ -48,7 +50,7 @@ keywords:
 ## Key surfaces
 - Models: `FeedbackAnswer`, `FeedbackForm`, `FeedbackFormAnalytics`, `FeedbackInvitation`, `FeedbackQuestion`, `FeedbackQuestionOption`, `FeedbackResponse`, `FeedbackSection`, `FeedbackTemplate`, `FeedbackTestimonial`
 - Actions/Services: `Features/Testimonials/Actions/ApproveFeedbackTestimonialAction`, `Features/Forms/Actions/ArchiveFeedbackFormAction`, `Features/Responses/Actions/CalculateFeedbackAnswerScoreAction`, `Features/Analytics/Actions/CalculateFeedbackFormAnalyticsAction`, `Features/Responses/Actions/CalculateFeedbackResponseScoreAction`, `Features/Forms/Actions/CloseFeedbackFormAction`, `Features/Forms/Actions/CreateFeedbackFormAction`, `Features/Forms/Actions/CreateFeedbackFormFromTemplateAction`
-- Config `feedback.php`: `database`, `table_prefix`, `tables`, `forms`, `sections`, `questions`, `question_options`, `responses`, `answers`
+- Config `feedback.php`: `owner`, `defaults`, `features`, `security`, `analytics`, `http`
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

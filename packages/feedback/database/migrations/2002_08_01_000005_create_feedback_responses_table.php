@@ -10,16 +10,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('feedback.database.table_prefix', '') . (string) config('feedback.database.tables.responses', 'feedback_responses');
-        $indexName = str_replace(['.', '-', ' '], '_', (string) $tableName)
-            . '_form_respondent_unique';
-
         $addJsonColumn = function (Blueprint $table, string $column): void {
             $table->jsonb($column)->nullable();
         };
 
         $schema = Schema::connection($this->getConnection());
-        $schema->create($tableName, function (Blueprint $table) use ($addJsonColumn): void {
+        $schema->create('feedback_responses', function (Blueprint $table) use ($addJsonColumn): void {
             $table->uuid('id')->primary();
             $table->nullableMorphs('owner');
 
@@ -63,8 +59,8 @@ return new class extends Migration
 
         $connection->statement(sprintf(
             'create unique index %s on %s (%s) where %s in (\'submitted\', \'reviewed\') and %s IS TRUE',
-            $grammar->wrap($indexName),
-            $grammar->wrapTable($tableName),
+            $grammar->wrap($connection->getTablePrefix() . 'feedback_responses_form_respondent_unique'),
+            $grammar->wrapTable('feedback_responses'),
             $wrappedColumns,
             $grammar->wrap('status'),
             $grammar->wrap('enforce_respondent_uniqueness'),

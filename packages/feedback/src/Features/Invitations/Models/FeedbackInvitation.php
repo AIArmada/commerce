@@ -47,6 +47,8 @@ final class FeedbackInvitation extends Model
         'token_hash',
     ];
 
+    protected $table = 'feedback_invitations';
+
     protected $fillable = [
         'feedback_form_id',
         'recipient_type', 'recipient_id',
@@ -55,13 +57,6 @@ final class FeedbackInvitation extends Model
         'cancelled_at', 'expires_at',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        $prefix = (string) config('feedback.database.table_prefix', '');
-
-        return $prefix . (string) config('feedback.database.tables.invitations', 'feedback_invitations');
-    }
 
     protected function casts(): array
     {

@@ -33,18 +33,13 @@ final class FeedbackQuestionOption extends Model
 
     protected static string $ownerScopeConfigKey = 'feedback.owner';
 
+    protected $table = 'feedback_question_options';
+
     protected $fillable = [
         'feedback_question_id',
         'label', 'value', 'score', 'order_column',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        $prefix = (string) config('feedback.database.table_prefix', '');
-
-        return $prefix . (string) config('feedback.database.tables.question_options', 'feedback_question_options');
-    }
 
     protected function casts(): array
     {

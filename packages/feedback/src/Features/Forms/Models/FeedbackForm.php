@@ -67,6 +67,8 @@ final class FeedbackForm extends Model
         });
     }
 
+    protected $table = 'feedback_forms';
+
     protected $fillable = [
         'name', 'slug', 'purpose', 'status', 'visibility',
         'subject_type', 'subject_id',
@@ -78,13 +80,6 @@ final class FeedbackForm extends Model
         'settings', 'metadata',
         'created_by_type', 'created_by_id',
     ];
-
-    public function getTable(): string
-    {
-        $prefix = (string) config('feedback.database.table_prefix', '');
-
-        return $prefix . (string) config('feedback.database.tables.forms', 'feedback_forms');
-    }
 
     protected function casts(): array
     {

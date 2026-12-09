@@ -36,18 +36,13 @@ final class FeedbackTemplate extends Model
 
     protected static string $ownerScopeConfigKey = 'feedback.owner';
 
+    protected $table = 'feedback_templates';
+
     protected $fillable = [
         'name', 'slug', 'purpose', 'category', 'status',
         'definition', 'settings', 'metadata',
         'published_at', 'archived_at',
     ];
-
-    public function getTable(): string
-    {
-        $prefix = (string) config('feedback.database.table_prefix', '');
-
-        return $prefix . (string) config('feedback.database.tables.templates', 'feedback_templates');
-    }
 
     protected function casts(): array
     {

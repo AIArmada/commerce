@@ -6,23 +6,7 @@ title: Configuration
 
 ## Database
 
-```php
-'database' => [
-    'table_prefix' => '',
-    'tables' => [
-        'forms' => 'feedback_forms',
-        'sections' => 'feedback_sections',
-        'questions' => 'feedback_questions',
-        'question_options' => 'feedback_question_options',
-        'responses' => 'feedback_responses',
-        'answers' => 'feedback_answers',
-        'invitations' => 'feedback_invitations',
-        'templates' => 'feedback_templates',
-        'testimonials' => 'feedback_testimonials',
-        'form_analytics' => 'feedback_form_analytics',
-    ],
-],
-```
+Feedback uses the ten manifest-owned logical table names defined in its base migrations. Physical table prefixes are configured on the Laravel database connection.
 
 ## Owner scoping
 

@@ -40,6 +40,8 @@ final class FeedbackAnswer extends Model
 
     protected static string $ownerScopeConfigKey = 'feedback.owner';
 
+    protected $table = 'feedback_answers';
+
     protected $fillable = [
         'feedback_response_id', 'feedback_question_id',
         'value', 'text_value', 'number_value', 'boolean_value',
@@ -53,13 +55,6 @@ final class FeedbackAnswer extends Model
         static::deleting(function (self $answer): void {
             app(DeleteFeedbackAnswerDependentsAction::class)->execute($answer);
         });
-    }
-
-    public function getTable(): string
-    {
-        $prefix = (string) config('feedback.database.table_prefix', '');
-
-        return $prefix . (string) config('feedback.database.tables.answers', 'feedback_answers');
     }
 
     protected function casts(): array

@@ -3,22 +3,6 @@
 declare(strict_types=1);
 
 return [
-    'database' => [
-        'table_prefix' => '',
-        'tables' => [
-            'forms' => 'feedback_forms',
-            'sections' => 'feedback_sections',
-            'questions' => 'feedback_questions',
-            'question_options' => 'feedback_question_options',
-            'responses' => 'feedback_responses',
-            'answers' => 'feedback_answers',
-            'invitations' => 'feedback_invitations',
-            'templates' => 'feedback_templates',
-            'testimonials' => 'feedback_testimonials',
-            'form_analytics' => 'feedback_form_analytics',
-        ],
-    ],
-
     'owner' => [
         'enabled' => env('FEEDBACK_OWNER_ENABLED'),
         'auto_assign_on_create' => env('FEEDBACK_OWNER_AUTO_ASSIGN_ON_CREATE'),

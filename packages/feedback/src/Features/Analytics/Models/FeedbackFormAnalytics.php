@@ -34,6 +34,8 @@ final class FeedbackFormAnalytics extends Model
 
     protected static string $ownerScopeConfigKey = 'feedback.owner';
 
+    protected $table = 'feedback_form_analytics';
+
     protected $fillable = [
         'feedback_form_id',
         'total_responses',
@@ -46,13 +48,6 @@ final class FeedbackFormAnalytics extends Model
         'spam',
         'calculated_at',
     ];
-
-    public function getTable(): string
-    {
-        $prefix = (string) config('feedback.database.table_prefix', '');
-
-        return $prefix . (string) config('feedback.database.tables.form_analytics', 'feedback_form_analytics');
-    }
 
     public function toData(): FeedbackAnalyticsData
     {

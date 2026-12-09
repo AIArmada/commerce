@@ -67,6 +67,8 @@ final class FeedbackResponse extends Model
         });
     }
 
+    protected $table = 'feedback_responses';
+
     protected $fillable = [
         'feedback_form_id', 'feedback_invitation_id',
         'subject_type', 'subject_id',
@@ -77,13 +79,6 @@ final class FeedbackResponse extends Model
         'ip_address', 'user_agent',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        $prefix = (string) config('feedback.database.table_prefix', '');
-
-        return $prefix . (string) config('feedback.database.tables.responses', 'feedback_responses');
-    }
 
     protected function casts(): array
     {

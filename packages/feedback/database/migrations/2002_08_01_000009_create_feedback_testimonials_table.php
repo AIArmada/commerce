@@ -14,9 +14,7 @@ return new class extends Migration
             $table->jsonb($column)->nullable();
         };
 
-        $tableName = (string) config('feedback.database.table_prefix', '') . (string) config('feedback.database.tables.testimonials', 'feedback_testimonials');
-
-        Schema::create($tableName, function (Blueprint $table) use ($addJsonColumn): void {
+        Schema::create('feedback_testimonials', function (Blueprint $table) use ($addJsonColumn): void {
             $table->uuid('id')->primary();
             $table->nullableMorphs('owner');
 
