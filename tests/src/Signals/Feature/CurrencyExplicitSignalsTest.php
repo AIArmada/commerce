@@ -123,6 +123,13 @@ it('adopts the property currency for zero-value foreign and missing currencies',
         'revenue_minor' => 7500,
     ], trusted: true);
 
+    expect(fn () => $ingest->handle($property, [
+        'event_name' => 'order.refunded',
+        'event_category' => 'refund',
+        'refunded_minor' => 100,
+        'currency' => 'USD',
+    ], trusted: true))->toThrow(InvalidArgumentException::class);
+
     $matching = $ingest->handle($property, [
         'event_name' => 'order.paid',
         'event_category' => 'conversion',

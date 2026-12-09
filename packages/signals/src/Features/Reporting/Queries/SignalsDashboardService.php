@@ -71,23 +71,23 @@ final class SignalsDashboardService implements DashboardRead
 
             $connection = $query->getConnection();
 
-            if (! $connection instanceof Connection || $connection->transactionLevel() > 0) {
-                return $snapshot();
+            if ($connection instanceof Connection && $connection->transactionLevel() === 0) {
+                $key = hash('sha256', serialize([
+                    $connection->getName(),
+                    $connection->getDatabaseName(),
+                    $connection->getTablePrefix(),
+                    $query->toSql(),
+                    $query->getBindings(),
+                    $trackedPropertyId,
+                    $startAt->toIso8601String(),
+                    $endAt->toIso8601String(),
+                    $propertyCurrency,
+                ]));
+
+                return OwnerCache::remember(OwnerContext::resolve(), 'signals.dashboard.summary.' . $key, 60, $snapshot);
             }
 
-            $key = hash('sha256', serialize([
-                $connection->getName(),
-                $connection->getDatabaseName(),
-                $connection->getTablePrefix(),
-                $query->toSql(),
-                $query->getBindings(),
-                $trackedPropertyId,
-                $startAt->toIso8601String(),
-                $endAt->toIso8601String(),
-                $propertyCurrency,
-            ]));
-
-            return OwnerCache::remember(OwnerContext::resolve(), 'signals.dashboard.summary.' . $key, 60, $snapshot);
+            return $snapshot();
         });
     }
 
@@ -171,7 +171,7 @@ final class SignalsDashboardService implements DashboardRead
     }
 
     /**
-     * @param array<int, stdClass> $rows
+     * @param  array<int, stdClass>  $rows
      * @return array{visitors:int,converted_visitors:int,sessions:int,bounced_sessions:int,engaged_sessions:int,bounce_rate:float,engagement_rate:float,conversion_rate:float,active_duration_milliseconds:int,page_views:int,screen_views:int,events:int,conversions:int,revenue_minor?:int,refunded_minor?:int,net_revenue_minor?:int,currency?:string,revenue?:array<string, int>,refunded?:array<string, int>,net_revenue?:array<string, int>}
      */
     private function metrics(array $rows, ?string $propertyId, ?string $currency): array

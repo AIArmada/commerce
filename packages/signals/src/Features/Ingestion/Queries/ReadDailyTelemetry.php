@@ -65,7 +65,7 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
             ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions")
             ->selectRaw('COUNT(DISTINCT signal_identity_id) as unique_identities')
             ->selectRaw('COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ')) as unique_visitors')
-            ->selectRaw("COUNT(DISTINCT (" . ReportActor::EVENT_KEY . ")) FILTER (WHERE event_category = 'conversion') as converted_visitors")
+            ->selectRaw('COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ")) FILTER (WHERE event_category = 'conversion') as converted_visitors")
             ->selectRaw('COALESCE(SUM(active_duration_milliseconds), 0) as active_duration_milliseconds')
             ->groupBy('tracked_property_id')->toBase()->get()->keyBy('tracked_property_id');
 

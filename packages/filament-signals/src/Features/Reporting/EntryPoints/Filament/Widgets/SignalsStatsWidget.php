@@ -54,6 +54,15 @@ final class SignalsStatsWidget extends StatsOverviewWidget
             Stat::make('Bounced Sessions', number_format($summary['bounced_sessions']))
                 ->description('Sessions with a recorded bounce marker')
                 ->color('warning'),
+            Stat::make('Engaged Sessions', number_format($summary['engaged_sessions']))
+                ->description(number_format($summary['engagement_rate'], 2) . '% engagement rate')
+                ->color('success'),
+            Stat::make('Conversion Rate', number_format($summary['conversion_rate'], 2) . '%')
+                ->description('Distinct converted visitors divided by distinct visitors')
+                ->color('success'),
+            Stat::make('Active Duration', number_format($summary['active_duration_milliseconds'] / 1000, 2) . ' s')
+                ->description('Measured activity, not elapsed session time')
+                ->color('info'),
             Stat::make('Sessions', number_format($summary['sessions']))
                 ->description('Sessions in the active range')
                 ->color('warning'),
@@ -61,7 +70,7 @@ final class SignalsStatsWidget extends StatsOverviewWidget
                 ->description('Captured interactions')
                 ->color('info'),
             Stat::make($outcomesLabel, number_format($summary['conversions']))
-                ->description('Events matching the primary outcome')
+                ->description('Events in the conversion category')
                 ->color('success'),
         ];
 
@@ -70,8 +79,16 @@ final class SignalsStatsWidget extends StatsOverviewWidget
                 SignalsUiConfig::monetaryValueLabel(),
                 $this->formatRevenue($summary['revenue'] ?? $summary['revenue_minor'] ?? 0, $summary['currency'] ?? null),
             )
-                ->description('Tracked monetary value in range')
+                ->description('Gross tracked monetary value in range')
                 ->color('warning');
+            $stats[] = Stat::make(
+                'Refunds',
+                $this->formatRevenue($summary['refunded'] ?? $summary['refunded_minor'] ?? 0, $summary['currency'] ?? null),
+            )->color('warning');
+            $stats[] = Stat::make(
+                'Net ' . SignalsUiConfig::monetaryValueLabel(),
+                $this->formatRevenue($summary['net_revenue'] ?? $summary['net_revenue_minor'] ?? 0, $summary['currency'] ?? null),
+            )->color('success');
         }
 
         return $stats;

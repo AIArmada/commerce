@@ -141,6 +141,8 @@ it('renders stats and chart data for the current owner', function (): void {
         'events' => 3,
         'conversions' => 1,
         'revenue_minor' => 5000,
+        'refunded_minor' => 1000,
+        'active_duration_milliseconds' => 12500,
     ]);
     $metricA->assignOwner($ownerA)->save();
 
@@ -239,7 +241,7 @@ it('renders stats and chart data for the current owner', function (): void {
 
     $values = collect($stats)->mapWithKeys(fn ($stat): array => [$stat->getLabel() => $stat->getValue()]);
 
-    expect($stats)->toHaveCount(12)
+    expect($stats)->toHaveCount(17)
         ->and($values['Tracked Properties'])->toBe('1')
         ->and($values['Active Alert Rules'])->toBe('1')
         ->and($values['Unread Alerts'])->toBe('1')
@@ -249,7 +251,12 @@ it('renders stats and chart data for the current owner', function (): void {
         ->and($values['Screen Views'])->toBe('2')
         ->and($values['Bounced Sessions'])->toBe('0')
         ->and($values['Registrations'])->toBe('1')
-        ->and($values['Donations'])->toBe('MYR 50.00');
+        ->and($values['Donations'])->toBe('MYR 50.00')
+        ->and($values['Refunds'])->toBe('MYR 10.00')
+        ->and($values['Net Donations'])->toBe('MYR 40.00')
+        ->and($values['Engaged Sessions'])->toBe('1')
+        ->and($values['Conversion Rate'])->toBe('100.00%')
+        ->and($values['Active Duration'])->toBe('12.50 s');
 
     $chartWidget = app(EventTrendWidget::class);
     $data = filamentSignals_invokeProtected($chartWidget, 'getData');

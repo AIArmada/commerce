@@ -349,6 +349,9 @@ it('reads additive dashboard totals and trends from daily rollups', function ():
         'date' => '2026-03-10',
         'unique_identities' => 3,
         'unique_visitors' => 4,
+        'converted_visitors' => 2,
+        'active_duration_milliseconds' => 12000,
+        'refunded_minor' => 3000,
         'sessions' => 5,
         'bounced_sessions' => 1,
         'page_views' => 12,
@@ -406,6 +409,16 @@ it('reads additive dashboard totals and trends from daily rollups', function ():
         ->and($trend[0]['screen_views'])->toBe(2)
         ->and($trend[0]['visitors'])->toBe(4)
         ->and($summary['visitors'])->toBe(1)
+        ->and($summary['converted_visitors'])->toBe(1)
+        ->and($summary['conversion_rate'])->toBe(100.0)
+        ->and($summary['engaged_sessions'])->toBe(4)
+        ->and($summary['bounce_rate'])->toBe(20.0)
+        ->and($summary['engagement_rate'])->toBe(80.0)
+        ->and($summary['active_duration_milliseconds'])->toBe(12000)
+        ->and($summary['refunded'])->toBe(['MYR' => 3000])
+        ->and($summary['net_revenue'])->toBe(['MYR' => -500])
+        ->and($trend[0]['conversion_rate'])->toBe(50.0)
+        ->and($trend[0]['net_revenue'])->toBe(['MYR' => -500])
         ->and($sql)->toContain('signal_daily_metrics')
         ->and($sql)->toContain('count(distinct (tracked_property_id, signal_identity_id))')
         ->and(collect($queries)->filter(static fn (array $query): bool => str_contains(mb_strtolower($query['query']), 'signal_events'))->count())->toBe(1);
