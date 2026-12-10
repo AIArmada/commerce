@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Persistence;
 
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Queries\TaxGeographyReferenceLock;
 use AIArmada\Tax\Queries\TaxOwnerScope;
@@ -46,8 +47,10 @@ final class TaxZoneAreaPivot extends Pivot
         $zoneId = $this->getAttribute('tax_zone_id');
         $parent = $this->pivotParent;
 
+        $areaClass = ModelClassGuard::assertModelClass(app(GeographyAdminApi::class)->areaModelClass());
+
         if (! $parent instanceof TaxZone
-            || ! $this->pivotRelated instanceof AddressArea
+            || ! $this->pivotRelated instanceof $areaClass
             || ! is_string($zoneId)
             || $zoneId !== $parent->getKey()
             || $parent->getConnection() !== $this->getConnection()

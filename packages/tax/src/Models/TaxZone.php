@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\Tax\Models;
 
 use AIArmada\Addressing\Data\ResolvedAddressGeographyData;
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
-use AIArmada\Addressing\Features\Geography\Models\State;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
@@ -27,6 +26,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -45,8 +45,8 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $description
  * @property string|null $country_id
  * @property string|null $state_id
- * @property-read AddressCountry|null $country
- * @property-read State|null $state
+ * @property-read Model|null $country
+ * @property-read Model|null $state
  * @property int $priority
  * @property bool $is_additive
  * @property string $jurisdiction_level
@@ -130,22 +130,22 @@ class TaxZone extends TaxZoneDeletionModel implements Auditable
         return $this->hasMany(TaxRate::class, 'zone_id');
     }
 
-    /** @return BelongsTo<AddressCountry, $this> */
+    /** @return BelongsTo<Model, $this> */
     public function country(): BelongsTo
     {
-        return $this->belongsTo(AddressCountry::class, 'country_id');
+        return $this->belongsTo(ModelClassGuard::assertModelClass(app(GeographyAdminApi::class)->countryModelClass()), 'country_id');
     }
 
-    /** @return BelongsTo<State, $this> */
+    /** @return BelongsTo<Model, $this> */
     public function state(): BelongsTo
     {
-        return $this->belongsTo(State::class, 'state_id');
+        return $this->belongsTo(ModelClassGuard::assertModelClass(app(GeographyAdminApi::class)->stateModelClass()), 'state_id');
     }
 
-    /** @return BelongsToMany<AddressArea, $this, TaxZoneAreaPivot, 'pivot'> */
+    /** @return BelongsToMany<Model, $this, TaxZoneAreaPivot, 'pivot'> */
     public function areas(): BelongsToMany
     {
-        return $this->belongsToMany(AddressArea::class, 'tax_zone_areas', 'tax_zone_id', 'address_area_id')->using(TaxZoneAreaPivot::class);
+        return $this->belongsToMany(ModelClassGuard::assertModelClass(app(GeographyAdminApi::class)->areaModelClass()), 'tax_zone_areas', 'tax_zone_id', 'address_area_id')->using(TaxZoneAreaPivot::class);
     }
 
     /**
