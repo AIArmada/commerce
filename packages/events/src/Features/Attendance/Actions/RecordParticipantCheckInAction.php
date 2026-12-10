@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Attendance\Actions;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Contracts\EventCheckInService;
 use AIArmada\Events\Features\Attendance\Api\ParticipantAttendanceData;
 use AIArmada\Events\Features\Attendance\Api\ParticipantAttendanceStatus;
@@ -14,7 +15,7 @@ use AIArmada\Events\Features\Registrations\Api\ParticipantAttendancePass;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\LifecyclePolicy;
 use AIArmada\Events\Platform\ModelResolver;
-use AIArmada\Ticketing\Features\Passes\Models\Pass;
+use AIArmada\Ticketing\Features\Passes\Api\PassesApi;
 use InvalidArgumentException;
 use LogicException;
 
@@ -26,6 +27,7 @@ final readonly class RecordParticipantCheckInAction
         private UpdateParticipantAttendanceAction $attendance,
         private EventCheckInService $checkIns,
         private LifecyclePolicy $lifecycle,
+        private PassesApi $passesApi,
     ) {}
 
     public function handle(ParticipantAttendanceData $data): ParticipantCheckInResult
@@ -36,7 +38,7 @@ final readonly class RecordParticipantCheckInAction
         $attendanceClass = ModelResolver::attendanceClass();
         $connection = (new $eventClass)->getConnection();
 
-        foreach ([$participantClass, $registrationClass, $attendanceClass, ModelResolver::occurrenceClass(), ModelResolver::sessionClass(), Pass::class] as $class) {
+        foreach ([$participantClass, $registrationClass, $attendanceClass, ModelResolver::occurrenceClass(), ModelResolver::sessionClass(), ModelClassGuard::assertModelClass($this->passesApi->passModelClass())] as $class) {
             if ((new $class)->getConnection() !== $connection) {
                 throw new LogicException('Participant check-in requires a shared database connection.');
             }
@@ -64,9 +66,10 @@ final readonly class RecordParticipantCheckInAction
             $passId = $this->passes->resolve($data->participantId, $occurrenceId, $data->sessionId);
 
             if ($passId !== null) {
-                $pass = Pass::query()->whereKey($passId)->lockForUpdate()->firstOrFail();
+                $passClass = ModelClassGuard::assertModelClass($this->passesApi->passModelClass());
+                $pass = $passClass::query()->whereKey($passId)->lockForUpdate()->firstOrFail();
 
-                if (! $pass->isValid()) {
+                if (! $this->passesApi->isPassValid((string) $pass->getKey())) {
                     throw new InvalidArgumentException('The selected pass is not valid for check-in.');
                 }
             }

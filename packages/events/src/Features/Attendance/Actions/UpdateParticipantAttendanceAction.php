@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Attendance\Actions;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Features\Attendance\Api\ParticipantAttendanceData;
 use AIArmada\Events\Features\Attendance\Api\ParticipantAttendanceMutation;
 use AIArmada\Events\Features\Attendance\Api\ParticipantAttendanceStatus;
@@ -13,7 +14,7 @@ use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Features\Registrations\Api\ParticipantAttendancePass;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
-use AIArmada\Ticketing\Features\Passes\Models\Pass;
+use AIArmada\Ticketing\Features\Passes\Api\PassesApi;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 use InvalidArgumentException;
@@ -25,6 +26,7 @@ final readonly class UpdateParticipantAttendanceAction
     public function __construct(
         private CatalogApi $catalog,
         private ParticipantAttendancePass $passes,
+        private PassesApi $passesApi,
     ) {}
 
     public function handle(ParticipantAttendanceData $data, ParticipantAttendanceStatus $status): ParticipantAttendanceMutation
@@ -49,7 +51,7 @@ final readonly class UpdateParticipantAttendanceAction
         $attendanceClass = ModelResolver::attendanceClass();
         $connection = (new $eventClass)->getConnection();
 
-        foreach ([$participantClass, $registrationClass, $attendanceClass, ModelResolver::occurrenceClass(), ModelResolver::sessionClass(), EventAttendanceLog::class, Pass::class] as $class) {
+        foreach ([$participantClass, $registrationClass, $attendanceClass, ModelResolver::occurrenceClass(), ModelResolver::sessionClass(), EventAttendanceLog::class, ModelClassGuard::assertModelClass($this->passesApi->passModelClass())] as $class) {
             if ((new $class)->getConnection() !== $connection) {
                 throw new LogicException('Participant attendance requires a shared database connection.');
             }
@@ -72,7 +74,8 @@ final readonly class UpdateParticipantAttendanceAction
                 : null;
 
             if ($passId !== null) {
-                Pass::query()->whereKey($passId)->lockForUpdate()->firstOrFail();
+                $passClass = ModelClassGuard::assertModelClass($this->passesApi->passModelClass());
+                $passClass::query()->whereKey($passId)->lockForUpdate()->firstOrFail();
             }
 
             $participant = $participantClass::query()

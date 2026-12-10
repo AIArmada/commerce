@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Attendance\Actions;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Contracts\EventCheckInService;
 use AIArmada\Events\Data\AttendanceRecord;
@@ -18,7 +19,7 @@ use AIArmada\Events\Features\Registrations\Api\RegistrationSummary;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\LifecyclePolicy;
 use AIArmada\Events\Platform\ModelResolver;
-use AIArmada\Ticketing\Features\Passes\Models\Pass;
+use AIArmada\Ticketing\Features\Passes\Api\PassesApi;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use DateTimeInterface;
@@ -35,6 +36,7 @@ final readonly class DefaultEventCheckInService implements EventCheckInService
     public function __construct(
         private RegistrationsApi $registrations,
         private LifecyclePolicy $lifecycle,
+        private PassesApi $passesApi,
     ) {}
 
     public function checkIn(array $data): AttendanceRecord
@@ -75,9 +77,9 @@ final readonly class DefaultEventCheckInService implements EventCheckInService
 
         if ($registration === null
             && $pass !== null
-            && $pass->registration_type === $registrationType
-            && $pass->registration_id !== null) {
-            $registration = $this->registrations->summarize((string) $pass->registration_id);
+            && $pass->getAttribute('registration_type') === $registrationType
+            && $pass->getAttribute('registration_id') !== null) {
+            $registration = $this->registrations->summarize((string) $pass->getAttribute('registration_id'));
 
             if ($registration === null || $registration->eventId !== $eventId) {
                 throw new InvalidArgumentException('The selected pass does not belong to the selected event.');
@@ -91,7 +93,7 @@ final readonly class DefaultEventCheckInService implements EventCheckInService
             }
         }
 
-        if ($pass !== null && ! $pass->isValid()) {
+        if ($pass !== null && ! $this->passesApi->isPassValid((string) $pass->getKey())) {
             throw new InvalidArgumentException('The selected pass is not valid for check-in.');
         }
 
@@ -133,15 +135,15 @@ final readonly class DefaultEventCheckInService implements EventCheckInService
 
         if ($pass !== null
             && $registration !== null
-            && ($pass->registration_type !== $registrationType
-                || (string) $pass->registration_id !== $registration->id)) {
+            && ($pass->getAttribute('registration_type') !== $registrationType
+                || (string) $pass->getAttribute('registration_id') !== $registration->id)) {
             throw new InvalidArgumentException('The selected pass does not belong to the selected registration.');
         }
 
         $eventClass = ModelResolver::eventClass();
         $connection = (new $eventClass)->getConnection();
 
-        foreach ([ModelResolver::occurrenceClass(), ModelResolver::sessionClass(), ModelResolver::registrationClass(), ModelResolver::registrationParticipantClass(), ModelResolver::attendanceClass(), EventAttendanceLog::class, Pass::class] as $class) {
+        foreach ([ModelResolver::occurrenceClass(), ModelResolver::sessionClass(), ModelResolver::registrationClass(), ModelResolver::registrationParticipantClass(), ModelResolver::attendanceClass(), EventAttendanceLog::class, ModelClassGuard::assertModelClass($this->passesApi->passModelClass())] as $class) {
             if ((new $class)->getConnection() !== $connection) {
                 throw new LogicException('Check-in requires a shared database connection.');
             }
@@ -186,8 +188,8 @@ final readonly class DefaultEventCheckInService implements EventCheckInService
             }
 
             if ($lockedPass !== null && $lockedRegistration !== null && (
-                $lockedPass->registration_type !== $this->registrations->registrationMorphClass()
-                || (string) $lockedPass->registration_id !== (string) $lockedRegistration->getKey()
+                $lockedPass->getAttribute('registration_type') !== $this->registrations->registrationMorphClass()
+                || (string) $lockedPass->getAttribute('registration_id') !== (string) $lockedRegistration->getKey()
             )) {
                 throw new InvalidArgumentException('The selected pass no longer belongs to the selected registration.');
             }
@@ -494,10 +496,10 @@ final readonly class DefaultEventCheckInService implements EventCheckInService
     }
 
     /**
-     * @return array{0: ?Pass, 1: ?Model, 2: ?Model}
+     * @return array{0: ?Model, 1: ?Model, 2: ?Model}
      */
     private function lockCheckInIdentity(
-        ?Pass $pass,
+        ?Model $pass,
         ?EventRegistrationParticipantData $participant,
         ?RegistrationSummary $registration,
         string $eventId,
@@ -511,13 +513,14 @@ final readonly class DefaultEventCheckInService implements EventCheckInService
         $lockedRegistration = null;
 
         if ($pass !== null) {
-            $lockedPass = Pass::query()
+            $passClass = ModelClassGuard::assertModelClass($this->passesApi->passModelClass());
+            $lockedPass = $passClass::query()
                 ->with(['ticketable', 'registration'])
                 ->whereKey($pass->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if (! $lockedPass->isValid()) {
+            if (! $this->passesApi->isPassValid((string) $lockedPass->getKey())) {
                 throw new InvalidArgumentException('The selected pass is no longer valid for check-in.');
             }
 
@@ -555,7 +558,7 @@ final readonly class DefaultEventCheckInService implements EventCheckInService
     }
 
     private function revalidateLockedScope(
-        ?Pass $lockedPass,
+        ?Model $lockedPass,
         ?Model $lockedParticipant,
         ?Model $lockedRegistration,
         string $eventId,
@@ -563,7 +566,7 @@ final readonly class DefaultEventCheckInService implements EventCheckInService
         ?string $sessionId,
         bool $isWalkIn,
     ): void {
-        if ($lockedPass instanceof Pass) {
+        if ($lockedPass instanceof Model) {
             $passScope = $this->passScopeIds($lockedPass);
 
             if ($passScope['occurrenceId'] !== null && (string) $passScope['occurrenceId'] !== $occurrenceId) {
@@ -613,17 +616,17 @@ final readonly class DefaultEventCheckInService implements EventCheckInService
     /**
      * @return array{sessionId: ?string, occurrenceId: ?string}
      */
-    private function passScopeIds(?Pass $pass): array
+    private function passScopeIds(?Model $pass): array
     {
-        if (! $pass instanceof Pass) {
+        if (! $pass instanceof Model) {
             return ['sessionId' => null, 'occurrenceId' => null];
         }
 
         $sessionClass = ModelResolver::sessionClass();
         $occurrenceClass = ModelResolver::occurrenceClass();
-        $sessionId = $pass->session_id;
-        $occurrenceId = $pass->occurrence_id;
-        $ticketable = $pass->ticketable;
+        $sessionId = $pass->getAttribute('session_id');
+        $occurrenceId = $pass->getAttribute('occurrence_id');
+        $ticketable = $pass->getRelationValue('ticketable');
 
         if ($sessionId === null && $ticketable instanceof $sessionClass) {
             $sessionId = (string) $ticketable->getKey();
@@ -808,7 +811,7 @@ final readonly class DefaultEventCheckInService implements EventCheckInService
         return $participant;
     }
 
-    private function resolvePass(string $eventId, mixed $passId, ?RegistrationSummary $registration): ?Pass
+    private function resolvePass(string $eventId, mixed $passId, ?RegistrationSummary $registration): ?Model
     {
         if ($passId === null) {
             return null;
@@ -817,7 +820,8 @@ final readonly class DefaultEventCheckInService implements EventCheckInService
         $registrationType = $this->registrations->registrationMorphClass();
         $registrationId = $registration?->id;
 
-        $pass = Pass::query()
+        $passClass = ModelClassGuard::assertModelClass($this->passesApi->passModelClass());
+        $pass = $passClass::query()
             ->whereKey($passId)
             ->with(['ticketable', 'registration', 'holder'])
             ->when(
@@ -828,34 +832,34 @@ final readonly class DefaultEventCheckInService implements EventCheckInService
             )
             ->first();
 
-        if (! $pass instanceof Pass || ! $this->passBelongsToEvent($pass, $eventId)) {
+        if (! $pass instanceof Model || ! $this->passBelongsToEvent($pass, $eventId)) {
             throw new InvalidArgumentException('The selected pass does not belong to the selected registration.');
         }
 
         return $pass;
     }
 
-    private function passBelongsToEvent(Pass $pass, string $eventId): bool
+    private function passBelongsToEvent(Model $pass, string $eventId): bool
     {
         $sessionClass = ModelResolver::sessionClass();
         $occurrenceClass = ModelResolver::occurrenceClass();
         $eventClass = ModelResolver::eventClass();
 
-        if ($pass->session_id !== null) {
+        if ($pass->getAttribute('session_id') !== null) {
             return $sessionClass::query()
-                ->whereKey($pass->session_id)
+                ->whereKey($pass->getAttribute('session_id'))
                 ->where('event_id', $eventId)
                 ->exists();
         }
 
-        if ($pass->occurrence_id !== null) {
+        if ($pass->getAttribute('occurrence_id') !== null) {
             return $occurrenceClass::query()
-                ->whereKey($pass->occurrence_id)
+                ->whereKey($pass->getAttribute('occurrence_id'))
                 ->where('event_id', $eventId)
                 ->exists();
         }
 
-        $ticketable = $pass->ticketable;
+        $ticketable = $pass->getRelationValue('ticketable');
 
         if ($ticketable instanceof $eventClass) {
             return (string) $ticketable->getKey() === $eventId;
@@ -865,7 +869,7 @@ final readonly class DefaultEventCheckInService implements EventCheckInService
             return (string) $ticketable->getAttribute('event_id') === $eventId;
         }
 
-        $registrationId = $pass->registration_id;
+        $registrationId = $pass->getAttribute('registration_id');
 
         if ($registrationId === null) {
             return false;

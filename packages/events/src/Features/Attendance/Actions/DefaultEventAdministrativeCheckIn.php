@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Attendance\Actions;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Contracts\EventAdministrativeCheckIn;
 use AIArmada\Events\Contracts\EventCheckInService;
 use AIArmada\Events\Data\EventCheckInResult;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\Events\Platform\EventWriteGuard;
-use AIArmada\Ticketing\Features\Passes\Models\Pass;
+use AIArmada\Ticketing\Features\Passes\Api\PassesApi;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -25,6 +26,7 @@ final readonly class DefaultEventAdministrativeCheckIn implements EventAdministr
         private CatalogApi $catalog,
         private RegistrationsApi $registrations,
         private EventCheckInService $checkIn,
+        private PassesApi $passesApi,
     ) {}
 
     public function checkInPass(string $passId, mixed $actor): EventCheckInResult
@@ -36,13 +38,14 @@ final readonly class DefaultEventAdministrativeCheckIn implements EventAdministr
         }
 
         return DB::transaction(function () use ($passId, $actor): EventCheckInResult {
-            $pass = Pass::query()->whereKey($passId)
+            $passClass = ModelClassGuard::assertModelClass($this->passesApi->passModelClass());
+            $pass = $passClass::query()->whereKey($passId)
                 ->where('registration_type', $this->registrations->registrationMorphClass())
                 ->firstOrFail();
 
-            $registration = $pass->registration_id === null
+            $registration = $pass->getAttribute('registration_id') === null
                 ? null
-                : $this->registrations->summarize((string) $pass->registration_id);
+                : $this->registrations->summarize((string) $pass->getAttribute('registration_id'));
 
             if ($registration === null) {
                 throw ValidationException::withMessages(['pass_id' => 'The selected pass has no accessible event registration.']);
@@ -53,8 +56,8 @@ final readonly class DefaultEventAdministrativeCheckIn implements EventAdministr
             return $this->checkIn->checkInWithResult([
                 ...$this->actorFields($actor),
                 'event_id' => $registration->eventId,
-                'event_occurrence_id' => $pass->occurrence_id ?? $registration->occurrenceId,
-                'event_session_id' => $pass->session_id ?? $registration->sessionId,
+                'event_occurrence_id' => $pass->getAttribute('occurrence_id') ?? $registration->occurrenceId,
+                'event_session_id' => $pass->getAttribute('session_id') ?? $registration->sessionId,
                 'pass_id' => $passId,
                 'event_registration_id' => $registration->id,
                 'attendance_type' => 'registered',
