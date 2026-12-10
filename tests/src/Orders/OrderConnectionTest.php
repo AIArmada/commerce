@@ -34,10 +34,8 @@ it('lets an explicit model connection win over the package default', function ()
     config()->set('orders.database.connection', 'orders_split');
 
     try {
-        $order = new class extends Order
-        {
-            protected $connection = 'orders_explicit';
-        };
+        $order = new Order;
+        $order->setConnection('orders_explicit');
 
         expect($order->getConnectionName())->toBe('orders_explicit');
     } finally {

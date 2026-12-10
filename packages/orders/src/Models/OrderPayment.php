@@ -46,7 +46,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonInterface $updated_at
  * @property-read Order $order
  */
-class OrderPayment extends Model implements Auditable
+final class OrderPayment extends Model implements Auditable
 {
     use FormatsMoney;
     use HasCommerceAudit;
@@ -87,12 +87,12 @@ class OrderPayment extends Model implements Auditable
     protected $table = 'order_payments';
 
     /**
-     * @param  Builder<static>  $query
-     * @return Builder<static>
+     * @param  Builder<OrderPayment>  $query
+     * @return Builder<OrderPayment>
      */
     public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
-        /** @var Builder<static> $scoped */
+        /** @var Builder<OrderPayment> $scoped */
         $scoped = $this->baseScopeForOwner($query, $owner, $includeGlobal);
 
         return $scoped;

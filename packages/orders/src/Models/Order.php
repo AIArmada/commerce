@@ -84,7 +84,7 @@ use Spatie\ModelStates\HasStates;
  * @property-read Collection<int, OrderRefund> $refunds
  * @property-read Collection<int, OrderNote> $orderNotes
  */
-class Order extends Model implements Auditable
+final class Order extends Model implements Auditable
 {
     use FormatsMoney;
     use HasCommerceAudit {
@@ -183,12 +183,12 @@ class Order extends Model implements Auditable
     protected $table = 'orders';
 
     /**
-     * @param  Builder<static>  $query
-     * @return Builder<static>
+     * @param  Builder<Order>  $query
+     * @return Builder<Order>
      */
     public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
-        /** @var Builder<static> $scoped */
+        /** @var Builder<Order> $scoped */
         $scoped = $this->baseScopeForOwner($query, $owner, $includeGlobal);
 
         return $scoped;
