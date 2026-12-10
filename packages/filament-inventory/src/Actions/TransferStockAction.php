@@ -35,9 +35,9 @@ final readonly class TransferStockAction
                             ->label('From Location')
                             ->required()
                             ->searchable()
-                            ->getSearchResultsUsing(fn (string $search): array => app(StockApi::class)->searchLocations($search))
-                            ->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) && Str::isUuid($value)
-                                ? app(StockApi::class)->locationNameForMutation($value)
+                            ->getSearchResultsUsing(fn (string $search, StockApi $stockApi): array => $stockApi->searchLocations($search))
+                            ->getOptionLabelUsing(fn (mixed $value, StockApi $stockApi): ?string => is_string($value) && Str::isUuid($value)
+                                ? $stockApi->locationNameForMutation($value)
                                 : null)
                             ->live()
                             ->afterStateUpdated(fn (callable $set) => $set('to_location_id', null)),
@@ -46,16 +46,16 @@ final readonly class TransferStockAction
                             ->label('To Location')
                             ->required()
                             ->searchable()
-                            ->getSearchResultsUsing(function (string $search, callable $get): array {
+                            ->getSearchResultsUsing(function (string $search, callable $get, StockApi $stockApi): array {
                                 $fromLocationId = $get('from_location_id');
 
-                                return app(StockApi::class)->searchLocations(
+                                return $stockApi->searchLocations(
                                     $search,
                                     is_string($fromLocationId) && Str::isUuid($fromLocationId) ? $fromLocationId : null,
                                 );
                             })
-                            ->getOptionLabelUsing(fn (mixed $value): ?string => is_string($value) && Str::isUuid($value)
-                                ? app(StockApi::class)->locationNameForMutation($value)
+                            ->getOptionLabelUsing(fn (mixed $value, StockApi $stockApi): ?string => is_string($value) && Str::isUuid($value)
+                                ? $stockApi->locationNameForMutation($value)
                                 : null),
 
                         TextInput::make('quantity')
@@ -71,7 +71,7 @@ final readonly class TransferStockAction
                     ->rows(2)
                     ->placeholder('Optional notes for this transfer...'),
             ])
-            ->action(function (Model $record, array $data): void {
+            ->action(function (Model $record, array $data, StockApi $stockApi): void {
                 $fromLocationId = $data['from_location_id'] ?? null;
                 $toLocationId = $data['to_location_id'] ?? null;
 
@@ -95,7 +95,7 @@ final readonly class TransferStockAction
                 }
 
                 if (InventoryOwnerScope::isEnabled()) {
-                    $allowedLocationCount = app(StockApi::class)->countWritableLocations([$fromLocationId, $toLocationId]);
+                    $allowedLocationCount = $stockApi->countWritableLocations([$fromLocationId, $toLocationId]);
 
                     if ($allowedLocationCount !== 2) {
                         Notification::make()
@@ -109,7 +109,7 @@ final readonly class TransferStockAction
                 }
 
                 try {
-                    app(StockApi::class)->transferStock(
+                    $stockApi->transferStock(
                         inventoryableType: $record->getMorphClass(),
                         inventoryableId: (string) $record->getKey(),
                         fromLocationId: $fromLocationId,
@@ -119,8 +119,8 @@ final readonly class TransferStockAction
                         userId: filament()->auth()->id() === null ? null : (string) filament()->auth()->id(),
                     );
 
-                    $fromLocationName = app(StockApi::class)->locationNameForMutation($fromLocationId);
-                    $toLocationName = app(StockApi::class)->locationNameForMutation($toLocationId);
+                    $fromLocationName = $stockApi->locationNameForMutation($fromLocationId);
+                    $toLocationName = $stockApi->locationNameForMutation($toLocationId);
 
                     Notification::make()
                         ->title('Stock Transferred')

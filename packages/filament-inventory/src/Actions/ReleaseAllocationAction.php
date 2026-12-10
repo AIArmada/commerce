@@ -23,8 +23,8 @@ final readonly class ReleaseAllocationAction
             ->requiresConfirmation()
             ->modalHeading('Release Allocation')
             ->modalDescription('This will release the allocated inventory back to available stock.')
-            ->action(function (Model $record): void {
-                $released = app(ReservationsApi::class)->releaseAllocation((string) $record->getKey());
+            ->action(function (Model $record, ReservationsApi $reservationsApi): void {
+                $released = $reservationsApi->releaseAllocation((string) $record->getKey());
 
                 if ($released <= 0) {
                     Notification::make()

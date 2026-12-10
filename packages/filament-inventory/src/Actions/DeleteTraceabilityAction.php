@@ -13,6 +13,6 @@ final readonly class DeleteTraceabilityAction
     public static function make(?string $name = null): DeleteAction
     {
         return DeleteAction::make($name)
-            ->using(static fn (Model $record): bool => app(TraceabilityApi::class)->deleteTraceabilityRecord((string) $record->getKey()));
+            ->using(static fn (Model $record, TraceabilityApi $traceabilityApi): bool => $traceabilityApi->deleteTraceabilityRecord((string) $record->getKey()));
     }
 }

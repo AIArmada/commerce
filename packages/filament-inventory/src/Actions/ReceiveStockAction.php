@@ -35,8 +35,8 @@ final readonly class ReceiveStockAction
                             ->label('Receiving Location')
                             ->required()
                             ->searchable()
-                            ->getSearchResultsUsing(fn (string $search): array => app(StockApi::class)->searchLocations($search))
-                            ->getOptionLabelUsing(fn (mixed $value): ?string => app(StockApi::class)->locationNameForMutation(is_scalar($value) ? (string) $value : null)),
+                            ->getSearchResultsUsing(fn (string $search, StockApi $stockApi): array => $stockApi->searchLocations($search))
+                            ->getOptionLabelUsing(fn (mixed $value, StockApi $stockApi): ?string => $stockApi->locationNameForMutation(is_scalar($value) ? (string) $value : null)),
 
                         TextInput::make('quantity')
                             ->label('Quantity Received')
@@ -66,10 +66,10 @@ final readonly class ReceiveStockAction
                     ->rows(2)
                     ->placeholder('Quality notes, inspection results, etc...'),
             ])
-            ->action(function (Model $record, array $data): void {
+            ->action(function (Model $record, array $data, StockApi $stockApi): void {
                 $locationId = (string) $data['location_id'];
 
-                $isAllowed = app(StockApi::class)->locationExistsForMutation($locationId);
+                $isAllowed = $stockApi->locationExistsForMutation($locationId);
 
                 if (! $isAllowed) {
                     Notification::make()
@@ -90,7 +90,7 @@ final readonly class ReceiveStockAction
                     $reason = implode(' - ', $parts);
                 }
 
-                app(StockApi::class)->receiveStock(
+                $stockApi->receiveStock(
                     inventoryableType: $record->getMorphClass(),
                     inventoryableId: (string) $record->getKey(),
                     locationId: $locationId,

@@ -17,13 +17,13 @@ final readonly class DeleteTraceabilityBulkAction
     {
         return DeleteBulkAction::make($name)
             ->authorizeIndividualRecords('delete')
-            ->using(static function (DeleteBulkAction $action, Collection | LazyCollection $records): void {
+            ->using(static function (DeleteBulkAction $action, Collection | LazyCollection $records, TraceabilityApi $traceabilityApi): void {
                 $reported = false;
 
                 foreach ($records as $record) {
                     try {
                         if (! $record instanceof Model
-                            || ! app(TraceabilityApi::class)->deleteTraceabilityRecord((string) $record->getKey())) {
+                            || ! $traceabilityApi->deleteTraceabilityRecord((string) $record->getKey())) {
                             $action->reportBulkProcessingFailure();
                         }
                     } catch (Throwable $exception) {

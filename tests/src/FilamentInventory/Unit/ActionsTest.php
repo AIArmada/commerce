@@ -16,9 +16,12 @@ use AIArmada\FilamentInventory\Actions\ReleaseAllocationAction;
 use AIArmada\FilamentInventory\Actions\ShipStockAction;
 use AIArmada\FilamentInventory\Actions\TransferStockAction;
 use AIArmada\Inventory\Enums\ReorderSuggestionStatus;
+use AIArmada\Inventory\Features\Replenishment\Api\ReplenishmentApi;
 use AIArmada\Inventory\Features\Replenishment\Models\InventoryReorderSuggestion;
+use AIArmada\Inventory\Features\Reservations\Api\ReservationsApi;
 use AIArmada\Inventory\Features\Reservations\Facades\InventoryAllocation as InventoryAllocationFacade;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
@@ -58,7 +61,7 @@ it('executes receive stock action and creates inventory', function (): void {
         'supplier' => 'ACME',
         'received_at' => now()->toDateString(),
         'notes' => 'ok',
-    ]);
+    ], app(StockApi::class));
 
     $level = InventoryLevel::query()
         ->where('inventoryable_type', $item->getMorphClass())
@@ -90,7 +93,7 @@ it('rejects insufficient stock without changing the inventory', function (): voi
             'tracking_number' => 'TRK',
             'shipped_at' => now(),
             'notes' => 'ship',
-        ]);
+        ], app(StockApi::class));
     })->not->toThrow(Exception::class);
 
     expect(app(InventoryService::class)->getLevel($item, $location->id)?->quantity_on_hand)->toBe(3)
@@ -114,7 +117,7 @@ it('executes transfer stock action and moves stock between locations', function 
         'to_location_id' => $to->id,
         'quantity' => 3,
         'notes' => 'move',
-    ]);
+    ], app(StockApi::class));
 
     $fromLevel = InventoryLevel::query()->where('location_id', $from->id)->first();
     $toLevel = InventoryLevel::query()->where('location_id', $to->id)->first();
@@ -143,7 +146,7 @@ it('executes adjust stock action and sets new quantity', function (): void {
         'new_quantity' => 4,
         'reason' => 'correction',
         'notes' => 'adjust',
-    ]);
+    ], app(StockApi::class));
 
     $level = InventoryLevel::query()->where('location_id', $location->id)->first();
     expect((int) $level?->quantity_on_hand)->toBe(4);
@@ -176,7 +179,7 @@ it('prevents forged cross-tenant location IDs in stock actions when owner scopin
         'location_id' => $locationB->id,
         'quantity' => 5,
         'received_at' => now(),
-    ]);
+    ], app(StockApi::class));
 
     $levelB = InventoryLevel::query()
         ->where('inventoryable_type', $item->getMorphClass())
@@ -202,7 +205,7 @@ it('prevents forged cross-tenant location IDs in stock actions when owner scopin
         'location_id' => $locationB->id,
         'quantity' => 1,
         'shipped_at' => now(),
-    ]);
+    ], app(StockApi::class));
 
     $levelAAfter = InventoryLevel::query()->where('location_id', $locationA->id)->first();
     expect((int) $levelAAfter?->quantity_on_hand)->toBe(10);
@@ -214,7 +217,7 @@ it('prevents forged cross-tenant location IDs in stock actions when owner scopin
         'location_id' => $locationB->id,
         'new_quantity' => 1,
         'reason' => 'correction',
-    ]);
+    ], app(StockApi::class));
 
     $levelAAfterAdjust = InventoryLevel::query()->where('location_id', $locationA->id)->first();
     expect((int) $levelAAfterAdjust?->quantity_on_hand)->toBe(10);
@@ -226,7 +229,7 @@ it('prevents forged cross-tenant location IDs in stock actions when owner scopin
         'from_location_id' => $locationA->id,
         'to_location_id' => $locationB->id,
         'quantity' => 3,
-    ]);
+    ], app(StockApi::class));
 
     $levelATransfer = InventoryLevel::query()->where('location_id', $locationA->id)->first();
     expect((int) $levelATransfer?->quantity_on_hand)->toBe(10);
@@ -271,7 +274,7 @@ it('prevents releasing allocations outside the current owner context', function 
     $release = ReleaseAllocationAction::make()->getActionFunction();
     expect($release)->not()->toBeNull();
 
-    $release($allocation);
+    $release($allocation, app(ReservationsApi::class));
 
     setFilamentInventoryOwnerResolver($ownerB);
 
@@ -308,7 +311,7 @@ it('prevents approving reorder suggestions outside the current owner context', f
 
     $approve = ApproveReorderSuggestionAction::make()->getActionFunction();
     expect($approve)->not()->toBeNull();
-    $approve($suggestion);
+    $approve($suggestion, app(ReplenishmentApi::class));
 
     $suggestion->refresh();
     expect($suggestion->status->value)->toBe('pending');
@@ -322,7 +325,7 @@ it('does not change reorder suggestion when approve is a no-op', function (): vo
 
     $approve = ApproveReorderSuggestionAction::make()->getActionFunction();
     expect($approve)->not()->toBeNull();
-    $approve($suggestion);
+    $approve($suggestion, app(ReplenishmentApi::class));
 
     $suggestion->refresh();
     expect($suggestion->status->value)->toBe('approved');
@@ -337,7 +340,7 @@ it('does not change reorder suggestion when reject is a no-op', function (): voi
 
     $reject = RejectReorderSuggestionAction::make()->getActionFunction();
     expect($reject)->not()->toBeNull();
-    $reject($suggestion);
+    $reject($suggestion, app(ReplenishmentApi::class));
 
     $suggestion->refresh();
     expect($suggestion->status->value)->toBe('received');
@@ -368,7 +371,7 @@ it('rejects all stock mutations against tenant-visible global locations', functi
         ];
 
         foreach ($actions as [$action, $data]) {
-            ($action->getActionFunction())($item, $data);
+            ($action->getActionFunction())($item, $data, app(StockApi::class));
         }
 
         expect(app(InventoryService::class)->getLevel($item, $owned->id)?->quantity_on_hand)->toBe(5)
@@ -388,8 +391,8 @@ it('does not approve or reject tenant-visible global reorder suggestions', funct
     OwnerContext::withOwner($owner, function () use ($suggestion): void {
         expect(InventoryReorderSuggestion::query()->whereKey($suggestion->id)->exists())->toBeTrue();
 
-        (ApproveReorderSuggestionAction::make()->getActionFunction())($suggestion);
-        (RejectReorderSuggestionAction::make()->getActionFunction())($suggestion);
+        (ApproveReorderSuggestionAction::make()->getActionFunction())($suggestion, app(ReplenishmentApi::class));
+        (RejectReorderSuggestionAction::make()->getActionFunction())($suggestion, app(ReplenishmentApi::class));
     });
 
     OwnerContext::withOwner(null, function () use ($suggestion): void {

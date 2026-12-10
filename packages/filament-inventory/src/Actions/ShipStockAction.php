@@ -36,8 +36,8 @@ final readonly class ShipStockAction
                             ->label('Shipping From')
                             ->required()
                             ->searchable()
-                            ->getSearchResultsUsing(fn (string $search): array => app(StockApi::class)->searchLocations($search))
-                            ->getOptionLabelUsing(fn (mixed $value): ?string => app(StockApi::class)->locationNameForMutation(is_scalar($value) ? (string) $value : null)),
+                            ->getSearchResultsUsing(fn (string $search, StockApi $stockApi): array => $stockApi->searchLocations($search))
+                            ->getOptionLabelUsing(fn (mixed $value, StockApi $stockApi): ?string => $stockApi->locationNameForMutation(is_scalar($value) ? (string) $value : null)),
 
                         TextInput::make('quantity')
                             ->label('Quantity to Ship')
@@ -72,10 +72,10 @@ final readonly class ShipStockAction
                     ->rows(2)
                     ->placeholder('Shipping notes, special instructions, etc...'),
             ])
-            ->action(function (Model $record, array $data): void {
+            ->action(function (Model $record, array $data, StockApi $stockApi): void {
                 $locationId = (string) $data['location_id'];
 
-                $isAllowed = app(StockApi::class)->locationExistsForMutation($locationId);
+                $isAllowed = $stockApi->locationExistsForMutation($locationId);
 
                 if (! $isAllowed) {
                     Notification::make()
@@ -98,7 +98,7 @@ final readonly class ShipStockAction
                 }
 
                 try {
-                    app(StockApi::class)->shipStock(
+                    $stockApi->shipStock(
                         inventoryableType: $record->getMorphClass(),
                         inventoryableId: (string) $record->getKey(),
                         locationId: $locationId,

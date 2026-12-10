@@ -17,13 +17,13 @@ final readonly class DeleteInventoryLevelBulkAction
     {
         return DeleteBulkAction::make($name)
             ->authorizeIndividualRecords('delete')
-            ->using(static function (DeleteBulkAction $action, Collection | LazyCollection $records): void {
+            ->using(static function (DeleteBulkAction $action, Collection | LazyCollection $records, StockApi $stockApi): void {
                 $reported = false;
 
                 foreach ($records as $record) {
                     try {
                         if (! $record instanceof Model
-                            || ! app(StockApi::class)->deleteLevel((string) $record->getKey())) {
+                            || ! $stockApi->deleteLevel((string) $record->getKey())) {
                             $action->reportBulkProcessingFailure();
                         }
                     } catch (Throwable $exception) {

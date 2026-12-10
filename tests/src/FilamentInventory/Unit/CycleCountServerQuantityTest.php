@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Inventory\Fixtures\InventoryItem;
 use AIArmada\FilamentInventory\Actions\CycleCountAction;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
@@ -23,7 +24,7 @@ it('records a cycle count using server-side quantity and preserves exact movemen
         'location_id' => $location->id,
         'counted_quantity' => $counted,
         ...$submitted,
-    ]);
+    ], app(StockApi::class));
 
     $level = InventoryLevel::query()
         ->where('inventoryable_type', $item->getMorphClass())

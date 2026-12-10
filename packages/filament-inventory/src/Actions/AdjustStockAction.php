@@ -33,8 +33,8 @@ final readonly class AdjustStockAction
                             ->label('Location')
                             ->required()
                             ->searchable()
-                            ->getSearchResultsUsing(fn (string $search): array => app(StockApi::class)->searchLocations($search))
-                            ->getOptionLabelUsing(fn (mixed $value): ?string => app(StockApi::class)->locationNameForMutation(is_scalar($value) ? (string) $value : null)),
+                            ->getSearchResultsUsing(fn (string $search, StockApi $stockApi): array => $stockApi->searchLocations($search))
+                            ->getOptionLabelUsing(fn (mixed $value, StockApi $stockApi): ?string => $stockApi->locationNameForMutation(is_scalar($value) ? (string) $value : null)),
 
                         TextInput::make('new_quantity')
                             ->label('New Quantity')
@@ -64,10 +64,10 @@ final readonly class AdjustStockAction
                     ->rows(2)
                     ->placeholder('Optional notes for this adjustment...'),
             ])
-            ->action(function (Model $record, array $data): void {
+            ->action(function (Model $record, array $data, StockApi $stockApi): void {
                 $locationId = (string) $data['location_id'];
 
-                $isAllowed = app(StockApi::class)->locationExistsForMutation($locationId);
+                $isAllowed = $stockApi->locationExistsForMutation($locationId);
 
                 if (! $isAllowed) {
                     Notification::make()
@@ -79,7 +79,7 @@ final readonly class AdjustStockAction
                     return;
                 }
 
-                $movement = app(StockApi::class)->adjustStock(
+                $movement = $stockApi->adjustStock(
                     inventoryableType: $record->getMorphClass(),
                     inventoryableId: (string) $record->getKey(),
                     locationId: $locationId,

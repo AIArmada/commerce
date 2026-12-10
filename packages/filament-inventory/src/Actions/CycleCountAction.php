@@ -32,15 +32,15 @@ final readonly class CycleCountAction
                             ->label('Location')
                             ->required()
                             ->searchable()
-                            ->getSearchResultsUsing(fn (string $search): array => app(StockApi::class)->searchLocations($search))
-                            ->getOptionLabelUsing(fn (mixed $value): ?string => app(StockApi::class)->locationNameForMutation(is_scalar($value) ? (string) $value : null))
+                            ->getSearchResultsUsing(fn (string $search, StockApi $stockApi): array => $stockApi->searchLocations($search))
+                            ->getOptionLabelUsing(fn (mixed $value, StockApi $stockApi): ?string => $stockApi->locationNameForMutation(is_scalar($value) ? (string) $value : null))
                             ->live()
-                            ->afterStateUpdated(function ($state, callable $set, Model $record): void {
+                            ->afterStateUpdated(function ($state, callable $set, Model $record, StockApi $stockApi): void {
                                 if ($state === null) {
                                     return;
                                 }
 
-                                $isAllowed = app(StockApi::class)->locationExistsForMutation((string) $state);
+                                $isAllowed = $stockApi->locationExistsForMutation((string) $state);
 
                                 if (! $isAllowed) {
                                     $set('system_quantity', 0);
@@ -48,7 +48,7 @@ final readonly class CycleCountAction
                                     return;
                                 }
 
-                                $set('system_quantity', app(StockApi::class)->onHandQuantity(
+                                $set('system_quantity', $stockApi->onHandQuantity(
                                     $record->getMorphClass(),
                                     (string) $record->getKey(),
                                     (string) $state,
@@ -73,10 +73,10 @@ final readonly class CycleCountAction
                             ->maxLength(100),
                     ]),
             ])
-            ->action(function (Model $record, array $data): void {
+            ->action(function (Model $record, array $data, StockApi $stockApi): void {
                 $locationId = $data['location_id'];
 
-                $isAllowed = app(StockApi::class)->locationExistsForMutation((string) $locationId);
+                $isAllowed = $stockApi->locationExistsForMutation((string) $locationId);
 
                 if (! $isAllowed) {
                     Notification::make()
@@ -91,7 +91,7 @@ final readonly class CycleCountAction
                 $countedQuantity = (int) $data['counted_quantity'];
                 $counter = isset($data['counter']) ? (string) $data['counter'] : null;
 
-                $movement = app(StockApi::class)->adjustStock(
+                $movement = $stockApi->adjustStock(
                     inventoryableType: $record->getMorphClass(),
                     inventoryableId: (string) $record->getKey(),
                     locationId: (string) $locationId,

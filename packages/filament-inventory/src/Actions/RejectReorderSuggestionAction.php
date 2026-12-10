@@ -19,8 +19,8 @@ final readonly class RejectReorderSuggestionAction
             ->color('danger')
             ->requiresConfirmation()
             ->authorize('update')
-            ->action(function (Model $record): void {
-                if (! app(ReplenishmentApi::class)->isReorderSuggestionWritable((string) $record->getKey())) {
+            ->action(function (Model $record, ReplenishmentApi $replenishmentApi): void {
+                if (! $replenishmentApi->isReorderSuggestionWritable((string) $record->getKey())) {
                     Notification::make()
                         ->title('Not allowed')
                         ->body('This record is not writable in the current owner context.')
@@ -30,7 +30,7 @@ final readonly class RejectReorderSuggestionAction
                     return;
                 }
 
-                $rejected = app(ReplenishmentApi::class)->rejectReorderSuggestion((string) $record->getKey());
+                $rejected = $replenishmentApi->rejectReorderSuggestion((string) $record->getKey());
 
                 if (! $rejected) {
                     Notification::make()
