@@ -136,6 +136,6 @@ describe('Price Model - Extended Tests', function (): void {
 
         expect($price->min_quantity)->toBe(1)
             ->and($price->currency)->toBe('MYR')
-            ->and($price->getTable())->toBe(config('pricing.database.tables.prices', 'prices'));
+            ->and($price->getTable())->toBe('prices');
     });
 });

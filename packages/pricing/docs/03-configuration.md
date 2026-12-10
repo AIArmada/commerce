@@ -14,19 +14,6 @@ The configuration file is located at `config/pricing.php`.
 return [
     /*
     |--------------------------------------------------------------------------
-    | Database
-    |--------------------------------------------------------------------------
-    */
-    'database' => [
-        'tables' => [
-            'prices' => 'prices',
-            'price_lists' => 'price_lists',
-            'price_tiers' => 'price_tiers',
-        ],
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
     | Defaults
     |--------------------------------------------------------------------------
     */
@@ -57,11 +44,10 @@ return [
 
 ### Database
 
-| Key | Default | Description |
-|-----|---------|-------------|
-| `database.tables.prices` | `'prices'` | Table name for prices |
-| `database.tables.price_lists` | `'price_lists'` | Table name for price lists |
-| `database.tables.price_tiers` | `'price_tiers'` | Table name for price tiers |
+Table names are canonical literals shared by the models, relations, and migrations (`prices`, `price_lists`, `price_tiers`). There is no `database` config section and no table remapping.
+
+> [!warning]
+> Breaking change: installs that published the old `pricing.database.tables.*` keys must rename their tables to the canonical names (or point a connection prefix at them) before upgrading. The published config keys are ignored and removed.
 
 ### Defaults
 

@@ -161,7 +161,7 @@ describe('PriceTier Model - Extended Tests', function (): void {
 
         expect($tier->min_quantity)->toBe(1)
             ->and($tier->currency)->toBe('MYR')
-            ->and($tier->getTable())->toBe(config('pricing.database.tables.price_tiers', 'price_tiers'));
+            ->and($tier->getTable())->toBe('price_tiers');
     });
 
     it('persists tier quantities and amounts as integers', function (): void {

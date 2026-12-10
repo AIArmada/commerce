@@ -3,14 +3,6 @@
 declare(strict_types=1);
 
 return [
-    'database' => [
-        'tables' => [
-            'prices' => 'prices',
-            'price_lists' => 'price_lists',
-            'price_tiers' => 'price_tiers',
-        ],
-    ],
-
     'defaults' => [
         'currency' => 'MYR',
     ],

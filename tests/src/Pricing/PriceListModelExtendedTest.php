@@ -135,7 +135,7 @@ describe('PriceList Model - Extended Tests', function (): void {
         expect($priceList->priority)->toBe(0)
             ->and($priceList->is_default)->toBeFalse()
             ->and($priceList->is_active)->toBeTrue()
-            ->and($priceList->getTable())->toBe(config('pricing.database.tables.price_lists', 'price_lists'));
+            ->and($priceList->getTable())->toBe('price_lists');
     });
 
     describe('forOwner scope', function (): void {

@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('pricing.database.tables.prices', 'prices'), function (Blueprint $table): void {
+        Schema::create('prices', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('price_list_id');
 

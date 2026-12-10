@@ -46,7 +46,7 @@ keywords:
 ## Key surfaces
 - Models: `Price`, `PriceList`, `PriceTier`
 - Actions/Services: `Actions/ApplyPromotionalAdjustment`, `Services/PriceCalculator`, `Support/CustomerPriceResolver`, `Support/PromotionalPriceResolver`, `Support/SegmentPriceResolver`, `Support/TierResolver`
-- Config `pricing.php`: `database` (→ `tables.prices`, `tables.price_lists`, `tables.price_tiers`), `defaults` (→ `currency`), `features` (→ `promotional.enabled`, `owner.enabled`, `owner.include_global`, `owner.auto_assign_on_create`)
+- Config `pricing.php`: `defaults` (→ `currency`), `features` (→ `promotional.enabled`, `owner.enabled`, `owner.include_global`, `owner.auto_assign_on_create`); table names are canonical literals (`prices`, `price_lists`, `price_tiers`)
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

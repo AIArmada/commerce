@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('pricing.database.tables.price_lists', 'price_lists');
+        $tableName = 'price_lists';
         $connection = Schema::getConnection();
 
         Schema::create($tableName, function (Blueprint $table) use ($tableName): void {

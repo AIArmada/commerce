@@ -203,38 +203,6 @@ Price tiers are logged with these fields: `min_quantity`, `max_quantity`, `amoun
 
 ---
 
-## Table Name Configuration
+## Table Names
 
-All models use configurable table names:
-
-```php
-// In PriceList model
-public function getTable(): string
-{
-    return config('pricing.database.tables.price_lists', 'price_lists');
-}
-
-// In Price model
-public function getTable(): string
-{
-    return config('pricing.database.tables.prices', 'prices');
-}
-
-// In PriceTier model
-public function getTable(): string
-{
-    return config('pricing.database.tables.price_tiers', 'price_tiers');
-}
-```
-
-Configure in `config/pricing.php`:
-
-```php
-'database' => [
-    'tables' => [
-        'prices' => 'custom_prices',
-        'price_lists' => 'custom_price_lists',
-        'price_tiers' => 'custom_price_tiers',
-    ],
-],
-```
+All models declare canonical literal table names: `price_lists` (`PriceList`), `prices` (`Price`), and `price_tiers` (`PriceTier`). There is no table remapping config; rename custom tables to the canonical names before upgrading. See [03-configuration.md](03-configuration.md).
