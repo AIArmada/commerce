@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Inventory\Enums\BackorderPriority;
 use AIArmada\Inventory\Features\Backorders\Models\InventoryBackorder;
-use AIArmada\Inventory\Features\Backorders\Persistence\BackorderService;
+use AIArmada\Inventory\Features\Backorders\Actions\BackorderService;
 use AIArmada\Inventory\Features\Backorders\States\Cancelled;
 use AIArmada\Inventory\Features\Backorders\States\Expired;
 use AIArmada\Inventory\Features\Backorders\States\Fulfilled;

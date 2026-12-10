@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Inventory\Features\Replenishment\Persistence;
+namespace AIArmada\Inventory\Features\Replenishment\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Inventory\Enums\DemandPeriodType;

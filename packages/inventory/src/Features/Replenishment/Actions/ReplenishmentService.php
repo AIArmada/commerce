@@ -2,12 +2,10 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Inventory\Features\Replenishment\Persistence;
+namespace AIArmada\Inventory\Features\Replenishment\Actions;
 
 use AIArmada\Inventory\Enums\ReorderSuggestionStatus;
 use AIArmada\Inventory\Enums\ReorderUrgency;
-use AIArmada\Inventory\Features\Replenishment\Actions\AdvanceReorderSuggestion;
-use AIArmada\Inventory\Features\Replenishment\Actions\ApproveReorderSuggestion;
 use AIArmada\Inventory\Features\Replenishment\Models\InventoryReorderSuggestion;
 use AIArmada\Inventory\Features\Replenishment\Models\InventorySupplierLeadtime;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;

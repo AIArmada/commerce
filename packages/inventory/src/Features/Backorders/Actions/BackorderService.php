@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Inventory\Features\Backorders\Persistence;
+namespace AIArmada\Inventory\Features\Backorders\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Inventory\Enums\BackorderPriority;

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Inventory\Features\Replenishment;
 
+use AIArmada\Inventory\Features\Replenishment\Actions\DemandForecastService;
+use AIArmada\Inventory\Features\Replenishment\Actions\ReplenishmentService;
 use AIArmada\Inventory\Features\Replenishment\Api\ReorderSuggestionCounts;
 use AIArmada\Inventory\Features\Replenishment\Api\ReplenishmentApi;
-use AIArmada\Inventory\Features\Replenishment\Persistence\DemandForecastService;
-use AIArmada\Inventory\Features\Replenishment\Persistence\ReplenishmentService;
 use AIArmada\Inventory\Features\Replenishment\Queries\EloquentReplenishmentApi;
 use AIArmada\Inventory\Features\Replenishment\Queries\ReorderSuggestionCountsQuery;
 use AIArmada\Inventory\Platform\FeatureModule as FeatureModuleContract;

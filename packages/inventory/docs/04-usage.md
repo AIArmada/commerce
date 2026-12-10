@@ -548,7 +548,7 @@ $snapshots = $valuationService->getSnapshotsForRange(CostingMethod::Fifo, $from,
 ## Demand Forecasting
 
 ```php
-use AIArmada\Inventory\Features\Replenishment\Persistence\DemandForecastService;
+use AIArmada\Inventory\Features\Replenishment\Actions\DemandForecastService;
 
 $forecast = app(DemandForecastService::class);
 
@@ -569,7 +569,7 @@ $trend = $forecast->calculateTrend($product); // positive = increasing, negative
 ## Replenishment
 
 ```php
-use AIArmada\Inventory\Features\Replenishment\Persistence\ReplenishmentService;
+use AIArmada\Inventory\Features\Replenishment\Actions\ReplenishmentService;
 
 $replenishment = app(ReplenishmentService::class);
 
