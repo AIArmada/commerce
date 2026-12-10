@@ -13,6 +13,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
+use AIArmada\Vouchers\Concerns\HasStates;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Features\Lifecycle\Actions\DeleteVoucher;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherDepletion;
@@ -37,7 +38,6 @@ use LogicException;
 use OwenIt\Auditing\Contracts\Auditable;
 use RuntimeException;
 use Spatie\Activitylog\Support\LogOptions;
-use Spatie\ModelStates\HasStates;
 use Throwable;
 
 /**
