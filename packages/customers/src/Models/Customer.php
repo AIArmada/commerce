@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
@@ -16,8 +17,8 @@ use AIArmada\Contacting\Contracts\ContactMethodNormalizer;
 use AIArmada\Contacting\Data\ContactMethodData;
 use AIArmada\Contacting\Data\MissingValue;
 use AIArmada\Contacting\Features\ContactMethods\Actions\ValidateContactMethodData;
+use AIArmada\Contacting\Features\ContactMethods\Api\ContactMethodsApi;
 use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
-use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
 use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 use AIArmada\Customers\Concerns\HasCustomerLifecycle;
 use AIArmada\Customers\Concerns\HasCustomerSegmentation;
@@ -148,7 +149,7 @@ class Customer extends Model implements Auditable, HasMedia
     }
 
     /** @param ContactMethodData|array<array-key, mixed> $data */
-    public function addContactMethod(ContactMethodData | array $data): ContactMethod
+    public function addContactMethod(ContactMethodData | array $data): Model
     {
         if (static::ownerScopeConfig()->enabled) {
             OwnerWriteGuard::findOrFailForOwner(static::class, $this->getKey());
@@ -185,7 +186,7 @@ class Customer extends Model implements Auditable, HasMedia
         return $this->createCanonicalContactMethod($data);
     }
 
-    private function findExistingContactEmail(string $email): ?ContactMethod
+    private function findExistingContactEmail(string $email): ?Model
     {
         if (! $this->exists) {
             return null;
@@ -197,8 +198,7 @@ class Customer extends Model implements Auditable, HasMedia
             return null;
         }
 
-        $query = ContactMethod::query()
-            ->withoutOwnerScope()
+        $query = $this->contactMethodQuery()
             ->where('contactable_type', $this->getMorphClass())
             ->where('contactable_id', $this->getKey())
             ->where('type', 'email');
@@ -209,7 +209,7 @@ class Customer extends Model implements Auditable, HasMedia
         return $query->first();
     }
 
-    private function findExistingContactPhone(ContactMethodData $data): ?ContactMethod
+    private function findExistingContactPhone(ContactMethodData $data): ?Model
     {
         if (! $this->exists) {
             return null;
@@ -223,8 +223,7 @@ class Customer extends Model implements Auditable, HasMedia
             $countryCode ?? config('contacting.defaults.country_code'),
         );
 
-        $query = ContactMethod::query()
-            ->withoutOwnerScope()
+        $query = $this->contactMethodQuery()
             ->where('contactable_type', $this->getMorphClass())
             ->where('contactable_id', $this->getKey())
             ->where('type', $data->type);
@@ -250,8 +249,7 @@ class Customer extends Model implements Auditable, HasMedia
             return;
         }
 
-        $query = ContactMethod::query()
-            ->withoutOwnerScope()
+        $query = $this->contactMethodQuery()
             ->where('contactable_type', $this->getMorphClass())
             ->where('type', 'email');
 
@@ -269,14 +267,22 @@ class Customer extends Model implements Auditable, HasMedia
         }
     }
 
-    /** @param Builder<ContactMethod> $query */
+    /** @return Builder<Model> */
+    private function contactMethodQuery(): Builder
+    {
+        $contactMethodClass = ModelClassGuard::assertModelClass(app(ContactMethodsApi::class)->contactMethodModelClass());
+
+        return $contactMethodClass::query()->withoutGlobalScope(OwnerScope::class);
+    }
+
+    /** @param Builder<Model> $query */
     private function constrainContactEmailMatch(Builder $query, string $normalizedEmail): void
     {
         $query->where('normalized_value', $normalizedEmail);
     }
 
     /**
-     * @param  Builder<ContactMethod>  $query
+     * @param  Builder<Model>  $query
      */
     private function constrainContactQueryToCustomerOwner(Builder $query): void
     {

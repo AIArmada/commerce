@@ -6,8 +6,8 @@ namespace AIArmada\Customers\Features\Identity\Actions;
 
 use AIArmada\Addressing\Contracts\AddressAttachmentWriter;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
-use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
-use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
+use AIArmada\Contacting\Features\ContactMethods\Api\ContactMethodsApi;
+use AIArmada\Contacting\Features\SocialProfiles\Api\SocialProfilesApi;
 use AIArmada\Customers\Features\Identity\Api\CustomerDependentsCleaner;
 use AIArmada\Customers\Features\Segmentation\Api\CustomerMembershipCleaner;
 use AIArmada\Customers\Models\Customer;
@@ -19,6 +19,8 @@ final readonly class CleanupCustomerDependents implements CustomerDependentsClea
     public function __construct(
         private AddressAttachmentWriter $addresses,
         private CustomerMembershipCleaner $memberships,
+        private ContactMethodsApi $contactMethods,
+        private SocialProfilesApi $socialProfiles,
     ) {}
 
     public function cleanup(string $customerId): void
@@ -33,16 +35,19 @@ final readonly class CleanupCustomerDependents implements CustomerDependentsClea
             $this->addresses->detachAll($customer->getMorphClass(), $customerId);
             $customer->notes()->delete();
             $this->memberships->cleanup($customerId);
-            $customer->contactMethods()->eachById(static function (ContactMethod $contactMethod): void {
-                if (! $contactMethod->delete()) {
+
+            foreach ($customer->contactMethods()->orderBy('id')->pluck('id')->all() as $contactMethodId) {
+                if (! $this->contactMethods->deleteContactMethod((string) $contactMethodId)) {
                     throw new RuntimeException('Customer dependent deletion was cancelled.');
                 }
-            });
-            $customer->socialProfiles()->eachById(static function (SocialProfile $socialProfile): void {
-                if (! $socialProfile->delete()) {
+            }
+
+            foreach ($customer->socialProfiles()->orderBy('id')->pluck('id')->all() as $socialProfileId) {
+                if (! $this->socialProfiles->deleteSocialProfile((string) $socialProfileId)) {
                     throw new RuntimeException('Customer dependent deletion was cancelled.');
                 }
-            });
+            }
+
             $customer->media()->eachById(static function (Media $medium): void {
                 if (! $medium->delete()) {
                     throw new RuntimeException('Customer dependent deletion was cancelled.');
