@@ -6,7 +6,7 @@ namespace AIArmada\Events\Features\Venues\Models;
 
 use AIArmada\Events\Data\FacilityAvailability;
 use AIArmada\Events\Database\Factories\VenueFacilityFactory;
-use AIArmada\Events\Platform\Traits\HasAddresses;
+use AIArmada\Events\Traits\HasAddresses;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;

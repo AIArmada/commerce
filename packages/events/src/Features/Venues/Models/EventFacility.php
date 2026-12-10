@@ -7,7 +7,7 @@ namespace AIArmada\Events\Features\Venues\Models;
 use AIArmada\Events\Database\Factories\EventFacilityFactory;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\ScopesByEventOwner;
-use AIArmada\Events\Platform\Traits\HasAddresses;
+use AIArmada\Events\Traits\HasAddresses;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;

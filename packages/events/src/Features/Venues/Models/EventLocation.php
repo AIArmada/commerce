@@ -10,7 +10,7 @@ use AIArmada\Events\Features\Venues\Actions\DeleteEventLocationDependents;
 use AIArmada\Events\Features\Venues\Actions\GuardEventLocationReferenceAction;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\ScopesByEventOwner;
-use AIArmada\Events\Platform\Traits\HasAddresses;
+use AIArmada\Events\Traits\HasAddresses;
 use Carbon\CarbonImmutable;
 use Eloquent;
 use Illuminate\Database\Eloquent\Collection;

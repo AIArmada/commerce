@@ -9,7 +9,7 @@ use AIArmada\Events\Database\Factories\VenueSpaceFactory;
 use AIArmada\Events\Features\Venues\Actions\DeleteVenueSpaceDependents;
 use AIArmada\Events\Features\Venues\Actions\GuardVenueSpaceDeletionAction;
 use AIArmada\Events\Platform\ModelResolver;
-use AIArmada\Events\Platform\Traits\HasAddresses;
+use AIArmada\Events\Traits\HasAddresses;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;

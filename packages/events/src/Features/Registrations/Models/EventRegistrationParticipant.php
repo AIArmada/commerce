@@ -8,7 +8,7 @@ use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Database\Factories\EventRegistrationParticipantFactory;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\ScopesByEventOwner;
-use AIArmada\Events\Platform\Traits\HasContactMethods;
+use AIArmada\Events\Traits\HasContactMethods;
 use AIArmada\Ticketing\Features\Passes\Api\PassesApi;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;

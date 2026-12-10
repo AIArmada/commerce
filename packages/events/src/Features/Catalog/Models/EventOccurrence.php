@@ -17,8 +17,8 @@ use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus as
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\RegistersEventMedia;
 use AIArmada\Events\Platform\ScopesByEventOwner;
-use AIArmada\Events\Platform\Traits\HasContactMethods;
-use AIArmada\Events\Platform\Traits\HasSocialProfiles;
+use AIArmada\Events\Traits\HasContactMethods;
+use AIArmada\Events\Traits\HasSocialProfiles;
 use AIArmada\Seating\Features\Maps\Api\MapsApi;
 use AIArmada\Ticketing\Data\PricingMode;
 use AIArmada\Ticketing\Features\Passes\Api\PassesApi;
