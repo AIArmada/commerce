@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Conversions\Queries;
 
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateFactScope;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateFactScopeReader;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -55,6 +56,6 @@ final readonly class ReadAffiliateConversionMetrics
         $conversion = new AffiliateConversion;
         $table = $conversion->getTable();
 
-        return $this->scope->restrict($conversion->getConnection()->table($table), $table, $affiliateIds);
+        return $this->scope->restrict($conversion->getConnection()->table($table), new AffiliateFactScope($table, $affiliateIds));
     }
 }

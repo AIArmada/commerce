@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Identity\Queries;
 
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateFactScope;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateFactScopeReader;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
@@ -14,8 +15,11 @@ use LogicException;
 
 final readonly class RestrictAffiliateFacts implements AffiliateFactScopeReader
 {
-    public function restrict(Builder $query, string $factTable, array $affiliateIds, bool $matchFactOwner = true): Builder
+    public function restrict(Builder $query, AffiliateFactScope $scope): Builder
     {
+        $factTable = $scope->factTable;
+        $affiliateIds = $scope->affiliateIds;
+        $matchFactOwner = $scope->matchFactOwner;
         $affiliate = new Affiliate;
         $claim = new AffiliateClaim;
         $connection = $affiliate->getConnection();

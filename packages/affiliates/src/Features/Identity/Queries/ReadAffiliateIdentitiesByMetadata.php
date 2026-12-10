@@ -19,18 +19,19 @@ use LogicException;
 
 final readonly class ReadAffiliateIdentitiesByMetadata implements AffiliateMetadataSelectionReader
 {
-    public function globalMatchingIdsQuery(array $selections, int $connectionIdentity, ?string $factTable = null): QueryBuilder
+    /** @param  list<array<string, mixed>>  $selections */
+    public function restrictToGlobalSelection(Builder $factQuery, string $affiliateIdColumn, array $selections, bool $matchFactOwner = true): Builder
     {
         $affiliate = new Affiliate;
-        $connection = $affiliate->getConnection();
+        $connection = $factQuery->getConnection();
 
-        if ($connectionIdentity !== spl_object_id($connection)) {
+        if ($connection !== $affiliate->getConnection()) {
             throw new LogicException('Affiliate identity selection requires a shared database connection.');
         }
 
         $this->assertGlobalSelection($selections);
 
-        $query = $connection->table('affiliates')
+        $ids = $connection->table('affiliates')
             ->select($affiliate->getQualifiedKeyName())
             ->where(static function (QueryBuilder $query): void {
                 $query->where(static function (QueryBuilder $global): void {
@@ -45,11 +46,13 @@ final readonly class ReadAffiliateIdentitiesByMetadata implements AffiliateMetad
                 }
             });
 
-        if ($factTable !== null) {
+        if ($matchFactOwner) {
+            $factTable = $factQuery->getModel()->getTable();
+
             foreach (['owner_type', 'owner_id'] as $column) {
                 $identityColumn = $affiliate->qualifyColumn($column);
-                $factColumn = $factTable.'.'.$column;
-                $query->where(static function (QueryBuilder $match) use ($identityColumn, $factColumn): void {
+                $factColumn = $factTable . '.' . $column;
+                $ids->where(static function (QueryBuilder $match) use ($identityColumn, $factColumn): void {
                     $match->whereColumn($identityColumn, $factColumn)
                         ->orWhere(static function (QueryBuilder $global) use ($identityColumn, $factColumn): void {
                             $global->whereNull($identityColumn)->whereNull($factColumn);
@@ -58,13 +61,7 @@ final readonly class ReadAffiliateIdentitiesByMetadata implements AffiliateMetad
             }
         }
 
-        return $query;
-    }
-
-    /** @param  list<array<string, mixed>>  $selections */
-    public function findGlobalMatching(string $id, array $selections): ?Affiliate
-    {
-        return $this->globalSelection($selections)->whereKey($id)->first();
+        return $factQuery->whereIn($affiliateIdColumn, $ids);
     }
 
     /**
@@ -179,26 +176,6 @@ final readonly class ReadAffiliateIdentitiesByMetadata implements AffiliateMetad
             ->map(static fn (mixed $id): string => (string) $id)
             ->unique()
             ->all());
-    }
-
-    /**
-     * @param  array<string, mixed>  $metadata
-     * @return Builder<AffiliateClaim>
-     */
-    public function activeGlobalClaimIdsForType(string $claimantType, array $metadata): Builder
-    {
-        if (! OwnerContext::isExplicitGlobal()) {
-            throw new AuthorizationException('Cross-owner claim reporting requires explicit global context.');
-        }
-
-        $this->assertMetadata($metadata);
-
-        if ($claimantType === '') {
-            throw new InvalidArgumentException('An explicit claimant type is required.');
-        }
-
-        return $this->activeClaims($claimantType, $metadata)
-            ->select((new AffiliateClaim)->getQualifiedKeyName());
     }
 
     /**

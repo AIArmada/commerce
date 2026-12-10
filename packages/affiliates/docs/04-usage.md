@@ -568,4 +568,4 @@ inactive affiliates, explicit expiry, and click limits stop redirects.
 
 `ReadAffiliateIdentitiesByMetadata` resolves the first exactly owned affiliate or the active global affiliates claimed by a persisted owner/claimant. Supply an explicit nonempty metadata selection and an already authorized identity model on the same connection. The query returns IDs only, excludes revoked claims and foreign-owned profiles, and applies exact owner restrictions even when automatic owner scoping is disabled. Host-specific marker definitions and actor authorization remain the caller's responsibility.
 
-Cross-owner reporting may use `activeGlobalClaimIdsForType()` as an ID-only subquery inside explicit global context after host authorization. It shares the active, global, metadata-selected claim predicate with individual claimant reads and does not return verifier hashes or claimant records.
+Cross-owner reporting uses the claimant-scoped active global ID reads inside explicit global context after host authorization. They share the active, global, metadata-selected claim predicate and do not return verifier hashes or claimant records.

@@ -62,22 +62,19 @@ final readonly class ReadAttributions implements AttributionLookup
     /** @param  list<array<string, mixed>>  $selections */
     private function selectedLanding(string $id, array $selections, ?string $visitorKey, bool $lock): ?AffiliateAttribution
     {
-        $model = new AffiliateAttribution;
-        $connection = $model->getConnection();
-        $ids = app(AffiliateMetadataSelectionReader::class)->globalMatchingIdsQuery($selections, spl_object_id($connection), $model->getTable());
+        $query = AffiliateAttribution::query()->withoutOwnerScope()->useWritePdo()
+            ->whereKey($id)
+            ->where('attribution_type', 'landing');
+
+        app(AffiliateMetadataSelectionReader::class)->restrictToGlobalSelection($query, 'affiliate_id', $selections);
 
         if (! Str::isUuid($id)) {
             return null;
         }
 
-        if ($lock && $connection->transactionLevel() === 0) {
+        if ($lock && $query->getConnection()->transactionLevel() === 0) {
             throw new LogicException('A landing lock requires an active transaction.');
         }
-
-        $query = AffiliateAttribution::query()->withoutOwnerScope()->useWritePdo()
-            ->whereKey($id)
-            ->where('attribution_type', 'landing')
-            ->whereIn('affiliate_id', $ids);
 
         if ($visitorKey !== null) {
             $query->where('visitor_key', $visitorKey);

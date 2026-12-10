@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Identity\Api;
 
-use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Eloquent\Builder;
 
 interface AffiliateMetadataSelectionReader
 {
     /** @param  list<array<string, mixed>>  $selections */
-    public function globalMatchingIdsQuery(array $selections, int $connectionIdentity, ?string $factTable = null): Builder;
+    public function restrictToGlobalSelection(Builder $factQuery, string $affiliateIdColumn, array $selections, bool $matchFactOwner = true): Builder;
 }

@@ -22,11 +22,11 @@ final readonly class ReadTouchpoints implements TouchpointReader
     public function globalSelected(string $type, array $selections): Builder
     {
         $touchpoint = new AffiliateTouchpoint;
-        $ids = app(AffiliateMetadataSelectionReader::class)->globalMatchingIdsQuery($selections, spl_object_id($touchpoint->getConnection()), $touchpoint->getTable());
 
-        return AffiliateTouchpoint::query()->withoutOwnerScope()->useWritePdo()
-            ->where($touchpoint->qualifyColumn('touchpoint_type'), $type)
-            ->whereIn($touchpoint->qualifyColumn('affiliate_id'), $ids);
+        $query = AffiliateTouchpoint::query()->withoutOwnerScope()->useWritePdo()
+            ->where($touchpoint->qualifyColumn('touchpoint_type'), $type);
+
+        return app(AffiliateMetadataSelectionReader::class)->restrictToGlobalSelection($query, $touchpoint->qualifyColumn('affiliate_id'), $selections);
     }
 
     public function touchpointModelClass(): string

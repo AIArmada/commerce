@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Attribution\Queries;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateFactScope;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateFactScopeReader;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -160,6 +161,6 @@ final readonly class ReadAffiliateActivityMetrics
     /** @param  list<string>  $affiliateIds */
     private function facts(Model $model, array $affiliateIds, bool $matchFactOwner = true): Builder
     {
-        return $this->scope->restrict($model->getConnection()->table($model->getTable()), $model->getTable(), $affiliateIds, $matchFactOwner);
+        return $this->scope->restrict($model->getConnection()->table($model->getTable()), new AffiliateFactScope($model->getTable(), $affiliateIds, $matchFactOwner));
     }
 }
