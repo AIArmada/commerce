@@ -30,6 +30,6 @@ return new class extends Migration
         });
 
         DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS "product_attribute_values_identity_locale_unique" ON "product_attribute_values" ("attribute_id", "attributable_type", "attributable_id", "locale") WHERE "locale" IS NOT NULL');
-        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS "product_attribute_values_identity_default_locale_unique" ON "product_attribute_values" ("attribute_id", "attributable_type", "attributable_id", "locale") WHERE "locale" IS NULL');
+        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS "product_attribute_values_identity_default_locale_unique" ON "product_attribute_values" ("attribute_id", "attributable_type", "attributable_id") WHERE "locale" IS NULL');
     }
 };
