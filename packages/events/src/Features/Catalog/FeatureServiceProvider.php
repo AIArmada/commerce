@@ -29,15 +29,19 @@ use AIArmada\Events\Features\Catalog\Queries\DefaultEventTranslationProvider;
 use AIArmada\Events\Features\Catalog\Queries\EloquentCatalogApi;
 use AIArmada\Events\Features\Catalog\Queries\OwnerScopedEventImportValidator;
 use AIArmada\Events\Features\Catalog\Support\EventDeletionScope;
-use AIArmada\Events\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Events\Platform\ModelResolver;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
+        $app->when(Actions\CloneEventContentsAction::class)->needs('$cloners')->giveTagged(\AIArmada\Events\Contracts\EventScopeCloner::class);
+        $app->when(Actions\DeleteCatalogScopeDependents::class)->needs('$deleters')->giveTagged(\AIArmada\Events\Contracts\EventScopeCascadeDeleter::class);
+
         $this->defaultModelConfig('event', Event::class);
         $this->defaultModelConfig('occurrence', EventOccurrence::class);
         $this->defaultModelConfig('session', EventSession::class);
@@ -65,7 +69,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(EventImportScopeValidator::class, OwnerScopedEventImportValidator::class);
     }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
         Gate::policy(ModelResolver::eventClass(), EventPolicy::class);
         Gate::policy(ModelResolver::occurrenceClass(), EventOccurrencePolicy::class);

@@ -33,7 +33,6 @@ use AIArmada\Events\Features\Commerce\EntryPoints\Listeners\SyncEventOrderRegist
 use AIArmada\Events\Features\Commerce\Queries\DefaultEventCheckoutIntentResolver;
 use AIArmada\Events\Features\Commerce\Queries\DefaultEventOrderItemFulfillmentResolver;
 use AIArmada\Events\Platform\CommerceIntegration;
-use AIArmada\Events\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Orders\Events\OrderCanceled;
 use AIArmada\Orders\Events\OrderFulfillmentRequired;
 use AIArmada\Orders\Events\OrderRefunded;
@@ -43,11 +42,16 @@ use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
 use RuntimeException;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
+        $app->tag(Extensions\CommerceDeleteCascadeExtension::class, \AIArmada\Events\Contracts\EventScopeCascadeDeleter::class);
+
         $this->bindCheckoutIntentResolver($app);
         $this->bindOrderItemFulfillmentResolver($app);
 
@@ -58,8 +62,10 @@ final class FeatureModule implements FeatureModuleContract
         }
     }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
+        $app = $this->app;
+
         $dispatcher = $app->make(Dispatcher::class);
 
         if (class_exists(PassIssued::class) && config('events.features.auto_allocate_seats', true)) {

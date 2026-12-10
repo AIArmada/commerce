@@ -14,15 +14,19 @@ use AIArmada\Events\Features\Changes\Models\EventChangeLog;
 use AIArmada\Events\Features\Changes\Models\EventUpdate;
 use AIArmada\Events\Features\Changes\Queries\DefaultEventChangeNoticeAudienceResolver;
 use AIArmada\Events\Features\Changes\Queries\EloquentChangesApi;
-use AIArmada\Events\Platform\FeatureModule as FeatureModuleContract;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
 use RuntimeException;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
+        $app->tag(Extensions\ChangesDeleteCascadeExtension::class, \AIArmada\Events\Contracts\EventScopeCascadeDeleter::class);
+
         $this->defaultModelConfig('change_log', EventChangeLog::class);
         $this->defaultModelConfig('update', EventUpdate::class);
 
@@ -33,8 +37,10 @@ final class FeatureModule implements FeatureModuleContract
         $this->bindAudienceResolver($app);
     }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
+        $app = $this->app;
+
         $app->make(Dispatcher::class)
             ->listen(EventChangeNoticePublished::class, DispatchEventChangeNoticeNotifications::class);
     }

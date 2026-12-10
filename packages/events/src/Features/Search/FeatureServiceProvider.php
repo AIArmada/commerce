@@ -15,15 +15,19 @@ use AIArmada\Events\Features\Search\EntryPoints\Observers\EventSessionObserver;
 use AIArmada\Events\Features\Search\Models\EventSearchDocument;
 use AIArmada\Events\Features\Search\Queries\EloquentEventSearchEngine;
 use AIArmada\Events\Features\Search\Queries\EventSearchDocumentBuilder;
-use AIArmada\Events\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Contracts\Foundation\Application;
 use RuntimeException;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
+        $app->tag(Extensions\SearchDeleteCascadeExtension::class, \AIArmada\Events\Contracts\EventScopeCascadeDeleter::class);
+
         $this->defaultModelConfig('search_document', EventSearchDocument::class);
 
         $app->bind(EventSearchDocumentBuilderContract::class, EventSearchDocumentBuilder::class);
@@ -31,7 +35,7 @@ final class FeatureModule implements FeatureModuleContract
         $this->bindSearchEngine($app);
     }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
         ModelResolver::eventClass()::observe(EventObserver::class);
         ModelResolver::occurrenceClass()::observe(EventOccurrenceObserver::class);

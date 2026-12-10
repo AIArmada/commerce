@@ -11,15 +11,15 @@ use AIArmada\Events\Features\Registrations\Models\EventRegistrationAnswer;
 use AIArmada\Events\Features\Registrations\Queries\RegistrationDeletionTree;
 use AIArmada\Events\Features\Registrations\Support\RegistrationDeletionBatch;
 use AIArmada\Events\Platform\EventWriteGuard;
-use AIArmada\Events\Platform\ExtensionRegistry;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
 final readonly class DeleteRegistrationDependents
 {
+    /** @param iterable<EventScopeCascadeDeleter> $deleters */
     public function __construct(
-        private ExtensionRegistry $extensions,
+        private iterable $deleters,
         private RegistrationDeletionTree $tree,
         private RegistrationDeletionBatch $batch,
         private ParticipantAttendanceDeletion $attendance,
@@ -82,7 +82,7 @@ final readonly class DeleteRegistrationDependents
             $this->deleteDependent($item);
         }
 
-        foreach ($this->extensions->resolve('events.cascade-delete', EventScopeCascadeDeleter::class) as $deleter) {
+        foreach ($this->deleters as $deleter) {
             $deleter->deleteForScope('registration', $id, $locked->getMorphClass());
         }
     }
