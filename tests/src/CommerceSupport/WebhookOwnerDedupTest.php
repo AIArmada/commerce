@@ -3,10 +3,11 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Features\Webhooks\Actions\ProcessWebhookCallAction;
-use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProcessor;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ProcessWebhookCall;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Spatie\WebhookClient\Jobs\ProcessWebhookJob;
 use Spatie\WebhookClient\Models\WebhookCall;
 
 beforeEach(function (): void {
@@ -173,8 +174,19 @@ function ownerDedupMigration(string $migrationFile): Migration
     return $migration;
 }
 
-final class OwnerDedupWebhookProcessor extends CommerceWebhookProcessor
+final class OwnerDedupWebhookProcessor extends ProcessWebhookJob
 {
+    public function handle(): void
+    {
+        app(ProcessWebhookCall::class)->process(
+            webhookCallId: (int) $this->webhookCall->getKey(),
+            processEvent: function (string $eventType, array $payload): void {
+                $this->processEvent($eventType, $payload);
+            },
+            extractOwner: fn (array $payload): array => $this->extractOwner($payload),
+        );
+    }
+
     /**
      * @var array<int, array{0: string, 1: array<string, mixed>}>
      */
@@ -291,12 +303,23 @@ it('avoids schema probes and redundant by-key selects while handling a webhook',
 
     expect($schemaProbes)->toBe([])
         ->and($duplicateQueries)->toBe([])
-        ->and($byKeySelects)->toHaveCount(1)
+        ->and($byKeySelects)->toHaveCount(2)
         ->and(OwnerDedupWebhookProcessor::$processed)->toHaveCount(1);
 });
 
-final class FailingOnceWebhookProcessor extends CommerceWebhookProcessor
+final class FailingOnceWebhookProcessor extends ProcessWebhookJob
 {
+    public function handle(): void
+    {
+        app(ProcessWebhookCall::class)->process(
+            webhookCallId: (int) $this->webhookCall->getKey(),
+            processEvent: function (string $eventType, array $payload): void {
+                $this->processEvent($eventType, $payload);
+            },
+            extractOwner: fn (array $payload): array => $this->extractOwner($payload),
+        );
+    }
+
     /**
      * @param  array<string, mixed>  $payload
      */

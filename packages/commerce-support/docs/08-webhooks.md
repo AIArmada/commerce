@@ -18,16 +18,16 @@ Some gateways use HMAC/shared secrets, while others use asymmetric public-key ve
 │   Incoming Request                                                │
 │        │                                                          │
 │        ▼                                                          │
-│   CommerceWebhookProfile ──► Should process?                      │
+│   Your WebhookProfile ──► Should process?                      │
 │        │                                                          │
 │        ▼                                                          │
-│   CommerceSignatureValidator ──► Valid signature?                 │
+│   Your SignatureValidator ──► Valid signature?                 │
 │        │                                                          │
 │        ▼                                                          │
 │   WebhookCall (stored) ──► Queued for processing                  │
 │        │                                                          │
 │        ▼                                                          │
-│   CommerceWebhookProcessor ──► Your processing logic              │
+│   Your ProcessWebhookJob ──► Your processing logic              │
 │                                                                   │
 └──────────────────────────────────────────────────────────────────┘
 ```
@@ -45,7 +45,7 @@ return [
             'signing_secret' => env('PAYMENT_WEBHOOK_SECRET'),
             'signature_header_name' => 'X-Signature',
             'signature_validator' => \App\Webhooks\PaymentGatewaySignatureValidator::class,
-            'webhook_profile' => \AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProfile::class,
+            'webhook_profile' => \Spatie\WebhookClient\WebhookProfile\ProcessEverythingWebhookProfile::class,
             'webhook_model' => \Spatie\WebhookClient\Models\WebhookCall::class,
             'process_webhook_job' => \App\Jobs\ProcessPaymentWebhook::class,
         ],
@@ -56,10 +56,21 @@ return [
 ### 2. Create Processor
 
 ```php
-use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProcessor;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ProcessWebhookCall;
+use Spatie\WebhookClient\Jobs\ProcessWebhookJob;
 
-class ProcessPaymentWebhook extends CommerceWebhookProcessor
+class ProcessPaymentWebhook extends ProcessWebhookJob
 {
+    public function handle(): void
+    {
+        app(ProcessWebhookCall::class)->process(
+            webhookCallId: (int) $this->webhookCall->getKey(),
+            processEvent: function (string $eventType, array $payload): void {
+                $this->processEvent($eventType, $payload);
+            },
+        );
+    }
+
     protected function processEvent(string $eventType, array $payload): void
     {
         match ($eventType) {
@@ -90,25 +101,36 @@ Route::webhooks('webhooks/payment-gateway', 'payment-gateway');
 
 ## Signature Validation
 
-### CommerceSignatureValidator
+### HMAC Signature Validation
 
-`CommerceSignatureValidator` is an abstract HMAC base. Create a concrete gateway validator that defines the signature header when your provider uses shared-secret signing:
+Implement Spatie's `SignatureValidator` contract directly and delegate the HMAC comparison to the `ValidateWebhookSignature` Api:
 
 ```php
-use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceSignatureValidator;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ValidateWebhookSignature;
+use Illuminate\Http\Request;
+use Spatie\WebhookClient\SignatureValidator\SignatureValidator;
+use Spatie\WebhookClient\WebhookConfig;
 
-class PaymentGatewaySignatureValidator extends CommerceSignatureValidator
+class PaymentGatewaySignatureValidator implements SignatureValidator
 {
-    protected function getSignatureHeader(): string
+    public function isValid(Request $request, WebhookConfig $config): bool
     {
-        return 'X-Signature';
+        return app(ValidateWebhookSignature::class)->isValid(
+            signature: $request->header('X-Signature'),
+            signingSecret: $config->signingSecret,
+            payload: $request->getContent(),
+            timestamp: null,
+            enforceTimestamp: false,
+            timestampToleranceSeconds: 300,
+            hashAlgorithm: 'sha256',
+        );
     }
 }
 ```
 
-The base validator rejects missing signatures, invalid signatures, and empty signing secrets. It signs the raw request body with HMAC-SHA256 by default and compares with `hash_equals()`.
+The Api validator rejects missing signatures, invalid signatures, and empty signing secrets. It signs the raw request body with HMAC-SHA256 by default and compares with `hash_equals()`.
 
-For gateways with asymmetric signatures, provide a package-specific validator instead of extending `CommerceSignatureValidator`.
+For gateways with asymmetric signatures, provide a package-specific validator implementing Spatie's `SignatureValidator` contract directly.
 
 ### Custom Validator
 
@@ -142,14 +164,14 @@ class StripeSignatureValidator implements SignatureValidator
 
 ## Webhook Profile
 
-### CommerceWebhookProfile
+### Webhook Profile
 
 Controls which requests should be processed:
 
 ```php
-use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProfile;
+use Spatie\WebhookClient\WebhookProfile\ProcessEverythingWebhookProfile;
 
-class CommerceWebhookProfile implements WebhookProfile
+class PaymentGatewayWebhookProfile implements WebhookProfile
 {
     public function shouldProcess(Request $request): bool
     {
@@ -184,13 +206,24 @@ class PaymentWebhookProfile implements WebhookProfile
 
 ### Base Processor
 
-Extend `CommerceWebhookProcessor` for common behavior:
+Extend Spatie's `ProcessWebhookJob` and delegate `handle()` to the `ProcessWebhookCall` Api for the shared claim and dedup behavior:
 
 ```php
-use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProcessor;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ProcessWebhookCall;
+use Spatie\WebhookClient\Jobs\ProcessWebhookJob;
 
-class ProcessPaymentWebhook extends CommerceWebhookProcessor
+class ProcessPaymentWebhook extends ProcessWebhookJob
 {
+    public function handle(): void
+    {
+        app(ProcessWebhookCall::class)->process(
+            webhookCallId: (int) $this->webhookCall->getKey(),
+            processEvent: function (string $eventType, array $payload): void {
+                $this->processEvent($eventType, $payload);
+            },
+        );
+    }
+
     protected function processEvent(string $eventType, array $payload): void
     {
         match ($eventType) {
@@ -201,7 +234,7 @@ class ProcessPaymentWebhook extends CommerceWebhookProcessor
 }
 ```
 
-The base job extracts the event type from `event_type`, `event`, or `type` (falling back to `'unknown'`) and the provider event id from `event_id` or `id`. It acquires a row lock, skips already-processed rows, deduplicates provider event IDs across webhook rows (falling back to a payload hash when the payload carries no event ID), calls `processEvent()`, then marks the `WebhookCall` as processed. Override `extractEventType()` / `extractEventId()` if your gateway uses different payload keys.
+The shared processor extracts the event type from `event_type`, `event`, or `type` (falling back to `'unknown'`) and the provider event id from `event_id` or `id`. It acquires a row lock, skips already-processed rows, deduplicates provider event IDs across webhook rows (falling back to a payload hash when the payload carries no event ID), calls `processEvent()`, then marks the `WebhookCall` as processed. Pass `extractEventType` / `extractEventId` closures to `process()` if your gateway uses different payload keys.
 
 ### Idempotent Processing
 
@@ -219,8 +252,18 @@ The base handler is idempotent at two levels:
 You should still make your own domain writes idempotent inside `processEvent()` (for example, avoid double-marking paid orders):
 
 ```php
-class ProcessPaymentWebhook extends CommerceWebhookProcessor
+class ProcessPaymentWebhook extends ProcessWebhookJob
 {
+    public function handle(): void
+    {
+        app(ProcessWebhookCall::class)->process(
+            webhookCallId: (int) $this->webhookCall->getKey(),
+            processEvent: function (string $eventType, array $payload): void {
+                $this->processEvent($eventType, $payload);
+            },
+        );
+    }
+
     protected function processEvent(string $eventType, array $payload): void
     {
         if ($eventType !== 'payment.completed') {
@@ -251,8 +294,18 @@ class ProcessPaymentWebhook extends CommerceWebhookProcessor
 ```php
 use AIArmada\CommerceSupport\Exceptions\WebhookVerificationException;
 
-class ProcessPaymentWebhook extends CommerceWebhookProcessor
+class ProcessPaymentWebhook extends ProcessWebhookJob
 {
+    public function handle(): void
+    {
+        app(ProcessWebhookCall::class)->process(
+            webhookCallId: (int) $this->webhookCall->getKey(),
+            processEvent: function (string $eventType, array $payload): void {
+                $this->processEvent($eventType, $payload);
+            },
+        );
+    }
+
     protected function processEvent(string $eventType, array $payload): void
     {
         if (! isset($payload['payment_id'])) {

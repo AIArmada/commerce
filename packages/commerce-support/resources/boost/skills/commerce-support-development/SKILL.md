@@ -9,7 +9,7 @@ description: Integrate AIArmada Commerce Support tenant ownership, queued owner 
 
 - ReferenceData owns language, currency and timezone reference data. Inject `AIArmada\CommerceSupport\Features\ReferenceData\Api\ReferenceDataApi` for scalar lookups and seed operations.
 - Reporting owns report creation and state changes. UserPreferences owns saved searches and notification preferences.
-- Webhooks owns the `webhook_calls` writes; extend `Features\Webhooks\EntryPoints\CommerceWebhookProcessor` for provider jobs. Use `Features\SignedDownloads\Api\SignedDownloadApi` for owner-bound temporary download issuance and authorization.
+- Webhooks owns the `webhook_calls` writes; extend Spatie `ProcessWebhookJob` for provider jobs and delegate `handle()` to `Features\Webhooks\Api\ProcessWebhookCall`. Use `Features\SignedDownloads\Api\SignedDownloadApi` for owner-bound temporary download issuance and authorization.
 
 ## Owner context
 

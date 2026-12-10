@@ -2,31 +2,55 @@
 
 declare(strict_types=1);
 
-use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceSignatureValidator;
-use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProcessor;
-use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProfile;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ProcessWebhookCall;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ValidateWebhookSignature;
 use Illuminate\Http\Request;
+use Spatie\WebhookClient\Jobs\ProcessWebhookJob;
 use Spatie\WebhookClient\Models\WebhookCall;
+use Spatie\WebhookClient\SignatureValidator\SignatureValidator;
 use Spatie\WebhookClient\WebhookConfig;
+use Spatie\WebhookClient\WebhookProfile\ProcessEverythingWebhookProfile;
 
-final class SupportBaseSignatureValidator extends CommerceSignatureValidator
+final class SupportBaseSignatureValidator implements SignatureValidator
 {
-    protected function getSignatureHeader(): string
+    public function isValid(Request $request, WebhookConfig $config): bool
     {
-        return 'X-Support-Signature';
+        return app(ValidateWebhookSignature::class)->isValid(
+            signature: $request->header('X-Support-Signature'),
+            signingSecret: $config->signingSecret,
+            payload: $request->getContent(),
+            timestamp: null,
+            enforceTimestamp: false,
+            timestampToleranceSeconds: 300,
+            hashAlgorithm: 'sha256',
+        );
     }
 }
 
-final class SupportTimestampedSignatureValidator extends CommerceSignatureValidator
+final class SupportTimestampedSignatureValidator implements SignatureValidator
 {
-    protected function getSignatureHeader(): string
+    public function isValid(Request $request, WebhookConfig $config): bool
     {
-        return 'X-Support-Signature';
+        return app(ValidateWebhookSignature::class)->isValid(
+            signature: $request->header('X-Support-Signature'),
+            signingSecret: $config->signingSecret,
+            payload: $request->getContent(),
+            timestamp: $request->header('X-Support-Timestamp'),
+            enforceTimestamp: true,
+            timestampToleranceSeconds: 300,
+            hashAlgorithm: 'sha256',
+        );
     }
+}
 
-    protected function getTimestampHeader(): ?string
+final class SupportSignatureProcessorJob extends ProcessWebhookJob
+{
+    public function handle(): void
     {
-        return 'X-Support-Timestamp';
+        app(ProcessWebhookCall::class)->process(
+            webhookCallId: (int) $this->webhookCall->getKey(),
+            processEvent: function (string $eventType, array $payload): void {},
+        );
     }
 }
 
@@ -37,9 +61,9 @@ function supportSignatureConfig(): WebhookConfig
         'signing_secret' => 'test-secret',
         'signature_header_name' => 'X-Support-Signature',
         'signature_validator' => SupportBaseSignatureValidator::class,
-        'webhook_profile' => CommerceWebhookProfile::class,
+        'webhook_profile' => ProcessEverythingWebhookProfile::class,
         'webhook_model' => WebhookCall::class,
-        'process_webhook_job' => CommerceWebhookProcessor::class,
+        'process_webhook_job' => SupportSignatureProcessorJob::class,
     ]);
 }
 

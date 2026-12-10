@@ -84,7 +84,7 @@ ProcessWebhookCallAction::run(
 - A `processing` claim older than 30 minutes is treated as stale and reclaimable
 - Automatic failure tracking (`status = failed`, `failed_at`, truncated `exception`)
 
-**Integration:** Used by `CommerceWebhookProcessor::handle()`.
+**Integration:** Used by the `ProcessWebhookCall` Api (`ProcessWebhookCallAction::process()`), which provider jobs delegate to from `handle()`.
 
 ---
 

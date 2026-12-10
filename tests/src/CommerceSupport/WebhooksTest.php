@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Features\Webhooks\Actions\ProcessWebhookCallAction;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\DecideWebhookProfile;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ProcessWebhookCall;
 use AIArmada\CommerceSupport\Features\Webhooks\Api\UnlinkWebhookOrder;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ValidateWebhookSignature;
 use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookRetention;
 use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookRetries;
-use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceSignatureValidator;
-use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProcessor;
-use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProfile;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\QueryException;
@@ -17,8 +17,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Spatie\WebhookClient\Jobs\ProcessWebhookJob;
 use Spatie\WebhookClient\Models\WebhookCall;
+use Spatie\WebhookClient\SignatureValidator\SignatureValidator;
 use Spatie\WebhookClient\WebhookConfig;
+use Spatie\WebhookClient\WebhookProfile\ProcessEverythingWebhookProfile;
 
 beforeEach(function (): void {
     SupportWebhookProcessor::reset();
@@ -178,7 +181,7 @@ it('processes distinct events without a provider id independently', function ():
 });
 
 it('processes all commerce webhooks by default', function (): void {
-    expect((new CommerceWebhookProfile)->shouldProcess(Request::create('/webhooks/test', 'POST')))->toBeTrue();
+    expect(app(DecideWebhookProfile::class)->shouldProcess([]))->toBeTrue();
 });
 
 it('distinguishes PostgreSQL duplicate keys from other database errors', function (): void {
@@ -229,22 +232,40 @@ function supportWebhookConfig(string $secret): WebhookConfig
         'signing_secret' => $secret,
         'signature_header_name' => 'X-Commerce-Signature',
         'signature_validator' => SupportWebhookSignatureValidator::class,
-        'webhook_profile' => CommerceWebhookProfile::class,
+        'webhook_profile' => ProcessEverythingWebhookProfile::class,
         'webhook_model' => WebhookCall::class,
         'process_webhook_job' => SupportWebhookProcessor::class,
     ]);
 }
 
-final class SupportWebhookSignatureValidator extends CommerceSignatureValidator
+final class SupportWebhookSignatureValidator implements SignatureValidator
 {
-    protected function getSignatureHeader(): string
+    public function isValid(Request $request, WebhookConfig $config): bool
     {
-        return 'X-Commerce-Signature';
+        return app(ValidateWebhookSignature::class)->isValid(
+            signature: $request->header('X-Commerce-Signature'),
+            signingSecret: $config->signingSecret,
+            payload: $request->getContent(),
+            timestamp: null,
+            enforceTimestamp: false,
+            timestampToleranceSeconds: 300,
+            hashAlgorithm: 'sha256',
+        );
     }
 }
 
-final class SupportWebhookProcessor extends CommerceWebhookProcessor
+final class SupportWebhookProcessor extends ProcessWebhookJob
 {
+    public function handle(): void
+    {
+        app(ProcessWebhookCall::class)->process(
+            webhookCallId: (int) $this->webhookCall->getKey(),
+            processEvent: function (string $eventType, array $payload): void {
+                $this->processEvent($eventType, $payload);
+            },
+        );
+    }
+
     /**
      * @var array<int, array{0: string, 1: array<string, mixed>}>
      */
@@ -260,12 +281,24 @@ final class SupportWebhookProcessor extends CommerceWebhookProcessor
      */
     protected function processEvent(string $eventType, array $payload): void
     {
+        ksort($payload);
+
         self::$processed[] = [$eventType, $payload];
     }
 }
 
-final class SupportFailingWebhookProcessor extends CommerceWebhookProcessor
+final class SupportFailingWebhookProcessor extends ProcessWebhookJob
 {
+    public function handle(): void
+    {
+        app(ProcessWebhookCall::class)->process(
+            webhookCallId: (int) $this->webhookCall->getKey(),
+            processEvent: function (string $eventType, array $payload): void {
+                $this->processEvent($eventType, $payload);
+            },
+        );
+    }
+
     /**
      * @param  array<string, mixed>  $payload
      */
