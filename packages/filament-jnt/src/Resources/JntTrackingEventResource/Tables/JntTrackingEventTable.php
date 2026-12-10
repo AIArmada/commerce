@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentJnt\Resources\JntTrackingEventResource\Tables;
 
+use AIArmada\FilamentJnt\Support\RecordAttributes;
 use AIArmada\Jnt\Data\TrackingStatus;
-use AIArmada\Jnt\Features\Tracking\Models\JntTrackingEvent;
+use AIArmada\Jnt\Features\Tracking\Api\TrackingApi;
 use Filament\Actions\ViewAction;
 use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\IconColumn;
@@ -15,11 +16,14 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class JntTrackingEventTable
 {
     public static function configure(Table $table): Table
     {
+        $tracking = app(TrackingApi::class);
+
         return $table
             ->striped()
             ->columns([
@@ -39,9 +43,9 @@ final class JntTrackingEventTable
                 TextColumn::make('scan_type_code')
                     ->label('Status')
                     ->badge()
-                    ->icon(fn (JntTrackingEvent $record): string => $record->getNormalizedStatus()->icon())
-                    ->color(fn (JntTrackingEvent $record): string => $record->getNormalizedStatus()->color())
-                    ->formatStateUsing(fn (JntTrackingEvent $record): string => $record->getNormalizedStatus()->label())
+                    ->icon(fn (Model $record): string => $tracking->normalizedStatus(RecordAttributes::from($record))->icon())
+                    ->color(fn (Model $record): string => $tracking->normalizedStatus(RecordAttributes::from($record))->color())
+                    ->formatStateUsing(fn (Model $record): string => $tracking->normalizedStatus(RecordAttributes::from($record))->label())
                     ->sortable(),
                 TextColumn::make('scan_time')
                     ->label('Scan Time')

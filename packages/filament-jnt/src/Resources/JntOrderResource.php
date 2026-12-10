@@ -4,20 +4,29 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentJnt\Resources;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentJnt\Resources\JntOrderResource\Pages\ListJntOrders;
 use AIArmada\FilamentJnt\Resources\JntOrderResource\Pages\ViewJntOrder;
 use AIArmada\FilamentJnt\Resources\JntOrderResource\Schemas\JntOrderInfolist;
 use AIArmada\FilamentJnt\Resources\JntOrderResource\Tables\JntOrderTable;
-use AIArmada\Jnt\Features\Orders\Models\JntOrder;
+use AIArmada\Jnt\Features\Orders\Api\OrdersApi;
 use BackedEnum;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Override;
 
 final class JntOrderResource extends BaseJntResource
 {
-    protected static ?string $model = JntOrder::class;
+    /**
+     * @return class-string<Model>
+     */
+    #[Override]
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(OrdersApi::class)->orderModelClass());
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedTruck;
 

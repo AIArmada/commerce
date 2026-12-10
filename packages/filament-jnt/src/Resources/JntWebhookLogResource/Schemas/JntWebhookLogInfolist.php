@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Schemas;
 
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentJnt\Resources\JntOrderResource;
-use AIArmada\Jnt\Features\Orders\Models\JntOrder;
+use AIArmada\Jnt\Features\Orders\Api\OrdersApi;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
@@ -19,6 +18,8 @@ final class JntWebhookLogInfolist
 {
     public static function configure(Schema $schema): Schema
     {
+        $orders = app(OrdersApi::class);
+
         return $schema->components([
             Section::make('Webhook Summary')
                 ->schema([
@@ -101,18 +102,11 @@ final class JntWebhookLogInfolist
             Section::make('Related Order')
                 ->schema([
                     TextEntry::make('related_order_reference')
-                        ->state(function (Model $record): ?string {
-                            $config = OwnerScopeConfigFactory::forModelClass(JntOrder::class);
-                            $recordConfig = OwnerScopeConfigFactory::fromConfig('jnt.owner');
-                            $query = JntOrder::query()->whereKey($record->getAttribute('order_id'));
-
-                            if ($config->enabled) {
-                                $query->where($config->ownerTypeColumn, $record->getAttribute($recordConfig->ownerTypeColumn))
-                                    ->where($config->ownerIdColumn, $record->getAttribute($recordConfig->ownerIdColumn));
-                            }
-
-                            return $query->first()?->order_id;
-                        })
+                        ->state(fn (Model $record): ?string => $orders->orderReferenceForWebhook(
+                            $record->getAttribute('order_id'),
+                            $record->getAttribute('owner_type'),
+                            $record->getAttribute('owner_id'),
+                        ))
                         ->label('Order ID')
                         ->icon(Heroicon::OutlinedShoppingBag)
                         ->url(function (Model $record): ?string {

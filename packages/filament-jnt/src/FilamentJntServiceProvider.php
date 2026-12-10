@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\FilamentJnt;
 
 use AIArmada\CommerceSupport\Features\Webhooks\Api\ReadWebhookCalls;
-use AIArmada\Jnt\Features\Orders\Models\JntOrder;
-use AIArmada\Jnt\Features\Tracking\Models\JntTrackingEvent;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use AIArmada\FilamentJnt\Resources\JntOrderResource;
+use AIArmada\FilamentJnt\Resources\JntTrackingEventResource;
 use Illuminate\Support\Facades\Gate;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -28,8 +29,8 @@ final class FilamentJntServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
-        Gate::policy(JntOrder::class, Policies\JntOrderPolicy::class);
-        Gate::policy(JntTrackingEvent::class, Policies\JntTrackingEventPolicy::class);
-        Gate::policy(app(ReadWebhookCalls::class)->modelClass(), Policies\JntWebhookLogPolicy::class);
+        Gate::policy(JntOrderResource::getModel(), Policies\JntOrderPolicy::class);
+        Gate::policy(JntTrackingEventResource::getModel(), Policies\JntTrackingEventPolicy::class);
+        Gate::policy(ModelClassGuard::assertModelClass(app(ReadWebhookCalls::class)->modelClass()), Policies\JntWebhookLogPolicy::class);
     }
 }

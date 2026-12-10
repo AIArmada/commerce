@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentJnt\Actions;
 
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\FilamentJnt\Support\RecordAttributes;
 use AIArmada\Jnt\Enums\CancellationReason;
 use AIArmada\Jnt\Features\Orders\Api\CancelStoredOrder;
-use AIArmada\Jnt\Features\Orders\Models\JntOrder;
+use AIArmada\Jnt\Features\Orders\Api\OrdersApi;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Throwable;
@@ -23,12 +23,15 @@ final readonly class CancelOrderAction
 {
     public static function make(): Action
     {
+        $cancelOrder = app(CancelStoredOrder::class);
+        $orders = app(OrdersApi::class);
+
         return Action::make('cancelOrder')
             ->label('Cancel Order')
             ->icon(Heroicon::XCircle)
             ->color('danger')
             ->requiresConfirmation()
-            ->authorize(fn (JntOrder $record): bool => self::authorized($record))
+            ->authorize(fn (Model $record): bool => self::authorized($record))
             ->modalHeading('Cancel J&T Order')
             ->modalDescription('This will cancel the order with J&T Express. This action cannot be undone.')
             ->modalSubmitActionLabel('Cancel Order')
@@ -46,7 +49,7 @@ final readonly class CancelOrderAction
                     ->maxLength(255)
                     ->visible(fn (callable $get): bool => $get('reason') === CancellationReason::OTHER->value),
             ])
-            ->action(function (JntOrder $record, array $data): void {
+            ->action(function (Model $record, array $data) use ($cancelOrder, $orders): void {
                 if (Filament::auth()?->user() === null) {
                     Notification::make()
                         ->title('Authentication Required')
@@ -57,7 +60,7 @@ final readonly class CancelOrderAction
                     return;
                 }
 
-                if (! self::authorized($record) || ! self::recordIsAccessible($record)) {
+                if (! self::authorized($record) || ! self::recordIsAccessible($record, $orders)) {
                     Notification::make()
                         ->title('Not Authorized')
                         ->body('You do not have access to this shipping order.')
@@ -74,12 +77,12 @@ final readonly class CancelOrderAction
                         return;
                     }
 
-                    app(CancelStoredOrder::class)->execute((string) $record->getKey(), $validated['reason_string']);
+                    $cancelOrder->execute((string) $record->getKey(), $validated['reason_string']);
                     $record->refresh();
 
                     Notification::make()
                         ->title('Order Cancelled')
-                        ->body("Order {$record->order_id} has been cancelled successfully.")
+                        ->body("Order {$record->getAttribute('order_id')} has been cancelled successfully.")
                         ->success()
                         ->send();
                 } catch (Throwable $e) {
@@ -92,33 +95,23 @@ final readonly class CancelOrderAction
                         ->send();
                 }
             })
-            ->visible(fn (JntOrder $record): bool => self::canCancel($record));
+            ->visible(fn (Model $record): bool => $orders->isCancellable(RecordAttributes::from($record)));
     }
 
-    private static function authorized(JntOrder $record): bool
+    private static function authorized(Model $record): bool
     {
         $user = Filament::auth()->user();
 
         return $user !== null && Gate::forUser($user)->allows('update', $record);
     }
 
-    private static function recordIsAccessible(JntOrder $record): bool
+    private static function recordIsAccessible(Model $record, OrdersApi $orders): bool
     {
-        if (! $record->exists || ! Str::isUuid((string) $record->getKey())) {
+        if (! Str::isUuid((string) $record->getKey())) {
             return false;
         }
 
-        if (! OwnerScopeConfigFactory::forModelClass(JntOrder::class)->enabled) {
-            return true;
-        }
-
-        try {
-            OwnerWriteGuard::findOrFailForOwner(JntOrder::class, $record->getKey());
-
-            return true;
-        } catch (Throwable) {
-            return false;
-        }
+        return $orders->isAccessible((string) $record->getKey(), $record->exists);
     }
 
     /**
@@ -215,10 +208,5 @@ final readonly class CancelOrderAction
         ];
 
         return $options;
-    }
-
-    private static function canCancel(JntOrder $record): bool
-    {
-        return $record->isCancellable();
     }
 }

@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentJnt\Actions;
 
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\Jnt\Features\Orders\Api\OrdersApi;
 use AIArmada\Jnt\Features\Orders\Api\SyncStoredTracking;
-use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Throwable;
@@ -20,16 +19,19 @@ final readonly class SyncTrackingAction
 {
     public static function make(): Action
     {
+        $syncTracking = app(SyncStoredTracking::class);
+        $orders = app(OrdersApi::class);
+
         return Action::make('syncTracking')
             ->label('Sync Tracking')
             ->icon(Heroicon::ArrowPath)
             ->color('info')
             ->requiresConfirmation()
-            ->authorize(fn (JntOrder $record): bool => self::authorized($record))
+            ->authorize(fn (Model $record): bool => self::authorized($record))
             ->modalHeading('Sync Tracking Information')
             ->modalDescription('This will fetch the latest tracking information from J&T Express. Continue?')
             ->modalSubmitActionLabel('Sync Now')
-            ->action(function (JntOrder $record): void {
+            ->action(function (Model $record) use ($syncTracking, $orders): void {
                 if (Filament::auth()?->user() === null) {
                     Notification::make()
                         ->title('Authentication Required')
@@ -40,7 +42,7 @@ final readonly class SyncTrackingAction
                     return;
                 }
 
-                if (! self::authorized($record) || ! self::recordIsAccessible($record)) {
+                if (! self::authorized($record) || ! self::recordIsAccessible($record, $orders)) {
                     Notification::make()
                         ->title('Not Authorized')
                         ->body('You do not have access to this shipping order.')
@@ -51,7 +53,7 @@ final readonly class SyncTrackingAction
                 }
 
                 try {
-                    app(SyncStoredTracking::class)->execute((string) $record->getKey());
+                    $syncTracking->execute((string) $record->getKey());
 
                     $record->refresh();
 
@@ -70,32 +72,22 @@ final readonly class SyncTrackingAction
                         ->send();
                 }
             })
-            ->visible(fn (JntOrder $record): bool => $record->tracking_number !== null);
+            ->visible(fn (Model $record): bool => $record->getAttribute('tracking_number') !== null);
     }
 
-    private static function authorized(JntOrder $record): bool
+    private static function authorized(Model $record): bool
     {
         $user = Filament::auth()->user();
 
         return $user !== null && Gate::forUser($user)->allows('update', $record);
     }
 
-    private static function recordIsAccessible(JntOrder $record): bool
+    private static function recordIsAccessible(Model $record, OrdersApi $orders): bool
     {
-        if (! $record->exists || ! Str::isUuid((string) $record->getKey())) {
+        if (! Str::isUuid((string) $record->getKey())) {
             return false;
         }
 
-        if (! OwnerScopeConfigFactory::forModelClass(JntOrder::class)->enabled) {
-            return true;
-        }
-
-        try {
-            OwnerWriteGuard::findOrFailForOwner(JntOrder::class, $record->getKey());
-
-            return true;
-        } catch (Throwable) {
-            return false;
-        }
+        return $orders->isAccessible((string) $record->getKey(), $record->exists);
     }
 }

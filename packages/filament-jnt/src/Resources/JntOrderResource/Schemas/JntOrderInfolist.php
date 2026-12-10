@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\FilamentJnt\Resources\JntOrderResource\Schemas;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use AIArmada\Jnt\Features\Orders\Models\JntOrder;
-use AIArmada\Jnt\Features\Orders\Models\JntOrderItem;
-use AIArmada\Jnt\Features\Tracking\Models\JntTrackingEvent;
+use AIArmada\FilamentJnt\Support\RecordAttributes;
+use AIArmada\Jnt\Features\Orders\Api\OrdersApi;
+use AIArmada\Jnt\Features\Tracking\Api\TrackingApi;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Fieldset;
@@ -17,11 +16,15 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 
 final class JntOrderInfolist
 {
     public static function configure(Schema $schema): Schema
     {
+        $orders = app(OrdersApi::class);
+        $tracking = app(TrackingApi::class);
+
         return $schema->components([
             Section::make('Order Summary')
                 ->schema([
@@ -41,9 +44,9 @@ final class JntOrderInfolist
                             TextEntry::make('last_status_code')
                                 ->label('Status')
                                 ->badge()
-                                ->icon(fn (JntOrder $record): string => $record->getNormalizedStatus()->icon())
-                                ->color(fn (JntOrder $record): string => $record->getNormalizedStatus()->color())
-                                ->formatStateUsing(fn (JntOrder $record): string => $record->getNormalizedStatus()->label()),
+                                ->icon(fn (Model $record): string => $orders->normalizedStatus(RecordAttributes::from($record))->icon())
+                                ->color(fn (Model $record): string => $orders->normalizedStatus(RecordAttributes::from($record))->color())
+                                ->formatStateUsing(fn (Model $record): string => $orders->normalizedStatus(RecordAttributes::from($record))->label()),
                         ]),
                     Grid::make(4)
                         ->schema([
@@ -252,20 +255,10 @@ final class JntOrderInfolist
                 ->schema([
                     RepeatableEntry::make('trackingEvents')
                         ->label('')
-                        ->getStateUsing(function (JntOrder $record): mixed {
-                            $config = OwnerScopeConfigFactory::forModelClass(JntTrackingEvent::class);
-                            $recordConfig = OwnerScopeConfigFactory::forModelClass($record::class);
-                            $query = JntTrackingEvent::query()->where('order_id', $record->id);
-
-                            if ($config->enabled) {
-                                $query->where($config->ownerTypeColumn, $record->getAttribute($recordConfig->ownerTypeColumn))
-                                    ->where($config->ownerIdColumn, $record->getAttribute($recordConfig->ownerIdColumn));
-                            }
-
-                            return $query->latest('scan_time')
-                                ->limit((int) config('filament-jnt.infolist.tracking_events_limit', 50))
-                                ->get();
-                        })
+                        ->getStateUsing(fn (Model $record): mixed => $tracking->eventsForOrder(
+                            (string) $record->getKey(),
+                            (int) config('filament-jnt.infolist.tracking_events_limit', 50),
+                        ))
                         ->schema([
                             TextEntry::make('scan_time')
                                 ->label('Time')
@@ -273,9 +266,9 @@ final class JntOrderInfolist
                             TextEntry::make('scan_type_code')
                                 ->label('Status')
                                 ->badge()
-                                ->icon(fn (JntTrackingEvent $record): string => $record->getNormalizedStatus()->icon())
-                                ->color(fn (JntTrackingEvent $record): string => $record->getNormalizedStatus()->color())
-                                ->formatStateUsing(fn (JntTrackingEvent $record): string => $record->getNormalizedStatus()->label()),
+                                ->icon(fn (Model $record): string => $tracking->normalizedStatus(RecordAttributes::from($record))->icon())
+                                ->color(fn (Model $record): string => $tracking->normalizedStatus(RecordAttributes::from($record))->color())
+                                ->formatStateUsing(fn (Model $record): string => $tracking->normalizedStatus(RecordAttributes::from($record))->label()),
                             TextEntry::make('description')
                                 ->label('Description')
                                 ->columnSpanFull()
@@ -292,10 +285,10 @@ final class JntOrderInfolist
                 ->schema([
                     RepeatableEntry::make('items')
                         ->label('')
-                        ->getStateUsing(fn (JntOrder $record): mixed => $record->items()
-                            ->oldest('created_at')
-                            ->limit((int) config('filament-jnt.infolist.items_limit', 50))
-                            ->get())
+                        ->getStateUsing(fn (Model $record): mixed => $orders->itemsForOrder(
+                            (string) $record->getKey(),
+                            (int) config('filament-jnt.infolist.items_limit', 50),
+                        ))
                         ->schema([
                             TextEntry::make('name')
                                 ->label('Name')
@@ -307,14 +300,14 @@ final class JntOrderInfolist
                                 ->formatStateUsing(fn (int $state): string => number_format($state / 1000, 2) . ' kg'),
                             TextEntry::make('unit_price_minor')
                                 ->label('Unit Price')
-                                ->formatStateUsing(fn ($state, JntOrderItem $record): ?string => blank($state) ? null : MoneyFormatter::formatMinor($state, $record->currency ?: 'MYR')),
+                                ->formatStateUsing(fn ($state, Model $record): ?string => blank($state) ? null : MoneyFormatter::formatMinor($state, $record->getAttribute('currency') ?: 'MYR')),
                             TextEntry::make('description')
                                 ->label('Description')
                                 ->columnSpanFull()
                                 ->placeholder('—'),
                         ])
                         ->grid(1)
-                        ->visible(fn (JntOrder $record): bool => $record->items()->exists()),
+                        ->visible(fn (Model $record): bool => $orders->itemsForOrder((string) $record->getKey(), 1) !== []),
                 ])
                 ->collapsible()
                 ->collapsed(),
@@ -328,30 +321,30 @@ final class JntOrderInfolist
                 ])
                 ->collapsible()
                 ->collapsed()
-                ->visible(fn (JntOrder $record): bool => filled($record->remark)),
+                ->visible(fn (Model $record): bool => filled($record->getAttribute('remark'))),
 
             Section::make('Raw Data')
                 ->schema([
                     TextEntry::make('request_payload')
                         ->label('Request Payload')
                         ->formatStateUsing(fn ($state) => json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) ?: '')
-                        ->visible(fn (JntOrder $record): bool => (bool) config('filament-jnt.features.show_raw_payloads', false) && filled($record->request_payload))
+                        ->visible(fn (Model $record): bool => (bool) config('filament-jnt.features.show_raw_payloads', false) && filled($record->getAttribute('request_payload')))
                         ->columnSpanFull(),
                     TextEntry::make('response_payload')
                         ->label('Response Payload')
                         ->formatStateUsing(fn ($state) => json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) ?: '')
-                        ->visible(fn (JntOrder $record): bool => (bool) config('filament-jnt.features.show_raw_payloads', false) && filled($record->response_payload))
+                        ->visible(fn (Model $record): bool => (bool) config('filament-jnt.features.show_raw_payloads', false) && filled($record->getAttribute('response_payload')))
                         ->columnSpanFull(),
                     TextEntry::make('metadata')
                         ->label('Metadata')
                         ->formatStateUsing(fn ($state) => json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) ?: '')
-                        ->visible(fn (JntOrder $record): bool => (bool) config('filament-jnt.features.show_raw_payloads', false) && filled($record->metadata))
+                        ->visible(fn (Model $record): bool => (bool) config('filament-jnt.features.show_raw_payloads', false) && filled($record->getAttribute('metadata')))
                         ->columnSpanFull(),
                 ])
                 ->collapsible()
                 ->collapsed()
-                ->visible(fn (JntOrder $record): bool => (bool) config('filament-jnt.features.show_raw_payloads', false)
-                    && (filled($record->request_payload) || filled($record->response_payload) || filled($record->metadata))),
+                ->visible(fn (Model $record): bool => (bool) config('filament-jnt.features.show_raw_payloads', false)
+                    && (filled($record->getAttribute('request_payload')) || filled($record->getAttribute('response_payload')) || filled($record->getAttribute('metadata')))),
         ]);
     }
 }

@@ -5,17 +5,18 @@ declare(strict_types=1);
 namespace AIArmada\FilamentJnt\Policies;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\Jnt\Features\Tracking\Models\JntTrackingEvent;
+use AIArmada\FilamentJnt\Resources\JntTrackingEventResource;
 use Illuminate\Contracts\Auth\Access\Authorizable;
+use Illuminate\Database\Eloquent\Model;
 
 final class JntTrackingEventPolicy
 {
     public function viewAny(Authorizable $user): bool
     {
-        return $user->can('jnt-tracking-event.viewAny') && OwnerUiScope::canCreate(JntTrackingEvent::class);
+        return $user->can('jnt-tracking-event.viewAny') && OwnerUiScope::canCreate(JntTrackingEventResource::getModel());
     }
 
-    public function view(Authorizable $user, JntTrackingEvent $event): bool
+    public function view(Authorizable $user, Model $event): bool
     {
         return $user->can('jnt-tracking-event.view') && OwnerUiScope::canAccessRecord($event);
     }
@@ -25,12 +26,12 @@ final class JntTrackingEventPolicy
         return false;
     }
 
-    public function update(Authorizable $user, JntTrackingEvent $event): bool
+    public function update(Authorizable $user, Model $event): bool
     {
         return false;
     }
 
-    public function delete(Authorizable $user, JntTrackingEvent $event): bool
+    public function delete(Authorizable $user, Model $event): bool
     {
         return false;
     }
@@ -40,12 +41,12 @@ final class JntTrackingEventPolicy
         return false;
     }
 
-    public function restore(Authorizable $user, JntTrackingEvent $event): bool
+    public function restore(Authorizable $user, Model $event): bool
     {
         return false;
     }
 
-    public function forceDelete(Authorizable $user, JntTrackingEvent $event): bool
+    public function forceDelete(Authorizable $user, Model $event): bool
     {
         return false;
     }

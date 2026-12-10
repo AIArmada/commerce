@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\FilamentJnt\Resources\JntTrackingEventResource\Schemas;
 
 use AIArmada\CommerceSupport\Support\AbsoluteHttpUrl;
-use AIArmada\Jnt\Features\Tracking\Models\JntTrackingEvent;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 
 final class JntTrackingEventInfolist
 {
@@ -35,7 +35,7 @@ final class JntTrackingEventInfolist
                             TextEntry::make('scan_type_name')
                                 ->label('Status')
                                 ->badge()
-                                ->color(fn (JntTrackingEvent $record): string => self::getStatusColor($record->scan_type_code)),
+                                ->color(fn (Model $record): string => self::getStatusColor($record->getAttribute('scan_type_code'))),
                         ]),
                     Grid::make(2)
                         ->schema([
@@ -101,7 +101,7 @@ final class JntTrackingEventInfolist
                                 ->label('Longitude')
                                 ->placeholder('—'),
                         ])
-                        ->visible(fn (JntTrackingEvent $record): bool => filled($record->latitude) || filled($record->longitude)),
+                        ->visible(fn (Model $record): bool => filled($record->getAttribute('latitude')) || filled($record->getAttribute('longitude'))),
                 ])
                 ->collapsible(),
 
@@ -136,7 +136,7 @@ final class JntTrackingEventInfolist
                         ]),
                 ])
                 ->collapsible()
-                ->visible(fn (JntTrackingEvent $record): bool => filled($record->staff_name) || filled($record->actual_weight)),
+                ->visible(fn (Model $record): bool => filled($record->getAttribute('staff_name')) || filled($record->getAttribute('actual_weight'))),
 
             Section::make('Signature')
                 ->schema([
@@ -158,7 +158,7 @@ final class JntTrackingEventInfolist
                 ])
                 ->collapsible()
                 ->collapsed()
-                ->visible(fn (JntTrackingEvent $record): bool => filled($record->signature_picture_url) || filled($record->sign_url) || filled($record->electronic_signature_pic_url)),
+                ->visible(fn (Model $record): bool => filled($record->getAttribute('signature_picture_url')) || filled($record->getAttribute('sign_url')) || filled($record->getAttribute('electronic_signature_pic_url'))),
 
             Section::make('Problem Details')
                 ->schema([
@@ -174,19 +174,19 @@ final class JntTrackingEventInfolist
                         ]),
                 ])
                 ->collapsible()
-                ->visible(fn (JntTrackingEvent $record): bool => filled($record->problem_type)),
+                ->visible(fn (Model $record): bool => filled($record->getAttribute('problem_type'))),
 
             Section::make('Raw Payload')
                 ->schema([
                     TextEntry::make('payload')
                         ->label('Payload JSON')
                         ->formatStateUsing(fn ($state) => json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) ?: '')
-                        ->visible(fn (JntTrackingEvent $record): bool => (bool) config('filament-jnt.features.show_raw_payloads', false) && filled($record->payload))
+                        ->visible(fn (Model $record): bool => (bool) config('filament-jnt.features.show_raw_payloads', false) && filled($record->getAttribute('payload')))
                         ->columnSpanFull(),
                 ])
                 ->collapsible()
                 ->collapsed()
-                ->visible(fn (JntTrackingEvent $record): bool => (bool) config('filament-jnt.features.show_raw_payloads', false) && filled($record->payload)),
+                ->visible(fn (Model $record): bool => (bool) config('filament-jnt.features.show_raw_payloads', false) && filled($record->getAttribute('payload'))),
         ]);
     }
 

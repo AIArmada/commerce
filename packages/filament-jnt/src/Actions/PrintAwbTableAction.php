@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentJnt\Actions;
 
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
-use AIArmada\Jnt\Features\Orders\Models\JntOrder;
+use AIArmada\Jnt\Features\Orders\Api\OrdersApi;
 use AIArmada\Jnt\Features\Waybills\Api\PrintableWaybill;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 use Throwable;
@@ -20,17 +19,19 @@ final readonly class PrintAwbTableAction
 {
     public static function make(?string $name = null): Action
     {
+        $orders = app(OrdersApi::class);
+
         return Action::make($name ?? 'printAwb')
             ->name('printAwb')
             ->label('Print AWB')
             ->icon(Heroicon::OutlinedPrinter)
             ->color('gray')
             ->requiresConfirmation()
-            ->authorize(fn (JntOrder $record): bool => Gate::allows('view', $record))
+            ->authorize(fn (Model $record): bool => Gate::allows('view', $record))
             ->modalHeading('Print Air Waybill')
             ->modalDescription('Generate and print the shipping label for this order.')
             ->modalSubmitActionLabel('Print')
-            ->action(static function (JntOrder $record, Component $livewire, PrintableWaybill $waybill): void {
+            ->action(static function (Model $record, Component $livewire, PrintableWaybill $waybill) use ($orders): void {
                 if (Filament::auth()?->user() === null) {
                     Notification::make()
                         ->title('Authentication Required')
@@ -41,7 +42,7 @@ final readonly class PrintAwbTableAction
                     return;
                 }
 
-                if (! self::recordIsAccessible($record)) {
+                if (! $orders->isAccessibleForPrint((string) $record->getKey())) {
                     Notification::make()
                         ->title('Not Authorized')
                         ->body('You do not have access to this shipping order.')
@@ -81,21 +82,6 @@ final readonly class PrintAwbTableAction
                         ->send();
                 }
             })
-            ->visible(fn (JntOrder $record): bool => $record->order_id !== '' && $record->order_id !== null);
-    }
-
-    private static function recordIsAccessible(JntOrder $record): bool
-    {
-        if (! OwnerScopeConfigFactory::fromConfig('jnt.owner')->enabled) {
-            return true;
-        }
-
-        try {
-            OwnerWriteGuard::findOrFailForOwner(JntOrder::class, $record->getKey());
-
-            return true;
-        } catch (Throwable) {
-            return false;
-        }
+            ->visible(fn (Model $record): bool => $record->getAttribute('order_id') !== '' && $record->getAttribute('order_id') !== null);
     }
 }

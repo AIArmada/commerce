@@ -28,6 +28,9 @@ final class JntWebhookLogResource extends BaseJntResource
 
     protected static ?string $recordTitleAttribute = 'tracking_number';
 
+    /**
+     * @return class-string<Model>
+     */
     #[Override]
     public static function getModel(): string
     {

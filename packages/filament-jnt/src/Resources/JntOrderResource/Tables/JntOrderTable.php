@@ -6,8 +6,9 @@ namespace AIArmada\FilamentJnt\Resources\JntOrderResource\Tables;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentJnt\Actions\PrintAwbTableAction;
+use AIArmada\FilamentJnt\Support\RecordAttributes;
 use AIArmada\Jnt\Data\TrackingStatus;
-use AIArmada\Jnt\Features\Orders\Models\JntOrder;
+use AIArmada\Jnt\Features\Orders\Api\OrdersApi;
 use Filament\Actions\ViewAction;
 use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\TextColumn;
@@ -16,11 +17,14 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class JntOrderTable
 {
     public static function configure(Table $table): Table
     {
+        $orders = app(OrdersApi::class);
+
         return $table
             ->striped()
             ->columns([
@@ -58,9 +62,9 @@ final class JntOrderTable
                 TextColumn::make('last_status_code')
                     ->label('Status')
                     ->badge()
-                    ->icon(fn (JntOrder $record): string => $record->getNormalizedStatus()->icon())
-                    ->color(fn (JntOrder $record): string => $record->getNormalizedStatus()->color())
-                    ->formatStateUsing(fn (JntOrder $record): string => $record->getNormalizedStatus()->label())
+                    ->icon(fn (Model $record): string => $orders->normalizedStatus(RecordAttributes::from($record))->icon())
+                    ->color(fn (Model $record): string => $orders->normalizedStatus(RecordAttributes::from($record))->color())
+                    ->formatStateUsing(fn (Model $record): string => $orders->normalizedStatus(RecordAttributes::from($record))->label())
                     ->sortable(),
                 TextColumn::make('problem_at')
                     ->label('Problem')
