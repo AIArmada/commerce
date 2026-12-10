@@ -141,7 +141,7 @@ final class InventoryBatchInfolist
                             ->label('Total Value (Minor)')
                             ->state(
                                 fn ($record): ?int => $record->unit_cost_minor !== null
-                                ? $record->unit_cost_minor * $record->quantity_on_hand
+                                ? (int) $record->unit_cost_minor * (int) $record->quantity_on_hand
                                 : null
                             )
                             ->numeric()
