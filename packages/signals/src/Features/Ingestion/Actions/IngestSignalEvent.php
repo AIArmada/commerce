@@ -75,7 +75,7 @@ final readonly class IngestSignalEvent
                     $grant = $this->consent->grantFromContext($context, $trackedProperty, $payload, $proof);
 
                     if ($idempotencyKey !== null) {
-                        CrossTenantQuery::lockEventKey($trackedProperty, $ingestionSource, $idempotencyKey);
+                        $context->lockEvent($trackedProperty, $ingestionSource, $idempotencyKey);
                         $existing = CrossTenantQuery::findExistingEvent($trackedProperty, $ingestionSource, $idempotencyKey);
 
                         if ($existing instanceof SignalEvent) {

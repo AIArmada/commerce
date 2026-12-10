@@ -70,7 +70,7 @@ final readonly class IdentifySignalIdentity
                 $context
             ): SignalIdentity {
                 $grant = $this->requireGrant($trackedProperty, $payload, $proof, $context);
-                $this->lockAnonymousIdentifier($trackedProperty, $payload, $grant);
+                $this->lockAnonymousIdentifier($trackedProperty, $payload, $grant, $context);
                 $identity = $this->resolveIdentity($trackedProperty, $payload, $grant);
 
                 $this->applyObservation($identity, $trackedProperty, $payload, $traits, $seenAt, $authUserType, $authUserId, $grant);
@@ -105,7 +105,7 @@ final readonly class IdentifySignalIdentity
             $context
         ): SignalIdentity {
             $grant = $this->requireGrant($trackedProperty, $payload, $proof, $context);
-            $this->lockAnonymousIdentifier($trackedProperty, $payload, $grant);
+            $this->lockAnonymousIdentifier($trackedProperty, $payload, $grant, $context);
             $winner = $this->resolveIdentity($trackedProperty, $payload, $grant);
 
             if (! $winner->exists) {
@@ -217,12 +217,18 @@ final readonly class IdentifySignalIdentity
     }
 
     /** @param  array<string, mixed>  $payload */
-    private function lockAnonymousIdentifier(TrackedProperty $property, array $payload, SignalConsent $grant): void
+    private function lockAnonymousIdentifier(TrackedProperty $property, array $payload, SignalConsent $grant, ?LockedSignalContext $context): void
     {
         $anonymousId = $payload['anonymous_id'] ?? null;
 
         if (is_string($anonymousId)) {
-            CrossTenantQuery::lockAnonymousIdentity($property, $grant->id, $anonymousId);
+            if ($context === null) {
+                CrossTenantQuery::lockAnonymousIdentity($property, $grant->id, $anonymousId);
+
+                return;
+            }
+
+            $context->lockAnonymous($property, $grant->id, $anonymousId);
         }
     }
 

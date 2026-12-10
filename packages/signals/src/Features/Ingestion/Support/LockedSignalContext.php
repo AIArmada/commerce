@@ -7,6 +7,7 @@ namespace AIArmada\Signals\Features\Ingestion\Support;
 use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Queries\CrossTenantQuery;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -16,6 +17,12 @@ use PDO;
 final class LockedSignalContext
 {
     private bool $active = true;
+
+    /** @var array<string, true> */
+    private array $eventLocks = [];
+
+    /** @var array<string, true> */
+    private array $anonymousLocks = [];
 
     private function __construct(
         private readonly TrackedProperty $property,
@@ -108,6 +115,63 @@ final class LockedSignalContext
         }
 
         return clone $this->grant;
+    }
+
+    public function tryLockEvent(TrackedProperty $property, string $source, string $key): bool
+    {
+        $this->assertClaimLevel($property);
+
+        if (! CrossTenantQuery::lockEventKey($property, $source, $key, wait: false)) {
+            return false;
+        }
+
+        $this->eventLocks[json_encode([$source, $key], JSON_THROW_ON_ERROR)] = true;
+
+        return true;
+    }
+
+    public function tryLockAnonymous(TrackedProperty $property, string $anonymousId): bool
+    {
+        $this->assertClaimLevel($property);
+
+        if (! CrossTenantQuery::lockAnonymousIdentity($property, $this->grant->id, $anonymousId, wait: false)) {
+            return false;
+        }
+
+        $this->anonymousLocks[$anonymousId] = true;
+
+        return true;
+    }
+
+    public function lockEvent(TrackedProperty $property, string $source, string $key): void
+    {
+        $this->assertActive($property);
+
+        if (! isset($this->eventLocks[json_encode([$source, $key], JSON_THROW_ON_ERROR)])) {
+            CrossTenantQuery::lockEventKey($property, $source, $key);
+        }
+    }
+
+    public function lockAnonymous(TrackedProperty $property, string $consentId, string $anonymousId): void
+    {
+        $this->assertActive($property);
+
+        if ($consentId !== $this->grant->id) {
+            throw new SignalConsentDenied;
+        }
+
+        if (! isset($this->anonymousLocks[$anonymousId])) {
+            CrossTenantQuery::lockAnonymousIdentity($property, $consentId, $anonymousId);
+        }
+    }
+
+    private function assertClaimLevel(TrackedProperty $property): void
+    {
+        $this->assertActive($property);
+
+        if ($property->getConnection()->transactionLevel() !== $this->transactionLevel) {
+            throw new LogicException('Deferred locks must be acquired before entering a nested recording transaction.');
+        }
     }
 
     private function assertActive(TrackedProperty $property): void

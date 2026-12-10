@@ -510,3 +510,28 @@ it('processes an unrelated actor without waiting on a locked anonymous identity'
         ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
         ->and($property->events()->count())->toBe(2);
 });
+
+it('reuses only transaction-level advisory locks actually acquired for the deferred receipt', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Deferred lock reuse');
+    $token = app(ManageSignalConsent::class)->grant($property->id, 'deferred-lock-subject', ['analytics'], CarbonImmutable::now()->addDay());
+    $payload = ['event_name' => 'custom.lock', 'idempotency_key' => 'deferred-lock', 'anonymous_id' => 'deferred-actor', 'consent_token' => $token];
+    app(AcceptSignalInbox::class)->accept($property, $payload, false);
+    $calls = [];
+
+    DB::listen(static function (QueryExecuted $query) use (&$calls): void {
+        if (str_contains($query->sql, 'pg_advisory_xact_lock') || str_contains($query->sql, 'pg_try_advisory_xact_lock')) {
+            foreach ($query->bindings as $binding) {
+                if (is_string($binding) && (str_contains($binding, 'signals:event') || str_contains($binding, 'signals:anonymous'))) {
+                    $calls[] = $query->sql;
+                }
+            }
+        }
+    });
+
+    expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
+        ->and($calls)->toHaveCount(2)
+        ->and($calls[0])->toContain('pg_try_advisory_xact_lock')
+        ->and($calls[1])->toContain('pg_try_advisory_xact_lock')
+        ->and($property->events()->count())->toBe(1);
+});

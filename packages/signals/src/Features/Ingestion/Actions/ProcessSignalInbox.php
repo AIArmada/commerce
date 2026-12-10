@@ -125,16 +125,20 @@ final readonly class ProcessSignalInbox
                     foreach ($rows as $row) {
                         $candidate = clone $row;
 
-                        if (! CrossTenantQuery::lockEventKey($property, $row->ingestion_source, $row->idempotency_key, wait: false)) {
+                        $context = $contexts[$row->id] ?? null;
+                        $locked = $context === null
+                            ? CrossTenantQuery::lockEventKey($property, $row->ingestion_source, $row->idempotency_key, wait: false)
+                            : $context->tryLockEvent($property, $row->ingestion_source, $row->idempotency_key);
+
+                        if (! $locked) {
                             $results[] = ['status' => 'skipped', 'receipt_id' => $row->id];
 
                             continue;
                         }
 
-                        $context = $contexts[$row->id] ?? null;
                         $anonymousId = $row->payload['anonymous_id'] ?? null;
 
-                        if ($context !== null && is_string($anonymousId) && ! CrossTenantQuery::lockAnonymousIdentity($property, $row->consent_id, $anonymousId, wait: false)) {
+                        if ($context !== null && is_string($anonymousId) && ! $context->tryLockAnonymous($property, $anonymousId)) {
                             $results[] = ['status' => 'skipped', 'receipt_id' => $row->id];
 
                             continue;
