@@ -6,7 +6,7 @@ namespace AIArmada\AffiliateNetwork\Features\Attribution\Actions;
 
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionWriteApi;
 
-final class EloquentAttributionWriteApi implements AttributionWriteApi
+final readonly class EloquentAttributionWriteApi implements AttributionWriteApi
 {
     public function __construct(
         private readonly DeleteOfferLinks $deleteOfferLinks,

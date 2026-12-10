@@ -7,7 +7,7 @@ namespace AIArmada\AffiliateNetwork\Features\Sites\Actions;
 use AIArmada\AffiliateNetwork\Data\SiteSyncStatus;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesWriteApi;
 
-final class EloquentSitesWriteApi implements SitesWriteApi
+final readonly class EloquentSitesWriteApi implements SitesWriteApi
 {
     public function __construct(
         private readonly RecordSiteSyncStatus $recordSyncStatus,

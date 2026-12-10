@@ -6,7 +6,7 @@ namespace AIArmada\Events\Features\Registrations\Actions;
 
 use AIArmada\Events\Features\Registrations\Api\RegistrationsWriteApi;
 
-final class EloquentRegistrationsWriteApi implements RegistrationsWriteApi
+final readonly class EloquentRegistrationsWriteApi implements RegistrationsWriteApi
 {
     public function __construct(
         private readonly RegisterForFreeAction $registerForFree,

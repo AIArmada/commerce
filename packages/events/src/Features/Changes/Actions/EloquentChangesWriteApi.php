@@ -6,7 +6,7 @@ namespace AIArmada\Events\Features\Changes\Actions;
 
 use AIArmada\Events\Features\Changes\Api\ChangesWriteApi;
 
-final class EloquentChangesWriteApi implements ChangesWriteApi
+final readonly class EloquentChangesWriteApi implements ChangesWriteApi
 {
     public function __construct(
         private readonly DispatchEventChangeChainAction $dispatchEventChangeChain,
