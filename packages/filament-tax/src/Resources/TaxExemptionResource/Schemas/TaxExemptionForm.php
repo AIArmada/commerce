@@ -7,6 +7,7 @@ namespace AIArmada\FilamentTax\Resources\TaxExemptionResource\Schemas;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\Customers\Features\Segmentation\Api\SegmentationApi;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Queries\ExemptableEntityQuery;
 use AIArmada\Tax\States\TaxExemptionState\ApprovedState;
@@ -79,7 +80,7 @@ final class TaxExemptionForm
                                                 ->toArray();
                                         }
 
-                                        if ($class === 'AIArmada\\Customers\\Features\\Segmentation\\Models\\CustomerGroup') {
+                                        if (interface_exists(SegmentationApi::class) && app()->bound(SegmentationApi::class) && $class === app(SegmentationApi::class)->segmentModelClass()) {
                                             LikeSearch::whereLike($query, 'name', $pattern);
 
                                             return $query
