@@ -26,12 +26,12 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      php: ${{ steps.filter.outputs.php }}
+      php: ${{ steps.filter.outputs.php == 'true' || steps.filter.outputs.dune_assets == 'true' }}
       tests: ${{ steps.filter.outputs.tests }}
       affiliates_pdf: ${{ steps.filter.outputs.affiliates_pdf }}
       composer_changed: ${{ steps.filter.outputs.composer_files }}
       vendor_cache_hit: ${{ steps.vendor-cache-check.outputs.cache-hit || 'false' }}
-      core: ${{ steps.filter.outputs.core }}
+      core: ${{ steps.filter.outputs.core == 'true' || steps.filter.outputs.dune_assets == 'true' }}
       changed_packages: ${{ steps.packages.outputs.changed_packages }}
       affected_packages: ${{ steps.packages.outputs.affected_packages }}
       affected_test_paths: ${{ steps.packages.outputs.affected_test_paths }}
@@ -66,6 +66,11 @@ jobs:
         with:
           predicate-quantifier: some-with-excludes
           filters: |
+            dune_assets:
+              - '.dune/**'
+              - 'AGENTS.md'
+              - '.agents/skills/dune-development/**'
+              - '.github/skills/dune-development/**'
             php:
               - '**/*.php'
               - 'composer.json'
@@ -228,7 +233,7 @@ jobs:
       - id: packages
         env:
           EVENT_NAME: ${{ github.event_name }}
-          CORE: ${{ steps.filter.outputs.core }}
+          CORE: ${{ steps.filter.outputs.core == 'true' || steps.filter.outputs.dune_assets == 'true' }}
           RUN_FULL_SUITE: ${{ contains(github.event.pull_request.labels.*.name, 'run-full-suite') }}
           VENDOR_CACHE_HIT: ${{ steps.vendor-cache-check.outputs.cache-hit || 'false' }}
           CHANGED_INPUTS: ${{ steps.changed-files.outputs.affected_inputs_files }}
@@ -439,8 +444,43 @@ jobs:
           vendor/bin/dune doctor
           vendor/bin/dune sync
           git diff --exit-code -- composer.json AGENTS.md .dune .agents/skills/dune-development .github/skills/dune-development
+          test -z "$(git status --porcelain --untracked-files=all -- composer.json AGENTS.md .dune .agents/skills/dune-development .github/skills/dune-development)"
+          vendor/bin/dune inventory > /dev/null
       - name: Verify standalone responsibility
         run: vendor/bin/pest --no-tia tests/src/CommerceSupport/Architecture/CommerceSupportArchitectureTest.php --filter='development architecture tooling'
+
+  dune-consumer-proof:
+    name: Dune standalone consumer proof
+    needs: [changes, dependencies]
+    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.core == 'true' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-full-suite') || needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'commerce-support') || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'chip'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Verify standalone consumer modes
+        run: bash .github/scripts/verify-dune-consumers.sh
+      - name: Verify root production install hooks
+        run: |
+          composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-progress
+          test ! -f vendor/bin/dune
+          git diff --exit-code -- composer.lock
+      - name: Upload consumer evidence
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dune-consumer-proof
+          path: ${{ runner.temp }}/dune-consumer-proof/
+          if-no-files-found: error
 
   dune-conformance:
     name: Dune architecture conformance
@@ -460,11 +500,19 @@ jobs:
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
           run-scripts: 'false'
-      - name: Run canonical Dune architecture
-        run: vendor/bin/dune architecture
-      - name: Run canonical Dune ownership analysis
+      - name: Run canonical Dune diagnostics
+        run: |
+          status=0
+          vendor/bin/dune diagnose --json > dune-diagnostics.json || status=$?
+          jq '{status, scope, checks, blockers, violations, unknowns, total_findings}' dune-diagnostics.json
+          exit "$status"
+      - name: Upload Dune diagnostic evidence
         if: always() && !cancelled()
-        run: vendor/bin/dune analyse
+        uses: actions/upload-artifact@v7
+        with:
+          name: dune-diagnostics
+          path: dune-diagnostics.json
+          if-no-files-found: error
       - name: Report outstanding conformance
         if: failure()
         run: |
@@ -866,7 +914,7 @@ jobs:
 
   ci:
     name: CI
-    needs: [changes, workflow-lint, dependencies, static-analysis, dune-architecture, tests, affiliate-pdf, postgres-integration, geography-full-scale]
+    needs: [changes, workflow-lint, dependencies, static-analysis, dune-architecture, dune-consumer-proof, tests, affiliate-pdf, postgres-integration, geography-full-scale]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

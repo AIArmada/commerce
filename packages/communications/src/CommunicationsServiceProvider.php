@@ -70,9 +70,6 @@ use AIArmada\Communications\Features\Templates\Models\CommunicationTemplate;
 use AIArmada\Communications\Features\Templates\Policies\CommunicationTemplatePolicy;
 use AIArmada\Communications\Integrations\Activitylog\ActivitylogCommunicationAuditRecorder;
 use AIArmada\Communications\Models\Communication;
-use AIArmada\Communications\Platform\ExtensionRegistry;
-use AIArmada\Communications\Platform\FeatureCatalog;
-use AIArmada\Communications\Platform\FeatureModule;
 use AIArmada\Communications\Policies\CommunicationPolicy;
 use AIArmada\Communications\Support\AutoCaptureState;
 use AIArmada\Communications\Support\PayloadRedactorService;
@@ -83,7 +80,6 @@ use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter as RateLimiterFacade;
-use InvalidArgumentException;
 use Livewire\Livewire;
 use Spatie\Activitylog\ActivitylogServiceProvider;
 use Spatie\LaravelPackageTools\Package;
@@ -91,9 +87,6 @@ use Spatie\LaravelPackageTools\PackageServiceProvider;
 
 final class CommunicationsServiceProvider extends PackageServiceProvider
 {
-    /** @var list<FeatureModule> */
-    private array $modules = [];
-
     public function configurePackage(Package $package): void
     {
         $package
@@ -153,27 +146,16 @@ final class CommunicationsServiceProvider extends PackageServiceProvider
 
     public function packageRegistered(): void
     {
-        $catalog = FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__);
-        $this->app->singleton(ExtensionRegistry::class, fn ($app): ExtensionRegistry => new ExtensionRegistry($app, $catalog['extensions']));
-
-        foreach (array_keys($catalog['features']) as $feature) {
-            $module = $this->app->make(__NAMESPACE__ . '\\Features\\' . $feature . '\\FeatureModule');
-
-            if (! $module instanceof FeatureModule) {
-                throw new InvalidArgumentException('Invalid communications feature module: ' . $feature);
-            }
-
-            $module->register($this->app);
-            $this->modules[] = $module;
-        }
+        $this->app->register(Features\Aggregate\FeatureServiceProvider::class);
+        $this->app->register(Features\Delivery\FeatureServiceProvider::class);
+        $this->app->register(Features\RecipientRouting\FeatureServiceProvider::class);
+        $this->app->register(Features\Suppressions\FeatureServiceProvider::class);
+        $this->app->register(Features\Templates\FeatureServiceProvider::class);
+        $this->app->register(Features\Tracking\FeatureServiceProvider::class);
     }
 
     public function packageBooted(): void
     {
-        foreach ($this->modules as $module) {
-            $module->boot($this->app);
-        }
-
         Gate::policy(Communication::class, CommunicationPolicy::class);
         Gate::policy(CommunicationBatch::class, CommunicationBatchPolicy::class);
         Gate::policy(CommunicationThread::class, CommunicationThreadPolicy::class);

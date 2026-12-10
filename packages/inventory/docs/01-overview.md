@@ -101,7 +101,7 @@ The `aiarmada/inventory` package owns stock state, warehouse structure, allocati
 
 ## Architecture
 
-Inventory uses a modular Laravel Dune layout. Each capability declares table ownership in its `feature.json` and registers its bindings through `FeatureModule`.
+Inventory uses a modular Laravel Dune layout. Each capability declares table ownership in its `feature.json` and registers its bindings through its native Laravel feature service provider.
 
 | Feature | Responsibility |
 |---|---|

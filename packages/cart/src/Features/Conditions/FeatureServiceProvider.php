@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\Cart\Features\Conditions;
+
+use AIArmada\Cart\Events\CartCreated;
+use AIArmada\Cart\Events\ItemAdded;
+use AIArmada\Cart\Events\ItemRemoved;
+use AIArmada\Cart\Events\ItemUpdated;
+use AIArmada\Cart\Features\Conditions\EntryPoints\Listeners\ApplyGlobalConditions;
+use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Support\ServiceProvider;
+
+final class FeatureServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        $app = $this->app;
+
+        if (! config('cart.events', true) || ! config('cart.conditions.apply_global', true)) {
+            return;
+        }
+
+        $dispatcher = $app->make(Dispatcher::class);
+        $dispatcher->listen(CartCreated::class, [ApplyGlobalConditions::class, 'handleCartCreated']);
+        $dispatcher->listen(ItemAdded::class, [ApplyGlobalConditions::class, 'handleItemChanged']);
+        $dispatcher->listen(ItemUpdated::class, [ApplyGlobalConditions::class, 'handleItemChanged']);
+        $dispatcher->listen(ItemRemoved::class, [ApplyGlobalConditions::class, 'handleItemChanged']);
+    }
+}

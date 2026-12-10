@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentFeedback;
 
 use AIArmada\FilamentFeedback\Contracts\AdminPanelContribution;
-use AIArmada\FilamentFeedback\Platform\ExtensionRegistry;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
 
@@ -35,7 +34,7 @@ final class FilamentFeedbackPlugin implements Plugin
         $pages = [];
         $widgets = [];
 
-        foreach (app(ExtensionRegistry::class)->resolve('admin.panel.contributions', AdminPanelContribution::class) as $contribution) {
+        foreach (app()->tagged(AdminPanelContribution::class) as $contribution) {
             if ($contribution instanceof AdminPanelContribution) {
                 $resources += $contribution->resources();
                 $pages += $contribution->pages();

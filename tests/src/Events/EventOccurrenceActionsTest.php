@@ -5,17 +5,31 @@ declare(strict_types=1);
 use AIArmada\Events\Events\EventOccurrenceCreated;
 use AIArmada\Events\Events\EventOccurrenceUpdated;
 use AIArmada\Events\Features\Catalog\Actions\BatchCreateOccurrencesAction;
+use AIArmada\Events\Features\Catalog\Actions\CloneEventContentsAction;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
+use AIArmada\Events\Features\Catalog\Actions\DeleteCatalogScopeDependents;
 use AIArmada\Events\Features\Catalog\Actions\UpdateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Changes\Api\ChangesApi;
 use AIArmada\Events\Features\Changes\Models\EventChangeLog;
+use AIArmada\Events\Features\Registrations\Actions\DeleteRegistrationDependents;
+use AIArmada\Events\Features\Registrations\Extensions\RegistrationsCloneScopeExtension;
+use AIArmada\Events\Features\Registrations\Extensions\RegistrationsDeleteCascadeExtension;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 beforeEach(function (): void {
     config()->set('events.owner.enabled', false);
+});
+
+it('resolves cascade and clone actions without eagerly constructing tagged extensions', function (): void {
+    app()->bind(RegistrationsDeleteCascadeExtension::class, static fn () => throw new RuntimeException('Cascade extension resolved eagerly.'));
+    app()->bind(RegistrationsCloneScopeExtension::class, static fn () => throw new RuntimeException('Clone extension resolved eagerly.'));
+
+    expect(app(DeleteRegistrationDependents::class))->toBeInstanceOf(DeleteRegistrationDependents::class)
+        ->and(app(DeleteCatalogScopeDependents::class))->toBeInstanceOf(DeleteCatalogScopeDependents::class)
+        ->and(app(CloneEventContentsAction::class))->toBeInstanceOf(CloneEventContentsAction::class);
 });
 
 it('creates occurrences through the batch action using the create path', function (): void {

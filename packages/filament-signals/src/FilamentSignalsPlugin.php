@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals;
 
 use AIArmada\FilamentSignals\Contracts\AdminPanelContribution;
-use AIArmada\FilamentSignals\Platform\ExtensionRegistry;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
 
@@ -34,7 +33,7 @@ final class FilamentSignalsPlugin implements Plugin
         $pages = [];
         $resources = [];
 
-        foreach (app(ExtensionRegistry::class)->resolve('admin.panel.contributions', AdminPanelContribution::class) as $contribution) {
+        foreach (app()->tagged(AdminPanelContribution::class) as $contribution) {
             if ($contribution instanceof AdminPanelContribution) {
                 $pages += $contribution->pages();
                 $resources += $contribution->resources();

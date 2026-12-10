@@ -1,11 +1,10 @@
 {
-  "schema": 1,
-  "name": "Conditions",
-  "owns": {
-    "table:conditions": [
-      "AIArmada\\Cart\\Features\\Conditions\\Actions\\SaveStoredCondition",
-      "AIArmada\\Cart\\Features\\Conditions\\Actions\\DeleteStoredCondition"
+    "schema": 1,
+    "name": "Conditions",
+    "owns": [
+        "table:conditions"
+    ],
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  },
-  "extensions": {}
 }

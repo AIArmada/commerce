@@ -1,18 +1,11 @@
 {
-  "schema": 1,
-  "name": "RecipientRouting",
-  "owns": {
-    "table:communication_destinations": [
-      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\SaveRecipientDestination",
-      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\SyncSystemEmailDestination",
-      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\ManagePushDestinations",
-      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\ManageRecipientRoutingLifecycle"
+    "schema": 1,
+    "name": "RecipientRouting",
+    "owns": [
+        "table:communication_destinations",
+        "table:communication_preferences"
     ],
-    "table:communication_preferences": [
-      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\SaveRecipientPreference",
-      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\UpdateRecipientLocale",
-      "AIArmada\\Communications\\Features\\RecipientRouting\\Actions\\ManageRecipientRoutingLifecycle"
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  },
-  "extensions": {}
 }

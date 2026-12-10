@@ -1,10 +1,8 @@
 {
     "schema": 1,
     "name": "Invitations",
-    "owns": {},
-    "extensions": {
-        "admin.panel.contributions": [
-            "AIArmada\\FilamentFeedback\\Features\\Invitations\\Extensions\\AdminPanelContribution"
-        ]
-    }
+    "owns": [],
+    "exports": [
+        "FeatureServiceProvider.php"
+    ]
 }

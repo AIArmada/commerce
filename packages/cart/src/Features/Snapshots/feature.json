@@ -1,22 +1,12 @@
 {
-  "schema": 1,
-  "name": "Snapshots",
-  "owns": {
-    "table:cart_snapshots": [
-      "AIArmada\\Cart\\Features\\Snapshots\\Persistence\\NormalizedCartSynchronizer",
-      "AIArmada\\Cart\\Features\\Snapshots\\Actions\\ReconcileMergedCartSnapshot",
-      "AIArmada\\Cart\\Features\\Snapshots\\Actions\\StartCartCheckout",
-      "AIArmada\\Cart\\Features\\Snapshots\\Actions\\MarkCartAbandoned",
-      "AIArmada\\Cart\\Features\\Snapshots\\Actions\\TouchCartActivity"
+    "schema": 1,
+    "name": "Snapshots",
+    "owns": [
+        "table:cart_snapshots",
+        "table:cart_snapshot_items",
+        "table:cart_snapshot_conditions"
     ],
-    "table:cart_snapshot_items": [
-      "AIArmada\\Cart\\Features\\Snapshots\\Persistence\\NormalizedCartSynchronizer",
-      "AIArmada\\Cart\\Features\\Snapshots\\Actions\\ReconcileMergedCartSnapshot"
-    ],
-    "table:cart_snapshot_conditions": [
-      "AIArmada\\Cart\\Features\\Snapshots\\Persistence\\NormalizedCartSynchronizer",
-      "AIArmada\\Cart\\Features\\Snapshots\\Actions\\ReconcileMergedCartSnapshot"
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  },
-  "extensions": {}
 }

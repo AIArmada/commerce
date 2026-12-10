@@ -36,7 +36,7 @@ The `config/events.php` file controls all Events package behavior.
 ],
 ```
 
-Every key ships as `null`. When the package boots, each feature's `FeatureModule`
+Every key ships as `null`. When the package boots, each feature's `FeatureServiceProvider`
 registers its default class only if the key is still `null`, so an application
 override wins. Resolve configured classes at runtime through
 `AIArmada\Events\Platform\ModelResolver` — never import the concrete package
@@ -61,7 +61,7 @@ $submissionClass = ModelResolver::resolve('submission');
 
 ### Binding rules, modules, and policies
 
-Each feature's `FeatureModule` registers its default model only while the config
+Each feature's `FeatureServiceProvider` registers its default model only while the config
 key is `null`. A host override must therefore be a supported subclass of the
 package base model, or the binding is rejected at resolution time. The
 following bases are non-final and support subclass bindings: `Event`,
@@ -75,7 +75,7 @@ following bases are non-final and support subclass bindings: `Event`,
 `EventUpdate`, `EventEscalation`, `EventSearchDocument`, `EventWalkIn`, and
 `EventHeadcountLog` are final in this release. Use their supported extension
 seams (metadata, form extensions, or feature APIs) instead of replacing the
-class. Feature modules are discovered from `src/Features/<Feature>/feature.json`; cross-feature code calls
+class. Feature service providers are explicitly registered by `EventsServiceProvider`; cross-feature code calls
 the owning feature's `Api/` contract, never its `Models/`, `Actions/`, or
 `Queries/`.
 

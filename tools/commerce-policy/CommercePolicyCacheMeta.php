@@ -23,9 +23,7 @@ final readonly class CommercePolicyCacheMeta implements ResultCacheMetaExtension
         foreach ([
             'tools/commerce-policy/*.php',
             'packages/jnt/src/Features/*/feature.json',
-            'packages/jnt/src/Platform/FeatureCatalog.php',
             'packages/shipping/src/Features/*/feature.json',
-            'packages/shipping/src/Platform/FeatureCatalog.php',
         ] as $pattern) {
             $matches = glob($this->projectRoot . '/' . $pattern);
 

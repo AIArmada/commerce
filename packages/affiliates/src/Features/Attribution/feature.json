@@ -1,33 +1,13 @@
 {
   "schema": 1,
   "name": "Attribution",
-  "owns": {
-    "table:affiliate_attributions": [
-      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\TouchAffiliateAttribution",
-      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\TrackAffiliateVisit",
-      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\AttachAffiliateToCart",
-      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\DeleteAttributions",
-      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\CreateLandingAttribution",
-      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\CreateOutboundAttribution",
-      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\DisarmAffiliateTracking",
-      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\RestoreAttributionHistory"
-    ],
-    "store:affiliate-tracking-rate-limit": [
-      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\TrackAffiliateVisit"
-    ],
-    "table:affiliate_touchpoints": [
-      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\AttachAffiliateToCart",
-      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\DeleteAttributions",
-      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\RecordAffiliateTouchpoint",
-      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\RestoreAttributionHistory"
-    ],
-    "table:affiliate_links": [
-      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\CreateTrackingLink",
-      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\UpdateTrackingLink",
-      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\ManageTrackingLinks",
-      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\DisarmAffiliateTracking",
-      "AIArmada\\Affiliates\\Features\\Attribution\\Actions\\RestoreAttributionHistory"
-    ]
-  },
-  "extensions": {}
+  "owns": [
+    "table:affiliate_attributions",
+    "store:affiliate-tracking-rate-limit",
+    "table:affiliate_touchpoints",
+    "table:affiliate_links"
+  ],
+  "exports": [
+    "FeatureServiceProvider.php"
+  ]
 }

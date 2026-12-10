@@ -1,21 +1,12 @@
 {
-  "schema": 1,
-  "name": "Reservations",
-  "owns": {
-    "table:inventory_reservations": [
-      "AIArmada\\Inventory\\Features\\Reservations\\Persistence\\CheckoutReservationService"
+    "schema": 1,
+    "name": "Reservations",
+    "owns": [
+        "table:inventory_reservations",
+        "table:inventory_operations",
+        "table:inventory_allocations"
     ],
-    "table:inventory_operations": [
-      "AIArmada\\Inventory\\Features\\Reservations\\Actions\\DeductOrderInventory",
-      "AIArmada\\Inventory\\Features\\Reservations\\Actions\\ReleaseOrderInventory"
-    ],
-    "table:inventory_allocations": [
-      "AIArmada\\Inventory\\Features\\Reservations\\Persistence\\InventoryAllocationService"
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  },
-  "extensions": {
-    "stock.location-references": [
-      "AIArmada\\Inventory\\Features\\Reservations\\Extensions\\LocationReferences"
-    ]
-  }
 }

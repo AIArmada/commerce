@@ -15,8 +15,7 @@ under `packages/events/`.
 
 - **9 owned features**: `Catalog`, `Venues`, `Taxonomy`, `Registrations`,
   `Attendance`, `Commerce`, `Changes`, `Governance`, `Search`. Each feature has
-  a `feature.json` manifest listing the `table:*` resources it owns and the
-  `Actions`/`Persistence` classes allowed to write them.
+  a development-time `feature.json` manifest listing its owned `table:*` resources.
 - **Single-writer ownership**: durable writes live in the owning feature's
   `Actions`/`Persistence` classes. Cross-feature calls go through the feature's
   `Api` interface (`Features\<Feature>\Api\`). Verify with
@@ -29,9 +28,7 @@ under `packages/events/`.
   import a concrete driver from `Platform` or `Features` code.
 - **Platform core**: `Platform\ModelResolver` (`eventClass()`,
   `registrationClass()`, … 23 keys from `events.models.*`),
-  `Platform\EventWriteGuard`, `Platform\FeatureCatalog`,
-  `Platform\ExtensionRegistry` (slots `events.cascade-delete`,
-  `events.clone-scope`), and the ownership traits.
+  `Platform\EventWriteGuard` and the ownership traits. Native feature service providers tag `EventScopeCascadeDeleter` and `EventScopeCloner` implementations.
 - **Zero legacy**: no `Events` facade, no top-level legacy namespaces under
   `AIArmada\Events`, no backward-compatibility shims. Update callers directly.
 

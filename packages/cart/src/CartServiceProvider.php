@@ -12,9 +12,6 @@ use AIArmada\Cart\Contracts\RulesFactoryInterface;
 use AIArmada\Cart\Features\GuestMigration\Services\CartMigrationService;
 use AIArmada\Cart\Features\Snapshots\Persistence\NormalizedCartSynchronizer;
 use AIArmada\Cart\Features\Snapshots\Services\CartSyncManager;
-use AIArmada\Cart\Platform\ExtensionRegistry;
-use AIArmada\Cart\Platform\FeatureCatalog;
-use AIArmada\Cart\Platform\FeatureModule;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Cart\Runtime\CartSnapshotSyncInterface;
@@ -42,9 +39,6 @@ use Spatie\LaravelPackageTools\PackageServiceProvider;
 final class CartServiceProvider extends PackageServiceProvider
 {
     use ValidatesConfiguration;
-
-    /** @var list<FeatureModule> */
-    private array $modules = [];
 
     public function configurePackage(Package $package): void
     {
@@ -80,10 +74,6 @@ final class CartServiceProvider extends PackageServiceProvider
         ]);
 
         $this->validateOwnerConfiguration();
-        foreach ($this->modules as $module) {
-            $module->boot($this->app);
-        }
-
         $this->registerOctaneListeners();
 
         $this->app->booted(static function (): void {
@@ -191,19 +181,10 @@ final class CartServiceProvider extends PackageServiceProvider
 
     private function registerFeatures(): void
     {
-        $catalog = FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__);
-        $this->app->singleton(ExtensionRegistry::class, fn ($app): ExtensionRegistry => new ExtensionRegistry($app, $catalog['extensions']));
-
-        foreach (array_keys($catalog['features']) as $feature) {
-            $module = $this->app->make(__NAMESPACE__ . '\\Features\\' . $feature . '\\FeatureModule');
-
-            if (! $module instanceof FeatureModule) {
-                throw new RuntimeException('Invalid cart feature module: ' . $feature);
-            }
-
-            $module->register($this->app);
-            $this->modules[] = $module;
-        }
+        $this->app->register(Features\Conditions\FeatureServiceProvider::class);
+        $this->app->register(Features\GuestMigration\FeatureServiceProvider::class);
+        $this->app->register(Features\LiveCart\FeatureServiceProvider::class);
+        $this->app->register(Features\Snapshots\FeatureServiceProvider::class);
     }
 
     private function registerOctaneListeners(): void

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "78dd8393f0823d1a24439d4db72d221b",
+    "content-hash": "879a0b0052b473da2acfd2e1547c2fc8",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -2360,16 +2360,16 @@
         },
         {
             "name": "laravel/framework",
-            "version": "v13.45.0",
+            "version": "v13.46.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/laravel/framework.git",
-                "reference": "d511e1f6376ba37d2de4bd30cefc4acbd1b800ea"
+                "reference": "7129f8a374a0fa604800440050edb827a3d9113e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/laravel/framework/zipball/d511e1f6376ba37d2de4bd30cefc4acbd1b800ea",
-                "reference": "d511e1f6376ba37d2de4bd30cefc4acbd1b800ea",
+                "url": "https://api.github.com/repos/laravel/framework/zipball/7129f8a374a0fa604800440050edb827a3d9113e",
+                "reference": "7129f8a374a0fa604800440050edb827a3d9113e",
                 "shasum": ""
             },
             "require": {
@@ -2589,8 +2589,8 @@
                 "issues": "https://github.com/laravel/framework/issues",
                 "source": "https://github.com/laravel/framework"
             },
-            "time": "2026-12-01T17:10:21+00:00",
-            "published-time": "2026-12-01T17:10:33+00:00"
+            "time": "2026-12-08T15:33:02+00:00",
+            "published-time": "2026-12-08T15:33:14+00:00"
         },
         {
             "name": "laravel/prompts",
@@ -8623,7 +8623,7 @@
     "packages-dev": [
         {
             "name": "aiarmada/authz",
-            "version": "dev-aee01720b8970f40b92bc85df7c38a317f1ea7c8",
+            "version": "dev-bae4fd8b84cb030b9aaf88abd40d24116c85389a",
             "dist": {
                 "type": "path",
                 "url": "packages/authz",
@@ -8664,7 +8664,7 @@
         },
         {
             "name": "aiarmada/commerce-support",
-            "version": "dev-aee01720b8970f40b92bc85df7c38a317f1ea7c8",
+            "version": "dev-bae4fd8b84cb030b9aaf88abd40d24116c85389a",
             "dist": {
                 "type": "path",
                 "url": "packages/commerce-support",
@@ -8735,34 +8735,36 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/AIArmada/dune.git",
-                "reference": "28cb3cbd62cd5688a2fef24eabfc38dbba96d4920ad564251f2ac688da83f9d2"
+                "reference": "d8369f613ebe3efb069403b134768d596ae7b22fc9a335f5ccd41da9c8901899"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/AIArmada/dune/zipball/28cb3cbd62cd5688a2fef24eabfc38dbba96d4920ad564251f2ac688da83f9d2",
-                "reference": "28cb3cbd62cd5688a2fef24eabfc38dbba96d4920ad564251f2ac688da83f9d2",
+                "url": "https://api.github.com/repos/AIArmada/dune/zipball/d8369f613ebe3efb069403b134768d596ae7b22fc9a335f5ccd41da9c8901899",
+                "reference": "d8369f613ebe3efb069403b134768d596ae7b22fc9a335f5ccd41da9c8901899",
                 "shasum": ""
             },
             "require": {
                 "ext-dom": "*",
                 "ext-libxml": "*",
                 "ext-tokenizer": "*",
-                "larastan/larastan": "^3.16.0",
-                "laravel/pint": "^1.32.3",
                 "league/commonmark": "^2.10.11",
                 "nikic/php-parser": "^5.10.0",
-                "pestphp/pest": "^5.4.0",
                 "php": "^8.6",
                 "phpstan/phpstan": "^2.4.0",
-                "rector/rector": "^2.9.3",
                 "symfony/process": "^8.2.0"
             },
             "require-dev": {
-                "laravel/framework": "^13.45.0"
+                "larastan/larastan": "^3.16.0",
+                "laravel/framework": "^13.46.0",
+                "laravel/pint": "^1.32.3",
+                "pestphp/pest": "^5.4.0",
+                "rector/rector": "^2.9.3"
             },
             "suggest": {
+                "larastan/larastan": "Optional Laravel-aware type inference for Dune ownership analysis",
                 "laravel/boost": "Optional Laravel ecosystem context and integration with Dune guidelines and skills",
-                "orchestra/testbench": "Boots a Laravel application for package integration tests"
+                "orchestra/testbench": "Boots a Laravel application for package integration tests",
+                "pestphp/pest": "Required by Dune's optional reconciled Pest test commands"
             },
             "default-branch": true,
             "bin": [
@@ -8775,68 +8777,17 @@
                 }
             },
             "scripts": {
-                "dune:check": [
-                    "@php bin/dune check"
-                ],
                 "test": [
-                    "Composer\\Config::disableProcessTimeout",
-                    "@dune:check",
-                    "@dune:tests"
+                    "@ci"
                 ],
                 "ci": [
                     "Composer\\Config::disableProcessTimeout",
-                    "@dune:ci"
-                ],
-                "dune:ci": [
+                    "@quality",
                     "@php bin/dune ci"
                 ],
-                "dune:architecture": [
-                    "@php bin/dune architecture"
-                ],
-                "dune:analyse": [
-                    "@php bin/dune analyse"
-                ],
-                "dune:lint": [
-                    "@php bin/dune lint"
-                ],
-                "dune:format": [
-                    "@php bin/dune format"
-                ],
-                "dune:refactor": [
-                    "@php bin/dune refactor"
-                ],
-                "dune:doctor": [
-                    "@php bin/dune doctor"
-                ],
-                "dune:sync": [
-                    "@php bin/dune sync"
-                ],
-                "dune:inventory": [
-                    "@php bin/dune inventory"
-                ],
-                "dune:rules": [
-                    "@php bin/dune rules"
-                ],
-                "dune:cache:check": [
-                    "@php bin/dune cache:check"
-                ],
-                "dune:routes:snapshot": [
-                    "@php bin/dune routes:snapshot"
-                ],
-                "dune:routes:compare": [
-                    "@php bin/dune routes:compare"
-                ],
-                "dune:coverage": [
-                    "@php bin/dune coverage"
-                ],
-                "dune:verify:map": [
-                    "@php bin/dune verify:map"
-                ],
-                "dune:tests": [
-                    "@php bin/dune tests"
-                ],
-                "dune:ci:prepare": [
-                    "@php bin/dune ci:prepare"
+                "quality": [
+                    "pint --test -v",
+                    "rector process --dry-run"
                 ]
             },
             "license": [
@@ -8847,11 +8798,11 @@
                 "source": "https://github.com/AIArmada/dune/tree/main",
                 "issues": "https://github.com/AIArmada/dune/issues"
             },
-            "time": "2026-12-09T14:56:48+00:00"
+            "time": "2026-12-10T19:00:45+00:00"
         },
         {
             "name": "aiarmada/filament-membership",
-            "version": "dev-aee01720b8970f40b92bc85df7c38a317f1ea7c8",
+            "version": "dev-bae4fd8b84cb030b9aaf88abd40d24116c85389a",
             "dist": {
                 "type": "path",
                 "url": "packages/filament-membership",
@@ -8879,7 +8830,7 @@
         },
         {
             "name": "aiarmada/filament-organizations",
-            "version": "dev-aee01720b8970f40b92bc85df7c38a317f1ea7c8",
+            "version": "dev-bae4fd8b84cb030b9aaf88abd40d24116c85389a",
             "dist": {
                 "type": "path",
                 "url": "packages/filament-organizations",
@@ -8929,7 +8880,7 @@
         },
         {
             "name": "aiarmada/filament-referrals",
-            "version": "dev-aee01720b8970f40b92bc85df7c38a317f1ea7c8",
+            "version": "dev-bae4fd8b84cb030b9aaf88abd40d24116c85389a",
             "dist": {
                 "type": "path",
                 "url": "packages/filament-referrals",
@@ -8965,7 +8916,7 @@
         },
         {
             "name": "aiarmada/membership",
-            "version": "dev-aee01720b8970f40b92bc85df7c38a317f1ea7c8",
+            "version": "dev-bae4fd8b84cb030b9aaf88abd40d24116c85389a",
             "dist": {
                 "type": "path",
                 "url": "packages/membership",
@@ -9001,7 +8952,7 @@
         },
         {
             "name": "aiarmada/organizations",
-            "version": "dev-aee01720b8970f40b92bc85df7c38a317f1ea7c8",
+            "version": "dev-bae4fd8b84cb030b9aaf88abd40d24116c85389a",
             "dist": {
                 "type": "path",
                 "url": "packages/organizations",
@@ -9049,7 +9000,7 @@
         },
         {
             "name": "aiarmada/referrals",
-            "version": "dev-aee01720b8970f40b92bc85df7c38a317f1ea7c8",
+            "version": "dev-bae4fd8b84cb030b9aaf88abd40d24116c85389a",
             "dist": {
                 "type": "path",
                 "url": "packages/referrals",
@@ -10356,16 +10307,16 @@
         },
         {
             "name": "laravel/mcp",
-            "version": "v1.3.0",
+            "version": "v1.4.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/laravel/mcp.git",
-                "reference": "f63967363cd6a41b50036cb9250beab21ee8b1c4"
+                "reference": "27ef953f1e6b23e347964e573e1a03f6bd04f4e5"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/laravel/mcp/zipball/f63967363cd6a41b50036cb9250beab21ee8b1c4",
-                "reference": "f63967363cd6a41b50036cb9250beab21ee8b1c4",
+                "url": "https://api.github.com/repos/laravel/mcp/zipball/27ef953f1e6b23e347964e573e1a03f6bd04f4e5",
+                "reference": "27ef953f1e6b23e347964e573e1a03f6bd04f4e5",
                 "shasum": ""
             },
             "require": {
@@ -10429,8 +10380,8 @@
                 "issues": "https://github.com/laravel/mcp/issues",
                 "source": "https://github.com/laravel/mcp"
             },
-            "time": "2026-11-23T11:10:06+00:00",
-            "published-time": "2026-11-24T17:06:12+00:00"
+            "time": "2026-12-10T16:54:13+00:00",
+            "published-time": "2026-12-10T17:37:10+00:00"
         },
         {
             "name": "laravel/pail",

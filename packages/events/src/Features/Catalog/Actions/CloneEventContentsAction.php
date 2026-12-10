@@ -17,7 +17,6 @@ use AIArmada\Events\Features\Catalog\Models\EventMedia;
 use AIArmada\Events\Features\Catalog\Models\EventReference;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use AIArmada\Events\Platform\EventWriteGuard;
-use AIArmada\Events\Platform\ExtensionRegistry;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -29,7 +28,8 @@ use Throwable;
 
 final class CloneEventContentsAction
 {
-    public function __construct(private readonly ExtensionRegistry $extensions) {}
+    /** @param iterable<EventScopeCloner> $cloners */
+    public function __construct(private readonly iterable $cloners) {}
 
     /**
      * @return array<string, class-string<Model>>
@@ -152,7 +152,7 @@ final class CloneEventContentsAction
             $sourceScopeId = $sourceSessionId ?? $sourceOccurrenceId ?? $sourceEventId;
             $targetScopeId = $targetSessionId ?? $targetOccurrenceId ?? $targetEventId;
 
-            foreach ($this->extensions->resolve('events.clone-scope', EventScopeCloner::class) as $cloner) {
+            foreach ($this->cloners as $cloner) {
                 $cloner->cloneForScope($scopeType, $sourceScopeId, $scopeType, $targetScopeId, [
                     ...$options,
                     'target_event_id' => $targetEventId,

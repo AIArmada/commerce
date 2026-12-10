@@ -1,6 +1,8 @@
 {
-  "schema": 1,
-  "name": "AddressFormatting",
-  "owns": {},
-  "extensions": {}
+    "schema": 1,
+    "name": "AddressFormatting",
+    "owns": [],
+    "exports": [
+        "FeatureServiceProvider.php"
+    ]
 }

@@ -1,11 +1,10 @@
 {
-  "schema": 1,
-  "name": "Payments",
-  "owns": {
-    "table:docs_payments": [
-      "AIArmada\\Docs\\Features\\Payments\\Actions\\RecordDocPayment",
-      "AIArmada\\Docs\\Features\\Payments\\Actions\\EditDocPayment"
+    "schema": 1,
+    "name": "Payments",
+    "owns": [
+        "table:docs_payments"
+    ],
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  },
-  "extensions": {}
 }

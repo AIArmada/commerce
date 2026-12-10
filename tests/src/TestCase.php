@@ -32,10 +32,9 @@ use AIArmada\Jnt\JntServiceProvider;
 use AIArmada\Links\LinksServiceProvider;
 use AIArmada\Moderation\ModerationServiceProvider;
 use AIArmada\Orders\Drivers\SpatieOrderDocumentRenderer;
+use AIArmada\Orders\Features\Documents\FeatureServiceProvider;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Models\OrderItem;
-use AIArmada\Orders\Platform\FeatureCatalog as OrdersFeatureCatalog;
-use AIArmada\Orders\Platform\FeatureModule as OrdersFeatureModule;
 use AIArmada\Orders\Runtime\OrderDocumentRenderer;
 use AIArmada\Products\ProductsServiceProvider;
 use AIArmada\References\ReferencesServiceProvider;
@@ -67,7 +66,6 @@ use Illuminate\Translation\TranslationServiceProvider;
 use Illuminate\Validation\ValidationServiceProvider;
 use Illuminate\View\ViewServiceProvider;
 use Livewire\LivewireServiceProvider;
-use LogicException;
 use Orchestra\Testbench\TestCase as Orchestra;
 use Spatie\LaravelData\Casts\DateTimeInterfaceCast;
 use Spatie\LaravelData\Casts\EnumCast;
@@ -112,14 +110,10 @@ abstract class TestCase extends Orchestra
 
     protected function registerOrdersFeatures(): void
     {
-        $catalog = OrdersFeatureCatalog::load(__DIR__ . '/../../packages/orders', 'AIArmada\\Orders');
-        foreach (array_keys($catalog['features']) as $feature) {
-            $module = $this->app->make('AIArmada\\Orders\\Features\\' . $feature . '\\FeatureModule');
-            if (! $module instanceof OrdersFeatureModule) {
-                throw new LogicException('Invalid Orders feature module: ' . $feature);
-            }
-            $module->register($this->app);
-        }
+        $this->app->register(FeatureServiceProvider::class);
+        $this->app->register(\AIArmada\Orders\Features\Lifecycle\FeatureServiceProvider::class);
+        $this->app->register(\AIArmada\Orders\Features\Outbox\FeatureServiceProvider::class);
+        $this->app->register(\AIArmada\Orders\Features\Payments\FeatureServiceProvider::class);
 
         $this->app['view']->addNamespace('orders', __DIR__ . '/../../packages/orders/resources/views');
         $this->app->bind(OrderDocumentRenderer::class, SpatieOrderDocumentRenderer::class);

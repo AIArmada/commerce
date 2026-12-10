@@ -14,7 +14,6 @@ use AIArmada\Inventory\Features\Stock\Actions\SaveInventoryLocation;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Traceability\Persistence\SerialService;
-use AIArmada\Inventory\Platform\ExtensionRegistry;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 
@@ -520,7 +519,7 @@ it('preserves a location referenced only by a shipped serial history', function 
 
 it('registers every operational location reference guard and allows unreferenced deletion', function (): void {
     $location = InventoryLocation::factory()->create();
-    $checks = app(ExtensionRegistry::class)->resolve('stock.location-references', LocationReferenceCheck::class);
+    $checks = iterator_to_array(app()->tagged(LocationReferenceCheck::class), false);
 
     expect($checks)->toHaveCount(5);
 

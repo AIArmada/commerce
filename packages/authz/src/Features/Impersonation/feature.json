@@ -1,10 +1,10 @@
 {
-  "schema": 1,
-  "name": "Impersonation",
-  "owns": {
-    "store:impersonation_session": [
-      "AIArmada\\Authz\\Features\\Impersonation\\Actions\\ImpersonateManager"
+    "schema": 1,
+    "name": "Impersonation",
+    "owns": [
+        "store:impersonation_session"
+    ],
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  },
-  "extensions": {}
 }

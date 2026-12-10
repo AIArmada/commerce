@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "name": "WebhookDelivery",
-  "owns": {
-    "store:chip.webhook_public_keys": [
-      "AIArmada\\Chip\\Features\\WebhookDelivery\\Persistence\\CachePublicKey"
-    ]
-  },
-  "extensions": {}
+  "owns": [
+    "store:chip.webhook_public_keys"
+  ],
+  "exports": [
+    "FeatureServiceProvider.php"
+  ]
 }

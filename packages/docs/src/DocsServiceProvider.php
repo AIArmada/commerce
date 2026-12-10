@@ -10,21 +10,14 @@ use AIArmada\Docs\Contracts\DocumentSequence;
 use AIArmada\Docs\Contracts\PdfRenderer;
 use AIArmada\Docs\Contracts\RichContentRendererInterface;
 use AIArmada\Docs\Drivers\SpatiePdfRenderer;
-use AIArmada\Docs\Platform\ExtensionRegistry;
-use AIArmada\Docs\Platform\FeatureCatalog;
-use AIArmada\Docs\Platform\FeatureModule;
 use AIArmada\Docs\Rendering\TiptapJsonRenderer;
 use AIArmada\Docs\Runtime\DocumentRendering;
 use AIArmada\Docs\Runtime\DocumentRecords;
-use InvalidArgumentException;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
 final class DocsServiceProvider extends PackageServiceProvider
 {
-    /** @var list<FeatureModule> */
-    private array $modules = [];
-
     public function configurePackage(Package $package): void
     {
         $package
@@ -37,19 +30,13 @@ final class DocsServiceProvider extends PackageServiceProvider
 
     public function packageRegistered(): void
     {
-        $catalog = FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__);
-        $this->app->singleton(ExtensionRegistry::class, fn ($app): ExtensionRegistry => new ExtensionRegistry($app, $catalog['extensions']));
-
-        foreach (array_keys($catalog['features']) as $feature) {
-            $module = $this->app->make(__NAMESPACE__ . '\\Features\\' . $feature . '\\FeatureModule');
-
-            if (! $module instanceof FeatureModule) {
-                throw new InvalidArgumentException('Invalid docs feature module: ' . $feature);
-            }
-
-            $module->register($this->app);
-            $this->modules[] = $module;
-        }
+        $this->app->register(Features\Approvals\FeatureServiceProvider::class);
+        $this->app->register(Features\Delivery\FeatureServiceProvider::class);
+        $this->app->register(Features\Lifecycle\FeatureServiceProvider::class);
+        $this->app->register(Features\Numbering\FeatureServiceProvider::class);
+        $this->app->register(Features\Payments\FeatureServiceProvider::class);
+        $this->app->register(Features\Templates\FeatureServiceProvider::class);
+        $this->app->register(Features\Versioning\FeatureServiceProvider::class);
 
         $this->app->scoped(Numbering\DocumentNumberRegistry::class);
 
@@ -61,10 +48,6 @@ final class DocsServiceProvider extends PackageServiceProvider
     public function packageBooted(): void
     {
         $this->loadRoutesFrom(__DIR__ . '/Features/Delivery/EntryPoints/Http/routes.php');
-
-        foreach ($this->modules as $module) {
-            $module->boot($this->app);
-        }
     }
 
     /**

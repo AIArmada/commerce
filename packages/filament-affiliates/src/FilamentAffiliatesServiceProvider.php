@@ -9,19 +9,12 @@ use AIArmada\Affiliates\Support\Integrations\VoucherBridge;
 use AIArmada\CommerceSupport\Support\SettingsMigrationPath;
 use AIArmada\FilamentAffiliates\Contracts\PayoutPdfRenderer;
 use AIArmada\FilamentAffiliates\Drivers\SpatiePayoutPdfRenderer;
-use AIArmada\FilamentAffiliates\Platform\ExtensionRegistry;
-use AIArmada\FilamentAffiliates\Platform\FeatureCatalog;
-use AIArmada\FilamentAffiliates\Platform\FeatureModule;
 use Filament\Facades\Filament;
-use Illuminate\Contracts\Foundation\Application;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
 final class FilamentAffiliatesServiceProvider extends PackageServiceProvider
 {
-    /** @var array{features: array<string, string>, owners: array<string, string>, writes: array<string, list<string>>, extensions: array<string, list<string>>}|null */
-    private ?array $catalog = null;
-
     public function configurePackage(Package $package): void
     {
         $package
@@ -32,15 +25,17 @@ final class FilamentAffiliatesServiceProvider extends PackageServiceProvider
 
     public function packageRegistered(): void
     {
-        $catalog = $this->catalog();
-        $this->app->singleton(ExtensionRegistry::class, fn (Application $app): ExtensionRegistry => new ExtensionRegistry($app, $catalog['extensions']));
-
-        foreach (array_keys($catalog['features']) as $name) {
-            $module = $this->app->make(__NAMESPACE__ . '\\Features\\' . $name . '\\FeatureModule');
-            if ($module instanceof FeatureModule) {
-                $module->register($this->app);
-            }
-        }
+        $this->app->register(Features\Attribution\FeatureServiceProvider::class);
+        $this->app->register(Features\Commissions\FeatureServiceProvider::class);
+        $this->app->register(Features\Compliance\FeatureServiceProvider::class);
+        $this->app->register(Features\Conversions\FeatureServiceProvider::class);
+        $this->app->register(Features\Fraud\FeatureServiceProvider::class);
+        $this->app->register(Features\Identity\FeatureServiceProvider::class);
+        $this->app->register(Features\Payouts\FeatureServiceProvider::class);
+        $this->app->register(Features\Portal\FeatureServiceProvider::class);
+        $this->app->register(Features\Programs\FeatureServiceProvider::class);
+        $this->app->register(Features\Reporting\FeatureServiceProvider::class);
+        $this->app->register(Features\Upline\FeatureServiceProvider::class);
 
         $this->app->singleton(FilamentAffiliatesPlugin::class);
         $this->app->bind(PayoutPdfRenderer::class, SpatiePayoutPdfRenderer::class);
@@ -56,13 +51,6 @@ final class FilamentAffiliatesServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
-        foreach (array_keys($this->catalog()['features']) as $name) {
-            $module = $this->app->make(__NAMESPACE__ . '\\Features\\' . $name . '\\FeatureModule');
-            if ($module instanceof FeatureModule) {
-                $module->boot($this->app);
-            }
-        }
-
         Filament::serving(function (): void {
             if (config('filament-affiliates.integrations.filament_cart', true)) {
                 app(CartBridge::class)->warm();
@@ -73,11 +61,5 @@ final class FilamentAffiliatesServiceProvider extends PackageServiceProvider
             }
         });
 
-    }
-
-    /** @return array{features: array<string, string>, owners: array<string, string>, writes: array<string, list<string>>, extensions: array<string, list<string>>} */
-    private function catalog(): array
-    {
-        return $this->catalog ??= FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__);
     }
 }

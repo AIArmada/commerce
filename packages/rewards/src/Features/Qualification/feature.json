@@ -1,6 +1,8 @@
 {
-  "schema": 1,
-  "name": "Qualification",
-  "owns": {},
-  "extensions": {}
+    "schema": 1,
+    "name": "Qualification",
+    "owns": [],
+    "exports": [
+        "FeatureServiceProvider.php"
+    ]
 }
