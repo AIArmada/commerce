@@ -16,7 +16,8 @@
       "AIArmada\\AffiliateNetwork\\Features\\Catalog\\Actions\\SubmitOffer",
       "AIArmada\\AffiliateNetwork\\Features\\Catalog\\Actions\\DeleteOffer",
       "AIArmada\\AffiliateNetwork\\Features\\Catalog\\Actions\\SyncSiteOffers",
-      "AIArmada\\AffiliateNetwork\\Features\\Catalog\\Actions\\ArchiveExpiredOffers"
+      "AIArmada\\AffiliateNetwork\\Features\\Catalog\\Actions\\ArchiveExpiredOffers",
+      "AIArmada\\AffiliateNetwork\\Features\\Catalog\\Actions\\DeleteCategoryDependents"
     ],
     "table:affiliate_network_offer_creatives": [
       "AIArmada\\AffiliateNetwork\\Features\\Catalog\\Actions\\CreateCreative",

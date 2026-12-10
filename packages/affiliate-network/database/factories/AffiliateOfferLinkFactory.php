@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Database\Factories;
 
+use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
@@ -62,7 +63,7 @@ class AffiliateOfferLinkFactory extends Factory
                 ],
             ], false);
 
-            $link->forceFill(['link_id' => $tracked->id])->save();
+            app(CreateOfferLink::class)->stampTrackedLinkId($link, (string) $tracked->id);
             $link->setRelation('link', $tracked);
         });
     }
@@ -193,19 +194,14 @@ class AffiliateOfferLinkFactory extends Factory
 
     /**
      * Link with stats.
-     *
-     * Counters are deliberately not fillable, so they are stamped after
-     * creation instead of going through mass assignment.
      */
     public function withStats(int $clicks = 100, int $conversions = 10, int $revenue = 50000): static
     {
-        return $this->afterCreating(function (AffiliateOfferLink $link) use ($clicks, $conversions, $revenue): void {
-            $link->forceFill([
-                'clicks' => $clicks,
-                'conversions' => $conversions,
-                'revenue' => $revenue,
-            ])->save();
-        });
+        return $this->state(fn (array $attributes): array => [
+            'clicks' => $clicks,
+            'conversions' => $conversions,
+            'revenue' => $revenue,
+        ]);
     }
 
     /**

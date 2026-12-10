@@ -114,15 +114,14 @@ final class EloquentAttributionApi implements AttributionApi
     public function networkLinkTotalsUnscoped(): array
     {
         return array_values(AffiliateOfferLink::withoutGlobalScope(ScopesByBelongsToOwner::class)
-            ->toBase()
             ->selectRaw('currency, COALESCE(SUM(revenue), 0) as revenue, COALESCE(SUM(clicks), 0) as clicks, COALESCE(SUM(conversions), 0) as conversions')
             ->groupBy('currency')
             ->get()
-            ->map(static fn (object $row): array => [
-                'currency' => $row->currency,
-                'revenue' => (int) $row->revenue,
-                'clicks' => (int) $row->clicks,
-                'conversions' => (int) $row->conversions,
+            ->map(static fn (AffiliateOfferLink $row): array => [
+                'currency' => $row->getAttribute('currency'),
+                'revenue' => (int) $row->getAttribute('revenue'),
+                'clicks' => (int) $row->getAttribute('clicks'),
+                'conversions' => (int) $row->getAttribute('conversions'),
             ])
             ->all());
     }

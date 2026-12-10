@@ -93,6 +93,11 @@ final readonly class CreateOfferLink
         });
     }
 
+    public function stampTrackedLinkId(AffiliateOfferLink $link, string $trackedLinkId): void
+    {
+        $link->forceFill(['link_id' => $trackedLinkId])->save();
+    }
+
     /**
      * @param  array<string, mixed>  $options
      */

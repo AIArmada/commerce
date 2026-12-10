@@ -82,7 +82,6 @@ final readonly class GenerateMerchantStatement
                     $totals = NetworkConversionLeg::query()
                         ->withoutGlobalScopes()
                         ->where('statement_id', $statement->getKey())
-                        ->toBase()
                         ->selectRaw('COUNT(CASE WHEN parent_leg_id IS NULL THEN 1 END) AS leg_count')
                         ->selectRaw('COALESCE(SUM(revenue_minor), 0) AS gross_revenue_minor')
                         ->selectRaw('COALESCE(SUM(commission_minor), 0) AS commission_minor')
@@ -91,11 +90,11 @@ final readonly class GenerateMerchantStatement
                         ->first();
 
                     $statement->forceFill([
-                        'leg_count' => (int) ($totals->leg_count ?? 0),
-                        'gross_revenue_minor' => (int) ($totals->gross_revenue_minor ?? 0),
-                        'commission_minor' => (int) ($totals->commission_minor ?? 0),
-                        'fee_minor' => (int) ($totals->fee_minor ?? 0),
-                        'payout_minor' => (int) ($totals->payout_minor ?? 0),
+                        'leg_count' => (int) ($totals?->getAttribute('leg_count') ?? 0),
+                        'gross_revenue_minor' => (int) ($totals?->getAttribute('gross_revenue_minor') ?? 0),
+                        'commission_minor' => (int) ($totals?->getAttribute('commission_minor') ?? 0),
+                        'fee_minor' => (int) ($totals?->getAttribute('fee_minor') ?? 0),
+                        'payout_minor' => (int) ($totals?->getAttribute('payout_minor') ?? 0),
                     ])->save();
 
                     return $statement->refresh();
