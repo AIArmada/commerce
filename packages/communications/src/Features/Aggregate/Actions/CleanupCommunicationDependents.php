@@ -6,6 +6,10 @@ namespace AIArmada\Communications\Features\Aggregate\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Communications\Features\Aggregate\Api\CommunicationDependentsCleaner;
+use AIArmada\Communications\Features\Aggregate\Models\CommunicationAttachment;
+use AIArmada\Communications\Features\Aggregate\Models\CommunicationContent;
+use AIArmada\Communications\Features\Aggregate\Models\CommunicationRecipient;
+use AIArmada\Communications\Features\Aggregate\Models\CommunicationReference;
 use AIArmada\Communications\Features\Delivery\Api\DeliveryDependentsCleaner;
 use AIArmada\Communications\Models\Communication;
 
@@ -24,10 +28,10 @@ final readonly class CleanupCommunicationDependents implements CommunicationDepe
 
             $this->deliveries->cleanupCommunication($communicationId);
             $communication->children()->update(['parent_id' => null]);
-            $communication->recipients()->delete();
-            $communication->contents()->delete();
-            $communication->references()->delete();
-            $communication->attachments()->delete();
+            CommunicationRecipient::query()->where('communication_id', $communicationId)->delete();
+            CommunicationContent::query()->where('communication_id', $communicationId)->delete();
+            CommunicationReference::query()->where('communication_id', $communicationId)->delete();
+            CommunicationAttachment::query()->where('communication_id', $communicationId)->delete();
         });
     }
 }
