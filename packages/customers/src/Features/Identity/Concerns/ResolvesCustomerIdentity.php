@@ -139,7 +139,7 @@ trait ResolvesCustomerIdentity
             ->orderBy('sort_order')
             ->first();
 
-        $email = $this->cleanString($emailContactMethod?->normalized_value);
+        $email = $this->cleanString($emailContactMethod?->getAttribute('normalized_value'));
 
         return Customer::normalizeEmail($email);
     }

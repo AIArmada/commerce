@@ -7,8 +7,8 @@ namespace AIArmada\Customers\Features\Identity\Actions;
 use AIArmada\Addressing\Contracts\AddressAttachmentWriter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
-use AIArmada\Contacting\Features\ContactMethods\Actions\MoveContactMethodAction;
-use AIArmada\Contacting\Features\SocialProfiles\Actions\MoveSocialProfileAction;
+use AIArmada\Contacting\Features\ContactMethods\Api\ContactMethodsApi;
+use AIArmada\Contacting\Features\SocialProfiles\Api\SocialProfilesApi;
 use AIArmada\Customers\Events\CustomerUpdated;
 use AIArmada\Customers\Features\Identity\Models\CustomerNote;
 use AIArmada\Customers\Features\Segmentation\Api\CustomerMembershipTransfer;
@@ -20,8 +20,8 @@ use RuntimeException;
 final readonly class MergeCustomers
 {
     public function __construct(
-        private MoveContactMethodAction $moveContactMethod,
-        private MoveSocialProfileAction $moveSocialProfile,
+        private ContactMethodsApi $contactMethods,
+        private SocialProfilesApi $socialProfiles,
         private CustomerMembershipTransfer $membershipTransfer,
         private AddressAttachmentWriter $addresses,
     ) {}
@@ -183,7 +183,11 @@ final readonly class MergeCustomers
         $source->loadMissing('contactMethods');
 
         foreach ($source->contactMethods as $contactMethod) {
-            $this->moveContactMethod->execute($contactMethod, $target);
+            $this->contactMethods->moveContactMethod(
+                (string) $contactMethod->getKey(),
+                $target->getMorphClass(),
+                (string) $target->getKey(),
+            );
         }
     }
 
@@ -192,7 +196,11 @@ final readonly class MergeCustomers
         $source->loadMissing('socialProfiles');
 
         foreach ($source->socialProfiles as $socialProfile) {
-            $this->moveSocialProfile->execute($socialProfile, $target);
+            $this->socialProfiles->moveSocialProfile(
+                (string) $socialProfile->getKey(),
+                $target->getMorphClass(),
+                (string) $target->getKey(),
+            );
         }
     }
 

@@ -4,22 +4,26 @@ declare(strict_types=1);
 
 namespace AIArmada\Customers\Models;
 
-use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
+use AIArmada\Addressing\Contracts\AddressAttachmentWriter;
+use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Contacting\Contracts\ContactMethodNormalizer;
 use AIArmada\Contacting\Data\ContactMethodData;
 use AIArmada\Contacting\Data\MissingValue;
-use AIArmada\Contacting\Features\ContactMethods\Actions\ValidateContactMethodData;
+use AIArmada\Contacting\Data\SocialProfileData;
 use AIArmada\Contacting\Features\ContactMethods\Api\ContactMethodsApi;
-use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
-use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
+use AIArmada\Contacting\Features\SocialProfiles\Api\SocialProfilesApi;
 use AIArmada\Customers\Concerns\HasCustomerLifecycle;
 use AIArmada\Customers\Concerns\HasCustomerSegmentation;
 use AIArmada\Customers\Enums\CustomerStatus;
@@ -35,6 +39,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Relations\MorphToMany;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Validation\ValidationException;
@@ -72,6 +79,8 @@ use Spatie\Tags\HasTags;
  * @property-read Model|null $person
  * @property-read Model|null $owner
  * @property-read Collection<int, Model> $addresses
+ * @property-read Collection<int, Model> $contactMethods
+ * @property-read Collection<int, Model> $socialProfiles
  * @property-read Collection<int, Model> $segments
  * @property-read Collection<int, Model> $notes
  * @property-read Collection<int, Model> $groups
@@ -79,17 +88,12 @@ use Spatie\Tags\HasTags;
 class Customer extends Model implements Auditable, HasMedia
 {
     use DeletesAtomically;
-    use HasAddresses;
     use HasCommerceAudit;
-    use HasContactMethods {
-        addContactMethod as private createCanonicalContactMethod;
-    }
     use HasCustomerLifecycle;
     use HasCustomerSegmentation;
     use HasFactory;
     use HasOwner;
     use HasOwnerScopeConfig;
-    use HasSocialProfiles;
     use HasTags;
     use HasUuids;
     use InteractsWithMedia;
@@ -155,7 +159,7 @@ class Customer extends Model implements Auditable, HasMedia
             OwnerWriteGuard::findOrFailForOwner(static::class, $this->getKey());
         }
 
-        $data = app(ValidateContactMethodData::class)->execute($data);
+        $data = app(ContactMethodsApi::class)->validateContactMethodData($data);
 
         if ($data->type === 'email') {
             $existingContact = $this->findExistingContactEmail($data->value);
@@ -184,6 +188,19 @@ class Customer extends Model implements Auditable, HasMedia
         }
 
         return $this->createCanonicalContactMethod($data);
+    }
+
+    private function createCanonicalContactMethod(ContactMethodData $data): Model
+    {
+        $created = app(ContactMethodsApi::class)->createContactMethod(
+            $this->getMorphClass(),
+            (string) $this->getKey(),
+            $data->toArray(),
+        );
+
+        $modelClass = ModelClassGuard::assertModelClass(app(ContactMethodsApi::class)->contactMethodModelClass());
+
+        return $modelClass::query()->findOrFail($created->id);
     }
 
     private function findExistingContactEmail(string $email): ?Model
@@ -292,6 +309,339 @@ class Customer extends Model implements Auditable, HasMedia
             $query->where('owner_type', $this->owner_type)
                 ->where('owner_id', $this->owner_id);
         }
+    }
+
+    /** @return MorphMany<Model, $this> */
+    public function contactMethods(): MorphMany
+    {
+        $modelClass = ModelClassGuard::assertModelClass(app(ContactMethodsApi::class)->contactMethodModelClass());
+
+        return $this->morphMany($modelClass, 'contactable');
+    }
+
+    /** @return MorphMany<Model, $this> */
+    public function publicContactMethods(): MorphMany
+    {
+        return $this->contactMethods()->where('is_public', true);
+    }
+
+    public function primaryContactMethod(?string $type = null, ?string $purpose = null, bool $publicOnly = false): ?Model
+    {
+        $now = CarbonImmutable::now();
+        $query = $this->contactMethods()
+            ->when($type !== null, fn ($query) => $query->where('type', $type))
+            ->when($purpose !== null, fn ($query) => $query->where('purpose', $purpose))
+            ->whereNotNull('normalized_value')
+            ->where('is_primary', true)
+            ->where(function (Builder $query) use ($now): void {
+                $query->whereNull('valid_from')->orWhere('valid_from', '<=', $now);
+            })
+            ->where(function (Builder $query) use ($now): void {
+                $query->whereNull('valid_until')->orWhere('valid_until', '>=', $now);
+            });
+
+        if ($publicOnly) {
+            $query->where('is_public', true);
+        }
+
+        return $query->orderBy('sort_order')->first();
+    }
+
+    /** @return MorphMany<Model, $this> */
+    public function contactMethodsOfType(string $type): MorphMany
+    {
+        return $this->contactMethods()->where('type', $type);
+    }
+
+    /** @return MorphMany<Model, $this> */
+    public function contactMethodsForPurpose(string $purpose): MorphMany
+    {
+        return $this->contactMethods()->where('purpose', $purpose);
+    }
+
+    /** @return MorphMany<Model, $this> */
+    public function resolvableContactMethods(): MorphMany
+    {
+        $now = CarbonImmutable::now();
+
+        return $this->contactMethods()
+            ->whereNotNull('normalized_value')
+            ->orderByDesc('is_primary')
+            ->orderBy('sort_order')
+            ->where(function (Builder $query) use ($now): void {
+                $query->whereNull('valid_from')->orWhere('valid_from', '<=', $now);
+            })
+            ->where(function (Builder $query) use ($now): void {
+                $query->whereNull('valid_until')->orWhere('valid_until', '>=', $now);
+            });
+    }
+
+    public function resolveEmail(bool $publicOnly = false): ?string
+    {
+        return $this->resolveContact('email', $publicOnly);
+    }
+
+    /** @return array<int, string> */
+    public function resolveEmails(bool $publicOnly = false): array
+    {
+        return $this->resolveContacts('email', $publicOnly);
+    }
+
+    public function resolvePhone(bool $publicOnly = false): ?string
+    {
+        return $this->resolveContact('phone', $publicOnly);
+    }
+
+    /** @return array<int, string> */
+    public function resolvePhones(bool $publicOnly = false): array
+    {
+        return $this->resolveContacts('phone', $publicOnly);
+    }
+
+    private function resolveContact(string $type, bool $publicOnly = false): ?string
+    {
+        $query = $this->resolvableContactMethods()->where('type', $type);
+
+        if ($publicOnly) {
+            $query->where('is_public', true);
+        }
+
+        $contact = $query->first();
+
+        return $contact !== null ? $this->normalizeContactValue($contact) : null;
+    }
+
+    /** @return array<int, string> */
+    private function resolveContacts(string $type, bool $publicOnly = false): array
+    {
+        $query = $this->resolvableContactMethods()->where('type', $type);
+
+        if ($publicOnly) {
+            $query->where('is_public', true);
+        }
+
+        return $query->get()
+            ->map(fn (Model $contact): ?string => $this->normalizeContactValue($contact))
+            ->filter(static fn (?string $value): bool => $value !== null)
+            ->values()
+            ->toArray();
+    }
+
+    private function normalizeContactValue(Model $contact): ?string
+    {
+        $value = $contact->getAttribute('normalized_value')
+            ?? $contact->getAttribute('value');
+
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $value = mb_trim($value);
+
+        return $value === '' ? null : $value;
+    }
+
+    /** @return MorphMany<Model, $this> */
+    public function socialProfiles(): MorphMany
+    {
+        $modelClass = ModelClassGuard::assertModelClass(app(SocialProfilesApi::class)->socialProfileModelClass());
+
+        return $this->morphMany($modelClass, 'socialable');
+    }
+
+    /** @return MorphMany<Model, $this> */
+    public function publicSocialProfiles(): MorphMany
+    {
+        return $this->socialProfiles()->where('is_public', true);
+    }
+
+    public function primarySocialProfile(?string $platform = null, ?string $purpose = null, bool $publicOnly = false): ?Model
+    {
+        $now = CarbonImmutable::now();
+        $query = $this->socialProfiles()
+            ->when($platform !== null, fn ($query) => $query->where('platform', $platform))
+            ->when($purpose !== null, fn ($query) => $query->where('purpose', $purpose))
+            ->where('is_primary', true)
+            ->where(function (Builder $query) use ($now): void {
+                $query->whereNull('valid_from')->orWhere('valid_from', '<=', $now);
+            })
+            ->where(function (Builder $query) use ($now): void {
+                $query->whereNull('valid_until')->orWhere('valid_until', '>=', $now);
+            });
+
+        if ($publicOnly) {
+            $query->where('is_public', true);
+        }
+
+        return $query->orderBy('sort_order')->first();
+    }
+
+    /** @return MorphMany<Model, $this> */
+    public function socialProfilesForPlatform(string $platform): MorphMany
+    {
+        return $this->socialProfiles()->where('platform', $platform);
+    }
+
+    /** @param SocialProfileData|array<array-key, mixed> $data */
+    public function addSocialProfile(SocialProfileData | array $data): Model
+    {
+        $created = app(SocialProfilesApi::class)->createSocialProfile(
+            $this->getMorphClass(),
+            (string) $this->getKey(),
+            $data instanceof SocialProfileData ? $data->toArray() : $data,
+        );
+
+        $modelClass = ModelClassGuard::assertModelClass(app(SocialProfilesApi::class)->socialProfileModelClass());
+
+        return $modelClass::query()->findOrFail($created->id);
+    }
+
+    /** @return MorphMany<Model, $this> */
+    public function addressAttachments(): MorphMany
+    {
+        $addressableClass = ModelClassGuard::assertModelClass(app(AddressAdminApi::class)->addressableModelClass());
+
+        return $this->morphMany($addressableClass, 'addressable')
+            ->whereHas('address');
+    }
+
+    /** @return MorphToMany<Model, $this> */
+    public function addresses(): MorphToMany
+    {
+        $addressAdmin = app(AddressAdminApi::class);
+        $pivotTable = 'addressables';
+        $addressableClass = ModelClassGuard::assertModelClass($addressAdmin->addressableModelClass());
+
+        if (! is_a($addressableClass, Pivot::class, true)) {
+            throw new LogicException('Api addressable model class must be an Eloquent pivot class-string.');
+        }
+
+        $relation = $this->morphToMany(
+            ModelClassGuard::assertModelClass($addressAdmin->addressModelClass()),
+            'addressable',
+            'addressables',
+        )
+            ->using($addressableClass)
+            ->withPivot(['id', 'type', 'label', 'is_primary', 'valid_from', 'valid_until', 'owner_type', 'owner_id'])
+            ->withTimestamps()
+            ->orderBy("{$pivotTable}.is_primary", 'desc')
+            ->orderBy("{$pivotTable}.created_at", 'desc');
+
+        return $this->constrainAddressableOwner($relation);
+    }
+
+    public function primaryAddress(?string $type = null): ?Model
+    {
+        $pivotTable = 'addressables';
+        $query = $this->validAddressQuery(
+            $this->addresses()->where("{$pivotTable}.is_primary", true),
+        );
+
+        if ($type !== null) {
+            $query->where("{$pivotTable}.type", $type);
+        }
+
+        return $query->first();
+    }
+
+    /** @return Collection<int, Model> */
+    public function addressesOfType(string $type): Collection
+    {
+        return $this->validAddressQuery(
+            $this->addresses()->where(
+                'addressables' . '.type',
+                $type,
+            ),
+        )->get();
+    }
+
+    public function attachAddress(Model $address, string $type = 'primary', bool $isPrimary = false, ?string $label = null): Model
+    {
+        $id = app(AddressAttachmentWriter::class)->attach(
+            (string) $address->getKey(),
+            $this->getMorphClass(),
+            (string) $this->getKey(),
+            $type,
+            $isPrimary,
+            $label,
+        );
+
+        $this->unsetRelation('addresses');
+        $this->unsetRelation('addressAttachments');
+
+        $addressableClass = ModelClassGuard::assertModelClass(app(AddressAdminApi::class)->addressableModelClass());
+
+        return $addressableClass::query()->findOrFail($id);
+    }
+
+    public function setPrimaryAddress(Model $address, string $type = 'primary'): Model
+    {
+        $id = app(AddressAttachmentWriter::class)->setPrimary(
+            (string) $address->getKey(),
+            $this->getMorphClass(),
+            (string) $this->getKey(),
+            $type,
+        );
+
+        $this->unsetRelation('addresses');
+        $this->unsetRelation('addressAttachments');
+
+        $addressableClass = ModelClassGuard::assertModelClass(app(AddressAdminApi::class)->addressableModelClass());
+
+        return $addressableClass::query()->findOrFail($id);
+    }
+
+    /** @return MorphToMany<Model, $this> */
+    private function constrainAddressableOwner(MorphToMany $relation): MorphToMany
+    {
+        $addressAdmin = app(AddressAdminApi::class);
+        $config = OwnerScopeConfigFactory::forModelClass(ModelClassGuard::assertModelClass($addressAdmin->addressableModelClass()));
+
+        if (! $config->enabled) {
+            return $relation;
+        }
+
+        $owner = OwnerContext::resolve();
+
+        OwnerContext::assertResolvedOrExplicitGlobal(
+            $owner,
+            sprintf('%s requires an owner context or explicit global context.', $addressAdmin->addressModelClass()),
+        );
+
+        OwnerQuery::applyToQueryBuilder(
+            $relation->getQuery()->getQuery(),
+            $owner,
+            OwnerScopeOverride::suppressIncludeGlobal() ? false : $config->includeGlobal,
+            $relation->getTable() . '.' . $config->ownerTypeColumn,
+            $relation->getTable() . '.' . $config->ownerIdColumn,
+        );
+
+        return $relation;
+    }
+
+    /**
+     * @template TQuery of Builder<Model>|MorphToMany<Model, *>
+     *
+     * @param  TQuery  $query
+     * @return TQuery
+     */
+    private function validAddressQuery(Builder | MorphToMany $query): Builder | MorphToMany
+    {
+        $now = CarbonImmutable::now();
+
+        $query
+            ->where(function (Builder $q) use ($now): void {
+                $pivotTable = 'addressables';
+                $q->whereNull("{$pivotTable}.valid_from")
+                    ->orWhere("{$pivotTable}.valid_from", '<=', $now);
+            })
+            ->where(function (Builder $q) use ($now): void {
+                $pivotTable = 'addressables';
+                $q->whereNull("{$pivotTable}.valid_until")
+                    ->orWhere("{$pivotTable}.valid_until", '>=', $now);
+            });
+
+        return $query;
     }
 
     /**
