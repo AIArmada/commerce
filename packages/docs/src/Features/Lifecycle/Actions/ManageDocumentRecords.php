@@ -35,11 +35,6 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
-/**
- * Owns document record creation, editing, and copying.
- *
- * Delegates PDF publication, version capture, and status transitions to their owning contracts.
- */
 final readonly class ManageDocumentRecords implements DocumentRecords
 {
     public function __construct(
