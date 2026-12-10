@@ -16,11 +16,14 @@ use AIArmada\Signals\Features\Alerts\Api\AlertReadState;
 use AIArmada\Signals\Features\Alerts\Api\AlertRuleAdministration;
 use AIArmada\Signals\Features\Alerts\Api\AlertSummary;
 use AIArmada\Signals\Features\Alerts\Api\DetachPropertyAlerts;
+use AIArmada\Signals\Features\Alerts\EntryPoints\Console\ProcessSignalAlertsCommand;
 use AIArmada\Signals\Features\Alerts\Queries\AlertEvaluator;
 use AIArmada\Signals\Features\Alerts\Queries\AlertSummaryQuery;
 use AIArmada\Signals\Features\Alerts\Queries\SignalAlertEvaluator;
 use AIArmada\Signals\Platform\FeatureModule as FeatureModuleContract;
+use Illuminate\Console\Application as Artisan;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class FeatureModule implements FeatureModuleContract
 {
@@ -36,5 +39,18 @@ final class FeatureModule implements FeatureModuleContract
         $app->singleton(SignalAlertDispatcher::class);
     }
 
-    public function boot(Application $app): void {}
+    public function boot(Application $app): void
+    {
+        Artisan::starting(static function (Artisan $artisan): void {
+            $artisan->resolveCommands([
+                ProcessSignalAlertsCommand::class,
+            ]);
+        });
+
+        Relation::morphMap([
+            'signal_alert_rule' => Models\SignalAlertRule::class,
+            'signal_alert_log' => Models\SignalAlertLog::class,
+            'signal_alert_delivery' => Models\SignalAlertDelivery::class,
+        ], true);
+    }
 }
