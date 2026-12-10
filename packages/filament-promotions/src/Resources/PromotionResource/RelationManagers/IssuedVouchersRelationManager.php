@@ -8,12 +8,7 @@ use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerConte
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
 use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Vouchers\Data\VoucherType;
-use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
-use AIArmada\Vouchers\Features\Lifecycle\States\Active;
-use AIArmada\Vouchers\Features\Lifecycle\States\Depleted;
-use AIArmada\Vouchers\Features\Lifecycle\States\Expired;
-use AIArmada\Vouchers\Features\Lifecycle\States\Paused;
-use AIArmada\Vouchers\Features\Lifecycle\States\VoucherStatus;
+use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -62,15 +57,15 @@ final class IssuedVouchersRelationManager extends RelationManager
 
                 TextColumn::make('value')
                     ->label('Value')
-                    ->formatStateUsing(static function (mixed $state, Voucher $record): string {
-                        $rawType = $record->type;
+                    ->formatStateUsing(static function (mixed $state, Model $record): string {
+                        $rawType = $record->getAttribute('type');
                         $type = $rawType instanceof VoucherType ? $rawType : VoucherType::from((string) $rawType);
 
                         if ($type === VoucherType::Percentage) {
                             return MoneyHelper::formatPercentage((int) $state);
                         }
 
-                        return MoneyHelper::formatMoney((int) $state, (string) $record->currency);
+                        return MoneyHelper::formatMoney((int) $state, (string) $record->getAttribute('currency'));
                     })
                     ->alignEnd(),
 
@@ -86,18 +81,17 @@ final class IssuedVouchersRelationManager extends RelationManager
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->color(static function (VoucherStatus | string $state): string {
-                        $status = $state instanceof VoucherStatus ? $state : VoucherStatus::fromString($state);
+                    ->color(static function (mixed $state): string {
+                        $status = is_string($state) ? $state : (is_object($state) ? $state::class : (string) $state);
 
-                        return match (true) {
-                            $status instanceof Active => 'success',
-                            $status instanceof Paused => 'warning',
-                            $status instanceof Expired => 'danger',
-                            $status instanceof Depleted => 'gray',
+                        return match (app(LifecycleApi::class)->voucherStatusKey($status)) {
+                            'active' => 'success',
+                            'paused' => 'warning',
+                            'expired' => 'danger',
                             default => 'gray',
                         };
                     })
-                    ->formatStateUsing(static fn (VoucherStatus | string $state): string => VoucherStatus::labelFor($state)),
+                    ->formatStateUsing(static fn (mixed $state): string => app(LifecycleApi::class)->voucherStatusLabel(is_string($state) ? $state : (is_object($state) ? $state::class : (string) $state))),
 
                 TextColumn::make('expires_at')
                     ->label('Expires')

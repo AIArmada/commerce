@@ -6,8 +6,7 @@ namespace AIArmada\FilamentPromotions\Resources\PromotionResource\Schemas;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Promotions\Models\Promotion;
-use AIArmada\Vouchers\Features\Lifecycle\States\Active;
-use AIArmada\Vouchers\Features\Lifecycle\States\VoucherStatus;
+use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\KeyValueEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -128,7 +127,7 @@ final class PromotionInfolist
                                         }
 
                                         return $record->issuedVouchers()
-                                            ->where('status', VoucherStatus::normalize(Active::class))
+                                            ->where('status', app(LifecycleApi::class)->activeVoucherStatus())
                                             ->count();
                                     })
                                     ->badge()
