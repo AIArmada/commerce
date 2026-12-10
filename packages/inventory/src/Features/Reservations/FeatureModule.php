@@ -21,6 +21,7 @@ use AIArmada\Inventory\Features\Reservations\Api\CartStockValidation;
 use AIArmada\Inventory\Features\Reservations\Api\ReservationReconciliation;
 use AIArmada\Inventory\Features\Reservations\Api\ReservationsApi;
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Cart\CartManagerWithInventory;
+use AIArmada\Inventory\Features\Reservations\EntryPoints\Console\CleanupExpiredAllocationsCommand;
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\CommitInventoryOnPayment;
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\DeductInventoryFromOrder;
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\ReleaseInventoryFromOrder;
@@ -35,6 +36,7 @@ use AIArmada\Inventory\Features\Reservations\Queries\ReservationReconciliationQu
 use AIArmada\Inventory\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Orders\Events\InventoryDeductionRequired;
 use AIArmada\Orders\Events\InventoryReleaseRequired;
+use Illuminate\Console\Application as Artisan;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Event;
 
@@ -57,6 +59,12 @@ final class FeatureModule implements FeatureModuleContract
 
     public function boot(Application $app): void
     {
+        Artisan::starting(static function (Artisan $artisan): void {
+            $artisan->resolveCommands([
+                CleanupExpiredAllocationsCommand::class,
+            ]);
+        });
+
         $this->registerCartIntegration($app);
         $this->registerPaymentIntegration();
 
