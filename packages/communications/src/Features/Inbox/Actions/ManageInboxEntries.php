@@ -110,7 +110,7 @@ final readonly class ManageInboxEntries
 
     public function markAsRead(MorphMany | Model $recipient, string $id): void
     {
-        $this->recipientRelation($recipient)
+        $this->recipientQuery($recipient)
             ->where('id', $id)
             ->whereNull('read_at')
             ->update(['read_at' => CarbonImmutable::now()]);
@@ -118,12 +118,12 @@ final readonly class ManageInboxEntries
 
     public function markAllAsRead(MorphMany | Model $recipient): void
     {
-        $this->recipientRelation($recipient)->whereNull('read_at')->update(['read_at' => CarbonImmutable::now()]);
+        $this->recipientQuery($recipient)->whereNull('read_at')->update(['read_at' => CarbonImmutable::now()]);
     }
 
     public function archive(MorphMany | Model $recipient, string $id): void
     {
-        $this->recipientRelation($recipient)
+        $this->recipientQuery($recipient)
             ->where('id', $id)
             ->whereNull('archived_at')
             ->update(['archived_at' => CarbonImmutable::now()]);
@@ -131,7 +131,7 @@ final readonly class ManageInboxEntries
 
     public function archiveRead(MorphMany | Model $recipient): void
     {
-        $this->recipientRelation($recipient)
+        $this->recipientQuery($recipient)
             ->whereNotNull('read_at')
             ->whereNull('archived_at')
             ->where('created_at', '<', CarbonImmutable::now()->subDays(30))
@@ -196,14 +196,15 @@ final readonly class ManageInboxEntries
             ->where('archived_at', '<', $before);
     }
 
-    private function recipientRelation(MorphMany | Model $recipient): MorphMany
+    /** @return Builder<NotificationInbox> */
+    private function recipientQuery(MorphMany | Model $recipient): Builder
     {
         $recipientModel = $recipient instanceof Model ? $recipient : $recipient->getParent();
         $this->validateOwnedModels(collect([$recipientModel]));
 
-        return $recipient instanceof MorphMany
-            ? $recipient
-            : $recipient->morphMany(NotificationInbox::class, 'recipient');
+        return NotificationInbox::query()
+            ->where('recipient_type', $recipientModel->getMorphClass())
+            ->where('recipient_id', $recipientModel->getKey());
     }
 
     /** @param array<string, mixed>|null $data */

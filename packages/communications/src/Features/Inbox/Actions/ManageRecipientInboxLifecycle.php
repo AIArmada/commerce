@@ -114,17 +114,18 @@ final readonly class ManageRecipientInboxLifecycle
      */
     private function eachRow(Builder $query, Closure $consume): void
     {
-        $model = $query->getModel();
+        $autoloading = Model::isAutomaticallyEagerLoadingRelationships();
+        Model::automaticallyEagerLoadRelationships(false);
 
-        $query->toBase()->chunkById(100, static function (Collection $records) use ($model, $consume): void {
-            $preventsLazyLoading = $records->count() > 1 && Model::preventsLazyLoading();
-
-            foreach ($records as $record) {
-                $row = $model->newFromBuilder((array) $record);
-                $row->preventsLazyLoading = $preventsLazyLoading;
-                $consume($row);
-            }
-        });
+        try {
+            $query->chunkById(100, static function (Collection $records) use ($consume): void {
+                foreach ($records as $record) {
+                    $consume($record);
+                }
+            });
+        } finally {
+            Model::automaticallyEagerLoadRelationships($autoloading);
+        }
     }
 
     /** @return Builder<NotificationInbox> */
