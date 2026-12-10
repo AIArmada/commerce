@@ -50,29 +50,45 @@ final readonly class SearchAddressAreasAction implements AddressAreaSearch
             return [];
         }
 
-        $areaClass = AddressArea::class;
-        $escapeClause = LikeSearch::escapeClause();
+        $queryBuilder = AddressArea::query()
+            ->where('is_active', true);
 
-        $results = $areaClass::query()
-            ->where('is_active', true)
-            ->when($countryCode !== null, fn (Builder $builder): Builder => $builder->where('country_code', $countryCode))
-            ->when($type !== null, fn (Builder $builder): Builder => $builder->where('type', $type))
-            ->when($parentId !== null && $hierarchyType === null, fn (Builder $builder): Builder => $builder->where('parent_id', $parentId))
-            ->when($parentId !== null && $hierarchyType !== null, /** @param Builder<AddressArea> $builder */ function (Builder $builder) use ($parentId, $hierarchyType): Builder {
-                return $builder->whereAncestorLink($parentId, $hierarchyType);
-            })
-            ->when($hierarchyType !== null && $parentId === null, /** @param Builder<AddressArea> $builder */ function (Builder $builder) use ($hierarchyType): Builder {
-                return $builder->where(/** @param Builder<AddressArea> $hierarchyQuery */ function (Builder $hierarchyQuery) use ($hierarchyType): void {
-                    $hierarchyQuery
-                        ->whereAncestorLink(null, $hierarchyType)
-                        ->orWhere(/** @param Builder<AddressArea> $roots */ static function (Builder $roots): void {
-                            $roots->whereAncestorLinkMissing();
-                        });
-                });
-            })
-            ->when($postalCode !== null, fn (Builder $builder): Builder => $builder->whereHas('postalCodes', fn (Builder $codes): Builder => $codes->whereIn('code', $this->postalCodeLookupKeys->resolve($postalCode ?? '', $countryCode))))
-            ->when($role !== null, fn (Builder $builder): Builder => $builder->whereHas('roles', fn (Builder $roles): Builder => $roles->where('role', $role)))
-            ->where(function (Builder $builder) use ($containsPattern, $needle, $escapeClause): void {
+        if ($countryCode !== null) {
+            $queryBuilder->where('country_code', $countryCode);
+        }
+
+        if ($type !== null) {
+            $queryBuilder->where('type', $type);
+        }
+
+        if ($parentId !== null && $hierarchyType === null) {
+            $queryBuilder->where('parent_id', $parentId);
+        }
+
+        if ($parentId !== null && $hierarchyType !== null) {
+            $queryBuilder->whereAncestorLink($parentId, $hierarchyType);
+        }
+
+        if ($hierarchyType !== null && $parentId === null) {
+            $queryBuilder->where(static function (Builder $hierarchyQuery) use ($hierarchyType): void {
+                $hierarchyQuery
+                    ->whereAncestorLink(null, $hierarchyType)
+                    ->orWhere(static function (Builder $roots): void {
+                        $roots->whereAncestorLinkMissing();
+                    });
+            });
+        }
+
+        if ($postalCode !== null) {
+            $queryBuilder->whereHas('postalCodes', fn (Builder $codes): Builder => $codes->whereIn('code', $this->postalCodeLookupKeys->resolve($postalCode, $countryCode)));
+        }
+
+        if ($role !== null) {
+            $queryBuilder->whereHas('roles', fn (Builder $roles): Builder => $roles->where('role', $role));
+        }
+
+        $results = $queryBuilder
+            ->where(function (Builder $builder) use ($containsPattern, $needle): void {
                 if (mb_strlen($needle) < 3) {
                     $builder
                         ->whereRaw('LOWER(name) = ?', [$needle])
@@ -83,13 +99,13 @@ final readonly class SearchAddressAreasAction implements AddressAreaSearch
                 }
 
                 $builder
-                    ->whereRaw("LOWER(name) LIKE ? {$escapeClause}", [$containsPattern])
-                    ->orWhereRaw("LOWER(slug) LIKE ? {$escapeClause}", [$containsPattern])
-                    ->orWhereHas('names', fn (Builder $names): Builder => $names->whereRaw("LOWER(name) LIKE ? {$escapeClause}", [$containsPattern]));
+                    ->where('name', 'ilike', $containsPattern)
+                    ->orWhere('slug', 'ilike', $containsPattern)
+                    ->orWhereHas('names', fn (Builder $names): Builder => $names->where('name', 'ilike', $containsPattern));
             })
-            ->orderByRaw("CASE WHEN LOWER(name) = ? THEN 0 WHEN LOWER(name) LIKE ? {$escapeClause} THEN 1 ELSE 2 END", [$needle, $prefixPattern])
+            ->orderByRaw('CASE WHEN LOWER(name) = ? THEN 0 WHEN LOWER(name) LIKE ? ESCAPE \'\\\' THEN 1 ELSE 2 END', [$needle, $prefixPattern])
             ->orderBy('name')
-            ->orderBy((new $areaClass)->getQualifiedKeyName())
+            ->orderBy((new AddressArea)->getQualifiedKeyName())
             ->limit($limit)
             ->get(['id', 'country_id', 'country_code', 'parent_id', 'type', 'level', 'name', 'native_name', 'code', 'slug', 'source', 'source_id', 'latitude', 'longitude']);
 
