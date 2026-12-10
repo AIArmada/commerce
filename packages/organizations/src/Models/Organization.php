@@ -32,7 +32,7 @@ use InvalidArgumentException;
  * @property CarbonInterface|null $archived_at
  * @property CarbonInterface|null $last_state_change_at
  */
-class Organization extends Model implements MembershipMutationGuard
+final class Organization extends Model implements MembershipMutationGuard
 {
     use HasMembers;
     use HasUuids;
@@ -40,6 +40,8 @@ class Organization extends Model implements MembershipMutationGuard
     public $incrementing = false;
 
     protected $keyType = 'string';
+
+    protected $table = 'organizations';
 
     protected $attributes = [
         'status' => OrganizationStatus::Active->value,
@@ -51,11 +53,6 @@ class Organization extends Model implements MembershipMutationGuard
         'slug',
         'description',
     ];
-
-    public function getTable(): string
-    {
-        return (string) config('organizations.database.tables.organizations', 'organizations');
-    }
 
     public function membersTable(): string
     {
