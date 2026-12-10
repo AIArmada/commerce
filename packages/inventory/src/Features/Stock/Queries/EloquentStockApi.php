@@ -29,6 +29,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 
 final readonly class EloquentStockApi implements StockApi
@@ -232,6 +233,15 @@ final readonly class EloquentStockApi implements StockApi
             note: $note,
             userId: $userId,
         ));
+    }
+
+    public function bootstrapStockAtDefault(string $inventoryableType, string $inventoryableId, int $minimumOnHand, ?string $reason, ?string $note): void
+    {
+        if (! Schema::hasTable((new InventoryLevel)->getTable())) {
+            return;
+        }
+
+        $this->inventory->bootstrapAtDefault($this->item($inventoryableType, $inventoryableId), $minimumOnHand, $reason, $note);
     }
 
     public function overview(): array

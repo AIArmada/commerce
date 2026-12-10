@@ -64,6 +64,8 @@ interface StockApi
 
     public function adjustStock(string $inventoryableType, string $inventoryableId, string $locationId, int $newQuantity, ?string $reason, ?string $note, ?string $userId): InventoryMovementData;
 
+    public function bootstrapStockAtDefault(string $inventoryableType, string $inventoryableId, int $minimumOnHand, ?string $reason, ?string $note): void;
+
     /** @return array{total_locations: int, active_locations: int, total_skus: int, total_on_hand: int, total_reserved: int, active_allocations: int} */
     public function overview(): array;
 
