@@ -260,3 +260,39 @@ it('persists a full property batch in one rollup write', function (): void {
         ->and(count($queries))->toBeLessThanOrEqual(7)
         ->and(SignalDailyMetric::query()->count())->toBe(100);
 });
+
+it('aggregates mixed-currency properties in one batch without mixing monetary amounts or visitor counts', function (): void {
+    $myr = TrackedProperty::query()->create(['name' => 'MYR rollup', 'slug' => 'myr-rollup', 'currency' => 'MYR', 'timezone' => 'UTC']);
+    $usd = TrackedProperty::query()->create(['name' => 'USD rollup', 'slug' => 'usd-rollup', 'currency' => 'USD', 'timezone' => 'UTC']);
+    $date = CarbonImmutable::parse('2026-03-11T12:00:00Z');
+
+    foreach ([
+        [$myr, 'MYR', 1500, 200],
+        [$myr, 'USD', 9000, 800],
+        [$usd, 'USD', 2500, 300],
+        [$usd, 'MYR', 7000, 600],
+    ] as [$property, $currency, $revenue, $refund]) {
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id,
+            'occurred_at' => $date,
+            'event_name' => 'custom.currency-rollup',
+            'event_category' => 'conversion',
+            'currency' => $currency,
+            'revenue_minor' => $revenue,
+            'refunded_minor' => $refund,
+        ]);
+    }
+
+    expect(app(AggregateDailyMetrics::class)->aggregateRange($date, $date))->toBe(2);
+    $myrMetric = SignalDailyMetric::query()->where('tracked_property_id', $myr->id)->sole();
+    $usdMetric = SignalDailyMetric::query()->where('tracked_property_id', $usd->id)->sole();
+
+    expect($myrMetric->events)->toBe(2)
+        ->and($myrMetric->unique_visitors)->toBe(2)
+        ->and($myrMetric->revenue_minor)->toBe(1500)
+        ->and($myrMetric->refunded_minor)->toBe(200)
+        ->and($usdMetric->events)->toBe(2)
+        ->and($usdMetric->unique_visitors)->toBe(2)
+        ->and($usdMetric->revenue_minor)->toBe(2500)
+        ->and($usdMetric->refunded_minor)->toBe(300);
+});
