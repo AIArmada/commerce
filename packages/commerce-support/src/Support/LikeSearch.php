@@ -41,7 +41,7 @@ final class LikeSearch
      */
     public static function whereLike(EloquentBuilder | QueryBuilder $query, string $column, string $pattern, string $boolean = 'and'): EloquentBuilder | QueryBuilder
     {
-        $query->whereRaw(new IdentifierExpression('%s ILIKE ? ' . self::escapeClause(), [$column]), [$pattern], $boolean);
+        $query->where($column, 'ilike', $pattern, $boolean);
 
         return $query;
     }

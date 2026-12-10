@@ -10,10 +10,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        commerce_schema_create_if_missing('timezones', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('name')->unique();
-            $table->timestampsTz();
-        });
+        if (! Schema::hasTable('timezones')) {
+            Schema::create('timezones', function (Blueprint $table): void {
+                $table->uuid('id')->primary();
+                $table->string('name')->unique();
+                $table->timestampsTz();
+            });
+        }
     }
 };

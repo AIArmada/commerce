@@ -78,12 +78,11 @@ it('matches prefixes and suffixes on PostgreSQL', function (): void {
         ->and($suffixed)->toBe(['100% cotton', '1000 thread cotton']);
 });
 
-it('emits ILIKE with a single-backslash escape literal on PostgreSQL', function (): void {
-    $sql = LikeSearch::whereLike(DB::table('like_search_probe'), 'name', LikeSearch::contains('100%'))->toSql();
+it('binds the escaped pattern as a case-insensitive contains match on PostgreSQL', function (): void {
+    $query = LikeSearch::whereLike(DB::table('like_search_probe'), 'name', LikeSearch::contains('100%'));
 
-    expect($sql)->toContain('ILIKE')
-        ->and($sql)->toContain("ESCAPE '\\'")
-        ->and($sql)->not->toContain("ESCAPE '\\\\'");
+    expect($query->getBindings())->toBe(['%100\\%%'])
+        ->and($query->pluck('name')->all())->toBe(['100% cotton']);
 });
 
 it('exposes the escape clause for expression predicates', function (): void {

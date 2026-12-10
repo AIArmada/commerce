@@ -10,21 +10,23 @@ return new class extends Migration
 {
     public function up(): void
     {
-        commerce_schema_create_if_missing('saved_searches', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('user_type')->index();
-            $table->string('user_id')->index();
-            $table->string('searchable_type')->nullable()->index();
-            $table->string('searchable_id')->nullable()->index();
-            $table->string('name');
-            $table->string('query')->nullable();
-            $table->jsonb('filters')->nullable();
-            $table->jsonb('meta')->nullable();
-            $table->unsignedSmallInteger('radius_km')->nullable();
-            $table->decimal('lat', 10, 7)->nullable();
-            $table->decimal('lng', 10, 7)->nullable();
-            $table->string('notify')->default('daily')->index();
-            $table->timestampsTz();
-        });
+        if (! Schema::hasTable('saved_searches')) {
+            Schema::create('saved_searches', function (Blueprint $table): void {
+                $table->uuid('id')->primary();
+                $table->string('user_type')->index();
+                $table->string('user_id')->index();
+                $table->string('searchable_type')->nullable()->index();
+                $table->string('searchable_id')->nullable()->index();
+                $table->string('name');
+                $table->string('query')->nullable();
+                $table->jsonb('filters')->nullable();
+                $table->jsonb('meta')->nullable();
+                $table->unsignedSmallInteger('radius_km')->nullable();
+                $table->decimal('lat', 10, 7)->nullable();
+                $table->decimal('lng', 10, 7)->nullable();
+                $table->string('notify')->default('daily')->index();
+                $table->timestampsTz();
+            });
+        }
     }
 };

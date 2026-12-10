@@ -10,13 +10,15 @@ return new class extends Migration
 {
     public function up(): void
     {
-        commerce_schema_create_if_missing('languages', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('code', 10)->unique();
-            $table->string('name');
-            $table->string('native')->nullable();
-            $table->string('dir', 3)->default('ltr');
-            $table->timestampsTz();
-        });
+        if (! Schema::hasTable('languages')) {
+            Schema::create('languages', function (Blueprint $table): void {
+                $table->uuid('id')->primary();
+                $table->string('code', 10)->unique();
+                $table->string('name');
+                $table->string('native')->nullable();
+                $table->string('dir', 3)->default('ltr');
+                $table->timestampsTz();
+            });
+        }
     }
 };
