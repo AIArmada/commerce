@@ -15,6 +15,7 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Products\Actions\CleanupCatalogRelationships;
+use AIArmada\Products\Actions\RestoreVariantFromAudit;
 use AIArmada\Products\Concerns\EnforcesOwnerUniqueIdentity;
 use AIArmada\Products\Contracts\Inventoryable;
 use AIArmada\Products\Enums\CompositePriceMode;
@@ -37,6 +38,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -534,6 +536,12 @@ final class Variant extends Model implements Auditable, Buyable, HasMedia, Inven
     public function scopeDefault(Builder $query): Builder
     {
         return $query->where('is_default', true);
+    }
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return (new RestoreVariantFromAudit)->handle($this, $audit, $old);
     }
 
     protected static function booted(): void

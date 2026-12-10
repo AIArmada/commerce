@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('products.database.tables.attribute_attribute_group', 'product_attribute_attribute_group'), function (Blueprint $table): void {
+        Schema::create('product_attribute_attribute_group', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('attribute_id');
             $table->foreignUuid('attribute_group_id');
@@ -21,7 +21,7 @@ return new class extends Migration
             $table->index('attribute_group_id');
         });
 
-        Schema::create(config('products.database.tables.attribute_attribute_set', 'product_attribute_attribute_set'), function (Blueprint $table): void {
+        Schema::create('product_attribute_attribute_set', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('attribute_id');
             $table->foreignUuid('attribute_set_id');
@@ -32,7 +32,7 @@ return new class extends Migration
             $table->index('attribute_set_id');
         });
 
-        Schema::create(config('products.database.tables.attribute_group_attribute_set', 'product_attribute_group_attribute_set'), function (Blueprint $table): void {
+        Schema::create('product_attribute_group_attribute_set', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('attribute_group_id');
             $table->foreignUuid('attribute_set_id');

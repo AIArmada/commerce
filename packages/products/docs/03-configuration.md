@@ -8,29 +8,6 @@ title: Configuration
 
 ```php
 return [
-    'database' => [
-        'table_prefix' => 'product_',
-        'tables' => [
-            'products' => 'products',
-            'variants' => 'product_variants',
-            'product_components' => 'product_components',
-            'options' => 'product_options',
-            'option_values' => 'product_option_values',
-            'variant_options' => 'product_variant_options',
-            'categories' => 'product_categories',
-            'category_product' => 'category_product',
-            'collections' => 'product_collections',
-            'collection_product' => 'collection_product',
-            'attributes' => 'product_attributes',
-            'attribute_groups' => 'product_attribute_groups',
-            'attribute_values' => 'product_attribute_values',
-            'attribute_sets' => 'product_attribute_sets',
-            'attribute_attribute_group' => 'product_attribute_attribute_group',
-            'attribute_attribute_set' => 'product_attribute_attribute_set',
-            'attribute_group_attribute_set' => 'product_attribute_group_attribute_set',
-        ],
-    ],
-
     'defaults' => [
         'currency' => 'MYR',
     ],
@@ -78,9 +55,10 @@ return [
 
 ### Database
 
-- `database.table_prefix` is the fallback prefix used by model `getTable()` methods.
-- `database.tables.*` lets you override specific table names.
-- Migrations use the explicit `database.tables.*` names. The prefix remains a runtime fallback for installations that remap or omit a table entry.
+Table names are canonical literals shared by the models, relations, and migrations (`products`, `product_variants`, `product_components`, `product_options`, `product_option_values`, `product_variant_options`, `product_categories`, `category_product`, `product_collections`, `collection_product`, `product_attributes`, `product_attribute_groups`, `product_attribute_values`, `product_attribute_sets`, and the three attribute pivot tables). There is no `database` config section and no table remapping.
+
+> [!warning]
+> Breaking change: installs that published the old `products.database.table_prefix` / `products.database.tables.*` keys must rename their tables to the canonical names (or point a connection prefix at them) before upgrading. The published config keys are ignored and removed.
 
 ### Defaults
 
@@ -98,7 +76,7 @@ return [
 
 - `ProductType::Composite` parents have `tracks_inventory = false` and `supports_variants = false`; their `requires_shipping` flag is derived from the included components instead of being hardcoded.
 - `products.price_mode` accepts `fixed` or `sum`. Fixed packages use the parent price. Sum packages use component catalog prices or optional per-component integer `unit_price` overrides multiplied by per-package quantities.
-- `product_components` is resolved through `database.tables.product_components`. Component rows are owner-scoped and must share the parent owner tuple.
+- `product_components` is the canonical literal table for component rows. Component rows are owner-scoped and must share the parent owner tuple.
 - Components may be physical, digital, service, or another composite. Nested graphs are acyclic, bounded to 32 levels, and recursively flattened before fulfillment. Physical shipping and finite inventory are calculated only from leaf products. Every component requires a SKU. A product that supports variants requires an exact variant. Component `metadata` is an optional application-defined JSON object carried in frozen snapshots.
 - Activating a package validates at least one component, component availability state, currency, and tax consistency. Referenced component products and variants cannot be deleted.
 - `CompositePackageService` is the canonical read surface for owner-scoped recursive composition, nested pricing, shared-leaf bottleneck availability, publish validation, and the immutable flattened composition snapshot. `CompositeCapacityResolverInterface::availableFor()` returns `?int`; `null` means no finite limit, while zero blocks a purchase. `StockBackedCompositeCapacityResolver` is the default direct warehouse-stock implementation. Bind `CompositeCapacityResolverInterface` to access the parent, component (including its metadata), and arbitrary application context; date/session-specific reservations and capacity allocation belong to the consuming application.

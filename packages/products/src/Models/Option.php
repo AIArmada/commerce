@@ -12,6 +12,7 @@ use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Products\Actions\CleanupCatalogRelationships;
+use AIArmada\Products\Actions\RestoreOptionFromAudit;
 use AIArmada\Products\Concerns\IsCatalogEntity;
 use AIArmada\Products\Support\ChildOwnershipGuard;
 use Carbon\CarbonImmutable;
@@ -25,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 
 /**
  * @property string $id
@@ -136,6 +138,12 @@ final class Option extends Model implements Auditable
     public function scopeOrdered(Builder $query): Builder
     {
         return $query->orderBy('position');
+    }
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return (new RestoreOptionFromAudit)->handle($this, $audit, $old);
     }
 
     protected static function booted(): void

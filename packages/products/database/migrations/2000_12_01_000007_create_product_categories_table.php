@@ -2,18 +2,16 @@
 
 declare(strict_types=1);
 
-use AIArmada\Products\Persistence\ProductIdentityIndexes;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('products.database.tables.categories', 'product_categories');
-
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('product_categories', function (Blueprint $table): void {
             $table->uuid('id')->primary();
 
             $table->nullableUuidMorphs('owner');
@@ -43,6 +41,9 @@ return new class extends Migration
             $table->index('hidden_at');
         });
 
-        ProductIdentityIndexes::categories($tableName);
+        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS "product_categories_identity_owner_root_unique" ON "product_categories" ("owner_type", "owner_id", "slug") WHERE "owner_type" IS NOT NULL AND "owner_id" IS NOT NULL AND "parent_id" IS NULL AND "slug" IS NOT NULL');
+        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS "product_categories_identity_owner_child_unique" ON "product_categories" ("owner_type", "owner_id", "parent_id", "slug") WHERE "owner_type" IS NOT NULL AND "owner_id" IS NOT NULL AND "parent_id" IS NOT NULL AND "slug" IS NOT NULL');
+        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS "product_categories_identity_global_root_unique" ON "product_categories" ("slug") WHERE "owner_type" IS NULL AND "owner_id" IS NULL AND "parent_id" IS NULL AND "slug" IS NOT NULL');
+        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS "product_categories_identity_global_child_unique" ON "product_categories" ("parent_id", "slug") WHERE "owner_type" IS NULL AND "owner_id" IS NULL AND "parent_id" IS NOT NULL AND "slug" IS NOT NULL');
     }
 };

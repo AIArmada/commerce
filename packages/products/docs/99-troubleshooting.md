@@ -109,7 +109,7 @@ $product->getCustomAttributesArray();
 
 ## Schema and query caveats
 
-- Owner/identity uniques (`slug`, `sku`, `code`, category `parent_id + slug`) are created in every environment via `ProductIdentityIndexes`. The `EnforcesOwnerUniqueIdentity` application check is a friendly pre-check only; the partial unique indexes are authoritative under concurrency and surface as `QueryException`.
+- Owner/identity uniques (`slug`, `sku`, `code`, category `parent_id + slug`) are created by the migrations (partial unique indexes) in every environment. The `EnforcesOwnerUniqueIdentity` application check is a friendly pre-check only; the partial unique indexes are authoritative under concurrency and surface as `QueryException`.
 - `attribute_values` locale uniques are split partials (`locale IS NOT NULL` vs `locale IS NULL`); always query with `->whereNull('locale')` or `->forLocale()` rather than relying on plain unique behavior.
 - EAV `whereHas('attributeValues')` helpers (`whereCustomAttribute()`, `forAttribute()`) are for admin/catalog queries. Keep storefront hot paths on materialized columns or read models.
 - `attribute_values.value` is raw `text`. Read typed data via the `typed_value` accessor (`Attribute::castValue()` / `serializeValue()` per `AttributeType`):

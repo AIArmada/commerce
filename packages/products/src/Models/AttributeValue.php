@@ -11,6 +11,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
+use AIArmada\Products\Actions\RestoreAttributeValueFromAudit;
 use AIArmada\Products\Concerns\IsCatalogEntity;
 use AIArmada\Products\Support\ChildOwnershipGuard;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 
 /**
  * @property string $id
@@ -148,6 +150,12 @@ final class AttributeValue extends Model implements Auditable
     public function scopeForAttribute(Builder $query, string $code): Builder
     {
         return $query->whereHas('attribute', fn ($q) => $q->where('code', $code));
+    }
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return (new RestoreAttributeValueFromAudit)->handle($this, $audit, $old);
     }
 
     protected static function booted(): void

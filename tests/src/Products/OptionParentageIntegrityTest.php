@@ -244,7 +244,7 @@ it('requires explicit global context for children of a global aggregate', functi
     expect(Option::query()->withoutOwnerScope()->whereKey($option->id)->exists())->toBeFalse()
         ->and(OptionValue::query()->withoutOwnerScope()->whereKey($value->id)->exists())->toBeFalse()
         ->and(Variant::query()->withoutOwnerScope()->whereKey($variant->id)->exists())->toBeFalse()
-        ->and(DB::table(config('products.database.tables.variant_options', 'product_variant_options'))->count())->toBe(0)
+        ->and(DB::table('product_variant_options')->count())->toBe(0)
         ->and(Option::query()->withoutOwnerScope()->count())->toBe(0)
         ->and(OptionValue::query()->withoutOwnerScope()->count())->toBe(0);
 });

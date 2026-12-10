@@ -159,7 +159,7 @@ it('fails explicitly when a custom sku pattern collides with a record on the sam
         ->and($thrown?->getMessage())->toContain('CUSTOM-OCCUPIED-B1-v')
         ->and($product->variants()->count())->toBe(1)
         ->and(Variant::query()->where('product_id', $product->id)->pluck('sku')->all())->toBe(['CUSTOM-OCCUPIED-B1-v'])
-        ->and(DB::table(config('products.database.tables.variant_options', 'product_variant_options'))->count())->toBe(0);
+        ->and(DB::table('product_variant_options')->count())->toBe(0);
 });
 
 it('fails atomically when a later batch combination collides with a sibling product sku', function (): void {
@@ -189,7 +189,7 @@ it('fails atomically when a later batch combination collides with a sibling prod
     expect($thrown)->not->toBeNull()
         ->and($product->variants()->count())->toBe(0)
         ->and(Variant::query()->where('product_id', $product->id)->count())->toBe(0)
-        ->and(DB::table(config('products.database.tables.variant_options', 'product_variant_options'))->count())->toBe(0)
+        ->and(DB::table('product_variant_options')->count())->toBe(0)
         ->and($sibling->variants()->count())->toBe(1);
 });
 

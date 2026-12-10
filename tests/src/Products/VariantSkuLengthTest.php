@@ -237,7 +237,7 @@ it('rejects an oversized custom pattern before any batch write above fifty combi
         ->and($thrown?->getMessage())->toContain((string) PRODUCT_SKU_COLUMN_LIMIT)
         ->and($product->variants()->count())->toBe(0)
         ->and(Variant::query()->withoutOwnerScope()->where('product_id', $product->id)->count())->toBe(0)
-        ->and(DB::table(config('products.database.tables.variant_options', 'product_variant_options'))->count())->toBe(0);
+        ->and(DB::table('product_variant_options')->count())->toBe(0);
 });
 
 it('rejects an oversized custom pattern through the queued entry point without partial writes', function (): void {
@@ -258,5 +258,5 @@ it('rejects an oversized custom pattern through the queued entry point without p
     expect($thrown)->not->toBeNull()
         ->and($product->variants()->count())->toBe(0)
         ->and(Variant::query()->withoutOwnerScope()->where('product_id', $product->id)->count())->toBe(0)
-        ->and(DB::table(config('products.database.tables.variant_options', 'product_variant_options'))->count())->toBe(0);
+        ->and(DB::table('product_variant_options')->count())->toBe(0);
 });

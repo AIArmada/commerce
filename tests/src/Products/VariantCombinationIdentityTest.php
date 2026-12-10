@@ -203,7 +203,7 @@ it('fails clearly and atomically when a custom sku pattern collapses distinct co
         ->and($thrown?->getMessage())->toContain('sku')
         ->and($product->variants()->count())->toBe(0)
         ->and(Variant::query()->withoutOwnerScope()->where('product_id', $product->id)->count())->toBe(0)
-        ->and(DB::table(config('products.database.tables.variant_options', 'product_variant_options'))->count())->toBe(0);
+        ->and(DB::table('product_variant_options')->count())->toBe(0);
 });
 
 it('reuses a manually created variant whose membership already matches', function (): void {

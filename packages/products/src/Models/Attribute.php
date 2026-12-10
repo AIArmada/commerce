@@ -11,6 +11,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Products\Actions\CleanupCatalogRelationships;
+use AIArmada\Products\Actions\RestoreAttributeFromAudit;
 use AIArmada\Products\Concerns\EnforcesOwnerUniqueIdentity;
 use AIArmada\Products\Concerns\IsCatalogEntity;
 use AIArmada\Products\Enums\AttributeType;
@@ -24,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 
 /**
  * @property string $id
@@ -290,6 +292,12 @@ final class Attribute extends Model implements Auditable
     public function scopeVisibleOnFront(Builder $query): Builder
     {
         return $query->where('is_visible_on_front', true);
+    }
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return (new RestoreAttributeFromAudit)->handle($this, $audit, $old);
     }
 
     protected static function booted(): void

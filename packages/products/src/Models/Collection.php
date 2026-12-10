@@ -14,6 +14,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Products\Actions\CleanupCatalogRelationships;
+use AIArmada\Products\Actions\RestoreCollectionFromAudit;
 use AIArmada\Products\Concerns\EnforcesOwnerUniqueIdentity;
 use AIArmada\Products\Enums\CatalogStatus;
 use Carbon\CarbonImmutable;
@@ -25,6 +26,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\LazyCollection;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\Sluggable\HasSlugWithUuids;
@@ -353,6 +355,12 @@ final class Collection extends Model implements Auditable, HasMedia
     public function scopeOrdered(Builder $query): Builder
     {
         return $query->orderBy('position');
+    }
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return (new RestoreCollectionFromAudit)->handle($this, $audit, $old);
     }
 
     protected static function booted(): void

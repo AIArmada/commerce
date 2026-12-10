@@ -12,6 +12,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
+use AIArmada\Products\Actions\RestoreProductComponentFromAudit;
 use AIArmada\Products\Actions\SynchronizeCompositeShipping;
 use AIArmada\Products\Database\Factories\ProductComponentFactory;
 use AIArmada\Products\Enums\ProductStatus;
@@ -28,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 
 /**
  * @property string $id
@@ -158,6 +160,12 @@ final class ProductComponent extends Model implements Auditable
     public function scopeOrdered(Builder $query): Builder
     {
         return $query->orderBy('position')->orderBy('id');
+    }
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return (new RestoreProductComponentFromAudit)->handle($this, $audit, $old);
     }
 
     protected static function booted(): void

@@ -12,6 +12,7 @@ use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Products\Actions\CleanupCatalogRelationships;
+use AIArmada\Products\Actions\RestoreOptionValueFromAudit;
 use AIArmada\Products\Concerns\IsCatalogEntity;
 use AIArmada\Products\Support\ChildOwnershipGuard;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 
 /**
  * @property string $id
@@ -170,6 +172,12 @@ final class OptionValue extends Model implements Auditable
         }
 
         return mb_strlen($image) <= 2048 && strpbrk($image, "'\"()<>\\") === false;
+    }
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return (new RestoreOptionValueFromAudit)->handle($this, $audit, $old);
     }
 
     protected static function booted(): void

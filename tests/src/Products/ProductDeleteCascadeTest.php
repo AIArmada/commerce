@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 function variantPivotRowCount(): int
 {
-    return DB::table(config('products.database.tables.variant_options', 'product_variant_options'))->count();
+    return DB::table('product_variant_options')->count();
 }
 
 it('removes options, values, variants, and pivots when a product is deleted', function (): void {

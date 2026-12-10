@@ -112,7 +112,7 @@ do not exist), `getStockQuantity()` silently falls back to the local `stock` att
 ## ProductComponent
 
 `ProductComponent` stores one exact physical, digital, service, or composite SKU inside a composite package. It is owner-aware
-and config-driven through `products.database.tables.product_components`.
+and uses the canonical literal `product_components` table.
 
 - `product_id` points at the composite parent.
 - `component_product_id` points at the component product.
@@ -194,7 +194,7 @@ The attribute system is split across:
 - `AttributeSet`
 - `AttributeValue`
 
-These models are owner-aware and use config-driven table resolution like the rest of the package.
+These models are owner-aware and use canonical literal table names like the rest of the package.
 
 ### AttributeValue integrity
 
@@ -208,9 +208,6 @@ These models are owner-aware and use config-driven table resolution like the res
 
 - `scopeOrdered()` — orders by `position`
 - `scopeVisible()` — `where('visibility', 'visible')`
-- `resolveProductTable(string $key, string $default)` — `protected`; resolves
-  `config('products.database.tables.{key}')` and falls back to
-  `config('products.database.table_prefix', 'product_') . $default`
 
 `ProductVisibility`, `CatalogStatus`, and `AttributeType` remain the canonical typed taxonomy enums. The former generic `Visibility` enum and the duplicate `IsAttributeEntity`/`IsOptionEntity` concerns were removed.
 
@@ -235,7 +232,7 @@ Custom-attribute predicates use the EAV `attribute_values` relation and are inte
 
 ## Identity enforcement
 
-Identity is enforced in `EnforcesOwnerUniqueIdentity::bootEnforcesOwnerUniqueIdentity()` plus dev-only partial uniques in `Support\ProductIdentityIndexes`:
+Identity is enforced in `EnforcesOwnerUniqueIdentity::bootEnforcesOwnerUniqueIdentity()` plus partial unique indexes installed directly by the migrations:
 
 - `Product::uniqueIdentityColumns()` returns `['slug', 'sku']`; `Variant` returns `['sku']`; `Category` returns `['slug']` scoped further by `parent_id` via `modifyUniqueIdentityQuery()`.
 - Owner-scoped rows match `(owner_type, owner_id, identity)`; global rows match `(identity)` with `owner_* IS NULL`. Category root/child rows use separate partials so `parent_id = null` stays a first-class identity value.

@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $componentTableName = (string) config('products.database.tables.product_components', 'product_components');
-
-        Schema::create($componentTableName, function (Blueprint $table): void {
+        Schema::create('product_components', function (Blueprint $table): void {
             $table->uuid('id')->primary();
 
             $table->nullableUuidMorphs('owner');

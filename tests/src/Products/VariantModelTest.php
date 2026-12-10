@@ -460,7 +460,7 @@ describe('Variant Model', function (): void {
 
             $variant->delete();
 
-            expect(DB::table(config('products.database.tables.variant_options', 'product_variant_options'))
+            expect(DB::table('product_variant_options')
                 ->where('variant_id', $variantId)->count())->toBe(0);
         });
     });
@@ -721,7 +721,7 @@ describe('OptionValue Model', function (): void {
 
             $value->delete();
 
-            expect(DB::table(config('products.database.tables.variant_options', 'product_variant_options'))
+            expect(DB::table('product_variant_options')
                 ->where('option_value_id', $valueId)->count())->toBe(0);
         });
     });

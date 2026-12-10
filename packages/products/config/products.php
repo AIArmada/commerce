@@ -6,29 +6,6 @@ return [
     // Explicit allow-list of polymorphic Eloquent Buyable component classes.
     // Example: ['booking_type' => App\\Models\\BookingType::class].
     'composite_buyable_types' => [],
-    'database' => [
-        'table_prefix' => 'product_',
-        'tables' => [
-            'products' => 'products',
-            'variants' => 'product_variants',
-            'product_components' => 'product_components',
-            'options' => 'product_options',
-            'option_values' => 'product_option_values',
-            'variant_options' => 'product_variant_options',
-            'categories' => 'product_categories',
-            'category_product' => 'category_product',
-            'collections' => 'product_collections',
-            'collection_product' => 'collection_product',
-            'attributes' => 'product_attributes',
-            'attribute_groups' => 'product_attribute_groups',
-            'attribute_values' => 'product_attribute_values',
-            'attribute_sets' => 'product_attribute_sets',
-            'attribute_attribute_group' => 'product_attribute_attribute_group',
-            'attribute_attribute_set' => 'product_attribute_attribute_set',
-            'attribute_group_attribute_set' => 'product_attribute_group_attribute_set',
-        ],
-    ],
-
     'defaults' => [
         'currency' => 'MYR',
     ],

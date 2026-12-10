@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('products.database.tables.category_product', 'category_product'), function (Blueprint $table): void {
+        Schema::create('category_product', function (Blueprint $table): void {
             $table->foreignUuid('category_id');
             $table->foreignUuid('product_id');
 

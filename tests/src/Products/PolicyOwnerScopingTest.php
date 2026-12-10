@@ -30,13 +30,17 @@ it('denies access when owner is set but product belongs to different owner', fun
             return 'owner-1';
         }
     };
-    $product = new class extends Product
+    $otherOwner = new class extends Model
     {
-        public function belongsToOwner(Model $owner): bool
+        public $timestamps = false;
+
+        public function getKey(): mixed
         {
-            return false;
+            return 'owner-2';
         }
     };
+    $product = new Product;
+    $product->assignOwner($otherOwner);
 
     $result = OwnerContext::withOwner($owner, fn () => $this->policy->view(null, $product));
 
@@ -55,13 +59,8 @@ it('allows access when product belongs to current owner', function (): void {
             return 'owner-1';
         }
     };
-    $product = new class extends Product
-    {
-        public function belongsToOwner(Model $owner): bool
-        {
-            return $owner->getKey() === 'owner-1';
-        }
-    };
+    $product = new Product;
+    $product->assignOwner($owner);
 
     $result = OwnerContext::withOwner($owner, fn () => $this->policy->view(null, $product));
 

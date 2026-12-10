@@ -16,6 +16,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Pricing\Models\Price;
 use AIArmada\Products\Actions\CleanupCatalogRelationships;
+use AIArmada\Products\Actions\RestoreProductFromAudit;
 use AIArmada\Products\Actions\SynchronizeCompositeShipping;
 use AIArmada\Products\Concerns\EnforcesOwnerUniqueIdentity;
 use AIArmada\Products\Concerns\HasComponents;
@@ -47,6 +48,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -765,6 +767,12 @@ final class Product extends Model implements Auditable, Buyable, HasMedia, Inven
             'tracks_inventory',
             $this->resolveProductType()->tracksInventoryByDefault(),
         );
+    }
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return (new RestoreProductFromAudit)->handle($this, $audit, $old);
     }
 
     protected static function booted(): void

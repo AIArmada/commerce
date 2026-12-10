@@ -246,7 +246,7 @@ describe('Category Model', function (): void {
 
             $category->delete();
 
-            expect(DB::table(config('products.database.tables.category_product', 'category_product'))
+            expect(DB::table('category_product')
                 ->where('category_id', $categoryId)->count())->toBe(0);
         });
     });

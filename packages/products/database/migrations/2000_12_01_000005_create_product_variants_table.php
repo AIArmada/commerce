@@ -2,18 +2,16 @@
 
 declare(strict_types=1);
 
-use AIArmada\Products\Persistence\ProductIdentityIndexes;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('products.database.tables.variants', 'product_variants');
-
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('product_variants', function (Blueprint $table): void {
             $table->uuid('id')->primary();
 
             $table->nullableUuidMorphs('owner');
@@ -51,7 +49,9 @@ return new class extends Migration
             $table->index('deactivated_at');
         });
 
-        ProductIdentityIndexes::owner($tableName, 'sku');
-        ProductIdentityIndexes::owner($tableName, 'combination_key');
+                DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS "product_variants_sku_owner_unique" ON "product_variants" ("owner_type", "owner_id", "sku") WHERE "owner_type" IS NOT NULL AND "owner_id" IS NOT NULL AND "sku" IS NOT NULL');
+        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS "product_variants_sku_global_unique" ON "product_variants" ("sku") WHERE "owner_type" IS NULL AND "owner_id" IS NULL AND "sku" IS NOT NULL');
+                DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS "product_variants_combination_key_owner_unique" ON "product_variants" ("owner_type", "owner_id", "combination_key") WHERE "owner_type" IS NOT NULL AND "owner_id" IS NOT NULL AND "combination_key" IS NOT NULL');
+        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS "product_variants_combination_key_global_unique" ON "product_variants" ("combination_key") WHERE "owner_type" IS NULL AND "owner_id" IS NULL AND "combination_key" IS NOT NULL');
     }
 };

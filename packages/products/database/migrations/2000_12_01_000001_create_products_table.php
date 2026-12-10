@@ -2,18 +2,16 @@
 
 declare(strict_types=1);
 
-use AIArmada\Products\Persistence\ProductIdentityIndexes;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('products.database.tables.products', 'products');
-
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('products', function (Blueprint $table): void {
             $table->uuid('id')->primary();
 
             $table->nullableUuidMorphs('owner');
@@ -71,8 +69,10 @@ return new class extends Migration
             $table->index('archived_at');
         });
 
-        ProductIdentityIndexes::owner($tableName, 'slug');
-        ProductIdentityIndexes::owner($tableName, 'sku');
+        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS "products_slug_owner_unique" ON "products" ("owner_type", "owner_id", "slug") WHERE "owner_type" IS NOT NULL AND "owner_id" IS NOT NULL AND "slug" IS NOT NULL');
+        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS "products_slug_global_unique" ON "products" ("slug") WHERE "owner_type" IS NULL AND "owner_id" IS NULL AND "slug" IS NOT NULL');
+        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS "products_sku_owner_unique" ON "products" ("owner_type", "owner_id", "sku") WHERE "owner_type" IS NOT NULL AND "owner_id" IS NOT NULL AND "sku" IS NOT NULL');
+        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS "products_sku_global_unique" ON "products" ("sku") WHERE "owner_type" IS NULL AND "owner_id" IS NULL AND "sku" IS NOT NULL');
 
     }
 };

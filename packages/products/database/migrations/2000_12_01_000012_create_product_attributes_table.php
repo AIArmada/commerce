@@ -2,18 +2,16 @@
 
 declare(strict_types=1);
 
-use AIArmada\Products\Persistence\ProductIdentityIndexes;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('products.database.tables.attributes', 'product_attributes');
-
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('product_attributes', function (Blueprint $table): void {
             $table->uuid('id')->primary();
 
             $table->nullableUuidMorphs('owner');
@@ -46,6 +44,7 @@ return new class extends Migration
             $table->index('position');
         });
 
-        ProductIdentityIndexes::owner($tableName, 'code');
+        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS "product_attributes_code_owner_unique" ON "product_attributes" ("owner_type", "owner_id", "code") WHERE "owner_type" IS NOT NULL AND "owner_id" IS NOT NULL AND "code" IS NOT NULL');
+        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS "product_attributes_code_global_unique" ON "product_attributes" ("code") WHERE "owner_type" IS NULL AND "owner_id" IS NULL AND "code" IS NOT NULL');
     }
 };

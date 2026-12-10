@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use AIArmada\Products\Actions\CreateCompositeProduct;
-use AIArmada\Products\Concerns\HasComponents;
 use AIArmada\Products\Contracts\CompositeCapacityResolverInterface;
 use AIArmada\Products\Data\CompositeCapacityRequest;
 use AIArmada\Products\Enums\ProductStatus;
@@ -12,11 +11,6 @@ use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
 use AIArmada\Products\Services\CompositePackageService;
 use Illuminate\Support\Str;
-
-final class CompositeConcernTestProduct extends Product
-{
-    use HasComponents;
-}
 
 final class CompositeTestCapacityResolver implements CompositeCapacityResolverInterface
 {
@@ -249,7 +243,7 @@ it('exposes composition helpers through the HasComponents concern', function ():
         ['component_product_id' => $mouse->id, 'quantity' => 2],
     ]);
 
-    $model = CompositeConcernTestProduct::query()->whereKey($parent->id)->firstOrFail();
+    $model = Product::query()->whereKey($parent->id)->firstOrFail();
 
     $resolver->stock[$mouse->getMorphClass() . ':' . $mouse->getKey()] = 6;
 
