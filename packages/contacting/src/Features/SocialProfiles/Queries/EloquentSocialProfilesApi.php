@@ -63,6 +63,12 @@ final readonly class EloquentSocialProfilesApi implements SocialProfilesApi
         $this->deleteForEntity->execute($this->entityReference($socialableType, $socialableId));
     }
 
+    /** @param list<string> $socialableIds */
+    public function deleteSocialProfilesForEntities(string $socialableType, array $socialableIds): void
+    {
+        $this->deleteForEntity->executeForEntities($socialableType, $socialableIds);
+    }
+
     public function moveSocialProfile(string $socialProfileId, string $socialableType, string $socialableId): void
     {
         $target = $this->references->resolve($socialableType, $socialableId);

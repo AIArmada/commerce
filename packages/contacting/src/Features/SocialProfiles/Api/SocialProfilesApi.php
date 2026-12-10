@@ -21,5 +21,8 @@ interface SocialProfilesApi
 
     public function deleteSocialProfilesForEntity(string $socialableType, string $socialableId): void;
 
+    /** @param list<string> $socialableIds */
+    public function deleteSocialProfilesForEntities(string $socialableType, array $socialableIds): void;
+
     public function moveSocialProfile(string $socialProfileId, string $socialableType, string $socialableId): void;
 }

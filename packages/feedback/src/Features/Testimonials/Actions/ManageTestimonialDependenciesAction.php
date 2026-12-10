@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Feedback\Features\Testimonials\Actions;
 
-use AIArmada\Contacting\Features\ContactMethods\Actions\DeleteContactMethodsForEntityAction;
-use AIArmada\Contacting\Features\SocialProfiles\Actions\DeleteSocialProfilesForEntityAction;
+use AIArmada\Contacting\Features\ContactMethods\Api\ContactMethodsApi;
+use AIArmada\Contacting\Features\SocialProfiles\Api\SocialProfilesApi;
 use AIArmada\Feedback\Features\Testimonials\Api\ManagesTestimonialDependencies;
 use AIArmada\Feedback\Features\Testimonials\Models\FeedbackTestimonial;
 use Illuminate\Database\Eloquent\Builder;
@@ -13,8 +13,8 @@ use Illuminate\Database\Eloquent\Builder;
 final readonly class ManageTestimonialDependenciesAction implements ManagesTestimonialDependencies
 {
     public function __construct(
-        private DeleteContactMethodsForEntityAction $contactMethods,
-        private DeleteSocialProfilesForEntityAction $socialProfiles,
+        private ContactMethodsApi $contactMethods,
+        private SocialProfilesApi $socialProfiles,
     ) {}
 
     public function deleteForResponse(string $responseId): void
@@ -70,8 +70,8 @@ final readonly class ManageTestimonialDependenciesAction implements ManagesTesti
         $testimonialIds = array_values($testimonials->map(static fn (FeedbackTestimonial $testimonial): string => $testimonial->id)->all());
         $morphClass = (new FeedbackTestimonial)->getMorphClass();
 
-        $this->contactMethods->executeForEntities($morphClass, $testimonialIds);
-        $this->socialProfiles->executeForEntities($morphClass, $testimonialIds);
+        $this->contactMethods->deleteContactMethodsForEntities($morphClass, $testimonialIds);
+        $this->socialProfiles->deleteSocialProfilesForEntities($morphClass, $testimonialIds);
 
         FeedbackTestimonial::query()->whereKey($testimonialIds)->delete();
     }

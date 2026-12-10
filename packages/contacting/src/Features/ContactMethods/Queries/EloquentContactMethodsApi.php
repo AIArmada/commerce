@@ -79,6 +79,12 @@ final readonly class EloquentContactMethodsApi implements ContactMethodsApi
         $this->deleteForEntity->execute($this->entityReference($contactableType, $contactableId));
     }
 
+    /** @param list<string> $contactableIds */
+    public function deleteContactMethodsForEntities(string $contactableType, array $contactableIds): void
+    {
+        $this->deleteForEntity->executeForEntities($contactableType, $contactableIds);
+    }
+
     /** @param ContactMethodData|array<array-key, mixed> $data */
     public function validateContactMethodData(ContactMethodData | array $data): ContactMethodData
     {

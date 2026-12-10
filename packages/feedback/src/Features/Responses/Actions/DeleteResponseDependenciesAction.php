@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Feedback\Features\Responses\Actions;
 
-use AIArmada\Contacting\Features\ContactMethods\Actions\DeleteContactMethodsForEntityAction;
-use AIArmada\Contacting\Features\SocialProfiles\Actions\DeleteSocialProfilesForEntityAction;
+use AIArmada\Contacting\Features\ContactMethods\Api\ContactMethodsApi;
+use AIArmada\Contacting\Features\SocialProfiles\Api\SocialProfilesApi;
 use AIArmada\Feedback\Features\Forms\Api\ReadsOwnedFormIdentity;
 use AIArmada\Feedback\Features\Responses\Api\DeletesResponseDependencies;
 use AIArmada\Feedback\Features\Responses\Models\FeedbackAnswer;
@@ -17,8 +17,8 @@ final readonly class DeleteResponseDependenciesAction implements DeletesResponse
     public function __construct(
         private ReadsOwnedFormIdentity $forms,
         private ManagesTestimonialDependencies $testimonials,
-        private DeleteContactMethodsForEntityAction $contactMethods,
-        private DeleteSocialProfilesForEntityAction $socialProfiles,
+        private ContactMethodsApi $contactMethods,
+        private SocialProfilesApi $socialProfiles,
     ) {}
 
     public function deleteForForm(string $formId): void
@@ -44,8 +44,8 @@ final readonly class DeleteResponseDependenciesAction implements DeletesResponse
                     $this->testimonials->deleteForResponses($responseIds, $answerIds);
 
                     $morphClass = (new FeedbackResponse)->getMorphClass();
-                    $this->contactMethods->executeForEntities($morphClass, $responseIds);
-                    $this->socialProfiles->executeForEntities($morphClass, $responseIds);
+                    $this->contactMethods->deleteContactMethodsForEntities($morphClass, $responseIds);
+                    $this->socialProfiles->deleteSocialProfilesForEntities($morphClass, $responseIds);
 
                     FeedbackAnswer::query()->whereIn('feedback_response_id', $responseIds)->delete();
                     FeedbackResponse::query()->whereIn('id', $responseIds)->delete();
