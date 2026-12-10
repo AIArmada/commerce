@@ -15,6 +15,7 @@ use AIArmada\Cart\Storage\StorageInterface;
 use AIArmada\Cart\Support\CartLimits;
 use Exception;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -203,17 +204,19 @@ final readonly class MigrateGuestCartToUserAction
                 $mergedConditions = $this->mergeConditions($guestSnapshot->conditions, $userSnapshot->conditions ?? []);
                 $mergedMetadata = array_merge($guestSnapshot->metadata, $userSnapshot->metadata ?? []);
 
-                $targetStorage->commitMergeTransfer(
-                    $guestStorage,
-                    $guestIdentifier,
-                    $userIdentifier,
-                    $instance,
-                    $mergedItems,
-                    $mergedConditions,
-                    $mergedMetadata,
-                    $guestSnapshot->revision(),
-                    $userSnapshot?->revision() ?? CartRevision::none(),
-                );
+                DB::transaction(function () use ($guestStorage, $targetStorage, $guestIdentifier, $userIdentifier, $instance, $mergedItems, $mergedConditions, $mergedMetadata, $guestSnapshot, $userSnapshot): void {
+                    $targetStorage->commitMergeTransfer(
+                        $guestStorage,
+                        $guestIdentifier,
+                        $userIdentifier,
+                        $instance,
+                        $mergedItems,
+                        $mergedConditions,
+                        $mergedMetadata,
+                        $guestSnapshot->revision(),
+                        $userSnapshot?->revision() ?? CartRevision::none(),
+                    );
+                });
 
                 return ['guestItems' => $guestItems, 'userItems' => $userItems];
             } catch (CartConflictException $exception) {

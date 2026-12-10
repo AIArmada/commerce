@@ -15,13 +15,13 @@ use AIArmada\Cart\Support\CartLimits;
 use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
+use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use Carbon\CarbonImmutable;
 use Closure;
 use DateTimeInterface;
 use Illuminate\Database\ConnectionInterface as Database;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use JsonException;
@@ -180,7 +180,15 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
 
     public function forget(string $identifier, string $instance): void
     {
-        $this->baseQuery($identifier, $instance)->delete();
+        $this->assertOwnerTupleWellFormed();
+        $ownerColumns = $this->ownerTupleColumns();
+
+        $this->database->table('carts')
+            ->where('identifier', $identifier)
+            ->where('instance', $instance)
+            ->where($ownerColumns->ownerTypeColumn, $this->ownerType)
+            ->where($ownerColumns->ownerIdColumn, $this->ownerId)
+            ->delete();
     }
 
     public function flush(): void
@@ -189,9 +197,13 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             throw new RuntimeException('Flush operation is only allowed in testing and local environments');
         }
 
-        $query = $this->database->table('carts');
-        CartOwnerScope::applyForOwner($query, $this->ownerType, $this->ownerId);
-        $query->delete();
+        $this->assertOwnerTupleWellFormed();
+        $ownerColumns = $this->ownerTupleColumns();
+
+        $this->database->table('carts')
+            ->where($ownerColumns->ownerTypeColumn, $this->ownerType)
+            ->where($ownerColumns->ownerIdColumn, $this->ownerId)
+            ->delete();
     }
 
     /**
@@ -211,12 +223,14 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
 
     public function forgetIdentifier(string $identifier): void
     {
-        $query = $this->database->table('carts')
-            ->where('identifier', $identifier);
+        $this->assertOwnerTupleWellFormed();
+        $ownerColumns = $this->ownerTupleColumns();
 
-        $this->applyOwnerConstraints($query);
-
-        $query->delete();
+        $this->database->table('carts')
+            ->where('identifier', $identifier)
+            ->where($ownerColumns->ownerTypeColumn, $this->ownerType)
+            ->where($ownerColumns->ownerIdColumn, $this->ownerId)
+            ->delete();
     }
 
     public function putMetadata(string $identifier, string $instance, string $key, mixed $value): void
@@ -375,33 +389,33 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             return $this->has($oldIdentifier, $instance);
         }
 
-        return $this->database->transaction(function () use ($oldIdentifier, $newIdentifier, $instance) {
-            $source = $this->applyLockForUpdate(
-                $this->baseQuery($oldIdentifier, $instance)
-            )->first(['id', 'version']);
+        $this->assertOwnerTupleWellFormed();
+        $ownerColumns = $this->ownerTupleColumns();
 
-            if ($source === null) {
-                return false;
-            }
+        $source = $this->baseQuery($oldIdentifier, $instance)->first(['id', 'version']);
 
-            $targetExists = $this->applyLockForUpdate(
-                $this->baseQuery($newIdentifier, $instance)
-            )->exists();
+        if ($source === null) {
+            return false;
+        }
 
-            if ($targetExists) {
-                return false;
-            }
+        $updated = $this->database->table('carts')
+            ->where('id', $source->id)
+            ->where('version', $source->version)
+            ->whereNotExists(function (Builder $query) use ($newIdentifier, $instance, $ownerColumns): void {
+                $query->selectRaw('1')
+                    ->from('carts')
+                    ->where('identifier', $newIdentifier)
+                    ->where('instance', $instance)
+                    ->where($ownerColumns->ownerTypeColumn, $this->ownerType)
+                    ->where($ownerColumns->ownerIdColumn, $this->ownerId);
+            })
+            ->update([
+                'identifier' => $newIdentifier,
+                'version' => $source->version + 1,
+                'updated_at' => CarbonImmutable::now(),
+            ]);
 
-            $updated = $this->baseQuery($oldIdentifier, $instance)
-                ->where('id', $source->id)
-                ->update([
-                    'identifier' => $newIdentifier,
-                    'version' => $source->version + 1,
-                    'updated_at' => CarbonImmutable::now(),
-                ]);
-
-            return $updated > 0;
-        });
+        return $updated > 0;
     }
 
     /**
@@ -424,8 +438,14 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
         }
 
         $now = CarbonImmutable::now();
+        $this->assertOwnerTupleWellFormed();
+        $ownerColumns = $this->ownerTupleColumns();
 
-        $updated = $this->baseQuery($identifier, $instance)
+        $updated = $this->database->table('carts')
+            ->where('identifier', $identifier)
+            ->where('instance', $instance)
+            ->where($ownerColumns->ownerTypeColumn, $this->ownerType)
+            ->where($ownerColumns->ownerIdColumn, $this->ownerId)
             ->where('id', $expectedRevision->cartId)
             ->where('version', $expectedRevision->version)
             ->whereNull('merged_into_id')
@@ -466,27 +486,25 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             throw new InvalidArgumentException('Source and target storage do not share a backing store.');
         }
 
-        return $this->database->transaction(function () use ($sourceStorage, $sourceIdentifier, $targetIdentifier, $instance, $items, $conditions, $metadata, $sourceRevision, $targetRevision): CartRevision {
-            $this->validateDataSize($items, 'items');
-            $data = ['items' => $items === [] ? null : $this->encodeData($items, 'items')];
+        $this->validateDataSize($items, 'items');
+        $data = ['items' => $items === [] ? null : $this->encodeData($items, 'items')];
 
-            if ($conditions !== []) {
-                $this->validateDataSize($conditions, 'conditions');
-                $data['conditions'] = $this->encodeData($conditions, 'conditions');
-            }
+        if ($conditions !== []) {
+            $this->validateDataSize($conditions, 'conditions');
+            $data['conditions'] = $this->encodeData($conditions, 'conditions');
+        }
 
-            if ($metadata !== []) {
-                $currentMetadata = $this->mergeTargetMetadata($targetIdentifier, $instance, $targetRevision);
-                $mergedMetadata = array_filter(array_merge($currentMetadata, $metadata), static fn (mixed $value): bool => $value !== null);
-                $this->validateDataSize($mergedMetadata, 'metadata');
-                $data['metadata'] = $mergedMetadata === [] ? null : $this->encodeData($mergedMetadata, 'metadata');
-            }
+        if ($metadata !== []) {
+            $currentMetadata = $this->mergeTargetMetadata($targetIdentifier, $instance, $targetRevision);
+            $mergedMetadata = array_filter(array_merge($currentMetadata, $metadata), static fn (mixed $value): bool => $value !== null);
+            $this->validateDataSize($mergedMetadata, 'metadata');
+            $data['metadata'] = $mergedMetadata === [] ? null : $this->encodeData($mergedMetadata, 'metadata');
+        }
 
-            $revision = $this->replace($targetIdentifier, $instance, $data, 'merge transfer', $targetRevision);
-            $targetCartId = (string) $revision->cartId;
+        $revision = $this->replace($targetIdentifier, $instance, $data, 'merge transfer', $targetRevision);
+        $targetCartId = (string) $revision->cartId;
 
-            return $sourceStorage->consumeForMerge($sourceIdentifier, $instance, $sourceRevision, $targetCartId);
-        });
+        return $sourceStorage->consumeForMerge($sourceIdentifier, $instance, $sourceRevision, $targetCartId);
     }
 
     /** @return array<string, mixed> */
@@ -521,7 +539,14 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             throw new InvalidArgumentException('A guarded cart removal requires an existing revision.');
         }
 
-        $deleted = $this->baseQuery($identifier, $instance)
+        $this->assertOwnerTupleWellFormed();
+        $ownerColumns = $this->ownerTupleColumns();
+
+        $deleted = $this->database->table('carts')
+            ->where('identifier', $identifier)
+            ->where('instance', $instance)
+            ->where($ownerColumns->ownerTypeColumn, $this->ownerType)
+            ->where($ownerColumns->ownerIdColumn, $this->ownerId)
             ->where('id', $expectedRevision->cartId)
             ->where('version', $expectedRevision->version)
             ->delete();
@@ -542,7 +567,14 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             throw new InvalidArgumentException('A guarded cart clear requires an existing revision.');
         }
 
-        $updated = $this->baseQuery($identifier, $instance)
+        $this->assertOwnerTupleWellFormed();
+        $ownerColumns = $this->ownerTupleColumns();
+
+        $updated = $this->database->table('carts')
+            ->where('identifier', $identifier)
+            ->where('instance', $instance)
+            ->where($ownerColumns->ownerTypeColumn, $this->ownerType)
+            ->where($ownerColumns->ownerIdColumn, $this->ownerId)
             ->where('id', $expectedRevision->cartId)
             ->where('version', $expectedRevision->version)
             ->update([
@@ -842,22 +874,20 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
                 'updated_at' => $now,
             ]);
 
-            try {
-                $this->database->transaction(function () use ($insertData): void {
-                    $this->database->table('carts')->insert($insertData);
-                });
-            } catch (QueryException $exception) {
-                if (! $this->isUniqueViolation($exception)) {
-                    throw $exception;
-                }
-
+            if (! $this->database->table('carts')->insertOrIgnore($insertData)) {
                 throw $this->buildConflictException($identifier, $instance, $expectedRevision, $operationName);
             }
 
             return CartRevision::of((string) $insertData['id'], 1);
         }
 
-        $updated = $this->baseQuery($identifier, $instance)
+        $this->assertOwnerTupleWellFormed();
+
+        $updated = $this->database->table('carts')
+            ->where('identifier', $identifier)
+            ->where('instance', $instance)
+            ->where($ownerColumns->ownerTypeColumn, $this->ownerType)
+            ->where($ownerColumns->ownerIdColumn, $this->ownerId)
             ->where('id', $expectedRevision->cartId)
             ->where('version', $expectedRevision->version)
             ->update(array_merge($data, [
@@ -896,75 +926,74 @@ final readonly class DatabaseStorage implements CartIdentityLookup, StorageInter
             $attempts++;
 
             try {
-                return $this->database->transaction(function () use ($identifier, $instance, $data, $operationName): CartRevision {
-                    $ownerColumns = $this->ownerTupleColumns();
+                $this->assertOwnerTupleWellFormed();
+                $ownerColumns = $this->ownerTupleColumns();
 
-                    /** @var stdClass|null $current */
-                    $current = $this->applyLockForUpdate(
-                        $this->baseQuery($identifier, $instance)
-                    )->first(['id', 'version']);
+                /** @var stdClass|null $current */
+                $current = $this->applyLockForUpdate(
+                    $this->baseQuery($identifier, $instance)
+                )->first(['id', 'version']);
 
-                    if ($current) {
-                        $updateData = array_merge($data, [
-                            $ownerColumns->ownerTypeColumn => $this->ownerType,
-                            $ownerColumns->ownerIdColumn => $this->ownerId !== null ? (string) $this->ownerId : null,
-                            'owner_scope' => $this->resolveOwnerScope(),
-                            'version' => $current->version + 1,
-                            'updated_at' => CarbonImmutable::now(),
-                            'expires_at' => $this->calculateExpiresAt(),
-                        ]);
-
-                        $updated = $this->baseQuery($identifier, $instance)
-                            ->where('id', $current->id)
-                            ->where('version', $current->version)
-                            ->update($updateData);
-
-                        if ($updated === 0) {
-                            throw $this->buildConflictException(
-                                $identifier,
-                                $instance,
-                                CartRevision::of((string) $current->id, (int) $current->version),
-                                $operationName
-                            );
-                        }
-
-                        return CartRevision::of((string) $current->id, (int) $current->version + 1);
-                    }
-
-                    $insertData = array_merge($data, [
-                        'id' => Str::uuid(),
-                        'identifier' => $identifier,
-                        'instance' => $instance,
+                if ($current) {
+                    $updateData = array_merge($data, [
                         $ownerColumns->ownerTypeColumn => $this->ownerType,
                         $ownerColumns->ownerIdColumn => $this->ownerId !== null ? (string) $this->ownerId : null,
                         'owner_scope' => $this->resolveOwnerScope(),
-                        'version' => 1,
-                        'expires_at' => $this->calculateExpiresAt(),
-                        'created_at' => CarbonImmutable::now(),
+                        'version' => $current->version + 1,
                         'updated_at' => CarbonImmutable::now(),
+                        'expires_at' => $this->calculateExpiresAt(),
                     ]);
 
-                    $this->database->table('carts')->insert($insertData);
+                    $updated = $this->database->table('carts')
+                        ->where('identifier', $identifier)
+                        ->where('instance', $instance)
+                        ->where($ownerColumns->ownerTypeColumn, $this->ownerType)
+                        ->where($ownerColumns->ownerIdColumn, $this->ownerId)
+                        ->where('id', $current->id)
+                        ->where('version', $current->version)
+                        ->update($updateData);
 
-                    return CartRevision::of((string) $insertData['id'], 1);
-                });
+                    if ($updated === 0) {
+                        throw $this->buildConflictException(
+                            $identifier,
+                            $instance,
+                            CartRevision::of((string) $current->id, (int) $current->version),
+                            $operationName
+                        );
+                    }
+
+                    return CartRevision::of((string) $current->id, (int) $current->version + 1);
+                }
+
+                $insertData = array_merge($data, [
+                    'id' => Str::uuid(),
+                    'identifier' => $identifier,
+                    'instance' => $instance,
+                    $ownerColumns->ownerTypeColumn => $this->ownerType,
+                    $ownerColumns->ownerIdColumn => $this->ownerId !== null ? (string) $this->ownerId : null,
+                    'owner_scope' => $this->resolveOwnerScope(),
+                    'version' => 1,
+                    'expires_at' => $this->calculateExpiresAt(),
+                    'created_at' => CarbonImmutable::now(),
+                    'updated_at' => CarbonImmutable::now(),
+                ]);
+
+                if (! $this->database->table('carts')->insertOrIgnore($insertData)) {
+                    throw $this->buildConflictException($identifier, $instance, CartRevision::none(), $operationName);
+                }
+
+                return CartRevision::of((string) $insertData['id'], 1);
             } catch (CartConflictException $exception) {
                 if ($attempts >= 2) {
-                    throw $exception;
-                }
-            } catch (QueryException $exception) {
-                if ($attempts >= 2 || ! $this->isUniqueViolation($exception)) {
                     throw $exception;
                 }
             }
         }
     }
 
-    private function isUniqueViolation(QueryException $exception): bool
+    private function assertOwnerTupleWellFormed(): void
     {
-        $code = (string) ($exception->errorInfo[0] ?? $exception->getCode());
-
-        return $code === '23505';
+        OwnerTupleParser::fromTypeAndId($this->ownerType, $this->ownerId);
     }
 
     private function buildConflictException(string $identifier, string $instance, CartRevision $expectedRevision, string $operationName): CartConflictException

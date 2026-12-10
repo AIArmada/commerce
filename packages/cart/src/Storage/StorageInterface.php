@@ -295,8 +295,11 @@ interface StorageInterface
      *
      * Validates both source and target revisions and commits the target data
      * plus source consumption as one unit using this storage's backend. The
-     * source storage must share the same backing store; otherwise an
-     * {@see InvalidArgumentException} is thrown before any mutation.
+     * database storage opens no transaction of its own: callers that need the
+     * transfer atomic must wrap the call in a transaction on the storage
+     * connection. The source storage must share the same backing store;
+     * otherwise an {@see InvalidArgumentException} is thrown before any
+     * mutation.
      *
      * @param  array<string, mixed>  $items
      * @param  array<string, mixed>  $conditions

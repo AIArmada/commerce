@@ -259,7 +259,9 @@ Cart::setMetadata('object', new NonSerializableClass()); // Non-JSON objects
 > boundary lives in `StorageInterface::commitMergeTransfer()`, which validates
 > both source and target revisions and commits target data plus source
 > consumption as one unit. `DatabaseStorage` writes the merged target once and
-> consumes the source in the same transaction on the storage connection.
+> consumes the source inside the transaction opened by the calling migration
+> action (`MigrateGuestCartToUserAction`) on the storage connection; direct
+> callers must open that transaction themselves.
 > `InMemoryStorage` stages both sides and reverts only its own target write
 > when the source consumption loses, preserving a competitor's successful
 > mutation. Decorators and custom backends must implement
