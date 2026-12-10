@@ -3,6 +3,7 @@
   "name": "Affiliations",
   "owns": {
     "table:affiliations": [
+      "AIArmada\\Persons\\Features\\Affiliations\\Models\\Affiliation",
       "AIArmada\\Persons\\Features\\Affiliations\\Actions\\SaveAffiliation",
       "AIArmada\\Persons\\Features\\Affiliations\\Actions\\DeletePersonAffiliations"
     ],

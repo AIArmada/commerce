@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Persons\Features\Affiliations\Models;
 
-use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\Persons\Database\Factories\AffiliationFactory;
 use AIArmada\Persons\Enums\AffiliationType;
 use AIArmada\Persons\Features\Affiliations\Actions\DeleteAffiliationRoles;
@@ -18,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use RuntimeException;
 
 /**
  * @property string $id
@@ -32,11 +32,12 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property-read Model $affiliatable
  * @property-read Collection<int, AffiliationRole> $roles
  */
-class Affiliation extends Model
+final class Affiliation extends Model
 {
-    use DeletesAtomically;
     use HasFactory;
     use HasUuids;
+
+    protected $table = 'affiliations';
 
     /** @var list<string> */
     protected $fillable = [
@@ -49,6 +50,29 @@ class Affiliation extends Model
         'left_at',
         'is_primary',
     ];
+
+    public function delete(): ?bool
+    {
+        $rejected = new RuntimeException('Model deletion was rejected.');
+
+        try {
+            return $this->getConnection()->transaction(function () use ($rejected): ?bool {
+                $deleted = parent::delete();
+
+                if ($deleted === false) {
+                    throw $rejected;
+                }
+
+                return $deleted;
+            });
+        } catch (RuntimeException $exception) {
+            if ($exception === $rejected) {
+                return false;
+            }
+
+            throw $exception;
+        }
+    }
 
     protected static function booted(): void
     {
@@ -74,11 +98,6 @@ class Affiliation extends Model
     protected static function newFactory(): AffiliationFactory
     {
         return AffiliationFactory::new();
-    }
-
-    public function getTable(): string
-    {
-        return config('persons.database.tables.affiliations', 'affiliations');
     }
 
     protected function casts(): array

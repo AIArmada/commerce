@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Persons\Features\Titles\Models;
 
-use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\Persons\Database\Factories\TitleCategoryFactory;
 use AIArmada\Persons\Features\Titles\Actions\DeleteTitleCategory;
 use Illuminate\Database\Eloquent\Collection;
@@ -13,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use RuntimeException;
 
 /**
  * @property string $id
@@ -23,11 +23,12 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read Collection<int, Title> $titles
  */
-class TitleCategory extends Model
+final class TitleCategory extends Model
 {
-    use DeletesAtomically;
     use HasFactory;
     use HasUuids;
+
+    protected $table = 'title_categories';
 
     /** @var list<string> */
     protected $fillable = [
@@ -35,6 +36,29 @@ class TitleCategory extends Model
         'name',
         'sort_order',
     ];
+
+    public function delete(): ?bool
+    {
+        $rejected = new RuntimeException('Model deletion was rejected.');
+
+        try {
+            return $this->getConnection()->transaction(function () use ($rejected): ?bool {
+                $deleted = parent::delete();
+
+                if ($deleted === false) {
+                    throw $rejected;
+                }
+
+                return $deleted;
+            });
+        } catch (RuntimeException $exception) {
+            if ($exception === $rejected) {
+                return false;
+            }
+
+            throw $exception;
+        }
+    }
 
     protected static function booted(): void
     {
@@ -46,11 +70,6 @@ class TitleCategory extends Model
     protected static function newFactory(): TitleCategoryFactory
     {
         return TitleCategoryFactory::new();
-    }
-
-    public function getTable(): string
-    {
-        return config('persons.database.tables.title_categories', 'title_categories');
     }
 
     protected function casts(): array

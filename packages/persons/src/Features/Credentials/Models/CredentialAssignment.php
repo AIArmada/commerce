@@ -29,10 +29,12 @@ use InvalidArgumentException;
  * @property-read Model $credentialable
  * @property-read CredentialDefinition $credential
  */
-class CredentialAssignment extends Model
+final class CredentialAssignment extends Model
 {
     use HasFactory;
     use HasUuids;
+
+    protected $table = 'credential_assignments';
 
     /** @var list<string> */
     protected $fillable = [
@@ -49,11 +51,6 @@ class CredentialAssignment extends Model
     protected static function newFactory(): CredentialAssignmentFactory
     {
         return CredentialAssignmentFactory::new();
-    }
-
-    public function getTable(): string
-    {
-        return config('persons.database.tables.credential_assignments', 'credential_assignments');
     }
 
     protected function casts(): array

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Persons\Features\Titles\Models;
 
-use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\Persons\Database\Factories\TitleFactory;
 use AIArmada\Persons\Enums\TitleUsagePosition;
 use AIArmada\Persons\Features\Titles\Actions\DeleteTitle;
@@ -16,6 +15,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use RuntimeException;
 
 /**
  * @property string $id
@@ -30,11 +30,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read TitleCategory $category
  * @property-read Collection<int, TitleAssignment> $assignments
  */
-class Title extends Model
+final class Title extends Model
 {
-    use DeletesAtomically;
     use HasFactory;
     use HasUuids;
+
+    protected $table = 'titles';
 
     /** @var list<string> */
     protected $fillable = [
@@ -47,6 +48,29 @@ class Title extends Model
         'sort_order',
         'description',
     ];
+
+    public function delete(): ?bool
+    {
+        $rejected = new RuntimeException('Model deletion was rejected.');
+
+        try {
+            return $this->getConnection()->transaction(function () use ($rejected): ?bool {
+                $deleted = parent::delete();
+
+                if ($deleted === false) {
+                    throw $rejected;
+                }
+
+                return $deleted;
+            });
+        } catch (RuntimeException $exception) {
+            if ($exception === $rejected) {
+                return false;
+            }
+
+            throw $exception;
+        }
+    }
 
     protected static function booted(): void
     {
@@ -66,11 +90,6 @@ class Title extends Model
     protected static function newFactory(): TitleFactory
     {
         return TitleFactory::new();
-    }
-
-    public function getTable(): string
-    {
-        return config('persons.database.tables.titles', 'titles');
     }
 
     protected function casts(): array

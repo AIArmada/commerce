@@ -25,10 +25,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Names inherit the globality of Person. Do not scope Person without
  * scoping person_names in the same release.
  */
-class PersonName extends Model
+final class PersonName extends Model
 {
     use HasFactory;
     use HasUuids;
+
+    protected $table = 'person_names';
 
     /** @var list<string> */
     protected $fillable = [
@@ -55,11 +57,6 @@ class PersonName extends Model
     protected static function newFactory(): PersonNameFactory
     {
         return PersonNameFactory::new();
-    }
-
-    public function getTable(): string
-    {
-        return config('persons.database.tables.person_names', 'person_names');
     }
 
     protected function casts(): array

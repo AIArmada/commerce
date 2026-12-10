@@ -3,9 +3,11 @@
   "name": "Titles",
   "owns": {
     "table:title_categories": [
+      "AIArmada\\Persons\\Features\\Titles\\Models\\TitleCategory",
       "AIArmada\\Persons\\Features\\Titles\\Actions\\DeleteTitleCategory"
     ],
     "table:titles": [
+      "AIArmada\\Persons\\Features\\Titles\\Models\\Title",
       "AIArmada\\Persons\\Features\\Titles\\Actions\\ReorderTitleAction",
       "AIArmada\\Persons\\Features\\Titles\\Actions\\DeleteTitle",
       "AIArmada\\Persons\\Features\\Titles\\Actions\\DeleteTitleCategory"
@@ -18,6 +20,7 @@
       "AIArmada\\Persons\\Features\\Titles\\Actions\\DeleteTitleIssuer"
     ],
     "table:title_issuers": [
+      "AIArmada\\Persons\\Features\\Titles\\Models\\TitleIssuer",
       "AIArmada\\Persons\\Features\\Titles\\Actions\\SaveTitleIssuer",
       "AIArmada\\Persons\\Features\\Titles\\Actions\\DeleteTitleIssuer"
     ]

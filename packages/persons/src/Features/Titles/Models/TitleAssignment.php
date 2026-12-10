@@ -26,10 +26,12 @@ use InvalidArgumentException;
  * @property-read Model $titleable
  * @property-read Title $title
  */
-class TitleAssignment extends Model
+final class TitleAssignment extends Model
 {
     use HasFactory;
     use HasUuids;
+
+    protected $table = 'title_assignments';
 
     /** @var list<string> */
     protected $fillable = [
@@ -45,11 +47,6 @@ class TitleAssignment extends Model
     protected static function newFactory(): TitleAssignmentFactory
     {
         return TitleAssignmentFactory::new();
-    }
-
-    public function getTable(): string
-    {
-        return config('persons.database.tables.title_assignments', 'title_assignments');
     }
 
     protected function casts(): array

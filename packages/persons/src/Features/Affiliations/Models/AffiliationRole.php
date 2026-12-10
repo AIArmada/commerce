@@ -21,10 +21,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $is_current
  * @property-read Affiliation $affiliation
  */
-class AffiliationRole extends Model
+final class AffiliationRole extends Model
 {
     use HasFactory;
     use HasUuids;
+
+    protected $table = 'affiliation_roles';
 
     /** @var list<string> */
     protected $fillable = [
@@ -39,11 +41,6 @@ class AffiliationRole extends Model
     protected static function newFactory(): AffiliationRoleFactory
     {
         return AffiliationRoleFactory::new();
-    }
-
-    public function getTable(): string
-    {
-        return config('persons.database.tables.affiliation_roles', 'affiliation_roles');
     }
 
     protected function casts(): array

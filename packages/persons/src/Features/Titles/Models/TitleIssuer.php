@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Persons\Features\Titles\Models;
 
-use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\Persons\Database\Factories\TitleIssuerFactory;
 use AIArmada\Persons\Enums\IssuerType;
 use AIArmada\Persons\Features\Titles\Actions\DeleteTitleIssuer;
@@ -15,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * @property string $id
@@ -27,11 +27,12 @@ use InvalidArgumentException;
  * host application's Country/Institution models are wired at the application
  * layer (see docs/04-usage.md), keeping this package standalone.
  */
-class TitleIssuer extends Model
+final class TitleIssuer extends Model
 {
-    use DeletesAtomically;
     use HasFactory;
     use HasUuids;
+
+    protected $table = 'title_issuers';
 
     /** @var list<string> */
     protected $fillable = [
@@ -40,6 +41,29 @@ class TitleIssuer extends Model
         'issuer_name',
         'issuer_type',
     ];
+
+    public function delete(): ?bool
+    {
+        $rejected = new RuntimeException('Model deletion was rejected.');
+
+        try {
+            return $this->getConnection()->transaction(function () use ($rejected): ?bool {
+                $deleted = parent::delete();
+
+                if ($deleted === false) {
+                    throw $rejected;
+                }
+
+                return $deleted;
+            });
+        } catch (RuntimeException $exception) {
+            if ($exception === $rejected) {
+                return false;
+            }
+
+            throw $exception;
+        }
+    }
 
     protected static function booted(): void
     {
@@ -81,11 +105,6 @@ class TitleIssuer extends Model
     protected static function newFactory(): TitleIssuerFactory
     {
         return TitleIssuerFactory::new();
-    }
-
-    public function getTable(): string
-    {
-        return config('persons.database.tables.title_issuers', 'title_issuers');
     }
 
     protected function casts(): array
