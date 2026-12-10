@@ -9,7 +9,6 @@ $tablePrefix = (string) env('ORGANIZATIONS_TABLE_PREFIX', '');
 return [
     'database' => [
         'tables' => [
-            'organizations' => env('ORGANIZATIONS_TABLE', $tablePrefix . 'organizations'),
             'members' => env('ORGANIZATIONS_MEMBERS_TABLE', $tablePrefix . 'organization_members'),
         ],
     ],

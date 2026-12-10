@@ -4,9 +4,21 @@ title: Organizations Configuration
 
 ## Configuration
 
-`config/organizations.php` controls the organization and membership table
-names, the current-organization resolver, and whether middleware requires a
-resolved context by default.
+`config/organizations.php` controls the membership table name, the
+current-organization resolver, and whether middleware requires a resolved
+context by default. The organization table name itself is a canonical
+literal (`organizations`).
+
+The organization table name is a canonical literal shared by the model and
+migration (`organizations`); there is no `database.tables.organizations`
+key and no `ORGANIZATIONS_TABLE` override.
+
+> **warning**
+>
+> Breaking change: installs that remapped the organizations table through
+> `organizations.database.tables.organizations` or `ORGANIZATIONS_TABLE`
+> must rename their table to `organizations` before upgrading. The
+> published config key is ignored and removed.
 
 The organization membership table is configured only at
 `organizations.database.tables.members`:
@@ -14,7 +26,6 @@ The organization membership table is configured only at
 ```php
 'database' => [
     'tables' => [
-        'organizations' => 'organizations',
         'members' => 'organization_members',
     ],
 ],
@@ -26,9 +37,9 @@ organization migration and runtime relation on one physical table. The
 membership table retains its surrogate UUID primary key so relation managers
 can address membership rows individually.
 
-`ORGANIZATIONS_TABLE_PREFIX` supplies the default prefix for both organization
-tables. `ORGANIZATIONS_TABLE` and `ORGANIZATIONS_MEMBERS_TABLE` override the
-individual names when needed.
+`ORGANIZATIONS_TABLE_PREFIX` supplies the default prefix for the membership
+table. `ORGANIZATIONS_MEMBERS_TABLE` overrides the membership name when
+needed.
 
 ```php
 'middleware' => [

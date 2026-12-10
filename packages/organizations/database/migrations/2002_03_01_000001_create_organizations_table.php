@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('organizations.database.tables.organizations', 'organizations');
-
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('organizations', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('name')->index();
             $table->string('slug')->unique('organizations_slug_unique');
