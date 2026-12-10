@@ -6,10 +6,8 @@ namespace AIArmada\FilamentDocs\Resources\DocResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
-use AIArmada\Docs\Contracts\DocumentPaymentEditor;
-use AIArmada\Docs\Contracts\DocumentPaymentRecorder;
+use AIArmada\Docs\Features\Payments\Api\PaymentsApi;
 use AIArmada\Docs\Models\Doc;
-use AIArmada\Docs\Features\Payments\Models\DocPayment;
 use AIArmada\FilamentDocs\Support\DocPermissions;
 use AIArmada\FilamentDocs\Support\DocsOwnerScope;
 use AIArmada\FilamentDocs\Support\PaymentAmount;
@@ -24,6 +22,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -79,7 +78,7 @@ final class PaymentsRelationManager extends RelationManager
             ->recordTitleAttribute('reference')
             ->columns([
                 TextColumn::make('amount_minor')
-                    ->formatStateUsing(fn (int | string $state, DocPayment $record): string => MoneyFormatter::formatMinor((int) $state, $record->currency))
+                    ->formatStateUsing(fn (int | string $state, Model $record): string => MoneyFormatter::formatMinor((int) $state, (string) ($record->getAttribute('currency') ?? 'MYR')))
                     ->sortable(),
 
                 TextColumn::make('payment_method')
@@ -105,12 +104,12 @@ final class PaymentsRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
-                    ->using(fn (array $data): DocPayment => static::recordPaymentForDoc($this->getOwnerDoc(), $data)),
+                    ->using(fn (array $data): Model => static::recordPaymentForDoc($this->getOwnerDoc(), $data)),
             ])
             ->recordActions([
                 EditAction::make()
                     ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
-                    ->using(fn (DocPayment $record, array $data): DocPayment => static::updatePaymentForDoc($this->getOwnerDoc(), $record, $data)),
+                    ->using(fn (Model $record, array $data): Model => static::updatePaymentForDoc($this->getOwnerDoc(), $record, $data)),
             ])
             ->defaultSort('paid_at', 'desc');
     }
@@ -124,14 +123,14 @@ final class PaymentsRelationManager extends RelationManager
      *
      * @param  array<string, mixed>  $data
      */
-    public static function recordPaymentForDoc(Doc $doc, array $data): DocPayment
+    public static function recordPaymentForDoc(Doc $doc, array $data): Model
     {
         DocsOwnerScope::assertCanMutateRecord($doc, 'Document not found.');
 
         $data['amount_minor'] = PaymentAmount::parse($data['amount_minor'] ?? null);
 
         try {
-            $id = app(DocumentPaymentRecorder::class)->record((string) $doc->getKey(), array_merge($data, [
+            $id = app(PaymentsApi::class)->recordPayment((string) $doc->getKey(), array_merge($data, [
                 'currency' => $doc->currency,
             ]));
 
@@ -146,12 +145,12 @@ final class PaymentsRelationManager extends RelationManager
     /**
      * @param  array<string, mixed>  $data
      */
-    public static function updatePaymentForDoc(Doc $doc, DocPayment $payment, array $data): DocPayment
+    public static function updatePaymentForDoc(Doc $doc, Model $payment, array $data): Model
     {
         DocsOwnerScope::assertCanMutateRecord($doc, 'Document not found.');
         DocsOwnerScope::assertCanMutateRecord($payment, 'Payment not found.');
 
-        if ((string) $payment->doc_id !== (string) $doc->getKey()) {
+        if ((string) $payment->getAttribute('doc_id') !== (string) $doc->getKey()) {
             throw ValidationException::withMessages([
                 'doc_id' => __('Invalid payment record.'),
             ]);
@@ -161,7 +160,7 @@ final class PaymentsRelationManager extends RelationManager
             $data['amount_minor'] = PaymentAmount::parse($data['amount_minor']);
         }
 
-        app(DocumentPaymentEditor::class)->edit((string) $doc->getKey(), (string) $payment->getKey(), $data);
+        app(PaymentsApi::class)->editPayment((string) $doc->getKey(), (string) $payment->getKey(), $data);
 
         return $payment->refresh();
     }

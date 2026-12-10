@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\FilamentDocs\Resources\DocResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\Docs\Contracts\DocumentVersions;
-use AIArmada\Docs\Features\Versioning\Models\DocVersion;
+use AIArmada\Docs\Features\Versioning\Api\VersioningApi;
 use AIArmada\FilamentDocs\Resources\DocResource;
 use Filament\Actions\Action;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\View\View;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -50,15 +50,15 @@ final class VersionsRelationManager extends RelationManager
             ->recordActions([
                 Action::make('view')
                     ->icon('heroicon-o-eye')
-                    ->modalContent(function (DocVersion $record): View {
-                        $doc = $record->doc;
+                    ->modalContent(function (Model $record): View {
+                        $doc = $record->getRelationValue('doc');
 
-                        if ($doc === null) {
+                        if (! $doc instanceof Model) {
                             throw new NotFoundHttpException('Document not found.');
                         }
 
                         return view('filament-docs::partials.version-snapshot', [
-                            'snapshot' => $record->snapshot,
+                            'snapshot' => app(VersioningApi::class)->versionSnapshot((string) $record->getKey()),
                         ]);
                     }),
                 Action::make('restore')
@@ -68,16 +68,16 @@ final class VersionsRelationManager extends RelationManager
                     ->requiresConfirmation()
                     ->modalHeading('Restore Version')
                     ->modalDescription('Are you sure you want to restore this version? Current data will be overwritten.')
-                    ->action(function (DocVersion $record): void {
-                        $doc = $record->doc;
+                    ->action(function (Model $record): void {
+                        $doc = $record->getRelationValue('doc');
 
-                        if ($doc === null) {
+                        if (! $doc instanceof Model) {
                             throw new NotFoundHttpException('Document not found.');
                         }
 
                         abort_unless(DocResource::canEdit($doc), 403);
 
-                        app(DocumentVersions::class)->restore((string) $record->getKey());
+                        app(VersioningApi::class)->restoreVersion((string) $record->getKey());
                         $this->dispatch('refresh');
                     }),
             ])

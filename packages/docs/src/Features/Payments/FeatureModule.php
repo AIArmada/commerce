@@ -8,6 +8,8 @@ use AIArmada\Docs\Contracts\DocumentPaymentEditor;
 use AIArmada\Docs\Contracts\DocumentPaymentRecorder;
 use AIArmada\Docs\Features\Payments\Actions\EditDocPayment;
 use AIArmada\Docs\Features\Payments\Actions\RecordDocPayment;
+use AIArmada\Docs\Features\Payments\Api\PaymentsApi;
+use AIArmada\Docs\Features\Payments\Queries\EloquentPaymentsApi;
 use AIArmada\Docs\Features\Payments\Queries\PaymentRelationModelResolver;
 use AIArmada\Docs\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Docs\Runtime\PaymentRelationModel;
@@ -20,6 +22,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(DocumentPaymentRecorder::class, RecordDocPayment::class);
         $app->bind(DocumentPaymentEditor::class, EditDocPayment::class);
         $app->bind(PaymentRelationModel::class, PaymentRelationModelResolver::class);
+        $app->bind(PaymentsApi::class, EloquentPaymentsApi::class);
     }
 
     public function boot(Application $app): void {}
