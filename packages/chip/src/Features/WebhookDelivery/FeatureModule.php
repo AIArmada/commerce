@@ -13,6 +13,7 @@ use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Jobs\ProcessChipWebhook;
 use AIArmada\Chip\Features\WebhookDelivery\Persistence\CachePublicKey;
 use AIArmada\Chip\Features\WebhookDelivery\Support\WebhookOwnerBatchRunner;
 use AIArmada\Chip\Platform\FeatureModule as FeatureModuleContract;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookProviderRegistry;
 use Illuminate\Console\Application as Artisan;
 use Illuminate\Contracts\Foundation\Application;
 
@@ -23,6 +24,16 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(WebhookRegistrationOperations::class, WebhooksApi::class);
         $app->bind(PublicKeyCache::class, CachePublicKey::class);
         $app->singleton(WebhookOwnerBatchRunner::class);
+
+        $registerWebhookProvider = static function (WebhookProviderRegistry $registry): void {
+            $registry->register('chip.webhook', 'chip.owner');
+        };
+
+        if ($app->bound(WebhookProviderRegistry::class)) {
+            $registerWebhookProvider($app->make(WebhookProviderRegistry::class));
+        }
+
+        $app->afterResolving(WebhookProviderRegistry::class, $registerWebhookProvider);
 
         $configs = config('webhook-client.configs', []);
 

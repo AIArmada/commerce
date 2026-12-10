@@ -30,7 +30,7 @@ final class WebhookOwnerBatchRunner
             return $callback($owner);
         }
 
-        $owners = app(ReadWebhookCalls::class)->distinctOwnerTuples(self::WEBHOOK_NAME);
+        $owners = OwnerContext::withOwner(null, fn (): array => app(ReadWebhookCalls::class)->distinctOwnerTuples(self::WEBHOOK_NAME));
 
         if ($owners === []) {
             return OwnerContext::withOwner(null, fn (): array => $callback(null));

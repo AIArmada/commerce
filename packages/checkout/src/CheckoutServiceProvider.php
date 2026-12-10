@@ -62,6 +62,7 @@ use AIArmada\Checkout\Support\RegisterTaggedPaymentProcessors;
 use AIArmada\Chip\Facades\Chip;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Contracts\Payment\ValidatesWebhookConfiguration;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookProviderRegistry;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\ValidatesConfiguration;
 use AIArmada\Inventory\InventoryServiceProvider;
@@ -101,6 +102,16 @@ final class CheckoutServiceProvider extends PackageServiceProvider
 
     public function registeringPackage(): void
     {
+        $registerWebhookProvider = static function (WebhookProviderRegistry $registry): void {
+            $registry->register('checkout.webhook', 'checkout.owner');
+        };
+
+        if ($this->app->bound(WebhookProviderRegistry::class)) {
+            $registerWebhookProvider($this->app->make(WebhookProviderRegistry::class));
+        }
+
+        $this->app->afterResolving(WebhookProviderRegistry::class, $registerWebhookProvider);
+
         $this->configureSpatieWebhookClient();
         $this->registerSpatieWebhookClient();
         $this->app->bind(CheckoutSessionLookup::class, CheckoutSessionReader::class);

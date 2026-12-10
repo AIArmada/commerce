@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Jnt\Features\Tracking\Persistence;
 
 use AIArmada\CommerceSupport\Features\Webhooks\Api\UnlinkWebhookOrder;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookOwnerTuple;
 use AIArmada\Jnt\Features\Tracking\Actions\StoreJntWebhookLog;
 use AIArmada\Jnt\Features\Tracking\Api\DeleteOrderTracking;
 use AIArmada\Jnt\Features\Tracking\Models\JntTrackingEvent;
@@ -18,6 +19,6 @@ final readonly class OrderTrackingCleanup implements DeleteOrderTracking
         JntTrackingEvent::query()->withoutOwnerScope()
             ->where('order_id', $orderId)->where('owner_type', $ownerType)->where('owner_id', $ownerId)->delete();
 
-        $this->unlinkWebhookOrder->handle(StoreJntWebhookLog::WEBHOOK_NAME, $orderId, $ownerType, $ownerId);
+        $this->unlinkWebhookOrder->handle(StoreJntWebhookLog::WEBHOOK_NAME, $orderId, new WebhookOwnerTuple($ownerType, $ownerId));
     }
 }

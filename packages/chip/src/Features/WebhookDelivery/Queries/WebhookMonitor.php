@@ -8,8 +8,6 @@ use AIArmada\Chip\Data\WebhookHealth;
 use AIArmada\CommerceSupport\Features\Webhooks\Api\ReadWebhookCalls;
 use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookCallRecord;
 use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookStats;
-use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 
 class WebhookMonitor
@@ -19,9 +17,8 @@ class WebhookMonitor
     public function getHealth(?CarbonImmutable $since = null): WebhookHealth
     {
         $since ??= CarbonImmutable::now()->subDay();
-        [$ownerType, $ownerId, $includeGlobal] = $this->ownerSelection();
 
-        $stats = $this->stats()->health(self::WEBHOOK_NAME, 'chip.owner', $ownerType, $ownerId, $includeGlobal, $since);
+        $stats = $this->stats()->health(self::WEBHOOK_NAME, $since);
 
         return WebhookHealth::fromStats(
             total: $stats->total,
@@ -40,9 +37,8 @@ class WebhookMonitor
     public function getEventDistribution(?CarbonImmutable $since = null): array
     {
         $since ??= CarbonImmutable::now()->subDay();
-        [$ownerType, $ownerId, $includeGlobal] = $this->ownerSelection();
 
-        return $this->stats()->eventDistribution(self::WEBHOOK_NAME, 'chip.owner', $ownerType, $ownerId, $includeGlobal, $since);
+        return $this->stats()->eventDistribution(self::WEBHOOK_NAME, $since);
     }
 
     /**
@@ -53,9 +49,8 @@ class WebhookMonitor
     public function getFailureBreakdown(?CarbonImmutable $since = null): array
     {
         $since ??= CarbonImmutable::now()->subDay();
-        [$ownerType, $ownerId, $includeGlobal] = $this->ownerSelection();
 
-        return $this->stats()->failureBreakdown(self::WEBHOOK_NAME, 'chip.owner', $ownerType, $ownerId, $includeGlobal, $since);
+        return $this->stats()->failureBreakdown(self::WEBHOOK_NAME, $since);
     }
 
     /**
@@ -66,14 +61,9 @@ class WebhookMonitor
     public function getHourlyVolume(?CarbonImmutable $since = null): array
     {
         $since ??= CarbonImmutable::now()->subDay();
-        [$ownerType, $ownerId, $includeGlobal] = $this->ownerSelection();
 
         $webhooks = $this->webhookCalls()->listByProvider(
             provider: self::WEBHOOK_NAME,
-            ownerConfigKey: 'chip.owner',
-            ownerType: $ownerType,
-            ownerId: $ownerId,
-            includeGlobal: $includeGlobal,
             status: null,
             eventOrFailedOnly: true,
             since: $since,
@@ -110,14 +100,8 @@ class WebhookMonitor
      */
     public function getPendingWebhooks(int $limit = 100): array
     {
-        [$ownerType, $ownerId, $includeGlobal] = $this->ownerSelection();
-
         return $this->webhookCalls()->listByProvider(
             provider: self::WEBHOOK_NAME,
-            ownerConfigKey: 'chip.owner',
-            ownerType: $ownerType,
-            ownerId: $ownerId,
-            includeGlobal: $includeGlobal,
             status: 'pending',
             eventOrFailedOnly: true,
             since: null,
@@ -134,14 +118,8 @@ class WebhookMonitor
      */
     public function getRecentFailures(int $limit = 50): array
     {
-        [$ownerType, $ownerId, $includeGlobal] = $this->ownerSelection();
-
         return $this->webhookCalls()->listByProvider(
             provider: self::WEBHOOK_NAME,
-            ownerConfigKey: 'chip.owner',
-            ownerType: $ownerType,
-            ownerId: $ownerId,
-            includeGlobal: $includeGlobal,
             status: 'failed',
             eventOrFailedOnly: true,
             since: null,
@@ -159,21 +137,5 @@ class WebhookMonitor
     private function webhookCalls(): ReadWebhookCalls
     {
         return app(ReadWebhookCalls::class);
-    }
-
-    /** @return array{0: string|null, 1: string|null, 2: bool} */
-    private function ownerSelection(): array
-    {
-        $scope = OwnerScopeConfigFactory::fromConfig('chip.owner');
-
-        if (! $scope->enabled) {
-            return [null, null, false];
-        }
-
-        $owner = OwnerContext::resolveConfigured($scope);
-
-        OwnerContext::assertResolvedOrExplicitGlobal($owner);
-
-        return [$owner?->getMorphClass(), $owner === null ? null : (string) $owner->getKey(), $scope->includeGlobal];
     }
 }

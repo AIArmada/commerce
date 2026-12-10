@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Jnt\Features\Tracking;
 
+use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookProviderRegistry;
 use AIArmada\Jnt\Contracts\StatusMappingStrategyInterface;
 use AIArmada\Jnt\Contracts\TrackingReader;
 use AIArmada\Jnt\Features\Tracking\Actions\JntTrackingService;
@@ -61,6 +62,16 @@ final class FeatureModule implements FeatureModuleContract
         $app->alias(JntTrackingService::class, 'jnt.tracking');
         $app->bind(ReadTrackingStatus::class, fn (Application $app): ReadTrackingStatus => $app->make(JntTrackingService::class));
         $app->bind(TrackingReader::class, fn (Application $app): TrackingReader => $app->make(JntTrackingService::class));
+
+        $registerWebhookProvider = static function (WebhookProviderRegistry $registry): void {
+            $registry->register('jnt.webhooks.status', 'jnt.owner');
+        };
+
+        if ($app->bound(WebhookProviderRegistry::class)) {
+            $registerWebhookProvider($app->make(WebhookProviderRegistry::class));
+        }
+
+        $app->afterResolving(WebhookProviderRegistry::class, $registerWebhookProvider);
 
         $this->configureSpatieWebhookClient();
     }

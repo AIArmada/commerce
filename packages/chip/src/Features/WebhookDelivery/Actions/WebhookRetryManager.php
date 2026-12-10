@@ -69,10 +69,8 @@ final readonly class WebhookRetryManager
 
         $claim = $this->retries->claim(
             self::WEBHOOK_NAME,
-            'chip.owner',
             $webhook->id,
-            $retryOwner?->getMorphClass(),
-            $retryOwner === null ? null : (string) $retryOwner->getKey(),
+            null,
             $this->backoffSchedule,
             self::STALE_PROCESSING_MINUTES,
         );
@@ -113,13 +111,8 @@ final readonly class WebhookRetryManager
     /** @return list<WebhookCallRecord> */
     public function getRetryableWebhooks(int $limit = 100): array
     {
-        [$ownerType, $ownerId] = $this->currentOwnerTuple();
-
         return $this->webhookCalls->listRetryable(
             self::WEBHOOK_NAME,
-            'chip.owner',
-            $ownerType,
-            $ownerId,
             $this->backoffSchedule,
             self::STALE_PROCESSING_MINUTES,
             max(0, $limit),
@@ -130,22 +123,6 @@ final readonly class WebhookRetryManager
     public function withBackoffSchedule(array $schedule): self
     {
         return new self($this->dispatchAction, $this->retries, $this->webhookCalls, $schedule);
-    }
-
-    /** @return array{0: string|null, 1: string|null} */
-    private function currentOwnerTuple(): array
-    {
-        $scope = OwnerScopeConfigFactory::fromConfig('chip.owner');
-
-        if (! $scope->enabled) {
-            return [null, null];
-        }
-
-        $owner = OwnerContext::resolveConfigured($scope);
-
-        OwnerContext::assertResolvedOrExplicitGlobal($owner);
-
-        return [$owner?->getMorphClass(), $owner === null ? null : (string) $owner->getKey()];
     }
 
     private function isStaleProcessingClaim(WebhookCallRecord $webhook): bool
