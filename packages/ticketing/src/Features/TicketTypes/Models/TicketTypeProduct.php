@@ -53,9 +53,9 @@ final class TicketTypeProduct extends Model
     {
         static::saving(function (self $product): void {
             TicketingOwnerGuard::assertRelations($product, [
-                ['relation' => 'ticketType'],
-                ['relation' => 'product'],
-                ['relation' => 'variant'],
+                ['name' => 'ticketType', 'relation' => $product->ticketType()],
+                ['name' => 'product', 'relation' => $product->product()],
+                ['name' => 'variant', 'relation' => $product->variant()],
             ]);
         });
     }

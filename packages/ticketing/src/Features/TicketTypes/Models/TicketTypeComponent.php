@@ -45,8 +45,8 @@ final class TicketTypeComponent extends Model
     {
         static::saving(function (self $component): void {
             TicketingOwnerGuard::assertRelations($component, [
-                ['relation' => 'parentTicketType', 'required' => true],
-                ['relation' => 'componentTicketType', 'required' => true],
+                ['name' => 'parentTicketType', 'relation' => $component->parentTicketType(), 'required' => true],
+                ['name' => 'componentTicketType', 'relation' => $component->componentTicketType(), 'required' => true],
             ]);
         });
     }

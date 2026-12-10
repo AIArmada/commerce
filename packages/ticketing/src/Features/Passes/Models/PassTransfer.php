@@ -49,9 +49,9 @@ final class PassTransfer extends Model
     {
         static::saving(function (self $transfer): void {
             TicketingOwnerGuard::assertRelations($transfer, [
-                ['relation' => 'pass', 'required' => true],
-                ['relation' => 'fromHolder'],
-                ['relation' => 'toHolder'],
+                ['name' => 'pass', 'relation' => $transfer->pass(), 'required' => true],
+                ['name' => 'fromHolder', 'relation' => $transfer->fromHolder()],
+                ['name' => 'toHolder', 'relation' => $transfer->toHolder()],
             ]);
         });
     }

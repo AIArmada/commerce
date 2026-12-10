@@ -64,8 +64,8 @@ final class TicketTypeSeatingOption extends Model
     {
         static::saving(function (self $option): void {
             TicketingOwnerGuard::assertRelations($option, [
-                ['relation' => 'ticketType', 'required' => true],
-                ['relation' => 'section'],
+                ['name' => 'ticketType', 'relation' => $option->ticketType(), 'required' => true],
+                ['name' => 'section', 'relation' => $option->section()],
             ]);
         });
     }

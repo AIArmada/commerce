@@ -82,7 +82,7 @@ final class TicketType extends Model
     {
         static::saving(function (self $ticketType): void {
             TicketingOwnerGuard::assertRelations($ticketType, [
-                ['relation' => 'ticketable', 'required' => true],
+                ['name' => 'ticketable', 'relation' => $ticketType->ticketable(), 'required' => true],
             ]);
 
             $status = $ticketType->status instanceof TicketTypeStatus

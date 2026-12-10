@@ -78,9 +78,9 @@ class Pass extends Model
     {
         static::saving(function (self $pass): void {
             TicketingOwnerGuard::assertRelations($pass, [
-                ['relation' => 'ticketType'],
-                ['relation' => 'ticketable', 'required' => true],
-                ['relation' => 'registration'],
+                ['name' => 'ticketType', 'relation' => $pass->ticketType()],
+                ['name' => 'ticketable', 'relation' => $pass->ticketable(), 'required' => true],
+                ['name' => 'registration', 'relation' => $pass->registration()],
             ]);
         });
 

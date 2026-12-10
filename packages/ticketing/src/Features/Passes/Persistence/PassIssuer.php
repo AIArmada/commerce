@@ -84,9 +84,9 @@ final readonly class PassIssuer implements PassIssuerInterface
                     /** @var Pass $firstPass */
                     $firstPass = $passes->first();
                     TicketingOwnerGuard::assertRelations($firstPass, [
-                        ['relation' => 'ticketType'],
-                        ['relation' => 'ticketable', 'required' => true],
-                        ['relation' => 'registration'],
+                        ['name' => 'ticketType', 'relation' => $firstPass->ticketType()],
+                        ['name' => 'ticketable', 'relation' => $firstPass->ticketable(), 'required' => true],
+                        ['name' => 'registration', 'relation' => $firstPass->registration()],
                     ]);
 
                     $this->insertPasses($passes);

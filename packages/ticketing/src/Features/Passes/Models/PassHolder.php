@@ -52,8 +52,8 @@ final class PassHolder extends Model
     {
         static::saving(function (self $holder): void {
             TicketingOwnerGuard::assertRelations($holder, [
-                ['relation' => 'pass', 'required' => true],
-                ['relation' => 'holder'],
+                ['name' => 'pass', 'relation' => $holder->pass(), 'required' => true],
+                ['name' => 'holder', 'relation' => $holder->holder()],
             ]);
         });
     }

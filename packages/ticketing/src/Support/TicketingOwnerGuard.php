@@ -17,7 +17,7 @@ use InvalidArgumentException;
 final class TicketingOwnerGuard
 {
     /**
-     * @param  list<array{relation: string, required?: bool}>  $relations
+     * @param  list<array{name: string, relation: BelongsTo, required?: bool}>  $relations
      */
     public static function assertRelations(Model $model, array $relations): void
     {
@@ -33,22 +33,12 @@ final class TicketingOwnerGuard
         }
 
         foreach ($relations as $definition) {
-            self::assertRelation($model, $definition['relation'], $definition['required'] ?? false);
+            self::assertRelation($model, $definition['name'], $definition['relation'], $definition['required'] ?? false);
         }
     }
 
-    private static function assertRelation(Model $model, string $relationName, bool $required): void
+    private static function assertRelation(Model $model, string $relationName, BelongsTo $relation, bool $required): void
     {
-        $relation = $model->{$relationName}();
-
-        if (! $relation instanceof BelongsTo) {
-            throw new AuthorizationException(sprintf(
-                'Ticketing owner validation requires a BelongsTo or MorphTo relation: %s::%s.',
-                $model::class,
-                $relationName,
-            ));
-        }
-
         if ($relation instanceof MorphTo) {
             self::assertMorphRelation(
                 $model,
