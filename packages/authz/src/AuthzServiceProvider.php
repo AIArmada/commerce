@@ -6,6 +6,7 @@ namespace AIArmada\Authz;
 
 use AIArmada\Authz\Contracts\AdminUserProvisioner;
 use AIArmada\Authz\Drivers\EloquentAdminUserProvisioner;
+use AIArmada\Authz\Features\Authorization\Actions\ForgetCachedPermissions;
 use AIArmada\Authz\Features\Impersonation\Api\ImpersonationApi;
 use AIArmada\Authz\Platform\ExtensionRegistry;
 use AIArmada\Authz\Platform\FeatureCatalog;
@@ -17,7 +18,6 @@ use AIArmada\Authz\Support\UserWildcardPermissions;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\DatabaseStore;
-use Illuminate\Database\Connection;
 use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Event;
@@ -200,28 +200,7 @@ final class AuthzServiceProvider extends PackageServiceProvider
                         return;
                     }
 
-                    $connection = $store->getConnection();
-                    $flush = static function () use ($connection, $registrar): void {
-                        $storeName = config('permission.cache.store', 'default');
-
-                        if ($storeName === 'default') {
-                            $storeName = config('cache.default');
-                        }
-
-                        $table = is_string($storeName) ? config("cache.stores.{$storeName}.table") : null;
-
-                        if ($connection instanceof Connection && is_string($table) && ! $connection->getSchemaBuilder()->hasTable($table)) {
-                            return;
-                        }
-
-                        $registrar->forgetCachedPermissions();
-                    };
-
-                    if ($connection->transactionLevel() > 0) {
-                        $connection->transaction($flush);
-                    } else {
-                        $flush();
-                    }
+                    app(ForgetCachedPermissions::class)->execute($store->getConnection());
                 } catch (Throwable $exception) {
                     report($exception);
                 } finally {
