@@ -36,7 +36,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read Model|null $actionable
  */
-class EventModerationAction extends Model
+final class EventModerationAction extends Model
 {
     use HasFactory;
     use HasUuids;
@@ -72,12 +72,12 @@ class EventModerationAction extends Model
         return $this->morphTo();
     }
 
-    protected static function eventOwnerMorphRelation(): ?string
+    protected static function eventOwnerMorphRelation(): string
     {
         return 'actionable';
     }
 
-    protected static function eventOwnerEventIdColumn(): ?string
+    protected static function eventOwnerEventIdColumn(): string
     {
         return 'event_id';
     }

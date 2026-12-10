@@ -53,7 +53,7 @@ use Illuminate\Support\Carbon;
  *
  * @template TEvent of Model = Event
  */
-class EventInvolvement extends Model
+final class EventInvolvement extends Model
 {
     use HasFactory;
     use HasUuids;
