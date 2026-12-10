@@ -6,11 +6,6 @@ namespace AIArmada\Authz;
 
 use AIArmada\Authz\Contracts\AdminUserProvisioner;
 use AIArmada\Authz\Drivers\EloquentAdminUserProvisioner;
-use AIArmada\Authz\Features\Authorization\EntryPoints\Console\SuperAdminCommand;
-use AIArmada\Authz\Features\Authorization\EntryPoints\Console\SyncAuthzCommand;
-use AIArmada\Authz\Features\Authorization\Models\Permission as AuthzPermission;
-use AIArmada\Authz\Features\Authorization\Models\Role as AuthzRole;
-use AIArmada\Authz\Features\Authorization\Support\AuthzScopeTeamResolver;
 use AIArmada\Authz\Features\Impersonation\Api\ImpersonationApi;
 use AIArmada\Authz\Features\Impersonation\EntryPoints\Auth\SessionGuard;
 use AIArmada\Authz\Platform\ExtensionRegistry;
@@ -20,8 +15,6 @@ use AIArmada\Authz\Services\PermissionKeyBuilder;
 use AIArmada\Authz\Services\WildcardPermissionResolver;
 use AIArmada\Authz\Support\UserRoleChecker;
 use AIArmada\Authz\Support\UserWildcardPermissions;
-use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerContextTeamResolver;
 use Illuminate\Auth\AuthManager;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
@@ -37,10 +30,6 @@ use InvalidArgumentException;
 use Laravel\Octane\Events\RequestReceived;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
-use Spatie\Permission\Contracts\PermissionsTeamResolver;
-use Spatie\Permission\DefaultTeamResolver;
-use Spatie\Permission\Models\Permission as SpatiePermission;
-use Spatie\Permission\Models\Role as SpatieRole;
 use Spatie\Permission\PermissionRegistrar;
 use Throwable;
 
@@ -55,16 +44,11 @@ final class AuthzServiceProvider extends PackageServiceProvider
             ->name('authz')
             ->hasConfigFile()
             ->runsMigrations()
-            ->discoversMigrations()
-            ->hasCommands([
-                SuperAdminCommand::class,
-                SyncAuthzCommand::class,
-            ]);
+            ->discoversMigrations();
     }
 
     public function packageRegistered(): void
     {
-        $this->configureSpatiePermissions();
         $this->app->bind(AdminUserProvisioner::class, EloquentAdminUserProvisioner::class);
 
         $catalog = FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__);
@@ -74,7 +58,6 @@ final class AuthzServiceProvider extends PackageServiceProvider
             $this->featureModule($feature)->register($this->app);
         }
 
-        $this->registerTeamResolver();
         $this->registerAuthDriver();
         $this->registerOctaneListeners();
         $this->registerCacheBoundaryListeners();
@@ -176,60 +159,6 @@ final class AuthzServiceProvider extends PackageServiceProvider
 
                 return null;
             });
-        }
-    }
-
-    private function registerTeamResolver(): void
-    {
-        if (config('authz.scopes.enabled', false)) {
-            $this->setTeamResolverConfig(AuthzScopeTeamResolver::class);
-            $this->app->singleton(PermissionsTeamResolver::class, AuthzScopeTeamResolver::class);
-
-            return;
-        }
-
-        if (! class_exists(OwnerContext::class)) {
-            return;
-        }
-
-        if (! config('permission.teams', false)) {
-            return;
-        }
-
-        $this->setTeamResolverConfig(OwnerContextTeamResolver::class);
-        $this->app->singleton(PermissionsTeamResolver::class, OwnerContextTeamResolver::class);
-    }
-
-    /**
-     * Spatie's PermissionRegistrar news its team resolver from the
-     * `permission.team_resolver` config value, so the container binding alone
-     * is inert. Only fill in the default; an explicit host choice wins.
-     *
-     * @param  class-string  $resolver
-     */
-    private function setTeamResolverConfig(string $resolver): void
-    {
-        $configured = config('permission.team_resolver');
-
-        if ($configured === null || $configured === DefaultTeamResolver::class) {
-            config()->set('permission.team_resolver', $resolver);
-        }
-    }
-
-    private function configureSpatiePermissions(): void
-    {
-        if (
-            config('permission.models.permission') === null
-            || config('permission.models.permission') === SpatiePermission::class
-        ) {
-            config()->set('permission.models.permission', AuthzPermission::class);
-        }
-
-        if (
-            config('permission.models.role') === null
-            || config('permission.models.role') === SpatieRole::class
-        ) {
-            config()->set('permission.models.role', AuthzRole::class);
         }
     }
 
