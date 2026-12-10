@@ -35,8 +35,10 @@ class ImpersonateController
         /** @var class-string<Model&Authenticatable> $userModelClass */
         $userModelClass = self::resolveUserModelClass($guard);
 
+        $userScope = app(ImpersonationApi::class)->userQueryScope();
+
         /** @var Authenticatable|null $targetUser */
-        $targetUser = app(ImpersonationApi::class)->applyUserQueryScope($userModelClass::query()->whereKey($userId))->first();
+        $targetUser = $userScope($userModelClass::query()->whereKey($userId))->first();
 
         if ($targetUser === null) {
             abort(404, 'User not found');

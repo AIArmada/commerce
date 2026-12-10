@@ -185,9 +185,12 @@ class Authz implements AuthorizationApi
         return static::shouldScopeToTenant();
     }
 
-    public function applyTenantRecordScope(Builder $query): Builder
+    /**
+     * @return Closure(Builder): Builder
+     */
+    public function tenantRecordScope(): Closure
     {
-        return self::applyTenantScope($query);
+        return static fn (Builder $query): Builder => self::applyTenantScope($query);
     }
 
     protected function runWithAuthzScope(string | int | null $scopeId, callable $callback, ?object $user): mixed

@@ -78,7 +78,9 @@ class UserResource extends Resource
             $query->with('roles');
         }
 
-        return app(ImpersonationApi::class)->applyUserQueryScope($query);
+        $userScope = app(ImpersonationApi::class)->userQueryScope();
+
+        return $userScope($query);
     }
 
     public static function canViewAny(): bool

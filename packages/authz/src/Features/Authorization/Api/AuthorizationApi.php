@@ -6,7 +6,6 @@ namespace AIArmada\Authz\Features\Authorization\Api;
 
 use AIArmada\CommerceSupport\Data\RecordReference;
 use Closure;
-use Illuminate\Database\Eloquent\Builder;
 
 interface AuthorizationApi
 {
@@ -48,5 +47,8 @@ interface AuthorizationApi
 
     public function shouldScopeRecordsToTenant(): bool;
 
-    public function applyTenantRecordScope(Builder $query): Builder;
+    /**
+     * Returns a scope that restricts a query to records in the active tenant team.
+     */
+    public function tenantRecordScope(): Closure;
 }
