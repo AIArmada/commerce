@@ -113,6 +113,20 @@ Use `AIArmada\CashierChip\Billing\SubscriptionBuilder` for the Laravel-facing fl
 $subscription = $builder->create($recurringToken);
 ```
 
+### Managing Subscriptions
+
+Admin surfaces resolve the `Features\Subscriptions\Api\SubscriptionsApi` interface and pass subscription identifiers. Lifecycle and item writes run behind the owner-write guard and return immutable `Data\SubscriptionData` snapshots; state helpers and widget aggregates accept primitive status and date values so callers never depend on the feature models.
+
+```php
+use AIArmada\CashierChip\Features\Subscriptions\Api\SubscriptionsApi;
+
+$subscriptions = app(SubscriptionsApi::class);
+$data = $subscriptions->cancelSubscription($subscriptionId);
+$endsAt = $data->ends_at;
+$onTrial = $subscriptions->subscriptionOnTrial($trialEndsAt);
+$active = $subscriptions->activeSubscriptionCount();
+```
+
 ### Basic Subscription
 
 ```php
