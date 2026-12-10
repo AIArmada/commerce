@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Catalog\Actions;
 
 use AIArmada\Events\Contracts\EventScopeCascadeDeleter;
+use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventAccessPolicy;
 use AIArmada\Events\Features\Catalog\Models\EventAttribute;
 use AIArmada\Events\Features\Catalog\Models\EventAudience;
@@ -18,17 +19,17 @@ use AIArmada\Events\Features\Catalog\Models\EventLanguage;
 use AIArmada\Events\Features\Catalog\Models\EventLink;
 use AIArmada\Events\Features\Catalog\Models\EventMaterial;
 use AIArmada\Events\Features\Catalog\Models\EventMedia;
+use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventRecurrenceRule;
 use AIArmada\Events\Features\Catalog\Models\EventReference;
 use AIArmada\Events\Features\Catalog\Models\EventRevision;
 use AIArmada\Events\Features\Catalog\Models\EventSeriesItem;
+use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use AIArmada\Events\Features\Catalog\Support\EventDeletionScope;
 use AIArmada\Events\Features\Registrations\Api\RegistrationDeletionPreflight;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ExtensionRegistry;
-use AIArmada\Events\Platform\ModelResolver;
-use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -40,7 +41,7 @@ final readonly class DeleteCatalogScopeDependents
      * Rows are deleted through their models so owner guards and deeper
      * deleting hooks still run.
      *
-     * @var array<class-string<Model>, list<string>>
+     * @var array<class-string<EventAccessPolicy|EventAttribute|EventAudience|EventAudienceProfile|EventAvailabilityBlock|EventEligibilityRule|EventInvolvement|EventItinerary|EventItineraryItem|EventLanguage|EventLink|EventMaterial|EventMedia|EventRecurrenceRule|EventReference|EventRevision|EventSeriesItem|EventTimeExpression>, list<string>>
      */
     private const array SCOPED_CHILDREN = [
         EventAccessPolicy::class => ['event_id', 'event_occurrence_id', 'event_session_id'],
@@ -69,14 +70,12 @@ final readonly class DeleteCatalogScopeDependents
 
     public function deleteForScope(string $scopeType, string $scopeId, ?string $morphClass = null): void
     {
-        $column = match ($scopeType) {
-            'event' => 'event_id',
-            'occurrence' => 'event_occurrence_id',
-            'session' => 'event_session_id',
+        [$column, $class] = match ($scopeType) {
+            'event' => ['event_id', Event::class],
+            'occurrence' => ['event_occurrence_id', EventOccurrence::class],
+            'session' => ['event_session_id', EventSession::class],
             default => throw new InvalidArgumentException(sprintf('Unknown event scope type [%s].', $scopeType)),
         };
-
-        $class = ModelResolver::resolve($scopeType);
         $connection = (new $class)->getConnection();
 
         $connection->transaction(function () use ($scopeType, $scopeId, $column, $morphClass, $class, $connection): void {
@@ -98,13 +97,13 @@ final readonly class DeleteCatalogScopeDependents
 
             if ($scopeType === 'event') {
                 app(EventDeletionScope::class)->whileDeleting($scopeId, function () use ($scopeId): void {
-                    $this->deleteThroughModels(ModelResolver::occurrenceClass(), 'event_id', $scopeId);
-                    $this->deleteThroughModels(ModelResolver::sessionClass(), 'event_id', $scopeId);
+                    $this->deleteThroughModels(EventOccurrence::class, 'event_id', $scopeId);
+                    $this->deleteThroughModels(EventSession::class, 'event_id', $scopeId);
                 });
             }
 
             if ($scopeType === 'occurrence') {
-                $this->deleteThroughModels(ModelResolver::sessionClass(), 'event_occurrence_id', $scopeId);
+                $this->deleteThroughModels(EventSession::class, 'event_occurrence_id', $scopeId);
             }
 
             foreach (self::SCOPED_CHILDREN as $modelClass => $columns) {
@@ -122,7 +121,7 @@ final readonly class DeleteCatalogScopeDependents
     }
 
     /**
-     * @param  class-string<Model>  $modelClass
+     * @param  class-string<EventAccessPolicy|EventAttribute|EventAudience|EventAudienceProfile|EventAvailabilityBlock|EventEligibilityRule|EventInvolvement|EventItinerary|EventItineraryItem|EventLanguage|EventLink|EventMaterial|EventMedia|EventRecurrenceRule|EventReference|EventRevision|EventSeriesItem|EventTimeExpression|EventOccurrence|EventSession>  $modelClass
      */
     private function deleteThroughModels(string $modelClass, string $column, string $scopeId): void
     {

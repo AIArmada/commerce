@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Attendance\Actions;
 
 use AIArmada\Events\Features\Attendance\Api\ParticipantAttendanceDeletion;
+use AIArmada\Events\Features\Attendance\Models\EventAttendance;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\Events\Platform\EventWriteGuard;
-use AIArmada\Events\Platform\ModelResolver;
 use InvalidArgumentException;
 use LogicException;
 
@@ -23,10 +23,8 @@ final readonly class DeleteAttendanceScopeDependents implements ParticipantAtten
             default => throw new InvalidArgumentException(sprintf('Unknown event scope type [%s].', $scopeType)),
         };
 
-        $class = ModelResolver::attendanceClass();
-
-        (new $class)->getConnection()->transaction(function () use ($class, $column, $scopeId): void {
-            foreach ($class::query()->where($column, $scopeId)->lazyById(200) as $attendance) {
+        (new EventAttendance)->getConnection()->transaction(function () use ($column, $scopeId): void {
+            foreach (EventAttendance::query()->where($column, $scopeId)->lazyById(200) as $attendance) {
                 if ($attendance->delete() !== true) {
                     throw new LogicException('Attendance deletion was vetoed.');
                 }
@@ -36,10 +34,9 @@ final readonly class DeleteAttendanceScopeDependents implements ParticipantAtten
 
     public function deleteForParticipant(string $eventId, string $registrationId, string $participantId): void
     {
-        $class = ModelResolver::attendanceClass();
-        $connection = (new $class)->getConnection();
+        $connection = (new EventAttendance)->getConnection();
 
-        $connection->transaction(function () use ($class, $connection, $eventId, $registrationId, $participantId): void {
+        $connection->transaction(function () use ($connection, $eventId, $registrationId, $participantId): void {
             $event = EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
 
             if ($event->getConnection() !== $connection) {
@@ -52,7 +49,7 @@ final readonly class DeleteAttendanceScopeDependents implements ParticipantAtten
                 throw new LogicException('Participant does not belong to the registration and event being deleted.');
             }
 
-            $query = $class::query()->where('event_registration_participant_id', $participantId);
+            $query = EventAttendance::query()->where('event_registration_participant_id', $participantId);
 
             if ($query->clone()->withoutGlobalScope(EventWriteGuard::OWNER_SCOPE)->where(fn ($foreign) => $foreign->where('event_id', '!=', $eventId)->orWhere(fn ($registration) => $registration->whereNotNull('event_registration_id')->where('event_registration_id', '!=', $registrationId)))->exists()) {
                 throw new LogicException('A participant attendance belongs to a different event.');

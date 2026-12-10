@@ -18,7 +18,8 @@
       "AIArmada\\Events\\Features\\Taxonomy\\Actions\\DeleteTaxonomyScopeDependents",
       "AIArmada\\Events\\Features\\Taxonomy\\Actions\\DemotePrimaryClassification",
       "AIArmada\\Events\\Features\\Taxonomy\\Actions\\SyncEventClassificationsAction",
-      "AIArmada\\Events\\Features\\Taxonomy\\Actions\\ManageEventClassificationAction"
+      "AIArmada\\Events\\Features\\Taxonomy\\Actions\\ManageEventClassificationAction",
+      "AIArmada\\Events\\Features\\Taxonomy\\Actions\\AttachClassificationToEventAction"
     ],
     "table:event_term_policies": [
       "AIArmada\\Events\\Features\\Taxonomy\\Actions\\DeleteEventTaxonomyAction",

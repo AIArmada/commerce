@@ -7,6 +7,7 @@ namespace AIArmada\Events\Features\Catalog\Actions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Catalog\Api\EventCreationData;
 use AIArmada\Events\Features\Catalog\Models\Event;
+use AIArmada\Events\Features\Taxonomy\Api\TaxonomyApi;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -14,6 +15,8 @@ use InvalidArgumentException;
 
 final readonly class CreateEventFromSubmissionAction
 {
+    public function __construct(private TaxonomyApi $taxonomy) {}
+
     public function handle(EventCreationData $data): string
     {
         $owner = $this->resolveOwnerModel($data->ownerType, $data->ownerId);
@@ -50,7 +53,7 @@ final readonly class CreateEventFromSubmissionAction
             }
 
             foreach ($data->classifications as $classification) {
-                $event->classifications()->create($classification);
+                $this->taxonomy->attachClassificationToEvent((string) $event->getKey(), $classification);
             }
 
             return (string) $event->getKey();

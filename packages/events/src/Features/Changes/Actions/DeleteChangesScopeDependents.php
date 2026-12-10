@@ -6,7 +6,6 @@ namespace AIArmada\Events\Features\Changes\Actions;
 
 use AIArmada\Events\Features\Changes\Models\EventChangeLog;
 use AIArmada\Events\Features\Changes\Models\EventUpdate;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -32,7 +31,7 @@ final readonly class DeleteChangesScopeDependents
     }
 
     /**
-     * @param  class-string<Model>  $modelClass
+     * @param  class-string<EventChangeLog|EventUpdate>  $modelClass
      */
     private function deleteThroughModels(string $modelClass, string $column, string $scopeId): void
     {

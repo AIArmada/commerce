@@ -10,8 +10,8 @@ use AIArmada\Events\Features\Governance\Models\EventManagementAssignment;
 use AIArmada\Events\Features\Governance\Models\EventManagementAssignmentRequest;
 use AIArmada\Events\Features\Governance\Models\EventModerationAction;
 use AIArmada\Events\Features\Governance\Models\EventReport;
+use AIArmada\Events\Features\Governance\Models\EventSubmission;
 use AIArmada\Events\Features\Governance\Models\EventVerification;
-use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -37,8 +37,7 @@ final readonly class DeleteGovernanceScopeDependents
                 $this->deleteThroughModels(EventEscalation::class, 'event_id', $scopeId);
             }
 
-            $submissionClass = ModelResolver::submissionClass();
-            $submissionClass::query()
+            EventSubmission::query()
                 ->where($column, $scopeId)
                 ->chunkById(200, function (iterable $children): void {
                     foreach ($children as $child) {

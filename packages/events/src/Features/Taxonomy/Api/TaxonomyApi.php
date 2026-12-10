@@ -28,4 +28,9 @@ interface TaxonomyApi
     public function saveEventClassification(string $eventId, ?string $classificationId, array $data, mixed $actor): string;
 
     public function deleteEventClassification(string $eventId, string $classificationId, mixed $actor): bool;
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function attachClassificationToEvent(string $eventId, array $data): string;
 }

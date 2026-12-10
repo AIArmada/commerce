@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Taxonomy\Actions;
 
-use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
@@ -21,8 +20,6 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class ManageEventClassificationAction
 {
-    public function __construct(private CatalogApi $catalog) {}
-
     /** @param array<string, mixed> $data */
     public function save(string $eventId, ?string $classificationId, array $data, mixed $actor): EventClassification
     {
@@ -88,9 +85,8 @@ final readonly class ManageEventClassificationAction
             throw new AuthorizationException;
         }
 
-        $event = EventWriteGuard::findOrFail($eventId);
+        $event = EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
         Gate::forUser($actor)->authorize('update', $event);
-        $this->catalog->lockEvent($eventId);
     }
 
     /** @return Builder<EventClassification> */

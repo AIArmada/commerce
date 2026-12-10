@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Taxonomy\Queries;
 
+use AIArmada\Events\Features\Taxonomy\Actions\AttachClassificationToEventAction;
 use AIArmada\Events\Features\Taxonomy\Actions\ManageEventClassificationAction;
 use AIArmada\Events\Features\Taxonomy\Actions\ManageEventTaxonomyAction;
 use AIArmada\Events\Features\Taxonomy\Actions\ManageEventTermAction;
@@ -17,6 +18,7 @@ final readonly class EloquentTaxonomyApi implements TaxonomyApi
         private ManageEventTaxonomyAction $taxonomies,
         private ManageEventTermAction $terms,
         private ManageEventClassificationAction $classifications,
+        private AttachClassificationToEventAction $attachClassification,
     ) {}
 
     public function eventTaxonomyModelClass(): string
@@ -52,5 +54,10 @@ final readonly class EloquentTaxonomyApi implements TaxonomyApi
     public function deleteEventClassification(string $eventId, string $classificationId, mixed $actor): bool
     {
         return $this->classifications->delete($eventId, $classificationId, $actor);
+    }
+
+    public function attachClassificationToEvent(string $eventId, array $data): string
+    {
+        return $this->attachClassification->handle($eventId, $data);
     }
 }
