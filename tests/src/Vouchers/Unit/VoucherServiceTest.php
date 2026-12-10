@@ -518,9 +518,9 @@ test('voucher service release clears all reservation cache keys for voucher', fu
     $service->reserve('RESERVECLR', 'session-a');
     $service->reserve('RESERVECLR', 'session-b');
 
-    $reservationA = Cache::get("voucher_reservation:{$voucher->id}:session-a");
-    $reservationB = Cache::get("voucher_reservation:{$voucher->id}:session-b");
-    $sessionsIndex = Cache::get("voucher_reservation_sessions:{$voucher->id}");
+    $reservationA = Cache::store('voucher-reservations')->get("voucher_reservation:{$voucher->id}:session-a");
+    $reservationB = Cache::store('voucher-reservations')->get("voucher_reservation:{$voucher->id}:session-b");
+    $sessionsIndex = Cache::store('voucher-reservations')->get("voucher_reservation_sessions:{$voucher->id}");
 
     expect($reservationA)->toBeArray()
         ->and($reservationB)->toBeArray()
@@ -528,9 +528,9 @@ test('voucher service release clears all reservation cache keys for voucher', fu
 
     $service->release('RESERVECLR');
 
-    expect(Cache::get("voucher_reservation:{$voucher->id}:session-a"))->toBeNull()
-        ->and(Cache::get("voucher_reservation:{$voucher->id}:session-b"))->toBeNull()
-        ->and(Cache::get("voucher_reservation_sessions:{$voucher->id}"))->toBeNull();
+    expect(Cache::store('voucher-reservations')->get("voucher_reservation:{$voucher->id}:session-a"))->toBeNull()
+        ->and(Cache::store('voucher-reservations')->get("voucher_reservation:{$voucher->id}:session-b"))->toBeNull()
+        ->and(Cache::store('voucher-reservations')->get("voucher_reservation_sessions:{$voucher->id}"))->toBeNull();
 });
 
 test('it releases only one session when session id is provided', function (): void {
@@ -550,10 +550,10 @@ test('it releases only one session when session id is provided', function (): vo
 
     $service->release('RELEASESNGL', 'session-a');
 
-    expect(Cache::get("voucher_reservation:{$voucher->id}:session-a"))->toBeNull()
-        ->and(Cache::get("voucher_reservation:{$voucher->id}:session-b"))->toBeArray()
-        ->and(Cache::get("voucher_reservation_sessions:{$voucher->id}"))->not->toHaveKey('session-a')
-        ->and(Cache::get("voucher_reservation_sessions:{$voucher->id}"))->toHaveKey('session-b');
+    expect(Cache::store('voucher-reservations')->get("voucher_reservation:{$voucher->id}:session-a"))->toBeNull()
+        ->and(Cache::store('voucher-reservations')->get("voucher_reservation:{$voucher->id}:session-b"))->toBeArray()
+        ->and(Cache::store('voucher-reservations')->get("voucher_reservation_sessions:{$voucher->id}"))->not->toHaveKey('session-a')
+        ->and(Cache::store('voucher-reservations')->get("voucher_reservation_sessions:{$voucher->id}"))->toHaveKey('session-b');
 });
 
 test('it creates only one usage on duplicate commit', function (): void {
@@ -659,8 +659,8 @@ test('voucher reservations resolve the current identity without using the lookup
 
     $service->reserve('RESERVE-RENAMED', 'session-current');
 
-    expect(Cache::get("voucher_reservation:{$voucher->id}:session-old"))->toBeNull()
-        ->and(Cache::get("voucher_reservation:{$voucher->id}:session-current"))->toBeArray();
+    expect(Cache::store('voucher-reservations')->get("voucher_reservation:{$voucher->id}:session-old"))->toBeNull()
+        ->and(Cache::store('voucher-reservations')->get("voucher_reservation:{$voucher->id}:session-current"))->toBeArray();
 });
 
 test('voucher catalog lookup does not aggregate unrelated usage rows', function (): void {
@@ -721,21 +721,21 @@ test('partitions a shared global voucher reservation and release by effective ow
     OwnerContext::withOwner($ownerA, fn () => $service->reserve($voucher->code, 'shared-session'));
     OwnerContext::withOwner($ownerB, fn () => $service->reserve($voucher->code, 'shared-session'));
 
-    expect(Cache::get($keyA))->toBeArray()
-        ->and(Cache::get($keyB))->toBeArray()
-        ->and(Cache::get($sessionsKeyA))->toHaveKey('shared-session')
-        ->and(Cache::get($sessionsKeyB))->toHaveKey('shared-session')
-        ->and(Cache::get($sessionsKeyA)['shared-session'])->toBeGreaterThan(now()->getTimestamp());
+    expect(Cache::store('voucher-reservations')->get($keyA))->toBeArray()
+        ->and(Cache::store('voucher-reservations')->get($keyB))->toBeArray()
+        ->and(Cache::store('voucher-reservations')->get($sessionsKeyA))->toHaveKey('shared-session')
+        ->and(Cache::store('voucher-reservations')->get($sessionsKeyB))->toHaveKey('shared-session')
+        ->and(Cache::store('voucher-reservations')->get($sessionsKeyA)['shared-session'])->toBeGreaterThan(now()->getTimestamp());
 
     OwnerContext::withOwner($ownerA, fn () => $service->release($voucher->code));
 
-    expect(Cache::get($keyA))->toBeNull()
-        ->and(Cache::get($sessionsKeyA))->toBeNull()
-        ->and(Cache::get($keyB))->toBeArray()
-        ->and(Cache::get($sessionsKeyB))->toHaveKey('shared-session');
+    expect(Cache::store('voucher-reservations')->get($keyA))->toBeNull()
+        ->and(Cache::store('voucher-reservations')->get($sessionsKeyA))->toBeNull()
+        ->and(Cache::store('voucher-reservations')->get($keyB))->toBeArray()
+        ->and(Cache::store('voucher-reservations')->get($sessionsKeyB))->toHaveKey('shared-session');
 
     OwnerContext::withOwner($ownerB, fn () => $service->release($voucher->code, 'shared-session'));
 
-    expect(Cache::get($keyB))->toBeNull()
-        ->and(Cache::get($sessionsKeyB))->toBeNull();
+    expect(Cache::store('voucher-reservations')->get($keyB))->toBeNull()
+        ->and(Cache::store('voucher-reservations')->get($sessionsKeyB))->toBeNull();
 });

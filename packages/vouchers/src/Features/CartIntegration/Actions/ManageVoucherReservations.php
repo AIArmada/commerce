@@ -34,7 +34,7 @@ final readonly class ManageVoucherReservations implements VoucherReservations
         $this->guardSessionIndex($sessionsKey, function () use ($sessionsKey, $sessionId, $ttl, $cacheKey, $id): void {
             $now = CarbonImmutable::now();
 
-            Cache::put($cacheKey, [
+            Cache::store('voucher-reservations')->put($cacheKey, [
                 'voucher_id' => $id,
                 'session_id' => $sessionId,
                 'reserved_at' => $now->toIso8601String(),
@@ -50,7 +50,7 @@ final readonly class ManageVoucherReservations implements VoucherReservations
 
             $sessionIds[$sessionId] = $now->addSeconds($ttl)->getTimestamp();
 
-            Cache::put($sessionsKey, $sessionIds, $ttl);
+            Cache::store('voucher-reservations')->put($sessionsKey, $sessionIds, $ttl);
         });
     }
 
@@ -72,15 +72,15 @@ final readonly class ManageVoucherReservations implements VoucherReservations
             $ttl = max(1, (int) config('vouchers.reservation.ttl', 900));
 
             $this->guardSessionIndex($sessionsKey, function () use ($sessionsKey, $sessionId, $ttl, $id, $ownerKey): void {
-                Cache::forget($this->reservationCacheKey($id, $sessionId, $ownerKey));
+                Cache::store('voucher-reservations')->forget($this->reservationCacheKey($id, $sessionId, $ownerKey));
                 $sessionIds = $this->sessionIndex($sessionsKey);
 
                 unset($sessionIds[$sessionId]);
 
                 if ($sessionIds === []) {
-                    Cache::forget($sessionsKey);
+                    Cache::store('voucher-reservations')->forget($sessionsKey);
                 } else {
-                    Cache::put($sessionsKey, $sessionIds, $ttl);
+                    Cache::store('voucher-reservations')->put($sessionsKey, $sessionIds, $ttl);
                 }
             });
 
@@ -90,11 +90,11 @@ final readonly class ManageVoucherReservations implements VoucherReservations
         $this->guardSessionIndex($sessionsKey, function () use ($sessionsKey, $id, $ownerKey): void {
             foreach (array_keys($this->sessionIndex($sessionsKey)) as $sid) {
                 if (is_string($sid) && $sid !== '') {
-                    Cache::forget($this->reservationCacheKey($id, $sid, $ownerKey));
+                    Cache::store('voucher-reservations')->forget($this->reservationCacheKey($id, $sid, $ownerKey));
                 }
             }
 
-            Cache::forget($sessionsKey);
+            Cache::store('voucher-reservations')->forget($sessionsKey);
         });
     }
 
@@ -103,7 +103,7 @@ final readonly class ManageVoucherReservations implements VoucherReservations
      */
     private function guardSessionIndex(string $sessionsKey, Closure $callback): void
     {
-        $lock = Cache::lock($sessionsKey . ':lock', 10);
+        $lock = Cache::store('voucher-reservations')->lock($sessionsKey . ':lock', 10);
 
         $lock->block(5, $callback);
     }
@@ -111,7 +111,7 @@ final readonly class ManageVoucherReservations implements VoucherReservations
     /** @return array<string, int> */
     private function sessionIndex(string $sessionsKey): array
     {
-        $sessions = Cache::get($sessionsKey, []);
+        $sessions = Cache::store('voucher-reservations')->get($sessionsKey, []);
 
         return is_array($sessions) ? $sessions : [];
     }

@@ -28,6 +28,18 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
+        $defaultStore = config('cache.default');
+        $stores = config('cache.stores', []);
+
+        if (is_array($stores)
+            && ! isset($stores['voucher-reservations'])
+            && is_string($defaultStore)
+            && isset($stores[$defaultStore])
+            && is_array($stores[$defaultStore])) {
+            $stores['voucher-reservations'] = $stores[$defaultStore];
+            config(['cache.stores' => $stores]);
+        }
+
         $app->singleton(VoucherValidation::class, VoucherValidator::class);
         $app->singleton(VoucherConditionProvider::class);
         $app->bind(VoucherReservations::class, ManageVoucherReservations::class);

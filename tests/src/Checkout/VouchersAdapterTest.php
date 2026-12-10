@@ -326,8 +326,8 @@ it('reserves and redeems the committed voucher identity when a tenant shadows a 
 
         $ownerKey = OwnerScopeKey::forOwner($owner);
 
-        expect(Cache::get("voucher_reservation:{$ownerKey}:{$global->id}:{$session->id}"))->toBeArray()
-            ->and(Cache::get("voucher_reservation:{$ownerKey}:{$owned->id}:{$session->id}"))->toBeNull();
+        expect(Cache::store('voucher-reservations')->get("voucher_reservation:{$ownerKey}:{$global->id}:{$session->id}"))->toBeArray()
+            ->and(Cache::store('voucher-reservations')->get("voucher_reservation:{$ownerKey}:{$owned->id}:{$session->id}"))->toBeNull();
 
         $session->discount_data = ['commitments' => array_map(static fn ($commitment): array => $commitment->toArray(), $commitments)];
         $session->save();
@@ -354,7 +354,7 @@ it('reserves and redeems the committed voucher identity when a tenant shadows a 
     OwnerContext::withOwner($owner, function () use ($global, $owner, $session): void {
         $ownerKey = OwnerScopeKey::forOwner($owner);
         expect($global->usages()->count())->toBe(0)
-            ->and(Cache::get("voucher_reservation:{$ownerKey}:{$global->id}:{$session->id}"))->toBeArray();
+            ->and(Cache::store('voucher-reservations')->get("voucher_reservation:{$ownerKey}:{$global->id}:{$session->id}"))->toBeArray();
     });
 
     $restored = unserialize(serialize($job));
@@ -368,7 +368,7 @@ it('reserves and redeems the committed voucher identity when a tenant shadows a 
         $ownerKey = OwnerScopeKey::forOwner($owner);
         expect($global->usages()->count())->toBe(1)
             ->and($owned->usages()->count())->toBe(0)
-            ->and(Cache::get("voucher_reservation:{$ownerKey}:{$global->id}:{$session->id}"))->toBeNull();
+            ->and(Cache::store('voucher-reservations')->get("voucher_reservation:{$ownerKey}:{$global->id}:{$session->id}"))->toBeNull();
     });
 });
 

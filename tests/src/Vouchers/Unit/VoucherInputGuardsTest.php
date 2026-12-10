@@ -333,7 +333,7 @@ describe('usage history bound', function (): void {
 
 describe('voucher session reservations', function (): void {
     it('tracks and releases sessions without losing entries', function (): void {
-        Cache::flush();
+        Cache::store('voucher-reservations')->flush();
 
         $voucher = guardVoucher();
         $service = app(VoucherService::class);
@@ -341,19 +341,19 @@ describe('voucher session reservations', function (): void {
         $service->reserve($voucher->code, 'session-a');
         $service->reserve($voucher->code, 'session-b');
 
-        expect(Cache::get("voucher_reservation:{$voucher->id}:session-a"))->not->toBeNull()
-            ->and(Cache::get("voucher_reservation:{$voucher->id}:session-b"))->not->toBeNull();
+        expect(Cache::store('voucher-reservations')->get("voucher_reservation:{$voucher->id}:session-a"))->not->toBeNull()
+            ->and(Cache::store('voucher-reservations')->get("voucher_reservation:{$voucher->id}:session-b"))->not->toBeNull();
 
         $service->release($voucher->code, 'session-a');
 
-        expect(Cache::get("voucher_reservation:{$voucher->id}:session-a"))->toBeNull()
-            ->and(Cache::get("voucher_reservation:{$voucher->id}:session-b"))->not->toBeNull();
+        expect(Cache::store('voucher-reservations')->get("voucher_reservation:{$voucher->id}:session-a"))->toBeNull()
+            ->and(Cache::store('voucher-reservations')->get("voucher_reservation:{$voucher->id}:session-b"))->not->toBeNull();
 
         $service->release($voucher->code);
 
-        expect(Cache::get("voucher_reservation:{$voucher->id}:session-b"))->toBeNull();
+        expect(Cache::store('voucher-reservations')->get("voucher_reservation:{$voucher->id}:session-b"))->toBeNull();
 
-        Cache::flush();
+        Cache::store('voucher-reservations')->flush();
     });
 });
 
