@@ -21,7 +21,7 @@ final readonly class DeleteWalletEntry implements DeletedVoucherWalletCleanup, W
         $this->referenceLock->assertAbsent($voucherId, $connectionName);
 
         $wallet = (new VoucherWallet)->setConnection($connectionName);
-        $wallet->getConnection()->table($wallet->getTable())
+        $wallet->getConnection()->table('voucher_wallets')
             ->where('voucher_id', $voucherId)
             ->delete();
     }

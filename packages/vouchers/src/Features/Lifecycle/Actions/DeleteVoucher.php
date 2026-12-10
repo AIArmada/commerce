@@ -10,7 +10,6 @@ use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherDeletion;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherLookupInvalidation;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherReferenceLock;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
-use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use AIArmada\Vouchers\Features\Wallet\Api\DeletedVoucherWalletCleanup;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Connection;
@@ -34,7 +33,7 @@ final readonly class DeleteVoucher implements VoucherDeletion
 
         $this->referenceLock->assertAbsent($voucherId, $connectionName);
 
-        $connection->table((new VoucherUsage)->getTable())
+        $connection->table('voucher_usage')
             ->where('voucher_id', $voucherId)
             ->delete();
 
@@ -76,7 +75,7 @@ final readonly class DeleteVoucher implements VoucherDeletion
             throw new AuthorizationException('Invalid voucher deletion identity.');
         }
 
-        $deleted = $connection->table($voucher->getTable())->where($voucher->getKeyName(), $voucherId)->delete();
+        $deleted = $connection->table('vouchers')->where($voucher->getKeyName(), $voucherId)->delete();
 
         if ($deleted !== 1) {
             throw new LogicException('Native voucher deletion did not delete the locked row.');
