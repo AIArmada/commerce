@@ -7,18 +7,20 @@ namespace AIArmada\Cart\Features\LiveCart;
 use AIArmada\Cart\Features\LiveCart\Actions\DeleteAbandonedCarts;
 use AIArmada\Cart\Features\LiveCart\Api\AbandonedCartCleanup;
 use AIArmada\Cart\Features\LiveCart\Persistence\DatabaseStorage;
-use AIArmada\Cart\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Cart\Storage\StorageInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\ConnectionResolverInterface;
 use RuntimeException;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind('cart.storage', function (Application $app) {
             $connection = $app->make(ConnectionResolverInterface::class)->connection();
 
@@ -48,6 +50,4 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(StorageInterface::class, fn ($app) => $app->make('cart.storage'));
         $app->singleton(AbandonedCartCleanup::class, DeleteAbandonedCarts::class);
     }
-
-    public function boot(Application $app): void {}
 }

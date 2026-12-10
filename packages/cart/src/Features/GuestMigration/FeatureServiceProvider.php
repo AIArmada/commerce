@@ -10,16 +10,17 @@ use AIArmada\Cart\Features\GuestMigration\EntryPoints\Listeners\HandleUserLogin;
 use AIArmada\Cart\Features\GuestMigration\EntryPoints\Listeners\HandleUserLoginAttempt;
 use AIArmada\Cart\Features\GuestMigration\Services\CartMergeStrategyRegistry;
 use AIArmada\Cart\Features\GuestMigration\Services\CartMigrationService;
-use AIArmada\Cart\Platform\FeatureModule as FeatureModuleContract;
 use Illuminate\Auth\Events\Attempting;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Contracts\Events\Dispatcher;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->singleton(CartMergeStrategyRegistry::class, function (): CartMergeStrategyRegistry {
             $registry = new CartMergeStrategyRegistry;
             $registry->registerBuiltIns();
@@ -42,8 +43,10 @@ final class FeatureModule implements FeatureModuleContract
         ));
     }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
+        $app = $this->app;
+
         if (! config('cart.migration.auto_migrate_on_login', true)) {
             return;
         }

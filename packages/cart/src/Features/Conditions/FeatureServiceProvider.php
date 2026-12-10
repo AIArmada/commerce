@@ -9,16 +9,16 @@ use AIArmada\Cart\Events\ItemAdded;
 use AIArmada\Cart\Events\ItemRemoved;
 use AIArmada\Cart\Events\ItemUpdated;
 use AIArmada\Cart\Features\Conditions\EntryPoints\Listeners\ApplyGlobalConditions;
-use AIArmada\Cart\Platform\FeatureModule as FeatureModuleContract;
 use Illuminate\Contracts\Events\Dispatcher;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void {}
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
+        $app = $this->app;
+
         if (! config('cart.events', true) || ! config('cart.conditions.apply_global', true)) {
             return;
         }

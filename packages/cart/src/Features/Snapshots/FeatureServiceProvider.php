@@ -25,16 +25,17 @@ use AIArmada\Cart\Features\Snapshots\EntryPoints\Listeners\SyncCartOnEvent;
 use AIArmada\Cart\Features\Snapshots\Persistence\NormalizedCartSynchronizer;
 use AIArmada\Cart\Features\Snapshots\Queries\ReadSnapshotConditions;
 use AIArmada\Cart\Features\Snapshots\Services\CartSyncManager;
-use AIArmada\Cart\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\Cart\Runtime\CartSnapshotSyncInterface;
 use Illuminate\Contracts\Events\Dispatcher;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->singleton(CartAbandonmentMarker::class, MarkCartAbandoned::class);
         $app->singleton(AbandonmentSweep::class, SweepAbandonedSnapshots::class);
         $app->singleton(SnapshotConditionLookup::class, ReadSnapshotConditions::class);
@@ -45,8 +46,10 @@ final class FeatureModule implements FeatureModuleContract
         $app->alias(CartSyncManager::class, 'cart.snapshot-sync');
     }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
+        $app = $this->app;
+
         if (! config('cart.events', true)) {
             return;
         }
