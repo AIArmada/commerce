@@ -6,8 +6,6 @@ namespace AIArmada\Events\Features\Governance\Api;
 
 interface GovernanceApi
 {
-    public function resolveEscalations(string $eventId): void;
-
     public function submissionModelClass(): string;
 
     public function approvalRequestModelClass(): string;

@@ -8,7 +8,7 @@ use AIArmada\Events\Events\EventOccurrenceUpdated;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus as OccurrenceStatusState;
 use AIArmada\Events\Features\Catalog\Support\ScheduleLifecycle;
-use AIArmada\Events\Features\Changes\Api\ChangesApi;
+use AIArmada\Events\Features\Changes\Api\ChangesWriteApi;
 use AIArmada\Events\Platform\EventContentNormalizer;
 use AIArmada\Events\Platform\EventWriteGuard;
 use Carbon\CarbonImmutable;
@@ -167,7 +167,7 @@ final readonly class UpdateEventOccurrenceAction
             return;
         }
 
-        app(ChangesApi::class)->dispatchChange(
+        app(ChangesWriteApi::class)->dispatchChange(
             eventId: $occurrence->event_id,
             changeType: $changeType,
             reason: $occurrence->status_reason,

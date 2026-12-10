@@ -8,7 +8,9 @@ use AIArmada\Events\Contracts\EventChangeNoticeAudienceResolver;
 use AIArmada\Events\Contracts\EventChangeNoticeWorkflow;
 use AIArmada\Events\Events\EventChangeNoticePublished;
 use AIArmada\Events\Features\Changes\Actions\DefaultEventChangeNoticeWorkflow;
+use AIArmada\Events\Features\Changes\Actions\EloquentChangesWriteApi;
 use AIArmada\Events\Features\Changes\Api\ChangesApi;
+use AIArmada\Events\Features\Changes\Api\ChangesWriteApi;
 use AIArmada\Events\Features\Changes\EntryPoints\Listeners\DispatchEventChangeNoticeNotifications;
 use AIArmada\Events\Features\Changes\Models\EventChangeLog;
 use AIArmada\Events\Features\Changes\Models\EventUpdate;
@@ -29,6 +31,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->singleton(EventChangeNoticeWorkflow::class, DefaultEventChangeNoticeWorkflow::class);
 
         $app->bind(ChangesApi::class, EloquentChangesApi::class);
+        $app->bind(ChangesWriteApi::class, EloquentChangesWriteApi::class);
 
         $this->bindAudienceResolver($app);
     }

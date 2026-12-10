@@ -33,7 +33,7 @@ use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Completed as Occurr
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Delayed as OccurrenceDelayedState;
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Postponed as OccurrencePostponedState;
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Rescheduled as OccurrenceRescheduledState;
-use AIArmada\Events\Features\Changes\Api\ChangesApi;
+use AIArmada\Events\Features\Changes\Api\ChangesWriteApi;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
 use Carbon\CarbonImmutable;
@@ -363,7 +363,7 @@ final readonly class DefaultEventLifecycleWorkflow implements EventLifecycleWork
         array $oldValue = [],
         array $newValue = [],
     ): void {
-        app(ChangesApi::class)->dispatchChange(
+        app(ChangesWriteApi::class)->dispatchChange(
             eventId: $eventId,
             changeType: $changeType,
             changeCategory: $this->changeCategory($changeType),

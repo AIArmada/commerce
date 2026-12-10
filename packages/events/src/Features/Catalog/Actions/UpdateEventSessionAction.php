@@ -8,7 +8,7 @@ use AIArmada\Events\Events\EventSessionUpdated;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus as OccurrenceStatusState;
 use AIArmada\Events\Features\Catalog\Support\ScheduleLifecycle;
-use AIArmada\Events\Features\Changes\Api\ChangesApi;
+use AIArmada\Events\Features\Changes\Api\ChangesWriteApi;
 use AIArmada\Events\Platform\EventContentNormalizer;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
@@ -183,7 +183,7 @@ final readonly class UpdateEventSessionAction
             return;
         }
 
-        app(ChangesApi::class)->dispatchChange(
+        app(ChangesWriteApi::class)->dispatchChange(
             eventId: $session->event_id,
             changeType: $changeType,
             reason: $session->status_reason,

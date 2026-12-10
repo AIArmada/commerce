@@ -13,6 +13,7 @@ use AIArmada\Events\Data\EventOrderItemData;
 use AIArmada\Events\Data\EventRegistrationScopeData;
 use AIArmada\Events\Exceptions\EventCapacityExceededException;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
+use AIArmada\Events\Features\Registrations\Api\RegistrationsWriteApi;
 use AIArmada\Events\Platform\EventTicketScope;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Ticketing\Data\PricingMode;
@@ -28,6 +29,7 @@ final readonly class CreateRegistrationsFromOrderAction
         private EventRegistrationScopeResolver $scopeResolver,
         private EventRegistrationEligibility $eligibility,
         private RegistrationsApi $registrationsApi,
+        private RegistrationsWriteApi $registrationsWrite,
         private EventOrderDriver $orders,
         private TicketTypeApi $ticketTypes,
     ) {}
@@ -183,7 +185,7 @@ final readonly class CreateRegistrationsFromOrderAction
 
                 $ids[] = $registrationId;
 
-                $this->registrationsApi->expandComponents($registrationId, [
+                $this->registrationsWrite->expandComponents($registrationId, [
                     'status' => $registrationStatus,
                     'source' => $source,
                     'payment_status' => $paymentStatus,
@@ -223,7 +225,7 @@ final readonly class CreateRegistrationsFromOrderAction
         $registrationMetadata = $this->registrationMetadata($options);
         $registrationNotes = $this->registrationNotes($options);
 
-        $ids = $this->registrationsApi->registerForFree(
+        $ids = $this->registrationsWrite->registerForFree(
             scopeType: $scopeType,
             scopeId: $scopeId,
             participants: $participants,
@@ -258,7 +260,7 @@ final readonly class CreateRegistrationsFromOrderAction
         );
 
         foreach ($ids as $registrationId) {
-            $this->registrationsApi->expandComponents($registrationId, [
+            $this->registrationsWrite->expandComponents($registrationId, [
                 'status' => 'confirmed',
                 'source' => $source,
                 'payment_status' => 'free',

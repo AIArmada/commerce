@@ -7,6 +7,7 @@ namespace AIArmada\Events\Features\Commerce\Actions;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\Events\Features\Registrations\Api\RegistrationSummary;
+use AIArmada\Events\Features\Registrations\Api\RegistrationsWriteApi;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\ConnectionInterface;
 use InvalidArgumentException;
@@ -16,6 +17,7 @@ final readonly class SyncEventOrderRegistrationsAction
     public function __construct(
         private RegistrationServiceInterface $registrationService,
         private RegistrationsApi $registrations,
+        private RegistrationsWriteApi $registrationsWrite,
     ) {}
 
     /**
@@ -60,7 +62,7 @@ final readonly class SyncEventOrderRegistrationsAction
             $this->registrations->lock($summary->id);
 
             $this->registrationService->approve($summary->id);
-            $this->registrations->recordPaymentStatus($summary->id, 'paid');
+            $this->registrationsWrite->recordPaymentStatus($summary->id, 'paid');
         });
     }
 
@@ -79,7 +81,7 @@ final readonly class SyncEventOrderRegistrationsAction
             $this->registrations->lock($summary->id);
 
             $this->registrationService->cancel($summary->id, 'Order cancelled');
-            $this->registrations->recordPaymentStatus($summary->id, 'cancelled');
+            $this->registrationsWrite->recordPaymentStatus($summary->id, 'cancelled');
         });
     }
 
@@ -89,7 +91,7 @@ final readonly class SyncEventOrderRegistrationsAction
             $this->registrations->lock($summary->id);
 
             $this->registrationService->refund($summary->id, 'Order refunded');
-            $this->registrations->recordPaymentStatus($summary->id, 'refunded');
+            $this->registrationsWrite->recordPaymentStatus($summary->id, 'refunded');
         });
     }
 
@@ -105,7 +107,7 @@ final readonly class SyncEventOrderRegistrationsAction
             }
 
             $this->registrationService->restoreFromRefundPending($summary->id, 'Refund failed');
-            $this->registrations->recordPaymentStatus($summary->id, 'paid');
+            $this->registrationsWrite->recordPaymentStatus($summary->id, 'paid');
         });
     }
 }

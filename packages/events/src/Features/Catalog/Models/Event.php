@@ -16,7 +16,7 @@ use AIArmada\Events\Database\Factories\EventFactory;
 use AIArmada\Events\Features\Catalog\Actions\DeleteCatalogScopeDependents;
 use AIArmada\Events\Features\Catalog\States\EventStatus\EventStatus as EventStatusState;
 use AIArmada\Events\Features\Catalog\States\EventStatus\Published;
-use AIArmada\Events\Features\Governance\Api\GovernanceApi;
+use AIArmada\Events\Features\Governance\Api\GovernanceWriteApi;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\RegistersEventMedia;
@@ -657,6 +657,6 @@ class Event extends Model implements HasMedia, TicketableInterface
 
     public function resolveEscalations(): void
     {
-        app(GovernanceApi::class)->resolveEscalations((string) $this->getKey());
+        app(GovernanceWriteApi::class)->resolveEscalations((string) $this->getKey());
     }
 }

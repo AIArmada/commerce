@@ -33,8 +33,6 @@ interface CatalogApi
 
     public function authorizeManageAdmissions(mixed $actor, string $eventId): void;
 
-    public function createEventFromSubmission(EventCreationData $data): string;
-
     public function eventModelClass(): string;
 
     public function occurrenceModelClass(): string;

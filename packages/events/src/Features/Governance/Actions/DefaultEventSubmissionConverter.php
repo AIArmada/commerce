@@ -6,7 +6,7 @@ namespace AIArmada\Events\Features\Governance\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Contracts\EventSubmissionConverter;
-use AIArmada\Events\Features\Catalog\Api\CatalogApi;
+use AIArmada\Events\Features\Catalog\Api\CatalogWriteApi;
 use AIArmada\Events\Features\Catalog\Api\EventCreationData;
 use AIArmada\Events\Features\Governance\States\EventModerationStatus\Converted;
 use AIArmada\Events\Features\Governance\States\EventModerationStatus\EventModerationStatus as EventModerationStatusState;
@@ -21,7 +21,7 @@ final readonly class DefaultEventSubmissionConverter implements EventSubmissionC
 {
     public function __construct(
         private EventContentNormalizer $contentNormalizer,
-        private CatalogApi $catalog,
+        private CatalogWriteApi $catalog,
     ) {}
 
     public function convert(string $submissionId): string

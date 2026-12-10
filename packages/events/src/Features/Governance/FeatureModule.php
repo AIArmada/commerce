@@ -10,7 +10,9 @@ use AIArmada\Events\Contracts\EventSubmissionConverter;
 use AIArmada\Events\Features\Governance\Actions\DefaultEventApprovalWorkflow;
 use AIArmada\Events\Features\Governance\Actions\DefaultEventModerationWorkflow;
 use AIArmada\Events\Features\Governance\Actions\DefaultEventSubmissionConverter;
+use AIArmada\Events\Features\Governance\Actions\EloquentGovernanceWriteApi;
 use AIArmada\Events\Features\Governance\Api\GovernanceApi;
+use AIArmada\Events\Features\Governance\Api\GovernanceWriteApi;
 use AIArmada\Events\Features\Governance\Models\EventApprovalRequest;
 use AIArmada\Events\Features\Governance\Models\EventEscalation;
 use AIArmada\Events\Features\Governance\Models\EventManagementAssignment;
@@ -35,6 +37,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->singleton(EventModerationWorkflow::class, DefaultEventModerationWorkflow::class);
         $app->bind(EventSubmissionConverter::class, DefaultEventSubmissionConverter::class);
         $app->bind(GovernanceApi::class, EloquentGovernanceApi::class);
+        $app->bind(GovernanceWriteApi::class, EloquentGovernanceWriteApi::class);
     }
 
     public function boot(Application $app): void

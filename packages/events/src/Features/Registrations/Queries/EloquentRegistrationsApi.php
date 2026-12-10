@@ -6,11 +6,8 @@ namespace AIArmada\Events\Features\Registrations\Queries;
 
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Events\Contracts\EventRegistrationScopeResolver;
-use AIArmada\Events\Features\Registrations\Actions\CreateEventComponentRegistrationsAction;
 use AIArmada\Events\Features\Registrations\Actions\ImportEventRegistrationAction;
 use AIArmada\Events\Features\Registrations\Actions\LockEventRegistrationScopeAction;
-use AIArmada\Events\Features\Registrations\Actions\RecordRegistrationPaymentStatusAction;
-use AIArmada\Events\Features\Registrations\Actions\RegisterForFreeAction;
 use AIArmada\Events\Features\Registrations\Api\EventRegistrationOrderItemRef;
 use AIArmada\Events\Features\Registrations\Api\EventRegistrationParticipantData;
 use AIArmada\Events\Features\Registrations\Api\RegistrationOrderSnapshot;
@@ -31,9 +28,6 @@ use RuntimeException;
 final class EloquentRegistrationsApi implements RegistrationsApi
 {
     public function __construct(
-        private readonly RegisterForFreeAction $registerForFree,
-        private readonly CreateEventComponentRegistrationsAction $expandComponents,
-        private readonly RecordRegistrationPaymentStatusAction $paymentStatus,
         private readonly RegistrationCapacityQuery $capacity,
         private readonly EventRegistrationScopeResolver $scopeResolver,
         private readonly LockEventRegistrationScopeAction $scopeLock,
@@ -288,34 +282,6 @@ final class EloquentRegistrationsApi implements RegistrationsApi
         ?int $capacity,
     ): ?int {
         return $this->capacity->remaining($eventId, $occurrenceId, $sessionId, $capacity);
-    }
-
-    public function recordPaymentStatus(string $registrationId, string $paymentStatus): void
-    {
-        $this->paymentStatus->handle($registrationId, $paymentStatus);
-    }
-
-    public function registerForFree(
-        string $scopeType,
-        string $scopeId,
-        array $participants,
-        ?string $registrantType = null,
-        ?string $registrantId = null,
-        array $options = [],
-    ): array {
-        return $this->registerForFree->execute(
-            scopeType: $scopeType,
-            scopeId: $scopeId,
-            participants: $participants,
-            registrantType: $registrantType,
-            registrantId: $registrantId,
-            options: $options,
-        );
-    }
-
-    public function expandComponents(string $parentRegistrationId, array $options = []): array
-    {
-        return $this->expandComponents->handle($parentRegistrationId, options: $options);
     }
 
     public function authorizeRefundRequest(mixed $actor, string $registrationId): void

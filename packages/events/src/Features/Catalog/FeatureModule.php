@@ -13,7 +13,9 @@ use AIArmada\Events\Contracts\EventTranslationProvider;
 use AIArmada\Events\Features\Catalog\Actions\DefaultEventCloneService;
 use AIArmada\Events\Features\Catalog\Actions\DefaultEventLifecycleWorkflow;
 use AIArmada\Events\Features\Catalog\Actions\DefaultEventTemplateService;
+use AIArmada\Events\Features\Catalog\Actions\EloquentCatalogWriteApi;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
+use AIArmada\Events\Features\Catalog\Api\CatalogWriteApi;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventAttribute;
 use AIArmada\Events\Features\Catalog\Models\EventAudience;
@@ -62,6 +64,7 @@ final class FeatureModule implements FeatureModuleContract
         }
 
         $app->bind(CatalogApi::class, EloquentCatalogApi::class);
+        $app->bind(CatalogWriteApi::class, EloquentCatalogWriteApi::class);
         $app->bind(EventImportScopeValidator::class, OwnerScopedEventImportValidator::class);
     }
 

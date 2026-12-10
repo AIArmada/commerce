@@ -9,7 +9,7 @@ use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Actions\UpdateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
-use AIArmada\Events\Features\Changes\Api\ChangesApi;
+use AIArmada\Events\Features\Changes\Api\ChangesWriteApi;
 use AIArmada\Events\Features\Changes\Models\EventChangeLog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -156,9 +156,9 @@ it('commits schedule state and durable change logging atomically', function (): 
         'status' => 'scheduled',
     ]);
 
-    $changes = Mockery::mock(ChangesApi::class);
+    $changes = Mockery::mock(ChangesWriteApi::class);
     $changes->shouldReceive('dispatchChange')->once()->andThrow(new RuntimeException('Change log unavailable.'));
-    app()->instance(ChangesApi::class, $changes);
+    app()->instance(ChangesWriteApi::class, $changes);
 
     expect(fn () => app(UpdateEventOccurrenceAction::class)->handle($occurrence, ['status' => 'published']))
         ->toThrow(RuntimeException::class, 'Change log unavailable.');

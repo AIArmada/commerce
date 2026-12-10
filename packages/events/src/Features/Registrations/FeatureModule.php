@@ -12,9 +12,11 @@ use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Events\EventRegistrationCancelled;
 use AIArmada\Events\Features\Registrations\Actions\AssertEventCanBeDeletedAction;
 use AIArmada\Events\Features\Registrations\Actions\DefaultRegistrationService;
+use AIArmada\Events\Features\Registrations\Actions\EloquentRegistrationsWriteApi;
 use AIArmada\Events\Features\Registrations\Api\ParticipantAttendancePass;
 use AIArmada\Events\Features\Registrations\Api\RegistrationDeletionPreflight;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
+use AIArmada\Events\Features\Registrations\Api\RegistrationsWriteApi;
 use AIArmada\Events\Features\Registrations\EntryPoints\Listeners\CancelBundleChildrenOnParentCanceled;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationParticipant;
@@ -52,6 +54,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(ParticipantAttendancePass::class, EloquentParticipantAttendancePass::class);
         $app->bind(RegistrationDeletionPreflight::class, AssertEventCanBeDeletedAction::class);
         $app->bind(RegistrationsApi::class, EloquentRegistrationsApi::class);
+        $app->bind(RegistrationsWriteApi::class, EloquentRegistrationsWriteApi::class);
     }
 
     public function boot(Application $app): void

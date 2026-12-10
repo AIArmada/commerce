@@ -13,6 +13,7 @@ use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Data\EventRegistrationScopeData;
 use AIArmada\Events\Exceptions\EventCapacityExceededException;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
+use AIArmada\Events\Features\Registrations\Api\RegistrationsWriteApi;
 use AIArmada\Events\Platform\EventTicketScope;
 use AIArmada\Ticketing\Enums\TicketTypeStatus;
 use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
@@ -25,6 +26,7 @@ final readonly class RecordAgentTicketSaleAction
     public function __construct(
         private RegistrationServiceInterface $registrations,
         private RegistrationsApi $registrationsApi,
+        private RegistrationsWriteApi $registrationsWrite,
         private EventRegistrationScopeResolver $scopeResolver,
         private EventRegistrationEligibility $eligibility,
         private EventTicketingDriver $ticketing,
@@ -106,7 +108,7 @@ final readonly class RecordAgentTicketSaleAction
             foreach ($ids as $registrationId) {
                 $issuedRegistrations = array_values(array_unique(array_merge(
                     $issuedRegistrations,
-                    $this->registrationsApi->expandComponents($registrationId),
+                    $this->registrationsWrite->expandComponents($registrationId),
                 )));
             }
 

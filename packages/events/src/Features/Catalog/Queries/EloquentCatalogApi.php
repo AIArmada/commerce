@@ -6,7 +6,6 @@ namespace AIArmada\Events\Features\Catalog\Queries;
 
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Events\Features\Catalog\Actions\ArchiveScheduleRecordAction;
-use AIArmada\Events\Features\Catalog\Actions\CreateEventFromSubmissionAction;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
 use AIArmada\Events\Features\Catalog\Actions\ImportEventSessionAction;
@@ -15,7 +14,6 @@ use AIArmada\Events\Features\Catalog\Actions\ManageEventTemplateAction;
 use AIArmada\Events\Features\Catalog\Actions\UpdateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Actions\UpdateEventSessionAction;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
-use AIArmada\Events\Features\Catalog\Api\EventCreationData;
 use AIArmada\Events\Features\Catalog\Api\EventOwnerRef;
 use AIArmada\Events\Features\Catalog\Api\EventScopeData;
 use AIArmada\Events\Features\Catalog\Api\EventScopeRef;
@@ -37,7 +35,6 @@ use RuntimeException;
 final class EloquentCatalogApi implements CatalogApi
 {
     public function __construct(
-        private readonly CreateEventFromSubmissionAction $createEventFromSubmission,
         private readonly ManageEventAction $manageEvent,
         private readonly CreateEventOccurrenceAction $createOccurrence,
         private readonly UpdateEventOccurrenceAction $updateOccurrence,
@@ -196,11 +193,6 @@ final class EloquentCatalogApi implements CatalogApi
         $event = $eventClass::query()->whereKey($eventId)->firstOrFail();
 
         Gate::forUser($actor)->authorize('manageAdmissions', $event);
-    }
-
-    public function createEventFromSubmission(EventCreationData $data): string
-    {
-        return $this->createEventFromSubmission->handle($data);
     }
 
     public function eventModelClass(): string

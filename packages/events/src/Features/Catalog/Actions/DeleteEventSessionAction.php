@@ -7,7 +7,7 @@ namespace AIArmada\Events\Features\Catalog\Actions;
 use AIArmada\Events\Events\EventSessionDeleted;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Archived;
-use AIArmada\Events\Features\Changes\Api\ChangesApi;
+use AIArmada\Events\Features\Changes\Api\ChangesWriteApi;
 use AIArmada\Events\Platform\EventWriteGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +32,7 @@ final readonly class DeleteEventSessionAction
             $session->archived_at = CarbonImmutable::now();
             $session->status->transitionTo(Archived::class);
 
-            app(ChangesApi::class)->dispatchChange(
+            app(ChangesWriteApi::class)->dispatchChange(
                 eventId: (string) $session->event_id,
                 changeType: 'archived',
                 reason: $session->status_reason,
