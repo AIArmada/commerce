@@ -8,31 +8,42 @@ use AIArmada\Communications\Features\Delivery\Api\DeliveryRetention;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationAttempt;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationEvent;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Eloquent\Model;
 
 final readonly class PruneDeliveryData implements DeliveryRetention
 {
     public function prune(CarbonImmutable $before, bool $dryRun): array
     {
-        $attempts = CommunicationAttempt::query()->where('created_at', '<', $before);
-        $events = CommunicationEvent::query()->where('created_at', '<', $before);
-
         return [
-            'attempts' => $dryRun ? $attempts->count() : $this->deleteInChunks($attempts),
-            'events' => $dryRun ? $events->count() : $this->deleteInChunks($events),
+            'attempts' => $dryRun
+                ? CommunicationAttempt::query()->where('created_at', '<', $before)->count()
+                : $this->deleteAttempts($before),
+            'events' => $dryRun
+                ? CommunicationEvent::query()->where('created_at', '<', $before)->count()
+                : $this->deleteEvents($before),
         ];
     }
 
-    /** @param Builder<covariant Model> $query */
-    private function deleteInChunks(Builder $query): int
+    private function deleteAttempts(CarbonImmutable $before): int
     {
         $deleted = 0;
 
-        $query->chunkById(100, function (Collection $records) use ($query, &$deleted): void {
-            $deleted += (clone $query)->whereKey($records->modelKeys())->delete();
-        });
+        CommunicationAttempt::query()->where('created_at', '<', $before)
+            ->chunkById(100, function (Collection $records) use (&$deleted): void {
+                $deleted += CommunicationAttempt::query()->whereKey($records->modelKeys())->delete();
+            });
+
+        return $deleted;
+    }
+
+    private function deleteEvents(CarbonImmutable $before): int
+    {
+        $deleted = 0;
+
+        CommunicationEvent::query()->where('created_at', '<', $before)
+            ->chunkById(100, function (Collection $records) use (&$deleted): void {
+                $deleted += CommunicationEvent::query()->whereKey($records->modelKeys())->delete();
+            });
 
         return $deleted;
     }
