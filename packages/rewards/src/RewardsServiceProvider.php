@@ -24,8 +24,6 @@ use AIArmada\Rewards\Drivers\NullRewardGratitudePlanner;
 use AIArmada\Rewards\Drivers\NullRewardReadinessChecker;
 use AIArmada\Rewards\Drivers\NullRewardReservationResolver;
 use AIArmada\Rewards\Drivers\NullRewardSourceFactReader;
-use AIArmada\Rewards\Features\Entitlements\EntryPoints\Commands\ApplyRewardSourceCorrectionsCommand;
-use AIArmada\Rewards\Features\Points\EntryPoints\Commands\ExpireRewardPointLotsCommand;
 use AIArmada\Rewards\Platform\ExtensionRegistry;
 use AIArmada\Rewards\Platform\FeatureCatalog;
 use AIArmada\Rewards\Platform\FeatureModule;
@@ -44,11 +42,7 @@ final class RewardsServiceProvider extends PackageServiceProvider
             ->name('rewards')
             ->hasConfigFile()
             ->runsMigrations()
-            ->discoversMigrations()
-            ->hasCommands([
-                ExpireRewardPointLotsCommand::class,
-                ApplyRewardSourceCorrectionsCommand::class,
-            ]);
+            ->discoversMigrations();
     }
 
     public function registeringPackage(): void
