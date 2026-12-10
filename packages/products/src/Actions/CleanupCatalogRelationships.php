@@ -23,6 +23,8 @@ use RuntimeException;
 
 final readonly class CleanupCatalogRelationships
 {
+    public function __construct(private CompositePackageOperations $operations) {}
+
     public function beforeAttributeDeletion(Attribute $attribute): void
     {
         $attribute->values()->delete();
@@ -81,15 +83,13 @@ final readonly class CleanupCatalogRelationships
         }
 
         DB::transaction(function () use ($product): void {
-            $operations = app(CompositePackageOperations::class);
-
-            $operations->whileDeletingProduct($product, function () use ($product, $operations): void {
+            $this->operations->whileDeletingProduct($product, function () use ($product): void {
                 ProductComponent::query()
                     ->withoutOwnerScope()
                     ->where('product_id', $product->getKey())
                     ->delete();
 
-                $operations->withoutShippingSync(function () use ($product): void {
+                $this->operations->withoutShippingSync(function () use ($product): void {
                     $product->variants()->chunkById(100, function ($variants): void {
                         foreach ($variants as $variant) {
                             if (! $variant->delete()) {
@@ -126,7 +126,7 @@ final readonly class CleanupCatalogRelationships
         $product = $variant->product()->first();
 
         if ($product instanceof Product
-            && ! app(CompositePackageOperations::class)->isDeletingProduct($product)
+            && ! $this->operations->isDeletingProduct($product)
             && $product->isCompositeProduct()
             && $product->status === ProductStatus::Active && $variant->is_enabled
             && ! Variant::query()

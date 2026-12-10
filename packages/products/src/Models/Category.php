@@ -225,12 +225,6 @@ final class Category extends Model implements Auditable, HasMedia
         OwnerQuery::applyToEloquentBuilder($query, $owner, $includeGlobal);
     }
 
-    /**
-     * Apply owner scoping so category relationships never leak cross-tenant products.
-     *
-     * The ambient scope is deliberately replaced (not stacked) so products
-     * resolve against this category's owner rather than the caller's.
-     */
     protected function applyOwnerScopeToProductsRelation(BelongsToMany $relation): void
     {
         if (! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
