@@ -9,8 +9,11 @@ use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
 use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 
@@ -30,8 +33,8 @@ final readonly class SavePostalCodeAction implements PostalCodeWriter
             throw new LogicException('Configured postcode model must extend PostalCode.');
         }
 
-        return (new $modelClass)->getConnection()->transaction(function () use ($attributes, $recordId, $modelClass): string {
-            $postalCode = $recordId === null ? new $modelClass : $modelClass::query()->lockForUpdate()->findOrFail($recordId);
+        return (new PostalCode)->getConnection()->transaction(function () use ($attributes, $recordId): string {
+            $postalCode = $recordId === null ? new PostalCode : PostalCode::query()->lockForUpdate()->findOrFail($recordId);
             $countryCode = $postalCode->exists
                 ? (string) $postalCode->country_code
                 : $this->stringAttribute($attributes, 'country_code', null, uppercase: true);
@@ -114,13 +117,11 @@ final readonly class SavePostalCodeAction implements PostalCodeWriter
      */
     private function lockManualCoverage(string $postalCodeId): Collection
     {
-        $pivotClass = AddressAreaPostalCode::class;
-
         /** @var Collection<int, AddressAreaPostalCode> $edges */
-        $edges = $pivotClass::query()
+        $edges = AddressAreaPostalCode::query()
             ->where('postal_code_id', $postalCodeId)
             ->where('source', 'manual')
-            ->orderBy((new $pivotClass)->getKeyName())
+            ->orderBy((new AddressAreaPostalCode)->getKeyName())
             ->lockForUpdate()
             ->get(['id', 'address_area_id', 'relationship_type', 'source_id']);
 
@@ -235,23 +236,28 @@ final readonly class SavePostalCodeAction implements PostalCodeWriter
             $edge = $existing->get($key);
 
             if ($edge instanceof AddressAreaPostalCode) {
-                $edge->is_primary = $item['is_primary'];
-
-                if (! $edge->save()) {
+                if ((bool) $edge->is_primary !== $item['is_primary']
+                    && DB::table('address_area_postal_codes')
+                        ->where('id', $edge->getKey())
+                        ->update([
+                            'is_primary' => $item['is_primary'],
+                            'updated_at' => CarbonImmutable::now()->toDateTimeString(),
+                        ]) !== 1) {
                     throw new DomainException('Manual postcode coverage could not be saved.');
                 }
             } else {
-                $pivotClass = AddressAreaPostalCode::class;
-                $edge = new $pivotClass;
-                $edge->fill([
+                $now = CarbonImmutable::now()->toDateTimeString();
+
+                if (! DB::table('address_area_postal_codes')->insert([
+                    'id' => (string) Str::orderedUuid(),
                     'postal_code_id' => $postalCode->getKey(),
                     'address_area_id' => $item['area_id'],
                     'source' => 'manual',
                     'relationship_type' => $item['relationship_type'],
                     'is_primary' => $item['is_primary'],
-                ]);
-
-                if (! $edge->save()) {
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ])) {
                     throw new DomainException('Manual postcode coverage could not be saved.');
                 }
             }
@@ -259,12 +265,14 @@ final readonly class SavePostalCodeAction implements PostalCodeWriter
             $retained[$key] = true;
         }
 
-        $existing->reject(static fn (AddressAreaPostalCode $edge, string $key): bool => $edge->source_id !== null || isset($retained[$key]))
-            ->each(static function (AddressAreaPostalCode $edge): void {
-                if (! $edge->delete()) {
-                    throw new DomainException('Manual postcode coverage could not be removed.');
-                }
-            });
+        $staleIds = $existing->reject(static fn (AddressAreaPostalCode $edge, string $key): bool => $edge->source_id !== null || isset($retained[$key]))
+            ->map(static fn (AddressAreaPostalCode $edge): mixed => $edge->getKey())
+            ->values()
+            ->all();
+
+        if ($staleIds !== [] && DB::table('address_area_postal_codes')->whereIn('id', $staleIds)->delete() !== count($staleIds)) {
+            throw new DomainException('Manual postcode coverage could not be removed.');
+        }
     }
 
     /**

@@ -9,8 +9,11 @@ use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
 use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final readonly class ImportPostalCodeAdminDataAction implements PostalCodeAdminImporter
@@ -55,12 +58,11 @@ final readonly class ImportPostalCodeAdminDataAction implements PostalCodeAdminI
                 ]);
             }
 
-            $postalCodeClass = PostalCode::class;
-            $postalCode = $postalCodeClass::query()
+            $postalCode = PostalCode::query()
                 ->where('country_code', $countryCode)
                 ->where('code', $code)
                 ->lockForUpdate()
-                ->first() ?? new $postalCodeClass;
+                ->first() ?? new PostalCode;
 
             $normalizedCoverage = $this->normalizeCoverage($coverage);
             $validatedCoverage = $this->resolveCoverage($countryCode, $normalizedCoverage);
@@ -77,29 +79,34 @@ final readonly class ImportPostalCodeAdminDataAction implements PostalCodeAdminI
             }
 
             if ($validatedCoverage !== []) {
+                $replacedIds = [];
+
                 foreach ($existingLinks as $existingLink) {
                     if (! isset($replacementScopes[self::sourceScopeKey((string) $existingLink->source, $existingLink->source_id)])) {
                         continue;
                     }
 
-                    if (! $existingLink->delete()) {
-                        throw new DomainException('Existing postcode coverage could not be replaced.');
-                    }
+                    $replacedIds[] = $existingLink->getKey();
+                }
+
+                if ($replacedIds !== [] && DB::table('address_area_postal_codes')->whereIn('id', $replacedIds)->delete() !== count($replacedIds)) {
+                    throw new DomainException('Existing postcode coverage could not be replaced.');
                 }
 
                 foreach ($validatedCoverage as $item) {
-                    $pivotClass = AddressAreaPostalCode::class;
-                    $link = new $pivotClass;
-                    $link->fill([
+                    $now = CarbonImmutable::now()->toDateTimeString();
+
+                    if (! DB::table('address_area_postal_codes')->insert([
+                        'id' => (string) Str::orderedUuid(),
                         'postal_code_id' => $postalCode->getKey(),
                         'address_area_id' => $item['address_area_id'],
                         'source' => $item['source'],
                         'source_id' => $item['source_id'],
                         'relationship_type' => $item['relationship_type'],
                         'is_primary' => $item['is_primary'],
-                    ]);
-
-                    if (! $link->save()) {
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ])) {
                         throw new DomainException('Postcode coverage could not be imported.');
                     }
                 }
@@ -182,12 +189,11 @@ final readonly class ImportPostalCodeAdminDataAction implements PostalCodeAdminI
             ->sort()
             ->values()
             ->all();
-        $pivotClass = AddressAreaPostalCode::class;
 
-        return $pivotClass::query()
+        return AddressAreaPostalCode::query()
             ->where('postal_code_id', $postalCode->getKey())
             ->whereIn('source', $sources)
-            ->orderBy((new $pivotClass)->getKeyName())
+            ->orderBy((new AddressAreaPostalCode)->getKeyName())
             ->lockForUpdate()
             ->get(['id', 'address_area_id', 'source', 'source_id', 'relationship_type']);
     }
