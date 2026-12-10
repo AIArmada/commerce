@@ -10,6 +10,7 @@ use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressOwnerGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfig;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -159,6 +160,8 @@ final readonly class UpdateAddressAttachmentAction implements AddressAttachmentW
                 'type' => $type,
                 'is_primary' => $isPrimary,
                 'label' => $label,
+                'created_at' => CarbonImmutable::now()->toDateTimeString(),
+                'updated_at' => CarbonImmutable::now()->toDateTimeString(),
             ];
 
             $config = Addressable::ownerScopeConfig();
@@ -246,7 +249,7 @@ final readonly class UpdateAddressAttachmentAction implements AddressAttachmentW
                 ->where('type', $type)
                 ->where('is_primary', true)
                 ->where('id', '!=', $exceptId ?? '')
-                ->update(['is_primary' => false]);
+                ->update(['is_primary' => false, 'updated_at' => CarbonImmutable::now()->toDateTimeString()]);
 
             return;
         }
@@ -263,7 +266,7 @@ final readonly class UpdateAddressAttachmentAction implements AddressAttachmentW
                 ->whereNull($config->ownerTypeColumn)
                 ->whereNull($config->ownerIdColumn)
                 ->whereExists(fn (QueryBuilder $exists): QueryBuilder => $this->addressOwnerExists($exists, null))
-                ->update(['is_primary' => false]);
+                ->update(['is_primary' => false, 'updated_at' => CarbonImmutable::now()->toDateTimeString()]);
 
             return;
         }
@@ -277,12 +280,13 @@ final readonly class UpdateAddressAttachmentAction implements AddressAttachmentW
             ->where($config->ownerTypeColumn, $owner->getMorphClass())
             ->where($config->ownerIdColumn, $owner->getKey())
             ->whereExists(fn (QueryBuilder $exists): QueryBuilder => $this->addressOwnerExists($exists, $owner))
-            ->update(['is_primary' => false]);
+            ->update(['is_primary' => false, 'updated_at' => CarbonImmutable::now()->toDateTimeString()]);
     }
 
     /** @param array<string, mixed> $updates */
     private function updateLinkById(mixed $id, array $updates): int
     {
+        $updates['updated_at'] = CarbonImmutable::now()->toDateTimeString();
         $config = Addressable::ownerScopeConfig();
 
         if (! $config->enabled) {
