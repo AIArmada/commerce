@@ -7,7 +7,6 @@ namespace AIArmada\AffiliateNetwork\Platform;
 use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Data\OwnerTableReference;
-use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
@@ -17,9 +16,8 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Query\Expression as QueryExpression;
 use RuntimeException;
 use Throwable;
 
@@ -114,7 +112,11 @@ trait ScopesByBelongsToOwner
 
     private static function affiliateKeyExpression(OwnerTableReference $source): Expression
     {
-        return new IdentifierExpression('CAST(%s AS TEXT)', [$source->keyColumn]);
+        return match ($source->keyColumn) {
+            'id' => new QueryExpression('CAST("id" AS TEXT)'),
+            'uuid' => new QueryExpression('CAST("uuid" AS TEXT)'),
+            default => throw new RuntimeException(sprintf('Unsupported affiliate identity key column [%s].', $source->keyColumn)),
+        };
     }
 
     private static function affiliateOwnerQuery(Model $model, OwnerTableReference $source, OwnerScopeConfig $config): QueryBuilder
@@ -128,8 +130,10 @@ trait ScopesByBelongsToOwner
         $owner = OwnerContext::resolveConfigured($config);
         OwnerContext::assertResolvedOrExplicitGlobal($owner);
 
+        $ownerTable = $source->table;
+
         return OwnerQuery::applyToQueryBuilder(
-            $connection->table($source->table),
+            $connection->table($ownerTable),
             $owner,
             ! OwnerScopeOverride::suppressIncludeGlobal() && $config->includeGlobal,
             $config->ownerTypeColumn,
@@ -186,16 +190,20 @@ trait ScopesByBelongsToOwner
 
         foreach (explode('.', $relation) as $segment) {
             try {
-                $instance = $current->{$segment}();
+                $relatedClass = match ($segment) {
+                    'offer' => RelatedModelResolver::resolve('offer'),
+                    'site' => RelatedModelResolver::resolve('site'),
+                    default => null,
+                };
             } catch (Throwable) {
                 return null;
             }
 
-            if (! $instance instanceof Relation) {
+            if ($relatedClass === null) {
                 return null;
             }
 
-            $current = $instance->getRelated();
+            $current = new $relatedClass;
         }
 
         return $current;
@@ -228,16 +236,15 @@ trait ScopesByBelongsToOwner
         }
 
         $segments = explode('.', $relation);
-        $first = $model->{$segments[0]}();
 
-        if (! $first instanceof BelongsTo) {
-            throw new RuntimeException(sprintf(
+        $foreignKey = match ($segments[0]) {
+            'offer' => 'offer_id',
+            'site' => 'site_id',
+            default => throw new RuntimeException(sprintf(
                 '%s::ownerViaRelation() must begin with a belongs-to relation.',
                 static::class,
-            ));
-        }
-
-        $foreignKey = $first->getForeignKeyName();
+            )),
+        };
 
         if ($model->exists && $model->isDirty($foreignKey)) {
             $original = $model->withoutRelations();
@@ -251,26 +258,14 @@ trait ScopesByBelongsToOwner
 
         $current = $model;
 
-        foreach ($segments as $index => $segment) {
-            $instance = $current->{$segment}();
+        foreach ($segments as $segment) {
+            $current->unsetRelation($segment);
 
-            if (! $instance instanceof Relation) {
-                throw new RuntimeException(sprintf(
-                    'Cannot resolve owner relation segment [%s] on %s.',
-                    $segment,
-                    $current::class,
-                ));
+            try {
+                $related = $current->getRelationValue($segment);
+            } catch (Throwable) {
+                $related = null;
             }
-
-            $query = $instance->getQuery()->withoutGlobalScope(OwnerScope::class);
-
-            if ($index === array_key_last($segments)) {
-                (new OwnerScope($config))->apply($query, $query->getModel());
-            } else {
-                $query->withoutGlobalScope(self::class);
-            }
-
-            $related = $query->first();
 
             if (! $related instanceof Model) {
                 throw new RuntimeException(sprintf(
