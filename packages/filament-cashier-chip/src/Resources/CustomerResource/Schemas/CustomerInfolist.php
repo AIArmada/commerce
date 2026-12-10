@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashierChip\Resources\CustomerResource\Schemas;
 
-use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
+use AIArmada\CashierChip\Features\Subscriptions\Api\SubscriptionsApi;
+use AIArmada\CommerceSupport\Data\RecordReference;
 use DateTimeInterface;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
@@ -12,9 +13,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Carbon;
 
 final class CustomerInfolist
@@ -80,19 +79,15 @@ final class CustomerInfolist
                             TextEntry::make('subscriptions_count')
                                 ->label('Active Subscriptions')
                                 ->getStateUsing(function (Model $record): int {
-                                    $relationName = self::resolveSubscriptionsRelationName($record);
+                                    $key = $record->getKey();
 
-                                    if ($relationName === null) {
+                                    if ($key === null || $key === '') {
                                         return 0;
                                     }
 
-                                    /** @var Relation $relation */
-                                    $relation = $record->{$relationName}();
-
-                                    /** @var Builder<Subscription> $query */
-                                    $query = $relation->getQuery();
-
-                                    return $query->whereActive()->count();
+                                    return app(SubscriptionsApi::class)->activeSubscriptionCountForBillable(
+                                        new RecordReference($record->getMorphClass(), (string) $key),
+                                    );
                                 })
                                 ->badge()
                                 ->color(fn (int $state): string => $state > 0 ? 'success' : 'gray'),
@@ -142,19 +137,6 @@ final class CustomerInfolist
                 ->collapsible()
                 ->collapsed(),
         ]);
-    }
-
-    private static function resolveSubscriptionsRelationName(Model $model): ?string
-    {
-        if (method_exists($model, 'subscriptions')) {
-            return 'subscriptions';
-        }
-
-        if (method_exists($model, 'chipSubscriptions')) {
-            return 'chipSubscriptions';
-        }
-
-        return null;
     }
 
     private static function chipCustomerId(Model $record): ?string

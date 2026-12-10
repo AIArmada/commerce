@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashierChip\Resources;
 
-use AIArmada\CashierChip\Billing\Cashier;
+use AIArmada\CashierChip\Features\Subscriptions\Api\SubscriptionsApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentCashierChip\Resources\SubscriptionResource\Pages\ListSubscriptions;
 use AIArmada\FilamentCashierChip\Resources\SubscriptionResource\Pages\ViewSubscription;
 use AIArmada\FilamentCashierChip\Resources\SubscriptionResource\RelationManagers\SubscriptionItemsRelationManager;
@@ -14,6 +15,7 @@ use BackedEnum;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Override;
 
 final class SubscriptionResource extends BaseCashierChipResource
@@ -34,9 +36,12 @@ final class SubscriptionResource extends BaseCashierChipResource
         return __('filament-cashier-chip::filament-cashier-chip.subscription.plural');
     }
 
+    /**
+     * @return class-string<Model>
+     */
     public static function getModel(): string
     {
-        return Cashier::$subscriptionModel;
+        return ModelClassGuard::assertModelClass(app(SubscriptionsApi::class)->subscriptionModelClass());
     }
 
     #[Override]

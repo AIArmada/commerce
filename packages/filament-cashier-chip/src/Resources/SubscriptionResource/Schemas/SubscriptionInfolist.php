@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashierChip\Resources\SubscriptionResource\Schemas;
 
-use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
+use AIArmada\CashierChip\Enums\SubscriptionStatus;
+use AIArmada\CashierChip\Features\Subscriptions\Api\SubscriptionsApi;
 use AIArmada\FilamentCashierChip\Support\FormatsSubscriptionStatus;
+use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 
 final class SubscriptionInfolist
 {
@@ -38,8 +42,8 @@ final class SubscriptionInfolist
                             TextEntry::make('chip_status')
                                 ->label('Status')
                                 ->badge()
-                                ->color(fn (Subscription $record): string => self::getStatusColor($record->chip_status))
-                                ->formatStateUsing(fn (Subscription $record): string => self::formatStatus($record->chip_status)),
+                                ->color(fn (Model $record): string => self::getStatusColor(self::statusValue($record)))
+                                ->formatStateUsing(fn (Model $record): string => self::formatStatus(self::statusValue($record))),
 
                             TextEntry::make('quantity')
                                 ->label('Quantity')
@@ -61,7 +65,7 @@ final class SubscriptionInfolist
 
                             TextEntry::make('billing_interval')
                                 ->label('Billing Interval')
-                                ->formatStateUsing(fn (?string $state, Subscription $record): string => self::formatInterval($state, $record->billing_interval_count)),
+                                ->formatStateUsing(fn (?string $state, Model $record): string => self::formatInterval($state, self::intValue($record, 'billing_interval_count'))),
 
                             TextEntry::make('recurring_token')
                                 ->label('Payment Method')
@@ -88,14 +92,14 @@ final class SubscriptionInfolist
 
                             TextEntry::make('customer_chip_customer_id')
                                 ->label('Chip Customer ID')
-                                ->getStateUsing(function (Subscription $record): ?string {
-                                    $customer = $record->customer;
+                                ->getStateUsing(function (Model $record): ?string {
+                                    $customer = $record->getRelationValue('customer');
 
-                                    if (! is_object($customer) || ! method_exists($customer, 'chipId')) {
+                                    if (! $customer instanceof Model || ! is_callable([$customer, 'chipId'])) {
                                         return null;
                                     }
 
-                                    $chipId = $customer->chipId();
+                                    $chipId = call_user_func([$customer, 'chipId']);
 
                                     return is_string($chipId) && $chipId !== '' ? $chipId : null;
                                 })
@@ -114,7 +118,7 @@ final class SubscriptionInfolist
                                 ->dateTime(config('filament-cashier-chip.tables.date_format', 'Y-m-d H:i:s'))
                                 ->icon(Heroicon::OutlinedClock)
                                 ->placeholder('No Trial')
-                                ->color(fn (Subscription $record): ?string => $record->onTrial() ? 'warning' : null),
+                                ->color(fn (Model $record): ?string => app(SubscriptionsApi::class)->subscriptionOnTrial(self::dateValue($record, 'trial_ends_at')) ? 'warning' : null),
 
                             TextEntry::make('next_billing_at')
                                 ->label('Next Billing')
@@ -127,7 +131,7 @@ final class SubscriptionInfolist
                                 ->dateTime(config('filament-cashier-chip.tables.date_format', 'Y-m-d H:i:s'))
                                 ->icon(Heroicon::OutlinedXCircle)
                                 ->placeholder('Active')
-                                ->color(fn (Subscription $record): ?string => $record->onGracePeriod() ? 'warning' : ($record->canceled() ? 'danger' : null)),
+                                ->color(fn (Model $record): ?string => app(SubscriptionsApi::class)->subscriptionOnGracePeriod(self::dateValue($record, 'ends_at')) ? 'warning' : (app(SubscriptionsApi::class)->subscriptionCanceled(self::dateValue($record, 'ends_at')) ? 'danger' : null)),
                         ]),
                 ]),
 
@@ -159,7 +163,7 @@ final class SubscriptionInfolist
                                 ->placeholder('—'),
                         ]),
                 ])
-                ->visible(fn (?Subscription $record): bool => $record?->hasDiscount() ?? false)
+                ->visible(fn (?Model $record): bool => $record !== null && app(SubscriptionsApi::class)->subscriptionHasDiscount(self::stringValue($record, 'coupon_id')))
                 ->collapsible(),
 
             Section::make('Timestamps')
@@ -179,5 +183,37 @@ final class SubscriptionInfolist
                 ->collapsible()
                 ->collapsed(),
         ]);
+    }
+
+    private static function statusValue(Model $record): SubscriptionStatus | string | null
+    {
+        $status = $record->getAttribute('chip_status');
+
+        return $status instanceof SubscriptionStatus || is_string($status) ? $status : null;
+    }
+
+    private static function dateValue(Model $record, string $attribute): ?CarbonImmutable
+    {
+        $value = $record->getAttribute($attribute);
+
+        if ($value instanceof CarbonImmutable) {
+            return $value;
+        }
+
+        return $value instanceof DateTimeInterface ? CarbonImmutable::instance($value) : null;
+    }
+
+    private static function intValue(Model $record, string $attribute): ?int
+    {
+        $value = $record->getAttribute($attribute);
+
+        return is_int($value) ? $value : null;
+    }
+
+    private static function stringValue(Model $record, string $attribute): ?string
+    {
+        $value = $record->getAttribute($attribute);
+
+        return is_string($value) ? $value : null;
     }
 }

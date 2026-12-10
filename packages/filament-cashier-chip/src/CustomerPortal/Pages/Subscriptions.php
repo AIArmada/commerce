@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCashierChip\CustomerPortal\Pages;
 
 use AIArmada\CashierChip\Enums\SubscriptionStatus;
-use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
+use AIArmada\CashierChip\Features\Subscriptions\Api\SubscriptionsApi;
+use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentCashierChip\Concerns\InteractsWithBillable;
 use BackedEnum;
@@ -74,19 +75,20 @@ class Subscriptions extends Page
             return;
         }
 
-        $subscription = $billable->subscriptions()->find($subscriptionId);
-
-        if (! $subscription) {
-            Notification::make()
-                ->title(__('Subscription not found'))
-                ->danger()
-                ->send();
-
-            return;
-        }
-
         try {
-            $subscription->cancel();
+            $cancelled = app(SubscriptionsApi::class)->cancelBillableSubscription(
+                new RecordReference($billable->getMorphClass(), (string) $billable->getKey()),
+                $subscriptionId,
+            );
+
+            if (! $cancelled) {
+                Notification::make()
+                    ->title(__('Subscription not found'))
+                    ->danger()
+                    ->send();
+
+                return;
+            }
 
             Notification::make()
                 ->title(__('Subscription cancelled'))
@@ -117,19 +119,20 @@ class Subscriptions extends Page
             return;
         }
 
-        $subscription = $billable->subscriptions()->find($subscriptionId);
-
-        if (! $subscription) {
-            Notification::make()
-                ->title(__('Subscription not found'))
-                ->danger()
-                ->send();
-
-            return;
-        }
-
         try {
-            $subscription->resume();
+            $resumed = app(SubscriptionsApi::class)->resumeBillableSubscription(
+                new RecordReference($billable->getMorphClass(), (string) $billable->getKey()),
+                $subscriptionId,
+            );
+
+            if (! $resumed) {
+                Notification::make()
+                    ->title(__('Subscription not found'))
+                    ->danger()
+                    ->send();
+
+                return;
+            }
 
             Notification::make()
                 ->title(__('Subscription resumed'))
@@ -197,14 +200,10 @@ class Subscriptions extends Page
      */
     protected function getActiveStatuses(): array
     {
-        if (class_exists('\AIArmada\CashierChip\Features\Subscriptions\Models\Subscription')) {
-            return [
-                SubscriptionStatus::Active->value,
-                SubscriptionStatus::Trialing->value,
-                SubscriptionStatus::PastDue->value,
-            ];
-        }
-
-        return ['active', 'trialing', 'past_due'];
+        return [
+            SubscriptionStatus::Active->value,
+            SubscriptionStatus::Trialing->value,
+            SubscriptionStatus::PastDue->value,
+        ];
     }
 }

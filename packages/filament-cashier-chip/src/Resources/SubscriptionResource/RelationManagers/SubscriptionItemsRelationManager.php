@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashierChip\Resources\SubscriptionResource\RelationManagers;
 
-use AIArmada\CashierChip\Features\Subscriptions\Models\SubscriptionItem;
+use AIArmada\CashierChip\Features\Subscriptions\Api\SubscriptionsApi;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Filament\Actions\Action;
@@ -13,6 +13,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 final class SubscriptionItemsRelationManager extends RelationManager
 {
@@ -58,7 +59,7 @@ final class SubscriptionItemsRelationManager extends RelationManager
 
                 TextColumn::make('total_amount')
                     ->label('Total')
-                    ->formatStateUsing(fn (SubscriptionItem $record): string => self::formatAmount($record->totalAmount()))
+                    ->formatStateUsing(fn (Model $record): string => self::formatAmount(app(SubscriptionsApi::class)->subscriptionItemTotalAmount(self::intValue($record, 'unit_amount'), self::intValue($record, 'quantity'))))
                     ->weight('semibold'),
 
                 TextColumn::make('created_at')
@@ -73,12 +74,13 @@ final class SubscriptionItemsRelationManager extends RelationManager
                     ->icon('heroicon-o-plus')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->action(function (SubscriptionItem $record): void {
-                        $record->incrementQuantity();
+                    ->action(function (Model $record): void {
+                        app(SubscriptionsApi::class)->incrementSubscriptionItemQuantity((string) $record->getKey());
+                        $record->refresh();
 
                         Notification::make()
                             ->title('Quantity Incremented')
-                            ->body("Quantity increased to {$record->quantity}")
+                            ->body('Quantity increased to ' . self::intValue($record, 'quantity'))
                             ->success()
                             ->send();
                     }),
@@ -88,13 +90,14 @@ final class SubscriptionItemsRelationManager extends RelationManager
                     ->icon('heroicon-o-minus')
                     ->color('warning')
                     ->requiresConfirmation()
-                    ->visible(fn (SubscriptionItem $record): bool => ($record->quantity ?? 1) > 1)
-                    ->action(function (SubscriptionItem $record): void {
-                        $record->decrementQuantity();
+                    ->visible(fn (Model $record): bool => (self::intValue($record, 'quantity') ?? 1) > 1)
+                    ->action(function (Model $record): void {
+                        app(SubscriptionsApi::class)->decrementSubscriptionItemQuantity((string) $record->getKey());
+                        $record->refresh();
 
                         Notification::make()
                             ->title('Quantity Decremented')
-                            ->body("Quantity decreased to {$record->quantity}")
+                            ->body('Quantity decreased to ' . self::intValue($record, 'quantity'))
                             ->success()
                             ->send();
                     }),
@@ -109,14 +112,15 @@ final class SubscriptionItemsRelationManager extends RelationManager
                             ->required()
                             ->minValue(1)
                             ->maxValue(1000000)
-                            ->default(fn (SubscriptionItem $record): int => $record->quantity ?? 1),
+                            ->default(fn (Model $record): int => self::intValue($record, 'quantity') ?? 1),
                     ])
-                    ->action(function (SubscriptionItem $record, array $data): void {
-                        $record->updateQuantity((int) $data['quantity']);
+                    ->action(function (Model $record, array $data): void {
+                        app(SubscriptionsApi::class)->updateSubscriptionItemQuantity((string) $record->getKey(), (int) $data['quantity']);
+                        $record->refresh();
 
                         Notification::make()
                             ->title('Quantity Updated')
-                            ->body("Quantity set to {$record->quantity}")
+                            ->body('Quantity set to ' . self::intValue($record, 'quantity'))
                             ->success()
                             ->send();
                     }),
@@ -138,13 +142,13 @@ final class SubscriptionItemsRelationManager extends RelationManager
                             ->maxValue(99999999999)
                             ->placeholder('Optional'),
                     ])
-                    ->action(function (SubscriptionItem $record, array $data): void {
+                    ->action(function (Model $record, array $data): void {
                         $options = [];
                         if (array_key_exists('unit_amount', $data) && $data['unit_amount'] !== null) {
                             $options['unit_amount'] = (int) $data['unit_amount'];
                         }
 
-                        $record->swap($data['price'], $options);
+                        app(SubscriptionsApi::class)->swapSubscriptionItemPrice((string) $record->getKey(), (string) $data['price'], $options);
 
                         Notification::make()
                             ->title('Price Swapped')
@@ -164,5 +168,12 @@ final class SubscriptionItemsRelationManager extends RelationManager
         $precision = (int) config('filament-cashier-chip.tables.amount_precision', 2);
 
         return mb_strtoupper($currency) . ' ' . MoneyFormatter::decimalFromMinor($amount, $currency, $precision);
+    }
+
+    private static function intValue(Model $record, string $attribute): ?int
+    {
+        $value = $record->getAttribute($attribute);
+
+        return is_int($value) ? $value : null;
     }
 }

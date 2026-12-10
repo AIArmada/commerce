@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCashierChip\Resources\SubscriptionResource\Tables;
 
 use AIArmada\CashierChip\Enums\SubscriptionStatus;
-use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
+use AIArmada\CashierChip\Features\Subscriptions\Api\SubscriptionsApi;
 use AIArmada\FilamentCashierChip\Support\FormatsSubscriptionStatus;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Filament\Actions\ViewAction;
 use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\IconColumn;
@@ -18,6 +19,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class SubscriptionTable
 {
@@ -55,7 +57,7 @@ final class SubscriptionTable
                 TextColumn::make('chip_status')
                     ->label('Status')
                     ->badge()
-                    ->color(fn (Subscription $record): string => self::getStatusColor($record->chip_status))
+                    ->color(fn (Model $record): string => self::getStatusColor(self::statusValue($record)))
                     ->formatStateUsing(fn (SubscriptionStatus | string | null $state): string => self::formatStatus($state)),
 
                 IconColumn::make('on_trial')
@@ -65,7 +67,7 @@ final class SubscriptionTable
                     ->falseIcon('heroicon-o-x-mark')
                     ->trueColor('warning')
                     ->falseColor('gray')
-                    ->getStateUsing(fn (Subscription $record): bool => $record->onTrial()),
+                    ->getStateUsing(fn (Model $record): bool => app(SubscriptionsApi::class)->subscriptionOnTrial(self::dateValue($record, 'trial_ends_at'))),
 
                 TextColumn::make('trial_ends_at')
                     ->label('Trial Ends')
@@ -85,7 +87,7 @@ final class SubscriptionTable
                     ->dateTime(config('filament-cashier-chip.tables.date_format', 'Y-m-d H:i:s'))
                     ->sortable()
                     ->placeholder('—')
-                    ->color(fn (Subscription $record): string => $record->onGracePeriod() ? 'warning' : 'danger'),
+                    ->color(fn (Model $record): string => app(SubscriptionsApi::class)->subscriptionOnGracePeriod(self::dateValue($record, 'ends_at')) ? 'warning' : 'danger'),
 
                 TextColumn::make('canceled_at')
                     ->label('Canceled At')
@@ -126,7 +128,7 @@ final class SubscriptionTable
                     ->label('Interval')
                     ->badge()
                     ->color('gray')
-                    ->formatStateUsing(fn (?string $state, Subscription $record): string => self::formatInterval($state, $record->billing_interval_count)),
+                    ->formatStateUsing(fn (?string $state, Model $record): string => self::formatInterval($state, self::intValue($record, 'billing_interval_count'))),
 
                 TextColumn::make('created_at')
                     ->label('Created')
@@ -187,5 +189,30 @@ final class SubscriptionTable
             ->defaultSort('created_at', 'desc')
             ->paginated([25, 50, 100])
             ->poll(config('filament-cashier-chip.tables.polling_interval', '45s'));
+    }
+
+    private static function statusValue(Model $record): SubscriptionStatus | string | null
+    {
+        $status = $record->getAttribute('chip_status');
+
+        return $status instanceof SubscriptionStatus || is_string($status) ? $status : null;
+    }
+
+    private static function dateValue(Model $record, string $attribute): ?CarbonImmutable
+    {
+        $value = $record->getAttribute($attribute);
+
+        if ($value instanceof CarbonImmutable) {
+            return $value;
+        }
+
+        return $value instanceof DateTimeInterface ? CarbonImmutable::instance($value) : null;
+    }
+
+    private static function intValue(Model $record, string $attribute): ?int
+    {
+        $value = $record->getAttribute($attribute);
+
+        return is_int($value) ? $value : null;
     }
 }

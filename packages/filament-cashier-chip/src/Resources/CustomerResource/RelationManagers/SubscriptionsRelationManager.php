@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashierChip\Resources\CustomerResource\RelationManagers;
 
-use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
+use AIArmada\CashierChip\Enums\SubscriptionStatus;
+use AIArmada\CashierChip\Features\Subscriptions\Api\SubscriptionsApi;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\FilamentCashierChip\Resources\SubscriptionResource;
 use AIArmada\FilamentCashierChip\Support\FormatsSubscriptionStatus;
+use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
@@ -16,6 +19,7 @@ use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 final class SubscriptionsRelationManager extends RelationManager
 {
@@ -46,7 +50,7 @@ final class SubscriptionsRelationManager extends RelationManager
                 TextColumn::make('chip_status')
                     ->label('Status')
                     ->badge()
-                    ->color(fn (Subscription $record): string => self::getStatusColor($record->chip_status)),
+                    ->color(fn (Model $record): string => self::getStatusColor(self::statusValue($record))),
 
                 IconColumn::make('on_trial')
                     ->label('Trial')
@@ -55,7 +59,7 @@ final class SubscriptionsRelationManager extends RelationManager
                     ->falseIcon('heroicon-o-x-mark')
                     ->trueColor('warning')
                     ->falseColor('gray')
-                    ->getStateUsing(fn (Subscription $record): bool => $record->onTrial()),
+                    ->getStateUsing(fn (Model $record): bool => app(SubscriptionsApi::class)->subscriptionOnTrial(self::dateValue($record, 'trial_ends_at'))),
 
                 TextColumn::make('next_billing_at')
                     ->label('Next Billing')
@@ -66,7 +70,7 @@ final class SubscriptionsRelationManager extends RelationManager
                     ->label('Ends At')
                     ->dateTime(config('filament-cashier-chip.tables.date_format', 'Y-m-d H:i:s'))
                     ->placeholder('—')
-                    ->color(fn (Subscription $record): string => $record->onGracePeriod() ? 'warning' : 'danger'),
+                    ->color(fn (Model $record): string => app(SubscriptionsApi::class)->subscriptionOnGracePeriod(self::dateValue($record, 'ends_at')) ? 'warning' : 'danger'),
 
                 TextColumn::make('created_at')
                     ->label('Created')
@@ -76,16 +80,16 @@ final class SubscriptionsRelationManager extends RelationManager
             ->headerActions([])
             ->actions([
                 ViewAction::make()
-                    ->url(fn (Subscription $record): string => SubscriptionResource::getUrl('view', ['record' => $record])),
+                    ->url(fn (Model $record): string => SubscriptionResource::getUrl('view', ['record' => $record])),
 
                 Action::make('cancel')
                     ->label('Cancel')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->visible(fn (Subscription $record): bool => ! $record->canceled())
-                    ->action(function (Subscription $record): void {
-                        $record->cancel();
+                    ->visible(fn (Model $record): bool => ! app(SubscriptionsApi::class)->subscriptionCanceled(self::dateValue($record, 'ends_at')))
+                    ->action(function (Model $record): void {
+                        app(SubscriptionsApi::class)->cancelSubscription((string) $record->getKey());
 
                         Notification::make()
                             ->title('Subscription Canceled')
@@ -98,9 +102,9 @@ final class SubscriptionsRelationManager extends RelationManager
                     ->icon('heroicon-o-play')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->visible(fn (Subscription $record): bool => $record->onGracePeriod())
-                    ->action(function (Subscription $record): void {
-                        $record->resume();
+                    ->visible(fn (Model $record): bool => app(SubscriptionsApi::class)->subscriptionOnGracePeriod(self::dateValue($record, 'ends_at')))
+                    ->action(function (Model $record): void {
+                        app(SubscriptionsApi::class)->resumeSubscription((string) $record->getKey());
 
                         Notification::make()
                             ->title('Subscription Resumed')
@@ -111,5 +115,23 @@ final class SubscriptionsRelationManager extends RelationManager
             ->bulkActions([])
             ->emptyStateHeading('No Subscriptions')
             ->emptyStateDescription('This customer has no subscriptions yet.');
+    }
+
+    private static function statusValue(Model $record): SubscriptionStatus | string | null
+    {
+        $status = $record->getAttribute('chip_status');
+
+        return $status instanceof SubscriptionStatus || is_string($status) ? $status : null;
+    }
+
+    private static function dateValue(Model $record, string $attribute): ?CarbonImmutable
+    {
+        $value = $record->getAttribute($attribute);
+
+        if ($value instanceof CarbonImmutable) {
+            return $value;
+        }
+
+        return $value instanceof DateTimeInterface ? CarbonImmutable::instance($value) : null;
     }
 }

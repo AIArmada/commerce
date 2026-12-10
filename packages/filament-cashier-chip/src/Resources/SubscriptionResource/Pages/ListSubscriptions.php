@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCashierChip\Resources\SubscriptionResource\Pages;
 
 use AIArmada\CashierChip\Enums\SubscriptionStatus;
-use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
+use AIArmada\CashierChip\Features\Subscriptions\Api\SubscriptionsApi;
 use AIArmada\FilamentCashierChip\Resources\SubscriptionResource;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Override;
 use Throwable;
@@ -44,7 +45,7 @@ final class ListSubscriptions extends ListRecords
                 ->action(function (): void {
                     $result = self::transitionSubscriptionsInChunks(
                         SubscriptionStatus::Active,
-                        fn (Subscription $subscription): mixed => $subscription->pause(),
+                        fn (string $subscriptionId): mixed => app(SubscriptionsApi::class)->pauseSubscription($subscriptionId),
                     );
 
                     Notification::make()
@@ -64,7 +65,7 @@ final class ListSubscriptions extends ListRecords
                 ->action(function (): void {
                     $result = self::transitionSubscriptionsInChunks(
                         SubscriptionStatus::Paused,
-                        fn (Subscription $subscription): mixed => $subscription->unpause(),
+                        fn (string $subscriptionId): mixed => app(SubscriptionsApi::class)->unpauseSubscription($subscriptionId),
                     );
 
                     Notification::make()
@@ -77,10 +78,7 @@ final class ListSubscriptions extends ListRecords
     }
 
     /**
-     * Transition every subscription in the given status through the domain
-     * transition, chunked and scoped exactly like the resource table.
-     *
-     * @param  callable(Subscription): mixed  $transition
+     * @param  callable(string): mixed  $transition
      * @return array{succeeded: int, failed: int}
      */
     private static function transitionSubscriptionsInChunks(SubscriptionStatus $from, callable $transition): array
@@ -91,10 +89,10 @@ final class ListSubscriptions extends ListRecords
         SubscriptionResource::getEloquentQuery()
             ->where('chip_status', $from->value)
             ->chunkById(100, function (Collection $subscriptions) use ($transition, &$succeeded, &$failed): void {
-                /** @var Collection<int, Subscription> $subscriptions */
+                /** @var Collection<int, Model> $subscriptions */
                 foreach ($subscriptions as $subscription) {
                     try {
-                        $transition($subscription);
+                        $transition((string) $subscription->getKey());
                         $succeeded++;
                     } catch (Throwable $exception) {
                         report($exception);

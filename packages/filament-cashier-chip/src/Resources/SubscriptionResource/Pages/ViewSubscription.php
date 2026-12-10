@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashierChip\Resources\SubscriptionResource\Pages;
 
-use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\CashierChip\Features\Subscriptions\Api\SubscriptionsApi;
 use AIArmada\FilamentCashierChip\Resources\SubscriptionResource;
+use BackedEnum;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\DateTimePicker;
@@ -16,6 +16,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 use LogicException;
 use Override;
 
@@ -26,10 +27,7 @@ final class ViewSubscription extends ViewRecord
     #[Override]
     public function getTitle(): string
     {
-        /** @var Subscription $record */
-        $record = $this->getRecord();
-
-        return sprintf('Subscription: %s', $record->type);
+        return sprintf('Subscription: %s', (string) $this->getRecord()->getAttribute('type'));
     }
 
     public function getHeadingIcon(): Heroicon
@@ -37,27 +35,36 @@ final class ViewSubscription extends ViewRecord
         return Heroicon::OutlinedCreditCard;
     }
 
-    private function ownedSubscription(): Subscription
+    private function recordDate(string $attribute): ?CarbonImmutable
     {
-        /** @var Subscription $record */
-        $record = $this->getRecord();
+        return self::dateValue($this->getRecord(), $attribute);
+    }
 
-        if (! OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->enabled) {
-            return $record;
+    private function recordStatus(): ?string
+    {
+        return self::statusValue($this->getRecord());
+    }
+
+    private static function dateValue(Model $record, string $attribute): ?CarbonImmutable
+    {
+        $value = $record->getAttribute($attribute);
+
+        if ($value instanceof CarbonImmutable) {
+            return $value;
         }
 
-        $guarded = OwnerWriteGuard::findOrFailForOwner(
-            Subscription::class,
-            (string) $record->getKey(),
-            includeGlobal: OwnerScopeConfigFactory::fromConfig('cashier-chip.owner')->includeGlobal,
-            message: 'Subscription is not accessible in the current owner scope.',
-        );
+        return $value instanceof DateTimeInterface ? CarbonImmutable::instance($value) : null;
+    }
 
-        if (! $guarded instanceof Subscription) {
-            throw new LogicException('Guarded subscription must be a CHIP subscription.');
+    private static function statusValue(Model $record): ?string
+    {
+        $status = $record->getAttribute('chip_status');
+
+        if ($status instanceof BackedEnum) {
+            return (string) $status->value;
         }
 
-        return $guarded;
+        return is_string($status) ? $status : null;
     }
 
     #[Override]
@@ -73,25 +80,17 @@ final class ViewSubscription extends ViewRecord
                     ->requiresConfirmation()
                     ->modalHeading('Cancel Subscription')
                     ->modalDescription('This will cancel the subscription at the end of the current billing period. The customer will retain access until then.')
-                    ->visible(function (): bool {
-                        /** @var Subscription $record */
-                        $record = $this->getRecord();
-
-                        return ! $record->canceled();
-                    })
+                    ->visible(fn (): bool => ! app(SubscriptionsApi::class)->subscriptionCanceled($this->recordDate('ends_at')))
                     ->action(function (): void {
-                        /** @var Subscription $subscription */
-                        $subscription = $this->ownedSubscription();
-
-                        if ($subscription->canceled()) {
+                        if (app(SubscriptionsApi::class)->subscriptionCanceled($this->recordDate('ends_at'))) {
                             return;
                         }
 
-                        $subscription->cancel();
+                        $result = app(SubscriptionsApi::class)->cancelSubscription((string) $this->getRecord()->getKey());
 
                         Notification::make()
                             ->title('Subscription Canceled')
-                            ->body('The subscription will end at ' . ($subscription->ends_at ?? throw new LogicException('Canceled subscription has no end date.'))->format('Y-m-d H:i'))
+                            ->body('The subscription will end at ' . ($result->ends_at ?? throw new LogicException('Canceled subscription has no end date.'))->format('Y-m-d H:i'))
                             ->success()
                             ->send();
 
@@ -107,21 +106,13 @@ final class ViewSubscription extends ViewRecord
                     ->requiresConfirmation()
                     ->modalHeading('Cancel Subscription Immediately')
                     ->modalDescription('This will immediately cancel the subscription. The customer will lose access right away.')
-                    ->visible(function (): bool {
-                        /** @var Subscription $record */
-                        $record = $this->getRecord();
-
-                        return ! $record->ended();
-                    })
+                    ->visible(fn (): bool => ! app(SubscriptionsApi::class)->subscriptionEnded($this->recordDate('ends_at')))
                     ->action(function (): void {
-                        /** @var Subscription $subscription */
-                        $subscription = $this->ownedSubscription();
-
-                        if ($subscription->ended()) {
+                        if (app(SubscriptionsApi::class)->subscriptionEnded($this->recordDate('ends_at'))) {
                             return;
                         }
 
-                        $subscription->cancelNow();
+                        app(SubscriptionsApi::class)->cancelSubscriptionNow((string) $this->getRecord()->getKey());
 
                         Notification::make()
                             ->title('Subscription Canceled Immediately')
@@ -141,21 +132,13 @@ final class ViewSubscription extends ViewRecord
                     ->requiresConfirmation()
                     ->modalHeading('Resume Subscription')
                     ->modalDescription('This will resume the subscription if it is within its grace period.')
-                    ->visible(function (): bool {
-                        /** @var Subscription $record */
-                        $record = $this->getRecord();
-
-                        return $record->onGracePeriod();
-                    })
+                    ->visible(fn (): bool => app(SubscriptionsApi::class)->subscriptionOnGracePeriod($this->recordDate('ends_at')))
                     ->action(function (): void {
-                        /** @var Subscription $subscription */
-                        $subscription = $this->ownedSubscription();
-
-                        if (! $subscription->onGracePeriod()) {
+                        if (! app(SubscriptionsApi::class)->subscriptionOnGracePeriod($this->recordDate('ends_at'))) {
                             return;
                         }
 
-                        $subscription->resume();
+                        app(SubscriptionsApi::class)->resumeSubscription((string) $this->getRecord()->getKey());
 
                         Notification::make()
                             ->title('Subscription Resumed')
@@ -174,20 +157,20 @@ final class ViewSubscription extends ViewRecord
                     ->color('warning')
                     ->requiresConfirmation()
                     ->visible(function (): bool {
-                        /** @var Subscription $record */
-                        $record = $this->getRecord();
+                        $api = app(SubscriptionsApi::class);
 
-                        return ! $record->paused() && $record->active();
+                        return ! $api->subscriptionPaused($this->recordStatus())
+                            && $api->subscriptionActive($this->recordStatus(), $this->recordDate('ends_at'));
                     })
                     ->action(function (): void {
-                        /** @var Subscription $subscription */
-                        $subscription = $this->ownedSubscription();
+                        $api = app(SubscriptionsApi::class);
 
-                        if ($subscription->paused() || ! $subscription->active()) {
+                        if ($api->subscriptionPaused($this->recordStatus())
+                            || ! $api->subscriptionActive($this->recordStatus(), $this->recordDate('ends_at'))) {
                             return;
                         }
 
-                        $subscription->pause();
+                        $api->pauseSubscription((string) $this->getRecord()->getKey());
 
                         Notification::make()
                             ->title('Subscription Paused')
@@ -205,21 +188,13 @@ final class ViewSubscription extends ViewRecord
                     ->icon('heroicon-o-play')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->visible(function (): bool {
-                        /** @var Subscription $record */
-                        $record = $this->getRecord();
-
-                        return $record->paused();
-                    })
+                    ->visible(fn (): bool => app(SubscriptionsApi::class)->subscriptionPaused($this->recordStatus()))
                     ->action(function (): void {
-                        /** @var Subscription $subscription */
-                        $subscription = $this->ownedSubscription();
-
-                        if (! $subscription->paused()) {
+                        if (! app(SubscriptionsApi::class)->subscriptionPaused($this->recordStatus())) {
                             return;
                         }
 
-                        $subscription->unpause();
+                        app(SubscriptionsApi::class)->unpauseSubscription((string) $this->getRecord()->getKey());
 
                         Notification::make()
                             ->title('Subscription Unpaused')
@@ -244,20 +219,17 @@ final class ViewSubscription extends ViewRecord
                         ->minDate(CarbonImmutable::now())
                         ->default(fn (): CarbonImmutable => CarbonImmutable::now()->addDays(14)),
                 ])
-                ->visible(function (): bool {
-                    /** @var Subscription $record */
-                    $record = $this->getRecord();
-
-                    return $record->onTrial() || $record->trial_ends_at === null;
-                })
+                ->visible(fn (): bool => app(SubscriptionsApi::class)->subscriptionOnTrial($this->recordDate('trial_ends_at'))
+                    || $this->getRecord()->getAttribute('trial_ends_at') === null)
                 ->action(function (array $data): void {
-                    /** @var Subscription $subscription */
-                    $subscription = $this->ownedSubscription();
-                    $subscription->extendTrial(CarbonImmutable::parse($data['trial_ends_at']));
+                    $result = app(SubscriptionsApi::class)->extendSubscriptionTrial(
+                        (string) $this->getRecord()->getKey(),
+                        CarbonImmutable::parse($data['trial_ends_at']),
+                    );
 
                     Notification::make()
                         ->title('Trial Extended')
-                        ->body('The trial has been extended to ' . ($subscription->trial_ends_at ?? throw new LogicException('Extended trial has no end date.'))->format('Y-m-d H:i'))
+                        ->body('The trial has been extended to ' . ($result->trial_ends_at ?? throw new LogicException('Extended trial has no end date.'))->format('Y-m-d H:i'))
                         ->success()
                         ->send();
 
@@ -273,16 +245,9 @@ final class ViewSubscription extends ViewRecord
                 ->requiresConfirmation()
                 ->modalHeading('End Trial Period')
                 ->modalDescription('This will immediately end the trial period and convert the subscription to a paid subscription.')
-                ->visible(function (): bool {
-                    /** @var Subscription $record */
-                    $record = $this->getRecord();
-
-                    return $record->onTrial();
-                })
+                ->visible(fn (): bool => app(SubscriptionsApi::class)->subscriptionOnTrial($this->recordDate('trial_ends_at')))
                 ->action(function (): void {
-                    /** @var Subscription $subscription */
-                    $subscription = $this->ownedSubscription();
-                    $subscription->endTrial();
+                    app(SubscriptionsApi::class)->endSubscriptionTrial((string) $this->getRecord()->getKey());
 
                     Notification::make()
                         ->title('Trial Ended')
@@ -307,20 +272,20 @@ final class ViewSubscription extends ViewRecord
                         ->helperText('Enter the Chip price ID for the new plan'),
                 ])
                 ->visible(function (): bool {
-                    /** @var Subscription $record */
-                    $record = $this->getRecord();
+                    $api = app(SubscriptionsApi::class);
 
-                    return $record->active() || $record->onTrial();
+                    return $api->subscriptionActive($this->recordStatus(), $this->recordDate('ends_at'))
+                        || $api->subscriptionOnTrial($this->recordDate('trial_ends_at'));
                 })
                 ->action(function (array $data): void {
-                    /** @var Subscription $subscription */
-                    $subscription = $this->ownedSubscription();
+                    $api = app(SubscriptionsApi::class);
 
-                    if (! $subscription->active() && ! $subscription->onTrial()) {
+                    if (! $api->subscriptionActive($this->recordStatus(), $this->recordDate('ends_at'))
+                        && ! $api->subscriptionOnTrial($this->recordDate('trial_ends_at'))) {
                         return;
                     }
 
-                    $subscription->swap($data['price']);
+                    $api->swapSubscriptionPlan((string) $this->getRecord()->getKey(), (string) $data['price']);
 
                     Notification::make()
                         ->title('Plan Swapped')
@@ -342,23 +307,21 @@ final class ViewSubscription extends ViewRecord
                         ->numeric()
                         ->required()
                         ->minValue(1)
-                        ->default(fn (): int => $this->getRecord()->quantity ?? 1),
+                        ->default(fn (): int => (int) ($this->getRecord()->getAttribute('quantity') ?? 1)),
                 ])
                 ->visible(function (): bool {
-                    /** @var Subscription $record */
-                    $record = $this->getRecord();
+                    $chipPrice = $this->getRecord()->getAttribute('chip_price');
 
-                    return $record->hasSinglePrice();
+                    return app(SubscriptionsApi::class)->subscriptionHasSinglePrice(is_string($chipPrice) ? $chipPrice : null);
                 })
                 ->action(function (array $data): void {
-                    /** @var Subscription $subscription */
-                    $subscription = $this->ownedSubscription();
+                    $chipPrice = $this->getRecord()->getAttribute('chip_price');
 
-                    if (! $subscription->hasSinglePrice()) {
+                    if (! app(SubscriptionsApi::class)->subscriptionHasSinglePrice(is_string($chipPrice) ? $chipPrice : null)) {
                         return;
                     }
 
-                    $subscription->updateQuantity((int) $data['quantity']);
+                    app(SubscriptionsApi::class)->updateSubscriptionQuantity((string) $this->getRecord()->getKey(), (int) $data['quantity']);
 
                     Notification::make()
                         ->title('Quantity Updated')
@@ -375,9 +338,7 @@ final class ViewSubscription extends ViewRecord
                 ->label('Sync Status')
                 ->icon('heroicon-o-arrow-path')
                 ->action(function (): void {
-                    /** @var Subscription $subscription */
-                    $subscription = $this->ownedSubscription();
-                    $subscription->syncChipStatus();
+                    app(SubscriptionsApi::class)->syncSubscriptionChipStatus((string) $this->getRecord()->getKey());
 
                     Notification::make()
                         ->title('Status Synced')
