@@ -15,6 +15,7 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
+        $app->bind(Api\PayoutSettingsAdministration::class, Actions\UpdateAffiliatePayoutSettings::class);
         $app->bind(Api\AnnualPayoutReader::class, Queries\ReadAnnualPayouts::class);
         $app->bind(Api\PayoutAccountingReader::class, Queries\ReadPayoutAccounting::class);
         $app->bind(Api\PayoutReservationReader::class, Queries\ReadPayoutReservation::class);

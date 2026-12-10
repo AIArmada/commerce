@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Pages;
 
-use AIArmada\Affiliates\Features\Payouts\Actions\UpdateAffiliatePayoutSettings;
+use AIArmada\Affiliates\Features\Payouts\Api\PayoutSettingsAdministration;
 use AIArmada\Affiliates\Settings\AffiliatePayoutSettings;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use BackedEnum;
@@ -100,7 +100,7 @@ class ManageAffiliatePayoutSettings extends Page
         /** @var array<string, mixed> $state */
         $state = $this->getSchema('form')?->getState() ?? $this->data ?? [];
 
-        $dropped = app(UpdateAffiliatePayoutSettings::class)->execute($state);
+        $dropped = app(PayoutSettingsAdministration::class)->execute($state);
 
         if ($dropped !== []) {
             Notification::make()

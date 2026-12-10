@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Payouts\Actions;
 
+use AIArmada\Affiliates\Features\Payouts\Api\PayoutSettingsAdministration;
 use AIArmada\Affiliates\Settings\AffiliatePayoutSettings;
 
-final readonly class UpdateAffiliatePayoutSettings
+final readonly class UpdateAffiliatePayoutSettings implements PayoutSettingsAdministration
 {
+    public function __construct(private AffiliatePayoutSettings $settings) {}
+
     /**
      * @param  array<string, mixed>  $state
      * @return list<string>
@@ -16,7 +19,7 @@ final readonly class UpdateAffiliatePayoutSettings
     {
         [$map, $dropped] = $this->normalizeMap($state['minimum_amounts_by_currency'] ?? []);
 
-        $settings = app(AffiliatePayoutSettings::class);
+        $settings = $this->settings;
         $settings->minimumAmount = max(0, (int) ($state['minimum_amount'] ?? 0));
         $settings->minimumAmountsByCurrency = $map;
         $settings->save();

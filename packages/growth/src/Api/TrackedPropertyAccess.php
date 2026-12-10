@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Growth\Api;
 
+use AIArmada\Growth\Models\Experiment;
 use Illuminate\Database\Eloquent\Builder;
 
 interface TrackedPropertyAccess
@@ -37,8 +38,8 @@ interface TrackedPropertyAccess
      * per-row owner correlation against the tracked-property table stays inside the
      * EXISTS subquery; it cannot be reduced to an ID list without losing that correlation.
      *
-     * @param  Builder<\AIArmada\Growth\Models\Experiment>  $query
-     * @return Builder<\AIArmada\Growth\Models\Experiment>
+     * @param  Builder<Experiment>  $query
+     * @return Builder<Experiment>
      */
     public function filterExperimentsByTrackedPropertyName(Builder $query, string $search): Builder;
 }

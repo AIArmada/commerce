@@ -14,6 +14,7 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
+        $app->bind(Api\BonusSettingsAdministration::class, Actions\UpdateAffiliateBonusSettings::class);
         $app->bind(Api\CommissionTemplateAdministration::class, Actions\AdministerCommissionTemplates::class);
         $app->bind(Api\CommissionTemplateReader::class, Queries\CommissionTemplateQuery::class);
         $app->bind(Api\VolumeTierAdministration::class, Actions\AdministerVolumeTier::class);

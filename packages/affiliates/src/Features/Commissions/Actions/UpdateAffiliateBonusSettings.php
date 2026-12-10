@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Commissions\Actions;
 
+use AIArmada\Affiliates\Features\Commissions\Api\BonusSettingsAdministration;
 use AIArmada\Affiliates\Settings\AffiliateBonusSettings;
 
-final readonly class UpdateAffiliateBonusSettings
+final readonly class UpdateAffiliateBonusSettings implements BonusSettingsAdministration
 {
+    public function __construct(private AffiliateBonusSettings $settings) {}
+
     /**
      * @param  array<string, mixed>  $state
      * @return list<string>
@@ -16,7 +19,7 @@ final readonly class UpdateAffiliateBonusSettings
     {
         [$positions, $dropped] = $this->normalizePositions($state['top_performer_positions'] ?? []);
 
-        $settings = app(AffiliateBonusSettings::class);
+        $settings = $this->settings;
         $settings->topPerformerEnabled = (bool) ($state['top_performer_enabled'] ?? false);
         $settings->topPerformerPositions = $positions;
         $settings->topPerformerMinRevenue = max(0, (int) ($state['top_performer_min_revenue'] ?? 0));

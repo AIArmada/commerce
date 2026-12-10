@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\Pages;
 
-use AIArmada\Affiliates\Features\Commissions\Actions\UpdateAffiliateBonusSettings;
+use AIArmada\Affiliates\Features\Commissions\Api\BonusSettingsAdministration;
 use AIArmada\Affiliates\Settings\AffiliateBonusSettings;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use BackedEnum;
@@ -214,7 +214,7 @@ class ManageAffiliateBonusSettings extends Page
         /** @var array<string, mixed> $state */
         $state = $this->getSchema('form')?->getState() ?? $this->data ?? [];
 
-        $dropped = app(UpdateAffiliateBonusSettings::class)->execute($state);
+        $dropped = app(BonusSettingsAdministration::class)->execute($state);
 
         if ($dropped !== []) {
             Notification::make()

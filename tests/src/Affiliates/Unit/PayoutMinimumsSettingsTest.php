@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Features\Payouts\Api\PayoutSettingsAdministration;
 use AIArmada\Affiliates\Settings\AffiliatePayoutSettings;
 use AIArmada\Affiliates\Support\PayoutMinimums;
 use Illuminate\Support\Facades\Artisan;
@@ -39,6 +40,17 @@ describe('PayoutMinimums settings', function (): void {
 
         expect(PayoutMinimums::forCurrency('USD'))->toBe(10000)
             ->and(PayoutMinimums::forCurrency('MYR'))->toBe(5000);
+    });
+
+    it('persists normalized minimums through the public settings API', function (): void {
+        $dropped = app(PayoutSettingsAdministration::class)->execute([
+            'minimum_amount' => 7000,
+            'minimum_amounts_by_currency' => [' usd ' => 20000, 'XX' => 500, 'MYR' => -1],
+        ]);
+
+        expect($dropped)->toBe(['XX', 'MYR'])
+            ->and(PayoutMinimums::forCurrency('USD'))->toBe(20000)
+            ->and(PayoutMinimums::forCurrency('MYR'))->toBe(7000);
     });
 
     it('prefers settings values once saved', function (): void {
