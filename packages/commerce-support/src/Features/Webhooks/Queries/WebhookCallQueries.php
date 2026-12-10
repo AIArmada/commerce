@@ -13,6 +13,7 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;
+use Spatie\WebhookClient\Models\WebhookCall;
 
 final readonly class WebhookCallQueries implements ReadWebhookCalls
 {
@@ -146,7 +147,7 @@ final readonly class WebhookCallQueries implements ReadWebhookCalls
             ->all());
     }
 
-    public static function recordFrom(WebhookRecord $record): WebhookCallRecord
+    public static function recordFrom(WebhookCall $record): WebhookCallRecord
     {
         $extension = [];
 

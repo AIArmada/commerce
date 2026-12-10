@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\CommerceSupport\Features\Webhooks\Actions;
 
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ProcessWebhookCall;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookCallRecord;
+use AIArmada\CommerceSupport\Features\Webhooks\Queries\WebhookCallQueries;
 use Carbon\CarbonImmutable;
+use Closure;
 use DateTimeInterface;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -13,13 +17,80 @@ use Lorisleiva\Actions\Concerns\AsAction;
 use Spatie\WebhookClient\Models\WebhookCall;
 use Throwable;
 
-final readonly class ProcessWebhookCallAction
+final readonly class ProcessWebhookCallAction implements ProcessWebhookCall
 {
     use AsAction;
 
     private const STALE_PROCESSING_MINUTES = 30;
 
     private const MAX_COLLISION_RETRIES = 5;
+
+    /**
+     * @param  Closure(string, array<string, mixed>): void  $processEvent
+     * @param  (Closure(array<string, mixed>): string)|null  $extractEventType
+     * @param  (Closure(array<string, mixed>): (string|null))|null  $extractEventId
+     * @param  (Closure(array<string, mixed>): array{0: string|null, 1: string|null})|null  $extractOwner
+     * @param  (Closure(WebhookCallRecord, string, array<string, mixed>): array<string, mixed>)|null  $claimAttributes
+     * @param  (Closure(?Throwable, float): array<string, mixed>)|null  $outcomeAttributes
+     */
+    public function process(
+        int $webhookCallId,
+        Closure $processEvent,
+        ?Closure $extractEventType = null,
+        ?Closure $extractEventId = null,
+        ?Closure $extractOwner = null,
+        ?Closure $claimAttributes = null,
+        ?Closure $outcomeAttributes = null,
+    ): void {
+        $webhookCall = WebhookCall::query()->find($webhookCallId);
+
+        if ($webhookCall === null) {
+            return;
+        }
+
+        $this->handle(
+            webhookCall: $webhookCall,
+            extractEventType: $extractEventType ?? self::defaultExtractEventType(...),
+            extractEventId: $extractEventId ?? self::defaultExtractEventId(...),
+            processEvent: $processEvent,
+            extractOwner: $extractOwner,
+            claimAttributes: $claimAttributes === null
+                ? null
+                : fn (WebhookCall $call, string $eventType, array $payload): array => $claimAttributes(WebhookCallQueries::recordFrom($call), $eventType, $payload),
+            outcomeAttributes: $outcomeAttributes,
+        );
+    }
+
+    /** @param array<string, mixed> $payload */
+    private static function defaultExtractEventType(array $payload): string
+    {
+        foreach (['event_type', 'event', 'type'] as $key) {
+            $eventType = $payload[$key] ?? null;
+
+            if (is_string($eventType) && $eventType !== '') {
+                return $eventType;
+            }
+        }
+
+        return 'unknown';
+    }
+
+    /** @param array<string, mixed> $payload */
+    private static function defaultExtractEventId(array $payload): ?string
+    {
+        $candidates = [
+            $payload['event_id'] ?? null,
+            $payload['id'] ?? null,
+        ];
+
+        foreach ($candidates as $candidate) {
+            if (is_scalar($candidate) && (string) $candidate !== '') {
+                return (string) $candidate;
+            }
+        }
+
+        return null;
+    }
 
     /**
      * Canonical owner key for the dedup unique.
