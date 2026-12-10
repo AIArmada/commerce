@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Inventory\Fixtures\InventoryItem;
 use AIArmada\Inventory\Enums\MovementType;
 use AIArmada\Inventory\Exceptions\InsufficientInventoryException;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Inventory\Features\Stock\Events\InventoryAdjusted;
 use AIArmada\Inventory\Features\Stock\Events\InventoryReceived;
 use AIArmada\Inventory\Features\Stock\Events\InventoryShipped;
@@ -50,6 +51,20 @@ describe('InventoryService', function (): void {
 
         expect($receipt->to_location_id)->toBe($shipment->from_location_id)
             ->and($this->inventoryService->getTotalAvailable($this->item))->toBe(3);
+    });
+
+    it('reports scalar total available through the stock api', function (): void {
+        $api = app(StockApi::class);
+
+        expect($api->totalAvailable($this->item->getMorphClass(), (string) $this->item->id))->toBe(0);
+
+        $this->inventoryService->receive($this->item, $this->locationA->id, 20);
+        $level = $this->inventoryService->getLevel($this->item, $this->locationA->id);
+        expect($level)->not->toBeNull();
+        app(ReservationStockStore::class)->reserve($level->id, 5);
+
+        expect($api->totalAvailable($this->item->getMorphClass(), (string) $this->item->id))->toBe(15)
+            ->and($this->inventoryService->getTotalAvailable($this->item))->toBe(15);
     });
 
     it('receives inventory and records movement', function (): void {
