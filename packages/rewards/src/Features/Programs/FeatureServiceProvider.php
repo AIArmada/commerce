@@ -8,16 +8,15 @@ use AIArmada\Rewards\Features\Programs\Api\RewardProgramDirectoryApi;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Features\Programs\Queries\RewardProgramDirectoryQuery;
 use AIArmada\Rewards\Features\Programs\Queries\RewardProgramLockQuery;
-use AIArmada\Rewards\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(RewardProgramLockApi::class, RewardProgramLockQuery::class);
         $app->bind(RewardProgramDirectoryApi::class, RewardProgramDirectoryQuery::class);
     }
-
-    public function boot(Application $app): void {}
 }

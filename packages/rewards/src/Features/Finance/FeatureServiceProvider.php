@@ -12,18 +12,17 @@ use AIArmada\Rewards\Features\Finance\Api\RewardPayoutQueryApi;
 use AIArmada\Rewards\Features\Finance\Queries\RewardBudgetReadQuery;
 use AIArmada\Rewards\Features\Finance\Queries\RewardPayeeSelectionQuery;
 use AIArmada\Rewards\Features\Finance\Queries\RewardPayoutQuery;
-use AIArmada\Rewards\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(RewardBudgetApi::class, ManageRewardBudget::class);
         $app->bind(RewardBudgetReadApi::class, RewardBudgetReadQuery::class);
         $app->bind(RewardPayoutQueryApi::class, RewardPayoutQuery::class);
         $app->bind(RewardPayeeSelectionApi::class, RewardPayeeSelectionQuery::class);
     }
-
-    public function boot(Application $app): void {}
 }

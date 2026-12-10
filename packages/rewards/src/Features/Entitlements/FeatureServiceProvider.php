@@ -12,18 +12,17 @@ use AIArmada\Rewards\Features\Entitlements\Api\RewardDisputeApi;
 use AIArmada\Rewards\Features\Entitlements\Api\RewardPointsEntitlementApi;
 use AIArmada\Rewards\Features\Entitlements\Queries\RewardAwardLockQuery;
 use AIArmada\Rewards\Features\Entitlements\Queries\RewardDecisionHistoryQuery;
-use AIArmada\Rewards\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(RewardAwardLockApi::class, RewardAwardLockQuery::class);
         $app->bind(RewardDecisionHistoryApi::class, RewardDecisionHistoryQuery::class);
         $app->bind(RewardDisputeApi::class, RecordConsumedPointsDispute::class);
         $app->bind(RewardPointsEntitlementApi::class, ManagePointsEntitlements::class);
     }
-
-    public function boot(Application $app): void {}
 }

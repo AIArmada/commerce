@@ -6,15 +6,14 @@ namespace AIArmada\Rewards\Features\Enrollment;
 
 use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
 use AIArmada\Rewards\Features\Enrollment\Queries\RewardEnrollmentConsentQuery;
-use AIArmada\Rewards\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(RewardEnrollmentConsentApi::class, RewardEnrollmentConsentQuery::class);
     }
-
-    public function boot(Application $app): void {}
 }
