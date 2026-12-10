@@ -16,6 +16,7 @@ use AIArmada\Signals\Support\SignalCurrency;
 use AIArmada\Signals\Support\SignalReportRevenue;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\LazyCollection;
 
 final class ContentPerformanceReportService implements ContentPerformanceReportRead, ReportInterface
@@ -40,9 +41,9 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
      */
     public function summary(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $savedReportId = null): array
     {
-        $grouped = $this->getTableQuery($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId)->toBase();
+        $grouped = $this->getTableQuery($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId);
 
-        $totals = $grouped->newQuery()
+        $totals = DB::query()
             ->fromSub($grouped, 'content_groups')
             ->select('tracked_property_id')
             ->selectRaw('COUNT(*) as paths')

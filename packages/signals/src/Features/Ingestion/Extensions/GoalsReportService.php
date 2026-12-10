@@ -14,6 +14,7 @@ use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Support\SignalCurrency;
 use AIArmada\Signals\Support\SignalReportRevenue;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 final class GoalsReportService implements GoalsReportRead, ReportInterface
 {
@@ -99,12 +100,12 @@ final class GoalsReportService implements GoalsReportRead, ReportInterface
         return array_values(collect($this->configuration->goals($trackedPropertyId))
             ->map(function (GoalDefinition $goal) use ($from, $until, $signalSegmentId): array {
                 $query = $this->goalEventQuery($goal, $from, $until, $signalSegmentId);
-                $ranked = $query->toBase()
+                $ranked = $query
                     ->select(['occurred_at', 'revenue_minor'])
                     ->selectRaw('UPPER(currency) as currency')
                     ->selectRaw('ROW_NUMBER() OVER (PARTITION BY COALESCE(signal_identity_id, signal_session_id, id) ORDER BY id) as actor_rank');
 
-                $metrics = $ranked->newQuery()
+                $metrics = DB::query()
                     ->fromSub($ranked, 'goal_events')
                     ->select('currency')
                     ->selectRaw('COUNT(*) as goal_hits')

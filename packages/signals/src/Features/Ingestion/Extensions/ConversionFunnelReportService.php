@@ -292,9 +292,7 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
         return $this->baseQuery($trackedPropertyId, $from, $until, $signalSegmentId)
             ->where(function (Builder $query) use ($steps): void {
                 foreach ($steps as $index => $step) {
-                    $method = $index === 0 ? 'where' : 'orWhere';
-
-                    $query->{$method}(function (Builder $stepQuery) use ($step): void {
+                    $applyStep = function (Builder $stepQuery) use ($step): void {
                         $stepQuery->where('event_name', $step['event_name']);
 
                         if ($step['event_category'] !== null) {
@@ -302,7 +300,13 @@ final class ConversionFunnelReportService implements ConversionFunnelReportRead,
                         }
 
                         $this->conditionQueryService->apply($stepQuery, $step['conditions'], $step['condition_match_type']);
-                    });
+                    };
+
+                    if ($index === 0) {
+                        $query->where($applyStep);
+                    } else {
+                        $query->orWhere($applyStep);
+                    }
                 }
             })
             ->orderBy('occurred_at')

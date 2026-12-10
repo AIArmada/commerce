@@ -14,6 +14,7 @@ use AIArmada\Signals\Support\SignalCurrency;
 use AIArmada\Signals\Support\SignalReportRevenue;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Connection;
+use stdClass;
 
 final class SignalsDashboardService implements DashboardRead
 {
@@ -45,11 +46,10 @@ final class SignalsDashboardService implements DashboardRead
                 ->selectRaw('COALESCE(SUM(events), 0) as events')
                 ->selectRaw('COALESCE(SUM(conversions), 0) as conversions')
                 ->selectRaw('COALESCE(SUM(revenue_minor), 0) as revenue_minor')
-                ->groupByRaw('UPPER(currency)')
-                ->toBase();
+                ->groupByRaw('UPPER(currency)');
 
             $snapshot = function () use ($query, $trackedPropertyId, $startAt, $endAt, $propertyCurrency): array {
-                $rows = $query->get()->all();
+                $rows = $query->get()->map(static fn (SignalDailyMetric $row): stdClass => (object) $row->getAttributes())->all();
 
                 $sessions = 0;
                 $events = 0;
@@ -122,14 +122,22 @@ final class SignalsDashboardService implements DashboardRead
                 $query->where('tracked_property_id', $trackedPropertyId);
             }
 
-            $baseQuery = $query->toBase();
-            $rows = OwnerCache::rememberQuery(
-                OwnerContext::resolve(),
-                'signals.dashboard.trend',
-                60,
-                $baseQuery,
-                fn (): array => $baseQuery->get()->all(),
-            );
+            $connection = $query->getConnection();
+            $snapshot = static fn (): array => $query->get()->map(static fn (SignalDailyMetric $row): stdClass => (object) $row->getAttributes())->all();
+
+            if (! $connection instanceof Connection || $connection->transactionLevel() > 0) {
+                $rows = $snapshot();
+            } else {
+                $key = hash('sha256', serialize([
+                    $connection->getName(),
+                    $connection->getDatabaseName(),
+                    $connection->getTablePrefix(),
+                    $query->toSql(),
+                    $query->getBindings(),
+                ]));
+
+                $rows = OwnerCache::remember(OwnerContext::resolve(), 'signals.dashboard.trend.' . $key, 60, $snapshot);
+            }
 
             $periods = [];
 

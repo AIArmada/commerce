@@ -51,10 +51,9 @@ final class SignalReportRevenue
             ->selectRaw('UPPER(currency) as currency')
             ->selectRaw('COALESCE(SUM(revenue_minor), 0) as revenue_minor')
             ->groupByRaw('UPPER(currency)')
-            ->toBase()
             ->get();
 
-        return self::fromCurrencyRows($rows->all());
+        return self::fromCurrencyRows($rows->map(static fn (Model $row): stdClass => (object) $row->getAttributes())->all());
     }
 
     /**

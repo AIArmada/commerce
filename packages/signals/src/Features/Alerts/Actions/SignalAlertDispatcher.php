@@ -129,13 +129,12 @@ final readonly class SignalAlertDispatcher
             ->select(['channel', 'status'])
             ->selectRaw('COUNT(*) AS delivery_count')
             ->groupBy('channel', 'status')
-            ->toBase()
             ->get();
         $results = ['database' => ['status' => 'created']];
         $notified = ['database'];
 
         foreach ($deliveries->groupBy('channel') as $channel => $channelDeliveries) {
-            $counts = $channelDeliveries->mapWithKeys(static fn ($row): array => [(string) $row->status => (int) $row->delivery_count])->all();
+            $counts = $channelDeliveries->mapWithKeys(static fn (SignalAlertDelivery $row): array => [(string) $row->status => (int) $row->getAttribute('delivery_count')])->all();
             $total = array_sum($counts);
             $status = match (true) {
                 ($counts['dead'] ?? 0) > 0 => 'failed',

@@ -139,12 +139,17 @@ final class SignalCondition
                     return;
                 }
 
-                $method = $index === 0 ? 'where' : 'orWhere';
-                $nestedQuery->{$method}(function (Builder $conditionQuery) use ($condition): void {
+                $applyCondition = static function (Builder $conditionQuery) use ($condition): void {
                     if (! self::applySingle($conditionQuery, $condition)) {
                         self::failClosed($conditionQuery);
                     }
-                });
+                };
+
+                if ($index === 0) {
+                    $nestedQuery->where($applyCondition);
+                } else {
+                    $nestedQuery->orWhere($applyCondition);
+                }
             }
         });
     }

@@ -40,7 +40,6 @@ final readonly class CalculateEventMetric implements EventMetricQuery
             $totals = $query
                 ->selectRaw("SUM(CASE WHEN event_category = 'page_view' THEN 1 ELSE 0 END) as page_views")
                 ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions")
-                ->toBase()
                 ->first();
             $pageViews = (float) ($totals->page_views ?? 0);
 

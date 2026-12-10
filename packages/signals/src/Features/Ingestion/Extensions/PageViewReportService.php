@@ -78,7 +78,6 @@ final class PageViewReportService implements PageViewReportRead, ReportInterface
     public function summary(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null): array
     {
         $row = $this->baseQuery($trackedPropertyId, $from, $until)
-            ->toBase()
             ->selectRaw('COUNT(*) as total_page_views')
             ->selectRaw('COUNT(DISTINCT COALESCE(signal_identity_id, signal_session_id, id)) as total_visitors')
             ->selectRaw("COUNT(DISTINCT COALESCE(path, '/')) as total_pages")

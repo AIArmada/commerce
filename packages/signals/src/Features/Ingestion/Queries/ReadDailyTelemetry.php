@@ -67,14 +67,14 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
             ->selectRaw("SUM(CASE WHEN event_category = 'page_view' THEN 1 ELSE 0 END) as page_views")
             ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions")
             ->selectRaw('COUNT(DISTINCT signal_identity_id) as unique_identities')
-            ->groupBy('tracked_property_id')->toBase()->get()->keyBy('tracked_property_id');
+            ->groupBy('tracked_property_id')->get()->keyBy('tracked_property_id');
 
         $revenue = (clone $events)
             ->select('tracked_property_id')
             ->selectRaw('UPPER(currency) as currency')
             ->selectRaw('COALESCE(SUM(revenue_minor), 0) as revenue_minor')
             ->groupBy('tracked_property_id')->groupByRaw('UPPER(currency)')
-            ->toBase()->get()->groupBy('tracked_property_id');
+            ->get()->groupBy('tracked_property_id');
 
         $sessions = SignalSession::query()->forOwner()
             ->whereIn('tracked_property_id', $ids)
@@ -83,7 +83,7 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
             ->select('tracked_property_id')
             ->selectRaw('COUNT(*) as sessions')
             ->selectRaw('SUM(CASE WHEN bounced_at IS NOT NULL THEN 1 ELSE 0 END) as bounced_sessions')
-            ->groupBy('tracked_property_id')->toBase()->get()->keyBy('tracked_property_id');
+            ->groupBy('tracked_property_id')->get()->keyBy('tracked_property_id');
 
         $rows = [];
 
