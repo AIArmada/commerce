@@ -17,28 +17,55 @@ it('requires a deliberate first-party consent choice and stops browser batches a
     app()->bind(ConsentTokenResolver::class, RequestConsentTokenResolver::class);
     $property = TrackedProperty::query()->create(['name' => 'Consent preferences', 'slug' => 'consent-preferences']);
     config()->set('signals.integrations.browser.tracked_property.slug', $property->slug);
+    $cookieName = BrowserConsentCookie::nameFor($property->id);
     $this->app['router']->middleware('web')->get('/consent-test-page', static fn () => response(Blade::render('<html><body>@signalsTracker</body></html>')));
 
-    $this->get('/signals/privacy')->assertOk()->assertSee('not allowed')->assertCookieMissing(BrowserConsentCookie::NAME);
+    $this->get('/signals/privacy')->assertOk()->assertSee('not allowed')->assertCookieMissing($cookieName);
     $this->get('/consent-test-page')->assertOk()->assertDontSee('data-signals-tracker', false);
     $this->post('/signals/privacy', ['decision' => 'deny'])->assertRedirect(route('signals.consent.show'));
     expect(SignalConsent::query()->count())->toBe(0);
 
-    $response = $this->post('/signals/privacy', ['decision' => 'allow'])->assertRedirect(route('signals.consent.show'))->assertCookie(BrowserConsentCookie::NAME);
-    $cookie = $response->getCookie(BrowserConsentCookie::NAME);
+    $response = $this->post('/signals/privacy', ['decision' => 'allow'])->assertRedirect(route('signals.consent.show'))->assertCookie($cookieName);
+    $cookie = $response->getCookie($cookieName);
     expect($cookie)->not->toBeNull();
     $value = $cookie->getValue();
     $grant = SignalConsent::query()->sole();
     expect($grant->purposes)->toBe(['analytics']);
-    $this->withCookie(BrowserConsentCookie::NAME, $value)->get('/signals/privacy')->assertOk()->assertSee('currently allowed');
-    $page = $this->withCookie(BrowserConsentCookie::NAME, $value)->get('/consent-test-page')->assertOk()->assertSee('data-signals-tracker', false);
+    $this->withCookie($cookieName, $value)->get('/signals/privacy')->assertOk()->assertSee('currently allowed');
+    $page = $this->withCookie($cookieName, $value)->get('/consent-test-page')->assertOk()->assertSee('data-signals-tracker', false);
     expect($page->getContent())->not->toContain($value);
     $event = ['event_name' => 'custom.consent_preference', 'idempotency_key' => 'consent-preference-1', 'consent_revision' => $grant->revision()];
     $this->withCredentials()->postJson('/api/signals/collect/browser-batch', ['write_key' => $property->write_key, 'events' => [$event]])->assertAccepted()->assertJsonPath('receipts.0.status', 'pending');
 
-    $this->post('/signals/privacy', ['decision' => 'deny'])->assertRedirect(route('signals.consent.show'))->assertCookieExpired(BrowserConsentCookie::NAME);
+    $this->post('/signals/privacy', ['decision' => 'deny'])->assertRedirect(route('signals.consent.show'))->assertCookieExpired($cookieName);
     expect($grant->fresh()->status)->toBe('withdrawn')
         ->and(SignalInbox::query()->sole()->status)->toBe('discarded');
     $this->withCredentials()->postJson('/api/signals/collect/browser-batch', ['write_key' => $property->write_key, 'events' => [[...$event, 'idempotency_key' => 'consent-preference-2']]])->assertAccepted()->assertJsonPath('receipts.0.code', 'consent_denied');
     $this->get('/consent-test-page')->assertOk()->assertDontSee('data-signals-tracker', false);
+});
+
+it('keeps consent preferences and withdrawal isolated between properties on the same host', function (): void {
+    app()->bind(ConsentTokenResolver::class, RequestConsentTokenResolver::class);
+    $first = TrackedProperty::query()->create(['name' => 'First property', 'slug' => 'first-property']);
+    $second = TrackedProperty::query()->create(['name' => 'Second property', 'slug' => 'second-property']);
+    $firstName = BrowserConsentCookie::nameFor($first->id);
+    $secondName = BrowserConsentCookie::nameFor($second->id);
+    config()->set('signals.integrations.browser.tracked_property.slug', $first->slug);
+    $response = $this->post('/signals/privacy', ['decision' => 'allow'])->assertCookie($firstName);
+    $firstCookie = $response->getCookie($firstName);
+    expect($firstCookie)->not->toBeNull();
+    $this->withCookie($firstName, $firstCookie->getValue());
+
+    config()->set('signals.integrations.browser.tracked_property.slug', $second->slug);
+    $this->get('/signals/privacy')->assertOk()->assertSee('not allowed');
+    $response = $this->post('/signals/privacy', ['decision' => 'allow'])->assertCookie($secondName)->assertCookieMissing($firstName);
+    $secondCookie = $response->getCookie($secondName);
+    expect($secondCookie)->not->toBeNull();
+    $this->withCookie($secondName, $secondCookie->getValue());
+    $this->post('/signals/privacy', ['decision' => 'deny'])->assertCookieExpired($secondName)->assertCookieMissing($firstName);
+
+    config()->set('signals.integrations.browser.tracked_property.slug', $first->slug);
+    $this->get('/signals/privacy')->assertOk()->assertSee('currently allowed');
+    expect(SignalConsent::query()->where('tracked_property_id', $first->id)->sole()->status)->toBe('granted')
+        ->and(SignalConsent::query()->where('tracked_property_id', $second->id)->sole()->status)->toBe('withdrawn');
 });

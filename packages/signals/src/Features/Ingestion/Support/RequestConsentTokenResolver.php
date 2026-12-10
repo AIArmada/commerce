@@ -27,9 +27,9 @@ final class RequestConsentTokenResolver implements ConsentTokenResolver
 
         if ($token === null && $request instanceof Request && config('signals.integrations.browser.consent.enabled', false)
             && ! $request->routeIs('signals.collect.server-*')) {
-            $cookie = BrowserConsentCookie::read($request);
+            $cookie = BrowserConsentCookie::read($request, $propertyId);
 
-            if ($cookie !== null && $cookie->propertyId === $propertyId) {
+            if ($cookie !== null) {
                 $token = $cookie->token;
             }
         }

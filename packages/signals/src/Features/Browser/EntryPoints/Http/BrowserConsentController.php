@@ -46,8 +46,9 @@ final readonly class BrowserConsentController
         return OwnerContext::withOwner($this->owner(), function () use ($request, $decision): RedirectResponse {
             $property = $this->properties->resolve();
             abort_if($property === null, 404);
-            $previous = BrowserConsentCookie::read($request);
-            $subject = $previous !== null && $previous->propertyId === $property->id ? $previous->subject : null;
+            $previous = BrowserConsentCookie::read($request, $property->id);
+            $subject = $previous?->subject;
+            $cookieName = BrowserConsentCookie::nameFor($property->id);
             $response = redirect()->route('signals.consent.show')->header('Cache-Control', 'private, no-store');
 
             if ($decision === 'deny') {
@@ -55,14 +56,14 @@ final readonly class BrowserConsentController
                     $this->administration->withdraw($property->id, $subject);
                 }
 
-                return $response->withCookie(cookie()->forget(BrowserConsentCookie::NAME, '/'));
+                return $response->withCookie(cookie()->forget($cookieName, '/'));
             }
 
             $subject ??= bin2hex(random_bytes(32));
             $token = $this->administration->grant($property->id, $subject, ['analytics'], CarbonImmutable::now()->addDays(90));
             $cookie = new BrowserConsentCookie($property->id, $subject, $token);
 
-            return $response->withCookie(cookie(BrowserConsentCookie::NAME, $cookie->value(), 90 * 24 * 60, '/', null, $request->isSecure(), true, false, 'lax'));
+            return $response->withCookie(cookie($cookieName, $cookie->value(), 90 * 24 * 60, '/', null, $request->isSecure(), true, false, 'lax'));
         });
     }
 

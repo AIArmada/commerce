@@ -8,17 +8,20 @@ use Illuminate\Http\Request;
 
 final readonly class BrowserConsentCookie
 {
-    public const string NAME = 'signals_consent';
-
     public function __construct(
         public string $propertyId,
         public string $subject,
         public string $token,
     ) {}
 
-    public static function read(Request $request): ?self
+    public static function nameFor(string $propertyId): string
     {
-        $value = $request->cookies->get(self::NAME);
+        return 'signals_consent_' . str_replace('-', '', $propertyId);
+    }
+
+    public static function read(Request $request, string $propertyId): ?self
+    {
+        $value = $request->cookies->get(self::nameFor($propertyId));
 
         if (! is_string($value) || mb_strlen($value, '8bit') > 512) {
             return null;
@@ -26,7 +29,7 @@ final readonly class BrowserConsentCookie
 
         $parts = explode(':', $value);
 
-        if (count($parts) !== 3 || preg_match('/\A[0-9a-f-]{36}\z/', $parts[0]) !== 1
+        if (count($parts) !== 3 || $parts[0] !== $propertyId || preg_match('/\A[0-9a-f-]{36}\z/', $parts[0]) !== 1
             || preg_match('/\A[a-f0-9]{64}\z/', $parts[1]) !== 1 || preg_match('/\A[a-f0-9]{64}\z/', $parts[2]) !== 1) {
             return null;
         }
