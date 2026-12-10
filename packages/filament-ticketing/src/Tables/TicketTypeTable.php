@@ -8,11 +8,11 @@ use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Ticketing\Enums\TicketAccessType;
 use AIArmada\Ticketing\Enums\TicketTypeStatus;
 use AIArmada\Ticketing\Enums\TicketTypeVisibility;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\BaseFilter;
 use Filament\Tables\Filters\SelectFilter;
+use Illuminate\Database\Eloquent\Model;
 
 final class TicketTypeTable
 {
@@ -32,9 +32,15 @@ final class TicketTypeTable
                 ->color(fn (string $state): string => TicketAccessType::tryFrom($state)?->color() ?? 'gray'),
             TextColumn::make('price')
                 ->formatStateUsing(
-                    static fn (?int $state, TicketType $record): string => $state === null
-                        ? '—'
-                        : MoneyFormatter::formatMinor($state, $record->currency ?? 'MYR')
+                    static function (?int $state, Model $record): string {
+                        if ($state === null) {
+                            return '—';
+                        }
+
+                        $currency = $record->getAttribute('currency');
+
+                        return MoneyFormatter::formatMinor($state, is_string($currency) ? $currency : 'MYR');
+                    }
                 )
                 ->alignEnd(),
             TextColumn::make('status')

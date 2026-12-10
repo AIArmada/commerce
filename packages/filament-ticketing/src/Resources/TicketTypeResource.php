@@ -6,12 +6,13 @@ namespace AIArmada\FilamentTicketing\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentTicketing\Resources\TicketTypeResource\RelationManagers\TicketTypeComponentsRelationManager;
 use AIArmada\FilamentTicketing\Resources\TicketTypeResource\RelationManagers\TicketTypeProductsRelationManager;
 use AIArmada\FilamentTicketing\Schemas\TicketTypeFormSchema;
 use AIArmada\FilamentTicketing\Tables\TicketTypeTable;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use AIArmada\Ticketing\Support\TicketableTypeRegistry;
 use BackedEnum;
 use Filament\Actions\ViewAction;
@@ -26,7 +27,13 @@ use UnitEnum;
 
 final class TicketTypeResource extends Resource
 {
-    protected static ?string $model = TicketType::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(TicketTypeApi::class)->ticketTypeModelClass());
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-rectangle-stack';
 
@@ -51,7 +58,7 @@ final class TicketTypeResource extends Resource
 
     public static function canCreate(): bool
     {
-        return FilamentPermission::hasAbility('ticket-type.create') && OwnerUiScope::canCreate(TicketType::class);
+        return FilamentPermission::hasAbility('ticket-type.create') && OwnerUiScope::canCreate(static::getModel());
     }
 
     public static function canEdit(Model $record): bool
@@ -123,9 +130,15 @@ final class TicketTypeResource extends Resource
                         TextEntry::make('seating_mode'),
                         TextEntry::make('price')
                             ->formatStateUsing(
-                                static fn (?int $state, TicketType $record): string => $state === null
-                                    ? '—'
-                                    : MoneyFormatter::formatMinor($state, $record->currency ?? 'MYR')
+                                static function (?int $state, Model $record): string {
+                                    if ($state === null) {
+                                        return '—';
+                                    }
+
+                                    $currency = $record->getAttribute('currency');
+
+                                    return MoneyFormatter::formatMinor($state, is_string($currency) ? $currency : 'MYR');
+                                }
                             ),
                         TextEntry::make('currency'),
                         TextEntry::make('admits_quantity'),

@@ -8,9 +8,7 @@ use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerConte
 use AIArmada\FilamentTicketing\Resources\TicketTypeResource;
 use AIArmada\FilamentTicketing\Schemas\TicketTypeFormSchema;
 use AIArmada\FilamentTicketing\Tables\TicketTypeTable;
-use AIArmada\Ticketing\Features\TicketTypes\Actions\DeleteTicketType;
-use AIArmada\Ticketing\Features\TicketTypes\Actions\SaveTicketType;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -18,6 +16,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 class TicketTypesRelationManager extends RelationManager
 {
@@ -44,24 +43,58 @@ class TicketTypesRelationManager extends RelationManager
                     ->using(function (array $data): Model {
                         abort_unless(TicketTypeResource::canCreate(), 403);
 
-                        return app(SaveTicketType::class)->handle($this->getOwnerRecord(), $data);
+                        $owner = $this->getOwnerRecord();
+
+                        $ticketType = app(TicketTypeApi::class)->createTicketType(
+                            $owner->getMorphClass(),
+                            (string) $owner->getKey(),
+                            $data,
+                        );
+
+                        return $this->relatedRecord((string) $ticketType->id);
                     }),
             ])
             ->actions([
                 EditAction::make()
-                    ->visible(fn (TicketType $record): bool => TicketTypeResource::canEdit($record))
-                    ->using(function (TicketType $record, array $data): Model {
+                    ->visible(fn (Model $record): bool => TicketTypeResource::canEdit($record))
+                    ->using(function (Model $record, array $data): Model {
                         abort_unless(TicketTypeResource::canEdit($record), 403);
 
-                        return app(SaveTicketType::class)->handle($this->getOwnerRecord(), $data, $record);
+                        $owner = $this->getOwnerRecord();
+
+                        app(TicketTypeApi::class)->updateTicketType(
+                            (string) $record->getKey(),
+                            $owner->getMorphClass(),
+                            (string) $owner->getKey(),
+                            $data,
+                        );
+
+                        return $record->refresh();
                     }),
                 DeleteAction::make()
-                    ->visible(fn (TicketType $record): bool => TicketTypeResource::canDelete($record))
-                    ->using(function (TicketType $record): bool {
+                    ->visible(fn (Model $record): bool => TicketTypeResource::canDelete($record))
+                    ->using(function (Model $record): bool {
                         abort_unless(TicketTypeResource::canDelete($record), 403);
 
-                        return app(DeleteTicketType::class)->handle($record, $this->getOwnerRecord());
+                        $owner = $this->getOwnerRecord();
+
+                        return app(TicketTypeApi::class)->deleteTicketType(
+                            (string) $record->getKey(),
+                            $owner->getMorphClass(),
+                            (string) $owner->getKey(),
+                        );
                     }),
             ]);
+    }
+
+    private function relatedRecord(string $id): Model
+    {
+        $relationship = $this->getRelationship();
+
+        if ($relationship instanceof Relation) {
+            return $relationship->getQuery()->findOrFail($id);
+        }
+
+        return $relationship->findOrFail($id);
     }
 }

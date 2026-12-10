@@ -6,10 +6,9 @@ namespace AIArmada\FilamentTicketing\Resources\TicketTypeResource\Pages;
 
 use AIArmada\FilamentTicketing\Actions\ValidateTicketableReference;
 use AIArmada\FilamentTicketing\Resources\TicketTypeResource;
-use AIArmada\Ticketing\Features\TicketTypes\Actions\SaveTicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class CreateTicketType extends CreateRecord
 {
@@ -20,9 +19,14 @@ final class CreateTicketType extends CreateRecord
         abort_unless(TicketTypeResource::canCreate(), 403);
 
         $data = app(ValidateTicketableReference::class)->handle($data);
-        $class = Relation::getMorphedModel($data['ticketable_type']) ?? $data['ticketable_type'];
-        $host = $class::query()->findOrFail($data['ticketable_id']);
 
-        return app(SaveTicketType::class)->handle($host, $data);
+        $ticketType = app(TicketTypeApi::class)->createTicketType(
+            (string) $data['ticketable_type'],
+            (string) $data['ticketable_id'],
+            $data,
+        );
+        $model = static::getResource()::getModel();
+
+        return $model::query()->findOrFail($ticketType->id);
     }
 }

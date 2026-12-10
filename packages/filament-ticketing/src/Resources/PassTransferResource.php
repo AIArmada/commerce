@@ -6,7 +6,8 @@ namespace AIArmada\FilamentTicketing\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
-use AIArmada\Ticketing\Features\Passes\Models\PassTransfer;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use AIArmada\Ticketing\Features\Passes\Api\PassesApi;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -17,7 +18,13 @@ use UnitEnum;
 
 final class PassTransferResource extends Resource
 {
-    protected static ?string $model = PassTransfer::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(PassesApi::class)->passTransferModelClass());
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-arrow-path';
 
@@ -33,7 +40,7 @@ final class PassTransferResource extends Resource
 
     public static function canCreate(): bool
     {
-        return FilamentPermission::hasAbility('pass-transfer.create') && OwnerUiScope::canCreate(PassTransfer::class);
+        return FilamentPermission::hasAbility('pass-transfer.create') && OwnerUiScope::canCreate(static::getModel());
     }
 
     public static function canEdit(Model $record): bool

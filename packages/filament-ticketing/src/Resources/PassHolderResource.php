@@ -6,7 +6,8 @@ namespace AIArmada\FilamentTicketing\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
-use AIArmada\Ticketing\Features\Passes\Models\PassHolder;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use AIArmada\Ticketing\Features\Passes\Api\PassesApi;
 use BackedEnum;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
@@ -20,7 +21,13 @@ use UnitEnum;
 
 final class PassHolderResource extends Resource
 {
-    protected static ?string $model = PassHolder::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(PassesApi::class)->passHolderModelClass());
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-users';
 
@@ -36,7 +43,7 @@ final class PassHolderResource extends Resource
 
     public static function canCreate(): bool
     {
-        return FilamentPermission::hasAbility('pass-holder.create') && OwnerUiScope::canCreate(PassHolder::class);
+        return FilamentPermission::hasAbility('pass-holder.create') && OwnerUiScope::canCreate(static::getModel());
     }
 
     public static function canEdit(Model $record): bool
