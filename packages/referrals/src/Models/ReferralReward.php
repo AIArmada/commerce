@@ -36,7 +36,7 @@ use LogicException;
  * @property-read ReferralInvite $invite
  * @property-read ReferralProgram $program
  */
-class ReferralReward extends Model
+final class ReferralReward extends Model
 {
     /** @use HasFactory<ReferralRewardFactory> */
     use HasFactory;
@@ -96,10 +96,7 @@ class ReferralReward extends Model
         });
     }
 
-    public function getTable(): string
-    {
-        return (string) config('referrals.database.tables.rewards', 'referral_rewards');
-    }
+    protected $table = 'referral_rewards';
 
     protected function casts(): array
     {

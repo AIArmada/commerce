@@ -34,7 +34,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Collection<int, ReferralInvite> $invites
  * @property-read Collection<int, ReferralReward> $rewards
  */
-class ReferralProgram extends Model
+final class ReferralProgram extends Model
 {
     /** @use HasFactory<ReferralProgramFactory> */
     use HasFactory;
@@ -72,10 +72,7 @@ class ReferralProgram extends Model
         });
     }
 
-    public function getTable(): string
-    {
-        return (string) config('referrals.database.tables.programs', 'referral_programs');
-    }
+    protected $table = 'referral_programs';
 
     protected function casts(): array
     {
