@@ -367,6 +367,17 @@ it('rejects invalid signature', function () {
 
 For public-key or provider-specific schemes such as CHIP Collect, test against the gateway's real validator contract instead of generating an HMAC signature.
 
+## Shared webhook call storage
+
+The Webhooks feature is the sole owner of the `webhook_calls` table. Consumer packages read and write deliveries through its Api surfaces — never through a package-local model over the same table:
+
+- `ReadWebhookCalls` — `modelClass()` (the Eloquent class string for Spatie `webhook_model` wiring and Filament resources), `find()`, `listByProvider()`, `listRetryable()`, and `distinctOwnerTuples()`, returning immutable `WebhookCallRecord` DTOs. Provider-specific columns (for example J&T `processing_status` or CHIP `last_error`) ride in the DTO attribute bag via `extension($key)`.
+- `StoreWebhookCall` — `store($provider, $attributes)` persists a delivery for a provider name and returns its record DTO. Provider-specific validation and owner inheritance stay in the consumer action that calls it.
+- `WebhookStats` — health totals, event distribution, and failure breakdown aggregates.
+- `WebhookRetries`, `WebhookRetention`, and `UnlinkWebhookOrder` — retry claims, retention pruning, and order unlinking.
+
+Owner scoping follows the established pattern: callers resolve the current owner (or explicit global context) against their own `*.owner` config key and pass the owner type/id tuple; the Api applies the tuple only when owner scoping is enabled for that key or a tuple was supplied. `WebhookCallRecord` serialization excludes payloads, headers, attachments, signatures, and public keys.
+
 ## Best Practices
 
 1. **Always validate signatures** - Never skip signature validation in production

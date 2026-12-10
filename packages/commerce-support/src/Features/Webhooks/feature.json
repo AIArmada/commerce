@@ -6,7 +6,8 @@
       "AIArmada\\CommerceSupport\\Features\\Webhooks\\Actions\\ProcessWebhookCallAction",
       "AIArmada\\CommerceSupport\\Features\\Webhooks\\Actions\\RetainWebhookCalls",
       "AIArmada\\CommerceSupport\\Features\\Webhooks\\Actions\\UnlinkWebhookOrderAction",
-      "AIArmada\\CommerceSupport\\Features\\Webhooks\\Actions\\RetryWebhookCalls"
+      "AIArmada\\CommerceSupport\\Features\\Webhooks\\Actions\\RetryWebhookCalls",
+      "AIArmada\\CommerceSupport\\Features\\Webhooks\\Actions\\StoreWebhookCallAction"
     ]
   },
   "extensions": {}
