@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashierChip\Resources\InvoiceResource\Schemas;
 
-use AIArmada\Chip\Features\Collect\Models\Purchase;
+use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Carbon\CarbonImmutable;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -15,6 +15,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 
 final class InvoiceInfolist
@@ -42,8 +43,8 @@ final class InvoiceInfolist
                             TextEntry::make('status')
                                 ->label('Status')
                                 ->badge()
-                                ->color(fn (Purchase $record): string => $record->statusColor())
-                                ->formatStateUsing(fn (Purchase $record): string => $record->statusBadge()),
+                                ->color(fn (Model $record): string => app(PurchaseAnalytics::class)->purchaseStatusColor($record->getAttribute('status') !== null ? (string) $record->getAttribute('status') : null))
+                                ->formatStateUsing(fn (Model $record): string => app(PurchaseAnalytics::class)->purchaseStatusBadge($record->getAttribute('status') !== null ? (string) $record->getAttribute('status') : null)),
 
                             TextEntry::make('created_on')
                                 ->label('Invoice Date')
@@ -95,7 +96,7 @@ final class InvoiceInfolist
                                         ->placeholder('—'),
                                 ]),
                         ])
-                        ->visible(fn (Purchase $record): bool => Arr::hasAny($record->client ?? [], ['street_address', 'city', 'country'])),
+                        ->visible(fn (Model $record): bool => Arr::hasAny(self::arrayAttribute($record, 'client'), ['street_address', 'city', 'country'])),
                 ]),
 
             Section::make('Amount Details')
@@ -105,17 +106,17 @@ final class InvoiceInfolist
                         ->schema([
                             TextEntry::make('purchase.subtotal')
                                 ->label('Subtotal')
-                                ->formatStateUsing(fn (?int $state, Purchase $record): ?string => self::formatAmount(
+                                ->formatStateUsing(fn (?int $state, Model $record): ?string => self::formatAmount(
                                     $state,
-                                    Arr::get($record->purchase ?? [], 'currency', 'MYR')
+                                    Arr::get(self::arrayAttribute($record, 'purchase'), 'currency', 'MYR')
                                 ))
                                 ->placeholder('—'),
 
                             TextEntry::make('purchase.total_discount_override')
                                 ->label('Discount')
                                 ->formatStateUsing(
-                                    fn (?int $state, Purchase $record): ?string => $state !== null
-                                    ? '-' . self::formatAmount($state, Arr::get($record->purchase ?? [], 'currency', 'MYR'))
+                                    fn (?int $state, Model $record): ?string => $state !== null
+                                    ? '-' . self::formatAmount($state, Arr::get(self::arrayAttribute($record, 'purchase'), 'currency', 'MYR'))
                                     : null
                                 )
                                 ->color('success')
@@ -123,17 +124,17 @@ final class InvoiceInfolist
 
                             TextEntry::make('purchase.total_tax_override')
                                 ->label('Tax')
-                                ->formatStateUsing(fn (?int $state, Purchase $record): ?string => self::formatAmount(
+                                ->formatStateUsing(fn (?int $state, Model $record): ?string => self::formatAmount(
                                     $state,
-                                    Arr::get($record->purchase ?? [], 'currency', 'MYR')
+                                    Arr::get(self::arrayAttribute($record, 'purchase'), 'currency', 'MYR')
                                 ))
                                 ->placeholder('—'),
 
                             TextEntry::make('purchase.total')
                                 ->label('Total')
-                                ->formatStateUsing(fn (?int $state, Purchase $record): ?string => self::formatAmount(
+                                ->formatStateUsing(fn (?int $state, Model $record): ?string => self::formatAmount(
                                     $state,
-                                    Arr::get($record->purchase ?? [], 'currency', 'MYR')
+                                    Arr::get(self::arrayAttribute($record, 'purchase'), 'currency', 'MYR')
                                 ))
                                 ->weight(FontWeight::Bold),
                         ]),
@@ -164,7 +165,7 @@ final class InvoiceInfolist
                                 ->placeholder('—'),
                         ])
                         ->grid(1)
-                        ->visible(fn (Purchase $record): bool => filled($record->purchase['products'] ?? [])),
+                        ->visible(fn (Model $record): bool => filled(self::arrayAttribute($record, 'purchase')['products'] ?? [])),
                 ])
                 ->collapsible(),
 
@@ -188,25 +189,21 @@ final class InvoiceInfolist
                         ->schema([
                             TextEntry::make('paid_at')
                                 ->label('Paid At')
-                                ->getStateUsing(function (Purchase $record): ?CarbonImmutable {
-                                    $paidOn = $record->payments()->whereNotNull('paid_on')->orderByDesc('paid_on')->value('paid_on');
-
-                                    return is_numeric($paidOn) ? CarbonImmutable::createFromTimestampUTC((int) $paidOn) : null;
-                                })
+                                ->getStateUsing(fn (Model $record): ?CarbonImmutable => app(PurchaseAnalytics::class)->purchasePaidAt((string) $record->getKey()))
                                 ->dateTime(config('filament-cashier-chip.tables.date_format', 'Y-m-d H:i:s'))
                                 ->placeholder('Not paid'),
 
                             TextEntry::make('payment.fee_amount')
                                 ->label('Processing Fee')
-                                ->formatStateUsing(fn (?int $state, Purchase $record): ?string => self::formatAmount(
+                                ->formatStateUsing(fn (?int $state, Model $record): ?string => self::formatAmount(
                                     $state,
-                                    Arr::get($record->purchase ?? [], 'currency', 'MYR')
+                                    Arr::get(self::arrayAttribute($record, 'purchase'), 'currency', 'MYR')
                                 ))
                                 ->color('danger')
                                 ->placeholder('—'),
                         ]),
                 ])
-                ->visible(fn (Purchase $record): bool => in_array($record->status, ['paid', 'cleared', 'settled'], true))
+                ->visible(fn (Model $record): bool => in_array($record->getAttribute('status'), ['paid', 'cleared', 'settled'], true))
                 ->collapsible(),
 
             Section::make('Checkout')
@@ -217,7 +214,11 @@ final class InvoiceInfolist
                             TextEntry::make('checkout_url')
                                 ->label('Checkout URL')
                                 ->copyable()
-                                ->url(fn (Purchase $record): ?string => $record->checkout_url)
+                                ->url(function (Model $record): ?string {
+                                    $checkoutUrl = $record->getAttribute('checkout_url');
+
+                                    return is_string($checkoutUrl) ? $checkoutUrl : null;
+                                })
                                 ->openUrlInNewTab()
                                 ->placeholder('—'),
 
@@ -227,7 +228,7 @@ final class InvoiceInfolist
                                 ->placeholder('—'),
                         ]),
                 ])
-                ->visible(fn (Purchase $record): bool => $record->status !== 'paid' && ! empty($record->checkout_url))
+                ->visible(fn (Model $record): bool => $record->getAttribute('status') !== 'paid' && ! empty($record->getAttribute('checkout_url')))
                 ->collapsible(),
 
             Section::make('Timestamps')
@@ -253,6 +254,16 @@ final class InvoiceInfolist
                 ->collapsible()
                 ->collapsed(),
         ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function arrayAttribute(Model $record, string $key): array
+    {
+        $value = $record->getAttribute($key);
+
+        return is_array($value) ? $value : [];
     }
 
     private static function formatAmount(?int $amount, ?string $currency): ?string

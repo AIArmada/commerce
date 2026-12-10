@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCashierChip\Resources\InvoiceResource\Pages;
 
 use AIArmada\Chip\Features\Collect\Api\PurchaseInvoiceOperations;
-use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\FilamentCashierChip\Resources\InvoiceResource;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -21,10 +20,9 @@ final class ViewInvoice extends ViewRecord
     #[Override]
     public function getTitle(): string
     {
-        /** @var Purchase $record */
         $record = $this->getRecord();
 
-        return sprintf('Invoice: %s', $record->reference ?? $record->getKey());
+        return sprintf('Invoice: %s', (string) ($record->getAttribute('reference') ?? $record->getKey()));
     }
 
     public function getHeadingIcon(): Heroicon
@@ -44,13 +42,12 @@ final class ViewInvoice extends ViewRecord
                 ->modalHeading('Send Invoice by Email')
                 ->modalDescription('This will send the invoice to the customer\'s email address.')
                 ->visible(function (): bool {
-                    /** @var Purchase $record */
                     $record = $this->getRecord();
+                    $client = $record->getAttribute('client');
 
-                    return ! empty($record->client['email'] ?? null);
+                    return is_array($client) && ! empty($client['email'] ?? null);
                 })
                 ->action(function (): void {
-                    /** @var Purchase $record */
                     $record = $this->getRecord();
 
                     try {
@@ -69,17 +66,16 @@ final class ViewInvoice extends ViewRecord
                 ->icon('heroicon-o-arrow-top-right-on-square')
                 ->color('gray')
                 ->url(function (): ?string {
-                    /** @var Purchase $record */
                     $record = $this->getRecord();
+                    $checkoutUrl = $record->getAttribute('checkout_url');
 
-                    return $record->checkout_url;
+                    return is_string($checkoutUrl) ? $checkoutUrl : null;
                 })
                 ->openUrlInNewTab()
                 ->visible(function (): bool {
-                    /** @var Purchase $record */
                     $record = $this->getRecord();
 
-                    return ! empty($record->checkout_url);
+                    return ! empty($record->getAttribute('checkout_url'));
                 }),
 
             Action::make('mark_as_paid')
@@ -90,13 +86,11 @@ final class ViewInvoice extends ViewRecord
                 ->modalHeading('Mark Invoice as Paid')
                 ->modalDescription('This will manually mark this invoice as paid. Use this only for offline payments.')
                 ->visible(function (): bool {
-                    /** @var Purchase $record */
                     $record = $this->getRecord();
 
-                    return $record->status !== 'paid';
+                    return $record->getAttribute('status') !== 'paid';
                 })
                 ->action(function (): void {
-                    /** @var Purchase $record */
                     $record = $this->getRecord();
 
                     try {

@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashierChip\Resources;
 
-use AIArmada\Chip\Features\Collect\Models\Purchase;
+use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentCashierChip\Resources\InvoiceResource\Pages\ListInvoices;
 use AIArmada\FilamentCashierChip\Resources\InvoiceResource\Pages\ViewInvoice;
 use AIArmada\FilamentCashierChip\Resources\InvoiceResource\Schemas\InvoiceInfolist;
@@ -13,11 +14,18 @@ use BackedEnum;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Override;
 
 final class InvoiceResource extends BaseCashierChipResource
 {
-    protected static ?string $model = Purchase::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(PurchaseAnalytics::class)->purchaseModelClass());
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedDocumentText;
 

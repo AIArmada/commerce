@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashierChip\Resources\InvoiceResource\Tables;
 
-use AIArmada\Chip\Features\Collect\Models\Purchase;
+use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Support\Enums\FontWeight;
@@ -15,6 +15,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class InvoiceTable
 {
@@ -52,8 +53,8 @@ final class InvoiceTable
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->color(fn (Purchase $record): string => $record->statusColor())
-                    ->formatStateUsing(fn (Purchase $record): string => $record->statusBadge()),
+                    ->color(fn (Model $record): string => app(PurchaseAnalytics::class)->purchaseStatusColor($record->getAttribute('status') !== null ? (string) $record->getAttribute('status') : null))
+                    ->formatStateUsing(fn (Model $record): string => app(PurchaseAnalytics::class)->purchaseStatusBadge($record->getAttribute('status') !== null ? (string) $record->getAttribute('status') : null)),
 
                 IconColumn::make('is_paid')
                     ->label('Paid')
@@ -62,7 +63,7 @@ final class InvoiceTable
                     ->falseIcon('heroicon-o-x-circle')
                     ->trueColor('success')
                     ->falseColor('danger')
-                    ->getStateUsing(fn (Purchase $record): bool => in_array($record->status, ['paid', 'cleared', 'settled'], true)),
+                    ->getStateUsing(fn (Model $record): bool => in_array($record->getAttribute('status'), ['paid', 'cleared', 'settled'], true)),
 
                 TextColumn::make('created_on')
                     ->label('Date')
@@ -144,9 +145,13 @@ final class InvoiceTable
                     ->label('Checkout')
                     ->icon('heroicon-o-arrow-top-right-on-square')
                     ->color('primary')
-                    ->url(fn (Purchase $record): ?string => $record->checkout_url)
+                    ->url(function (Model $record): ?string {
+                        $checkoutUrl = $record->getAttribute('checkout_url');
+
+                        return is_string($checkoutUrl) ? $checkoutUrl : null;
+                    })
                     ->openUrlInNewTab()
-                    ->visible(fn (Purchase $record): bool => ! empty($record->checkout_url) && $record->status !== 'paid'),
+                    ->visible(fn (Model $record): bool => ! empty($record->getAttribute('checkout_url')) && $record->getAttribute('status') !== 'paid'),
             ])
             ->bulkActions([])
             ->defaultSort('created_on', 'desc')
