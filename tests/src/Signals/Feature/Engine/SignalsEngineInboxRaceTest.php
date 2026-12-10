@@ -8,9 +8,11 @@ use AIArmada\Signals\Features\Ingestion\Actions\AcceptSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Api\TrustedSignalAcceptance;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
@@ -403,6 +405,7 @@ it('accepts trusted host events durably inside their source transaction without 
     $this->useEngine();
     $property = $this->engineProperty('Trusted host acceptance');
     $token = app(ManageSignalConsent::class)->grant($property->id, 'host-subject', ['analytics'], CarbonImmutable::now()->addDay());
+    app()->instance(ConsentTokenResolver::class, new RequestConsentTokenResolver);
     $acceptance = app(TrustedSignalAcceptance::class);
     $payload = ['event_name' => 'custom.host', 'idempotency_key' => 'host-fact', 'source_event_id' => 'host-fact'];
 
