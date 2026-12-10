@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\Authz\Features\Authorization\Concerns;
 
-use AIArmada\Authz\Features\Authorization\Actions\DeleteScopeForModel;
 use AIArmada\Authz\Features\Authorization\Actions\EnsureScopeForModel;
 use AIArmada\Authz\Features\Authorization\Actions\UpdateScopeLabel;
+use AIArmada\Authz\Features\Authorization\Api\ScopeDeletion;
 use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
@@ -35,7 +35,7 @@ trait HasAuthzScope
         });
 
         static::deleted(function (self $model): void {
-            app(DeleteScopeForModel::class)->execute($model);
+            app(ScopeDeletion::class)->deleteForScopeable($model->getMorphClass(), (string) $model->getKey());
         });
     }
 

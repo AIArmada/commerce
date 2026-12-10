@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Authz\Features\Authorization;
 
+use AIArmada\Authz\Features\Authorization\Actions\DeleteScopeForModel;
 use AIArmada\Authz\Features\Authorization\Api\AuthorizationApi;
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
+use AIArmada\Authz\Features\Authorization\Api\ScopeDeletion;
 use AIArmada\Authz\Features\Authorization\EntryPoints\Console\SuperAdminCommand;
 use AIArmada\Authz\Features\Authorization\EntryPoints\Console\SyncAuthzCommand;
 use AIArmada\Authz\Features\Authorization\Models\Permission;
@@ -38,6 +40,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->singleton(WildcardPermissionResolver::class);
         $app->singleton(Authz::class);
         $app->bind(RoleAdministrationApi::class, RoleAdministration::class);
+        $app->bind(ScopeDeletion::class, DeleteScopeForModel::class);
         $app->singleton(AuthorizationApi::class, static fn (Application $app): AuthorizationApi => $app->make(Authz::class));
     }
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Membership\Traits;
 
-use AIArmada\Authz\Features\Authorization\Actions\DeleteScopeForModel;
+use AIArmada\Authz\Features\Authorization\Api\ScopeDeletion;
 use AIArmada\Membership\Actions\CancelPendingMembershipRequestsAction;
 use AIArmada\Membership\Actions\SyncMembershipRolesAction;
 use AIArmada\Membership\Enums\MemberRole;
@@ -52,7 +52,7 @@ trait HasMembers
                 }
 
                 if (config('authz.scopes.enabled', false)) {
-                    app(DeleteScopeForModel::class)->execute($this);
+                    app(ScopeDeletion::class)->deleteForScopeable($this->getMorphClass(), (string) $this->getKey());
                 }
 
                 return true;
