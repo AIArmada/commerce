@@ -142,7 +142,6 @@ final class RewardBudgetBucketLedger
             ->where('currency', $currency)
             ->selectRaw('kind, COALESCE(SUM(amount_minor), 0) as total')
             ->groupBy('kind')
-            ->toBase()
             ->pluck('total', 'kind');
 
         $reserved = (int) ($byKind[RewardBudgetMovementKind::Reserve->value] ?? 0)

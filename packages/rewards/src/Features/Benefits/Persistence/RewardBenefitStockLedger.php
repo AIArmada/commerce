@@ -86,7 +86,6 @@ final class RewardBenefitStockLedger
             ->where('item_id', $itemId)
             ->selectRaw('kind, COALESCE(SUM(quantity), 0) as total')
             ->groupBy('kind')
-            ->toBase()
             ->pluck('total', 'kind');
 
         $reserved = (int) ($byKind[RewardBenefitStockKind::Reserve->value] ?? 0)

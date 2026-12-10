@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Programs\Api;
 
-use Illuminate\Database\Query\Builder;
+use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
+use Illuminate\Database\Eloquent\Builder;
 
 interface RewardProgramLockApi
 {
     public function assertProgramInScope(string $programId): void;
 
+    /** @return Builder<RewardProgram> */
     public function accessibleProgramIds(): Builder;
 
+    /** @return Builder<RewardProgram> */
     public function allProgramIds(): Builder;
 
     public function assertProgramInScopeWhenExists(string $programId): void;
