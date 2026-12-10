@@ -8,17 +8,16 @@ use AIArmada\Feedback\Features\Invitations\Actions\ManageInvitationLifecycleActi
 use AIArmada\Feedback\Features\Invitations\Api\ManagesInvitationLifecycle;
 use AIArmada\Feedback\Features\Invitations\Models\FeedbackInvitation;
 use AIArmada\Feedback\Features\Invitations\Policies\FeedbackInvitationPolicy;
-use AIArmada\Feedback\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(ManagesInvitationLifecycle::class, ManageInvitationLifecycleAction::class);
         Gate::policy(FeedbackInvitation::class, FeedbackInvitationPolicy::class);
     }
-
-    public function boot(Application $app): void {}
 }

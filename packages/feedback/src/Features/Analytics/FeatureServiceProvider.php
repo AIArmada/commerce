@@ -12,18 +12,21 @@ use AIArmada\Feedback\Events\FeedbackResponseSubmitted;
 use AIArmada\Feedback\Features\Analytics\Actions\DeleteFormAnalyticsAction;
 use AIArmada\Feedback\Features\Analytics\Api\DeletesFormAnalytics;
 use AIArmada\Feedback\Features\Analytics\EntryPoints\Listeners\QueueFeedbackAnalyticsRecalculation;
-use AIArmada\Feedback\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(DeletesFormAnalytics::class, DeleteFormAnalyticsAction::class);
     }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
+        $app = $this->app;
+
         foreach ([
             FeedbackResponseStarted::class,
             FeedbackResponseSubmitted::class,

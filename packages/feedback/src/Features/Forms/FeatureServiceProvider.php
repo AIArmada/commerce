@@ -18,14 +18,15 @@ use AIArmada\Feedback\Features\Forms\Queries\ReadFormMetricsQuery;
 use AIArmada\Feedback\Features\Forms\Queries\ReadOwnedFormIdentityQuery;
 use AIArmada\Feedback\Features\Forms\Queries\ReadSubjectFormsQuery;
 use AIArmada\Feedback\Features\Forms\Queries\ReadSubmissionFormQuery;
-use AIArmada\Feedback\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(ReadsSubjectForms::class, ReadSubjectFormsQuery::class);
         $app->bind(ReadsFormMetrics::class, ReadFormMetricsQuery::class);
         $app->bind(ReadsOwnedFormIdentity::class, ReadOwnedFormIdentityQuery::class);
@@ -34,6 +35,4 @@ final class FeatureModule implements FeatureModuleContract
         Gate::policy(FeedbackForm::class, FeedbackFormPolicy::class);
         Gate::policy(FeedbackTemplate::class, FeedbackTemplatePolicy::class);
     }
-
-    public function boot(Application $app): void {}
 }

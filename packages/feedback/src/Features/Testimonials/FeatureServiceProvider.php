@@ -14,20 +14,19 @@ use AIArmada\Feedback\Features\Testimonials\Models\FeedbackTestimonial;
 use AIArmada\Feedback\Features\Testimonials\Policies\FeedbackTestimonialPolicy;
 use AIArmada\Feedback\Features\Testimonials\Queries\ReadSubjectTestimonialsQuery;
 use AIArmada\Feedback\Features\Testimonials\Queries\ReadTestimonialMetricsQuery;
-use AIArmada\Feedback\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(ReadsSubjectTestimonials::class, ReadSubjectTestimonialsQuery::class);
         $app->bind(ReadsTestimonialMetrics::class, ReadTestimonialMetricsQuery::class);
         $app->bind(ExtractsTestimonials::class, ExtractFeedbackTestimonialAction::class);
         $app->bind(ManagesTestimonialDependencies::class, ManageTestimonialDependenciesAction::class);
         Gate::policy(FeedbackTestimonial::class, FeedbackTestimonialPolicy::class);
     }
-
-    public function boot(Application $app): void {}
 }

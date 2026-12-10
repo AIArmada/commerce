@@ -16,14 +16,15 @@ use AIArmada\Feedback\Features\Responses\Queries\ReadResponseMetricsQuery;
 use AIArmada\Feedback\Features\Responses\Queries\ReadSubjectFeedbackMetricsQuery;
 use AIArmada\Feedback\Features\Responses\Queries\ReadSubjectResponsesQuery;
 use AIArmada\Feedback\Features\Responses\Queries\ReadTestimonialSourceQuery;
-use AIArmada\Feedback\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(ReadsSubjectResponses::class, ReadSubjectResponsesQuery::class);
         $app->bind(ReadsResponseMetrics::class, ReadResponseMetricsQuery::class);
         $app->bind(ReadsSubjectFeedbackMetrics::class, ReadSubjectFeedbackMetricsQuery::class);
@@ -31,6 +32,4 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(DeletesResponseDependencies::class, DeleteResponseDependenciesAction::class);
         Gate::policy(FeedbackResponse::class, FeedbackResponsePolicy::class);
     }
-
-    public function boot(Application $app): void {}
 }
