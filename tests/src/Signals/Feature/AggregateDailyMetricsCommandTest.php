@@ -267,32 +267,40 @@ it('aggregates mixed-currency properties in one batch without mixing monetary am
     $date = CarbonImmutable::parse('2026-03-11T12:00:00Z');
 
     foreach ([
-        [$myr, 'MYR', 1500, 200],
-        [$myr, 'USD', 9000, 800],
-        [$usd, 'USD', 2500, 300],
-        [$usd, 'MYR', 7000, 600],
+        [$myr, 'MYR', 1500, 0],
+        [$myr, 'MYR', 0, 200],
+        [$myr, 'USD', 9000, 0],
+        [$myr, 'USD', 0, 800],
+        [$usd, 'USD', 2500, 0],
+        [$usd, 'USD', 0, 300],
+        [$usd, 'MYR', 7000, 0],
+        [$usd, 'MYR', 0, 600],
     ] as [$property, $currency, $revenue, $refund]) {
-        SignalEvent::query()->create([
+        $event = SignalEvent::query()->create([
             'tracked_property_id' => $property->id,
             'occurred_at' => $date,
             'event_name' => 'custom.currency-rollup',
-            'event_category' => 'conversion',
-            'currency' => $currency,
+            'event_category' => $refund > 0 ? 'refund' : 'conversion',
+            'currency' => $property->currency,
             'revenue_minor' => $revenue,
             'refunded_minor' => $refund,
         ]);
+
+        if ($currency !== $property->currency) {
+            DB::table($event->getTable())->where('id', $event->id)->update(['currency' => $currency]);
+        }
     }
 
     expect(app(AggregateDailyMetrics::class)->aggregateRange($date, $date))->toBe(2);
     $myrMetric = SignalDailyMetric::query()->where('tracked_property_id', $myr->id)->sole();
     $usdMetric = SignalDailyMetric::query()->where('tracked_property_id', $usd->id)->sole();
 
-    expect($myrMetric->events)->toBe(2)
-        ->and($myrMetric->unique_visitors)->toBe(2)
+    expect($myrMetric->events)->toBe(4)
+        ->and($myrMetric->unique_visitors)->toBe(4)
         ->and($myrMetric->revenue_minor)->toBe(1500)
         ->and($myrMetric->refunded_minor)->toBe(200)
-        ->and($usdMetric->events)->toBe(2)
-        ->and($usdMetric->unique_visitors)->toBe(2)
+        ->and($usdMetric->events)->toBe(4)
+        ->and($usdMetric->unique_visitors)->toBe(4)
         ->and($usdMetric->revenue_minor)->toBe(2500)
         ->and($usdMetric->refunded_minor)->toBe(300);
 });
