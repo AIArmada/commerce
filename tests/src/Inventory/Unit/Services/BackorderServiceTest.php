@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Inventory\Fixtures\InventoryItem;
 use AIArmada\Inventory\Enums\BackorderPriority;
-use AIArmada\Inventory\Features\Backorders\Models\InventoryBackorder;
 use AIArmada\Inventory\Features\Backorders\Actions\BackorderService;
+use AIArmada\Inventory\Features\Backorders\Models\InventoryBackorder;
 use AIArmada\Inventory\Features\Backorders\States\Fulfilled;
 use AIArmada\Inventory\Features\Backorders\States\PartiallyFulfilled;
 use AIArmada\Inventory\Features\Backorders\States\Pending;

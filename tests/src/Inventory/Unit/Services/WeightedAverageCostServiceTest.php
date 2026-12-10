@@ -5,8 +5,8 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Inventory\Fixtures\InventoryItem;
 use AIArmada\Inventory\Enums\CostingMethod;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
-use AIArmada\Inventory\Features\Valuation\Models\InventoryCostLayer;
 use AIArmada\Inventory\Features\Valuation\Actions\WeightedAverageCostService;
+use AIArmada\Inventory\Features\Valuation\Models\InventoryCostLayer;
 
 describe('WeightedAverageCostService', function (): void {
     beforeEach(function (): void {

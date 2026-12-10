@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Inventory\Enums\TemperatureZone;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Actions\LocationTreeService;
+use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 
 beforeEach(function (): void {
     $this->service = new LocationTreeService;

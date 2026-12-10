@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Inventory\Fixtures\InventoryItem;
 use AIArmada\Inventory\Enums\MovementType;
 use AIArmada\Inventory\Exceptions\InsufficientInventoryException;
+use AIArmada\Inventory\Features\Stock\Actions\ReservationStockStore;
 use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Inventory\Features\Stock\Events\InventoryAdjusted;
 use AIArmada\Inventory\Features\Stock\Events\InventoryReceived;
@@ -15,7 +16,6 @@ use AIArmada\Inventory\Features\Stock\Events\OutOfInventory;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
-use AIArmada\Inventory\Features\Stock\Actions\ReservationStockStore;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
 use Illuminate\Support\Facades\Event;
 

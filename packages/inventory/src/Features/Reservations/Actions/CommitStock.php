@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Inventory\Features\Reservations\Actions;
 
-use AIArmada\Inventory\Features\Reservations\Actions\InventoryAllocationService;
 use AIArmada\Inventory\Features\Stock\Api\CommittedStockMovement;
 use Lorisleiva\Actions\Concerns\AsAction;
 

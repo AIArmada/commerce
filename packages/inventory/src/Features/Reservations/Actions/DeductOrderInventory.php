@@ -8,8 +8,6 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Inventory\Exceptions\InvalidReservationTransition;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryOperation;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryReservation;
-use AIArmada\Inventory\Features\Reservations\Actions\CheckoutReservationService;
-use AIArmada\Inventory\Features\Reservations\Actions\InventoryAllocationService;
 use AIArmada\Inventory\Features\Reservations\Queries\OrderInventoryIdentity;
 use AIArmada\Inventory\Features\Stock\Api\DeductionCandidates;
 use AIArmada\Inventory\Features\Stock\Api\ShipOrderStock;

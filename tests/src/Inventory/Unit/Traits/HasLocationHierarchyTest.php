@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Inventory\Fixtures\InventoryItem;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Actions\LocationTreeService;
+use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use Illuminate\Database\Eloquent\Collection;
 
 describe('HasLocationHierarchy', function (): void {

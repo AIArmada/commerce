@@ -6,8 +6,8 @@ namespace AIArmada\Inventory\Features\Reservations\Queries;
 
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Models\CartItem;
-use AIArmada\Inventory\Features\Reservations\Api\CartStockValidation;
 use AIArmada\Inventory\Features\Reservations\Actions\InventoryAllocationService;
+use AIArmada\Inventory\Features\Reservations\Api\CartStockValidation;
 use AIArmada\Inventory\Queries\InventoryDemandResolver;
 
 final readonly class CartStockValidationQuery implements CartStockValidation
