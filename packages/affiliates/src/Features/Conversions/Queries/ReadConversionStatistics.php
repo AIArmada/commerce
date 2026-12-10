@@ -14,7 +14,6 @@ use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Collection;
 use LogicException;
 
 final readonly class ReadConversionStatistics implements ConversionStatisticsReader
@@ -36,7 +35,7 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
         $qualifying = [];
 
         foreach (array_chunk($windows, 100) as $chunk) {
-            foreach (array_values($chunk) as $index => $window) {
+            foreach ($chunk as $index => $window) {
                 $query = $this->query($connectionIdentity, $window['from'], $window['until'], $statuses, $includeGlobal, true)
                     ->whereNull('parent_conversion_id')
                     ->select('affiliate_id')
@@ -102,23 +101,23 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
     }
 
     /**
-     * @param  Collection<int, object>  $rows
+     * @param  iterable<AffiliateConversion>  $rows
      * @return list<ConversionCurrencyTotals>
      */
-    private function foldTotals(Collection $rows, string $fallbackCurrency): array
+    private function foldTotals(iterable $rows, string $fallbackCurrency): array
     {
         $totals = [];
 
         foreach ($rows as $row) {
-            $currency = mb_strtoupper(mb_trim((string) $row->currency));
+            $currency = mb_strtoupper(mb_trim((string) $row->getAttribute('currency')));
             $currency = $currency === '' ? $fallbackCurrency : $currency;
             $previous = $totals[$currency] ?? null;
 
             $totals[$currency] = new ConversionCurrencyTotals(
                 $currency,
-                ($previous->count ?? 0) + (int) $row->conversion_count,
-                ($previous->revenueMinor ?? 0) + (int) $row->revenue_minor,
-                ($previous->commissionMinor ?? 0) + (int) $row->commission_minor,
+                ($previous->count ?? 0) + (int) $row->getAttribute('conversion_count'),
+                ($previous->revenueMinor ?? 0) + (int) $row->getAttribute('revenue_minor'),
+                ($previous->commissionMinor ?? 0) + (int) $row->getAttribute('commission_minor'),
             );
         }
 
@@ -139,10 +138,10 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
         $lifetime = [];
 
         foreach ($rows as $row) {
-            $currency = mb_strtoupper(mb_trim((string) $row->currency));
+            $currency = mb_strtoupper(mb_trim((string) $row->getAttribute('currency')));
             $currency = $currency === '' ? $fallbackCurrency : $currency;
-            $personal[$currency] = ($personal[$currency] ?? 0) + (int) $row->personal;
-            $lifetime[$currency] = ($lifetime[$currency] ?? 0) + (int) $row->lifetime;
+            $personal[$currency] = ($personal[$currency] ?? 0) + (int) $row->getAttribute('personal');
+            $lifetime[$currency] = ($lifetime[$currency] ?? 0) + (int) $row->getAttribute('lifetime');
         }
 
         return new ConversionRevenueWindow($personal, $lifetime);
@@ -167,11 +166,11 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
         $paid = [];
 
         foreach ($rows as $row) {
-            $amount = (int) $row->total;
+            $amount = (int) $row->getAttribute('total');
 
-            if ($row->status_value === ApprovedConversion::value()) {
+            if ($row->getAttribute('status_value') === ApprovedConversion::value()) {
                 $approved += $amount;
-            } elseif ($row->status_value === ReversedConversion::value()) {
+            } elseif ($row->getAttribute('status_value') === ReversedConversion::value()) {
                 $clawbacks += $amount;
             } elseif ($row->affiliate_payout_id !== null) {
                 $paid[(string) $row->affiliate_payout_id] = $amount;

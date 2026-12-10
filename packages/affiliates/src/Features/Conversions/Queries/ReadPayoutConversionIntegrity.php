@@ -40,8 +40,8 @@ final readonly class ReadPayoutConversionIntegrity implements PayoutConversionIn
                 }
 
                 $result[$id] ??= ['total_minor' => 0, 'currencies' => [], 'count' => 0];
-                $result[$id]['total_minor'] += (int) $row->total_minor;
-                $result[$id]['count'] += (int) $row->conversion_count;
+                $result[$id]['total_minor'] += (int) $row->getAttribute('total_minor');
+                $result[$id]['count'] += (int) $row->getAttribute('conversion_count');
                 $currency = mb_strtoupper((string) $row->commission_currency);
 
                 if (! in_array($currency, $result[$id]['currencies'], true)) {
@@ -128,11 +128,11 @@ final readonly class ReadPayoutConversionIntegrity implements PayoutConversionIn
 
         foreach ($groups as $group) {
             $affiliateIds[] = (string) $group->affiliate_id;
-            $groupCount = (int) $group->conversion_count;
+            $groupCount = (int) $group->getAttribute('conversion_count');
             $count += $groupCount;
-            $totalMinor += (int) $group->total_minor;
-            $approvedCount += (int) $group->approved_count;
-            $rewardAwardCount += (int) $group->reward_award_count;
+            $totalMinor += (int) $group->getAttribute('total_minor');
+            $approvedCount += (int) $group->getAttribute('approved_count');
+            $rewardAwardCount += (int) $group->getAttribute('reward_award_count');
 
             if ($ownerEnabled && ($group->owner_type !== $ownerType || $group->owner_id !== $ownerId)) {
                 $foreignOwnerCount += $groupCount;

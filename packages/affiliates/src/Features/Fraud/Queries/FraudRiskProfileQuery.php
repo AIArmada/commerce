@@ -33,8 +33,8 @@ final class FraudRiskProfileQuery
         $byRule = [];
 
         foreach ($rows as $row) {
-            $count = (int) $row->signal_count;
-            $points = (int) $row->total_points;
+            $count = (int) $row->getAttribute('signal_count');
+            $points = (int) $row->getAttribute('total_points');
             $rule = (string) $row->rule_code;
             $totalScore += $points;
             $signalCount += $count;
@@ -42,11 +42,11 @@ final class FraudRiskProfileQuery
             $byRule[$rule]['count'] += $count;
             $byRule[$rule]['total_points'] += $points;
 
-            if ($row->status_value === FraudSignalStatus::Detected->value) {
+            if ($row->getAttribute('status_value') === FraudSignalStatus::Detected->value) {
                 $pendingReview += $count;
             }
 
-            if ($row->status_value === FraudSignalStatus::Confirmed->value) {
+            if ($row->getAttribute('status_value') === FraudSignalStatus::Confirmed->value) {
                 $confirmed += $count;
             }
         }

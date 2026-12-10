@@ -22,7 +22,6 @@ use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Expression;
 use Illuminate\Database\Query\JoinClause;
-use Illuminate\Support\Collection;
 use LogicException;
 use Throwable;
 
@@ -170,12 +169,16 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
         $campaigns = [];
 
         foreach ($rows as $row) {
-            if (is_string($row->source) && $row->source !== '') {
-                $sources[$row->source] = ($sources[$row->source] ?? 0) + (int) $row->conversions;
+            $source = $row->getAttribute('source');
+
+            if (is_string($source) && $source !== '') {
+                $sources[$source] = ($sources[$source] ?? 0) + (int) $row->getAttribute('conversions');
             }
 
-            if (is_string($row->campaign) && $row->campaign !== '') {
-                $campaigns[$row->campaign] = ($campaigns[$row->campaign] ?? 0) + (int) $row->conversions;
+            $campaign = $row->getAttribute('campaign');
+
+            if (is_string($campaign) && $campaign !== '') {
+                $campaigns[$campaign] = ($campaigns[$campaign] ?? 0) + (int) $row->getAttribute('conversions');
             }
         }
 
@@ -244,23 +247,44 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
     }
 
     /**
-     * @param  Collection<int, object>  $rows
+     * @param  iterable<object>  $rows
      * @return list<ConversionReportRow>
      */
-    private function project(Collection $rows): array
+    private function project(iterable $rows): array
     {
-        return array_values($rows->map(static fn (object $row): ConversionReportRow => new ConversionReportRow(
-            currency: isset($row->currency) ? (string) $row->currency : null,
-            conversions: (int) $row->conversions,
-            revenueMinor: (int) $row->revenue_minor,
-            commissionMinor: (int) $row->commission_minor,
-            affiliateId: isset($row->affiliate_id) ? (string) $row->affiliate_id : null,
-            affiliateCode: isset($row->affiliate_code) ? (string) $row->affiliate_code : null,
-            affiliateName: isset($row->affiliate_name) ? (string) $row->affiliate_name : null,
-            date: isset($row->date) ? (string) $row->date : null,
-            subjectType: isset($row->subject_type) ? (string) $row->subject_type : null,
-            subjectKey: isset($row->subject_key) ? (string) $row->subject_key : null,
-            subjectTitleSnapshot: isset($row->subject_title_snapshot) ? (string) $row->subject_title_snapshot : null,
-        ))->all());
+        $value = static function (object $row, string $key) use (&$value): mixed {
+            return $row instanceof AffiliateConversion
+                ? $row->getAttribute($key)
+                : (get_object_vars($row)[$key] ?? null);
+        };
+
+        $projected = [];
+
+        foreach ($rows as $row) {
+            $currency = $value($row, 'currency');
+            $affiliateId = $value($row, 'affiliate_id');
+            $affiliateCode = $value($row, 'affiliate_code');
+            $affiliateName = $value($row, 'affiliate_name');
+            $date = $value($row, 'date');
+            $subjectType = $value($row, 'subject_type');
+            $subjectKey = $value($row, 'subject_key');
+            $subjectTitleSnapshot = $value($row, 'subject_title_snapshot');
+
+            $projected[] = new ConversionReportRow(
+                currency: $currency === null ? null : (string) $currency,
+                conversions: (int) $value($row, 'conversions'),
+                revenueMinor: (int) $value($row, 'revenue_minor'),
+                commissionMinor: (int) $value($row, 'commission_minor'),
+                affiliateId: $affiliateId === null ? null : (string) $affiliateId,
+                affiliateCode: $affiliateCode === null ? null : (string) $affiliateCode,
+                affiliateName: $affiliateName === null ? null : (string) $affiliateName,
+                date: $date === null ? null : (string) $date,
+                subjectType: $subjectType === null ? null : (string) $subjectType,
+                subjectKey: $subjectKey === null ? null : (string) $subjectKey,
+                subjectTitleSnapshot: $subjectTitleSnapshot === null ? null : (string) $subjectTitleSnapshot,
+            );
+        }
+
+        return $projected;
     }
 }

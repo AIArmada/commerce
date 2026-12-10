@@ -60,7 +60,7 @@ final class AffiliateProgramCreative extends Model implements Auditable, HasMedi
     protected $table = 'affiliate_program_creatives';
 
     /**
-     * @return BelongsTo<AffiliateProgram, $this>|BelongsTo<Model, $this>
+     * @return BelongsTo<AffiliateProgram, $this>
      */
     public function program(): BelongsTo
     {

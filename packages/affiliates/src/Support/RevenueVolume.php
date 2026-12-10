@@ -6,24 +6,24 @@ namespace AIArmada\Affiliates\Support;
 
 use AIArmada\CommerceSupport\Support\CurrencyConverter;
 use DateTimeInterface;
-use Illuminate\Support\Collection;
-use stdClass;
+use Illuminate\Database\Eloquent\Model;
 
 final class RevenueVolume
 {
     /**
      * Fold grouped aggregate rows into per-currency minor-unit totals.
      *
-     * @param  Collection<int, stdClass>  $rows
+     * @param  iterable<object>  $rows
      * @return array<string, int>
      */
-    public static function foldRows(Collection $rows, string $fallback, string $currencyKey = 'currency', string $amountKey = 'total'): array
+    public static function foldRows(iterable $rows, string $fallback, string $currencyKey = 'currency', string $amountKey = 'total'): array
     {
         $byCurrency = [];
 
         foreach ($rows as $row) {
-            $code = $row->{$currencyKey} ?? null;
-            $amount = $row->{$amountKey} ?? 0;
+            $values = $row instanceof Model ? $row->getAttributes() : get_object_vars($row);
+            $code = $values[$currencyKey] ?? null;
+            $amount = $values[$amountKey] ?? 0;
 
             if (! is_string($code) || mb_trim($code) === '') {
                 $code = $fallback;

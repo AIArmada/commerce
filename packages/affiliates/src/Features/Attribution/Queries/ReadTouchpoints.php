@@ -95,11 +95,11 @@ final readonly class ReadTouchpoints implements TouchpointReader
 
         foreach ($rows as $row) {
             if (is_string($row->source)) {
-                $bySource[$row->source] = ($bySource[$row->source] ?? 0) + (int) $row->count;
+                $bySource[$row->source] = ($bySource[$row->source] ?? 0) + (int) $row->getAttribute('count');
             }
 
             if (is_string($row->campaign)) {
-                $byCampaign[$row->campaign] = ($byCampaign[$row->campaign] ?? 0) + (int) $row->count;
+                $byCampaign[$row->campaign] = ($byCampaign[$row->campaign] ?? 0) + (int) $row->getAttribute('count');
             }
         }
 
@@ -117,7 +117,7 @@ final readonly class ReadTouchpoints implements TouchpointReader
                 'subject_type' => (string) $row->subject_type,
                 'subject_key' => (string) $row->subject_key,
                 'subject_title_snapshot' => $row->subject_title_snapshot === null ? null : (string) $row->subject_title_snapshot,
-                'visits' => (int) $row->visits,
+                'visits' => (int) $row->getAttribute('visits'),
             ])->all());
     }
 

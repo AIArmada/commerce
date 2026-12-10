@@ -23,9 +23,7 @@ final readonly class TaxWorksheetStore
             throw new InvalidArgumentException('Invalid tax worksheet storage path.');
         }
 
-        $disk = Storage::disk('affiliate-tax-documents');
-
-        if (! $disk->delete($path) && $disk->exists($path)) {
+        if (! Storage::disk('affiliate-tax-documents')->delete($path) && Storage::disk('affiliate-tax-documents')->exists($path)) {
             throw new RuntimeException('Tax worksheet could not be deleted.');
         }
     }
