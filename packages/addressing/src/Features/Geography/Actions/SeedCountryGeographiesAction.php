@@ -137,7 +137,6 @@ final readonly class SeedCountryGeographiesAction implements CountryGeographySee
                 ->where('country_id', $country->getKey())
                 ->where('metadata->provider', $providerKey)
                 ->lockForUpdate()
-                ->toBase()
                 ->get(['id', 'source_id', 'is_active']);
             $areas = $providerAreas
                 ->where('is_active', true)
@@ -298,7 +297,11 @@ final readonly class SeedCountryGeographiesAction implements CountryGeographySee
         }
 
         foreach (array_chunk($deletes, 500) as $chunk) {
-            $this->connection()->table($table)->whereIn('id', $chunk)->delete();
+            match ($table) {
+                'address_area_roles' => $this->connection()->table('address_area_roles')->whereIn('id', $chunk)->delete(),
+                'address_area_names' => $this->connection()->table('address_area_names')->whereIn('id', $chunk)->delete(),
+                default => $this->connection()->table('address_area_relationships')->whereIn('id', $chunk)->delete(),
+            };
         }
 
         foreach ($wantedByKey as $row) {
@@ -307,7 +310,11 @@ final readonly class SeedCountryGeographiesAction implements CountryGeographySee
 
         $updateFields = [...$mutableFields, 'updated_at'];
         foreach (array_chunk($upserts, 500) as $chunk) {
-            $this->connection()->table($table)->upsert($chunk, [...$keyFields, 'source'], $updateFields);
+            match ($table) {
+                'address_area_roles' => $this->connection()->table('address_area_roles')->upsert($chunk, [...$keyFields, 'source'], $updateFields),
+                'address_area_names' => $this->connection()->table('address_area_names')->upsert($chunk, [...$keyFields, 'source'], $updateFields),
+                default => $this->connection()->table('address_area_relationships')->upsert($chunk, [...$keyFields, 'source'], $updateFields),
+            };
         }
     }
 

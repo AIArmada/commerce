@@ -15,10 +15,8 @@ final readonly class DeleteAddressAreaAliasAction implements AddressAreaAliasDel
     public function execute(string $areaId, string $aliasId): void
     {
         AddressArea::query()->getConnection()->transaction(function () use ($areaId, $aliasId): void {
-            $areaClass = AddressArea::class;
-            $persistedArea = $areaClass::query()->lockForUpdate()->findOrFail($areaId);
-            $aliasClass = AddressAreaName::class;
-            $persistedAlias = $aliasClass::query()->lockForUpdate()->findOrFail($aliasId);
+            $persistedArea = AddressArea::query()->lockForUpdate()->findOrFail($areaId);
+            $persistedAlias = AddressAreaName::query()->lockForUpdate()->findOrFail($aliasId);
 
             if ($persistedAlias->source !== 'manual') {
                 throw ValidationException::withMessages([

@@ -15,9 +15,8 @@ final readonly class EditGeographyReferenceAction implements GeographyReferenceE
 {
     public function country(string $id, array $attributes): void
     {
-        $class = AddressCountry::class;
-        $class::query()->getConnection()->transaction(function () use ($class, $id, $attributes): void {
-            $record = $class::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+        AddressCountry::query()->getConnection()->transaction(function () use ($id, $attributes): void {
+            $record = AddressCountry::query()->whereKey($id)->lockForUpdate()->firstOrFail();
             $record->fill(array_intersect_key($attributes, array_flip(['name', 'native', 'phone_code', 'region', 'subregion'])));
 
             if (! is_string($record->name) || mb_trim($record->name) === '') {
@@ -32,9 +31,8 @@ final readonly class EditGeographyReferenceAction implements GeographyReferenceE
 
     public function state(string $id, array $attributes): void
     {
-        $class = State::class;
-        $class::query()->getConnection()->transaction(function () use ($class, $id, $attributes): void {
-            $record = $class::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+        State::query()->getConnection()->transaction(function () use ($id, $attributes): void {
+            $record = State::query()->whereKey($id)->lockForUpdate()->firstOrFail();
             $data = $this->coordinates($attributes);
 
             if ($record->code !== null && array_key_exists('name', $attributes)) {
@@ -53,9 +51,8 @@ final readonly class EditGeographyReferenceAction implements GeographyReferenceE
 
     public function city(string $id, array $attributes): void
     {
-        $class = City::class;
-        $class::query()->getConnection()->transaction(function () use ($class, $id, $attributes): void {
-            $record = $class::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+        City::query()->getConnection()->transaction(function () use ($id, $attributes): void {
+            $record = City::query()->whereKey($id)->lockForUpdate()->firstOrFail();
             if (! $record->fill($this->coordinates($attributes))->saveOrFail()) {
                 throw new LogicException('The city could not be saved.');
             }

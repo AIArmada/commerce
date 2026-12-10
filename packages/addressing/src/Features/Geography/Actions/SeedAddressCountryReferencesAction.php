@@ -84,11 +84,12 @@ final readonly class SeedAddressCountryReferencesAction implements CountryLinkSe
             return;
         }
 
-        foreach (['country_currency_links', 'country_timezone_links'] as $table) {
-            $this->connection()->table($table)
-                ->whereIn('country_id', $countryIds)
-                ->delete();
-        }
+        $this->connection()->table('country_currency_links')
+            ->whereIn('country_id', $countryIds)
+            ->delete();
+        $this->connection()->table('country_timezone_links')
+            ->whereIn('country_id', $countryIds)
+            ->delete();
     }
 
     /**
@@ -190,7 +191,10 @@ final readonly class SeedAddressCountryReferencesAction implements CountryLinkSe
                 'updated_at' => $now,
             ], $chunk);
 
-            $created += $this->connection()->table($table)->insertOrIgnore($rows);
+            $created += match ($table) {
+                'country_currency_links' => $this->connection()->table('country_currency_links')->insertOrIgnore($rows),
+                default => $this->connection()->table('country_timezone_links')->insertOrIgnore($rows),
+            };
         }
 
         return $created;

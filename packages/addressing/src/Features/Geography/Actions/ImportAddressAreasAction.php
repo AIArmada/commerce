@@ -452,13 +452,13 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
             return $areasByKey;
         }
 
-        $stored = AddressArea::query()->toBase()
+        $stored = AddressArea::query()
             ->whereIn('source', array_keys($sources))
             ->lockForUpdate()
             ->get();
 
         foreach ($stored as $row) {
-            $attributes = (array) $row;
+            $attributes = $row->getAttributes();
             $areasByKey[$attributes['source'] . "\0" . $attributes['source_id']] = $attributes;
         }
 

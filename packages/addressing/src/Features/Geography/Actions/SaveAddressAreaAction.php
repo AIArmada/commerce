@@ -28,12 +28,12 @@ final readonly class SaveAddressAreaAction implements AddressAreaWriter
             throw new LogicException('Configured area model must extend AddressArea.');
         }
 
-        return (new $modelClass)->getConnection()->transaction(function () use ($modelClass, $recordId, $attributes): string {
-            $record = $recordId === null ? new $modelClass : $modelClass::query()->lockForUpdate()->findOrFail($recordId);
+        return (new AddressArea)->getConnection()->transaction(function () use ($recordId, $attributes): string {
+            $record = $recordId === null ? new AddressArea : AddressArea::query()->lockForUpdate()->findOrFail($recordId);
 
             $countryId = $this->resolveCountryId($attributes, $record);
             $country = AddressCountry::query()->lockForUpdate()->findOrFail($countryId);
-            $parent = $this->resolveParent($attributes, $record, $modelClass);
+            $parent = $this->resolveParent($attributes, $record);
 
             if ($parent instanceof AddressArea && (string) $parent->country_id !== $countryId) {
                 throw ValidationException::withMessages([
@@ -191,13 +191,12 @@ final readonly class SaveAddressAreaAction implements AddressAreaWriter
 
     /**
      * @param  array<string, mixed>  $attributes
-     * @param  class-string<AddressArea>  $modelClass
      */
-    private function resolveParent(array $attributes, AddressArea $record, string $modelClass): ?AddressArea
+    private function resolveParent(array $attributes, AddressArea $record): ?AddressArea
     {
         if (! array_key_exists('parent_id', $attributes)) {
             return $record->parent_id !== null
-                ? $modelClass::query()->lockForUpdate()->findOrFail($record->parent_id)
+                ? AddressArea::query()->lockForUpdate()->findOrFail($record->parent_id)
                 : null;
         }
 
@@ -213,7 +212,7 @@ final readonly class SaveAddressAreaAction implements AddressAreaWriter
             ]);
         }
 
-        return $modelClass::query()->lockForUpdate()->findOrFail(mb_trim($parentId));
+        return AddressArea::query()->lockForUpdate()->findOrFail(mb_trim($parentId));
     }
 
     /**

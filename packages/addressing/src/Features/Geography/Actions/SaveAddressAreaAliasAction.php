@@ -32,12 +32,10 @@ final readonly class SaveAddressAreaAliasAction implements AddressAreaAliasWrite
         }
 
         return AddressArea::query()->getConnection()->transaction(function () use ($areaId, $attributes, $name, $aliasId): string {
-            $areaClass = AddressArea::class;
-            $persistedArea = $areaClass::query()->lockForUpdate()->findOrFail($areaId);
-            $aliasClass = AddressAreaName::class;
+            $persistedArea = AddressArea::query()->lockForUpdate()->findOrFail($areaId);
 
             if ($aliasId !== null) {
-                $persistedAlias = $aliasClass::query()->lockForUpdate()->findOrFail($aliasId);
+                $persistedAlias = AddressAreaName::query()->lockForUpdate()->findOrFail($aliasId);
 
                 if ($persistedAlias->source !== 'manual') {
                     throw ValidationException::withMessages([
@@ -53,7 +51,7 @@ final readonly class SaveAddressAreaAliasAction implements AddressAreaAliasWrite
 
                 $record = $persistedAlias;
             } else {
-                $record = new $aliasClass;
+                $record = new AddressAreaName;
             }
 
             $nameType = $attributes['name_type'] ?? $record->name_type ?? 'alternative';
