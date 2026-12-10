@@ -505,7 +505,7 @@ final class Product extends Model implements Auditable, Buyable, HasMedia, Inven
         return round((($this->price - $this->cost) / $this->price) * 100, 1);
     }
 
-    public function getFeaturedImageUrl(string $conversion = 'card'): ?string
+    public function getFeaturedImageUrl(string $conversion = 'card'): string
     {
         return ProductMedia::firstAvailableUrl($this, ['hero', 'gallery'], $conversion)
             ?? $this->getFallbackMediaUrl('gallery');
@@ -571,7 +571,7 @@ final class Product extends Model implements Auditable, Buyable, HasMedia, Inven
         return (string) $this->getKey();
     }
 
-    public function getBuyableCatalogIdentifier(): ?string
+    public function getBuyableCatalogIdentifier(): string
     {
         return (string) $this->getKey();
     }

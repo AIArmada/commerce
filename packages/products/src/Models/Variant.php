@@ -217,7 +217,7 @@ final class Variant extends Model implements Auditable, Buyable, HasMedia, Inven
         return $this->product->getMedia('gallery');
     }
 
-    public function getFeaturedImageUrl(string $conversion = 'card'): ?string
+    public function getFeaturedImageUrl(string $conversion = 'card'): string
     {
         return ProductMedia::firstAvailableUrl($this, ['variant_images'], $conversion)
             ?? $this->product->getFeaturedImageUrl($conversion);
@@ -247,7 +247,7 @@ final class Variant extends Model implements Auditable, Buyable, HasMedia, Inven
         return (string) $this->getKey();
     }
 
-    public function getBuyableCatalogIdentifier(): ?string
+    public function getBuyableCatalogIdentifier(): string
     {
         return (string) $this->product_id;
     }
