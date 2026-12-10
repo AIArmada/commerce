@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Docs\Enums\DocPaymentStatus;
+use AIArmada\Docs\Features\Payments\Api\PaymentsApi;
 use AIArmada\Docs\Features\Payments\Models\DocPayment;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\Paid;
@@ -15,6 +17,7 @@ use AIArmada\FilamentDocs\Resources\DocResource\RelationManagers\PaymentsRelatio
 use Filament\Actions\BulkActionGroup;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -69,9 +72,10 @@ it('records relation-manager payments through the domain recorder (H3)', functio
         'notes' => null,
     ]);
 
-    expect($payment)->toBeInstanceOf(DocPayment::class);
-    expect($payment->status)->toBe(DocPaymentStatus::Paid);
-    expect($payment->currency)->toBe('MYR');
+    $paymentModel = ModelClassGuard::assertModelClass(app(PaymentsApi::class)->paymentModelClass());
+    expect($payment)->toBeInstanceOf($paymentModel);
+    expect($payment->getAttribute('status'))->toBe(DocPaymentStatus::Paid);
+    expect($payment->getAttribute('currency'))->toBe('MYR');
 
     $doc->refresh();
     expect($doc->status->equals(PartiallyPaid::class))->toBeTrue();
@@ -94,7 +98,7 @@ it('rejects relation-manager overpayments instead of persisting them (H3)', func
         'currency' => 'MYR',
     ]);
 
-    expect(fn (): DocPayment => PaymentsRelationManager::recordPaymentForDoc($doc, [
+    expect(fn (): Model => PaymentsRelationManager::recordPaymentForDoc($doc, [
         'amount_minor' => 101,
         'payment_method' => 'cash',
         'paid_at' => now(),
@@ -117,16 +121,16 @@ it('keeps recorded payment amounts immutable but allows note edits (H3)', functi
         'paid_at' => now(),
     ]);
 
-    expect(fn (): DocPayment => PaymentsRelationManager::updatePaymentForDoc($doc, $payment, [
+    expect(fn (): Model => PaymentsRelationManager::updatePaymentForDoc($doc, $payment, [
         'amount_minor' => 90,
         'currency' => 'MYR',
         'payment_method' => 'cash',
     ]))->toThrow(ValidationException::class);
 
-    expect(fn (): DocPayment => PaymentsRelationManager::updatePaymentForDoc($doc, $payment, ['transaction_id' => 'replacement']))
+    expect(fn (): Model => PaymentsRelationManager::updatePaymentForDoc($doc, $payment, ['transaction_id' => 'replacement']))
         ->toThrow(ValidationException::class);
 
-    expect(fn (): DocPayment => PaymentsRelationManager::updatePaymentForDoc($doc, $payment, ['paid_at' => '']))
+    expect(fn (): Model => PaymentsRelationManager::updatePaymentForDoc($doc, $payment, ['paid_at' => '']))
         ->toThrow(ValidationException::class);
 
     $updated = PaymentsRelationManager::updatePaymentForDoc($doc, $payment, [
@@ -137,9 +141,9 @@ it('keeps recorded payment amounts immutable but allows note edits (H3)', functi
         'notes' => 'corrected memo',
     ]);
 
-    expect($updated->reference)->toBe('RM-001-B');
-    expect($updated->notes)->toBe('corrected memo');
-    expect($updated->amount_minor)->toBe(40);
+    expect($updated->getAttribute('reference'))->toBe('RM-001-B');
+    expect($updated->getAttribute('notes'))->toBe('corrected memo');
+    expect($updated->getAttribute('amount_minor'))->toBe(40);
 });
 
 it('rejects cross-owner payment writes in the relation manager (H3)', function (): void {
@@ -164,7 +168,7 @@ it('rejects cross-owner payment writes in the relation manager (H3)', function (
     ]));
 
     OwnerContext::withOwner($ownerA, function () use ($doc): void {
-        expect(fn (): DocPayment => PaymentsRelationManager::recordPaymentForDoc($doc, [
+        expect(fn (): Model => PaymentsRelationManager::recordPaymentForDoc($doc, [
             'amount_minor' => 10,
             'payment_method' => 'cash',
             'paid_at' => now(),
@@ -198,5 +202,5 @@ it('validates raw minor-unit input on relation-manager creation and editing', fu
     expect(fn () => PaymentsRelationManager::updatePaymentForDoc($doc, $payment, ['amount_minor' => '25.5']))
         ->toThrow(ValidationException::class);
 
-    expect($payment->refresh()->amount_minor)->toBe(25);
+    expect($payment->refresh()->getAttribute('amount_minor'))->toBe(25);
 });

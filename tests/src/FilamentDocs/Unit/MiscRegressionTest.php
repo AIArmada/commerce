@@ -44,10 +44,10 @@ it('duplicates email templates with collision-free slugs and feedback (L3)', fun
     $first = DocEmailTemplateResource::duplicateTemplate($template);
     $second = DocEmailTemplateResource::duplicateTemplate($template);
 
-    expect($first->slug)->not()->toBe($template->slug);
-    expect($second->slug)->not()->toBe($first->slug);
-    expect(DocEmailTemplate::query()->where('slug', $first->slug)->count())->toBe(1);
-    expect(DocEmailTemplate::query()->where('slug', $second->slug)->count())->toBe(1);
+    expect($first->getAttribute('slug'))->not()->toBe($template->slug);
+    expect($second->getAttribute('slug'))->not()->toBe($first->getAttribute('slug'));
+    expect(DocEmailTemplate::query()->where('slug', $first->getAttribute('slug'))->count())->toBe(1);
+    expect(DocEmailTemplate::query()->where('slug', $second->getAttribute('slug'))->count())->toBe(1);
 
     $notifications = sent_filament_notifications();
     expect($notifications)->not()->toBeEmpty();

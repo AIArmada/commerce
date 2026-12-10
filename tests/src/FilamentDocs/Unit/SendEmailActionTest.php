@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\FilamentTestCase;
-use AIArmada\Docs\Contracts\DocumentEmailSender;
+use AIArmada\Docs\Features\Delivery\Api\DeliveryApi;
 use AIArmada\Docs\Features\Delivery\Mail\DocMail;
 use AIArmada\Docs\Features\Delivery\Models\DocEmailTemplate;
 use AIArmada\Docs\Models\Doc;
@@ -199,7 +199,37 @@ it('handles email failures and pushes an error notification to the session', fun
         ],
     ]);
 
-    app()->bind(DocumentEmailSender::class, fn (): never => throw new Exception('fail'));
+    app()->bind(DeliveryApi::class, fn (): DeliveryApi => new class implements DeliveryApi
+    {
+        public function emailTemplateModelClass(): string
+        {
+            return DocEmailTemplate::class;
+        }
+
+        public function createEmailTemplate(array $data): string
+        {
+            throw new Exception('fail');
+        }
+
+        public function updateEmailTemplate(string $templateId, array $data): void {}
+
+        public function duplicateEmailTemplate(string $templateId): string
+        {
+            throw new Exception('fail');
+        }
+
+        public function deleteEmailTemplates(array $templateIds): void {}
+
+        public function sendTemplateOptions(?string $docType): array
+        {
+            return [];
+        }
+
+        public function sendDocumentEmail(string $docId, string $recipientEmail, ?string $recipientName = null, ?string $templateId = null, ?string $subject = null, ?string $body = null, array $metadata = []): string
+        {
+            throw new Exception('fail');
+        }
+    });
 
     $method = new ReflectionMethod(SendEmailAction::class, 'sendEmail');
 

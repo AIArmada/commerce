@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Docs\Contracts\DocumentPaymentRecorder;
+use AIArmada\Docs\Features\Payments\Api\PaymentsApi;
 use AIArmada\Docs\Features\Payments\Models\DocPayment;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\Sent;
@@ -53,7 +53,20 @@ it('notifies instead of throwing when payment recording fails unexpectedly (M1)'
         'currency' => 'MYR',
     ]);
 
-    app()->bind(DocumentPaymentRecorder::class, fn (): never => throw new RuntimeException('gateway down'));
+    app()->bind(PaymentsApi::class, fn (): PaymentsApi => new class implements PaymentsApi
+    {
+        public function paymentModelClass(): string
+        {
+            return DocPayment::class;
+        }
+
+        public function recordPayment(string $docId, array $data): string
+        {
+            throw new RuntimeException('gateway down');
+        }
+
+        public function editPayment(string $docId, string $paymentId, array $data): void {}
+    });
 
     filamentDocs_invokeRecordPayment($doc, [
         'amount_minor' => 10,
