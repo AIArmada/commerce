@@ -13,20 +13,19 @@ use AIArmada\Docs\Features\Delivery\Actions\DocEmailService;
 use AIArmada\Docs\Features\Delivery\Actions\ManageDocEmailTemplates;
 use AIArmada\Docs\Features\Delivery\Actions\ManageDocShareLinks;
 use AIArmada\Docs\Features\Delivery\Queries\DeliveryRelationModelsResolver;
-use AIArmada\Docs\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Docs\Runtime\DeliveryRelationModels;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(DocumentDeliveryRecords::class, DeleteDocDeliveryRecords::class);
         $app->bind(DocumentEmailSender::class, DocEmailService::class);
         $app->bind(DocumentEmailTemplates::class, ManageDocEmailTemplates::class);
         $app->bind(DocumentSharing::class, ManageDocShareLinks::class);
         $app->bind(DeliveryRelationModels::class, DeliveryRelationModelsResolver::class);
     }
-
-    public function boot(Application $app): void {}
 }

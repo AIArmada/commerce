@@ -1,20 +1,12 @@
 {
-  "schema": 1,
-  "name": "Numbering",
-  "owns": {
-    "table:docs_sequences": [
-      "AIArmada\\Docs\\Features\\Numbering\\Actions\\SequenceManager",
-      "AIArmada\\Docs\\Features\\Numbering\\Actions\\ManageDocSequences"
+    "schema": 1,
+    "name": "Numbering",
+    "owns": [
+        "table:docs_sequences",
+        "table:docs_sequence_numbers",
+        "store:docs.sequence-first-use"
     ],
-    "table:docs_sequence_numbers": [
-      "AIArmada\\Docs\\Features\\Numbering\\Actions\\SequenceManager",
-      "AIArmada\\Docs\\Features\\Numbering\\Actions\\ManageDocSequences",
-      "AIArmada\\Docs\\Features\\Numbering\\Actions\\DeleteDocSequenceNumbers"
-    ],
-    "store:docs.sequence-first-use": [
-      "AIArmada\\Docs\\Features\\Numbering\\Actions\\SequenceManager",
-      "AIArmada\\Docs\\Features\\Numbering\\Actions\\ManageDocSequences"
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  },
-  "extensions": {}
 }

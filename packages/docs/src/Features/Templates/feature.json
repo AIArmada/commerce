@@ -1,13 +1,11 @@
 {
-  "schema": 1,
-  "name": "Templates",
-  "owns": {
-    "table:doc_templates": [
-      "AIArmada\\Docs\\Features\\Templates\\Actions\\ManageDocTemplates"
+    "schema": 1,
+    "name": "Templates",
+    "owns": [
+        "table:doc_templates",
+        "store:docs.templates.write"
     ],
-    "store:docs.templates.write": [
-      "AIArmada\\Docs\\Features\\Templates\\Actions\\ManageDocTemplates"
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  },
-  "extensions": {}
 }

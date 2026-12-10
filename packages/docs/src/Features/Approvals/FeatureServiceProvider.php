@@ -11,19 +11,18 @@ use AIArmada\Docs\Features\Approvals\Actions\DecideDocApproval;
 use AIArmada\Docs\Features\Approvals\Actions\ManageDocApprovalRequests;
 use AIArmada\Docs\Features\Approvals\Actions\ManageDocWorkflows;
 use AIArmada\Docs\Features\Approvals\Queries\ApprovalRelationModelResolver;
-use AIArmada\Docs\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Docs\Runtime\ApprovalRelationModel;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(DocumentApprovals::class, DecideDocApproval::class);
         $app->bind(DocumentApprovalRequests::class, ManageDocApprovalRequests::class);
         $app->bind(DocumentWorkflows::class, ManageDocWorkflows::class);
         $app->bind(ApprovalRelationModel::class, ApprovalRelationModelResolver::class);
     }
-
-    public function boot(Application $app): void {}
 }

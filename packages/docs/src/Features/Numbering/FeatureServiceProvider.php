@@ -8,17 +8,16 @@ use AIArmada\Docs\Contracts\DocumentSequence;
 use AIArmada\Docs\Contracts\DocumentSequenceSettings;
 use AIArmada\Docs\Features\Numbering\Actions\ManageDocSequences;
 use AIArmada\Docs\Features\Numbering\Actions\SequenceManager;
-use AIArmada\Docs\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->singleton(SequenceManager::class);
         $app->bind(DocumentSequence::class, SequenceManager::class);
         $app->bind(DocumentSequenceSettings::class, ManageDocSequences::class);
     }
-
-    public function boot(Application $app): void {}
 }

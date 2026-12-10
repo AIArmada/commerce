@@ -22,17 +22,18 @@ use AIArmada\Docs\Features\Lifecycle\Actions\RenderDocument;
 use AIArmada\Docs\Features\Lifecycle\Actions\ResolveStoredDocumentPdf;
 use AIArmada\Docs\Features\Lifecycle\Actions\StoreDocumentPdf;
 use AIArmada\Docs\Features\Lifecycle\Queries\LifecycleRelationModelsResolver;
-use AIArmada\Docs\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Docs\Runtime\DocumentDeletion;
 use AIArmada\Docs\Runtime\DocumentRecords;
 use AIArmada\Docs\Runtime\DocumentRendering;
 use AIArmada\Docs\Runtime\LifecycleRelationModels;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->scoped(DocumentRecords::class, ManageDocumentRecords::class);
         $app->singleton(DocumentRendering::class, RenderDocument::class);
         $app->bind(DocumentLifecycle::class, ManageDocuments::class);
@@ -45,6 +46,4 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(DocServiceInterface::class, DocumentOperations::class);
         $app->bind(LifecycleRelationModels::class, LifecycleRelationModelsResolver::class);
     }
-
-    public function boot(Application $app): void {}
 }

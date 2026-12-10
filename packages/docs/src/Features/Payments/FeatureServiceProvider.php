@@ -9,18 +9,17 @@ use AIArmada\Docs\Contracts\DocumentPaymentRecorder;
 use AIArmada\Docs\Features\Payments\Actions\EditDocPayment;
 use AIArmada\Docs\Features\Payments\Actions\RecordDocPayment;
 use AIArmada\Docs\Features\Payments\Queries\PaymentRelationModelResolver;
-use AIArmada\Docs\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Docs\Runtime\PaymentRelationModel;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(DocumentPaymentRecorder::class, RecordDocPayment::class);
         $app->bind(DocumentPaymentEditor::class, EditDocPayment::class);
         $app->bind(PaymentRelationModel::class, PaymentRelationModelResolver::class);
     }
-
-    public function boot(Application $app): void {}
 }
