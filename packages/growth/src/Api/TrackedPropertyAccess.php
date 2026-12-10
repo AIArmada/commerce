@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Growth\Api;
 
-use AIArmada\Growth\Models\Experiment;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 
 interface TrackedPropertyAccess
 {
@@ -18,13 +16,29 @@ interface TrackedPropertyAccess
 
     public function trackedPropertyOwnerIdColumn(): string;
 
-    public function trackedPropertyForExperiment(Experiment $experiment): ?Model;
+    public function trackedPropertySummaryForExperimentOwner(
+        string | int | null $trackedPropertyId,
+        string | int | null $experimentOwnerType,
+        string | int | null $experimentOwnerId,
+        bool $experimentOwnerScopingEnabled,
+        bool $experimentOwnerAccessible,
+    ): ?TrackedPropertySummary;
 
-    public function trackedPropertyNameForExperiment(Experiment $experiment): ?string;
+    public function trackedPropertyNameForExperimentOwner(
+        string | int | null $trackedPropertyId,
+        string | int | null $experimentOwnerType,
+        string | int | null $experimentOwnerId,
+        bool $experimentOwnerScopingEnabled,
+        bool $experimentOwnerAccessible,
+    ): ?string;
 
     /**
-     * @param  Builder<Experiment>  $query
-     * @return Builder<Experiment>
+     * Documented Filament searchable seam. Takes and returns Builder<Experiment> so the
+     * per-row owner correlation against the tracked-property table stays inside the
+     * EXISTS subquery; it cannot be reduced to an ID list without losing that correlation.
+     *
+     * @param  Builder<\AIArmada\Growth\Models\Experiment>  $query
+     * @return Builder<\AIArmada\Growth\Models\Experiment>
      */
     public function filterExperimentsByTrackedPropertyName(Builder $query, string $search): Builder;
 }

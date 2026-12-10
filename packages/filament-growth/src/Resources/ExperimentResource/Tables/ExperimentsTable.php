@@ -111,7 +111,7 @@ class ExperimentsTable
             }
         }
 
-        return app(TrackedPropertyAccess::class)->trackedPropertyNameForExperiment($record) ?? '—';
+        return ExperimentAccess::trackedPropertyName($record) ?? '—';
     }
 
     /**

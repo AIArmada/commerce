@@ -6,9 +6,10 @@ namespace AIArmada\FilamentGrowth\Pages;
 
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Traits\FormatsMoney;
+use AIArmada\FilamentGrowth\Authorization\ExperimentAccess;
 use AIArmada\FilamentGrowth\Resources\ExperimentResource;
 use AIArmada\Growth\Actions\AggregateExperimentMetrics;
-use AIArmada\Growth\Api\TrackedPropertyAccess;
+use AIArmada\Growth\Api\TrackedPropertySummary;
 use AIArmada\Growth\Enums\ExperimentModuleType;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Queries\ExperimentOwnership;
@@ -153,12 +154,16 @@ final class ExperimentResultsPage extends Page implements HasForms
             return null;
         }
 
-        $experiment->setRelation(
-            'trackedProperty',
-            app(TrackedPropertyAccess::class)->trackedPropertyForExperiment($experiment),
-        );
-
         return $experiment;
+    }
+
+    private function trackedPropertySummary(): ?TrackedPropertySummary
+    {
+        $experiment = $this->selectedExperiment();
+
+        return $experiment instanceof Experiment
+            ? ExperimentAccess::trackedPropertySummary($experiment)
+            : null;
     }
 
     /**
@@ -249,6 +254,7 @@ final class ExperimentResultsPage extends Page implements HasForms
 
         return [
             'experiment' => $this->selectedExperiment(),
+            'trackedProperty' => $this->trackedPropertySummary(),
             'results' => $results,
             'winnerSummary' => $this->getWinnerSummary(),
             'variantComparison' => $this->getVariantComparison(),
@@ -431,7 +437,7 @@ final class ExperimentResultsPage extends Page implements HasForms
 
     private function currentCurrency(): string
     {
-        return (string) ($this->getResults()['currency'] ?? $this->selectedExperiment()?->trackedProperty->currency ?? config('signals.defaults.currency', 'MYR'));
+        return (string) ($this->getResults()['currency'] ?? $this->trackedPropertySummary()->currency ?? config('signals.defaults.currency', 'MYR'));
     }
 
     /**

@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use AIArmada\Growth\Api\TrackedPropertyAccess;
+use AIArmada\Growth\Api\TrackedPropertySummary;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Models\Variant;
 use AIArmada\Growth\Queries\ExperimentOwnership;
@@ -153,6 +154,53 @@ final class ExperimentAccess
         } catch (NoCurrentOwnerException | InvalidArgumentException | AuthorizationException) {
             return false;
         }
+    }
+
+    public static function trackedPropertySummary(Experiment $experiment): ?TrackedPropertySummary
+    {
+        $lookup = self::trackedPropertyLookup($experiment);
+
+        return app(TrackedPropertyAccess::class)->trackedPropertySummaryForExperimentOwner(
+            trackedPropertyId: $lookup['trackedPropertyId'],
+            experimentOwnerType: $lookup['experimentOwnerType'],
+            experimentOwnerId: $lookup['experimentOwnerId'],
+            experimentOwnerScopingEnabled: $lookup['experimentOwnerScopingEnabled'],
+            experimentOwnerAccessible: $lookup['experimentOwnerAccessible'],
+        );
+    }
+
+    public static function trackedPropertyName(Experiment $experiment): ?string
+    {
+        $lookup = self::trackedPropertyLookup($experiment);
+
+        return app(TrackedPropertyAccess::class)->trackedPropertyNameForExperimentOwner(
+            trackedPropertyId: $lookup['trackedPropertyId'],
+            experimentOwnerType: $lookup['experimentOwnerType'],
+            experimentOwnerId: $lookup['experimentOwnerId'],
+            experimentOwnerScopingEnabled: $lookup['experimentOwnerScopingEnabled'],
+            experimentOwnerAccessible: $lookup['experimentOwnerAccessible'],
+        );
+    }
+
+    /**
+     * @return array{trackedPropertyId: string|int|null, experimentOwnerType: string|int|null, experimentOwnerId: string|int|null, experimentOwnerScopingEnabled: bool, experimentOwnerAccessible: bool}
+     */
+    private static function trackedPropertyLookup(Experiment $experiment): array
+    {
+        $config = Experiment::ownerScopeConfig();
+
+        return [
+            'trackedPropertyId' => self::ownerTupleValue($experiment->getAttribute('tracked_property_id')),
+            'experimentOwnerType' => self::ownerTupleValue($experiment->getAttribute($config->ownerTypeColumn)),
+            'experimentOwnerId' => self::ownerTupleValue($experiment->getAttribute($config->ownerIdColumn)),
+            'experimentOwnerScopingEnabled' => $config->enabled,
+            'experimentOwnerAccessible' => $config->enabled && OwnerUiScope::canAccessRecord($experiment, null, 'growth.owner'),
+        ];
+    }
+
+    private static function ownerTupleValue(mixed $value): string | int | null
+    {
+        return is_string($value) || is_int($value) || $value === null ? $value : '';
     }
 
     public static function hasWritableTrackedProperty(): bool

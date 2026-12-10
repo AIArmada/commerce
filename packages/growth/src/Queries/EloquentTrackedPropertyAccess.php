@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use AIArmada\Growth\Api\TrackedPropertyAccess;
+use AIArmada\Growth\Api\TrackedPropertySummary;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Signals\Features\Ingestion\Api\IngestionApi;
 use Illuminate\Database\Eloquent\Builder;
@@ -38,42 +39,49 @@ final readonly class EloquentTrackedPropertyAccess implements TrackedPropertyAcc
         return $this->ingestionApi->trackedPropertyOwnerIdColumn();
     }
 
-    public function trackedPropertyForExperiment(Experiment $experiment): ?Model
-    {
-        $lookup = $this->trackedPropertyLookupForExperiment($experiment);
-
+    public function trackedPropertySummaryForExperimentOwner(
+        string | int | null $trackedPropertyId,
+        string | int | null $experimentOwnerType,
+        string | int | null $experimentOwnerId,
+        bool $experimentOwnerScopingEnabled,
+        bool $experimentOwnerAccessible,
+    ): ?TrackedPropertySummary {
         $attributes = $this->ingestionApi->trackedPropertyAttributesForExperimentOwner(
-            trackedPropertyId: $lookup['trackedPropertyId'],
-            experimentOwnerType: $lookup['experimentOwnerType'],
-            experimentOwnerId: $lookup['experimentOwnerId'],
-            experimentOwnerScopingEnabled: $lookup['experimentOwnerScopingEnabled'],
-            experimentOwnerAccessible: $lookup['experimentOwnerAccessible'],
+            trackedPropertyId: $trackedPropertyId,
+            experimentOwnerType: $experimentOwnerType,
+            experimentOwnerId: $experimentOwnerId,
+            experimentOwnerScopingEnabled: $experimentOwnerScopingEnabled,
+            experimentOwnerAccessible: $experimentOwnerAccessible,
         );
 
         if ($attributes === null) {
             return null;
         }
 
-        /** @var class-string<Model> $trackedPropertyModelClass */
-        $trackedPropertyModelClass = $this->ingestionApi->trackedPropertyModelClass();
+        $id = $attributes['id'] ?? $trackedPropertyId;
+        $name = $attributes['name'] ?? '';
+        $currency = $attributes['currency'] ?? '';
 
-        $trackedProperty = new $trackedPropertyModelClass;
-        $trackedProperty->forceFill($attributes);
-        $trackedProperty->exists = true;
-
-        return $trackedProperty;
+        return new TrackedPropertySummary(
+            is_scalar($id) ? (string) $id : '',
+            is_scalar($name) ? (string) $name : '',
+            is_scalar($currency) ? (string) $currency : '',
+        );
     }
 
-    public function trackedPropertyNameForExperiment(Experiment $experiment): ?string
-    {
-        $lookup = $this->trackedPropertyLookupForExperiment($experiment);
-
+    public function trackedPropertyNameForExperimentOwner(
+        string | int | null $trackedPropertyId,
+        string | int | null $experimentOwnerType,
+        string | int | null $experimentOwnerId,
+        bool $experimentOwnerScopingEnabled,
+        bool $experimentOwnerAccessible,
+    ): ?string {
         return $this->ingestionApi->trackedPropertyNameForExperimentOwner(
-            trackedPropertyId: $lookup['trackedPropertyId'],
-            experimentOwnerType: $lookup['experimentOwnerType'],
-            experimentOwnerId: $lookup['experimentOwnerId'],
-            experimentOwnerScopingEnabled: $lookup['experimentOwnerScopingEnabled'],
-            experimentOwnerAccessible: $lookup['experimentOwnerAccessible'],
+            trackedPropertyId: $trackedPropertyId,
+            experimentOwnerType: $experimentOwnerType,
+            experimentOwnerId: $experimentOwnerId,
+            experimentOwnerScopingEnabled: $experimentOwnerScopingEnabled,
+            experimentOwnerAccessible: $experimentOwnerAccessible,
         );
     }
 
@@ -118,27 +126,6 @@ final readonly class EloquentTrackedPropertyAccess implements TrackedPropertyAcc
         return $query->whereExists(
             OwnerUiScope::apply($trackedPropertyQuery),
         );
-    }
-
-    /**
-     * @return array{trackedPropertyId: string|int|null, experimentOwnerType: string|int|null, experimentOwnerId: string|int|null, experimentOwnerScopingEnabled: bool, experimentOwnerAccessible: bool}
-     */
-    private function trackedPropertyLookupForExperiment(Experiment $experiment): array
-    {
-        $config = Experiment::ownerScopeConfig();
-
-        return [
-            'trackedPropertyId' => self::ownerTupleValue($experiment->getAttribute('tracked_property_id')),
-            'experimentOwnerType' => self::ownerTupleValue($experiment->getAttribute($config->ownerTypeColumn)),
-            'experimentOwnerId' => self::ownerTupleValue($experiment->getAttribute($config->ownerIdColumn)),
-            'experimentOwnerScopingEnabled' => $config->enabled,
-            'experimentOwnerAccessible' => $config->enabled && OwnerUiScope::canAccessRecord($experiment, null, 'growth.owner'),
-        ];
-    }
-
-    private static function ownerTupleValue(mixed $value): string | int | null
-    {
-        return is_string($value) || is_int($value) || $value === null ? $value : '';
     }
 
     /**
