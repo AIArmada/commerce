@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Upline;
 
+use AIArmada\Affiliates\Features\Upline\EntryPoints\Console\ProcessRankUpgradesCommand;
 use AIArmada\Affiliates\Platform\FeatureModule as FeatureModuleContract;
+use Illuminate\Console\Application as Artisan;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class FeatureModule implements FeatureModuleContract
 {
@@ -19,5 +22,18 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(Api\RankHistoryRemovalGuard::class, Queries\AssertNoRankHistory::class);
     }
 
-    public function boot(Application $app): void {}
+    public function boot(Application $app): void
+    {
+        Artisan::starting(static function (Artisan $artisan): void {
+            $artisan->resolveCommands([
+                ProcessRankUpgradesCommand::class,
+            ]);
+        });
+
+        Relation::morphMap([
+            'affiliate_rank' => Models\AffiliateRank::class,
+            'affiliate_rank_history' => Models\AffiliateRankHistory::class,
+            'affiliate_upline' => Models\AffiliateUpline::class,
+        ], true);
+    }
 }

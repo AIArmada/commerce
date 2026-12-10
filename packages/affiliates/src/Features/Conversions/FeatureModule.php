@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Conversions;
 
 use AIArmada\Affiliates\Contracts\MerchantLedger;
+use AIArmada\Affiliates\Features\Conversions\EntryPoints\Console\ProcessCommissionMaturityCommand;
 use AIArmada\Affiliates\Platform\FeatureModule as FeatureModuleContract;
+use Illuminate\Console\Application as Artisan;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class FeatureModule implements FeatureModuleContract
 {
@@ -36,5 +39,17 @@ final class FeatureModule implements FeatureModuleContract
         $app->scoped(MerchantLedger::class, Actions\ExternalConversionLedger::class);
     }
 
-    public function boot(Application $app): void {}
+    public function boot(Application $app): void
+    {
+        Artisan::starting(static function (Artisan $artisan): void {
+            $artisan->resolveCommands([
+                ProcessCommissionMaturityCommand::class,
+            ]);
+        });
+
+        Relation::morphMap([
+            'affiliate_balance' => Models\AffiliateBalance::class,
+            'affiliate_conversion' => Models\AffiliateConversion::class,
+        ], true);
+    }
 }

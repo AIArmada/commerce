@@ -13,6 +13,7 @@ use AIArmada\Affiliates\Features\Fraud\Queries\FraudSignalQuery;
 use AIArmada\Affiliates\Platform\ExtensionRegistry;
 use AIArmada\Affiliates\Platform\FeatureModule as FeatureModuleContract;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class FeatureModule implements FeatureModuleContract
 {
@@ -25,5 +26,10 @@ final class FeatureModule implements FeatureModuleContract
         $app->tag($app->make(ExtensionRegistry::class)->classesFor('affiliates.fraud_rule'), 'affiliates.fraud_rule');
     }
 
-    public function boot(Application $app): void {}
+    public function boot(Application $app): void
+    {
+        Relation::morphMap([
+            'affiliate_fraud_signal' => Models\AffiliateFraudSignal::class,
+        ], true);
+    }
 }

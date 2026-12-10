@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Support;
 
 use AIArmada\Affiliates\Contracts\AffiliateRemovalGuard;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class FeatureModule implements \AIArmada\Affiliates\Platform\FeatureModule
 {
@@ -15,5 +16,11 @@ final class FeatureModule implements \AIArmada\Affiliates\Platform\FeatureModule
         $app->tag([Queries\SupportAffiliateRemovalGuard::class], AffiliateRemovalGuard::class);
     }
 
-    public function boot(Application $app): void {}
+    public function boot(Application $app): void
+    {
+        Relation::morphMap([
+            'affiliate_support_message' => Models\AffiliateSupportMessage::class,
+            'affiliate_support_ticket' => Models\AffiliateSupportTicket::class,
+        ], true);
+    }
 }

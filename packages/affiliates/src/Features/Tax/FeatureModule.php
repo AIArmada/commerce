@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Tax\Api\TaxDocumentApi;
 use AIArmada\Affiliates\Features\Tax\Queries\TaxDocumentGateway;
 use AIArmada\Affiliates\Platform\FeatureModule as FeatureModuleContract;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class FeatureModule implements FeatureModuleContract
 {
@@ -18,5 +19,10 @@ final class FeatureModule implements FeatureModuleContract
         $app->tag([Queries\TaxAffiliateRemovalGuard::class], AffiliateRemovalGuard::class);
     }
 
-    public function boot(Application $app): void {}
+    public function boot(Application $app): void
+    {
+        Relation::morphMap([
+            'affiliate_tax_document' => Models\AffiliateTaxDocument::class,
+        ], true);
+    }
 }

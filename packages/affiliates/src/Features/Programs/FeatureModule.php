@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Programs;
 
 use AIArmada\Affiliates\Contracts\CreativeCleanupQueue;
+use AIArmada\Affiliates\Features\Programs\EntryPoints\Console\RetryCreativeAssetCleanupCommand;
 use AIArmada\Affiliates\Platform\FeatureModule as FeatureModuleContract;
+use Illuminate\Console\Application as Artisan;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class FeatureModule implements FeatureModuleContract
 {
@@ -32,5 +35,19 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(Api\MembershipRemovalGuard::class, Queries\AssertNoProgramMembership::class);
     }
 
-    public function boot(Application $app): void {}
+    public function boot(Application $app): void
+    {
+        Artisan::starting(static function (Artisan $artisan): void {
+            $artisan->resolveCommands([
+                RetryCreativeAssetCleanupCommand::class,
+            ]);
+        });
+
+        Relation::morphMap([
+            'affiliate_program' => Models\AffiliateProgram::class,
+            'affiliate_program_creative' => Models\AffiliateProgramCreative::class,
+            'affiliate_program_membership' => Models\AffiliateProgramMembership::class,
+            'affiliate_program_tier' => Models\AffiliateProgramTier::class,
+        ], true);
+    }
 }

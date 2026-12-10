@@ -6,8 +6,15 @@ namespace AIArmada\Affiliates\Features\Identity;
 
 use AIArmada\Affiliates\Contracts\MerchantIdentity;
 use AIArmada\Affiliates\Contracts\QualifiesForOpenApproval;
+use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
+use AIArmada\Affiliates\Events\AffiliateProgramJoined;
+use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\AutoApproveOpenAffiliate;
+use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\NotifyConversionRecorded;
+use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\NotifyProgramJoined;
 use AIArmada\Affiliates\Platform\FeatureModule as FeatureModuleContract;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Event;
 
 final class FeatureModule implements FeatureModuleContract
 {
@@ -39,5 +46,14 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(Api\ConversionBeneficiaryReader::class, Queries\ReadConversionBeneficiaries::class);
     }
 
-    public function boot(Application $app): void {}
+    public function boot(Application $app): void
+    {
+        Relation::morphMap([
+            'affiliate' => Models\Affiliate::class,
+        ], true);
+
+        Event::listen(AffiliateProgramJoined::class, NotifyProgramJoined::class);
+        Event::listen(AffiliateConversionRecorded::class, NotifyConversionRecorded::class);
+        Event::listen(AffiliateConversionRecorded::class, AutoApproveOpenAffiliate::class);
+    }
 }

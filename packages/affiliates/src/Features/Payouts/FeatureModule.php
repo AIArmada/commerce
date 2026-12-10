@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Payouts;
 
+use AIArmada\Affiliates\Features\Payouts\EntryPoints\Console\ExportAffiliatePayoutCommand;
+use AIArmada\Affiliates\Features\Payouts\EntryPoints\Console\ProcessScheduledPayoutsCommand;
 use AIArmada\Affiliates\Platform\FeatureModule as FeatureModuleContract;
+use Illuminate\Console\Application as Artisan;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class FeatureModule implements FeatureModuleContract
 {
@@ -28,5 +32,20 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(Api\PayoutMethodAdministration::class, Actions\AdministerPayoutMethod::class);
     }
 
-    public function boot(Application $app): void {}
+    public function boot(Application $app): void
+    {
+        Artisan::starting(static function (Artisan $artisan): void {
+            $artisan->resolveCommands([
+                ExportAffiliatePayoutCommand::class,
+                ProcessScheduledPayoutsCommand::class,
+            ]);
+        });
+
+        Relation::morphMap([
+            'affiliate_payout' => Models\AffiliatePayout::class,
+            'affiliate_payout_event' => Models\AffiliatePayoutEvent::class,
+            'affiliate_payout_hold' => Models\AffiliatePayoutHold::class,
+            'affiliate_payout_method' => Models\AffiliatePayoutMethod::class,
+        ], true);
+    }
 }
