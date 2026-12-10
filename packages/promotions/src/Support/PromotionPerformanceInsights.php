@@ -236,11 +236,6 @@ final class PromotionPerformanceInsights
         foreach ($orders as $order) {
             $metadata = $order->metadata;
 
-            if (is_string($metadata)) {
-                $decoded = json_decode($metadata, true);
-                $metadata = is_array($decoded) ? $decoded : null;
-            }
-
             $appliedPromotions = $this->promotionAllocations($metadata);
 
             if ($appliedPromotions === []) {
