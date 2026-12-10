@@ -20,6 +20,11 @@ use RuntimeException;
 
 final readonly class FifoCostService
 {
+    public function __construct(
+        private LocationVisibility $locations,
+        private BatchIdentity $batchIdentity,
+    ) {}
+
     public function addLayer(
         Model $model,
         int $quantity,
@@ -39,7 +44,7 @@ final readonly class FifoCostService
             }
 
             if ($locationId !== null) {
-                $isAllowed = app(LocationVisibility::class)->isWritable($locationId);
+                $isAllowed = $this->locations->isWritable($locationId);
 
                 if (! $isAllowed) {
                     throw new InvalidArgumentException('Invalid location for current owner');
@@ -47,7 +52,7 @@ final readonly class FifoCostService
             }
 
             if ($batchId !== null) {
-                $isAllowed = app(BatchIdentity::class)->matchesWritableBatch($batchId, $model->getMorphClass(), (string) $model->getKey(), $locationId);
+                $isAllowed = $this->batchIdentity->matchesWritableBatch($batchId, $model->getMorphClass(), (string) $model->getKey(), $locationId);
 
                 if (! $isAllowed) {
                     throw new InvalidArgumentException('Invalid batch for current owner');
@@ -111,7 +116,7 @@ final readonly class FifoCostService
 
             if ($locationId !== null) {
                 if (InventoryOwnerScope::isEnabled()) {
-                    $isAllowed = app(LocationVisibility::class)->isWritable($locationId);
+                    $isAllowed = $this->locations->isWritable($locationId);
 
                     if (! $isAllowed) {
                         throw new InvalidArgumentException('Invalid location for current owner');
@@ -178,7 +183,7 @@ final readonly class FifoCostService
 
         if ($locationId !== null) {
             if (InventoryOwnerScope::isEnabled()) {
-                $isAllowed = app(LocationVisibility::class)->isVisible($locationId);
+                $isAllowed = $this->locations->isVisible($locationId);
 
                 if (! $isAllowed) {
                     throw new InvalidArgumentException('Invalid location for current owner');
@@ -222,7 +227,7 @@ final readonly class FifoCostService
 
         if ($locationId !== null) {
             if (InventoryOwnerScope::isEnabled()) {
-                $isAllowed = app(LocationVisibility::class)->isVisible($locationId);
+                $isAllowed = $this->locations->isVisible($locationId);
 
                 if (! $isAllowed) {
                     throw new InvalidArgumentException('Invalid location for current owner');
@@ -276,7 +281,7 @@ final readonly class FifoCostService
 
         if ($locationId !== null) {
             if (InventoryOwnerScope::isEnabled()) {
-                $isAllowed = app(LocationVisibility::class)->isVisible($locationId);
+                $isAllowed = $this->locations->isVisible($locationId);
 
                 if (! $isAllowed) {
                     throw new InvalidArgumentException('Invalid location for current owner');
@@ -310,7 +315,7 @@ final readonly class FifoCostService
 
         if ($locationId !== null) {
             if (InventoryOwnerScope::isEnabled()) {
-                $isAllowed = app(LocationVisibility::class)->isVisible($locationId);
+                $isAllowed = $this->locations->isVisible($locationId);
 
                 if (! $isAllowed) {
                     throw new InvalidArgumentException('Invalid location for current owner');
@@ -343,7 +348,7 @@ final readonly class FifoCostService
 
         if ($locationId !== null) {
             if (InventoryOwnerScope::isEnabled()) {
-                $isAllowed = app(LocationVisibility::class)->isVisible($locationId);
+                $isAllowed = $this->locations->isVisible($locationId);
 
                 if (! $isAllowed) {
                     throw new InvalidArgumentException('Invalid location for current owner');

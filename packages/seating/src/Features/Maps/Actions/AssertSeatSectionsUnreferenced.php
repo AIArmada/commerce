@@ -9,10 +9,15 @@ use LogicException;
 
 final readonly class AssertSeatSectionsUnreferenced
 {
+    /** @param iterable<SeatSectionReferenceGuard> $guards */
+    public function __construct(
+        private iterable $guards,
+    ) {}
+
     /** @param list<string> $sectionIds */
     public function handle(array $sectionIds): void
     {
-        foreach (app()->tagged(SeatSectionReferenceGuard::class) as $guard) {
+        foreach ($this->guards as $guard) {
             if (! $guard instanceof SeatSectionReferenceGuard) {
                 throw new LogicException('Invalid seat-section reference guard.');
             }

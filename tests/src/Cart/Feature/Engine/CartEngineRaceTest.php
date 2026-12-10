@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Features\GuestMigration\Actions\MigrateGuestCartToUserAction;
 use AIArmada\Cart\Features\GuestMigration\Services\CartMergeStrategyRegistry;
+use AIArmada\Cart\Services\CartFactory;
 use AIArmada\Cart\Storage\CartRevision;
 use AIArmada\Commerce\Tests\Cart\Support\InterleavingStorage;
 use Illuminate\Support\Facades\DB;
@@ -135,7 +136,7 @@ it('never drops a concurrent target write during guest cart migration', function
                     }
                 });
 
-                $action = new MigrateGuestCartToUserAction(app(CartMergeStrategyRegistry::class), $interleaved);
+                $action = new MigrateGuestCartToUserAction(app(CartMergeStrategyRegistry::class), app(CartFactory::class), storage: $interleaved);
 
                 return ['merged' => $action->execute($targetIdentifier, 'default', $guestIdentifier)];
             },

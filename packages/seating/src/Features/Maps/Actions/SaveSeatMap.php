@@ -14,6 +14,10 @@ use RuntimeException;
 
 final readonly class SaveSeatMap
 {
+    public function __construct(
+        private SeatMapReservationGuard $reservationGuard,
+    ) {}
+
     /** @param array<string, mixed> $data */
     public function handle(array $data, ?SeatMap $record = null, ?Model $host = null): SeatMap
     {
@@ -62,7 +66,7 @@ final readonly class SaveSeatMap
 
             $map->fill($attributes);
             if ($map->exists && $map->isDirty(['layout_metadata', 'version', 'status'])) {
-                app(SeatMapReservationGuard::class)->handle($map, includeHistory: false);
+                $this->reservationGuard->handle($map, includeHistory: false);
             }
 
             if (! $map->save()) {

@@ -11,6 +11,7 @@ use AIArmada\Cart\Features\GuestMigration\EntryPoints\Listeners\HandleUserLoginA
 use AIArmada\Cart\Features\GuestMigration\Services\CartMergeStrategyRegistry;
 use AIArmada\Cart\Features\GuestMigration\Services\CartMigrationService;
 use AIArmada\Cart\Features\LiveCart\Persistence\DatabaseStorage;
+use AIArmada\Cart\Services\CartFactory;
 use AIArmada\Cart\Storage\CartRevision;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
@@ -362,6 +363,7 @@ it('binds the merged event source cart to the global guest storage while the tar
 
     $action = new MigrateGuestCartToUserAction(
         app(CartMergeStrategyRegistry::class),
+        app(CartFactory::class),
         $storage->withOwner($owner),
     );
 

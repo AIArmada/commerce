@@ -13,12 +13,15 @@ use RuntimeException;
 
 final readonly class UpdateReport
 {
-    public function __construct(private Gate $gate) {}
+    public function __construct(
+        private Gate $gate,
+        private Report $report,
+    ) {}
 
     /** @param array<string, mixed> $content */
     public function execute(string $id, Model & Authenticatable $actor, Model $reportable, (Model & Authenticatable) | null $reporter, array $content, ?string $resolution = null, (Model & Authenticatable) | null $reviewer = null): Report
     {
-        $model = app(Report::class);
+        $model = $this->report;
 
         foreach ([$actor, $reportable, $reporter, $reviewer] as $identity) {
             if ($identity instanceof Model && (! $identity->exists || $identity->getConnection() !== $model->getConnection())) {

@@ -2,13 +2,18 @@
 
 declare(strict_types=1);
 
+use AIArmada\Docs\Contracts\DocumentLifecycle;
 use AIArmada\Docs\Contracts\DocumentPaymentRecorder;
+use AIArmada\Docs\Contracts\DocumentPdfPublisher;
+use AIArmada\Docs\Contracts\DocumentVersions;
 use AIArmada\Docs\Data\DocType;
 use AIArmada\Docs\Features\Lifecycle\Actions\CalculateDocumentTotals;
 use AIArmada\Docs\Features\Lifecycle\Actions\ManageDocumentRecords;
 use AIArmada\Docs\Features\Numbering\Actions\SequenceManager;
+use AIArmada\Docs\Features\Templates\Api\TemplatesApi;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Numbering\DocumentNumberRegistry;
+use AIArmada\Docs\Runtime\DocumentRendering;
 use AIArmada\Docs\States\Draft;
 use AIArmada\Docs\States\Paid;
 use AIArmada\Docs\States\PartiallyPaid;
@@ -17,14 +22,24 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
+function docsManageRecords(DocumentNumberRegistry $numberRegistry, SequenceManager $sequenceManager): ManageDocumentRecords
+{
+    return new ManageDocumentRecords(
+        $numberRegistry,
+        $sequenceManager,
+        new CalculateDocumentTotals,
+        app(DocumentRendering::class),
+        app(DocumentVersions::class),
+        app(DocumentLifecycle::class),
+        app(DocumentPdfPublisher::class),
+        app(TemplatesApi::class),
+    );
+}
+
 beforeEach(function (): void {
     $this->sequenceManager = new SequenceManager;
     $this->numberRegistry = new DocumentNumberRegistry;
-    $this->service = new ManageDocumentRecords(
-        $this->numberRegistry,
-        $this->sequenceManager,
-        new CalculateDocumentTotals,
-    );
+    $this->service = docsManageRecords($this->numberRegistry, $this->sequenceManager);
 });
 
 test('can create a document from type', function (): void {

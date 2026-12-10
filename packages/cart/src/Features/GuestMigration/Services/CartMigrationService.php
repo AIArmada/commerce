@@ -6,6 +6,7 @@ namespace AIArmada\Cart\Features\GuestMigration\Services;
 
 use AIArmada\Cart\Facades\Cart;
 use AIArmada\Cart\Features\GuestMigration\Actions\MigrateGuestCartToUserAction;
+use AIArmada\Cart\Services\CartFactory;
 use AIArmada\Cart\Storage\StorageInterface;
 use AIArmada\Cart\Support\CartIdentifierResolver;
 use InvalidArgumentException;
@@ -111,7 +112,8 @@ class CartMigrationService
 
         return new MigrateGuestCartToUserAction(
             app(CartMergeStrategyRegistry::class),
-            $this->storage,
+            app(CartFactory::class),
+            storage: $this->storage,
         );
     }
 }

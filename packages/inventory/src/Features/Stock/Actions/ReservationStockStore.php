@@ -19,7 +19,10 @@ use RuntimeException;
 
 final readonly class ReservationStockStore implements ReservationStock
 {
-    public function __construct(private InventoryLevelStore $levels) {}
+    public function __construct(
+        private InventoryLevelStore $levels,
+        private CheckLowInventory $checkLowInventory,
+    ) {}
 
     public function reserve(string $levelId, int $quantity): void
     {
@@ -85,7 +88,7 @@ final readonly class ReservationStockStore implements ReservationStock
             }
 
             if ($record->inventoryable instanceof Model) {
-                app(CheckLowInventory::class)->handle($record->inventoryable, $record);
+                $this->checkLowInventory->handle($record->inventoryable, $record);
             }
 
             return new CommittedStockMovement(

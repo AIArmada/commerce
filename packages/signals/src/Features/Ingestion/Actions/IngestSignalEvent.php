@@ -30,6 +30,7 @@ final readonly class IngestSignalEvent
         private ResolveSession $resolveSession,
         private SignalPropertyFilter $propertyFilter,
         private AlertEventEvaluation $alertEvaluation,
+        private IdentifySignalIdentity $identifySignalIdentity,
     ) {}
 
     /**
@@ -172,7 +173,7 @@ final readonly class IngestSignalEvent
             return null;
         }
 
-        return app(IdentifySignalIdentity::class)->handle($trackedProperty, $payload, $observedAt);
+        return $this->identifySignalIdentity->handle($trackedProperty, $payload, $observedAt);
     }
 
     /** @param array<string, mixed> $payload */

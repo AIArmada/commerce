@@ -27,7 +27,7 @@ final readonly class ActivateVoucherAction
         $action->modalHeading('Activate Voucher');
         $action->modalDescription('This will make the voucher available for use.');
 
-        $action->visible(fn (Model $record): bool => app(LifecycleApi::class)->canActivateVoucher((string) $record->getKey()));
+        $action->visible(fn (Model $record, LifecycleApi $lifecycle): bool => $lifecycle->canActivateVoucher((string) $record->getKey()));
 
         $action->action(static function (Model $record, VoucherAvailability $availability): void {
             $availability->handle((string) $record->getKey(), true);

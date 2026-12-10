@@ -19,6 +19,7 @@ use AIArmada\Addressing\Contracts\CountryGeographySeeder;
 use AIArmada\Addressing\Contracts\CountryLinkSeeder;
 use AIArmada\Addressing\Contracts\CountryStateSeeder;
 use AIArmada\Addressing\Contracts\GeographyReferenceEditor;
+use AIArmada\Addressing\Contracts\GeographyRemovalGuard;
 use AIArmada\Addressing\Contracts\StateDatasetSeeder;
 use AIArmada\Addressing\Features\Geography\Actions\ClearGeographyReferencesAction;
 use AIArmada\Addressing\Features\Geography\Actions\DeleteAddressAreaAliasAction;
@@ -76,6 +77,9 @@ final class FeatureModule implements FeatureModuleContract
         $app->singleton(AreaAssignmentValidator::class, ValidateAreaAssignmentsAction::class);
         $app->singleton(AreaReferenceReader::class, ReadAreaReferencesAction::class);
         $app->singleton(GeographyReferenceMaintenance::class, ClearGeographyReferencesAction::class);
+        $app->when(ClearGeographyReferencesAction::class)
+            ->needs('$guards')
+            ->giveTagged(GeographyRemovalGuard::class);
         $app->singleton(ResolutionAliasMaintenance::class, PruneDuplicateManualAliasesAction::class);
         $app->singleton(GeographyReferenceEditor::class, EditGeographyReferenceAction::class);
         $app->singleton(CityDatasetSeeder::class, SeedAddressCitiesAction::class);

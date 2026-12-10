@@ -15,11 +15,14 @@ use InvalidArgumentException;
 
 final readonly class TransitionReport
 {
-    public function __construct(private Gate $gate) {}
+    public function __construct(
+        private Gate $gate,
+        private Report $report,
+    ) {}
 
     public function execute(string $id, ReportStatus $status, Model & Authenticatable $reviewer, ?string $resolution = null): bool
     {
-        $model = app(Report::class);
+        $model = $this->report;
 
         if (! $reviewer->exists || $reviewer->getConnection() !== $model->getConnection()) {
             throw new InvalidArgumentException('The reviewer must be persisted.');

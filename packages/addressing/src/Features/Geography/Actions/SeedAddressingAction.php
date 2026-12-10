@@ -63,7 +63,7 @@ final readonly class SeedAddressingAction implements AddressingDatasetSeeder
     {
         return (new CitySeedRowReader(__DIR__ . '/../../../../resources/data/cities.json'))->rowsForSeed(
             config('addressing.seed.full_city_countries', []),
-            app()->isProduction(),
+            config('app.env') === 'production',
         );
     }
 }

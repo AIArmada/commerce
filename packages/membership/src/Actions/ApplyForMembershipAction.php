@@ -31,6 +31,7 @@ final readonly class ApplyForMembershipAction
     public function __construct(
         private MembershipSubjectGuard $subjectGuard,
         private MembershipRequestConflictGuard $conflicts,
+        private ?MembershipApplicationNotifier $notifier = null,
     ) {}
 
     /** @param array<string, mixed> $meta */
@@ -99,12 +100,12 @@ final readonly class ApplyForMembershipAction
             throw new PendingApplicationExistsException('There is already a pending membership application.', previous: $exception);
         }
 
-        $connection->afterCommit(static function () use ($application): void {
+        $notifier = $this->notifier;
+
+        $connection->afterCommit(static function () use ($application, $notifier): void {
             MembershipApplicationSubmitted::dispatch($application);
 
-            if (app()->bound(MembershipApplicationNotifier::class)) {
-                app(MembershipApplicationNotifier::class)->notifySubmitted(MembershipApplicationMapper::snapshot($application));
-            }
+            $notifier?->notifySubmitted(MembershipApplicationMapper::snapshot($application));
         });
 
         return $application;

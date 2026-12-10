@@ -32,6 +32,7 @@ use AIArmada\Checkout\States\Pending;
 use AIArmada\Checkout\States\Processing;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
+use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
 use AIArmada\Checkout\Support\CheckoutProcessGuard;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Model;
@@ -300,7 +301,7 @@ describe('active-generation thrown-error fencing', function (): void {
             onCreate: function (CheckoutSession $session, PaymentRequest $request) use ($tracker, $holder): PaymentResult {
                 $sessionId = (string) $session->getKey();
 
-                (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy))
+                (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy, new CheckoutCallbackTokenPolicy, app(PaymentAttemptManager::class)))
                     ->handle($sessionId, 'failure', [
                         'payment_id' => 'pay_chk04a_old',
                         'metadata' => ['checkout_attempt' => 1],
@@ -371,7 +372,7 @@ describe('active-generation thrown-error fencing', function (): void {
             onCreate: function (CheckoutSession $session, PaymentRequest $request) use ($tracker, $holder): PaymentResult {
                 $sessionId = (string) $session->getKey();
 
-                (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy))
+                (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy, new CheckoutCallbackTokenPolicy, app(PaymentAttemptManager::class)))
                     ->handle($sessionId, 'failure', [
                         'payment_id' => 'pay_chk04a_old',
                         'metadata' => ['checkout_attempt' => 1],
@@ -442,7 +443,7 @@ describe('active-generation thrown-error fencing', function (): void {
             onCreate: function (CheckoutSession $session, PaymentRequest $request) use ($tracker, $holder): PaymentResult {
                 $sessionId = (string) $session->getKey();
 
-                (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy))
+                (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy, new CheckoutCallbackTokenPolicy, app(PaymentAttemptManager::class)))
                     ->handle($sessionId, 'failure', [
                         'payment_id' => 'pay_chk04a_old',
                         'metadata' => ['checkout_attempt' => 1],
@@ -630,7 +631,7 @@ describe('failure-operation interval fencing', function (): void {
                 currency: 'MYR',
             ),
             onVoid: function (string $paymentId) use ($tracker): void {
-                (new HandleCheckoutPaymentCallback($tracker->service, new CheckoutCallbackStatePolicy))
+                (new HandleCheckoutPaymentCallback($tracker->service, new CheckoutCallbackStatePolicy, new CheckoutCallbackTokenPolicy, app(PaymentAttemptManager::class)))
                     ->handle((string) $tracker->sessionId, 'success', [
                         'id' => 'pay_chk04a_race_paid',
                     ]);

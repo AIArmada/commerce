@@ -31,6 +31,7 @@ final readonly class RenderDocument implements DocumentRendering
     public function __construct(
         private RichContentRendererInterface $richContentRenderer,
         private PdfRenderer $pdfRenderer,
+        private TemplatesApi $templates,
     ) {}
 
     public function renderHtml(Doc $doc, RenderAudience $audience): HtmlString
@@ -392,7 +393,7 @@ final readonly class RenderDocument implements DocumentRendering
      */
     private function templateQueryForDoc(Doc $doc): Builder
     {
-        $templateModel = ModelClassGuard::assertModelClass(app(TemplatesApi::class)->templateModelClass());
+        $templateModel = ModelClassGuard::assertModelClass($this->templates->templateModelClass());
         $query = $templateModel::query();
 
         if (! OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {

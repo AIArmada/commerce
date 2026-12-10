@@ -12,6 +12,8 @@ use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 
 final readonly class DetachAlertsFromProperty implements DetachPropertyAlerts
 {
+    public function __construct(private TelemetryRead $telemetry) {}
+
     public function detach(string $trackedPropertyId): void
     {
         $connection = (new SignalAlertRule)->getConnection();
@@ -27,7 +29,7 @@ final readonly class DetachAlertsFromProperty implements DetachPropertyAlerts
                 $logs->forOwner($owner, includeGlobal: false);
             }
 
-            $propertyCurrency = app(TelemetryRead::class)->propertyCurrency($trackedPropertyId);
+            $propertyCurrency = $this->telemetry->propertyCurrency($trackedPropertyId);
 
             foreach ($rules->lockForUpdate()->get(['id', 'metric_key', 'event_filters']) as $rule) {
                 $attributes = [

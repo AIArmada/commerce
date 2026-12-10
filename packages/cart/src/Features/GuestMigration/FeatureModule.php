@@ -11,6 +11,7 @@ use AIArmada\Cart\Features\GuestMigration\EntryPoints\Listeners\HandleUserLoginA
 use AIArmada\Cart\Features\GuestMigration\Services\CartMergeStrategyRegistry;
 use AIArmada\Cart\Features\GuestMigration\Services\CartMigrationService;
 use AIArmada\Cart\Platform\FeatureModule as FeatureModuleContract;
+use AIArmada\Cart\Services\CartFactory;
 use Illuminate\Auth\Events\Attempting;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -33,6 +34,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(MigrateGuestCartToUserAction::class, fn ($app) => new MigrateGuestCartToUserAction(
             storage: null,
             strategyRegistry: $app->make(CartMergeStrategyRegistry::class),
+            cartFactory: $app->make(CartFactory::class),
         ));
 
         $app->bind(MigrateCartOnLoginAction::class, fn ($app) => new MigrateCartOnLoginAction(

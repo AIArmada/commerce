@@ -16,6 +16,10 @@ use InvalidArgumentException;
 
 final readonly class DemandForecastService
 {
+    public function __construct(
+        private LocationVisibility $locations,
+    ) {}
+
     public function recordDemand(
         Model $model,
         int $quantity,
@@ -39,7 +43,7 @@ final readonly class DemandForecastService
             }
 
             if ($locationId !== null) {
-                $isAllowed = app(LocationVisibility::class)->isWritable($locationId);
+                $isAllowed = $this->locations->isWritable($locationId);
 
                 if (! $isAllowed) {
                     throw new InvalidArgumentException('Invalid location for current owner');
@@ -122,7 +126,7 @@ final readonly class DemandForecastService
 
         if ($locationId !== null) {
             if (InventoryOwnerScope::isEnabled()) {
-                $isAllowed = app(LocationVisibility::class)->isVisible($locationId);
+                $isAllowed = $this->locations->isVisible($locationId);
 
                 if (! $isAllowed) {
                     throw new InvalidArgumentException('Invalid location for current owner');
@@ -172,7 +176,7 @@ final readonly class DemandForecastService
 
         if ($locationId !== null) {
             if (InventoryOwnerScope::isEnabled()) {
-                $isAllowed = app(LocationVisibility::class)->isVisible($locationId);
+                $isAllowed = $this->locations->isVisible($locationId);
 
                 if (! $isAllowed) {
                     throw new InvalidArgumentException('Invalid location for current owner');
@@ -228,7 +232,7 @@ final readonly class DemandForecastService
 
         if ($locationId !== null) {
             if (InventoryOwnerScope::isEnabled()) {
-                $isAllowed = app(LocationVisibility::class)->isVisible($locationId);
+                $isAllowed = $this->locations->isVisible($locationId);
 
                 if (! $isAllowed) {
                     throw new InvalidArgumentException('Invalid location for current owner');
@@ -275,7 +279,7 @@ final readonly class DemandForecastService
 
         if ($locationId !== null) {
             if (InventoryOwnerScope::isEnabled()) {
-                $isAllowed = app(LocationVisibility::class)->isVisible($locationId);
+                $isAllowed = $this->locations->isVisible($locationId);
 
                 if (! $isAllowed) {
                     throw new InvalidArgumentException('Invalid location for current owner');
@@ -343,7 +347,7 @@ final readonly class DemandForecastService
 
         if ($locationId !== null) {
             if (InventoryOwnerScope::isEnabled()) {
-                $isAllowed = app(LocationVisibility::class)->isVisible($locationId);
+                $isAllowed = $this->locations->isVisible($locationId);
 
                 if (! $isAllowed) {
                     throw new InvalidArgumentException('Invalid location for current owner');
@@ -411,7 +415,7 @@ final readonly class DemandForecastService
 
         if ($locationId !== null) {
             if (InventoryOwnerScope::isEnabled()) {
-                $isAllowed = app(LocationVisibility::class)->isVisible($locationId);
+                $isAllowed = $this->locations->isVisible($locationId);
 
                 if (! $isAllowed) {
                     throw new InvalidArgumentException('Invalid location for current owner');

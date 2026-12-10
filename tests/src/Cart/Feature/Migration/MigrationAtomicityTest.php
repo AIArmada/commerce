@@ -6,6 +6,7 @@ use AIArmada\Cart\Exceptions\InvalidCartItemException;
 use AIArmada\Cart\Features\GuestMigration\Actions\MigrateGuestCartToUserAction;
 use AIArmada\Cart\Features\GuestMigration\Services\CartMergeStrategyRegistry;
 use AIArmada\Cart\Features\LiveCart\Persistence\DatabaseStorage;
+use AIArmada\Cart\Services\CartFactory;
 use AIArmada\Cart\Storage\CartRevision;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -15,7 +16,7 @@ beforeEach(function (): void {
     config(['cart.events' => false]);
 
     $this->storage = new DatabaseStorage(app('db')->connection());
-    $this->action = new MigrateGuestCartToUserAction(app(CartMergeStrategyRegistry::class));
+    $this->action = new MigrateGuestCartToUserAction(app(CartMergeStrategyRegistry::class), cartFactory: app(CartFactory::class));
 });
 
 it('rolls back every merge write when a later write fails', function (): void {

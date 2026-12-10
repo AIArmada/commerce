@@ -29,6 +29,7 @@ use AIArmada\Checkout\States\Pending;
 use AIArmada\Checkout\States\Processing;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
+use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
 use AIArmada\Checkout\Support\CheckoutProcessGuard;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Model;
@@ -260,7 +261,7 @@ describe('thrown-error observation fencing', function (): void {
             onValidate: function (CheckoutSession $session) use ($holder): array {
                 CheckoutSessionStore::transitionStatus($session, PaymentProcessing::class);
 
-                (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy))
+                (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy, new CheckoutCallbackTokenPolicy, app(PaymentAttemptManager::class)))
                     ->handle((string) $session->getKey(), 'success', [
                         'status' => 'paid',
                         'metadata' => ['checkout_attempt' => 1],
@@ -321,7 +322,7 @@ describe('thrown-error observation fencing', function (): void {
             onCreate: function (CheckoutSession $session, PaymentRequest $request) use ($tracker, $holder): PaymentResult {
                 $tracker->executed[] = 'create';
 
-                (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy))
+                (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy, new CheckoutCallbackTokenPolicy, app(PaymentAttemptManager::class)))
                     ->handle((string) $session->getKey(), 'success', [
                         'status' => 'paid',
                         'metadata' => ['checkout_attempt' => 1],
@@ -409,7 +410,7 @@ describe('thrown-error observation fencing', function (): void {
             onValidate: function (CheckoutSession $session) use ($holder): array {
                 CheckoutSessionStore::transitionStatus($session, PaymentProcessing::class);
 
-                (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy))
+                (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy, new CheckoutCallbackTokenPolicy, app(PaymentAttemptManager::class)))
                     ->handle((string) $session->getKey(), 'success', [
                         'status' => 'paid',
                         'metadata' => ['checkout_attempt' => 1],

@@ -26,6 +26,8 @@ final readonly class ReplaceProductComponents
     public function __construct(
         private CompositePackageValidator $validator,
         private CompositePackageService $service,
+        private CompositePackageOperations $operations,
+        private CompositeBuyableRegistry $buyables,
     ) {}
 
     /**
@@ -83,7 +85,7 @@ final readonly class ReplaceProductComponents
                 ->where('parent_variant_id', $parentVariant?->getKey())
                 ->delete();
 
-            app(CompositePackageOperations::class)->withoutShippingSync(function () use ($prepared): void {
+            $this->operations->withoutShippingSync(function () use ($prepared): void {
                 foreach ($prepared as $row) {
                     $created = ProductComponent::query()->create($row);
 
@@ -159,7 +161,7 @@ final readonly class ReplaceProductComponents
                     throw new InvalidCompositePackageException('External Buyable components cannot select a Product variant.');
                 }
 
-                $buyable = app(CompositeBuyableRegistry::class)->resolve($parent, $buyableType, $buyableId);
+                $buyable = $this->buyables->resolve($parent, $buyableType, $buyableId);
                 $this->validator->assertBuyableComponent($parent, $buyable, $quantity);
             }
 

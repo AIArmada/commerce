@@ -80,7 +80,7 @@ describe('ProcessJntWebhook', function (): void {
     it('maps scan types to tracking statuses', function (): void {
         $webhookCall = Mockery::mock(WebhookCall::class)->makePartial();
 
-        $processor = new ProcessTrackingWebhook($webhookCall);
+        $processor = app()->makeWith(ProcessTrackingWebhook::class, ['webhookCall' => $webhookCall]);
 
         $reflection = new ReflectionClass($processor);
         $method = $reflection->getMethod('mapToStatus');

@@ -20,6 +20,7 @@ use AIArmada\Checkout\Services\StepExecutor;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Completed;
 use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
+use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
 use AIArmada\Checkout\Support\CheckoutNotificationCallbackResolver;
 use AIArmada\Checkout\Support\CheckoutProcessGuard;
 use AIArmada\Checkout\Support\ChipIntegrationRegistrar;
@@ -174,7 +175,7 @@ it('reconciles a paid event that arrives after a failure event for the same purc
 
     $listener = new HandleChipPurchaseEventForCheckout(
         new ProcessCheckoutPaymentNotification(
-            new HandleCheckoutPaymentCallback($service, new CheckoutCallbackStatePolicy),
+            new HandleCheckoutPaymentCallback($service, new CheckoutCallbackStatePolicy, new CheckoutCallbackTokenPolicy, app(PaymentAttemptManager::class)),
             new CheckoutNotificationCallbackResolver,
         ),
     );

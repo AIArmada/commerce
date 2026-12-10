@@ -13,6 +13,10 @@ use LogicException;
 
 final readonly class GuardSeatDeletion
 {
+    public function __construct(
+        private SeatMapReservationGuard $reservationGuard,
+    ) {}
+
     public function handle(Seat $seat): void
     {
         if (! OwnerUiScope::canMutateRecord($seat)) {
@@ -39,6 +43,6 @@ final readonly class GuardSeatDeletion
             ->lockForUpdate()
             ->firstOrFail();
 
-        app(SeatMapReservationGuard::class)->assertSeatUnused($locked);
+        $this->reservationGuard->assertSeatUnused($locked);
     }
 }

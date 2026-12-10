@@ -16,7 +16,10 @@ use RuntimeException;
 
 final readonly class SaveTaxZoneAction
 {
-    public function __construct(private TaxZoneAreaWriter $areas) {}
+    public function __construct(
+        private TaxZoneAreaWriter $areas,
+        private TaxZoneResolverInterface $resolver,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $attributes
@@ -82,23 +85,17 @@ final readonly class SaveTaxZoneAction
                 $record->unsetRelation('areas');
             }
 
-            self::clearResolverCache();
-            $connection->afterCommit(self::clearResolverCache(...));
+            $this->clearResolverCache();
+            $connection->afterCommit($this->clearResolverCache(...));
 
             return $record;
         });
     }
 
-    private static function clearResolverCache(): void
+    private function clearResolverCache(): void
     {
-        if (! app()->bound(TaxZoneResolverInterface::class)) {
-            return;
-        }
-
-        $resolver = app(TaxZoneResolverInterface::class);
-
-        if ($resolver instanceof TaxZoneResolverCacheInterface) {
-            $resolver->clearCache();
+        if ($this->resolver instanceof TaxZoneResolverCacheInterface) {
+            $this->resolver->clearCache();
         }
     }
 }

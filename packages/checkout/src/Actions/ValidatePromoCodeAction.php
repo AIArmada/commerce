@@ -22,7 +22,9 @@ use AIArmada\Vouchers\Support\VoucherDiscountBase;
 final readonly class ValidatePromoCodeAction
 {
     public function __construct(
-        private ?VoucherDiscountCalculator $discountCalculator = null,
+        private VoucherDiscountCalculator $discountCalculator,
+        private ?VoucherServiceInterface $voucherService = null,
+        private ?PromotionServiceInterface $promotionService = null,
     ) {}
 
     /**
@@ -59,11 +61,12 @@ final readonly class ValidatePromoCodeAction
     /** @param array<string, mixed>|Cart $context */
     private function validateVoucher(string $code, array | Cart $context, int $subtotal, string $currency, ?string &$voucherFailure): ?PromoCodeValidationResult
     {
-        if (! interface_exists(VoucherServiceInterface::class)) {
+        $voucherService = $this->voucherService;
+
+        if ($voucherService === null) {
             return null;
         }
 
-        $voucherService = app(VoucherServiceInterface::class);
         $validation = $voucherService->validate($code, $context);
 
         if (! $validation->isValid) {
@@ -112,7 +115,9 @@ final readonly class ValidatePromoCodeAction
     /** @param array<string, mixed>|Cart $context */
     private function validatePromotion(string $code, array | Cart $context, int $subtotal, string $currency): ?PromoCodeValidationResult
     {
-        if (! interface_exists(PromotionServiceInterface::class)) {
+        $promotionService = $this->promotionService;
+
+        if ($promotionService === null) {
             return null;
         }
 
@@ -123,7 +128,6 @@ final readonly class ValidatePromoCodeAction
                 metadata: ['currency' => $currency],
             );
 
-        $promotionService = app(PromotionServiceInterface::class);
         $promotion = $promotionService->findApplicableCodePromotion($code, $targetingContext);
 
         if (! $promotion instanceof Promotion) {
@@ -163,7 +167,7 @@ final readonly class ValidatePromoCodeAction
     /** @param array<string, mixed>|Cart $context */
     private function calculateDiscount(VoucherData $voucherData, int $subtotal, array | Cart $context): int
     {
-        $calculator = $this->discountCalculator ?? app(VoucherDiscountCalculator::class);
+        $calculator = $this->discountCalculator;
 
         if ($context instanceof Cart) {
             $subtotal = VoucherDiscountBase::forCart($context, VoucherCondition::targetFor($voucherData));

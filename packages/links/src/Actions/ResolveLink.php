@@ -17,6 +17,8 @@ final readonly class ResolveLink
 {
     use AsAction;
 
+    public function __construct(private LinkGateInterface $linkGate) {}
+
     public function handle(string $slug): ?Link
     {
         $link = $this->findBySlug($slug);
@@ -63,7 +65,7 @@ final readonly class ResolveLink
             return 'limit_reached';
         }
 
-        return OwnerContext::withOwner($owner, fn (): ?string => app(LinkGateInterface::class)->blockedReason(new LinkGateContext((string) $link->getKey(), $link->slug, $link->subject_type, $link->subject_id)));
+        return OwnerContext::withOwner($owner, fn (): ?string => $this->linkGate->blockedReason(new LinkGateContext((string) $link->getKey(), $link->slug, $link->subject_type, $link->subject_id)));
     }
 
     public function findUnbrandedPublicSubject(string $slug, string $subjectType): ?Link

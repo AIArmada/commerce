@@ -3,11 +3,14 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Support\FreshPostgresSchema;
+use AIArmada\Docs\Contracts\DocumentLifecycle;
 use AIArmada\Docs\Contracts\DocumentPdfPublisher;
+use AIArmada\Docs\Contracts\DocumentVersions;
 use AIArmada\Docs\Contracts\PdfRenderer;
 use AIArmada\Docs\Features\Lifecycle\Actions\CalculateDocumentTotals;
 use AIArmada\Docs\Features\Lifecycle\Actions\ManageDocumentRecords;
 use AIArmada\Docs\Features\Numbering\Actions\SequenceManager;
+use AIArmada\Docs\Features\Templates\Api\TemplatesApi;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Numbering\DocumentNumberRegistry;
 use AIArmada\Docs\Runtime\DocumentRendering;
@@ -21,6 +24,20 @@ use Spatie\LaravelPdf\PdfBuilder;
 
 uses(FreshPostgresSchema::class);
 
+function docsRecordService(DocumentNumberRegistry $numberRegistry, SequenceManager $sequenceManager): ManageDocumentRecords
+{
+    return new ManageDocumentRecords(
+        $numberRegistry,
+        $sequenceManager,
+        new CalculateDocumentTotals,
+        app(DocumentRendering::class),
+        app(DocumentVersions::class),
+        app(DocumentLifecycle::class),
+        app(DocumentPdfPublisher::class),
+        app(TemplatesApi::class),
+    );
+}
+
 beforeEach(function (): void {
     $connection = DB::connection();
 
@@ -33,11 +50,7 @@ beforeEach(function (): void {
     config()->set('docs.storage.disk', 'docs');
     $this->numberRegistry = new DocumentNumberRegistry;
     $this->sequenceManager = new SequenceManager;
-    $this->service = new ManageDocumentRecords(
-        $this->numberRegistry,
-        $this->sequenceManager,
-        new CalculateDocumentTotals,
-    );
+    $this->service = docsRecordService($this->numberRegistry, $this->sequenceManager);
 });
 
 test('generatePdf creates and stores pdf', function (): void {
@@ -106,6 +119,7 @@ test('downloadPdf returns existing path if exists', function (): void {
     $driver->shouldReceive('render')->once()->andReturn('pdf-bytes');
     app()->instance(PdfRenderer::class, $driver);
     app()->forgetInstance(DocumentRendering::class);
+    $this->service = docsRecordService($this->numberRegistry, $this->sequenceManager);
     app(DocumentPdfPublisher::class)->execute((string) $doc->getKey());
 
     $path = $this->service->downloadPdf($doc);

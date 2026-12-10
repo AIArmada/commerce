@@ -11,14 +11,16 @@ use InvalidArgumentException;
 
 final readonly class ManageReportActorLifecycleAction
 {
+    public function __construct(private Report $report) {}
+
     /** @return array{reporter: list<string>, handler: list<string>} */
     public function snapshot(Model $actor): array
     {
         $this->validate($actor);
 
         return [
-            'reporter' => array_values(app(Report::class)->newQuery()->whereMorphedTo('reporter', $actor)->orderBy('id')->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all()),
-            'handler' => array_values(app(Report::class)->newQuery()->whereMorphedTo('reviewedBy', $actor)->orderBy('id')->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all()),
+            'reporter' => array_values($this->report->newQuery()->whereMorphedTo('reporter', $actor)->orderBy('id')->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all()),
+            'handler' => array_values($this->report->newQuery()->whereMorphedTo('reviewedBy', $actor)->orderBy('id')->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all()),
         ];
     }
 
@@ -28,8 +30,8 @@ final readonly class ManageReportActorLifecycleAction
 
         $actor->getConnection()->transaction(function () use ($actor): void {
             $actor->newQuery()->whereKey($actor->getKey())->lockForUpdate()->firstOrFail();
-            app(Report::class)->newQuery()->whereMorphedTo('reporter', $actor)->update(['reporter_type' => null, 'reporter_id' => null]);
-            app(Report::class)->newQuery()->whereMorphedTo('reviewedBy', $actor)->update(['reviewed_by_type' => null, 'reviewed_by_id' => null]);
+            $this->report->newQuery()->whereMorphedTo('reporter', $actor)->update(['reporter_type' => null, 'reporter_id' => null]);
+            $this->report->newQuery()->whereMorphedTo('reviewedBy', $actor)->update(['reviewed_by_type' => null, 'reviewed_by_id' => null]);
         });
     }
 
@@ -48,12 +50,12 @@ final readonly class ManageReportActorLifecycleAction
             $actor->newQuery()->whereKey($actor->getKey())->lockForUpdate()->firstOrFail();
 
             foreach (array_chunk(array_values(array_unique($snapshot['reporter'])), 500) as $batch) {
-                app(Report::class)->newQuery()->whereKey($batch)->whereNull('reporter_type')->whereNull('reporter_id')
+                $this->report->newQuery()->whereKey($batch)->whereNull('reporter_type')->whereNull('reporter_id')
                     ->update(['reporter_type' => $actor->getMorphClass(), 'reporter_id' => $actor->getKey()]);
             }
 
             foreach (array_chunk(array_values(array_unique($snapshot['handler'])), 500) as $batch) {
-                app(Report::class)->newQuery()->whereKey($batch)->whereNull('reviewed_by_type')->whereNull('reviewed_by_id')
+                $this->report->newQuery()->whereKey($batch)->whereNull('reviewed_by_type')->whereNull('reviewed_by_id')
                     ->update(['reviewed_by_type' => $actor->getMorphClass(), 'reviewed_by_id' => $actor->getKey()]);
             }
         });
@@ -61,7 +63,7 @@ final readonly class ManageReportActorLifecycleAction
 
     private function validate(Model $actor): void
     {
-        if (! $actor->exists || $actor->getConnection() !== app(Report::class)->getConnection() || ! $actor->newQuery()->whereKey($actor->getKey())->exists()) {
+        if (! $actor->exists || $actor->getConnection() !== $this->report->getConnection() || ! $actor->newQuery()->whereKey($actor->getKey())->exists()) {
             throw new InvalidArgumentException('A persisted report actor on the report connection is required.');
         }
     }

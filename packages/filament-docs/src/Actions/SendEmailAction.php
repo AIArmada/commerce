@@ -20,8 +20,6 @@ final readonly class SendEmailAction
 {
     public static function make(string $name = 'send_email'): Action
     {
-        $make = static fn (): DeliveryApi => app(DeliveryApi::class);
-
         return Action::make($name)
             ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
             ->label(__('Send Email'))
@@ -43,9 +41,7 @@ final readonly class SendEmailAction
 
                 Select::make('template_id')
                     ->label(__('Email Template'))
-                    ->options(function (?Doc $record = null) use ($make): array {
-                        return $make()->sendTemplateOptions($record?->doc_type);
-                    })
+                    ->options(fn (?Doc $record, DeliveryApi $delivery): array => $delivery->sendTemplateOptions($record?->doc_type))
                     ->nullable()
                     ->searchable(),
 
@@ -59,8 +55,8 @@ final readonly class SendEmailAction
                     ->rows(5)
                     ->default(__('Please find the attached document.')),
             ])
-            ->action(function (Doc $record, array $data) use ($make): void {
-                self::sendEmail($record, $data, $make());
+            ->action(static function (Doc $record, array $data, DeliveryApi $delivery): void {
+                self::sendEmail($record, $data, $delivery);
             })
             ->visible(fn (Doc $record): bool => self::getRecipientEmail($record) !== null);
     }

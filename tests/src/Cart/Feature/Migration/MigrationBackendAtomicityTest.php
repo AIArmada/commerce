@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Cart\Features\GuestMigration\Actions\MigrateGuestCartToUserAction;
 use AIArmada\Cart\Features\GuestMigration\Services\CartMergeStrategyRegistry;
+use AIArmada\Cart\Services\CartFactory;
 use AIArmada\Cart\Storage\CartRevision;
 use AIArmada\Cart\Storage\StorageInterface;
 use AIArmada\Cart\Testing\InMemoryStorage;
@@ -53,7 +54,7 @@ it('preserves a source item added concurrently and merges it exactly once', func
         $store->putItems('cart07-add-guest', 'default', $items, $snapshot?->revision() ?? CartRevision::none());
     });
 
-    $action = new MigrateGuestCartToUserAction(app(CartMergeStrategyRegistry::class), $interleaved);
+    $action = new MigrateGuestCartToUserAction(app(CartMergeStrategyRegistry::class), app(CartFactory::class), storage: $interleaved);
 
     expect($action->execute('cart07-add-user', 'default', 'cart07-add-guest'))->toBeTrue();
 
@@ -83,7 +84,7 @@ it('keeps competing source content exactly once when merging into an existing ta
         $store->putItems('cart07-overlap-guest', 'default', $items, $snapshot?->revision() ?? CartRevision::none());
     });
 
-    $action = new MigrateGuestCartToUserAction(app(CartMergeStrategyRegistry::class), $interleaved);
+    $action = new MigrateGuestCartToUserAction(app(CartMergeStrategyRegistry::class), app(CartFactory::class), storage: $interleaved);
 
     expect($action->execute('cart07-overlap-target', 'default', 'cart07-overlap-guest'))->toBeTrue();
 
@@ -102,7 +103,7 @@ it('keeps a losing consumer from leaving any target cart behind', function (call
     $store = $factory();
     $store->putItems('cart07-loser-guest', 'default', ['a' => cart07BackendItem('a')], CartRevision::none());
 
-    $action = new MigrateGuestCartToUserAction(app(CartMergeStrategyRegistry::class), $store);
+    $action = new MigrateGuestCartToUserAction(app(CartMergeStrategyRegistry::class), app(CartFactory::class), storage: $store);
 
     expect($action->execute('cart07-winner', 'default', 'cart07-loser-guest'))->toBeTrue()
         ->and($action->execute('cart07-loser', 'default', 'cart07-loser-guest'))->toBeFalse()
@@ -118,7 +119,7 @@ it('leaves the source unchanged when a merge resolves to the same cart', functio
     $store->putItems('same-identity', 'default', ['a' => cart07BackendItem('a', 2)], CartRevision::none());
     $before = $store->getSnapshot('same-identity', 'default');
 
-    $action = new MigrateGuestCartToUserAction(app(CartMergeStrategyRegistry::class), $store);
+    $action = new MigrateGuestCartToUserAction(app(CartMergeStrategyRegistry::class), app(CartFactory::class), storage: $store);
 
     expect($action->execute('same-identity', 'default', 'same-identity'))->toBeFalse()
         ->and($store->getSnapshot('same-identity', 'default'))->toEqual($before)

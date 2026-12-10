@@ -41,7 +41,7 @@ final readonly class RecordPaymentAction
             ->color('success')
             ->visible(fn (Doc $record): bool => self::canRecordPayment($record))
             ->form(fn (Doc $record): array => self::getFormSchema($record))
-            ->action(fn (Doc $record, array $data) => self::recordPayment($record, $data));
+            ->action(fn (Doc $record, array $data, PaymentsApi $payments) => self::recordPayment($record, $data, $payments));
     }
 
     private static function canRecordPayment(Doc $record): bool
@@ -102,14 +102,14 @@ final readonly class RecordPaymentAction
     /**
      * @param  array<string, mixed>  $data
      */
-    private static function recordPayment(Doc $record, array $data): void
+    private static function recordPayment(Doc $record, array $data, PaymentsApi $payments): void
     {
         DocsOwnerScope::assertCanMutateRecord($record, 'Document not found.');
 
         $amountMinor = PaymentAmount::parse($data['amount_minor'] ?? null);
 
         try {
-            app(PaymentsApi::class)->recordPayment((string) $record->getKey(), [
+            $payments->recordPayment((string) $record->getKey(), [
                 'amount_minor' => $amountMinor,
                 'currency' => $record->currency,
                 'payment_method' => $data['payment_method'],

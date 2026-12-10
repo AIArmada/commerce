@@ -165,7 +165,7 @@ class ProcessJntWebhook extends ProcessWebhookJob
     /** @param array<string, mixed> $payload */
     protected function processEvent(string $eventType, array $payload): void
     {
-        $this->trackingOutcome = (new ProcessTrackingWebhook($this->webhookCall))->execute(
+        $this->trackingOutcome = app()->makeWith(ProcessTrackingWebhook::class, ['webhookCall' => $this->webhookCall])->execute(
             $eventType,
             $payload,
             $this->decodeBizContent($payload),

@@ -24,6 +24,11 @@ use RuntimeException;
 
 final readonly class BackorderService
 {
+    public function __construct(
+        private LocationVisibility $locations,
+        private StockAvailability $availability,
+    ) {}
+
     public function create(
         Model $model,
         int $quantity,
@@ -45,7 +50,7 @@ final readonly class BackorderService
         $this->assertOwnerContext();
 
         if ($locationId !== null && InventoryOwnerScope::isEnabled()) {
-            $isAllowed = app(LocationVisibility::class)->isWritable($locationId);
+            $isAllowed = $this->locations->isWritable($locationId);
 
             if (! $isAllowed) {
                 throw new InvalidArgumentException('Invalid location for current owner');
@@ -186,7 +191,7 @@ final readonly class BackorderService
 
             if ($locationId !== null) {
                 if (InventoryOwnerScope::isEnabled()) {
-                    $isAllowed = app(LocationVisibility::class)->isWritable($locationId);
+                    $isAllowed = $this->locations->isWritable($locationId);
 
                     if (! $isAllowed) {
                         throw new InvalidArgumentException('Invalid location for current owner');
@@ -336,7 +341,7 @@ final readonly class BackorderService
         $totals = [];
         $locations = [];
 
-        foreach (app(StockAvailability::class)->byItem(array_values($items)) as $row) {
+        foreach ($this->availability->byItem(array_values($items)) as $row) {
             $key = serialize([$row['type'], $row['id']]);
             $totals[$key] = ($totals[$key] ?? 0) + $row['available'];
             $locations[$key][$row['location_id']] = $row['available'];

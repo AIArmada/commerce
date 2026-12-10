@@ -25,8 +25,8 @@ final readonly class MigrateGuestCartToUserAction
 
     public function __construct(
         private CartMergeStrategyRegistry $strategyRegistry,
+        private CartFactory $cartFactory,
         private ?StorageInterface $storage = null,
-        private ?CartFactory $cartFactory = null,
         private ?CartMergeStrategyInterface $mergeStrategy = null,
     ) {}
 
@@ -126,7 +126,7 @@ final readonly class MigrateGuestCartToUserAction
 
     public function withMergeStrategy(CartMergeStrategyInterface $strategy): static
     {
-        return new self($this->strategyRegistry, $this->storage, $this->cartFactory, $strategy);
+        return new self($this->strategyRegistry, $this->cartFactory, $this->storage, $strategy);
     }
 
     /** @return object{success: bool, itemsMerged: int, message: string} */
@@ -345,7 +345,7 @@ final readonly class MigrateGuestCartToUserAction
         StorageInterface $guestStorage,
         StorageInterface $targetStorage,
     ): void {
-        $factory = $this->cartFactory ?? app(CartFactory::class);
+        $factory = $this->cartFactory;
 
         event(new CartMerged(
             targetCart: $factory->withStorage($targetStorage)->make($userIdentifier, $instance),

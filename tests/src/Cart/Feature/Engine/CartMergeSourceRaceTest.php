@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Cart\Features\GuestMigration\Actions\MigrateGuestCartToUserAction;
 use AIArmada\Cart\Features\GuestMigration\Services\CartMergeStrategyRegistry;
+use AIArmada\Cart\Services\CartFactory;
 use AIArmada\Cart\Storage\CartRevision;
 use AIArmada\Cart\Storage\StorageInterface;
 use AIArmada\Commerce\Tests\Cart\Support\InterleavingStorage;
@@ -64,7 +65,7 @@ function cartMergeSourceRaceWorkers(string $guestIdentifier, string $targetIdent
                 }
             });
 
-            $action = new MigrateGuestCartToUserAction(app(CartMergeStrategyRegistry::class), $interleaved);
+            $action = new MigrateGuestCartToUserAction(app(CartMergeStrategyRegistry::class), app(CartFactory::class), storage: $interleaved);
 
             return ['merged' => $action->execute($targetIdentifier, 'default', $guestIdentifier)];
         },
@@ -127,7 +128,7 @@ function cartMergeTwoConsumerWorkers(array $consumers): array
                 }
             });
 
-            $action = new MigrateGuestCartToUserAction(app(CartMergeStrategyRegistry::class), $interleaved);
+            $action = new MigrateGuestCartToUserAction(app(CartMergeStrategyRegistry::class), app(CartFactory::class), storage: $interleaved);
 
             return ['merged' => $action->execute($consumer['target'], 'default', $consumer['guest'])];
         };

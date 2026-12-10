@@ -10,9 +10,13 @@ use AIArmada\Products\Support\CompositePackageOperations;
 
 final readonly class SynchronizeCompositeShipping
 {
+    public function __construct(
+        private CompositePackageOperations $operations,
+    ) {}
+
     public function forComponent(ProductComponent $component): void
     {
-        if (app(CompositePackageOperations::class)->shippingSyncSuspended()) {
+        if ($this->operations->shippingSyncSuspended()) {
             return;
         }
 
@@ -25,7 +29,7 @@ final readonly class SynchronizeCompositeShipping
 
     public function forParents(Product $product): void
     {
-        if (app(CompositePackageOperations::class)->shippingSyncSuspended()) {
+        if ($this->operations->shippingSyncSuspended()) {
             return;
         }
 

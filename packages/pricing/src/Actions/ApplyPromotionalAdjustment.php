@@ -18,6 +18,10 @@ use Throwable;
 
 final readonly class ApplyPromotionalAdjustment
 {
+    public function __construct(
+        private ?PromotionServiceInterface $promotionService = null,
+    ) {}
+
     /**
      * @param  array<string, mixed>  $context
      * @return array{price: int, name: string}|null
@@ -31,7 +35,9 @@ final readonly class ApplyPromotionalAdjustment
         array $context = [],
         ?Model $priceable = null,
     ): ?array {
-        if (! interface_exists(PromotionServiceInterface::class) || ! app()->bound(PromotionServiceInterface::class)) {
+        $promotionService = $this->promotionService;
+
+        if ($promotionService === null) {
             return null;
         }
 
@@ -54,8 +60,6 @@ final readonly class ApplyPromotionalAdjustment
             $priceable,
         );
 
-        /** @var PromotionServiceInterface $promotionService */
-        $promotionService = app(PromotionServiceInterface::class);
         $discountResult = $promotionService->calculateDiscounts($targetingContext, $subtotal);
 
         /** @var Collection<int, Promotion> $appliedPromotions */

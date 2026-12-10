@@ -7,7 +7,7 @@ use AIArmada\Inventory\Features\Stock\Actions\LocationTreeService;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 
 beforeEach(function (): void {
-    $this->service = new LocationTreeService;
+    $this->service = app(LocationTreeService::class);
 });
 
 describe('getTree', function (): void {

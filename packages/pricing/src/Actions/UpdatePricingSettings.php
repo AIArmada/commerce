@@ -12,6 +12,10 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class UpdatePricingSettings
 {
+    public function __construct(
+        private PricingSettings $settings,
+    ) {}
+
     /** @param array<string, mixed> $state */
     public function execute(array $state): void
     {
@@ -32,7 +36,7 @@ final readonly class UpdatePricingSettings
             throw ValidationException::withMessages(['maximumOrderValue' => 'The maximum order value must not be below the minimum.']);
         }
 
-        $settings = app(PricingSettings::class);
+        $settings = $this->settings;
 
         $settings->defaultCurrency = (string) Arr::get($validated, 'defaultCurrency', 'MYR');
         $settings->decimalPlaces = (int) Arr::get($validated, 'decimalPlaces', 2);

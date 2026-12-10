@@ -23,10 +23,12 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class ClearGeographyReferencesAction implements GeographyReferenceMaintenance
 {
+    /** @param iterable<GeographyRemovalGuard> $guards */
     public function __construct(
         private AddressReferenceMaintenance $addresses,
         private AddressReferenceReader $references,
         private AreaCoverageMaintenance $coverage,
+        private iterable $guards,
     ) {}
 
     public function clearState(string $stateId): void
@@ -90,7 +92,7 @@ final readonly class ClearGeographyReferencesAction implements GeographyReferenc
 
     private function assertCanRemove(string $kind, string $id, int $connectionInstanceId): void
     {
-        foreach (app()->tagged(GeographyRemovalGuard::class) as $guard) {
+        foreach ($this->guards as $guard) {
             $guard->assertCanRemove($kind, $id, $connectionInstanceId);
         }
     }

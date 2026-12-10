@@ -27,6 +27,8 @@ final readonly class ValuationService
         private FifoCostingMethod $fifoCostingMethod,
         private WeightedAverageCostingMethod $weightedAverageCostingMethod,
         private StandardCostingMethod $standardCostingMethod,
+        private LocationVisibility $locations,
+        private StandardStockValuesQuery $standardStockValues,
     ) {}
 
     /**
@@ -88,7 +90,7 @@ final readonly class ValuationService
     ): InventoryValuationSnapshot {
         $snapshotDate = $snapshotDate ?? today();
 
-        if ($locationId !== null && ! app(LocationVisibility::class)->isWritable($locationId)) {
+        if ($locationId !== null && ! $this->locations->isWritable($locationId)) {
             throw new InvalidArgumentException('Invalid location for current owner');
         }
 
@@ -217,7 +219,7 @@ final readonly class ValuationService
      */
     public function generateLocationReport(CostingMethod $method): array
     {
-        $locations = app(LocationVisibility::class)->activeLocations();
+        $locations = $this->locations->activeLocations();
 
         $report = [];
 
@@ -247,7 +249,7 @@ final readonly class ValuationService
 
             $snapshots->push($this->createSnapshot($method));
 
-            $locations = app(LocationVisibility::class)->activeLocations(exactOwner: true);
+            $locations = $this->locations->activeLocations(exactOwner: true);
 
             foreach ($locations as $location) {
                 $snapshots->push($this->createSnapshot($method, $location['id']));
@@ -265,7 +267,7 @@ final readonly class ValuationService
         $currency = (string) config('inventory.defaults.currency', 'MYR');
 
         if ($method === CostingMethod::Standard) {
-            $rows = app(StandardStockValuesQuery::class)->rows($currency, locationId: $locationId, exactOwner: $exactOwner, includeUnpriced: true);
+            $rows = $this->standardStockValues->rows($currency, locationId: $locationId, exactOwner: $exactOwner, includeUnpriced: true);
         } else {
             $query = $exactOwner
                 ? InventoryOwnerScope::forMutation(InventoryCostLayer::query())
@@ -323,7 +325,7 @@ final readonly class ValuationService
 
     private function assertLocationVisible(string $locationId): void
     {
-        if (! app(LocationVisibility::class)->isVisible($locationId)) {
+        if (! $this->locations->isVisible($locationId)) {
             throw new InvalidArgumentException('Invalid location for current owner');
         }
     }

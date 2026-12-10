@@ -18,6 +18,10 @@ use RuntimeException;
 
 final readonly class UpdateCatalogProducts
 {
+    public function __construct(
+        private SyncCatalogRelationships $relationships,
+    ) {}
+
     /** @param iterable<Product> $records */
     public function adjustPrices(iterable $records, string $action, mixed $value): void
     {
@@ -72,8 +76,8 @@ final readonly class UpdateCatalogProducts
      */
     public function assignCategories(iterable $records, array $ids, bool $add): void
     {
-        $this->mutate($records, static function (Product $product) use ($ids, $add): void {
-            app(SyncCatalogRelationships::class)->syncProductCategories($product, $ids, $add);
+        $this->mutate($records, function (Product $product) use ($ids, $add): void {
+            $this->relationships->syncProductCategories($product, $ids, $add);
         });
     }
 

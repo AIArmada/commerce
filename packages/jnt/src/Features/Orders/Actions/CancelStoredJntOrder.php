@@ -19,6 +19,10 @@ use Throwable;
 
 final readonly class CancelStoredJntOrder implements CancelStoredOrder
 {
+    public function __construct(
+        private JntExpressService $expressService,
+    ) {}
+
     public function execute(string $orderId, string $reason): void
     {
         $reason = mb_trim($reason);
@@ -46,7 +50,7 @@ final readonly class CancelStoredJntOrder implements CancelStoredOrder
         });
 
         try {
-            $response = app(JntExpressService::class)->cancelOrder(
+            $response = $this->expressService->cancelOrder(
                 orderId: $order->order_id,
                 reason: $reason,
                 trackingNumber: $order->tracking_number,

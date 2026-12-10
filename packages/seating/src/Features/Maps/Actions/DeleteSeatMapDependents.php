@@ -13,6 +13,10 @@ use LogicException;
 
 final readonly class DeleteSeatMapDependents
 {
+    public function __construct(
+        private SeatMapReservationGuard $reservationGuard,
+    ) {}
+
     public function handle(SeatMap $seatMap): void
     {
         if (! OwnerUiScope::canMutateRecord($seatMap)) {
@@ -31,7 +35,7 @@ final readonly class DeleteSeatMapDependents
                 $this->assertSameOwner($seatMap);
             }
 
-            app(SeatMapReservationGuard::class)->handle($seatMap, includeHistory: true);
+            $this->reservationGuard->handle($seatMap, includeHistory: true);
 
             $sectionIds = SeatSection::query()
                 ->where('seat_map_id', $seatMap->getKey())

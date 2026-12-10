@@ -41,6 +41,11 @@ final readonly class ManageDocumentRecords implements DocumentRecords
         private DocumentNumberRegistry $numberRegistry,
         private DocumentSequence $sequenceManager,
         private CalculateDocumentTotals $totals,
+        private DocumentRendering $rendering,
+        private DocumentVersions $versions,
+        private DocumentLifecycle $lifecycle,
+        private DocumentPdfPublisher $pdfPublisher,
+        private TemplatesApi $templates,
     ) {}
 
     public function generateNumber(string $docType = 'invoice'): string
@@ -71,7 +76,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
             $template = $this->resolveTemplateSelection($docType, $data->docTemplateId, $data->templateSlug);
 
             if ($template !== null) {
-                app(DocumentRendering::class)->validateDocPayload($template, $data->body, $data->items);
+                $this->rendering->validateDocPayload($template, $data->body, $data->items);
             }
 
             $currency = $this->normalizeCurrency($data->currency ?? $this->resolveDefault($docType, 'currency', 'MYR'));
@@ -143,7 +148,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
                 throw $this->translateDocNumberViolation($exception, $docNumber);
             }
 
-            OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), fn (): string => app(DocumentVersions::class)->capture((string) $doc->getKey(), 'Initial creation'));
+            OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), fn (): string => $this->versions->capture((string) $doc->getKey(), 'Initial creation'));
 
             $doc->loadMissing(['template', 'docable']);
 
@@ -252,7 +257,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
 
                 if ($template !== null) {
                     $docData['doc_template_id'] = $template->getKey();
-                    app(DocumentRendering::class)->validateDocPayload(
+                    $this->rendering->validateDocPayload(
                         $template,
                         isset($docData['body']) && is_array($docData['body']) ? $docData['body'] : null,
                         isset($docData['items']) && is_array($docData['items']) ? $docData['items'] : [],
@@ -268,7 +273,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
                     throw $this->translateDocNumberViolation($exception, $docNumber);
                 }
 
-                OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), fn (): string => app(DocumentVersions::class)->capture((string) $doc->getKey(), 'Initial creation'));
+                OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), fn (): string => $this->versions->capture((string) $doc->getKey(), 'Initial creation'));
 
                 return $doc;
             });
@@ -337,7 +342,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
             }
 
             if ($template !== null) {
-                app(DocumentRendering::class)->validateDocPayload(
+                $this->rendering->validateDocPayload(
                     $template,
                     array_key_exists('body', $attributes) ? $attributes['body'] : self::normalizeBody($doc->body),
                     $attributes['items'] ?? ($doc->items ?? []),
@@ -386,10 +391,10 @@ final readonly class ManageDocumentRecords implements DocumentRecords
             }
 
             if ($statusChange !== null) {
-                app(DocumentLifecycle::class)->changeStatus((string) $doc->getKey(), $statusChange);
+                $this->lifecycle->changeStatus((string) $doc->getKey(), $statusChange);
             }
 
-            app(DocumentVersions::class)->capture((string) $doc->getKey(), $summary);
+            $this->versions->capture((string) $doc->getKey(), $summary);
 
             return $doc->fresh() ?? $doc;
         });
@@ -487,11 +492,11 @@ final readonly class ManageDocumentRecords implements DocumentRecords
         $id = (string) $doc->getKey();
 
         if ($save) {
-            return app(DocumentPdfPublisher::class)->execute($id);
+            return $this->pdfPublisher->execute($id);
         }
 
         if (! OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
-            return app(DocumentRendering::class)->renderPdf(Doc::query()->findOrFail($id));
+            return $this->rendering->renderPdf(Doc::query()->findOrFail($id));
         }
 
         $record = OwnerWriteGuard::findOrFailForOwner(
@@ -502,7 +507,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
 
         return OwnerContext::withOwner(
             OwnerContext::fromTypeAndIdOrFail($record->owner_type, $record->owner_id),
-            fn (): string => app(DocumentRendering::class)->renderPdf($record),
+            fn (): string => $this->rendering->renderPdf($record),
         );
     }
 
@@ -518,13 +523,13 @@ final readonly class ManageDocumentRecords implements DocumentRecords
 
     public function markAsSent(Doc $doc, ?string $notes = null): void
     {
-        app(DocumentLifecycle::class)->changeStatus((string) $doc->getKey(), 'sent', $notes);
+        $this->lifecycle->changeStatus((string) $doc->getKey(), 'sent', $notes);
         $doc->refresh();
     }
 
     public function updateStatus(Doc $doc, DocStatus | string $status, ?string $notes = null): void
     {
-        app(DocumentLifecycle::class)->changeStatus((string) $doc->getKey(), DocStatus::resolveStateClassFor($status, $doc), $notes);
+        $this->lifecycle->changeStatus((string) $doc->getKey(), DocStatus::resolveStateClassFor($status, $doc), $notes);
         $doc->refresh();
     }
 
@@ -821,7 +826,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
         if ($templateId !== null && $templateId !== '') {
             $template = OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled
                 ? OwnerWriteGuard::findOrFailForOwner(
-                    ModelClassGuard::assertModelClass(app(TemplatesApi::class)->templateModelClass()),
+                    ModelClassGuard::assertModelClass($this->templates->templateModelClass()),
                     $templateId,
                     owner: $this->resolveOwner(),
                     includeGlobal: OwnerScopeConfigFactory::fromConfig('docs.owner')->includeGlobal,
@@ -871,7 +876,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
      */
     private function getTemplateQuery(): Builder
     {
-        $templateModel = ModelClassGuard::assertModelClass(app(TemplatesApi::class)->templateModelClass());
+        $templateModel = ModelClassGuard::assertModelClass($this->templates->templateModelClass());
         $query = $templateModel::query();
 
         if (! OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {

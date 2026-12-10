@@ -42,6 +42,7 @@ use AIArmada\Checkout\Steps\CreateOrderStep;
 use AIArmada\Checkout\Steps\PersistCustomerStep;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
+use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
 use AIArmada\Checkout\Support\CheckoutProcessGuard;
 use AIArmada\Checkout\Support\ChipPurchasePayloadBuilder;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
@@ -595,7 +596,7 @@ describe('repeated failure callbacks', function (): void {
         $registry->setOrder(['process_payment', 'create_order']);
 
         $service = regressionCheckoutService($registry);
-        $handler = new HandleCheckoutPaymentCallback($service, new CheckoutCallbackStatePolicy);
+        $handler = new HandleCheckoutPaymentCallback($service, new CheckoutCallbackStatePolicy, new CheckoutCallbackTokenPolicy, app(PaymentAttemptManager::class));
 
         $session = CheckoutSession::forceCreate([
             'cart_id' => 'repeat-failure-cart',
@@ -1073,7 +1074,7 @@ describe('verification failure observability', function (): void {
         $registry->setOrder(['process_payment', 'create_order']);
 
         $service = regressionCheckoutService($registry);
-        $handler = new HandleCheckoutPaymentCallback($service, new CheckoutCallbackStatePolicy);
+        $handler = new HandleCheckoutPaymentCallback($service, new CheckoutCallbackStatePolicy, new CheckoutCallbackTokenPolicy, app(PaymentAttemptManager::class));
 
         $session = CheckoutSession::forceCreate([
             'cart_id' => 'verify-failure-cart',
@@ -1282,7 +1283,7 @@ describe('callback transaction nesting', function (): void {
         )));
 
         $service = regressionCheckoutService($registry, $resolver);
-        $handler = new HandleCheckoutPaymentCallback($service, new CheckoutCallbackStatePolicy);
+        $handler = new HandleCheckoutPaymentCallback($service, new CheckoutCallbackStatePolicy, new CheckoutCallbackTokenPolicy, app(PaymentAttemptManager::class));
 
         $session = CheckoutSession::forceCreate([
             'cart_id' => 'savepoint-cart',

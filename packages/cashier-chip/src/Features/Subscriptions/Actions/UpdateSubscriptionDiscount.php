@@ -18,6 +18,10 @@ use LogicException;
 
 final readonly class UpdateSubscriptionDiscount
 {
+    public function __construct(
+        private ?VoucherCatalog $vouchers = null,
+    ) {}
+
     public function applyCoupon(Subscription $subscription, string $couponId): void
     {
         $subscription->getConnection()->transaction(function () use ($subscription, $couponId): void {
@@ -31,7 +35,13 @@ final readonly class UpdateSubscriptionDiscount
             $discount = $coupon->calculateDiscount($locked->calculateSubscriptionAmount());
 
             if ($discount > 0) {
-                if (app(VoucherCatalog::class)->connectionName() !== $locked->getConnection()->getName()) {
+                $vouchers = $this->vouchers;
+
+                if ($vouchers === null) {
+                    throw new LogicException('Subscription coupon application requires the optional aiarmada/vouchers package.');
+                }
+
+                if ($vouchers->connectionName() !== $locked->getConnection()->getName()) {
                     throw new LogicException('Subscription coupon application requires a shared database connection.');
                 }
 

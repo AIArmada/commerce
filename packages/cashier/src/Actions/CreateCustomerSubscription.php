@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Cashier\Actions;
 
-use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\Cashier\Events\SubscriptionCreated;
 use AIArmada\Cashier\Facades\Cashier;
 use AIArmada\Cashier\Policies\SubscriptionPolicy;
@@ -19,6 +18,13 @@ use RuntimeException;
 
 final readonly class CreateCustomerSubscription
 {
+    public function __construct(
+        private BillableOptionsQuery $billables,
+        private SubscriptionPolicy $policy,
+        private GatewayDetector $gateways,
+        private CustomerPaymentMethodsQuery $paymentMethods,
+    ) {}
+
     /** @param array<string, mixed> $data */
     public function handle(Model $actor, array $data): Model
     {
@@ -28,17 +34,13 @@ final readonly class CreateCustomerSubscription
             throw new RuntimeException('Configured cashier billable model must be an Eloquent model.');
         }
 
-        $billable = app(BillableOptionsQuery::class)->find($actor, (string) ($data['billable_id'] ?? ''));
+        $billable = $this->billables->find($actor, (string) ($data['billable_id'] ?? ''));
 
         if ($billable === null || ! $billable instanceof Model) {
             throw new AuthorizationException('Selected customer is not accessible.');
         }
 
-        if (! $billable instanceof BillableContract) {
-            throw new RuntimeException('Configured cashier billable model must implement BillableContract.');
-        }
-
-        if (! app(SubscriptionPolicy::class)->create($actor, $billable)) {
+        if (! $this->policy->create($actor, $billable)) {
             throw new AuthorizationException('Selected customer is not accessible.');
         }
 
@@ -46,9 +48,7 @@ final readonly class CreateCustomerSubscription
 
         $gateway = $data['gateway'];
 
-        $gatewayDetector = app(GatewayDetector::class);
-
-        if (! $gatewayDetector->isAvailable($gateway)) {
+        if (! $this->gateways->isAvailable($gateway)) {
             throw new RuntimeException("Selected gateway is not available: {$gateway}");
         }
 
@@ -56,7 +56,7 @@ final readonly class CreateCustomerSubscription
 
         if ($paymentMethod !== null && $paymentMethod !== '') {
             $ownedMethod = is_string($paymentMethod)
-                ? app(CustomerPaymentMethodsQuery::class)->find($billable, $gateway, $paymentMethod, $actor)
+                ? $this->paymentMethods->find($billable, $gateway, $paymentMethod, $actor)
                 : null;
 
             if ($ownedMethod === null) {

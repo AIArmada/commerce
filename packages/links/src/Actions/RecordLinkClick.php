@@ -14,6 +14,7 @@ use AIArmada\Links\Models\LinkClick;
 use AIArmada\Links\Support\LinkAttributes;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\Request;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
@@ -25,6 +26,7 @@ final readonly class RecordLinkClick
     public function __construct(
         private UserAgentParserInterface $userAgentParser,
         private BotDetectorInterface $botDetector,
+        private ?Request $request = null,
     ) {}
 
     /**
@@ -159,8 +161,8 @@ final readonly class RecordLinkClick
 
         $ip = $this->stringValue($context['ip_address'] ?? null);
 
-        if ($ip === null && app()->bound('request')) {
-            $ip = request()->ip();
+        if ($ip === null) {
+            $ip = $this->request?->ip();
         }
 
         if (! is_string($ip) || filter_var($ip, FILTER_VALIDATE_IP) === false) {
@@ -208,12 +210,10 @@ final readonly class RecordLinkClick
             return null;
         }
 
-        if (app()->bound('request')) {
-            $fromRequest = request()->query($key);
+        $fromRequest = $this->request?->query($key);
 
-            if (is_string($fromRequest) && $fromRequest !== '') {
-                return mb_substr($fromRequest, 0, 255);
-            }
+        if (is_string($fromRequest) && $fromRequest !== '') {
+            return mb_substr($fromRequest, 0, 255);
         }
 
         return null;
@@ -221,20 +221,12 @@ final readonly class RecordLinkClick
 
     private function requestUserAgent(): ?string
     {
-        if (! app()->bound('request')) {
-            return null;
-        }
-
-        return $this->stringValue(request()->userAgent());
+        return $this->stringValue($this->request?->userAgent());
     }
 
     private function requestReferrer(): ?string
     {
-        if (! app()->bound('request')) {
-            return null;
-        }
-
-        return $this->stringValue(request()->headers->get('referer'));
+        return $this->stringValue($this->request?->headers->get('referer'));
     }
 
     /**
@@ -300,12 +292,10 @@ final readonly class RecordLinkClick
                 continue;
             }
 
-            if (app()->bound('request')) {
-                $fromRequest = request()->query($key);
+            $fromRequest = $this->request?->query($key);
 
-                if (is_string($fromRequest) && $fromRequest !== '' && mb_strlen($fromRequest) <= 255) {
-                    $ids[$key] = $fromRequest;
-                }
+            if (is_string($fromRequest) && $fromRequest !== '' && mb_strlen($fromRequest) <= 255) {
+                $ids[$key] = $fromRequest;
             }
         }
 
@@ -358,12 +348,10 @@ final readonly class RecordLinkClick
                 continue;
             }
 
-            if (app()->bound('request')) {
-                $fromRequest = request()->query($key);
+            $fromRequest = $this->request?->query($key);
 
-                if (is_string($fromRequest) && $this->clickIdValue($fromRequest) !== null) {
-                    $ids[$key] = $fromRequest;
-                }
+            if (is_string($fromRequest) && $this->clickIdValue($fromRequest) !== null) {
+                $ids[$key] = $fromRequest;
             }
         }
 

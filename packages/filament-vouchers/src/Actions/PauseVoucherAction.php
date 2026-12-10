@@ -27,7 +27,7 @@ final readonly class PauseVoucherAction
         $action->modalHeading('Pause Voucher');
         $action->modalDescription('This will temporarily disable the voucher.');
 
-        $action->visible(fn (Model $record): bool => app(LifecycleApi::class)->canPauseVoucher((string) $record->getKey()));
+        $action->visible(fn (Model $record, LifecycleApi $lifecycle): bool => $lifecycle->canPauseVoucher((string) $record->getKey()));
 
         $action->action(static function (Model $record, VoucherAvailability $availability): void {
             $availability->handle((string) $record->getKey(), false);

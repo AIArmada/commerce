@@ -10,11 +10,12 @@ final readonly class DocumentVersionOperations implements DocumentVersions
 {
     public function __construct(
         private DeleteDocVersions $deleteDocVersions,
+        private CreateDocVersion $createDocVersion,
     ) {}
 
     public function capture(string $docId, ?string $summary = null): string
     {
-        return app(CreateDocVersion::class)->execute($docId, $summary);
+        return $this->createDocVersion->execute($docId, $summary);
     }
 
     public function restore(string $versionId, ?string $summary = null): void

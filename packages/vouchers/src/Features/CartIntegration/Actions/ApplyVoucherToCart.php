@@ -24,6 +24,12 @@ final readonly class ApplyVoucherToCart implements CartVoucherApplicator
     use AsAction;
     use NormalizesVoucherCodes;
 
+    public function __construct(
+        private VoucherValidation $validation,
+        private ReadCartVoucherConditions $conditions,
+        private StackingPolicyInterface $stackingPolicy,
+    ) {}
+
     public function handle(
         Cart $cart,
         string $code,
@@ -33,14 +39,14 @@ final readonly class ApplyVoucherToCart implements CartVoucherApplicator
     ): VoucherCondition {
         $code = $this->normalizeCode($code);
 
-        $validationResult = app(VoucherValidation::class)->validate($code, $cart);
+        $validationResult = $this->validation->validate($code, $cart);
         if (! $validationResult->isValid) {
             throw new InvalidVoucherException(
                 "Voucher '{$code}' cannot be applied: {$validationResult->reason}"
             );
         }
 
-        $applied = app(ReadCartVoucherConditions::class)->forCart($cart);
+        $applied = $this->conditions->forCart($cart);
 
         if (isset($applied[$code])) {
             throw new InvalidVoucherException(
@@ -63,7 +69,7 @@ final readonly class ApplyVoucherToCart implements CartVoucherApplicator
         $voucherCondition = new VoucherCondition($voucherData, $order);
         $existingVouchers = collect(array_values($applied));
 
-        $policy ??= app(StackingPolicyInterface::class);
+        $policy ??= $this->stackingPolicy;
         $decision = $policy->canAdd(
             $voucherCondition,
             $existingVouchers,

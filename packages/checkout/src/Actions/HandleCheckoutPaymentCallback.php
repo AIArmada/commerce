@@ -18,7 +18,8 @@ final readonly class HandleCheckoutPaymentCallback
     public function __construct(
         private CheckoutServiceInterface $checkoutService,
         private CheckoutCallbackStatePolicy $statePolicy,
-        private ?PaymentAttemptManager $attemptManager = null,
+        private CheckoutCallbackTokenPolicy $tokenPolicy,
+        private PaymentAttemptManager $attemptManager,
     ) {}
 
     /**
@@ -46,12 +47,12 @@ final readonly class HandleCheckoutPaymentCallback
                 return CheckoutCallbackResult::notFound();
             }
 
-            if ($callbackToken !== null && ! app(CheckoutCallbackTokenPolicy::class)->isValid($session, $callbackToken)) {
+            if ($callbackToken !== null && ! $this->tokenPolicy->isValid($session, $callbackToken)) {
                 return CheckoutCallbackResult::notFound();
             }
 
             if ($expectedGateways !== null) {
-                $gateway = $this->attemptManager()->currentAttemptGateway($session);
+                $gateway = $this->attemptManager->currentAttemptGateway($session);
 
                 if ($gateway === null || ! in_array($gateway, $expectedGateways, true)) {
                     return CheckoutCallbackResult::notFound();
@@ -99,10 +100,5 @@ final readonly class HandleCheckoutPaymentCallback
         $result = $this->checkoutService->handlePaymentCallback($session, $callbackType, $payload);
 
         return CheckoutCallbackResult::processed($session, $result);
-    }
-
-    private function attemptManager(): PaymentAttemptManager
-    {
-        return $this->attemptManager ?? app(PaymentAttemptManager::class);
     }
 }

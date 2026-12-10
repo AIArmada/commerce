@@ -33,6 +33,8 @@ final readonly class SyncOrderTracking
     public function __construct(
         private JntExpressService $expressService,
         private ReadTrackingStatus $trackingStatus,
+        private UpdateTrackingSnapshot $snapshots,
+        private StoreTrackingEvents $trackingEvents,
     ) {}
 
     public function syncOrderTracking(JntOrder $order): JntOrder
@@ -110,7 +112,7 @@ final readonly class SyncOrderTracking
                     }
                 }
 
-                app(UpdateTrackingSnapshot::class)->handle(
+                $this->snapshots->handle(
                     (string) $order->getKey(),
                     $order->getDirty(),
                     $latestDetail === null ? null : $this->trackingStatus->parseDetailScanTime($latestDetail),
@@ -298,6 +300,6 @@ final readonly class SyncOrderTracking
             return;
         }
 
-        app(StoreTrackingEvents::class)->insertMissing($rows);
+        $this->trackingEvents->insertMissing($rows);
     }
 }

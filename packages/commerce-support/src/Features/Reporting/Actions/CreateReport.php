@@ -13,6 +13,8 @@ use RuntimeException;
 
 final readonly class CreateReport
 {
+    public function __construct(private Report $report) {}
+
     /** @param array<string,mixed> $content */
     public function execute(Model $reportable, (Model & Authenticatable) | null $reporter, array $content, ReportSeverity $severity = ReportSeverity::Medium, ?string $reporterFingerprint = null): Report
     {
@@ -20,7 +22,7 @@ final readonly class CreateReport
             throw new InvalidArgumentException('Report identities must be persisted.');
         }
 
-        $report = app(Report::class)->newInstance($content);
+        $report = $this->report->newInstance($content);
 
         if ($reportable->getConnection() !== $report->getConnection() || ($reporter !== null && $reporter->getConnection() !== $report->getConnection())) {
             throw new InvalidArgumentException('Report identities must share the report database connection.');

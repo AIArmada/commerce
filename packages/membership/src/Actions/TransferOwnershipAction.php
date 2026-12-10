@@ -22,6 +22,7 @@ final readonly class TransferOwnershipAction
         private MembershipMembersQuery $members,
         private MembershipSubjectGuard $guard,
         private SyncMembershipRolesAction $roleSync,
+        private ?MembershipHook $hook = null,
     ) {}
 
     public function handle(Model | LockedMembershipSubject $subject, Model $currentOwner, Model $newOwner): Model
@@ -74,12 +75,13 @@ final readonly class TransferOwnershipAction
             $this->roleSync->revokeFromUser($subject, $target, $targetRole);
             $this->roleSync->assignToUser($subject, $target, MemberRole::Owner);
 
-            if (app()->bound(MembershipHook::class)) {
+            $hook = $this->hook;
+
+            if ($hook !== null) {
                 $subjectIdentity = MembershipIdentityMapper::fromModel($subject);
                 $oldOwner = MembershipIdentityMapper::fromModel($owner);
                 $incomingOwner = MembershipIdentityMapper::fromModel($target);
-                $subject->getConnection()->afterCommit(static function () use ($subjectIdentity, $oldOwner, $incomingOwner, $targetRole): void {
-                    $hook = app(MembershipHook::class);
+                $subject->getConnection()->afterCommit(static function () use ($subjectIdentity, $oldOwner, $incomingOwner, $targetRole, $hook): void {
                     $hook->onMemberRoleChanged($subjectIdentity, $oldOwner, MemberRole::Owner->value, MemberRole::Admin->value);
                     $hook->onMemberRoleChanged($subjectIdentity, $incomingOwner, $targetRole->value, MemberRole::Owner->value);
                 });

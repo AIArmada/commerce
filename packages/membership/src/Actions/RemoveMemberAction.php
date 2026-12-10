@@ -23,6 +23,7 @@ final readonly class RemoveMemberAction
         private MembershipMembersQuery $members,
         private MembershipSubjectGuard $subjectGuard,
         private SyncMembershipRolesAction $roleSync,
+        private ?MembershipHook $hook = null,
     ) {}
 
     public function handle(Model | LockedMembershipSubject $subject, Model $user, bool $protectOwner = false): void
@@ -58,12 +59,14 @@ final readonly class RemoveMemberAction
                 $this->roleSync->revokeFromUser($subject, $user, $role);
             }
 
-            if (app()->bound(MembershipHook::class)) {
+            $hook = $this->hook;
+
+            if ($hook !== null) {
                 $subjectIdentity = MembershipIdentityMapper::fromModel($subject);
                 $userIdentity = MembershipIdentityMapper::fromModel($user);
 
-                $subject->getConnection()->afterCommit(static function () use ($subjectIdentity, $userIdentity, $role): void {
-                    app(MembershipHook::class)->onMemberRemoved($subjectIdentity, $userIdentity, $role?->value);
+                $subject->getConnection()->afterCommit(static function () use ($subjectIdentity, $userIdentity, $role, $hook): void {
+                    $hook->onMemberRemoved($subjectIdentity, $userIdentity, $role?->value);
                 });
             }
         });

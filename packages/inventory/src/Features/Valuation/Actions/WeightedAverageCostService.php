@@ -19,6 +19,11 @@ use RuntimeException;
 
 final readonly class WeightedAverageCostService
 {
+    public function __construct(
+        private LocationVisibility $locations,
+        private BatchIdentity $batchIdentity,
+    ) {}
+
     /**
      * Record a purchase and update weighted average.
      *
@@ -44,7 +49,7 @@ final readonly class WeightedAverageCostService
                 }
 
                 if ($locationId !== null) {
-                    $isAllowed = app(LocationVisibility::class)->isWritable($locationId);
+                    $isAllowed = $this->locations->isWritable($locationId);
 
                     if (! $isAllowed) {
                         throw new InvalidArgumentException('Invalid location for current owner');
@@ -52,7 +57,7 @@ final readonly class WeightedAverageCostService
                 }
 
                 if ($batchId !== null) {
-                    $isAllowed = app(BatchIdentity::class)->matchesWritableBatch($batchId, $model->getMorphClass(), (string) $model->getKey(), $locationId);
+                    $isAllowed = $this->batchIdentity->matchesWritableBatch($batchId, $model->getMorphClass(), (string) $model->getKey(), $locationId);
 
                     if (! $isAllowed) {
                         throw new InvalidArgumentException('Invalid batch for current owner');
@@ -138,7 +143,7 @@ final readonly class WeightedAverageCostService
 
             if ($locationId !== null) {
                 if (InventoryOwnerScope::isEnabled()) {
-                    $isAllowed = app(LocationVisibility::class)->isWritable($locationId);
+                    $isAllowed = $this->locations->isWritable($locationId);
 
                     if (! $isAllowed) {
                         throw new InvalidArgumentException('Invalid location for current owner');
@@ -200,7 +205,7 @@ final readonly class WeightedAverageCostService
 
         if ($locationId !== null) {
             if (InventoryOwnerScope::isEnabled()) {
-                $isAllowed = $forMutation ? app(LocationVisibility::class)->isWritable($locationId) : app(LocationVisibility::class)->isVisible($locationId);
+                $isAllowed = $forMutation ? $this->locations->isWritable($locationId) : $this->locations->isVisible($locationId);
 
                 if (! $isAllowed) {
                     throw new InvalidArgumentException('Invalid location for current owner');
@@ -264,7 +269,7 @@ final readonly class WeightedAverageCostService
 
         if ($locationId !== null) {
             if (InventoryOwnerScope::isEnabled()) {
-                $isAllowed = app(LocationVisibility::class)->isVisible($locationId);
+                $isAllowed = $this->locations->isVisible($locationId);
 
                 if (! $isAllowed) {
                     throw new InvalidArgumentException('Invalid location for current owner');
@@ -297,7 +302,7 @@ final readonly class WeightedAverageCostService
 
         if ($locationId !== null) {
             if (InventoryOwnerScope::isEnabled()) {
-                $isAllowed = app(LocationVisibility::class)->isWritable($locationId);
+                $isAllowed = $this->locations->isWritable($locationId);
 
                 if (! $isAllowed) {
                     throw new InvalidArgumentException('Invalid location for current owner');

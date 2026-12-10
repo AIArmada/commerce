@@ -38,7 +38,7 @@ final readonly class AddToMyWalletAction
                     ->rows(3)
                     ->helperText('You can add optional notes to remember why you saved this voucher.'),
             ])
-            ->action(function (array $data, Model $record): void {
+            ->action(function (array $data, Model $record, LifecycleApi $lifecycle, WalletClaim $walletClaim): void {
                 $user = Auth::user();
 
                 if (! $user instanceof Model) {
@@ -52,7 +52,7 @@ final readonly class AddToMyWalletAction
                     return;
                 }
 
-                if (! app(LifecycleApi::class)->voucherVisibleToCurrentOwner((string) $record->getKey())) {
+                if (! $lifecycle->voucherVisibleToCurrentOwner((string) $record->getKey())) {
                     Notification::make()
                         ->warning()
                         ->title('Not Authorized')
@@ -65,7 +65,7 @@ final readonly class AddToMyWalletAction
 
                 try {
                     $metadata = ! empty($data['notes']) ? ['notes' => $data['notes']] : null;
-                    $walletEntry = app(WalletClaim::class)->handle((string) $record->getAttribute('code'), EloquentRecordReference::fromModel($user) ?? throw new InvalidArgumentException('Wallet holder must be persisted.'), $metadata, (string) $record->getKey());
+                    $walletEntry = $walletClaim->handle((string) $record->getAttribute('code'), EloquentRecordReference::fromModel($user) ?? throw new InvalidArgumentException('Wallet holder must be persisted.'), $metadata, (string) $record->getKey());
 
                     if (! $walletEntry->created) {
                         Notification::make()

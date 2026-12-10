@@ -21,6 +21,11 @@ use Throwable;
 
 final readonly class RecordPromotionFulfillmentUsage
 {
+    public function __construct(
+        private OrderMetadataWriter $orderMetadata,
+        private ?CheckoutSessionLookup $checkoutSessions = null,
+    ) {}
+
     public function handle(Order $order, ?string $ownerType, int | string | null $ownerId): void
     {
         $sessionId = $this->resolveSessionId($order);
@@ -30,11 +35,13 @@ final readonly class RecordPromotionFulfillmentUsage
 
             return;
         }
-        if (! app()->bound(CheckoutSessionLookup::class)) {
+        $checkoutSessions = $this->checkoutSessions;
+
+        if ($checkoutSessions === null) {
             return;
         }
 
-        $allocations = app(CheckoutSessionLookup::class)->allocationsForOrder(
+        $allocations = $checkoutSessions->allocationsForOrder(
             $sessionId,
             (string) $order->getKey(),
             $ownerType,
@@ -50,7 +57,7 @@ final readonly class RecordPromotionFulfillmentUsage
             return;
         }
 
-        if (! is_array($allocations) || $allocations === []) {
+        if ($allocations === []) {
             $this->skip('checkout session contains no discount allocations', [
                 'order_id' => $order->getKey(),
                 'session_id' => $sessionId,
@@ -214,8 +221,8 @@ final readonly class RecordPromotionFulfillmentUsage
      */
     private function persistCountedPromotionIds(Order $order, ?Model $owner, array $countedPromotionIds): void
     {
-        OwnerContext::withOwner($owner, static function () use ($order, $countedPromotionIds): void {
-            app(OrderMetadataWriter::class)->merge((string) $order->getKey(), [
+        OwnerContext::withOwner($owner, function () use ($order, $countedPromotionIds): void {
+            $this->orderMetadata->merge((string) $order->getKey(), [
                 'promotions_usage_counted' => $countedPromotionIds,
             ]);
         });

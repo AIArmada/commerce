@@ -73,22 +73,6 @@ final readonly class CheckoutFinalizer
 
     private function clearCart(string $cartId, CartRevision $revision): void
     {
-        $cartManager = $this->cartManager;
-
-        if ($cartManager === null) {
-            if (! app()->bound(CartManagerInterface::class)) {
-                return;
-            }
-
-            $resolved = app(CartManagerInterface::class);
-
-            if (! $resolved instanceof CartManagerInterface) {
-                return;
-            }
-
-            $cartManager = $resolved;
-        }
-
-        $cartManager->getById($cartId)?->clearIfUnchanged($revision);
+        $this->cartManager?->getById($cartId)?->clearIfUnchanged($revision);
     }
 }

@@ -9,6 +9,8 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 
 final readonly class CaptureSignalPageView
 {
+    public function __construct(private IngestSignalEvent $ingestSignalEvent) {}
+
     /**
      * @param  array<string, mixed>  $payload
      */
@@ -20,7 +22,7 @@ final readonly class CaptureSignalPageView
             $properties['title'] = $payload['title'];
         }
 
-        return app(IngestSignalEvent::class)->handle($trackedProperty, [
+        return $this->ingestSignalEvent->handle($trackedProperty, [
             'event_name' => (string) config('signals.defaults.page_view_event_name', 'page_view'),
             'event_category' => 'page_view',
             'external_id' => $payload['external_id'] ?? null,

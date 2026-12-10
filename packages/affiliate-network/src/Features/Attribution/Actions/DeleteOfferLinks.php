@@ -13,6 +13,10 @@ use LogicException;
 
 final readonly class DeleteOfferLinks
 {
+    public function __construct(
+        private DeleteLinkForSubject $deleteLinks,
+    ) {}
+
     public function execute(string $offerId): void
     {
         $connection = (new AffiliateOfferLink)->getConnection();
@@ -53,7 +57,7 @@ final readonly class DeleteOfferLinks
             ->where('offer_id', $offerId)
             ->delete();
 
-        $delete = app(DeleteLinkForSubject::class);
+        $delete = $this->deleteLinks;
         $subjectType = (new AffiliateOfferLink)->getMorphClass();
 
         foreach ($links as $link) {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Cart\Features\GuestMigration\Actions\MigrateGuestCartToUserAction;
 use AIArmada\Cart\Features\GuestMigration\Services\CartMergeStrategyRegistry;
 use AIArmada\Cart\Features\LiveCart\Persistence\DatabaseStorage;
+use AIArmada\Cart\Services\CartFactory;
 use AIArmada\Cart\Storage\CartRevision;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -49,7 +50,7 @@ it('only consumes the source once when a second consumer runs after the first co
     ], CartRevision::none());
     $storage->putMetadataBatch('src-once-guest', 'default', ['note' => 'guest']);
 
-    $action = new MigrateGuestCartToUserAction($this->registry, $storage);
+    $action = new MigrateGuestCartToUserAction($this->registry, app(CartFactory::class), storage: $storage);
 
     expect($action->execute('src-once-user-a', 'default', 'src-once-guest'))->toBeTrue()
         ->and($action->execute('src-once-user-b', 'default', 'src-once-guest'))->toBeFalse()
@@ -76,7 +77,7 @@ it('leaves an owner-scoped source cart untouched when migrating in owner mode', 
         'a' => migrationSourceItem('a'),
     ], CartRevision::none());
 
-    $action = new MigrateGuestCartToUserAction($this->registry, $ownerStorage);
+    $action = new MigrateGuestCartToUserAction($this->registry, app(CartFactory::class), storage: $ownerStorage);
 
     expect($action->execute('src-owner-user', 'default', 'src-owner-guest'))->toBeFalse()
         ->and($ownerStorage->getItems('src-owner-guest', 'default'))->toHaveKey('a')
@@ -90,7 +91,7 @@ it('does not consume or rewrite a cart when source and target resolve to the sam
     ], CartRevision::none());
     $before = $storage->getSnapshot('same-identity', 'default');
 
-    $action = new MigrateGuestCartToUserAction($this->registry, $storage);
+    $action = new MigrateGuestCartToUserAction($this->registry, app(CartFactory::class), storage: $storage);
 
     expect($action->execute('same-identity', 'default', 'same-identity'))->toBeFalse()
         ->and($storage->getSnapshot('same-identity', 'default'))->toEqual($before)
@@ -98,7 +99,7 @@ it('does not consume or rewrite a cart when source and target resolve to the sam
 });
 
 it('rejects an empty guest identifier before reading storage', function (): void {
-    $action = new MigrateGuestCartToUserAction($this->registry, $this->storage);
+    $action = new MigrateGuestCartToUserAction($this->registry, app(CartFactory::class), storage: $this->storage);
 
     expect(fn () => $action->execute('user', 'default', ''))
         ->toThrow(InvalidArgumentException::class);

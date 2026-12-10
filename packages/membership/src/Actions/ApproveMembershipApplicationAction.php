@@ -25,6 +25,7 @@ final readonly class ApproveMembershipApplicationAction
 
     public function __construct(
         private MembershipSubjectGuard $guard,
+        private ?MembershipApplicationNotifier $notifier = null,
     ) {}
 
     public function handle(MembershipApplication $application, Model $reviewer, MemberRole $role, ?string $note = null): void
@@ -94,12 +95,12 @@ final readonly class ApproveMembershipApplicationAction
                 AddMemberAction::make()->handle($locked, $applicant, $role, requireNew: true);
             }
 
-            $lockedSubject->getConnection()->afterCommit(static function () use ($lockedApplication): void {
+            $notifier = $this->notifier;
+
+            $lockedSubject->getConnection()->afterCommit(static function () use ($lockedApplication, $notifier): void {
                 MembershipApplicationApproved::dispatch($lockedApplication);
 
-                if (app()->bound(MembershipApplicationNotifier::class)) {
-                    app(MembershipApplicationNotifier::class)->notifyApproved(MembershipApplicationMapper::snapshot($lockedApplication));
-                }
+                $notifier?->notifyApproved(MembershipApplicationMapper::snapshot($lockedApplication));
             });
         });
     }

@@ -28,7 +28,13 @@ use Throwable;
 
 final readonly class ProcessTrackingWebhook
 {
-    public function __construct(private WebhookCall $webhookCall) {}
+    public function __construct(
+        private WebhookCall $webhookCall,
+        private ReadWebhookOrder $orders,
+        private JntStatusMapper $statusMapper,
+        private TrackingEventWriter $trackingEvents,
+        private UpdateTrackingSnapshot $snapshots,
+    ) {}
 
     /**
      * Process the webhook event.
@@ -65,7 +71,7 @@ final readonly class ProcessTrackingWebhook
         }
 
         try {
-            $shipment = app(ReadWebhookOrder::class)->findByTrackingNumber($billcode);
+            $shipment = $this->orders->findByTrackingNumber($billcode);
         } catch (DomainException $exception) {
             return $this->failureMetadata($exception->getMessage());
         }
@@ -216,12 +222,12 @@ final readonly class ProcessTrackingWebhook
                 $scanType = ScanTypeCode::tryFrom($scanTypeCode);
 
                 if ($scanType !== null) {
-                    return app(JntStatusMapper::class)->fromScanType($scanType);
+                    return $this->statusMapper->fromScanType($scanType);
                 }
             }
 
             if (is_string($statusDescription) && $statusDescription !== '') {
-                return app(JntStatusMapper::class)->fromString($statusDescription);
+                return $this->statusMapper->fromString($statusDescription);
             }
         }
 
@@ -414,12 +420,12 @@ final readonly class ProcessTrackingWebhook
             ];
         }
 
-        app(TrackingEventWriter::class)->insertMissing($rows);
+        $this->trackingEvents->insertMissing($rows);
     }
 
     private function lockShipmentForUpdate(WebhookOrder $shipment): WebhookOrder
     {
-        return app(ReadWebhookOrder::class)->lockForUpdate($shipment);
+        return $this->orders->lockForUpdate($shipment);
     }
 
     /**
@@ -483,7 +489,7 @@ final readonly class ProcessTrackingWebhook
             }
         }
 
-        app(UpdateTrackingSnapshot::class)->handle(
+        $this->snapshots->handle(
             (string) $shipment->id,
             $updates,
             $this->parseScanTime($latestDetail['scanTime'] ?? null),

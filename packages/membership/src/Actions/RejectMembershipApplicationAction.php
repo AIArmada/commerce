@@ -23,6 +23,7 @@ final readonly class RejectMembershipApplicationAction
 
     public function __construct(
         private MembershipSubjectGuard $guard,
+        private ?MembershipApplicationNotifier $notifier = null,
     ) {}
 
     public function handle(MembershipApplication $application, Model $reviewer, ?string $note = null): void
@@ -50,11 +51,13 @@ final readonly class RejectMembershipApplicationAction
             return $lockedApplication;
         });
 
-        $rejectedApplication->getConnection()->afterCommit(static function () use ($rejectedApplication): void {
+        $notifier = $this->notifier;
+
+        $rejectedApplication->getConnection()->afterCommit(static function () use ($rejectedApplication, $notifier): void {
             MembershipApplicationRejected::dispatch($rejectedApplication);
 
-            if ($rejectedApplication->getRawOriginal('applicant_id') !== null && app()->bound(MembershipApplicationNotifier::class)) {
-                app(MembershipApplicationNotifier::class)->notifyRejected(MembershipApplicationMapper::snapshot($rejectedApplication));
+            if ($rejectedApplication->getRawOriginal('applicant_id') !== null) {
+                $notifier?->notifyRejected(MembershipApplicationMapper::snapshot($rejectedApplication));
             }
         });
     }

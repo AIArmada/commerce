@@ -10,7 +10,7 @@ use AIArmada\Inventory\Features\Valuation\Models\InventoryCostLayer;
 
 describe('WeightedAverageCostService', function (): void {
     beforeEach(function (): void {
-        $this->service = new WeightedAverageCostService;
+        $this->service = app(WeightedAverageCostService::class);
         $this->item = InventoryItem::create(['name' => 'Test Item']);
         $this->location = InventoryLocation::factory()->create(['is_active' => true]);
     });

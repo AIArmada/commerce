@@ -7,7 +7,6 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Inventory\Enums\AlertStatus;
 use AIArmada\Inventory\Enums\ReorderSuggestionStatus;
 use AIArmada\Inventory\Enums\ReorderUrgency;
-use AIArmada\Inventory\Features\Replenishment\Actions\DemandForecastService;
 use AIArmada\Inventory\Features\Replenishment\Actions\ReplenishmentService;
 use AIArmada\Inventory\Features\Replenishment\Models\InventoryReorderSuggestion;
 use AIArmada\Inventory\Features\Replenishment\Models\InventorySupplierLeadtime;
@@ -18,8 +17,7 @@ use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 beforeEach(function (): void {
     $this->location = InventoryLocation::factory()->create(['is_active' => true]);
     $this->product = InventoryItem::create(['name' => 'Test Product']);
-    $this->demandForecastService = new DemandForecastService;
-    $this->service = new ReplenishmentService($this->demandForecastService);
+    $this->service = app(ReplenishmentService::class);
 });
 
 describe('generateSuggestions', function (): void {

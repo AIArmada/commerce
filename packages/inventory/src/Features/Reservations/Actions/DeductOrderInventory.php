@@ -31,6 +31,7 @@ final readonly class DeductOrderInventory
         private ShipOrderStock $stockShipment,
         private InventoryAllocationService $allocationService,
         private CheckoutReservationService $reservationService,
+        private DeductionCandidates $deductionCandidates,
     ) {}
 
     public function execute(InventoryDeductionRequired $event): void
@@ -239,7 +240,7 @@ final readonly class DeductOrderInventory
                 ];
             }
 
-            $availability = app(DeductionCandidates::class)->locked(array_values($identities));
+            $availability = $this->deductionCandidates->locked(array_values($identities));
             $preferredLocation = $order->metadata['fulfillment_location_id'] ?? null;
             $plan = [];
 

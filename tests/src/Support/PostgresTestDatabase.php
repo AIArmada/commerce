@@ -182,7 +182,7 @@ final class PostgresTestDatabase
      */
     public static function configuration(): array
     {
-        $database = (string) env('DB_DATABASE', 'commerce_test');
+        $database = getenv('DB_DATABASE') ?: 'commerce_test';
 
         if (preg_match('/^commerce_test(?:_[a-z0-9_]+)?$/D', $database) !== 1) {
             throw new RuntimeException('PostgreSQL tests require a disposable commerce_test database.');
@@ -190,11 +190,11 @@ final class PostgresTestDatabase
 
         return [
             'driver' => 'pgsql',
-            'host' => (string) env('DB_HOST', '127.0.0.1'),
-            'port' => (string) env('DB_PORT', '5432'),
+            'host' => getenv('DB_HOST') ?: '127.0.0.1',
+            'port' => getenv('DB_PORT') ?: '5432',
             'database' => $database,
-            'username' => (string) env('DB_USERNAME', 'postgres'),
-            'password' => (string) env('DB_PASSWORD', ''),
+            'username' => getenv('DB_USERNAME') ?: 'postgres',
+            'password' => getenv('DB_PASSWORD') ?: '',
             'charset' => 'utf8',
             'prefix' => '',
             'prefix_indexes' => true,

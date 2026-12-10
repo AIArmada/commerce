@@ -14,6 +14,11 @@ use LogicException;
 
 final readonly class DeleteSeatSectionDependents
 {
+    public function __construct(
+        private AssertSeatSectionsUnreferenced $sectionReferences,
+        private SeatMapReservationGuard $reservationGuard,
+    ) {}
+
     public function handle(SeatSection $section): void
     {
         $connection = $section->getConnection();
@@ -49,9 +54,9 @@ final readonly class DeleteSeatSectionDependents
                 $this->assertSameOwner($lockedSection);
             }
 
-            app(AssertSeatSectionsUnreferenced::class)->handle([(string) $lockedSection->getKey()]);
+            $this->sectionReferences->handle([(string) $lockedSection->getKey()]);
 
-            app(SeatMapReservationGuard::class)->assertSectionUnused($lockedSection);
+            $this->reservationGuard->assertSectionUnused($lockedSection);
 
             foreach ($seats as $seat) {
                 if ($seat->delete() !== true) {

@@ -192,7 +192,7 @@ final readonly class ExportAddressingReferencesAction
 
         return [
             'full_city_countries' => array_values(array_unique($fullCityCountries)),
-            'production_full_city_seed' => app()->isProduction(),
+            'production_full_city_seed' => config('app.env') === 'production',
             'postal_codes_enabled' => (bool) config('addressing.seed.postal_codes', true),
             'indonesia_villages_enabled' => (bool) config('addressing.geography.indonesia.villages', false),
         ];

@@ -17,6 +17,7 @@ use AIArmada\Checkout\Services\PaymentGatewayResolver;
 use AIArmada\Checkout\Services\StepExecutor;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
+use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
 use AIArmada\Checkout\Support\CheckoutProcessGuard;
 use Illuminate\Contracts\Events\Dispatcher;
 
@@ -132,7 +133,7 @@ it('records mismatched settlement without completing checkout', function (int $a
         'provider' => 'chip',
     ];
 
-    $handler = new HandleCheckoutPaymentCallback($service, new CheckoutCallbackStatePolicy);
+    $handler = new HandleCheckoutPaymentCallback($service, new CheckoutCallbackStatePolicy, new CheckoutCallbackTokenPolicy, app(PaymentAttemptManager::class));
     $outcome = $handler->handle($session->getKey(), 'success', $payload);
 
     expect($outcome->sessionNotFound)->toBeFalse();

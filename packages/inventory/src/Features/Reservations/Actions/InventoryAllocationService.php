@@ -33,6 +33,7 @@ final readonly class InventoryAllocationService implements CartStockReservations
         private StockAvailability $availability,
         private ReservationStock $stock,
         private AllocationCandidates $candidates,
+        private BatchReservationBalances $batches,
     ) {}
 
     /**
@@ -642,7 +643,7 @@ final readonly class InventoryAllocationService implements CartStockReservations
     private function releaseBalance(InventoryAllocation $allocation): void
     {
         if ($allocation->batch_id !== null) {
-            app(BatchReservationBalances::class)->release(
+            $this->batches->release(
                 $allocation->batch_id,
                 $allocation->inventoryable_type,
                 $allocation->inventoryable_id,
@@ -657,7 +658,7 @@ final readonly class InventoryAllocationService implements CartStockReservations
     private function commitBatchBalance(InventoryAllocation $allocation): void
     {
         if ($allocation->batch_id !== null) {
-            app(BatchReservationBalances::class)->commit(
+            $this->batches->commit(
                 $allocation->batch_id,
                 $allocation->inventoryable_type,
                 $allocation->inventoryable_id,

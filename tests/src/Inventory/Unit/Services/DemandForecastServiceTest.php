@@ -11,7 +11,7 @@ use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 beforeEach(function (): void {
     $this->location = InventoryLocation::factory()->create();
     $this->product = InventoryItem::create(['name' => 'Test Product']);
-    $this->service = new DemandForecastService;
+    $this->service = app(DemandForecastService::class);
 });
 
 describe('recordDemand', function (): void {

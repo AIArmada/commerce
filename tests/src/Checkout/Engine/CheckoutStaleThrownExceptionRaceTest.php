@@ -29,6 +29,7 @@ use AIArmada\Checkout\States\PaymentProcessing;
 use AIArmada\Checkout\States\Processing;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
+use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
 use AIArmada\Checkout\Support\CheckoutProcessGuard;
 use AIArmada\Commerce\Tests\Checkout\CheckoutEngineTestCase;
 use Carbon\CarbonImmutable;
@@ -712,7 +713,7 @@ function chk04EngineWinnerOutcome(string $sessionId, string $workdir): array
 
     $service = chk04EngineService(new Chk04EngineCallbackProcessor('pay_winner_engine'));
 
-    $callback = (new HandleCheckoutPaymentCallback($service, new CheckoutCallbackStatePolicy))
+    $callback = (new HandleCheckoutPaymentCallback($service, new CheckoutCallbackStatePolicy, new CheckoutCallbackTokenPolicy, app(PaymentAttemptManager::class)))
         ->handle($sessionId, 'success', [
             'status' => 'paid',
             'metadata' => [
@@ -744,7 +745,7 @@ function chk04EngineActiveRetryOutcome(string $sessionId, string $workdir): arra
         usleep(10_000);
     }
 
-    $callback = (new HandleCheckoutPaymentCallback($service, new CheckoutCallbackStatePolicy))
+    $callback = (new HandleCheckoutPaymentCallback($service, new CheckoutCallbackStatePolicy, new CheckoutCallbackTokenPolicy, app(PaymentAttemptManager::class)))
         ->handle($sessionId, 'failure', [
             'status' => 'failed',
             'metadata' => ['checkout_attempt' => 1],
@@ -1096,7 +1097,7 @@ function chk04EngineSameGenerationRecoveryOutcome(string $sessionId, string $wor
 
     $service = chk04EngineService(new Chk04EngineCallbackProcessor('pay_engine_stale_failure'));
 
-    $callback = (new HandleCheckoutPaymentCallback($service, new CheckoutCallbackStatePolicy))
+    $callback = (new HandleCheckoutPaymentCallback($service, new CheckoutCallbackStatePolicy, new CheckoutCallbackTokenPolicy, app(PaymentAttemptManager::class)))
         ->handle($sessionId, 'success', [
             'status' => 'paid',
             'id' => 'pay_engine_stale_failure',

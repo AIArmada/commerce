@@ -15,12 +15,15 @@ use RuntimeException;
 
 final readonly class DeleteReports
 {
-    public function __construct(private Gate $gate) {}
+    public function __construct(
+        private Gate $gate,
+        private Report $report,
+    ) {}
 
     /** @param list<string> $ids */
     public function execute(array $ids, Model & Authenticatable $actor): int
     {
-        $model = app(Report::class);
+        $model = $this->report;
         if (! $actor->exists || $actor->getConnection() !== $model->getConnection()) {
             throw new InvalidArgumentException('The report deletion actor must be persisted on the report database connection.');
         }

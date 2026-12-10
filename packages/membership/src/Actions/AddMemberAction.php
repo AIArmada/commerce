@@ -31,6 +31,7 @@ final readonly class AddMemberAction
         private MembershipSubjectGuard $subjectGuard,
         private SyncMembershipRolesAction $roleSync,
         private MembershipPivotSchema $pivotSchema,
+        private ?MembershipHook $hook = null,
     ) {}
 
     public function handle(Model | LockedMembershipSubject $subject, Model $user, MemberRole $role, bool $requireNew = false): void
@@ -202,29 +203,33 @@ final readonly class AddMemberAction
 
     private function notifyAdded(Model $subject, Model $user, MemberRole $role): void
     {
-        if (! app()->bound(MembershipHook::class)) {
+        $hook = $this->hook;
+
+        if ($hook === null) {
             return;
         }
 
         $subjectIdentity = MembershipIdentityMapper::fromModel($subject);
         $userIdentity = MembershipIdentityMapper::fromModel($user);
 
-        $subject->getConnection()->afterCommit(static function () use ($subjectIdentity, $userIdentity, $role): void {
-            app(MembershipHook::class)->onMemberAdded($subjectIdentity, $userIdentity, $role->value);
+        $subject->getConnection()->afterCommit(static function () use ($subjectIdentity, $userIdentity, $role, $hook): void {
+            $hook->onMemberAdded($subjectIdentity, $userIdentity, $role->value);
         });
     }
 
     private function notifyRoleChanged(Model $subject, Model $user, string $oldRole, MemberRole $role): void
     {
-        if (! app()->bound(MembershipHook::class)) {
+        $hook = $this->hook;
+
+        if ($hook === null) {
             return;
         }
 
         $subjectIdentity = MembershipIdentityMapper::fromModel($subject);
         $userIdentity = MembershipIdentityMapper::fromModel($user);
 
-        $subject->getConnection()->afterCommit(static function () use ($subjectIdentity, $userIdentity, $oldRole, $role): void {
-            app(MembershipHook::class)->onMemberRoleChanged($subjectIdentity, $userIdentity, $oldRole, $role->value);
+        $subject->getConnection()->afterCommit(static function () use ($subjectIdentity, $userIdentity, $oldRole, $role, $hook): void {
+            $hook->onMemberRoleChanged($subjectIdentity, $userIdentity, $oldRole, $role->value);
         });
     }
 

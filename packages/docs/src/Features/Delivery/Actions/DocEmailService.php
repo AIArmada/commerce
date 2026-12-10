@@ -22,6 +22,8 @@ use InvalidArgumentException;
 
 final readonly class DocEmailService implements DocumentEmailSender
 {
+    public function __construct(private DeliverDocEmail $deliverDocEmail) {}
+
     public function sendTo(
         string $docId,
         string $recipientEmail,
@@ -289,8 +291,8 @@ final readonly class DocEmailService implements DocumentEmailSender
         }
 
         $attachPdf = (bool) config('docs.email.attach_pdf', true);
-        $email->getConnection()->afterCommit(static function () use ($email, $docId, $attachPdf): void {
-            app(DeliverDocEmail::class)->execute((string) $email->getKey(), $docId, $attachPdf);
+        $email->getConnection()->afterCommit(function () use ($email, $docId, $attachPdf): void {
+            $this->deliverDocEmail->execute((string) $email->getKey(), $docId, $attachPdf);
             $email->refresh();
         });
     }

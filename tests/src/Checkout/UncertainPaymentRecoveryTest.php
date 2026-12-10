@@ -40,6 +40,7 @@ use AIArmada\Checkout\States\PaymentProcessing;
 use AIArmada\Checkout\States\Pending;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
+use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
 use AIArmada\Checkout\Support\CheckoutProcessGuard;
 use AIArmada\Checkout\Support\ChipPaymentStatusMapper;
 use AIArmada\Checkout\Support\ChipPurchasePayloadBuilder;
@@ -668,7 +669,7 @@ describe('uncertain attempt outcomes', function (): void {
             ->and($session->fresh()->payment_attempts)->toBe(1)
             ->and(data_get($session->fresh()->payment_data, 'payment_attempt_outcome.status'))->toBe(PaymentStatus::Pending->value);
 
-        $callback = new HandleCheckoutPaymentCallback($service, new CheckoutCallbackStatePolicy);
+        $callback = new HandleCheckoutPaymentCallback($service, new CheckoutCallbackStatePolicy, new CheckoutCallbackTokenPolicy, app(PaymentAttemptManager::class));
 
         $callback->handle((string) $session->getKey(), 'failure', ['id' => 'pay_chk08_pending_1']);
 

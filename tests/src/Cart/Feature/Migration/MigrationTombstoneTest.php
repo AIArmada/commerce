@@ -6,6 +6,7 @@ use AIArmada\Cart\Features\GuestMigration\Actions\MigrateGuestCartToUserAction;
 use AIArmada\Cart\Features\GuestMigration\Services\CartMergeStrategyRegistry;
 use AIArmada\Cart\Features\LiveCart\Models\CartModel;
 use AIArmada\Cart\Features\LiveCart\Persistence\DatabaseStorage;
+use AIArmada\Cart\Services\CartFactory;
 use AIArmada\Cart\Storage\CartRevision;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +17,7 @@ beforeEach(function (): void {
     config(['cart.events' => false]);
 
     $this->storage = new DatabaseStorage(app('db')->connection());
-    $this->action = new MigrateGuestCartToUserAction(app(CartMergeStrategyRegistry::class));
+    $this->action = new MigrateGuestCartToUserAction(app(CartMergeStrategyRegistry::class), cartFactory: app(CartFactory::class));
 });
 
 it('keeps a merged tombstone with attribution when the user cart is empty', function (): void {

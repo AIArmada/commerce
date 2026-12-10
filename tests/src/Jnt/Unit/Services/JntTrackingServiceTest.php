@@ -7,8 +7,10 @@ use AIArmada\Jnt\Data\TrackingData;
 use AIArmada\Jnt\Data\TrackingDetailData;
 use AIArmada\Jnt\Data\TrackingStatus;
 use AIArmada\Jnt\Features\Orders\Actions\SyncOrderTracking;
+use AIArmada\Jnt\Features\Orders\Api\UpdateTrackingSnapshot;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use AIArmada\Jnt\Features\Tracking\Actions\JntTrackingService;
+use AIArmada\Jnt\Features\Tracking\Api\StoreTrackingEvents;
 use AIArmada\Jnt\Features\Tracking\Support\JntStatusMapper;
 use AIArmada\Jnt\Services\JntExpressService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -287,7 +289,7 @@ describe('JntTrackingService', function (): void {
 
         $statusMapper = Mockery::mock(JntStatusMapper::class);
 
-        $service = new SyncOrderTracking($expressService, new JntTrackingService($expressService, $statusMapper));
+        $service = new SyncOrderTracking($expressService, new JntTrackingService($expressService, $statusMapper), app(UpdateTrackingSnapshot::class), app(StoreTrackingEvents::class));
 
         $order1 = new JntOrder;
         $order1->forceFill(['id' => 'test-id', 'tracking_number' => 'JNT001']);
@@ -315,7 +317,7 @@ describe('JntTrackingService', function (): void {
         $expressService = Mockery::mock(JntExpressService::class);
         $statusMapper = Mockery::mock(JntStatusMapper::class);
 
-        $service = new SyncOrderTracking($expressService, new JntTrackingService($expressService, $statusMapper));
+        $service = new SyncOrderTracking($expressService, new JntTrackingService($expressService, $statusMapper), app(UpdateTrackingSnapshot::class), app(StoreTrackingEvents::class));
 
         expect(fn (): Collection => $service->getOrdersNeedingTrackingUpdate(limit: 10))
             ->toThrow(AuthorizationException::class);

@@ -20,9 +20,13 @@ use RuntimeException;
 
 final readonly class DuplicateProduct
 {
+    public function __construct(
+        private CopyPriceablePrices $copyPrices,
+    ) {}
+
     public function execute(Product $record): Product
     {
-        return DB::transaction(static function () use ($record): Product {
+        return DB::transaction(function () use ($record): Product {
             $query = Product::query();
 
             if (OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
@@ -107,7 +111,7 @@ final readonly class DuplicateProduct
                 }
 
                 if ($copyPricing) {
-                    app(CopyPriceablePrices::class)->execute($variant, $newVariant);
+                    $this->copyPrices->execute($variant, $newVariant);
                 }
             }
 
@@ -125,7 +129,7 @@ final readonly class DuplicateProduct
             }
 
             if ($copyPricing) {
-                app(CopyPriceablePrices::class)->execute($record, $newProduct);
+                $this->copyPrices->execute($record, $newProduct);
             }
 
             return $newProduct->refresh();

@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 
 describe('BackorderService', function (): void {
     beforeEach(function (): void {
-        $this->service = new BackorderService;
+        $this->service = app(BackorderService::class);
         $this->item = InventoryItem::create(['name' => 'Test Item']);
         $this->location = InventoryLocation::factory()->create(['is_active' => true]);
     });
@@ -320,7 +320,7 @@ describe('BackorderService', function (): void {
 it('batches backorder availability by item and excludes inactive locations', function (): void {
     config()->set('inventory.owner.enabled', false);
 
-    $service = new BackorderService;
+    $service = app(BackorderService::class);
     $item = InventoryItem::create(['name' => 'Batched Backorder Item']);
     $other = InventoryItem::create(['name' => 'Unstocked Backorder Item']);
     $active = InventoryLocation::factory()->create(['is_active' => true]);
@@ -363,7 +363,7 @@ it('batches backorder availability by item and excludes inactive locations', fun
 });
 
 it('rolls back automatic fulfillment instead of skipping a cancelled higher priority backorder', function (): void {
-    $service = new BackorderService;
+    $service = app(BackorderService::class);
     $item = InventoryItem::create(['name' => 'Priority backorder']);
     $location = InventoryLocation::factory()->create(['is_active' => true]);
     $high = $service->create($item, 5, $location->id, priority: BackorderPriority::High);

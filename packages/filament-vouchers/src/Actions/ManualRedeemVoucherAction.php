@@ -31,7 +31,7 @@ final readonly class ManualRedeemVoucherAction
         $action->modalHeading('Manually Redeem Voucher');
         $action->modalDescription('Record a manual redemption for POS or offline usage.');
 
-        $action->visible(fn (Model $record): bool => app(LifecycleApi::class)->manualRedemptionVoucher((string) $record->getKey()) !== null);
+        $action->visible(fn (Model $record, LifecycleApi $lifecycle): bool => $lifecycle->manualRedemptionVoucher((string) $record->getKey()) !== null);
 
         $action->authorize(fn (): bool => FilamentPermission::hasAbility('voucher.update'));
 
@@ -55,8 +55,8 @@ final readonly class ManualRedeemVoucherAction
                 ->helperText('Additional notes about this redemption'),
         ]);
 
-        $action->action(static function (Model $record, array $data, VoucherUsageRecorder $recorder): void {
-            $voucher = app(LifecycleApi::class)->manualRedemptionVoucher((string) $record->getKey());
+        $action->action(static function (Model $record, array $data, VoucherUsageRecorder $recorder, LifecycleApi $lifecycle): void {
+            $voucher = $lifecycle->manualRedemptionVoucher((string) $record->getKey());
 
             if ($voucher === null) {
                 throw ValidationException::withMessages([

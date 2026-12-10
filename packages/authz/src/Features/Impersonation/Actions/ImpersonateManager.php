@@ -12,9 +12,11 @@ use AIArmada\Authz\Features\Impersonation\Queries\ImpersonationScopeGuard;
 use AIArmada\Authz\Features\Impersonation\Support\BackToUrlSanitizer;
 use AIArmada\Authz\Support\UserRoleChecker;
 use Closure;
+use Illuminate\Auth\AuthManager;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Config\Repository;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Foundation\Application;
 use InvalidArgumentException;
 use LogicException;
 use Throwable;
@@ -30,7 +32,9 @@ final readonly class ImpersonateManager implements ImpersonationApi
     public const SESSION_BACK_TO = 'authz_impersonator_back_to';
 
     public function __construct(
-        private Application $app
+        private AuthManager $auth,
+        private Dispatcher $events,
+        private Repository $config,
     ) {}
 
     public function isImpersonating(): bool
@@ -90,7 +94,7 @@ final readonly class ImpersonateManager implements ImpersonationApi
             return false;
         }
 
-        $authenticated = $this->app['auth']->guard($sourceGuardName)->user();
+        $authenticated = $this->auth->guard($sourceGuardName)->user();
 
         if ($authenticated === null
             || (string) $authenticated->getAuthIdentifier() !== (string) $fromId) {
@@ -117,7 +121,7 @@ final readonly class ImpersonateManager implements ImpersonationApi
         try {
             $this->writeImpersonationState($from, $sourceGuardName, $targetGuardName, $backTo);
             $this->switchIdentity($sourceGuardName, $targetGuardName, $to);
-            $this->app['events']->dispatch(new TakeImpersonation($from, $to));
+            $this->events->dispatch(new TakeImpersonation($from, $to));
             session()->save();
         } catch (Throwable $exception) {
             $this->clearGuardIdentity($targetGuardName);
@@ -180,7 +184,7 @@ final readonly class ImpersonateManager implements ImpersonationApi
 
         try {
             $this->switchIdentity($impersonatedGuardName, $impersonatorGuardName, $impersonator);
-            $this->app['events']->dispatch(new LeaveImpersonation($impersonator, $impersonated));
+            $this->events->dispatch(new LeaveImpersonation($impersonator, $impersonated));
             $this->clear();
             session()->save();
         } catch (Throwable $exception) {
@@ -214,14 +218,14 @@ final readonly class ImpersonateManager implements ImpersonationApi
     public function findUserById(mixed $id, ?string $guardName = null): ?Authenticatable
     {
         $guardName = $guardName ?? $this->getDefaultGuard();
-        $providerName = $this->app['config']->get("auth.guards.{$guardName}.provider");
+        $providerName = $this->config->get("auth.guards.{$guardName}.provider");
 
         if (empty($providerName)) {
             return null;
         }
 
         try {
-            $userProvider = $this->app['auth']->createUserProvider($providerName);
+            $userProvider = $this->auth->createUserProvider($providerName);
         } catch (InvalidArgumentException) {
             return null;
         }
@@ -231,8 +235,8 @@ final readonly class ImpersonateManager implements ImpersonationApi
 
     public function getCurrentAuthGuardName(): ?string
     {
-        $guards = array_keys($this->app['config']->get('auth.guards', []));
-        $defaultGuard = $this->app['auth']->getDefaultDriver();
+        $guards = array_keys($this->config->get('auth.guards', []));
+        $defaultGuard = $this->auth->getDefaultDriver();
         $guards = array_values(array_unique([$defaultGuard, ...$guards]));
 
         foreach ($guards as $guard) {
@@ -240,7 +244,7 @@ final readonly class ImpersonateManager implements ImpersonationApi
                 continue;
             }
 
-            if ($this->app['auth']->guard($guard)->check()) {
+            if ($this->auth->guard($guard)->check()) {
                 return $guard;
             }
         }
@@ -337,7 +341,7 @@ final readonly class ImpersonateManager implements ImpersonationApi
 
     private function getSessionGuard(string $guardName): SessionGuard
     {
-        $guard = $this->app['auth']->guard($guardName);
+        $guard = $this->auth->guard($guardName);
 
         if (! $guard instanceof SessionGuard) {
             throw new LogicException("Authz impersonation requires the authz session guard; [{$guardName}] is not configured with it.");
@@ -383,7 +387,7 @@ final readonly class ImpersonateManager implements ImpersonationApi
             }
 
             try {
-                if ($this->app['auth']->guard($guardName) instanceof SessionGuard) {
+                if ($this->auth->guard($guardName) instanceof SessionGuard) {
                     $this->clearGuardIdentity($guardName);
                 }
             } catch (Throwable $exception) {

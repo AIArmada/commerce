@@ -4,8 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Ingestion\Actions;
 
+use AIArmada\Affiliates\Features\Attribution\Api\AttributionSignalReader;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionSignalReader;
+use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalReader;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalReference;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReference;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramJoinReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramJoinReference;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\AffiliateNetworkSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\AffiliateSignalRecorder;
@@ -40,15 +45,29 @@ final readonly class CommerceSignalsRecorder
 
     private SignalRecorderSupport $support;
 
-    public function __construct(ResolveTrackedProperty $trackedPropertyResolver, IngestSignalEvent $ingestSignalEvent)
-    {
+    public function __construct(
+        ResolveTrackedProperty $trackedPropertyResolver,
+        IngestSignalEvent $ingestSignalEvent,
+        AttributionSignalReader $attributionSignals,
+        ConversionSignalReader $conversionSignals,
+        AffiliateLifecycleReader $affiliateLifecycles,
+        ProgramJoinReader $programJoins,
+        FraudSignalReader $fraudSignals,
+    ) {
         $this->support = new SignalRecorderSupport($trackedPropertyResolver, $ingestSignalEvent);
         $this->checkout = new CheckoutSignalRecorder($this->support);
         $this->orders = new OrderSignalRecorder($this->support);
         $this->cart = new CartSignalRecorder($this->support);
         $this->filamentCart = new FilamentCartSignalRecorder($this->support);
         $this->vouchers = new VoucherSignalRecorder($this->support);
-        $this->affiliates = new AffiliateSignalRecorder($this->support);
+        $this->affiliates = new AffiliateSignalRecorder(
+            $this->support,
+            $attributionSignals,
+            $conversionSignals,
+            $affiliateLifecycles,
+            $programJoins,
+            $fraudSignals,
+        );
         $this->affiliateNetwork = new AffiliateNetworkSignalRecorder($this->support);
         $this->links = new LinkSignalRecorder($this->support);
     }

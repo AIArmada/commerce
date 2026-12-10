@@ -25,7 +25,11 @@ use RuntimeException;
 final readonly class ReplenishmentService
 {
     public function __construct(
-        private DemandForecastService $demandForecastService
+        private DemandForecastService $demandForecastService,
+        private LocationVisibility $locations,
+        private ReorderStock $stock,
+        private ApproveReorderSuggestion $approveSuggestion,
+        private AdvanceReorderSuggestion $advanceSuggestion,
     ) {}
 
     /**
@@ -36,7 +40,7 @@ final readonly class ReplenishmentService
     public function generateSuggestions(?string $locationId = null): Collection
     {
         if ($locationId !== null && InventoryOwnerScope::isEnabled()) {
-            $isAllowed = app(LocationVisibility::class)->isWritable($locationId);
+            $isAllowed = $this->locations->isWritable($locationId);
 
             if (! $isAllowed) {
                 throw new InvalidArgumentException('Invalid location for current owner');
@@ -44,9 +48,8 @@ final readonly class ReplenishmentService
         }
 
         $suggestions = new Collection;
-        $stock = app(ReorderStock::class);
 
-        foreach ($stock->candidates($locationId) as $level) {
+        foreach ($this->stock->candidates($locationId) as $level) {
             $class = Relation::getMorphedModel($level->inventoryableType) ?? $level->inventoryableType;
 
             if (! is_a($class, Model::class, true)) {
@@ -73,7 +76,7 @@ final readonly class ReplenishmentService
         string $levelId
     ): ?InventoryReorderSuggestion {
         return DB::transaction(function () use ($model, $levelId): ?InventoryReorderSuggestion {
-            $level = app(ReorderStock::class)->locked($levelId);
+            $level = $this->stock->locked($levelId);
 
             if ($level->inventoryableType !== $model->getMorphClass() || $level->inventoryableId !== (string) $model->getKey()) {
                 throw new InvalidArgumentException('Stock level does not belong to the requested inventory item.');
@@ -224,7 +227,7 @@ final readonly class ReplenishmentService
 
     public function approve(InventoryReorderSuggestion $suggestion, ?string $approvedBy = null): bool
     {
-        return app(ApproveReorderSuggestion::class)->handle($suggestion, $approvedBy);
+        return $this->approveSuggestion->handle($suggestion, $approvedBy);
     }
 
     /**
@@ -262,7 +265,7 @@ final readonly class ReplenishmentService
         $expired = 0;
 
         foreach ($old as $suggestion) {
-            if (app(AdvanceReorderSuggestion::class)->expire($suggestion, $cutoff)) {
+            if ($this->advanceSuggestion->expire($suggestion, $cutoff)) {
                 $expired++;
             }
         }

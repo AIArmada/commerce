@@ -10,6 +10,10 @@ use AIArmada\Orders\Models\Order;
 
 final readonly class GenerateCheckoutDocuments
 {
+    public function __construct(
+        private OrderDocuments $documents,
+    ) {}
+
     /**
      * @param  array<string>  $documentTypes
      */
@@ -32,7 +36,7 @@ final readonly class GenerateCheckoutDocuments
 
         foreach ($documentTypes as $type) {
             if (in_array($type, ['invoice', 'receipt'], true)) {
-                app(OrderDocuments::class)->issue((string) $order->getKey(), $type, $transactionId, $gateway);
+                $this->documents->issue((string) $order->getKey(), $type, $transactionId, $gateway);
             }
         }
     }

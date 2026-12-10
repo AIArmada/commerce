@@ -15,6 +15,10 @@ use RuntimeException;
 
 final readonly class ManageSeatMapAttachment
 {
+    public function __construct(
+        private SeatMapReservationGuard $reservationGuard,
+    ) {}
+
     public function attach(Model $host, string $mapId): void
     {
         $this->mutate($host, $mapId, true);
@@ -61,7 +65,7 @@ final readonly class ManageSeatMapAttachment
                 throw ValidationException::withMessages(['seat_map_ids' => 'The seat map does not belong to the specified source host.']);
             }
 
-            app(SeatMapReservationGuard::class)->handle($map, includeHistory: true);
+            $this->reservationGuard->handle($map, includeHistory: true);
             $map->seatable()->associate($destination);
 
             if (! $map->save()) {
@@ -107,7 +111,7 @@ final readonly class ManageSeatMapAttachment
                 throw ValidationException::withMessages(['seat_map_ids' => 'The selected seat map belongs to another host.']);
             }
 
-            app(SeatMapReservationGuard::class)->handle($map, includeHistory: $attach);
+            $this->reservationGuard->handle($map, includeHistory: $attach);
 
             if ($attach) {
                 $map->seatable()->associate($lockedHost);

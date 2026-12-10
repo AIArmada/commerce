@@ -23,6 +23,8 @@ final readonly class ReleaseOrderInventory
 {
     public function __construct(
         private InventoryAllocationService $allocationService,
+        private CheckoutReservationService $reservationService,
+        private RestoreOrderStock $restoreOrderStock,
     ) {}
 
     public function execute(InventoryReleaseRequired $event): void
@@ -138,10 +140,8 @@ final readonly class ReleaseOrderInventory
     {
         $reference = $order->metadata['inventory_reservation_reference'] ?? null;
         if (is_string($reference)) {
-            $reservations = app(CheckoutReservationService::class);
-
-            if ($reservations->find($reference)->state === InventoryReservation::STATE_RESERVED) {
-                $reservations->release($reference);
+            if ($this->reservationService->find($reference)->state === InventoryReservation::STATE_RESERVED) {
+                $this->reservationService->release($reference);
             }
 
             return;
@@ -153,11 +153,10 @@ final readonly class ReleaseOrderInventory
             return;
         }
 
-        $reservations = app(CheckoutReservationService::class);
-        $reservation = $reservations->find($cartId);
+        $reservation = $this->reservationService->find($cartId);
 
         if ($reservation->state === InventoryReservation::STATE_RESERVED) {
-            $reservations->release($cartId);
+            $this->reservationService->release($cartId);
         }
 
         $released = $this->allocationService->releaseAllForCart($cartId);
@@ -173,7 +172,7 @@ final readonly class ReleaseOrderInventory
 
     private function restoreShippedInventory(Order $order): void
     {
-        $restored = app(RestoreOrderStock::class)->restore((string) $order->getKey(), $order->order_number);
+        $restored = $this->restoreOrderStock->restore((string) $order->getKey(), $order->order_number);
 
         if ($restored > 0) {
             Log::info('Restored inventory for cancelled order', [

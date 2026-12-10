@@ -14,7 +14,10 @@ use InvalidArgumentException;
 
 final readonly class SetDefaultInventoryQuantity
 {
-    public function __construct(private InventoryService $inventory) {}
+    public function __construct(
+        private InventoryService $inventory,
+        private SaveInventoryLocation $saveInventoryLocation,
+    ) {}
 
     public function execute(Model $item, int $quantity): void
     {
@@ -27,7 +30,7 @@ final readonly class SetDefaultInventoryQuantity
         }
 
         DB::transaction(function () use ($item, $quantity): void {
-            $location = app(SaveInventoryLocation::class)->getOrCreateDefault();
+            $location = $this->saveInventoryLocation->getOrCreateDefault();
             $level = $this->inventory->getOrCreateLevel($item, $location->id);
 
             $level = InventoryOwnerScope::forMutation(InventoryLevel::query())

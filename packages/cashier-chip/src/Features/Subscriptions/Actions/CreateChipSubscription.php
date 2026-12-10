@@ -31,6 +31,11 @@ use LogicException;
 
 final readonly class CreateChipSubscription implements CreateSubscription
 {
+    public function __construct(
+        private CustomerOwnerResolver $customerOwners,
+        private ?VoucherCatalog $vouchers = null,
+    ) {}
+
     public function create(SubscriptionDraft $draft): RecordReference
     {
         $items = $draft->items;
@@ -79,8 +84,16 @@ final readonly class CreateChipSubscription implements CreateSubscription
             $voucherId = $voucher->id;
             $couponId = $voucher->code;
 
-            if ($couponDiscount > 0 && app(VoucherCatalog::class)->connectionName() !== (new $model)->getConnection()->getName()) {
-                throw new LogicException('Subscription coupon application requires a shared database connection.');
+            $vouchers = $this->vouchers;
+
+            if ($couponDiscount > 0) {
+                if ($vouchers === null) {
+                    throw new LogicException('Subscription coupon application requires the optional aiarmada/vouchers package.');
+                }
+
+                if ($vouchers->connectionName() !== (new $model)->getConnection()->getName()) {
+                    throw new LogicException('Subscription coupon application requires a shared database connection.');
+                }
             }
         }
 
@@ -171,7 +184,7 @@ final readonly class CreateChipSubscription implements CreateSubscription
         }
 
         if ((bool) config('cashier-chip.owner.validate_billable_owner', true)
-            && ! app(CustomerOwnerResolver::class)->canAccess($billable, $owner)) {
+            && ! $this->customerOwners->canAccess($billable, $owner)) {
             throw new AuthorizationException('Cross-tenant subscription write blocked.');
         }
 

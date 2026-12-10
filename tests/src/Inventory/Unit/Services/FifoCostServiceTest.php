@@ -11,7 +11,7 @@ use Carbon\CarbonImmutable;
 
 describe('FifoCostService', function (): void {
     beforeEach(function (): void {
-        $this->service = new FifoCostService;
+        $this->service = app(FifoCostService::class);
         $this->item = InventoryItem::create(['name' => 'Test Item']);
         $this->location = InventoryLocation::factory()->create(['is_active' => true]);
     });

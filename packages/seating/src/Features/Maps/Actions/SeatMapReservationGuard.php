@@ -14,6 +14,10 @@ use LogicException;
 
 final readonly class SeatMapReservationGuard
 {
+    public function __construct(
+        private AssertSeatSectionsUnreferenced $sectionReferences,
+    ) {}
+
     public function assertSeatUnused(Seat $seat): void
     {
         $this->assertTransaction($seat);
@@ -77,7 +81,7 @@ final readonly class SeatMapReservationGuard
 
         $sections->clone()->orderBy('id')->lockForUpdate()->get(['id']);
 
-        app(AssertSeatSectionsUnreferenced::class)->handle(array_values(array_map(strval(...), $sectionIds)));
+        $this->sectionReferences->handle(array_values(array_map(strval(...), $sectionIds)));
 
         $holds = static fn (Builder $query): Builder => $query
             ->withoutGlobalScope(OwnerScope::class)

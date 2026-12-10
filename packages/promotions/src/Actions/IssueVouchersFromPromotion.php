@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Promotions\Enums\PromotionType;
 use AIArmada\Promotions\Models\Promotion;
+use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherCatalog;
 use AIArmada\Vouchers\Runtime\VoucherServiceInterface;
 use AIArmada\Vouchers\Support\VoucherCodeGenerator;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -24,6 +25,11 @@ use RuntimeException;
 final readonly class IssueVouchersFromPromotion
 {
     use AsAction;
+
+    public function __construct(
+        private ?VoucherServiceInterface $voucherService = null,
+        private ?VoucherCatalog $catalog = null,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $overrides
@@ -110,26 +116,26 @@ final readonly class IssueVouchersFromPromotion
 
     private function assertSharedConnection(Promotion $promotion): void
     {
-        $catalog = 'AIArmada\\Vouchers\\Features\\Lifecycle\\Api\\VoucherCatalog';
+        $catalog = $this->catalog;
 
-        if (! interface_exists($catalog)) {
+        if ($catalog === null) {
             throw new RuntimeException('Voucher issuance requires the vouchers package to be installed.');
         }
 
-        if (app($catalog)->connectionName() !== $promotion->getConnection()->getName()) {
+        if ($catalog->connectionName() !== $promotion->getConnection()->getName()) {
             throw new LogicException('Promotion voucher issuance requires a shared database connection.');
         }
     }
 
     private function resolveVoucherService(): VoucherServiceInterface
     {
-        $contract = VoucherServiceInterface::class;
+        $voucherService = $this->voucherService;
 
-        if (! interface_exists($contract)) {
+        if ($voucherService === null) {
             throw new RuntimeException('Voucher issuance requires the vouchers package to be installed.');
         }
 
-        return app(VoucherServiceInterface::class);
+        return $voucherService;
     }
 
     /**

@@ -15,6 +15,7 @@ final readonly class VerifySiteByStrategy
     public function __construct(
         private VerifySite $verifySite,
         private GenerateVerificationToken $generateToken,
+        private ExtensionRegistry $extensions,
     ) {}
 
     public function execute(AffiliateSite $site, string $method): AffiliateSite
@@ -74,9 +75,7 @@ final readonly class VerifySiteByStrategy
      */
     public function strategies(): array
     {
-        $registry = app(ExtensionRegistry::class);
-
-        return $registry->resolve('site.verification_strategy', SiteVerificationStrategy::class);
+        return $this->extensions->resolve('site.verification_strategy', SiteVerificationStrategy::class);
     }
 
     public function hasStrategy(string $method): bool

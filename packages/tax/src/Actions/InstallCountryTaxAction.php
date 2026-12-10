@@ -24,6 +24,7 @@ final readonly class InstallCountryTaxAction
         private TaxCountryRegistry $registry,
         private ResolvePresetGeography $geography,
         private TaxZoneAreaWriter $areas,
+        private TaxZoneResolverInterface $resolver,
     ) {}
 
     public function execute(string $countryCode, bool $setAsDefault = false): InstallCountryTaxResultData
@@ -95,13 +96,9 @@ final readonly class InstallCountryTaxAction
                 $ratesCreated += 1;
             }
 
-            $connection->afterCommit(static function (): void {
-                if (! app()->bound(TaxZoneResolverInterface::class)) {
-                    return;
-                }
+            $resolver = $this->resolver;
 
-                $resolver = app(TaxZoneResolverInterface::class);
-
+            $connection->afterCommit(static function () use ($resolver): void {
                 if ($resolver instanceof TaxZoneResolverCacheInterface) {
                     $resolver->clearCache();
                 }

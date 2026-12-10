@@ -18,12 +18,19 @@ use InvalidArgumentException;
 
 final readonly class AffiliateSignalRecorder
 {
-    public function __construct(private SignalRecorderSupport $support) {}
+    public function __construct(
+        private SignalRecorderSupport $support,
+        private AttributionSignalReader $attributions,
+        private ConversionSignalReader $conversions,
+        private AffiliateLifecycleReader $affiliates,
+        private ProgramJoinReader $programJoins,
+        private FraudSignalReader $fraudSignals,
+    ) {}
 
     public function recordAttributed(object $attribution): ?SignalEvent
     {
         $reference = $this->reference($attribution);
-        $record = app(AttributionSignalReader::class)->find($reference);
+        $record = $this->attributions->find($reference);
 
         if ($record === null) {
             return null;
@@ -78,7 +85,7 @@ final readonly class AffiliateSignalRecorder
     public function recordConversion(object $conversion): ?SignalEvent
     {
         $reference = $this->reference($conversion);
-        $record = app(ConversionSignalReader::class)->find($reference);
+        $record = $this->conversions->find($reference);
 
         if ($record === null) {
             return null;
@@ -95,7 +102,7 @@ final readonly class AffiliateSignalRecorder
             throw new InvalidArgumentException('Trusted signal source is missing timestamp attributes [occurred_at, created_at].');
         }
 
-        $attribution = $record->attributionId === null ? null : app(AttributionSignalReader::class)->find(new AffiliateEventReference(
+        $attribution = $record->attributionId === null ? null : $this->attributions->find(new AffiliateEventReference(
             id: $record->attributionId,
             affiliateId: $reference->affiliateId,
             affiliateCode: $reference->affiliateCode,
@@ -143,7 +150,7 @@ final readonly class AffiliateSignalRecorder
 
     public function recordCreated(AffiliateLifecycleReference $affiliate): ?SignalEvent
     {
-        $canonical = app(AffiliateLifecycleReader::class)->find($affiliate);
+        $canonical = $this->affiliates->find($affiliate);
 
         if ($canonical === null) {
             return null;
@@ -178,7 +185,7 @@ final readonly class AffiliateSignalRecorder
 
     public function recordProgramJoined(ProgramJoinReference $reference): ?SignalEvent
     {
-        $canonical = app(ProgramJoinReader::class)->find($reference);
+        $canonical = $this->programJoins->find($reference);
 
         if ($canonical === null) {
             return null;
@@ -215,7 +222,7 @@ final readonly class AffiliateSignalRecorder
 
     public function recordFraudSignalDetected(FraudSignalReference $signal): ?SignalEvent
     {
-        $canonical = app(FraudSignalReader::class)->findUnscoped($signal->id);
+        $canonical = $this->fraudSignals->findUnscoped($signal->id);
 
         if ($canonical === null) {
             return null;
@@ -226,7 +233,7 @@ final readonly class AffiliateSignalRecorder
         $this->assertCanonicalReference($signal->conversionId, $reference->conversionId, 'supplied fraud signal conversion_id');
         $this->assertCanonicalReference($signal->touchpointId, $reference->touchpointId, 'supplied fraud signal touchpoint_id');
 
-        $affiliate = app(AffiliateLifecycleReader::class)->findById($reference->affiliateId);
+        $affiliate = $this->affiliates->findById($reference->affiliateId);
 
         if ($affiliate === null) {
             return null;

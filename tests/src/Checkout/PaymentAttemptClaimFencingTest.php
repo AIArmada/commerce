@@ -39,6 +39,7 @@ use AIArmada\Checkout\States\Pending;
 use AIArmada\Checkout\States\Processing;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
+use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
 use AIArmada\Checkout\Support\CheckoutProcessGuard;
 use AIArmada\Checkout\Support\ChipPurchasePayloadBuilder;
 use AIArmada\Commerce\Tests\FilamentCashier\Fixtures\ChipBillableUser;
@@ -312,7 +313,7 @@ describe('claim and fence gateway attempts', function (): void {
             onCreate: function (CheckoutSession $session, PaymentRequest $request) use ($tracker, $holder): PaymentResult {
                 $tracker->creates++;
 
-                (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy))
+                (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy, new CheckoutCallbackTokenPolicy, app(PaymentAttemptManager::class)))
                     ->handle((string) $session->getKey(), 'success', [
                         'status' => 'paid',
                         'metadata' => ['checkout_attempt' => 1],
@@ -368,7 +369,7 @@ describe('claim and fence gateway attempts', function (): void {
             onCreate: function (CheckoutSession $session, PaymentRequest $request) use ($tracker, $holder): PaymentResult {
                 $tracker->creates++;
 
-                (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy))
+                (new HandleCheckoutPaymentCallback($holder->service, new CheckoutCallbackStatePolicy, new CheckoutCallbackTokenPolicy, app(PaymentAttemptManager::class)))
                     ->handle((string) $session->getKey(), 'success', [
                         'status' => 'paid',
                         'metadata' => ['checkout_attempt' => 1],

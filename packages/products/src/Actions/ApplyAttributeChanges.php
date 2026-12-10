@@ -10,6 +10,10 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class ApplyAttributeChanges
 {
+    public function __construct(
+        private CustomAttributeValues $customAttributeValues,
+    ) {}
+
     /**
      * @param  array<string, mixed>  $attributes
      */
@@ -44,7 +48,7 @@ final readonly class ApplyAttributeChanges
     {
         return DB::transaction(function () use ($product, $attributes): Product {
             foreach ($attributes as $attributeCode => $value) {
-                app(CustomAttributeValues::class)->set($product, $attributeCode, $value);
+                $this->customAttributeValues->set($product, $attributeCode, $value);
             }
 
             return $product->fresh() ?? $product;
@@ -58,7 +62,7 @@ final readonly class ApplyAttributeChanges
     {
         return DB::transaction(function () use ($variant, $attributes): Variant {
             foreach ($attributes as $attributeCode => $value) {
-                app(CustomAttributeValues::class)->set($variant, $attributeCode, $value);
+                $this->customAttributeValues->set($variant, $attributeCode, $value);
             }
 
             return $variant->fresh() ?? $variant;

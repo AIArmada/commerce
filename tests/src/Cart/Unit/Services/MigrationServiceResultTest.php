@@ -6,6 +6,7 @@ use AIArmada\Cart\Features\GuestMigration\Actions\MigrateCartOnLoginAction;
 use AIArmada\Cart\Features\GuestMigration\Actions\MigrateGuestCartToUserAction;
 use AIArmada\Cart\Features\GuestMigration\Services\CartMergeStrategyRegistry;
 use AIArmada\Cart\Features\GuestMigration\Services\CartMigrationService;
+use AIArmada\Cart\Services\CartFactory;
 use AIArmada\Cart\Storage\CartRevision;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -24,7 +25,7 @@ it('returns detailed result object when migrating for user succeeds', function (
 
     $registry = new CartMergeStrategyRegistry;
     $registry->registerBuiltIns();
-    $action = new MigrateGuestCartToUserAction($registry, $storage);
+    $action = new MigrateGuestCartToUserAction($registry, app(CartFactory::class), storage: $storage);
     $service = new CartMigrationService([], $storage, $action);
 
     $result = $service->migrateGuestCartForUser($user, 'default', 'session-id');
@@ -43,7 +44,7 @@ it('returns failure result object when no items to migrate', function (): void {
     $registry = new CartMergeStrategyRegistry;
     $registry->registerBuiltIns();
     $service = new CartMigrationService(
-        migrationAction: new MigrateGuestCartToUserAction($registry),
+        migrationAction: new MigrateGuestCartToUserAction($registry, app(CartFactory::class)),
     );
 
     $result = $service->migrateGuestCartForUser($user, 'default', 'session-id');
@@ -64,7 +65,7 @@ it('rejects an empty user key instead of migrating into a truncated identity', f
 
     $registry = new CartMergeStrategyRegistry;
     $registry->registerBuiltIns();
-    $service = new CartMigrationService([], $storage, new MigrateGuestCartToUserAction($registry, $storage));
+    $service = new CartMigrationService([], $storage, new MigrateGuestCartToUserAction($registry, app(CartFactory::class), storage: $storage));
 
     expect(fn () => $service->migrateGuestCartToUser('', 'default', 'session-id'))
         ->toThrow(InvalidArgumentException::class);
@@ -80,7 +81,7 @@ it('returns a clear failure when the user model has no ID', function (): void {
 
     $registry = new CartMergeStrategyRegistry;
     $registry->registerBuiltIns();
-    $service = new CartMigrationService([], $storage, new MigrateGuestCartToUserAction($registry, $storage));
+    $service = new CartMigrationService([], $storage, new MigrateGuestCartToUserAction($registry, app(CartFactory::class), storage: $storage));
 
     $result = $service->migrateGuestCartForUser(new class extends Model {}, 'default', 'session-id');
 
@@ -92,7 +93,7 @@ it('returns a clear failure when the user model has no ID', function (): void {
 it('fails clearly in login migration when the user has no usable ID', function (): void {
     $registry = new CartMergeStrategyRegistry;
     $registry->registerBuiltIns();
-    $action = new MigrateCartOnLoginAction(new MigrateGuestCartToUserAction($registry));
+    $action = new MigrateCartOnLoginAction(new MigrateGuestCartToUserAction($registry, app(CartFactory::class)));
 
     $result = $action->execute(new class {}, 'default', 'session-id');
 
@@ -110,7 +111,7 @@ it('uses an explicit named merge strategy instead of the configured default', fu
 
     $registry = new CartMergeStrategyRegistry;
     $registry->registerBuiltIns();
-    $action = new MigrateGuestCartToUserAction($registry, $storage);
+    $action = new MigrateGuestCartToUserAction($registry, app(CartFactory::class), storage: $storage);
 
     expect($action->execute('user', 'default', 'guest', strategyName: 'keep_highest_quantity'))->toBeTrue();
     expect($storage->getItems('user', 'default')['item-1']['quantity'])->toBe(5);
@@ -128,7 +129,7 @@ it('isolates fluent merge strategy selection across migration action instances',
 
     $registry = new CartMergeStrategyRegistry;
     $registry->registerBuiltIns();
-    $original = new MigrateGuestCartToUserAction($registry, $storage);
+    $original = new MigrateGuestCartToUserAction($registry, app(CartFactory::class), storage: $storage);
     $highest = $original->withMergeStrategy($registry->resolveFromConfig('keep_highest_quantity'));
     $replacement = $highest->withMergeStrategy($registry->resolveFromConfig('replace_with_guest'));
 
@@ -154,7 +155,7 @@ it('isolates fluent login merge strategies without mutating the original action'
 
     $registry = new CartMergeStrategyRegistry;
     $registry->registerBuiltIns();
-    $original = new MigrateCartOnLoginAction(new MigrateGuestCartToUserAction($registry, $storage));
+    $original = new MigrateCartOnLoginAction(new MigrateGuestCartToUserAction($registry, app(CartFactory::class), storage: $storage));
     $highest = $original->withMergeStrategy($registry->resolveFromConfig('keep_highest_quantity'));
     $replacement = $highest->withMergeStrategy($registry->resolveFromConfig('replace_with_guest'));
 

@@ -7,6 +7,7 @@ use AIArmada\Cart\Features\GuestMigration\Actions\MigrateGuestCartToUserAction;
 use AIArmada\Cart\Features\GuestMigration\EntryPoints\Listeners\HandleUserLogin;
 use AIArmada\Cart\Features\GuestMigration\EntryPoints\Listeners\HandleUserLoginAttempt;
 use AIArmada\Cart\Features\GuestMigration\Services\CartMergeStrategyRegistry;
+use AIArmada\Cart\Services\CartFactory;
 use AIArmada\Cart\Storage\CartRevision;
 use AIArmada\Cart\Storage\StorageInterface;
 use Illuminate\Auth\Events\Login;
@@ -18,7 +19,7 @@ function loginMigrationAction(InMemoryStorage $storage): MigrateCartOnLoginActio
     $registry = new CartMergeStrategyRegistry;
     $registry->registerBuiltIns();
 
-    return new MigrateCartOnLoginAction(new MigrateGuestCartToUserAction($registry, $storage));
+    return new MigrateCartOnLoginAction(new MigrateGuestCartToUserAction($registry, app(CartFactory::class), storage: $storage));
 }
 
 describe('HandleUserLogin', function (): void {

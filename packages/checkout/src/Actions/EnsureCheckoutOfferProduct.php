@@ -20,6 +20,7 @@ final readonly class EnsureCheckoutOfferProduct
         private EnsureProductBySlug $ensureProduct,
         private EnsurePriceListBySlug $ensurePriceList,
         private EnsureListPrice $ensureListPrice,
+        private ?StockApi $stock = null,
     ) {}
 
     public function handle(CheckoutOfferProductData $offer): Product
@@ -70,11 +71,12 @@ final readonly class EnsureCheckoutOfferProduct
                 $offer->currency,
             );
 
+            $stock = $this->stock;
+
             if (($offer->minimumOnHand ?? 0) > 0
                 && config('checkout.integrations.inventory.enabled', false)
-                && interface_exists(StockApi::class)
-                && app()->bound(StockApi::class)) {
-                app(StockApi::class)->bootstrapStockAtDefault(
+                && $stock !== null) {
+                $stock->bootstrapStockAtDefault(
                     $product->getMorphClass(),
                     (string) $product->getKey(),
                     $offer->minimumOnHand,

@@ -39,7 +39,7 @@ final readonly class ApplyVoucherToCartAction
                     ->live(onBlur: true)
                     ->helperText('Enter the voucher code you want to apply to this cart.'),
             ])
-            ->action(function (array $data, Model $record): void {
+            ->action(function (array $data, Model $record, CartInstanceManager $cartInstances, CartVoucherApplicator $applicator): void {
                 $code = $data['voucher_code'] ?? '';
 
                 if (! CartSnapshotAccess::allows($record)) {
@@ -57,9 +57,9 @@ final readonly class ApplyVoucherToCartAction
                 $identifier = is_string($identifierValue) ? $identifierValue : '';
 
                 try {
-                    $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot(CartSnapshotAccess::snapshotData($record));
+                    $cartInstance = $cartInstances->resolveForSnapshot(CartSnapshotAccess::snapshotData($record));
 
-                    app(CartVoucherApplicator::class)->handle($cartInstance, $code);
+                    $applicator->handle($cartInstance, $code);
 
                     Notification::make()
                         ->success()

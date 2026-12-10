@@ -36,9 +36,9 @@ final readonly class ManageReferenceContributors
                 Select::make('type')->options(fn (): array => self::types())->required(),
                 TagsInput::make('ids')->label('Contributor UUIDs')->default([]),
             ])
-            ->action(function (Action $action, Reference $record, array $data): void {
+            ->action(function (Action $action, Reference $record, array $data, SyncReferenceContributors $syncContributors): void {
                 try {
-                    self::sync($record, $data);
+                    self::sync($record, $data, $syncContributors);
                 } catch (ValidationException $exception) {
                     Notification::make()->title('Contributors not updated')->body($exception->getMessage())->danger()->send();
                     $action->halt();
@@ -66,7 +66,7 @@ final readonly class ManageReferenceContributors
     }
 
     /** @param array<string, mixed> $data */
-    public static function sync(Reference $record, array $data): void
+    public static function sync(Reference $record, array $data, SyncReferenceContributors $syncContributors): void
     {
         abort_if(ReferenceResource::isReadOnly(), 403);
         Gate::forUser(Filament::auth()->user())->authorize('update', $record);
@@ -93,7 +93,7 @@ final readonly class ManageReferenceContributors
         ])->validate();
 
         try {
-            app(SyncReferenceContributors::class)->handle(
+            $syncContributors->handle(
                 $record,
                 ReferenceContributorRole::from($data['role']),
                 $data['type'],

@@ -19,6 +19,10 @@ final readonly class RevokeVoucher implements VoucherRevocation
     use AsAction;
     use QueriesVouchers;
 
+    public function __construct(
+        private ExpireVoucher $expireVoucher,
+    ) {}
+
     public function handle(string $code): void
     {
         (new Voucher)->getConnection()->transaction(function () use ($code): void {
@@ -39,7 +43,7 @@ final readonly class RevokeVoucher implements VoucherRevocation
                 throw InvalidVoucherException::alreadyUsed($voucher->code);
             }
 
-            app(ExpireVoucher::class)->handle($voucher->code);
+            $this->expireVoucher->handle($voucher->code);
         });
     }
 }

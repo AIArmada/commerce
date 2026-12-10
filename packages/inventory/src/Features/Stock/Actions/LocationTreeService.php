@@ -14,6 +14,10 @@ use InvalidArgumentException;
 
 final readonly class LocationTreeService
 {
+    public function __construct(
+        private SaveInventoryLocation $saveInventoryLocation,
+    ) {}
+
     /**
      * @return Collection<int, InventoryLocation>
      */
@@ -104,7 +108,7 @@ final readonly class LocationTreeService
         ?TemperatureZone $zone = null,
         bool $isHazmatCertified = false
     ): InventoryLocation {
-        return app(SaveInventoryLocation::class)->create([
+        return $this->saveInventoryLocation->create([
             'name' => $name,
             'code' => $code,
             'parent_id' => $parent?->id,
@@ -116,7 +120,7 @@ final readonly class LocationTreeService
 
     public function moveLocation(InventoryLocation $location, ?InventoryLocation $newParent): InventoryLocation
     {
-        return app(SaveInventoryLocation::class)->update($location, ['parent_id' => $newParent?->id]);
+        return $this->saveInventoryLocation->update($location, ['parent_id' => $newParent?->id]);
     }
 
     public function rebuildAllPaths(): int

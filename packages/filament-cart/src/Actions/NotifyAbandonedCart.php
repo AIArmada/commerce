@@ -16,11 +16,16 @@ use Throwable;
 
 final readonly class NotifyAbandonedCart
 {
-    public function __construct(private SnapshotsApi $snapshots) {}
+    public function __construct(
+        private SnapshotsApi $snapshots,
+        private ?CheckoutSessionLookup $checkoutSessions = null,
+    ) {}
 
     public function execute(CartAbandoned $event): void
     {
-        if (! app()->bound(CheckoutSessionLookup::class)) {
+        $checkoutSessions = $this->checkoutSessions;
+
+        if ($checkoutSessions === null) {
             return;
         }
 
@@ -42,7 +47,7 @@ final readonly class NotifyAbandonedCart
             return;
         }
 
-        $session = app(CheckoutSessionLookup::class)->latestForCart(
+        $session = $checkoutSessions->latestForCart(
             $liveCartId,
             $owner?->getMorphClass(),
             $owner?->getKey(),

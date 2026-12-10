@@ -14,6 +14,10 @@ use RuntimeException;
 
 final readonly class WriteTrackingSnapshot implements UpdateTrackingSnapshot
 {
+    public function __construct(
+        private ReadLatestTrackingScan $latestScans,
+    ) {}
+
     public function handle(string $orderId, array $attributes, ?DateTimeImmutable $scanTime): void
     {
         $attributes = array_intersect_key($attributes, array_flip([
@@ -27,7 +31,7 @@ final readonly class WriteTrackingSnapshot implements UpdateTrackingSnapshot
             }
 
             $order = JntOrder::query()->lockForUpdate()->findOrFail($orderId);
-            $latestStoredScan = app(ReadLatestTrackingScan::class)->forOrder($orderId, $order->owner_type, $order->owner_id);
+            $latestStoredScan = $this->latestScans->forOrder($orderId, $order->owner_type, $order->owner_id);
 
             if ($scanTime === null || ($latestStoredScan !== null && $scanTime < $latestStoredScan) || $order->isCancelled()) {
                 $attributes = array_intersect_key($attributes, ['last_tracked_at' => true]);

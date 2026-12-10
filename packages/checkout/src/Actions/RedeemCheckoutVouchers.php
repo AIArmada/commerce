@@ -12,6 +12,10 @@ use InvalidArgumentException;
 
 final readonly class RedeemCheckoutVouchers
 {
+    public function __construct(
+        private VoucherServiceInterface $voucherService,
+    ) {}
+
     public function handle(CheckoutSession $session): void
     {
         if (! $session->status->is(Completed::class)) {
@@ -33,8 +37,6 @@ final readonly class RedeemCheckoutVouchers
             throw new InvalidArgumentException('Voucher redemption requires an order.');
         }
 
-        $voucherService = app(VoucherServiceInterface::class);
-
         foreach ($commitments as $commitment) {
             $voucherId = $commitment->meta['voucher_id'] ?? null;
 
@@ -46,14 +48,14 @@ final readonly class RedeemCheckoutVouchers
                 ? $session->currency
                 : null;
 
-            $voucherService->redeem(
+            $this->voucherService->redeem(
                 code: $commitment->reservationToken,
                 orderId: $orderId,
                 discountAmount: $commitment->appliedAmount,
                 currency: $currency,
                 voucherId: $voucherId,
             );
-            $voucherService->release($commitment->reservationToken, (string) $session->getKey(), $voucherId);
+            $this->voucherService->release($commitment->reservationToken, (string) $session->getKey(), $voucherId);
         }
     }
 

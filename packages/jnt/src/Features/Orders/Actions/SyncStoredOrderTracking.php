@@ -12,6 +12,10 @@ use DomainException;
 
 final readonly class SyncStoredOrderTracking implements SyncStoredTracking
 {
+    public function __construct(
+        private SyncOrderTracking $tracking,
+    ) {}
+
     public function execute(string $orderId): void
     {
         $order = OwnerScopeConfigFactory::fromConfig('jnt.owner')->enabled
@@ -22,6 +26,6 @@ final readonly class SyncStoredOrderTracking implements SyncStoredTracking
             throw new DomainException('The order has no tracking number.');
         }
 
-        app(SyncOrderTracking::class)->syncOrderTracking($order);
+        $this->tracking->syncOrderTracking($order);
     }
 }

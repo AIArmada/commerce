@@ -7,6 +7,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentReferences\Actions\ManageReferenceContributors;
 use AIArmada\FilamentReferences\FilamentReferencesPlugin;
 use AIArmada\FilamentReferences\Resources\ReferenceResource;
+use AIArmada\References\Actions\SyncReferenceContributors;
 use AIArmada\References\Enums\ReferenceType;
 use AIArmada\References\Models\Reference;
 use Filament\Panel;
@@ -72,7 +73,7 @@ it('rejects unconfigured contributor model types', function (): void {
         'role' => 'author',
         'type' => User::class,
         'ids' => [],
-    ]))->toThrow(ValidationException::class);
+    ], app(SyncReferenceContributors::class)))->toThrow(ValidationException::class);
 });
 
 it('normalizes navigation configuration and disables unsupported mutations', function (): void {
