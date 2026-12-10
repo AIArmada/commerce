@@ -42,31 +42,41 @@ final class FilamentInventoryServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
-        Gate::policy(InventoryLevelResource::getModel(), InventoryLevelPolicy::class);
-        Gate::policy(InventoryAllocationResource::getModel(), InventoryAllocationPolicy::class);
-        Gate::policy(app(ReplenishmentApi::class)->inventoryReorderSuggestionModelClass(), InventoryReorderSuggestionPolicy::class);
+        $registerInventoryHooks = function (): void {
+            Gate::policy(InventoryLevelResource::getModel(), InventoryLevelPolicy::class);
+            Gate::policy(InventoryAllocationResource::getModel(), InventoryAllocationPolicy::class);
+            Gate::policy(app(ReplenishmentApi::class)->inventoryReorderSuggestionModelClass(), InventoryReorderSuggestionPolicy::class);
 
-        foreach (app(StockApi::class)->stockEventClasses() as $event) {
-            Event::listen($event, static function (): void {
+            foreach (app(StockApi::class)->stockEventClasses() as $event) {
+                Event::listen($event, static function (): void {
+                    app(InventoryStatsCache::class)->clearCache();
+                });
+            }
+
+            $levelModel = InventoryLevelResource::getModel();
+            $levelModel::saved(static function (): void {
                 app(InventoryStatsCache::class)->clearCache();
             });
+            $levelModel::deleted(static function (): void {
+                app(InventoryStatsCache::class)->clearCache();
+            });
+
+            $locationModel = InventoryLocationResource::getModel();
+            $locationModel::saved(static function (): void {
+                app(InventoryStatsCache::class)->clearCache();
+            });
+            $locationModel::deleted(static function (): void {
+                app(InventoryStatsCache::class)->clearCache();
+            });
+        };
+
+        if ($this->app->bound(StockApi::class) && $this->app->bound(ReplenishmentApi::class)) {
+            $registerInventoryHooks();
+        } else {
+            $this->app->afterResolving(StockApi::class, static function () use ($registerInventoryHooks): void {
+                $registerInventoryHooks();
+            });
         }
-
-        $levelModel = InventoryLevelResource::getModel();
-        $levelModel::saved(static function (): void {
-            app(InventoryStatsCache::class)->clearCache();
-        });
-        $levelModel::deleted(static function (): void {
-            app(InventoryStatsCache::class)->clearCache();
-        });
-
-        $locationModel = InventoryLocationResource::getModel();
-        $locationModel::saved(static function (): void {
-            app(InventoryStatsCache::class)->clearCache();
-        });
-        $locationModel::deleted(static function (): void {
-            app(InventoryStatsCache::class)->clearCache();
-        });
 
         Livewire::component('a-i-armada.filament-inventory.widgets.inventory-stats-widget', InventoryStatsWidget::class);
         Livewire::component('a-i-armada.filament-inventory.widgets.low-inventory-alerts-widget', LowInventoryAlertsWidget::class);
