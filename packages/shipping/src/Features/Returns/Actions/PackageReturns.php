@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Shipping\Features\Returns\Actions;
 
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
-use AIArmada\Inventory\Features\Stock\Services\InventoryService;
-use AIArmada\Inventory\Queries\CompositeComponents;
-use AIArmada\Inventory\Support\InventoryOwnerScope;
+use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Orders\Contracts\OrderRefunds;
 use AIArmada\Orders\Contracts\PackageReturnVerifier;
 use AIArmada\Orders\Data\ReturnedPackageUnit;
@@ -151,30 +149,28 @@ final readonly class PackageReturns implements PackageReturnVerifier
                     continue;
                 }
 
-                if (! class_exists(InventoryService::class)) {
+                if (! interface_exists(StockApi::class)) {
                     throw new DomainException('Inventory must be available to restock a tracked component.');
                 }
 
-                $model = CompositeComponents::resolveInventoryModel($component);
-                if ($model === null || $model->getMorphClass() !== $component['inventoryable_type']) {
+                $stock = app(StockApi::class);
+
+                if (! $stock->inventoryComponentIdentityAvailable($component['inventoryable_type'], $component['inventoryable_id'])) {
                     throw new DomainException('The original component inventory identity is unavailable.');
                 }
 
-                $inventory = app(InventoryService::class);
-                if ($locationId === null && InventoryOwnerScope::isEnabled()) {
+                if ($locationId === null && $stock->ownerScopingEnabled()) {
                     throw new DomainException('Select the receiving inventory location.');
                 }
 
-                if ($locationId !== null && ! InventoryOwnerScope::applyToLocationQuery(
-                    InventoryLocation::query(),
-                )->whereKey($locationId)->exists()) {
+                if ($locationId !== null && ! app(LocationVisibility::class)->isVisible($locationId)) {
                     throw new DomainException('The receiving inventory location is unavailable.');
                 }
 
                 if ($locationId === null) {
-                    $inventory->receiveAtDefault($model, $restockQuantity, $rma->rma_number);
+                    $stock->receiveStockAtDefault($component['inventoryable_type'], $component['inventoryable_id'], $restockQuantity, $rma->rma_number, null, null);
                 } else {
-                    $inventory->receive($model, $locationId, $restockQuantity, $rma->rma_number);
+                    $stock->receiveStock($component['inventoryable_type'], $component['inventoryable_id'], $locationId, $restockQuantity, $rma->rma_number, null, null, null);
                 }
             }
 
