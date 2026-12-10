@@ -8,7 +8,7 @@ use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Customers\Enums\CustomerStatus;
 use AIArmada\Customers\Models\Customer;
-use AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\RelationManagers\ContactMethodsRelationManager;
+use AIArmada\FilamentContacting\Features\ContactMethods\Api\ContactMethodsRelationManagerAccessor;
 use AIArmada\FilamentCustomers\Resources\CustomerResource\Pages;
 use AIArmada\FilamentCustomers\Resources\CustomerResource\RelationManagers;
 use AIArmada\FilamentCustomers\Resources\CustomerResource\Schemas\CustomerForm;
@@ -16,6 +16,7 @@ use AIArmada\FilamentCustomers\Resources\CustomerResource\Schemas\CustomerInfoli
 use AIArmada\FilamentCustomers\Resources\CustomerResource\Tables\CustomersTable;
 use BackedEnum;
 use Carbon\CarbonImmutable;
+use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
@@ -92,8 +93,12 @@ class CustomerResource extends Resource
             RelationManagers\NotesRelationManager::class,
         ];
 
-        if (class_exists(ContactMethodsRelationManager::class)) {
-            $relations[] = ContactMethodsRelationManager::class;
+        if (interface_exists(ContactMethodsRelationManagerAccessor::class) && app()->bound(ContactMethodsRelationManagerAccessor::class)) {
+            $relationClass = app(ContactMethodsRelationManagerAccessor::class)->contactMethodsRelationManagerClass();
+
+            if (is_a($relationClass, RelationManager::class, true)) {
+                $relations[] = $relationClass;
+            }
         }
 
         return $relations;
