@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Reporting\Actions;
 
+use AIArmada\CommerceSupport\Support\OwnerBatchRunner;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Api\DailyTelemetry;
 use AIArmada\Signals\Features\Ingestion\Api\DailyTelemetryRead;
+use AIArmada\Signals\Features\Ingestion\Api\IngestionApi;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use AIArmada\Signals\Support\SignalCurrency;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -17,7 +20,10 @@ final readonly class AggregateDailyMetrics
 {
     private const int BATCH_SIZE = 100;
 
-    public function __construct(private DailyTelemetryRead $telemetry) {}
+    public function __construct(
+        private DailyTelemetryRead $telemetry,
+        private IngestionApi $ingestionApi,
+    ) {}
 
     public function aggregateForDate(CarbonImmutable $date, string $propertyId): SignalDailyMetric
     {
@@ -54,7 +60,14 @@ final readonly class AggregateDailyMetrics
 
     public function aggregateForOwners(CarbonImmutable $from, CarbonImmutable $to): int
     {
-        return $this->telemetry->forOwners(fn (): int => $this->aggregateRange($from, $to));
+        $modelClass = $this->ingestionApi->trackedPropertyModelClass();
+
+        if (! is_subclass_of($modelClass, Model::class)) {
+            throw new InvalidArgumentException('Tracked property model class must be an Eloquent model.');
+        }
+
+        return (int) (new OwnerBatchRunner($modelClass, 'signals.owner'))
+            ->run(fn (): int => $this->aggregateRange($from, $to));
     }
 
     /** @param list<DailyTelemetry> $rows */

@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Ingestion\Queries;
 
-use AIArmada\CommerceSupport\Support\OwnerBatchRunner;
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Api\DailyTelemetry;
 use AIArmada\Signals\Features\Ingestion\Api\DailyTelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -13,7 +11,6 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Support\SignalCurrency;
 use Carbon\CarbonImmutable;
-use Closure;
 use Illuminate\Support\Collection;
 
 final readonly class ReadDailyTelemetry implements DailyTelemetryRead
@@ -35,15 +32,6 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
                 yield from $this->readChunk($date, $properties->collect()->values());
             }
         }
-    }
-
-    public function forOwners(Closure $callback): int
-    {
-        if (OwnerContext::isExplicitGlobal()) {
-            return $callback();
-        }
-
-        return (int) (new OwnerBatchRunner(TrackedProperty::class, 'signals.owner'))->run($callback);
     }
 
     /**
