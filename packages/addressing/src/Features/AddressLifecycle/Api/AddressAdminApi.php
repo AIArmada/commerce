@@ -6,11 +6,20 @@ namespace AIArmada\Addressing\Features\AddressLifecycle\Api;
 
 interface AddressAdminApi
 {
+    /** @return class-string */
     public function addressModelClass(): string;
 
+    /** @return class-string */
     public function addressableModelClass(): string;
 
+    /** @return class-string */
     public function snapshotModelClass(): string;
+
+    /** @return array{enabled: bool, includeGlobal: bool, ownerTypeColumn: string, ownerIdColumn: string} */
+    public function addressOwnerScopeConfig(): array;
+
+    /** @return array{enabled: bool, includeGlobal: bool, ownerTypeColumn: string, ownerIdColumn: string} */
+    public function addressableOwnerScopeConfig(): array;
 
     /** @return array<string, string> */
     public function assignmentIdsByRole(string $addressId): array;
