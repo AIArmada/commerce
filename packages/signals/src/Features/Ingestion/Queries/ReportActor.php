@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Signals\Features\Ingestion\Queries;
 
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use Illuminate\Database\Query\Builder;
 
 final class ReportActor
 {
@@ -17,6 +18,23 @@ final class ReportActor
     public const string SESSION_KEY = "tracked_property_id, CASE WHEN signal_identity_id IS NOT NULL THEN 'identity' ELSE 'session' END, COALESCE(signal_identity_id, id)";
 
     public const string CONVERTED_VISITORS = 'COUNT(DISTINCT (' . self::EVENT_KEY . ")) FILTER (WHERE event_category = 'conversion')";
+
+    public static function groupedEvents(Builder $query): Builder
+    {
+        return $query->select('tracked_property_id')
+            ->selectRaw(self::EVENT_KIND . ' AS actor_kind')
+            ->selectRaw(self::EVENT_ID . ' AS actor_id')
+            ->selectRaw("BOOL_OR(event_category = 'conversion') AS converted")
+            ->groupByRaw(self::EVENT_KEY);
+    }
+
+    public static function countGroupedActors(Builder $query): Builder
+    {
+        return $query->getConnection()->query()->fromSub($query, 'actors')
+            ->selectRaw("COUNT(*) FILTER (WHERE actor_kind = 'identity') AS identities")
+            ->selectRaw('COUNT(*) AS visitors')
+            ->selectRaw('COUNT(*) FILTER (WHERE converted) AS converted_visitors');
+    }
 
     public static function conversionRate(int $convertedVisitors, int $visitors): float
     {

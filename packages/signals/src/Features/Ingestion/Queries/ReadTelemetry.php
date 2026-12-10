@@ -89,11 +89,7 @@ final readonly class ReadTelemetry implements TelemetryRead
             $events = ReportDateRange::apply($events, 'occurred_at', $startAt->toDateString(), $endAt->toDateString());
         }
 
-        $counts = $events->toBase()
-            ->selectRaw('COUNT(DISTINCT (tracked_property_id, signal_identity_id)) FILTER (WHERE signal_identity_id IS NOT NULL) AS identities')
-            ->selectRaw('COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ')) AS visitors')
-            ->selectRaw(ReportActor::CONVERTED_VISITORS . ' as converted_visitors')
-            ->firstOrFail();
+        $counts = ReportActor::countGroupedActors(ReportActor::groupedEvents($events->toBase()))->firstOrFail();
 
         return [
             'tracked_properties' => $properties->count(),

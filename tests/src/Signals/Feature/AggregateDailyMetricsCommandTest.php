@@ -7,6 +7,7 @@ use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
+use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
@@ -16,6 +17,7 @@ use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 uses(SignalsTestCase::class);
 
@@ -303,4 +305,43 @@ it('aggregates mixed-currency properties in one batch without mixing monetary am
         ->and($usdMetric->unique_visitors)->toBe(4)
         ->and($usdMetric->revenue_minor)->toBe(2500)
         ->and($usdMetric->refunded_minor)->toBe(300);
+});
+
+it('shares exact distinct actor semantics between dashboard and rollups even when actor UUIDs collide', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Actor parity', 'slug' => 'actor-parity', 'currency' => 'MYR', 'timezone' => 'UTC']);
+    $date = CarbonImmutable::parse('2026-03-11T12:00:00Z');
+    $actorId = (string) Str::uuid7();
+    $identity = new SignalIdentity;
+    $identity->forceFill(['id' => $actorId, 'tracked_property_id' => $property->id, 'anonymous_id' => 'identity-actor', 'last_seen_at' => $date])->save();
+    $session = new SignalSession;
+    $session->forceFill(['id' => $actorId, 'tracked_property_id' => $property->id, 'session_identifier' => 'session-actor', 'started_at' => $date])->save();
+
+    $rows = [
+        ['signal_identity_id' => $actorId, 'event_name' => 'page_view', 'event_category' => 'page_view'],
+        ['signal_identity_id' => $actorId, 'event_name' => 'custom.convert', 'event_category' => 'conversion', 'revenue_minor' => 100],
+        ['signal_identity_id' => $actorId, 'event_name' => 'custom.convert', 'event_category' => 'conversion', 'revenue_minor' => 200],
+        ['signal_session_id' => $actorId, 'event_name' => 'screen_view', 'event_category' => 'screen_view'],
+        ['signal_session_id' => $actorId, 'event_name' => 'custom.convert', 'event_category' => 'conversion', 'revenue_minor' => 300],
+        ['id' => $actorId, 'event_name' => 'page_view', 'event_category' => 'page_view'],
+        ['event_name' => 'custom.engagement.heatmap_click', 'event_category' => 'engagement'],
+    ];
+
+    foreach ($rows as $row) {
+        (new SignalEvent)->forceFill(['tracked_property_id' => $property->id, 'occurred_at' => $date, ...$row])->save();
+    }
+
+    $counts = app(TelemetryRead::class)->counts($property->id, $date, $date);
+    expect($counts)->toBe(['tracked_properties' => 1, 'identities' => 1, 'visitors' => 3, 'converted_visitors' => 2]);
+    $aggregator = app(AggregateDailyMetrics::class);
+
+    foreach ([$aggregator->aggregateForDate($date, $property->id), $aggregator->aggregateForHour($date, $property->id)] as $metric) {
+        expect($metric->unique_identities)->toBe(1)
+            ->and($metric->unique_visitors)->toBe(3)
+            ->and($metric->converted_visitors)->toBe(2)
+            ->and($metric->events)->toBe(6)
+            ->and($metric->page_views)->toBe(2)
+            ->and($metric->screen_views)->toBe(1)
+            ->and($metric->conversions)->toBe(3)
+            ->and($metric->revenue_minor)->toBe(600);
+    }
 });
