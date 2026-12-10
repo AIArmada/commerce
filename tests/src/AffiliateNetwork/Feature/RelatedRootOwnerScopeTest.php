@@ -11,23 +11,10 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-final class NetworkOwnerScopeDisabledSite extends AffiliateSite
-{
-    protected static bool $ownerScopeEnabled = false;
-}
-
-final class NetworkOwnerScopeCustomColumnsSite extends AffiliateSite
-{
-    protected static string $ownerScopeOwnerTypeColumn = 'host_owner_type';
-
-    protected static string $ownerScopeOwnerIdColumn = 'host_owner_id';
-}
-
-it('honors a configured site model disabling related owner scoping for reads and writes', function (): void {
+it('honors disabled owner scoping for related reads and writes', function (): void {
     config()->set([
-        'affiliate-network.owner.enabled' => true,
+        'affiliate-network.owner.enabled' => false,
         'affiliate-network.owner.include_global' => false,
-        'affiliate-network.models.site' => NetworkOwnerScopeDisabledSite::class,
     ]);
 
     $owner = User::factory()->create();
@@ -42,11 +29,12 @@ it('honors a configured site model disabling related owner scoping for reads and
     });
 });
 
-it('uses the configured root model owner columns for reads and writes', function (): void {
+it('uses the configured root owner columns for reads and writes', function (): void {
     config()->set([
         'affiliate-network.owner.enabled' => true,
         'affiliate-network.owner.include_global' => false,
-        'affiliate-network.models.site' => NetworkOwnerScopeCustomColumnsSite::class,
+        'affiliate-network.owner.owner_type_column' => 'host_owner_type',
+        'affiliate-network.owner.owner_id_column' => 'host_owner_id',
     ]);
 
     $owner = User::factory()->create();
