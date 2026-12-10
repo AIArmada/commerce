@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashier\Resources;
 
-use AIArmada\Chip\Features\Collect\Models\Purchase;
+use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentCashier\Resources\UnifiedInvoiceResource\Pages;
 use AIArmada\FilamentCashier\Resources\UnifiedInvoiceResource\Tables\InvoicesTable;
 use BackedEnum;
@@ -19,8 +20,8 @@ final class UnifiedInvoiceResource extends Resource
 {
     public static function getModel(): string
     {
-        if (class_exists(Purchase::class)) {
-            return Purchase::class;
+        if (interface_exists(PurchaseAnalytics::class) && app()->bound(PurchaseAnalytics::class)) {
+            return ModelClassGuard::assertModelClass(app(PurchaseAnalytics::class)->purchaseModelClass());
         }
 
         $userModel = config('auth.providers.users.model');
