@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Referrals\Support;
+namespace AIArmada\Referrals\Actions;
 
 use AIArmada\Affiliates\Contracts\AffiliateAwardPolicy;
 use AIArmada\Affiliates\Data\AffiliateAwardDecision;
@@ -12,12 +12,13 @@ use AIArmada\Referrals\Contracts\ReferralAffiliateResolver;
 use AIArmada\Referrals\Enums\ReferralRewardSide;
 use AIArmada\Referrals\Enums\ReferralRewardStatus;
 use AIArmada\Referrals\Persistence\ReferralRewardContextMapper;
+use AIArmada\Referrals\Support\ReferralProgramGuard;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
-final class ReferralAffiliateAwardPolicy implements AffiliateAwardPolicy
+final readonly class ReferralAffiliateAwardPolicy implements AffiliateAwardPolicy
 {
-    public function __construct(private readonly ReferralProgramGuard $guard, private readonly ReferralAffiliateResolver $affiliateResolver) {}
+    public function __construct(private ReferralProgramGuard $guard, private ReferralAffiliateResolver $affiliateResolver) {}
 
     public function decide(AwardRecipient $recipient, AffiliateAwardProposal $proposal): AffiliateAwardDecision
     {
