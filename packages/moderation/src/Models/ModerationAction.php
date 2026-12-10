@@ -30,7 +30,7 @@ use Illuminate\Support\Carbon;
  * @property-read Model|Eloquent $actionable
  * @property-read Model|Eloquent $actionedBy
  */
-class ModerationAction extends Model
+final class ModerationAction extends Model
 {
     use HasFactory;
     use HasOwner;
@@ -45,10 +45,7 @@ class ModerationAction extends Model
 
     protected static string $ownerScopeConfigKey = 'moderation.owner';
 
-    public function getTable(): string
-    {
-        return config('moderation.database.tables.moderation_actions', 'moderation_actions');
-    }
+    protected $table = 'moderation_actions';
 
     protected function casts(): array
     {

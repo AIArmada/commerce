@@ -20,7 +20,7 @@ final readonly class ExpireDeletedEntityBlocksAction
             throw new LogicException('Expiring blocks requires a shared database connection with the target.');
         }
 
-        $block->newQuery()
+        Block::on($block->getConnectionName())
             ->withoutOwnerScope()
             ->where('blockable_type', $entity->getMorphClass())
             ->where('blockable_id', $entity->getKey())

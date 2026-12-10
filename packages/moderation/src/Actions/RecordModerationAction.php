@@ -26,12 +26,7 @@ final readonly class RecordModerationAction
         ?Model $actionedBy = null,
         ?array $metadata = null,
         ?string $notes = null,
-        string $modelClass = ModerationAction::class,
     ): ModerationAction {
-        if (! is_a($modelClass, ModerationAction::class, true)) {
-            throw new InvalidArgumentException('The moderation model must extend ModerationAction.');
-        }
-
         $reason = mb_trim($reason);
 
         if ($reason === '') {
@@ -47,20 +42,20 @@ final readonly class RecordModerationAction
         }
 
         $this->guard->validatePayload($notes, $metadata);
-        $connection = (new $modelClass)->getConnection();
+        $connection = (new ModerationAction)->getConnection();
 
         if ($actionable->getConnection() !== $connection) {
             throw new LogicException('Recording moderation requires a shared database connection with the target.');
         }
 
-        return $connection->transaction(function () use ($actionable, $actionedBy, $type, $reason, $notes, $metadata, $modelClass): ModerationAction {
+        return $connection->transaction(function () use ($actionable, $actionedBy, $type, $reason, $notes, $metadata): ModerationAction {
             $this->guard->validateTarget($actionable, lockForUpdate: true);
 
             if ($actionedBy !== null) {
                 $this->guard->validateActor($actionedBy);
             }
 
-            $record = new $modelClass([
+            $record = new ModerationAction([
                 'actionable_type' => $actionable->getMorphClass(),
                 'actionable_id' => $actionable->getKey(),
                 'actioned_by_type' => $actionedBy?->getMorphClass(),

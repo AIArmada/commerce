@@ -7,7 +7,6 @@ namespace AIArmada\Moderation\Actions;
 use AIArmada\Moderation\Models\ModerationAction;
 use AIArmada\Moderation\Support\ModerationModelGuard;
 use Illuminate\Database\Eloquent\Model;
-use InvalidArgumentException;
 use LogicException;
 use RuntimeException;
 
@@ -15,20 +14,16 @@ final readonly class DeleteModerationActionsForActionableAction
 {
     public function __construct(private ModerationModelGuard $guard) {}
 
-    public function execute(Model $actionable, string $modelClass = ModerationAction::class): void
+    public function execute(Model $actionable): void
     {
-        if (! is_a($modelClass, ModerationAction::class, true)) {
-            throw new InvalidArgumentException('The moderation model must extend ModerationAction.');
-        }
-
-        if ((new $modelClass)->getConnection() !== $actionable->getConnection()) {
+        if ((new ModerationAction)->getConnection() !== $actionable->getConnection()) {
             throw new LogicException('Moderation deletion requires a shared database connection.');
         }
 
-        $actionable->getConnection()->transaction(function () use ($actionable, $modelClass): void {
+        $actionable->getConnection()->transaction(function () use ($actionable): void {
             $this->guard->validateTarget($actionable, lockForUpdate: true);
 
-            $modelClass::query()->forOwner()
+            ModerationAction::query()->forOwner()
                 ->forActionable($actionable->getMorphClass(), (string) $actionable->getKey())
                 ->lockForUpdate()
                 ->eachById(static function (ModerationAction $action): void {

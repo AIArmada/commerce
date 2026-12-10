@@ -53,10 +53,7 @@ final class Block extends Model
 
     protected static string $ownerScopeConfigKey = 'moderation.owner';
 
-    public function getTable(): string
-    {
-        return config('moderation.database.tables.blocks', 'moderation_blocks');
-    }
+    protected $table = 'moderation_blocks';
 
     protected function casts(): array
     {
