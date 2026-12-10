@@ -28,7 +28,7 @@ final class CategoryDistributionChart extends ChartWidget
     protected function getData(): array
     {
         return $this->withResolvedOwnerOrExplicitGlobal(function (): array {
-            $pivotTable = config('products.database.tables.category_product', 'category_product');
+            $pivotTable = 'category_product';
             $categoriesTable = (new Category)->getTable();
             $productsTable = (new Product)->getTable();
 

@@ -1053,7 +1053,7 @@ final class ProductShowcaseSeeder extends Seeder
      */
     private function attachAttributesToGroup(AttributeGroup $group, array $attributeData): void
     {
-        $table = config('products.database.tables.attribute_attribute_group', 'product_attribute_attribute_group');
+        $table = 'product_attribute_attribute_group';
         $now = now();
 
         foreach ($attributeData as $attributeId => $pivotData) {
@@ -1075,7 +1075,7 @@ final class ProductShowcaseSeeder extends Seeder
      */
     private function attachGroupsToSet(AttributeSet $set, array $groupData): void
     {
-        $table = config('products.database.tables.attribute_group_attribute_set', 'product_attribute_group_attribute_set');
+        $table = 'product_attribute_group_attribute_set';
         $now = now();
 
         foreach ($groupData as $groupId => $pivotData) {
@@ -1097,7 +1097,7 @@ final class ProductShowcaseSeeder extends Seeder
      */
     private function attachAttributesToSet(AttributeSet $set, array $attributeData): void
     {
-        $table = config('products.database.tables.attribute_attribute_set', 'product_attribute_attribute_set');
+        $table = 'product_attribute_attribute_set';
         $now = now();
 
         foreach ($attributeData as $attributeId => $pivotData) {
