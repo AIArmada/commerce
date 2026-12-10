@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
+use AIArmada\Products\Actions\CustomAttributeValues;
 use AIArmada\Products\Enums\AttributeType;
 use AIArmada\Products\Models\Attribute;
 use AIArmada\Products\Models\Product;
-use AIArmada\Products\Actions\CustomAttributeValues;
 use Illuminate\Support\Facades\DB;
 
 it('locks the parent and loads requested attribute definitions once', function (): void {

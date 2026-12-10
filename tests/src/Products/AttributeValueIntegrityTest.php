@@ -8,12 +8,12 @@ use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Products\Actions\ApplyAttributeChanges;
+use AIArmada\Products\Actions\CustomAttributeValues;
 use AIArmada\Products\Enums\AttributeType;
 use AIArmada\Products\Models\Attribute;
 use AIArmada\Products\Models\AttributeValue;
 use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
-use AIArmada\Products\Actions\CustomAttributeValues;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
 
