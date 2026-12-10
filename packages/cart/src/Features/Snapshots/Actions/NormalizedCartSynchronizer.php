@@ -29,7 +29,7 @@ use InvalidArgumentException;
 use JsonException;
 use Throwable;
 
-class NormalizedCartSynchronizer
+final readonly class NormalizedCartSynchronizer
 {
     public function syncFromCart(BaseCart $cart): void
     {

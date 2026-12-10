@@ -5,10 +5,39 @@ declare(strict_types=1);
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Features\Snapshots\Actions\NormalizedCartSynchronizer;
 use AIArmada\Cart\Features\Snapshots\EntryPoints\Jobs\SyncNormalizedCartJob;
+use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot;
 use AIArmada\Cart\Features\Snapshots\Services\CartSyncManager;
 use AIArmada\Cart\Runtime\CartInstanceManager;
+use AIArmada\Cart\Storage\CartStorageSnapshot;
 use AIArmada\Cart\Storage\StorageInterface;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
+use Mockery\MockInterface;
+
+function syncJobSnapshot(): CartStorageSnapshot
+{
+    return new CartStorageSnapshot('cart-id', 1, [
+        'item-1' => [
+            'id' => 'item-1',
+            'name' => 'Product A',
+            'quantity' => 1,
+            'price' => 1500,
+            'attributes' => [],
+            'conditions' => [],
+        ],
+    ], [], [], null, null);
+}
+
+function syncJobCart(MockInterface $storage, string $identifier): Cart
+{
+    $storage->shouldReceive('getVersion')->andReturn(1);
+    $storage->shouldReceive('getId')->andReturn(null);
+    $storage->shouldReceive('getCreatedAt')->andReturn(null);
+    $storage->shouldReceive('getUpdatedAt')->andReturn(null);
+    $storage->shouldReceive('getSnapshot')->andReturn(syncJobSnapshot());
+
+    return new Cart($storage, $identifier);
+}
 
 describe('SyncNormalizedCartJob', function (): void {
     it('can be constructed with identifier and instance', function (): void {
@@ -49,8 +78,9 @@ describe('SyncNormalizedCartJob', function (): void {
     });
 
     it('syncs a resolved cart on handle', function (): void {
-        $storage = Mockery::mock(StorageInterface::class);
-        $cart = new Cart($storage, 'user-123');
+        config(['cart.owner.enabled' => false]);
+
+        $cart = syncJobCart(Mockery::mock(StorageInterface::class), 'user-123');
 
         $cartInstances = Mockery::mock(CartInstanceManager::class);
         $cartInstances
@@ -66,9 +96,7 @@ describe('SyncNormalizedCartJob', function (): void {
 
         $this->app->instance(CartInstanceManager::class, $cartInstances);
 
-        $synchronizer = Mockery::mock(NormalizedCartSynchronizer::class);
-        $synchronizer->shouldReceive('syncFromCart')->once()->with($cart);
-        $syncManager = new CartSyncManager($synchronizer, $cartInstances);
+        $syncManager = new CartSyncManager(new NormalizedCartSynchronizer, $cartInstances);
         $this->app->instance(CartSyncManager::class, $syncManager);
 
         $job = new SyncNormalizedCartJob(
@@ -77,11 +105,14 @@ describe('SyncNormalizedCartJob', function (): void {
         );
 
         $job->handle();
+
+        expect(CartSnapshot::query()->where('identifier', 'user-123')->where('instance', 'default')->exists())->toBeTrue();
     });
 
     it('logs and rethrows when sync fails', function (): void {
-        $storage = Mockery::mock(StorageInterface::class);
-        $cart = new Cart($storage, 'user-999');
+        config(['cart.owner.enabled' => false]);
+
+        $cart = syncJobCart(Mockery::mock(StorageInterface::class), 'user-999');
 
         $cartInstances = Mockery::mock(CartInstanceManager::class);
         $cartInstances
@@ -97,10 +128,12 @@ describe('SyncNormalizedCartJob', function (): void {
 
         $this->app->instance(CartInstanceManager::class, $cartInstances);
 
-        $synchronizer = Mockery::mock(NormalizedCartSynchronizer::class);
-        $synchronizer->shouldReceive('syncFromCart')->once()->with($cart)->andThrow(new RuntimeException('boom'));
-        $syncManager = new CartSyncManager($synchronizer, $cartInstances);
+        $syncManager = new CartSyncManager(new NormalizedCartSynchronizer, $cartInstances);
         $this->app->instance(CartSyncManager::class, $syncManager);
+
+        Event::listen('eloquent.saving: ' . CartSnapshot::class, static function (): void {
+            throw new RuntimeException('boom');
+        });
 
         Log::shouldReceive('error')
             ->once()
