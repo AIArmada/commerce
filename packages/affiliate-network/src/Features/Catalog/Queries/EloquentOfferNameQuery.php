@@ -5,15 +5,22 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Features\Catalog\Queries;
 
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferNameQuery;
-use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
-use Illuminate\Database\Query\Builder;
+use AIArmada\CommerceSupport\Support\IdentifierExpression;
+use Illuminate\Contracts\Database\Query\Expression;
+use InvalidArgumentException;
 
 final class EloquentOfferNameQuery implements OfferNameQuery
 {
-    public function forColumn(string $offerIdColumn): Builder
+    public function forColumn(string $offerIdColumn): Expression
     {
-        return (new AffiliateOffer)->getConnection()->table('affiliate_network_offers')
-            ->select('affiliate_network_offers.name')
-            ->whereColumn('affiliate_network_offers.id', $offerIdColumn);
+        if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/D', $offerIdColumn) !== 1) {
+            throw new InvalidArgumentException('Offer column must be a qualified column identifier.');
+        }
+
+        return new IdentifierExpression(
+            'select %s from %s where %s = %s',
+            ['affiliate_network_offers.name', 'affiliate_network_offers', 'affiliate_network_offers.id', $offerIdColumn],
+            [1],
+        );
     }
 }

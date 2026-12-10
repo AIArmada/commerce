@@ -21,7 +21,15 @@ final class CreatorPostbacksTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->addSelect(['offer_name' => app(OfferNameQuery::class)->forColumn($query->getModel()->qualifyColumn('offer_id'))]))
+            ->modifyQueryUsing(function (Builder $query): Builder {
+                if ($query->getQuery()->columns === null) {
+                    $query->addSelect($query->getModel()->getTable() . '.*');
+                }
+
+                $query->getQuery()->selectExpression(app(OfferNameQuery::class)->forColumn($query->getModel()->qualifyColumn('offer_id')), 'offer_name');
+
+                return $query;
+            })
             ->columns([
                 TextColumn::make('affiliate_id')
                     ->label('Affiliate ID')
