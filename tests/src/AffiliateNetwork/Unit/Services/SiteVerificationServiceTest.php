@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Contracts\DnsResolver;
+use AIArmada\AffiliateNetwork\Contracts\SiteVerificationStrategy;
 use AIArmada\AffiliateNetwork\Data\SiteStatus;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\GenerateVerificationToken;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\VerifySiteByStrategy;
@@ -12,6 +13,18 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 describe('site verification actions', function (): void {
+    test('resolves tagged verification strategies repeatedly through the container', function (): void {
+        $action = app(VerifySiteByStrategy::class);
+
+        $methods = static fn (): array => array_map(
+            static fn (SiteVerificationStrategy $strategy): string => $strategy->methodKey(),
+            $action->strategies(),
+        );
+
+        expect($methods())->toBe(['dns', 'file', 'meta_tag'])
+            ->and($methods())->toBe(['dns', 'file', 'meta_tag']);
+    });
+
     test('generateToken creates unique token for site', function (): void {
         $site = AffiliateSite::factory()->pending()->create();
         $token = app(GenerateVerificationToken::class)->execute($site);

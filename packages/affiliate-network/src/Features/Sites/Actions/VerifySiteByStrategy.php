@@ -11,9 +11,13 @@ use RuntimeException;
 
 final class VerifySiteByStrategy
 {
+    /**
+     * @param  iterable<SiteVerificationStrategy>  $verificationStrategies
+     */
     public function __construct(
         private readonly VerifySite $verifySite,
         private readonly GenerateVerificationToken $generateToken,
+        private readonly iterable $verificationStrategies,
     ) {}
 
     public function execute(AffiliateSite $site, string $method): AffiliateSite
@@ -75,7 +79,7 @@ final class VerifySiteByStrategy
     {
         $strategies = [];
 
-        foreach (app()->tagged(SiteVerificationStrategy::class) as $strategy) {
+        foreach ($this->verificationStrategies as $strategy) {
             if (! $strategy instanceof SiteVerificationStrategy) {
                 throw new RuntimeException('Invalid site verification strategy.');
             }

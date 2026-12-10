@@ -26,12 +26,12 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      php: ${{ steps.filter.outputs.php }}
+      php: ${{ steps.filter.outputs.php == 'true' || steps.filter.outputs.dune_assets == 'true' }}
       tests: ${{ steps.filter.outputs.tests }}
       affiliates_pdf: ${{ steps.filter.outputs.affiliates_pdf }}
       composer_changed: ${{ steps.filter.outputs.composer_files }}
       vendor_cache_hit: ${{ steps.vendor-cache-check.outputs.cache-hit || 'false' }}
-      core: ${{ steps.filter.outputs.core }}
+      core: ${{ steps.filter.outputs.core == 'true' || steps.filter.outputs.dune_assets == 'true' }}
       changed_packages: ${{ steps.packages.outputs.changed_packages }}
       affected_packages: ${{ steps.packages.outputs.affected_packages }}
       affected_test_paths: ${{ steps.packages.outputs.affected_test_paths }}
@@ -66,6 +66,11 @@ jobs:
         with:
           predicate-quantifier: some-with-excludes
           filters: |
+            dune_assets:
+              - '.dune/**'
+              - 'AGENTS.md'
+              - '.agents/skills/dune-development/**'
+              - '.github/skills/dune-development/**'
             php:
               - '**/*.php'
               - 'composer.json'
@@ -228,7 +233,7 @@ jobs:
       - id: packages
         env:
           EVENT_NAME: ${{ github.event_name }}
-          CORE: ${{ steps.filter.outputs.core }}
+          CORE: ${{ steps.filter.outputs.core == 'true' || steps.filter.outputs.dune_assets == 'true' }}
           RUN_FULL_SUITE: ${{ contains(github.event.pull_request.labels.*.name, 'run-full-suite') }}
           VENDOR_CACHE_HIT: ${{ steps.vendor-cache-check.outputs.cache-hit || 'false' }}
           CHANGED_INPUTS: ${{ steps.changed-files.outputs.affected_inputs_files }}
@@ -439,6 +444,7 @@ jobs:
           vendor/bin/dune doctor
           vendor/bin/dune sync
           git diff --exit-code -- composer.json AGENTS.md .dune .agents/skills/dune-development .github/skills/dune-development
+          test -z "$(git status --porcelain --untracked-files=all -- composer.json AGENTS.md .dune .agents/skills/dune-development .github/skills/dune-development)"
           vendor/bin/dune inventory > /dev/null
       - name: Verify standalone responsibility
         run: vendor/bin/pest --no-tia tests/src/CommerceSupport/Architecture/CommerceSupportArchitectureTest.php --filter='development architecture tooling'

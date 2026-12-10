@@ -32,7 +32,7 @@ keywords:
 6. `docs/02-installation.md` when setup or publishing changes are involved
 
 ## Guardrails
-- Modular Dune layout: every durable `table:*` resource has exactly one owning feature listed in `src/Features/<Feature>/feature.json`; only that feature's `Actions`/`Persistence` classes may write it.
+- Modular Dune layout: every durable `table:*` resource has exactly one owning feature listed in `src/Features/<Feature>/feature.json`; only the owning feature may write it through its native Laravel implementation.
 - Public surface is scalar-ID based: `Contracts` interfaces (`RegistrationServiceInterface`, `EventLifecycleWorkflow`, `EventCheckInService`, …), feature `Api` contracts (`CatalogApi`, `RegistrationsApi`, `AttendanceApi`, `ChangesApi`, `GovernanceApi`), and immutable `Data` DTOs/enums. Never return Eloquent models from `Api`/`Contracts`.
 - `src/Platform` owns `ModelResolver`, `EventWriteGuard`, and the ownership scoping traits; `Platform` must never import concrete `Features` or `Drivers`. Native feature service providers tag implementations of `EventScopeCascadeDeleter` and `EventScopeCloner`.
 - `EventOrganizer` is an event-scoped organizer role/profile, not a tenant organization or a replacement for shared `persons.Person`.

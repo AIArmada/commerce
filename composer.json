@@ -248,12 +248,10 @@
     "prefer-stable": true,
     "scripts": {
         "post-install-cmd": [
-            "@php artisan commerce:boost-update --ansi",
-            "@php vendor/bin/dune sync"
+            "@php -r \"if (getenv('COMPOSER_DEV_MODE') !== '0') { passthru(escapeshellarg(PHP_BINARY) . ' artisan commerce:boost-update --ansi', \\$status); if (\\$status !== 0) { exit(\\$status); } passthru(escapeshellarg(PHP_BINARY) . ' vendor/bin/dune sync', \\$status); exit(\\$status); }\""
         ],
         "post-update-cmd": [
-            "@php artisan commerce:boost-update --ansi",
-            "@php vendor/bin/dune sync"
+            "@php -r \"if (getenv('COMPOSER_DEV_MODE') !== '0') { passthru(escapeshellarg(PHP_BINARY) . ' artisan commerce:boost-update --ansi', \\$status); if (\\$status !== 0) { exit(\\$status); } passthru(escapeshellarg(PHP_BINARY) . ' vendor/bin/dune sync', \\$status); exit(\\$status); }\""
         ],
         "cs": [
             "rector",

@@ -6,13 +6,8 @@ paths:
 
 # Platform Core
 
-> **Monorepo root:** Maps to `packages/commerce-support/**` (shared package foundation, independent of concrete downstream packages) and `demo/app/Platform/**`.
+Commerce Support is a shared foundation independent of concrete downstream packages. Use native Laravel providers and contracts for composition. Do not use development metadata for runtime discovery or registration.
 
-## Strict One-Way Dependency
-`app/Platform/**` MUST NEVER import or reference any class under `App\Features\*` or `App\Host\*`. Use generic contracts, PHP attributes, or manifest metadata (`feature.json`) instead.
+Keep platform primitives independent of concrete feature and host implementations; apply the root Dune development skill to packages. The demo is governed by its own Commerce rules.
 
-## Zero Per-Request Disk Globs in Production
-`FeatureCatalog::load()` MUST memoize in-memory per process and read from `bootstrap/cache/platform.php` when present. Any change to discovery or manifest loading must keep `php artisan platform:cache` and `php artisan optimize` compatible.
-
-## Narrow Architecture Exceptions Only
-Low-level framework mechanics (reflection, runtime strictness switches, service-provider wiring) belong here rather than in product features. Changes to `app/Platform/**` are architecture changes and require explicit review plus regression tests proving both passing and failing boundary cases.
+Preserve native Laravel optimization and configuration caching. Changes to shared runtime mechanics require focused behavioral regression tests.
