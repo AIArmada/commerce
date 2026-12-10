@@ -11,7 +11,9 @@ use AIArmada\Customers\Features\Identity\Actions\MergeCustomers;
 use AIArmada\Customers\Features\Identity\Actions\SetDefaultCustomerAddress;
 use AIArmada\Customers\Features\Identity\Actions\UpdateCustomerProfile;
 use AIArmada\Customers\Features\Identity\Api\CustomerDependentsCleaner;
+use AIArmada\Customers\Features\Identity\Api\IdentityApi;
 use AIArmada\Customers\Features\Identity\Queries\CustomerNoteRelationModelResolver;
+use AIArmada\Customers\Features\Identity\Queries\EloquentIdentityApi;
 use AIArmada\Customers\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Customers\Runtime\CustomerNoteRelationModel;
 use Illuminate\Contracts\Foundation\Application;
@@ -27,6 +29,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(LinkCustomerToPerson::class);
         $app->bind(SetDefaultCustomerAddress::class);
         $app->bind(MergeCustomers::class);
+        $app->bind(IdentityApi::class, EloquentIdentityApi::class);
     }
 
     public function boot(Application $app): void {}

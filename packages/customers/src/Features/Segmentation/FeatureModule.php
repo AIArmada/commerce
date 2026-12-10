@@ -15,6 +15,8 @@ use AIArmada\Customers\Features\Segmentation\Actions\TransferCustomerMemberships
 use AIArmada\Customers\Features\Segmentation\Actions\TransferSegmentMemberships;
 use AIArmada\Customers\Features\Segmentation\Api\CustomerMembershipCleaner;
 use AIArmada\Customers\Features\Segmentation\Api\CustomerMembershipTransfer;
+use AIArmada\Customers\Features\Segmentation\Api\SegmentationApi;
+use AIArmada\Customers\Features\Segmentation\Queries\EloquentSegmentationApi;
 use AIArmada\Customers\Features\Segmentation\Queries\SegmentationRelationModelsResolver;
 use AIArmada\Customers\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Customers\Runtime\SegmentationRelationModels;
@@ -34,6 +36,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(SyncManualSegmentMemberships::class);
         $app->bind(TransferSegmentMemberships::class);
         $app->bind(DetachDeletedSegmentMemberships::class);
+        $app->bind(SegmentationApi::class, EloquentSegmentationApi::class);
     }
 
     public function boot(Application $app): void {}
