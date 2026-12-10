@@ -80,7 +80,7 @@ final readonly class EloquentReturnsApi implements ReturnsApi
 
     public function packageReturnItems(string $authorizationId): array
     {
-        return ReturnAuthorization::query()
+        return array_values(ReturnAuthorization::query()
             ->findOrFail($authorizationId)
             ->items()
             ->get()
@@ -89,7 +89,7 @@ final readonly class EloquentReturnsApi implements ReturnsApi
                 name: (string) $item->getAttribute('name'),
                 quantityApproved: (int) $item->getAttribute('quantity_approved'),
             ))
-            ->all();
+            ->all());
     }
 
     private function stateFor(string $statusValue): ?ReturnAuthorizationStatus

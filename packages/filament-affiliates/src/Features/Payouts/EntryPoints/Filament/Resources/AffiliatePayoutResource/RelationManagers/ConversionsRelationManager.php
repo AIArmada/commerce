@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Reso
 
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Support\Components\Attributes\Unexposed;
@@ -42,7 +43,7 @@ final class ConversionsRelationManager extends RelationManager
         }
 
         try {
-            return authorize('viewAny', app(ConversionAdministration::class)->conversionModelClass(), static::shouldCheckPolicyExistence())->allowed();
+            return authorize('viewAny', ModelClassGuard::assertModelClass(app(ConversionAdministration::class)->conversionModelClass()), static::shouldCheckPolicyExistence())->allowed();
         } catch (AuthorizationException $exception) {
             return $exception->toResponse()->allowed();
         }

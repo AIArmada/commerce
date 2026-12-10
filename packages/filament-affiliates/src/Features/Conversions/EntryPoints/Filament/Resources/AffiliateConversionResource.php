@@ -7,6 +7,7 @@ namespace AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource\Pages\ListAffiliateConversions;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource\Pages\ViewAffiliateConversion;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource\Schemas\AffiliateConversionInfolist;
@@ -27,7 +28,7 @@ final class AffiliateConversionResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(ConversionAdministration::class)->conversionModelClass();
+        return ModelClassGuard::assertModelClass(app(ConversionAdministration::class)->conversionModelClass());
     }
 
     public static function getEloquentQuery(): Builder

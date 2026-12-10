@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Res
 
 use AIArmada\Affiliates\Features\Programs\Api\CreativeAdministration;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use BackedEnum;
@@ -37,7 +38,7 @@ final class AffiliateCreativeResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(CreativeAdministration::class)->creativeModelClass();
+        return ModelClassGuard::assertModelClass(app(CreativeAdministration::class)->creativeModelClass());
     }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';

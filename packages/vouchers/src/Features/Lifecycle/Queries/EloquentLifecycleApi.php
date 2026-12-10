@@ -157,16 +157,16 @@ final class EloquentLifecycleApi implements LifecycleApi
     public function visibleVoucherIds(): array
     {
         if (! OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
-            return Voucher::query()
+            return array_values(Voucher::query()
                 ->pluck('id')
                 ->map(static fn (mixed $id): string => (string) $id)
-                ->all();
+                ->all());
         }
 
-        return $this->ownerScopedVoucherQuery()
+        return array_values($this->ownerScopedVoucherQuery()
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->all();
+            ->all());
     }
 
     public function usageCount(string $voucherId): int
@@ -226,14 +226,14 @@ final class EloquentLifecycleApi implements LifecycleApi
     /** @return list<VoucherUsageData> */
     public function usageTimeline(string $voucherId, int $limit): array
     {
-        return VoucherUsage::query()
+        return array_values(VoucherUsage::query()
             ->where('voucher_id', $voucherId)
             ->with(['voucher', 'redeemedBy'])
             ->orderBy('used_at', 'desc')
             ->limit($limit)
             ->get()
             ->map(static fn (VoucherUsage $usage): VoucherUsageData => VoucherUsageSnapshot::fromModel($usage))
-            ->all();
+            ->all());
     }
 
     public function usageData(string $usageId): ?VoucherUsageData
@@ -255,9 +255,9 @@ final class EloquentLifecycleApi implements LifecycleApi
             ->limit($limit)
             ->get();
 
-        return $vouchers
+        return array_values($vouchers
             ->map(static fn (Voucher $voucher): VoucherData => VoucherSnapshot::fromModel($voucher))
-            ->all();
+            ->all());
     }
 
     public function resolveSuggestionVoucher(string $voucherId): ?VoucherData

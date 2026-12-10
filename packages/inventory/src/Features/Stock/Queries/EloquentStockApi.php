@@ -248,12 +248,12 @@ final readonly class EloquentStockApi implements StockApi
 
     public function abcAnalysis(): array
     {
-        return $this->stockLevelReport->getAbcAnalysis()->values()->all();
+        return array_values($this->stockLevelReport->getAbcAnalysis()->values()->all());
     }
 
     public function dailyMovementTrends(): array
     {
-        return $this->movementAnalysisReport->getDailyMovementTrends()->values()->all();
+        return array_values($this->movementAnalysisReport->getDailyMovementTrends()->values()->all());
     }
 
     private function location(string $locationId): InventoryLocation

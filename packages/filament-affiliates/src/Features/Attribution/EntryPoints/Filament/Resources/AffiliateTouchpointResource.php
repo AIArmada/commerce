@@ -7,6 +7,7 @@ namespace AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\
 use AIArmada\Affiliates\Features\Attribution\Api\TouchpointReader;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateTouchpointResource\Pages\ListAffiliateTouchpoints;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateTouchpointResource\Pages\ViewAffiliateTouchpoint;
@@ -30,7 +31,7 @@ final class AffiliateTouchpointResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(TouchpointReader::class)->touchpointModelClass();
+        return ModelClassGuard::assertModelClass(app(TouchpointReader::class)->touchpointModelClass());
     }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';

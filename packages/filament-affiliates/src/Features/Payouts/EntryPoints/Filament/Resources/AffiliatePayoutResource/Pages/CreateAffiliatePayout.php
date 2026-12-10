@@ -143,7 +143,7 @@ final class CreateAffiliatePayout extends CreateRecord
     private function assertConversionsBelongToAffiliate(array $conversionIds, Model $affiliate): void
     {
         try {
-            app(PayoutConversionSelection::class)->assertManualSelection($conversionIds, (string) $affiliate->getKey());
+            app(PayoutConversionSelection::class)->assertManualSelection(array_values($conversionIds), (string) $affiliate->getKey());
         } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages([
                 'data.conversion_ids' => $exception->getMessage(),
@@ -164,7 +164,7 @@ final class CreateAffiliatePayout extends CreateRecord
         return app(PayoutConversionSelection::class)->manualOptions(
             (string) $affiliateId,
             $search,
-            $selectedIds === null ? null : array_map(static fn ($selectedId): string => (string) $selectedId, $selectedIds),
+            $selectedIds === null ? null : array_values(array_map(static fn ($selectedId): string => (string) $selectedId, $selectedIds)),
         );
     }
 

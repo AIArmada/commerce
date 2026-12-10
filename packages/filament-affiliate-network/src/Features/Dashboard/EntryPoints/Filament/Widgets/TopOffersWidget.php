@@ -44,7 +44,7 @@ final class TopOffersWidget extends BaseWidget
         /** @var array<string, OfferPerformanceMetrics> $metricsById */
         $metricsById = OwnerContext::withOwner(
             null,
-            fn (): array => app(CatalogApi::class)->offerMetricsBatch($offerIds),
+            fn (): array => app(CatalogApi::class)->offerMetricsBatch(array_values($offerIds)),
         );
 
         /** @var class-string<Model> $model */

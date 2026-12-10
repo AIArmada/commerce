@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Programs\Api\MembershipReviewApi;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramAdministration;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -49,7 +50,7 @@ final class ProgramsRelationManager extends RelationManager
         }
 
         try {
-            return authorize('viewAny', app(MembershipAdministration::class)->membershipModelClass(), static::shouldCheckPolicyExistence())->allowed();
+            return authorize('viewAny', ModelClassGuard::assertModelClass(app(MembershipAdministration::class)->membershipModelClass()), static::shouldCheckPolicyExistence())->allowed();
         } catch (AuthorizationException $exception) {
             return $exception->toResponse()->allowed();
         }

@@ -7,6 +7,7 @@ namespace AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Res
 use AIArmada\Affiliates\Features\Programs\Api\ProgramTierAdministration;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
@@ -41,7 +42,7 @@ final class TiersRelationManager extends RelationManager
         }
 
         try {
-            return authorize('viewAny', app(ProgramTierAdministration::class)->programTierModelClass(), static::shouldCheckPolicyExistence())->allowed();
+            return authorize('viewAny', ModelClassGuard::assertModelClass(app(ProgramTierAdministration::class)->programTierModelClass()), static::shouldCheckPolicyExistence())->allowed();
         } catch (AuthorizationException $exception) {
             return $exception->toResponse()->allowed();
         }

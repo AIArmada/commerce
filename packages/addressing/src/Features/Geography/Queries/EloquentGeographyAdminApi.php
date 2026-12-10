@@ -119,7 +119,7 @@ final readonly class EloquentGeographyAdminApi implements GeographyAdminApi
     public function countryHasStates(string $countryCode): bool
     {
         return State::query()
-            ->whereHas('country', fn (Builder $query): Builder => $query->where('iso2', mb_strtoupper($countryCode)))
+            ->whereHas('country', fn (Builder $query) => $query->where('iso2', mb_strtoupper($countryCode)))
             ->exists();
     }
 
@@ -234,9 +234,9 @@ final readonly class EloquentGeographyAdminApi implements GeographyAdminApi
     public function searchCities(string $countryCode, ?string $stateId, string $search): array
     {
         return City::query()
-            ->whereHas('country', fn (Builder $query): Builder => $query->where('iso2', mb_strtoupper($countryCode)))
+            ->whereHas('country', fn (Builder $query) => $query->where('iso2', mb_strtoupper($countryCode)))
             ->where('state_id', $stateId)
-            ->where(fn (Builder $query): Builder => LikeSearch::whereLike($query, 'name', LikeSearch::contains($search)))
+            ->where(fn (Builder $query) => LikeSearch::whereLike($query, 'name', LikeSearch::contains($search)))
             ->orderBy('name')
             ->limit(50)
             ->pluck('name', 'id')
@@ -247,7 +247,7 @@ final readonly class EloquentGeographyAdminApi implements GeographyAdminApi
     {
         $name = City::query()
             ->whereKey($cityId)
-            ->whereHas('country', fn (Builder $query): Builder => $query->where('iso2', mb_strtoupper($countryCode)))
+            ->whereHas('country', fn (Builder $query) => $query->where('iso2', mb_strtoupper($countryCode)))
             ->where('state_id', $stateId)
             ->value('name');
 

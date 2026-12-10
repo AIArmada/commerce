@@ -28,6 +28,7 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
 use AIArmada\CommerceSupport\Support\LikeSearch;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -232,7 +233,7 @@ final class EloquentCatalogApi implements CatalogApi
         $site = $this->sites->findByIdUnscoped($siteId);
 
         if ($site === null) {
-            throw (new ModelNotFoundException)->setModel($this->sites->siteModelClass(), [$siteId]);
+            throw (new ModelNotFoundException)->setModel(ModelClassGuard::assertModelClass($this->sites->siteModelClass()), [$siteId]);
         }
 
         $owner = OwnerContext::fromTypeAndIdOrFail($site->ownerType, $site->ownerId);
@@ -299,10 +300,19 @@ final class EloquentCatalogApi implements CatalogApi
         $site = $this->sites->findByIdUnscoped($siteId);
 
         if ($site === null) {
-            throw (new ModelNotFoundException)->setModel($this->sites->siteModelClass(), [$siteId]);
+            throw (new ModelNotFoundException)->setModel(ModelClassGuard::assertModelClass($this->sites->siteModelClass()), [$siteId]);
         }
 
-        return $this->syncSiteOffers->execute($site);
+        $result = $this->syncSiteOffers->execute($site);
+
+        return [
+            'programs' => (int) ($result['programs'] ?? 0),
+            'created' => (int) ($result['created'] ?? 0),
+            'updated' => (int) ($result['updated'] ?? 0),
+            'skipped' => (int) ($result['skipped'] ?? 0),
+            'locked' => (int) ($result['locked'] ?? 0),
+            'failed' => (int) ($result['failed'] ?? 0),
+        ];
     }
 
     public function offerMetrics(string $offerId): OfferPerformanceMetrics

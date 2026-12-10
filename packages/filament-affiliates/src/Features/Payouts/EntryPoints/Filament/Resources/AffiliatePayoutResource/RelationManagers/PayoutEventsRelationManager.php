@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Reso
 
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutEventHistory;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Tables\Columns\TextColumn;
@@ -40,7 +41,7 @@ final class PayoutEventsRelationManager extends RelationManager
         }
 
         try {
-            return authorize('viewAny', app(PayoutEventHistory::class)->payoutEventModelClass(), static::shouldCheckPolicyExistence())->allowed();
+            return authorize('viewAny', ModelClassGuard::assertModelClass(app(PayoutEventHistory::class)->payoutEventModelClass()), static::shouldCheckPolicyExistence())->allowed();
         } catch (AuthorizationException $exception) {
             return $exception->toResponse()->allowed();
         }

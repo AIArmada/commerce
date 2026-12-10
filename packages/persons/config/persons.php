@@ -1,7 +1,6 @@
 <?php
 
 declare(strict_types=1);
-use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Persons\Models\Person;
 
 $tablePrefix = (string) env('PERSONS_TABLE_PREFIX', '');
@@ -34,7 +33,7 @@ return [
     // Optional integration toggles.
     'integrations' => [
         'addressing' => [
-            'enabled' => (bool) env('PERSONS_ADDRESSING_ENABLED', class_exists(GeographyAdminApi::class)),
+            'enabled' => (bool) env('PERSONS_ADDRESSING_ENABLED', true),
         ],
     ],
 

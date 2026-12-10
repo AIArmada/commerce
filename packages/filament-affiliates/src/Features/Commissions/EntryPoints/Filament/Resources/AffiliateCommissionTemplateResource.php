@@ -7,6 +7,7 @@ namespace AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionTemplateAdministration;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\Resources\AffiliateCommissionTemplateResource\Pages\CreateAffiliateCommissionTemplate;
@@ -45,7 +46,7 @@ final class AffiliateCommissionTemplateResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(CommissionTemplateAdministration::class)->commissionTemplateModelClass();
+        return ModelClassGuard::assertModelClass(app(CommissionTemplateAdministration::class)->commissionTemplateModelClass());
     }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';

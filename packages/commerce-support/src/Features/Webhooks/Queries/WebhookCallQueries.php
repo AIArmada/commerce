@@ -73,9 +73,9 @@ final readonly class WebhookCallQueries implements ReadWebhookCalls
 
         $query = $this->applyOwnerFilter($query, $ownerConfigKey, $ownerType, $ownerId, $includeGlobal);
 
-        return $query->orderBy($orderBy, $direction)->limit($limit)->get()
+        return array_values($query->orderBy($orderBy, $direction)->limit($limit)->get()
             ->map(fn (WebhookRecord $record): WebhookCallRecord => self::recordFrom($record))
-            ->all();
+            ->all());
     }
 
     /** @param array<int, int> $schedule */
@@ -120,9 +120,9 @@ final readonly class WebhookCallQueries implements ReadWebhookCalls
             });
         });
 
-        return $query->orderBy('id')->limit($limit)->get()
+        return array_values($query->orderBy('id')->limit($limit)->get()
             ->map(fn (WebhookRecord $record): WebhookCallRecord => self::recordFrom($record))
-            ->all();
+            ->all());
     }
 
     /** @return list<WebhookOwnerTuple> */
@@ -132,7 +132,7 @@ final readonly class WebhookCallQueries implements ReadWebhookCalls
             throw new InvalidArgumentException('A provider name is required to read webhook owners.');
         }
 
-        return WebhookRecord::query()
+        return array_values(WebhookRecord::query()
             ->where('name', $provider)
             ->select(['owner_type', 'owner_id'])
             ->distinct()
@@ -143,7 +143,7 @@ final readonly class WebhookCallQueries implements ReadWebhookCalls
                 $record->getAttribute('owner_type') === null ? null : (string) $record->getAttribute('owner_type'),
                 $record->getAttribute('owner_id') === null ? null : (string) $record->getAttribute('owner_id'),
             ))
-            ->all();
+            ->all());
     }
 
     public static function recordFrom(WebhookRecord $record): WebhookCallRecord

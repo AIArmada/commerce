@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateAdministration;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAccountingReader;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAffiliates\Contracts\AffiliateRelationContribution;
 use AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Resources\AffiliateResource\Pages\CreateAffiliate;
 use AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Resources\AffiliateResource\Pages\EditAffiliate;
@@ -35,7 +36,7 @@ final class AffiliateResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(AffiliateAdministration::class)->affiliateModelClass();
+        return ModelClassGuard::assertModelClass(app(AffiliateAdministration::class)->affiliateModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedUsers;

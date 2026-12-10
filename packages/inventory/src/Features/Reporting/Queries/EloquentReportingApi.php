@@ -19,6 +19,6 @@ final readonly class EloquentReportingApi implements ReportingApi
 
     public function kpiTrends(int $months = 6): array
     {
-        return $this->kpis->getKpiTrends($months)->values()->all();
+        return array_values($this->kpis->getKpiTrends($months)->values()->all());
     }
 }

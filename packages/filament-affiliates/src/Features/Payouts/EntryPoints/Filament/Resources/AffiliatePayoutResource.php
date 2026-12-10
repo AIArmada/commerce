@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateReferenceReader;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource\Pages\CreateAffiliatePayout;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource\Pages\ListAffiliatePayouts;
@@ -35,7 +36,7 @@ final class AffiliatePayoutResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(PayoutAdministration::class)->payoutModelClass();
+        return ModelClassGuard::assertModelClass(app(PayoutAdministration::class)->payoutModelClass());
     }
 
     public static function getEloquentQuery(): Builder

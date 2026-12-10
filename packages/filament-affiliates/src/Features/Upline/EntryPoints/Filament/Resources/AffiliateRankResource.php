@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Contracts\MerchantIdentity;
 use AIArmada\Affiliates\Features\Upline\Api\RankAdministration;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateRankResource\Pages\CreateAffiliateRank;
@@ -42,7 +43,7 @@ final class AffiliateRankResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(RankAdministration::class)->rankModelClass();
+        return ModelClassGuard::assertModelClass(app(RankAdministration::class)->rankModelClass());
     }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';

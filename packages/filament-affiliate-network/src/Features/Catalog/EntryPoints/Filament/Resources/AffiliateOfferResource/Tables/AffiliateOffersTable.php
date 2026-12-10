@@ -9,6 +9,7 @@ use AIArmada\AffiliateNetwork\Data\OfferStatus;
 use AIArmada\AffiliateNetwork\Data\OfferVisibility;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
@@ -214,7 +215,7 @@ final class AffiliateOffersTable
         $site = app(SitesApi::class)->findByIdUnscoped($siteId);
 
         if ($site === null) {
-            throw (new ModelNotFoundException)->setModel(app(SitesApi::class)->siteModelClass(), [$siteId]);
+            throw (new ModelNotFoundException)->setModel(ModelClassGuard::assertModelClass(app(SitesApi::class)->siteModelClass()), [$siteId]);
         }
 
         $owner = OwnerContext::fromTypeAndId($site->ownerType, $site->ownerId);

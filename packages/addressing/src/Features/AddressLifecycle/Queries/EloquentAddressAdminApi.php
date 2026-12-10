@@ -60,7 +60,7 @@ final readonly class EloquentAddressAdminApi implements AddressAdminApi
             return [];
         }
 
-        return $address->areaAssignments()
+        return array_values($address->areaAssignments()
             ->with('area')
             ->orderBy('role')
             ->orderBy('address_area_id')
@@ -71,7 +71,7 @@ final readonly class EloquentAddressAdminApi implements AddressAdminApi
                 'area_type' => $assignment->area?->type !== null ? (string) $assignment->area->type : null,
                 'is_primary' => (bool) $assignment->getAttribute('is_primary'),
             ])
-            ->all();
+            ->all());
     }
 
     public function addressLabel(string $addressId): ?string

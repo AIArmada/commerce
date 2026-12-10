@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateLinkResource\Pages\CreateAffiliateLink;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateLinkResource\Pages\EditAffiliateLink;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateLinkResource\Pages\ListAffiliateLinks;
@@ -37,7 +38,7 @@ final class AffiliateLinkResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(TrackingLinkAdministration::class)->trackingLinkModelClass();
+        return ModelClassGuard::assertModelClass(app(TrackingLinkAdministration::class)->trackingLinkModelClass());
     }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';

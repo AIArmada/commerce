@@ -22,7 +22,7 @@ final readonly class EloquentPostalCodeAdminApi implements PostalCodeAdminApi
 
     public function manualCoverage(string $postalCodeId): array
     {
-        return AddressAreaPostalCode::query()
+        return array_values(AddressAreaPostalCode::query()
             ->where('postal_code_id', $postalCodeId)
             ->where('source', 'manual')
             ->whereNull('source_id')
@@ -32,6 +32,6 @@ final readonly class EloquentPostalCodeAdminApi implements PostalCodeAdminApi
                 'relationship_type' => is_string($link->relationship_type) ? $link->relationship_type : null,
                 'is_primary' => (bool) $link->is_primary,
             ])
-            ->all();
+            ->all());
     }
 }

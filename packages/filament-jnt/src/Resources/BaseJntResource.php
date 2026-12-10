@@ -19,14 +19,14 @@ abstract class BaseJntResource extends Resource
 
     abstract protected static function navigationSortKey(): string;
 
-    final public static function getNavigationGroup(): string|UnitEnum|null
+    final public static function getNavigationGroup(): string | UnitEnum | null
     {
         return config('filament-jnt.navigation.group');
     }
 
     final public static function getNavigationSort(): ?int
     {
-        return config('filament-jnt.resources.navigation_sort.'.static::navigationSortKey());
+        return config('filament-jnt.resources.navigation_sort.' . static::navigationSortKey());
     }
 
     public static function shouldRegisterNavigation(): bool
@@ -43,7 +43,7 @@ abstract class BaseJntResource extends Resource
         $query = static::getEloquentQuery()->toBase();
         $count = OwnerCache::rememberQueryCount(
             OwnerUiScope::resolveOwner(static::getModel(), static::ownerScopeConfigKey()),
-            'filament-jnt.nav-badge.'.static::navigationSortKey(),
+            'filament-jnt.nav-badge.' . static::navigationSortKey(),
             30,
             $query,
         );

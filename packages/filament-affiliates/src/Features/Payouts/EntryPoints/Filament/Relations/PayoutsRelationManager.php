@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Rela
 
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAdministration;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Resources\AffiliatePayoutResource;
 use Filament\Actions\Action;
@@ -44,7 +45,7 @@ final class PayoutsRelationManager extends RelationManager
         }
 
         try {
-            return authorize('viewAny', app(PayoutAdministration::class)->payoutModelClass(), static::shouldCheckPolicyExistence())->allowed();
+            return authorize('viewAny', ModelClassGuard::assertModelClass(app(PayoutAdministration::class)->payoutModelClass()), static::shouldCheckPolicyExistence())->allowed();
         } catch (AuthorizationException $exception) {
             return $exception->toResponse()->allowed();
         }

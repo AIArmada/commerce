@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Programs\Api\MembershipAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\MembershipReviewApi;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAffiliates\Support\AffiliateReferenceProjection;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -46,7 +47,7 @@ final class MembershipsRelationManager extends RelationManager
         }
 
         try {
-            return authorize('viewAny', app(MembershipAdministration::class)->membershipModelClass(), static::shouldCheckPolicyExistence())->allowed();
+            return authorize('viewAny', ModelClassGuard::assertModelClass(app(MembershipAdministration::class)->membershipModelClass()), static::shouldCheckPolicyExistence())->allowed();
         } catch (AuthorizationException $exception) {
             return $exception->toResponse()->allowed();
         }

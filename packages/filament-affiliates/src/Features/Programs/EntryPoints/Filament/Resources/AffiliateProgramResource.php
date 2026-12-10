@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Programs\Api\MembershipAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramAdministration;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\FilamentAffiliates\Features\Programs\EntryPoints\Filament\Resources\AffiliateProgramResource\RelationManagers\CommissionPromotionsRelationManager;
@@ -42,7 +43,7 @@ final class AffiliateProgramResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(ProgramAdministration::class)->programModelClass();
+        return ModelClassGuard::assertModelClass(app(ProgramAdministration::class)->programModelClass());
     }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';

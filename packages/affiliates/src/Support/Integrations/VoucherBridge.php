@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Support\Integrations;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 
 final class VoucherBridge
@@ -34,8 +34,7 @@ final class VoucherBridge
         $voucherQuery = $voucherResourceClass::getEloquentQuery()->where('code', $code);
 
         if (OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled) {
-            $owner = OwnerContext::resolve();
-            $voucherQuery->forOwner($owner, false);
+            $voucherQuery = OwnerUiScope::apply($voucherQuery, includeGlobal: false);
         }
 
         $voucher = $voucherQuery->first();

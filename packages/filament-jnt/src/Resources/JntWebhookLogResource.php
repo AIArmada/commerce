@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentJnt\Resources;
 
 use AIArmada\CommerceSupport\Features\Webhooks\Api\ReadWebhookCalls;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Pages\ListJntWebhookLogs;
 use AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Pages\ViewJntWebhookLog;
 use AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Schemas\JntWebhookLogInfolist;
@@ -19,7 +20,7 @@ use Override;
 
 final class JntWebhookLogResource extends BaseJntResource
 {
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBolt;
+    protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedBolt;
 
     protected static ?string $modelLabel = 'Webhook Log';
 
@@ -30,7 +31,7 @@ final class JntWebhookLogResource extends BaseJntResource
     #[Override]
     public static function getModel(): string
     {
-        return app(ReadWebhookCalls::class)->modelClass();
+        return ModelClassGuard::assertModelClass(app(ReadWebhookCalls::class)->modelClass());
     }
 
     protected static function ownerScopeConfigKey(): string

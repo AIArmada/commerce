@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Features\Commissions\Api\VolumeTierAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -41,7 +42,7 @@ final class AffiliateVolumeTierResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(VolumeTierAdministration::class)->volumeTierModelClass();
+        return ModelClassGuard::assertModelClass(app(VolumeTierAdministration::class)->volumeTierModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-chart-bar';
