@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Identity\Api;
 
 interface AffiliateAdministration
 {
+    /** @return class-string */
     public function affiliateModelClass(): string;
 
     /** @param array<string, mixed> $data */

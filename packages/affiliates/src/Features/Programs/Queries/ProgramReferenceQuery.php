@@ -93,7 +93,6 @@ final readonly class ProgramReferenceQuery implements ProgramReferenceReader
         if (! Str::isUuid($id)) {
             return false;
         }
-
         if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return AffiliateProgram::query()->whereKey($id)->exists();
         }
@@ -109,6 +108,13 @@ final readonly class ProgramReferenceQuery implements ProgramReferenceReader
         } catch (AuthorizationException | InvalidArgumentException | RuntimeException) {
             return false;
         }
+    }
+
+    public function isActiveProgram(string $programId): bool
+    {
+        $program = AffiliateProgram::query()->whereKey($programId)->first();
+
+        return $program?->isActive() ?? false;
     }
 
     /** @return array<string, string> */

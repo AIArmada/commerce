@@ -13,4 +13,6 @@ interface AffiliateProfileReader
     public function find(string $id, int $connectionIdentity, bool $includeGlobal = false): ?AffiliateProfile;
 
     public function lock(string $id, int $connectionIdentity, bool $includeGlobal = false): ?AffiliateProfile;
+
+    public function commissionEligibility(string $affiliateId): ?AffiliateCommissionEligibility;
 }

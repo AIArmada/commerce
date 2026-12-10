@@ -14,6 +14,7 @@ use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use LogicException;
 use Throwable;
@@ -99,6 +100,23 @@ final readonly class ReadAttributions implements AttributionLookup
             && $affiliate->reference->ownerType === $attribution->owner_type
             && $affiliate->reference->ownerId === $attribution->owner_id
             ? $affiliate->reference->id : null;
+    }
+
+    /** @return class-string<Model> */
+    public function attributionModelClass(): string
+    {
+        return AffiliateAttribution::class;
+    }
+
+    public function attributionExistsForAffiliateProgram(string $attributionId, string $affiliateId, string $programId, ?string $ownerType, ?string $ownerId): bool
+    {
+        return AffiliateAttribution::query()
+            ->whereKey($attributionId)
+            ->where('affiliate_id', $affiliateId)
+            ->where('affiliate_program_id', $programId)
+            ->where('owner_type', $ownerType)
+            ->where('owner_id', $ownerId)
+            ->exists();
     }
 
     public function attached(string $identifier, string $instance): ?AffiliateAttributionData

@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Programs\Api;
 
 interface MembershipAdministration
 {
+    /** @return class-string */
     public function membershipModelClass(): string;
 
     /** @param array<string, mixed> $data */

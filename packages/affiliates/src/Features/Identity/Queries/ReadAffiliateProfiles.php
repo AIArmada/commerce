@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Identity\Queries;
 
 use AIArmada\Affiliates\Data\AwardRecipient;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateCommissionEligibility;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfile;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
@@ -55,6 +56,24 @@ final readonly class ReadAffiliateProfiles implements AffiliateProfileReader
         return $this->project(Affiliate::query()->forOwner(
             includeGlobal: $includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal(),
         )->whereKey($id)->lockForUpdate()->first());
+    }
+
+    public function commissionEligibility(string $affiliateId): ?AffiliateCommissionEligibility
+    {
+        $affiliate = Affiliate::query()->whereKey($affiliateId)->first();
+
+        if ($affiliate === null) {
+            return null;
+        }
+
+        return new AffiliateCommissionEligibility(
+            eligible: $affiliate->isCommercialPurpose()
+                && $affiliate->isActive()
+                && ! $affiliate->isPaused()
+                && ! $affiliate->isDeactivated(),
+            ownerType: $affiliate->owner_type !== null ? (string) $affiliate->owner_type : null,
+            ownerId: $affiliate->owner_id !== null ? (string) $affiliate->owner_id : null,
+        );
     }
 
     private function project(?Affiliate $affiliate): ?AffiliateProfile

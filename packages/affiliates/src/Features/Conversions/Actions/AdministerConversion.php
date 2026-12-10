@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Conversions\Actions;
 
 use AIArmada\Affiliates\Enums\ConversionStatus as Status;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
+use AIArmada\Affiliates\Features\Conversions\Api\TicketCommissionConversionCriteria;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -118,6 +119,40 @@ final readonly class AdministerConversion implements ConversionAdministration
         (new AffiliateConversion)->getConnection()->transaction(function () use ($conversionId, $reason): void {
             $this->reverser->handle($this->lockConversion($conversionId), $reason);
         }, attempts: 3);
+    }
+
+    public function findTicketCommissionConversionId(TicketCommissionConversionCriteria $criteria): ?string
+    {
+        $matches = AffiliateConversion::query()
+            ->where('owner_type', $criteria->ownerType)
+            ->where('owner_id', $criteria->ownerId)
+            ->where('affiliate_id', $criteria->affiliateId)
+            ->where('affiliate_attribution_id', $criteria->attributionId)
+            ->where('affiliate_program_id', $criteria->programId)
+            ->where('external_reference', $criteria->externalReference)
+            ->where('conversion_type', 'purchase')
+            ->where('origin', 'event_ticket_checkout')
+            ->where('subject_type', $criteria->subjectType)
+            ->where('subject_key', $criteria->subjectKey)
+            ->where('subject_id', $criteria->subjectKey)
+            ->where('source_ref', $criteria->externalReference)
+            ->where('metadata->order_id', $criteria->orderId)
+            ->where('metadata->registration_id', $criteria->registrationId)
+            ->where('metadata->order_item_id', $criteria->orderItemId)
+            ->orderBy('id')->limit(2)->lockForUpdate()->get();
+
+        if ($matches->count() !== 1) {
+            return null;
+        }
+
+        return (string) $matches->first()?->getKey();
+    }
+
+    public function reverseTicketCommission(string $conversionId, string $reason): string
+    {
+        $reversal = $this->reverser->handle($this->lockConversion($conversionId), $reason);
+
+        return (string) $reversal->getKey();
     }
 
     public function voidConversion(string $conversionId, string $reason): void

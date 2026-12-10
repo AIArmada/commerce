@@ -8,6 +8,8 @@ interface ProgramReferenceReader
 {
     public function exists(string $id): bool;
 
+    public function isActiveProgram(string $programId): bool;
+
     public function existsForOwner(string $id, ?string $ownerType, string | int | null $ownerId, int $connectionIdentity, bool $includeGlobal = false): bool;
 
     public function assertReadable(string $id): void;

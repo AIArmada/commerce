@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Programs\Api;
 
 interface ProgramAdministration
 {
+    /** @return class-string */
     public function programModelClass(): string;
 
     /** @param array<string, mixed> $data */
