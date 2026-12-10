@@ -47,14 +47,6 @@ final readonly class RoleAdministration implements RoleAdministrationApi
         private RevokeUserRole $revokeUserRole,
     ) {}
 
-    public function roleModelClass(): string
-    {
-        /** @var class-string<Role> $roleClass */
-        $roleClass = config('permission.models.role', Role::class);
-
-        return $roleClass;
-    }
-
     public function permissionNames(string $guard): array
     {
         return array_values(Permission::query()->where('guard_name', $guard)->pluck('name')->map(static fn (mixed $name): string => (string) $name)->all());

@@ -8,8 +8,6 @@ use AIArmada\CommerceSupport\Data\RecordReference;
 
 interface RoleAdministrationApi
 {
-    public function roleModelClass(): string;
-
     /** @return list<string> */
     public function permissionNames(string $guard): array;
 
