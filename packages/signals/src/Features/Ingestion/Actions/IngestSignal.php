@@ -5,14 +5,21 @@ declare(strict_types=1);
 namespace AIArmada\Signals\Features\Ingestion\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\Signals\Exceptions\CommerceSignalTransactionControlFailed;
+use AIArmada\Signals\Exceptions\SignalConsentDenied;
+use AIArmada\Signals\Exceptions\SignalRetentionExpired;
 use AIArmada\Signals\Features\Ingestion\Api\IngestedSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
 use AIArmada\Signals\Features\Ingestion\Api\TrustedSignalAcceptance;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\BrowserPayloadPolicy;
+use AIArmada\Signals\Support\RecordingTransaction;
+use AIArmada\Signals\Support\TransactionFailureClassifier;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\DeadlockException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Throwable;
 
 final readonly class IngestSignal implements SignalIngestion, TrustedSignalAcceptance
 {
@@ -62,6 +69,32 @@ final readonly class IngestSignal implements SignalIngestion, TrustedSignalAccep
         $property = $this->resolveTrackedProperty($trackedPropertyId);
 
         return $this->acceptance->accept($property, $payload, true);
+    }
+
+    public function tryAcceptTrusted(string $trackedPropertyId, array $payload): ?array
+    {
+        $connection = (new TrackedProperty)->getConnection();
+        $level = $connection->transactionLevel();
+
+        try {
+            return RecordingTransaction::run(fn (): array => $this->acceptTrusted($trackedPropertyId, $payload), connection: $connection);
+        } catch (SignalConsentDenied | SignalRetentionExpired) {
+            return null;
+        } catch (CommerceSignalTransactionControlFailed $exception) {
+            throw $level > 0 ? TransactionFailureClassifier::unwrapMarkerForHostRetry($exception) : $exception;
+        } catch (Throwable $exception) {
+            if ($connection->transactionLevel() !== $level) {
+                throw CommerceSignalTransactionControlFailed::fromControlFailure($exception);
+            }
+
+            if ($level > 0 && ($exception instanceof DeadlockException || TransactionFailureClassifier::causedByConcurrencyError($exception) || TransactionFailureClassifier::causedByLostConnection($exception))) {
+                throw $exception instanceof DeadlockException ? TransactionFailureClassifier::unwrapForHostRetry($exception) : $exception;
+            }
+
+            logger()->warning('Trusted signal acceptance failed.', ['exception' => $exception::class]);
+
+            return null;
+        }
     }
 
     private function resolveTrackedProperty(string $trackedPropertyId): TrackedProperty

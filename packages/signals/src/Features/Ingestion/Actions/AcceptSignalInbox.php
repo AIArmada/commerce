@@ -15,6 +15,7 @@ use AIArmada\Signals\Features\Ingestion\Queries\CrossTenantQuery;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Support\PrepareSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Support\SignalPropertyFilter;
+use AIArmada\Signals\Support\RecordingTransaction;
 use AIArmada\Signals\Support\SignalIdentifier;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
@@ -139,11 +140,11 @@ final readonly class AcceptSignalInbox
             throw new SignalConsentDenied;
         }
 
-        return OwnerContext::withOwner($owner, fn (): array => $property->getConnection()->transaction(function () use ($property, $prepared, $payload, $trusted): array {
+        return OwnerContext::withOwner($owner, fn (): array => RecordingTransaction::run(function () use ($property, $prepared, $payload, $trusted): array {
             ['property' => $lockedProperty, 'grant' => $grant] = $this->consent->lockEventContext($property, $payload);
 
             return $this->acceptPrepared($property, $lockedProperty, $grant, $prepared, $trusted);
-        }));
+        }, connection: $property->getConnection()));
     }
 
     /**

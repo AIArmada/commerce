@@ -186,7 +186,7 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
                 }
 
                 if (microtime(true) > $deadline) {
-                    throw new RuntimeException('Inbox failed to drain within the load profile deadline.');
+                    throw new RuntimeException('Inbox failed to drain within the load profile deadline: ' . json_encode(['processed' => $processed, 'skipped' => $skipped, 'retried' => $retried, 'sql' => $sql()], JSON_THROW_ON_ERROR));
                 }
             } while (! $done($dir) || $pending());
 
@@ -204,7 +204,7 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
             $processed += $result['processed'];
 
             if (microtime(true) > $deadline) {
-                throw new RuntimeException('Projection work failed to drain within the load profile deadline.');
+                throw new RuntimeException('Projection work failed to drain within the load profile deadline: ' . json_encode(['processed' => $processed, 'sql' => $sql()], JSON_THROW_ON_ERROR));
             }
 
             usleep(100000);
