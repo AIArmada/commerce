@@ -12,7 +12,9 @@ use AIArmada\Vouchers\Features\CartIntegration\Api\VoucherReservations;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherCatalog;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Support\Facades\Cache;
+use LogicException;
 
 final readonly class ManageVoucherReservations implements VoucherReservations
 {
@@ -103,7 +105,13 @@ final readonly class ManageVoucherReservations implements VoucherReservations
      */
     private function guardSessionIndex(string $sessionsKey, Closure $callback): void
     {
-        $lock = Cache::store('voucher-reservations')->lock($sessionsKey . ':lock', 10);
+        $store = Cache::store('voucher-reservations')->getStore();
+
+        if (! $store instanceof LockProvider) {
+            throw new LogicException('Voucher reservation locking requires a lock-capable cache store.');
+        }
+
+        $lock = $store->lock($sessionsKey . ':lock', 10);
 
         $lock->block(5, $callback);
     }
