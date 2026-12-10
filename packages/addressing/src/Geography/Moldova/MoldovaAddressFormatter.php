@@ -17,7 +17,6 @@ final class MoldovaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: MD-NNNN left of the locality with a comma (prefix supplied as-is).
         return AddressFormatRenderer::format('MD', $address);
     }
 }

@@ -17,7 +17,6 @@ final class OmanAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 3-digit postcode above the locality name.
         return AddressFormatRenderer::format('OM', $address);
     }
 }

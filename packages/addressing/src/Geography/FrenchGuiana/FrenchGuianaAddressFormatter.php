@@ -17,7 +17,6 @@ final class FrenchGuianaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits (973xx) left of the locality (French system).
         return AddressFormatRenderer::format('GF', $address);
     }
 }

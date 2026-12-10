@@ -36,7 +36,6 @@ class BermudaGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     {
         $code = mb_strtoupper(mb_trim($code));
 
-        // Bundled codes carry the official separator; compact input gains it.
         if (preg_match('/^([A-Z]{2})\s?(\d{2})$/', $code, $matches) === 1) {
             $canonical = $matches[1] . ' ' . $matches[2];
 

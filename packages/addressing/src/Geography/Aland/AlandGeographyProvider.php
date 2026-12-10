@@ -36,7 +36,6 @@ class AlandGeographyProvider implements CountryAddressAreaMetadataProvider, Coun
     {
         $code = mb_strtoupper(mb_trim($code));
 
-        // Bundled codes carry the AX-prefix; bare input gains it.
         if (preg_match('/^(?:AX-?)?(\d{5})$/', $code, $matches) === 1) {
             $canonical = 'AX-' . $matches[1];
 

@@ -10,13 +10,6 @@ use Generator;
 use Illuminate\Support\LazyCollection;
 use RuntimeException;
 
-/**
- * Reads a bundled per-country postcode dataset.
- *
- * The codes CSV lists postcodes (`country_code,code`); the links CSV maps
- * them to bundled areas (`postcode,area_source_id,relationship_type,is_primary`).
- * Codes without links are still imported so coverage stays complete.
- */
 final class CsvPostalCodeSource implements PostalCodeSource
 {
     public function __construct(

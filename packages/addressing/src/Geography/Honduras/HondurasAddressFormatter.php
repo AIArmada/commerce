@@ -17,7 +17,6 @@ final class HondurasAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits left of the city (2004 alphanumeric UPU sheet superseded).
         return AddressFormatRenderer::format('HN', $address);
     }
 }

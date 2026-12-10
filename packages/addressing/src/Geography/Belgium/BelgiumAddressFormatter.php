@@ -17,7 +17,6 @@ final class BelgiumAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 4 digits left of the locality (B-/BE- prefixes are forbidden).
         return AddressFormatRenderer::format('BE', $address);
     }
 }

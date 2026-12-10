@@ -17,7 +17,6 @@ final class MadagascarAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 3-digit postcode to the left of the postal town name.
         return AddressFormatRenderer::format('MG', $address);
     }
 }

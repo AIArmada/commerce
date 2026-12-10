@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Addressing\Support;
 
-/**
- * Shared bounding-box and spherical Haversine SQL helpers for latitude/longitude proximity queries.
- */
 final class GeoDistance
 {
     public const float EARTH_RADIUS_KM = 6371.0;
@@ -55,9 +52,6 @@ final class GeoDistance
         ];
     }
 
-    /**
-     * Build a PostgreSQL spherical distance SQL expression (in kilometers) with acos input clamped to [-1, 1].
-     */
     public static function haversineSql(string $latitudeExpression, string $longitudeExpression): string
     {
         $cosExpression = sprintf(
@@ -82,9 +76,6 @@ final class GeoDistance
         return [$latitude, $longitude, $latitude];
     }
 
-    /**
-     * Compute great-circle distance in kilometers between two coordinates.
-     */
     public static function kilometersBetween(float $lat1, float $lng1, float $lat2, float $lng2): float
     {
         $latFrom = deg2rad($lat1);

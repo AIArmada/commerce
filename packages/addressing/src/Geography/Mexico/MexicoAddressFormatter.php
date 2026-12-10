@@ -17,7 +17,6 @@ final class MexicoAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5-digit postcode left of locality, state abbreviation after.
         return AddressFormatRenderer::format('MX', $address);
     }
 }

@@ -17,7 +17,6 @@ final class VietnamAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5-digit postcode right of the province name.
         return AddressFormatRenderer::format('VN', $address);
     }
 }

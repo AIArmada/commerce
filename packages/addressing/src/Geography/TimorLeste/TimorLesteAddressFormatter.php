@@ -17,7 +17,6 @@ final class TimorLesteAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: TL + 5 digits right of the locality name.
         return AddressFormatRenderer::format('TL', $address);
     }
 }

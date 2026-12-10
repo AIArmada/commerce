@@ -17,7 +17,6 @@ final class PortugalAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 7 digits as NNNN-NNN left of the locality name.
         return AddressFormatRenderer::format('PT', $address);
     }
 }

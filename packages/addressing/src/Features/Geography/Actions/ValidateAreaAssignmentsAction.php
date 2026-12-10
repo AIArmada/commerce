@@ -111,8 +111,6 @@ final readonly class ValidateAreaAssignmentsAction implements AreaAssignmentVali
      */
     public function narrowToValidAssignments(?string $countryCode, ?string $persistedStateId, array $assignments): array
     {
-        // Numeric-looking role keys are cast to integers by PHP. Remove
-        // malformed stored roles individually, not the valid selections.
         $candidates = array_filter(
             $assignments,
             static fn (mixed $areaId, mixed $role): bool => is_string($role)

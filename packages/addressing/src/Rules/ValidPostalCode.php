@@ -14,11 +14,6 @@ final class ValidPostalCode implements ValidationRule
         private readonly string $countryCode,
     ) {}
 
-    /**
-     * Format check only; presence is the `required` rule's job, so blank
-     * strings pass. Countries without a profile are unconstrained.
-     * Non-string scalars other than int/float fail.
-     */
     public static function isValid(string $countryCode, mixed $value): bool
     {
         if (is_int($value) || is_float($value)) {

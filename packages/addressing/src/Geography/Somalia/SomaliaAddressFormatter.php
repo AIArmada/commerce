@@ -17,7 +17,6 @@ final class SomaliaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: paper-only AA NNNNN never operational; prints any supplied code on its own line.
         return AddressFormatRenderer::format('SO', $address);
     }
 }

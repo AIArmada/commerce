@@ -17,7 +17,6 @@ final class ChileAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 7 digits left of the commune name.
         return AddressFormatRenderer::format('CL', $address);
     }
 }

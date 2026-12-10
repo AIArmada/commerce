@@ -17,7 +17,6 @@ final class EcuadorAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 6 digits left of the locality with a hyphen.
         return AddressFormatRenderer::format('EC', $address);
     }
 }

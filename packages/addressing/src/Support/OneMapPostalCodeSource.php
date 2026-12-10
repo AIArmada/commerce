@@ -11,13 +11,6 @@ use AIArmada\Addressing\Geography\Singapore\SingaporeGeographyProvider;
 use Generator;
 use Illuminate\Support\LazyCollection;
 
-/**
- * Resolves explicit Singapore postcodes through OneMap.
- *
- * Only postcodes with a OneMap result whose POSTAL matches the query are
- * yielded; unknown postcodes are skipped here and reported as invalid by
- * the resolving action instead.
- */
 final class OneMapPostalCodeSource implements PostalCodeSource
 {
     public const string SOURCE_KEY = 'onemap_sg_v1';

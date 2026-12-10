@@ -17,7 +17,6 @@ final class SaintKittsAndNevisAddressFormatter implements CountryAddressFormatte
 
     public function format(AddressData $address): string
     {
-        // UPU: KN + 4 digits on its own line below the island.
         return AddressFormatRenderer::format('KN', $address);
     }
 }

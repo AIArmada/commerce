@@ -36,7 +36,6 @@ class MoldovaGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     {
         $code = mb_strtoupper(mb_trim($code));
 
-        // Bundled codes carry the MD-prefix; bare input gains it.
         if (preg_match('/^(?:MD-?)?(\d{4})$/', $code, $matches) === 1) {
             $canonical = 'MD-' . $matches[1];
 

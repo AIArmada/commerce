@@ -17,7 +17,6 @@ final class NigerAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 4 digits left of the locality name.
         return AddressFormatRenderer::format('NE', $address);
     }
 }

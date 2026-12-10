@@ -17,7 +17,6 @@ final class AustraliaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: locality, state abbreviation, and postcode separated by two spaces.
         return AddressFormatRenderer::format('AU', $address);
     }
 }

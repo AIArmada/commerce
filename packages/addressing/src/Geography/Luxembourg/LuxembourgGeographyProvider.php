@@ -36,7 +36,6 @@ class LuxembourgGeographyProvider implements CountryAddressAreaMetadataProvider,
     {
         $code = mb_strtoupper(mb_trim($code));
 
-        // Bundled codes carry the L-prefix; bare input gains it.
         if (preg_match('/^(?:L-?)?(\d{4})$/', $code, $matches) === 1) {
             $canonical = 'L-' . $matches[1];
 

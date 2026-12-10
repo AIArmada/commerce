@@ -17,7 +17,6 @@ final class CapeVerdeAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 4 digits, or 7-digit NNNN-NNN, left of the locality name.
         return AddressFormatRenderer::format('CV', $address);
     }
 }

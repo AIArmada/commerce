@@ -36,7 +36,6 @@ class LatviaGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     {
         $code = mb_strtoupper(mb_trim($code));
 
-        // Bundled codes carry the LV-prefix; bare input gains it.
         if (preg_match('/^(?:LV-?)?(\d{4})$/', $code, $matches) === 1) {
             $canonical = 'LV-' . $matches[1];
 

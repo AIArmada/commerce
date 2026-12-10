@@ -17,7 +17,6 @@ final class BrazilAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: locality and state abbreviation, 8-digit NNNNN-NNN postcode below.
         return AddressFormatRenderer::format('BR', $address);
     }
 }

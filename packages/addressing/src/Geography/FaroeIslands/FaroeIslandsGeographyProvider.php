@@ -36,7 +36,6 @@ class FaroeIslandsGeographyProvider implements CountryAddressAreaMetadataProvide
     {
         $code = mb_strtoupper(mb_trim($code));
 
-        // Bundled codes carry the FO-prefix; bare input gains it.
         if (preg_match('/^(?:FO-?)?(\d{3})$/', $code, $matches) === 1) {
             $canonical = 'FO-' . $matches[1];
 

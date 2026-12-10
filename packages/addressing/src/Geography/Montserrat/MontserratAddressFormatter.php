@@ -17,7 +17,6 @@ final class MontserratAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: MSR + 4 digits right of the locality with a comma.
         return AddressFormatRenderer::format('MS', $address);
     }
 }

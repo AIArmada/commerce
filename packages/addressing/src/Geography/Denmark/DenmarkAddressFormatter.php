@@ -17,7 +17,6 @@ final class DenmarkAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 4 digits left of the locality (optional DK- passes through).
         return AddressFormatRenderer::format('DK', $address);
     }
 }

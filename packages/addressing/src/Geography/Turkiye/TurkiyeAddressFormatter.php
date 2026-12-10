@@ -17,7 +17,6 @@ final class TurkiyeAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5-digit postcode left of locality/province (06050-01 sub-locality numbers unsupported).
         return AddressFormatRenderer::format('TR', $address);
     }
 }

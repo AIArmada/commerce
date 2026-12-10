@@ -17,7 +17,6 @@ final class LuxembourgAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: L-NNNN left of the locality (prefix supplied as-is).
         return AddressFormatRenderer::format('LU', $address);
     }
 }

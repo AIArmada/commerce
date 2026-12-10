@@ -17,7 +17,6 @@ final class AnguillaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: single AI-2640 code on its own line below the locality.
         return AddressFormatRenderer::format('AI', $address);
     }
 }

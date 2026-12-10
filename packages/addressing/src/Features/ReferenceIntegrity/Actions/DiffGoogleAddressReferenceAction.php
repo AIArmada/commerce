@@ -9,15 +9,6 @@ use AIArmada\Addressing\Data\GoogleAddressReferenceDiffData;
 use AIArmada\Addressing\Support\AddressValidationProfiles;
 use InvalidArgumentException;
 
-/**
- * Diff one country's validation profile against Google's address oracle.
- *
- * The Chromium i18n dataset is the upstream commerceguys mirrors for
- * require/upper/zip rules, so drift here means our profile disagrees with
- * the source it was transcribed from. This is a fetch-time oracle: nothing
- * is vendored, nothing is auto-applied — the command reports and a human
- * adjudicates (Google is sometimes the wrong one).
- */
 final readonly class DiffGoogleAddressReferenceAction
 {
     private const array LETTER_FIELDS = [

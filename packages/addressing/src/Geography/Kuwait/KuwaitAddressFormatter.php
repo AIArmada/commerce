@@ -17,7 +17,6 @@ final class KuwaitAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5-digit postcode to the left of the locality name.
         return AddressFormatRenderer::format('KW', $address);
     }
 }

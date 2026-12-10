@@ -17,7 +17,6 @@ final class IcelandAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 3 digits left of the locality name.
         return AddressFormatRenderer::format('IS', $address);
     }
 }

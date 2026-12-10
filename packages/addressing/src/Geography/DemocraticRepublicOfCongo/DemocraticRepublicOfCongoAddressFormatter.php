@@ -17,7 +17,6 @@ final class DemocraticRepublicOfCongoAddressFormatter implements CountryAddressF
 
     public function format(AddressData $address): string
     {
-        // UPU: 7-digit postcode left of the province name.
         return AddressFormatRenderer::format('CD', $address);
     }
 }

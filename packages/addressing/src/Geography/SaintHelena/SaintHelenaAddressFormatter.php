@@ -17,7 +17,6 @@ final class SaintHelenaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: UK-style code right of the locality: JAMESTOWN STHL 1ZZ.
         return AddressFormatRenderer::format('SH', $address);
     }
 }

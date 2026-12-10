@@ -17,7 +17,6 @@ final class GreeceAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits as NNN NN left of the locality name.
         return AddressFormatRenderer::format('GR', $address);
     }
 }

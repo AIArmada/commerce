@@ -17,7 +17,6 @@ final class NauruAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: sole postcode NRU68 on its own line after the district.
         return AddressFormatRenderer::format('NR', $address);
     }
 }

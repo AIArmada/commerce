@@ -17,7 +17,6 @@ final class BangladeshAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 4-digit postcode right of locality, dash-separated; thana optional.
         return AddressFormatRenderer::format('BD', $address);
     }
 }

@@ -17,7 +17,6 @@ final class ColombiaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 6-digit postcode right of locality, department on its own line.
         return AddressFormatRenderer::format('CO', $address);
     }
 }

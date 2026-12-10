@@ -17,7 +17,6 @@ final class PanamaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: no postcode system (box zone numbers are not postcodes).
         return AddressFormatRenderer::format('PA', $address);
     }
 }

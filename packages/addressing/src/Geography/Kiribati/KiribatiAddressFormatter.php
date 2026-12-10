@@ -17,7 +17,6 @@ final class KiribatiAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: KI + 4 digits right of the island: STH TARAWA KI0107.
         return AddressFormatRenderer::format('KI', $address);
     }
 }

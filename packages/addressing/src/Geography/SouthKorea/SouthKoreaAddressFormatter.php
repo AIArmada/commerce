@@ -17,7 +17,6 @@ final class SouthKoreaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5-digit postcode right of the province/city name.
         return AddressFormatRenderer::format('KR', $address);
     }
 }

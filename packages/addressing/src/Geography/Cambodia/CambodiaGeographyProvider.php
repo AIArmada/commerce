@@ -69,7 +69,6 @@ class CambodiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Khmer administrative terms (Phnom Penh's reach-thani status is a documented exception to Krong).
         return [
             'province' => 'Khet',
             'municipality' => 'Krong',

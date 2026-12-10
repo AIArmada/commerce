@@ -17,7 +17,6 @@ final class SanMarinoAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits (47890-47899) left of the locality name.
         return AddressFormatRenderer::format('SM', $address);
     }
 }

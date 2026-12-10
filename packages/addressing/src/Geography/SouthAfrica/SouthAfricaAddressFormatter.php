@@ -17,7 +17,6 @@ final class SouthAfricaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: locality then 4-digit postcode below; province only without postcode.
         return AddressFormatRenderer::format('ZA', $address);
     }
 }

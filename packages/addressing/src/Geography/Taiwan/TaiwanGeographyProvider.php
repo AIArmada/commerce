@@ -36,7 +36,6 @@ class TaiwanGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     {
         $code = mb_strtoupper(mb_trim($code));
 
-        // Bundled codes are 3-digit districts; 6-digit codes strip to base.
         if (preg_match('/^(\d{3})\d{3}$/', $code, $matches) === 1) {
             return [$code, $matches[1]];
         }

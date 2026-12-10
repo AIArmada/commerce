@@ -17,7 +17,6 @@ final class LebanonAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: optional 4+4 digit postcode right of the locality name.
         return AddressFormatRenderer::format('LB', $address);
     }
 }

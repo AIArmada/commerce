@@ -17,7 +17,6 @@ final class MonacoAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits (98xxx) left of the locality name.
         return AddressFormatRenderer::format('MC', $address);
     }
 }

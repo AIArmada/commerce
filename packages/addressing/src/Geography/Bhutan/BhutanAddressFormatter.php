@@ -17,7 +17,6 @@ final class BhutanAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits right of the locality name.
         return AddressFormatRenderer::format('BT', $address);
     }
 }

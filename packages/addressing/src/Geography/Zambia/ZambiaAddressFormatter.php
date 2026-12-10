@@ -17,7 +17,6 @@ final class ZambiaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits right of the locality name (routinely omitted in practice).
         return AddressFormatRenderer::format('ZM', $address);
     }
 }

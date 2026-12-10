@@ -7,9 +7,6 @@ namespace AIArmada\Addressing\Support;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Str;
 
-/**
- * Resolves translated display labels for a country's configured address hierarchy level.
- */
 final class LocationLevelLabels
 {
     /**

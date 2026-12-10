@@ -17,7 +17,6 @@ final class SlovakiaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits as XXX XX left of the delivery office.
         return AddressFormatRenderer::format('SK', $address);
     }
 }

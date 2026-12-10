@@ -17,7 +17,6 @@ final class BruneiAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: town or district + postcode on one line, town preferred.
         return AddressFormatRenderer::format('BN', $address);
     }
 }

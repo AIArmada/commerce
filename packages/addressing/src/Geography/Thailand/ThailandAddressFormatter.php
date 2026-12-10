@@ -17,7 +17,6 @@ final class ThailandAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: district and province, then 5-digit postcode below.
         return AddressFormatRenderer::format('TH', $address);
     }
 }

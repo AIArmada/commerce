@@ -17,7 +17,6 @@ final class UnitedArabEmiratesAddressFormatter implements CountryAddressFormatte
 
     public function format(AddressData $address): string
     {
-        // UPU: no postcode system; PO Box delivery only.
         return AddressFormatRenderer::format('AE', $address);
     }
 }

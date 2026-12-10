@@ -17,7 +17,6 @@ final class BarbadosAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: BB + 5 digits right of the parish name.
         return AddressFormatRenderer::format('BB', $address);
     }
 }

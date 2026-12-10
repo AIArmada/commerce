@@ -17,7 +17,6 @@ final class ParaguayAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 6 digits left of the locality (province follows on UPU lines).
         return AddressFormatRenderer::format('PY', $address);
     }
 }

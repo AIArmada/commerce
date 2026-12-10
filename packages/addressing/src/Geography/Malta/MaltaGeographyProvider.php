@@ -36,7 +36,6 @@ class MaltaGeographyProvider implements CountryAddressAreaMetadataProvider, Coun
     {
         $code = mb_strtoupper(mb_trim($code));
 
-        // Bundled codes carry the official separator; compact input gains it.
         if (preg_match('/^([A-Z]{3})\s?(\d{4})$/', $code, $matches) === 1) {
             $canonical = $matches[1] . ' ' . $matches[2];
 

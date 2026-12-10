@@ -17,7 +17,6 @@ final class LiberiaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 4 digits left of the locality (Monrovia zone suffix passes through as supplied).
         return AddressFormatRenderer::format('LR', $address);
     }
 }

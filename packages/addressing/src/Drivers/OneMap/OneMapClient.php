@@ -17,13 +17,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
-/**
- * Minimal client for SLA's OneMap API (search + token auth).
- *
- * The access token is cached in the Laravel cache until shortly before its
- * reported expiry. No token state is held in memory, keeping this safe for
- * long-lived workers.
- */
 class OneMapClient implements PostalAddressLookup
 {
     private const string TOKEN_CACHE_KEY = 'aiarmada.addressing.onemap.token';

@@ -36,7 +36,6 @@ class GreeceGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     {
         $code = mb_strtoupper(mb_trim($code));
 
-        // Bundled codes are spaceless; spaced input strips to base.
         $compact = (string) preg_replace('/\s+/', '', $code);
 
         return $compact === $code ? [$code] : [$code, $compact];

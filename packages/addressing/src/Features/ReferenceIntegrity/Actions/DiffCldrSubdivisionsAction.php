@@ -9,20 +9,6 @@ use InvalidArgumentException;
 use JsonException;
 use RuntimeException;
 
-/**
- * Diff states.json subdivision codes against a CLDR checkout.
- *
- * Unicode CLDR is the independent oracle for ISO 3166-2 subdivision codes
- * and English names. The diff reports three drift classes per country:
- * missing codes (CLDR lists, we lack), stale codes (we list, CLDR
- * dropped), and renames (same code, different name). Report-only: a human
- * adjudicates, because either side can lag a real-world change.
- *
- * The CLDR path is a local unicode-org/cldr-json checkout — the directory
- * that directly contains cldr-core/ and cldr-subdivisions-full/ — so the
- * oracle stays reproducible offline. When addressing.reference.cldr_version
- * is set, checkouts at any other version are refused.
- */
 final readonly class DiffCldrSubdivisionsAction
 {
     public function execute(?string $countryCode = null, ?string $cldrPath = null): CldrSubdivisionDiffData

@@ -17,7 +17,6 @@ final class SloveniaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 4 digits left of the locality (SI- prefix passes through as supplied).
         return AddressFormatRenderer::format('SI', $address);
     }
 }

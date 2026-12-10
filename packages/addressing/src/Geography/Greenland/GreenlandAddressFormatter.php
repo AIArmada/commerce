@@ -17,7 +17,6 @@ final class GreenlandAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 4 digits (39xx) left of the locality (Danish system).
         return AddressFormatRenderer::format('GL', $address);
     }
 }

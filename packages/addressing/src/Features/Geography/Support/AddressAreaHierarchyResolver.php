@@ -46,9 +46,6 @@ final class AddressAreaHierarchyResolver
         return $matches->count() === 1 ? $matches->first() : null;
     }
 
-    /**
-     * Resolve an exact area name below a hierarchy root through a provider role.
-     */
     public function resolveRoleWithinHierarchy(
         ?string $name,
         ?string $countryId,

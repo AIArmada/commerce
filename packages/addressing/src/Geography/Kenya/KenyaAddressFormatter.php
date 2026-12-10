@@ -17,7 +17,6 @@ final class KenyaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5-digit postcode below the post office, then town; county omitted.
         return AddressFormatRenderer::format('KE', $address);
     }
 }

@@ -36,7 +36,6 @@ class BarbadosGeographyProvider implements CountryAddressAreaMetadataProvider, C
     {
         $code = mb_strtoupper(mb_trim($code));
 
-        // Bundled codes carry the BBprefix; bare input gains it.
         if (preg_match('/^(?:BB?)?(\d{5})$/', $code, $matches) === 1) {
             $canonical = 'BB' . $matches[1];
 

@@ -17,7 +17,6 @@ final class AustriaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 4 digits left of the locality name.
         return AddressFormatRenderer::format('AT', $address);
     }
 }

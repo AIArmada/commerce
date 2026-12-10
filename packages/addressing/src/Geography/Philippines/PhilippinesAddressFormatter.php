@@ -17,9 +17,6 @@ final class PhilippinesAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 4-digit postcode left of the province name, with the
-        // municipality on its own line above. Metro Manila instead joins
-        // municipality and region on the postcode line.
         return AddressFormatRenderer::format('PH', $address);
     }
 }

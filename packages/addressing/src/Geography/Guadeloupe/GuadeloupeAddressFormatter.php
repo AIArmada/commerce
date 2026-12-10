@@ -17,7 +17,6 @@ final class GuadeloupeAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits (971xx) left of the locality (French system).
         return AddressFormatRenderer::format('GP', $address);
     }
 }

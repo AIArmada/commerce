@@ -17,7 +17,6 @@ final class TanzaniaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5-digit postcode left of locality, region on its own line.
         return AddressFormatRenderer::format('TZ', $address);
     }
 }

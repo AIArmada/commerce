@@ -17,7 +17,6 @@ final class IraqAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: city and governorate, then 5-digit postcode below.
         return AddressFormatRenderer::format('IQ', $address);
     }
 }

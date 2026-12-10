@@ -17,7 +17,6 @@ final class EgyptAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: locality, province, then 7-digit postcode on separate lines.
         return AddressFormatRenderer::format('EG', $address);
     }
 }

@@ -99,8 +99,6 @@ final readonly class SeedAddressCountriesAction implements CountryDatasetSeeder
                 continue;
             }
 
-            // jsonb reorders keys so order-only diffs must not count as
-            // updates: compare key-sorted copies on both sides.
             $existingTranslations = $existing->translations;
 
             if (is_array($existingTranslations)) {

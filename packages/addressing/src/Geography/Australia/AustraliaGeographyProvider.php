@@ -114,7 +114,6 @@ class AustraliaGeographyProvider implements CountryAddressAreaMetadataProvider, 
     /** @return array<string, list<array{name: string, name_type?: string, is_preferred?: bool}>> */
     public function areaNames(): array
     {
-        // Australia Post abbreviations, mirroring the formatter map.
         return [
             'au:state:new-south-wales' => [
                 ['name' => 'NSW', 'name_type' => 'abbreviation'],

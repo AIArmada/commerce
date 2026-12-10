@@ -11,18 +11,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Scope;
 
-/**
- * Owner scope for area assignments through their parent address.
- *
- * Assignment rows carry no owner tuple of their own; visibility follows the
- * owner-scoped parent Address row. Reads require a resolved owner or explicit
- * global context, mirroring the Address boundary.
- *
- * Visibility is resolved through the `address` relation to the canonical
- * Address model. The booted owner snapshot is discarded in favour of the
- * current config, which also keeps runtime `enabled`/`include_global`
- * flips effective.
- */
 final class AddressAreaAssignmentOwnerScope implements Scope
 {
     public function apply(Builder $builder, Model $model): void

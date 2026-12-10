@@ -37,9 +37,6 @@ class CanadaGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
         $code = mb_strtoupper((string) preg_replace('/\s+/', '', mb_trim($code)));
         $keys = [$code];
 
-        // Full 6-char postcode (FSA + LDU): bundled codes are FSA level
-        // (urban FSAs join municipalities, rural X0X join provinces);
-        // the LDU carries no L2 signal.
         if (preg_match('/^([A-Z]\d[A-Z])\d[A-Z]\d$/', $code, $matches) === 1) {
             $keys[] = $matches[1];
         }
@@ -128,7 +125,6 @@ class CanadaGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return array<string, list<array{name: string, name_type?: string, is_preferred?: bool}>> */
     public function areaNames(): array
     {
-        // Canada Post abbreviations, mirroring the formatter map.
         return [
             'ca:province:alberta' => [
                 ['name' => 'AB', 'name_type' => 'abbreviation'],

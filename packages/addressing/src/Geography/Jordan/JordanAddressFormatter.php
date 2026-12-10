@@ -17,7 +17,6 @@ final class JordanAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5-digit postcode to the right of the locality name.
         return AddressFormatRenderer::format('JO', $address);
     }
 }

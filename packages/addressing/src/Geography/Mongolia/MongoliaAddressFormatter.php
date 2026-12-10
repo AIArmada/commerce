@@ -17,7 +17,6 @@ final class MongoliaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits (optionally -NNNN) right of the province or capital name.
         return AddressFormatRenderer::format('MN', $address);
     }
 }

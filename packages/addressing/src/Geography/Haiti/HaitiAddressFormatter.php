@@ -17,7 +17,6 @@ final class HaitiAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: HT + 4 digits, integral even domestically, left of the locality.
         return AddressFormatRenderer::format('HT', $address);
     }
 }

@@ -17,7 +17,6 @@ final class IrelandAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: Eircode on its own line below the county.
         return AddressFormatRenderer::format('IE', $address);
     }
 }

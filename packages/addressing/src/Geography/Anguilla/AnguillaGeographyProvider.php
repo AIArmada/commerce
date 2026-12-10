@@ -36,7 +36,6 @@ class AnguillaGeographyProvider implements CountryAddressAreaMetadataProvider, C
     {
         $code = mb_strtoupper(mb_trim($code));
 
-        // Bundled codes carry the AI-prefix; bare input gains it.
         if (preg_match('/^(?:AI-?)?(\d{4})$/', $code, $matches) === 1) {
             $canonical = 'AI-' . $matches[1];
 

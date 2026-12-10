@@ -17,7 +17,6 @@ final class UzbekistanAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 6-digit postcode left of locality with a comma, region below.
         return AddressFormatRenderer::format('UZ', $address);
     }
 }

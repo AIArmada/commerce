@@ -17,7 +17,6 @@ final class EthiopiaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 4-digit postcode to the left of the locality name.
         return AddressFormatRenderer::format('ET', $address);
     }
 }

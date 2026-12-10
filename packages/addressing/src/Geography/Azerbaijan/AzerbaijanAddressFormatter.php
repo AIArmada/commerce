@@ -17,7 +17,6 @@ final class AzerbaijanAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: AZ + 4 digits left of the locality name.
         return AddressFormatRenderer::format('AZ', $address);
     }
 }

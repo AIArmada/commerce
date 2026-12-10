@@ -36,7 +36,6 @@ class SaintVincentAndTheGrenadinesGeographyProvider implements CountryAddressAre
     {
         $code = mb_strtoupper(mb_trim($code));
 
-        // Bundled codes carry the VCprefix; bare input gains it.
         if (preg_match('/^(?:VC?)?(\d{4})$/', $code, $matches) === 1) {
             $canonical = 'VC' . $matches[1];
 

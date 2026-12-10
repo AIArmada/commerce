@@ -17,7 +17,6 @@ final class MicronesiaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // USPS Pub 28 s224 + UPU FSM: island/state detail above; last line `CITY FM ZIP`.
         return AddressFormatRenderer::format('FM', $address);
     }
 }

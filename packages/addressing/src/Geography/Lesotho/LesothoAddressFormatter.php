@@ -17,7 +17,6 @@ final class LesothoAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 3 digits right of the locality name.
         return AddressFormatRenderer::format('LS', $address);
     }
 }

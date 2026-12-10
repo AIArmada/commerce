@@ -17,7 +17,6 @@ final class RussiaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU domestic layout puts the 6-digit postcode after the country; country is kept last here per the UPU IB recommendation.
         return AddressFormatRenderer::format('RU', $address);
     }
 }

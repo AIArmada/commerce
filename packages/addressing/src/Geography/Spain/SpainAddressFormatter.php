@@ -17,7 +17,6 @@ final class SpainAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5-digit postcode left of locality, province on its own line.
         return AddressFormatRenderer::format('ES', $address);
     }
 }

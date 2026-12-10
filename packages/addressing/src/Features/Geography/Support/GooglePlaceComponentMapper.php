@@ -6,9 +6,6 @@ namespace AIArmada\Addressing\Features\Geography\Support;
 
 use AIArmada\Addressing\Data\AddressHierarchyDefinition;
 
-/**
- * Maps provider hierarchy levels to Google address-component types.
- */
 final class GooglePlaceComponentMapper
 {
     /**

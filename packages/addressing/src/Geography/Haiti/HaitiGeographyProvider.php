@@ -36,7 +36,6 @@ class HaitiGeographyProvider implements CountryAddressAreaMetadataProvider, Coun
     {
         $code = mb_strtoupper(mb_trim($code));
 
-        // Bundled codes carry the HTprefix; bare input gains it.
         if (preg_match('/^(?:HT?)?(\d{4})$/', $code, $matches) === 1) {
             $canonical = 'HT' . $matches[1];
 

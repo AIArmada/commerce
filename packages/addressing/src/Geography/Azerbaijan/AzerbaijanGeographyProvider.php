@@ -36,7 +36,6 @@ class AzerbaijanGeographyProvider implements CountryAddressAreaMetadataProvider,
     {
         $code = mb_strtoupper(mb_trim($code));
 
-        // Bundled codes carry the AZ prefix; bare input gains it.
         if (preg_match('/^(?:AZ\s?)?(\d{4})$/', $code, $matches) === 1) {
             $canonical = 'AZ ' . $matches[1];
 

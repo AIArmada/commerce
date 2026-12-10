@@ -17,7 +17,6 @@ final class GuineaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 3-digit radical left of the locality (BP suffix stays in street lines).
         return AddressFormatRenderer::format('GN', $address);
     }
 }

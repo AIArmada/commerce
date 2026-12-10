@@ -36,9 +36,6 @@ final class AddressValidationProfiles
         return self::$profiles;
     }
 
-    /**
-     * Case-insensitive full-string match (commerceguys semantics).
-     */
     public static function matchesPattern(?string $pattern, string $value): bool
     {
         if ($pattern === null || $pattern === '') {

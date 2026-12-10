@@ -36,7 +36,6 @@ class PolandGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     {
         $code = mb_strtoupper(mb_trim($code));
 
-        // Bundled codes carry the official dash; dashless input gains it.
         if (preg_match('/^(\d{2})(\d{3})$/', $code, $matches) === 1) {
             return [$code, $matches[1] . '-' . $matches[2]];
         }

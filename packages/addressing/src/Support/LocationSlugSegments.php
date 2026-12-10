@@ -10,15 +10,6 @@ use AIArmada\Addressing\Features\Geography\Models\City;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use Illuminate\Support\Str;
 
-/**
- * Canonical location names as slug segments.
- *
- * Resolves area, city, state, and country names from the global geography
- * reference data so hosts can build location-disambiguated slugs
- * (`grand-hall-kuala-lumpur-my`) from canonical names rather than free-text
- * input. Literal address strings always win; reference lookups are the
- * fallback.
- */
 final class LocationSlugSegments
 {
     /**

@@ -17,7 +17,6 @@ final class CaymanIslandsAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: KY + island digit + 4 digits right of the island with two spaces.
         return AddressFormatRenderer::format('KY', $address);
     }
 }

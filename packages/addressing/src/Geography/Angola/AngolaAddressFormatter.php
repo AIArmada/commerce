@@ -17,7 +17,6 @@ final class AngolaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: no postcode system; delivery to street addresses and P.O. boxes.
         return AddressFormatRenderer::format('AO', $address);
     }
 }

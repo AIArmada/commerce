@@ -17,7 +17,6 @@ final class SaintBarthelemyAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: single 97133 code left of the locality (French system).
         return AddressFormatRenderer::format('BL', $address);
     }
 }

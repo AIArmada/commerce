@@ -17,7 +17,6 @@ final class SwedenAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits as XXX XX left of the locality (SE- prefix passes through).
         return AddressFormatRenderer::format('SE', $address);
     }
 }

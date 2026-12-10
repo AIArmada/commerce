@@ -17,7 +17,6 @@ final class LithuaniaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits left of the locality; intl mail prefixes LT- (supplied as-is).
         return AddressFormatRenderer::format('LT', $address);
     }
 }

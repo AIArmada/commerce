@@ -85,8 +85,6 @@ final readonly class SeedAddressCitiesAction implements CityDatasetSeeder
                 }
 
                 $stateCode = $row['state_code'] ?? null;
-                // upstream city/state datasets drift (518 cities reference
-                // codes absent from states.json) — keep the code string, null the link.
                 $stateId = $stateCode !== null
                     ? ($stateIds[$countryId . '|' . $stateCode] ?? null)
                     : null;

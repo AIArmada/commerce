@@ -17,7 +17,6 @@ final class CanadaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: locality, province abbreviation, and ANA NAN postcode on one line.
         return AddressFormatRenderer::format('CA', $address);
     }
 }

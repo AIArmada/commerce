@@ -214,12 +214,6 @@ class AddressArea extends GeographyDeletionModel
         ];
     }
 
-    /**
-     * Constrain areas to those under a live ancestor relationship link.
-     *
-     * Filters the pivot by relationship type (default contains) and validity
-     * window without joining the parent area row.
-     */
     public function scopeWhereAncestorLink(
         Builder $query,
         ?string $parentId = null,
@@ -244,12 +238,6 @@ class AddressArea extends GeographyDeletionModel
         });
     }
 
-    /**
-     * Constrain areas to those without any ancestor relationship row.
-     *
-     * Pairs with scopeWhereAncestorLink for hierarchy filters that must
-     * still match root areas.
-     */
     public function scopeWhereAncestorLinkMissing(Builder $query): Builder
     {
         $pivot = 'address_area_relationships';

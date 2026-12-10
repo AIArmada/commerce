@@ -17,7 +17,6 @@ final class PakistanAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5-digit postcode right of locality, dash-separated.
         return AddressFormatRenderer::format('PK', $address);
     }
 }

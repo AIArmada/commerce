@@ -17,7 +17,6 @@ final class GabonAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 2-digit zone left of the locality (UPU line adds the office code right: NN LOCALITY NN).
         return AddressFormatRenderer::format('GA', $address);
     }
 }

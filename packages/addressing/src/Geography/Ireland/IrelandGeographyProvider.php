@@ -36,7 +36,6 @@ class IrelandGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     {
         $code = mb_strtoupper((string) preg_replace('/\s+/', '', mb_trim($code)));
 
-        // Bundled codes are 3-char routing keys; full 7-char eircodes strip to base.
         if (preg_match('/^([A-Z0-9]{3})[A-Z0-9]{4}$/', $code, $matches) === 1) {
             return [$code, $matches[1]];
         }

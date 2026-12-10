@@ -17,7 +17,6 @@ final class MayotteAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 976xx left of the locality (French system).
         return AddressFormatRenderer::format('YT', $address);
     }
 }

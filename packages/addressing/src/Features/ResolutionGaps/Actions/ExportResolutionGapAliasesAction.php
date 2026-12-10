@@ -22,10 +22,6 @@ final readonly class ExportResolutionGapAliasesAction
         private AreaReferenceReader $references,
     ) {}
 
-    /**
-     * Runs inside the caller's owner scope by default. Pass $allOwners from
-     * privileged CLI curation to consolidate matched gaps across every owner.
-     */
     public function execute(string $countryCode, bool $prune = false, bool $allOwners = false): ExportResolutionGapAliasesResultData
     {
         $countryCode = mb_strtoupper(mb_trim($countryCode));

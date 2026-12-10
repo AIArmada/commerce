@@ -17,7 +17,6 @@ final class PalestineAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: P + 7 digits (short P + 3 passes through) right of the locality.
         return AddressFormatRenderer::format('PS', $address);
     }
 }

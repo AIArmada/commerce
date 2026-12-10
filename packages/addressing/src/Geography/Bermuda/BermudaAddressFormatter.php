@@ -17,7 +17,6 @@ final class BermudaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: dual AA NN / AA AA code right of the parish name.
         return AddressFormatRenderer::format('BM', $address);
     }
 }

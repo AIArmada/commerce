@@ -17,7 +17,6 @@ final class SerbiaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits left of the delivery office (street-level PAK has no field).
         return AddressFormatRenderer::format('RS', $address);
     }
 }

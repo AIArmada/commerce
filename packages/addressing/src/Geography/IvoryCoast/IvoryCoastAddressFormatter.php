@@ -17,7 +17,6 @@ final class IvoryCoastAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: no postcode system (2-digit office code is not a postcode); prints any supplied code on its own line.
         return AddressFormatRenderer::format('CI', $address);
     }
 }

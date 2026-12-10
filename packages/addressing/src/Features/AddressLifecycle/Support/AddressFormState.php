@@ -12,9 +12,6 @@ use AIArmada\Addressing\Features\Geography\Models\State;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-/**
- * Canonical address form-state normalization shared across forms and persistence actions.
- */
 final class AddressFormState
 {
     /**

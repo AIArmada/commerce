@@ -36,8 +36,6 @@ class LiberiaGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     {
         $code = mb_trim($code);
 
-        // Bundled codes are base 4-digit; Monrovia delivery-unit
-        // suffixes (1000-xx) stay within Montserrado.
         if (preg_match('/^(\d{4})-\d{2}$/', $code, $matches) === 1) {
             return [$code, $matches[1]];
         }

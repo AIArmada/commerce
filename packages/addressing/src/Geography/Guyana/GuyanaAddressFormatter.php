@@ -17,7 +17,6 @@ final class GuyanaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 7 digits on their own line below the locality (2025 system).
         return AddressFormatRenderer::format('GY', $address);
     }
 }

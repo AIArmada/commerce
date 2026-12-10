@@ -17,7 +17,6 @@ final class QatarAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: no postcode system; PO Box or zone/street delivery.
         return AddressFormatRenderer::format('QA', $address);
     }
 }

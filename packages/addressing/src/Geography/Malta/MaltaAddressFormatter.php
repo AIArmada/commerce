@@ -17,7 +17,6 @@ final class MaltaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: AAA NNNN on its own line below the locality.
         return AddressFormatRenderer::format('MT', $address);
     }
 }

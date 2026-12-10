@@ -17,7 +17,6 @@ final class KyrgyzstanAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 6 digits left of the locality name.
         return AddressFormatRenderer::format('KG', $address);
     }
 }

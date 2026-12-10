@@ -17,7 +17,6 @@ final class PalauAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // USPS Pub 28 s224 + UPU PLW: island detail above; last line `CITY PW ZIP`.
         return AddressFormatRenderer::format('PW', $address);
     }
 }

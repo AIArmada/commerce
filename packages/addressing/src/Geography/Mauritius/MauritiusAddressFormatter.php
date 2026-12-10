@@ -17,7 +17,6 @@ final class MauritiusAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits (Rodrigues R + 4 digits) right of the locality name.
         return AddressFormatRenderer::format('MU', $address);
     }
 }

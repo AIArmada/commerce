@@ -17,7 +17,6 @@ final class IranAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU IRN: locality first, then street, province, postcode on its own line.
         return AddressFormatRenderer::format('IR', $address);
     }
 }

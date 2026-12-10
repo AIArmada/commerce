@@ -36,7 +36,6 @@ class NetherlandsGeographyProvider implements CountryAddressAreaMetadataProvider
     {
         $code = mb_strtoupper(mb_trim($code));
 
-        // Bundled codes are 4-digit prefixes; full NNNN LL codes strip to base.
         if (preg_match('/^(\d{4})\s?[A-Z]{2}$/', $code, $matches) === 1) {
             return [$code, $matches[1]];
         }

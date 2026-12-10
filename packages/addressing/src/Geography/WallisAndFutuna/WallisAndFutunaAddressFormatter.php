@@ -17,7 +17,6 @@ final class WallisAndFutunaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 986xx left of the locality (French system).
         return AddressFormatRenderer::format('WF', $address);
     }
 }

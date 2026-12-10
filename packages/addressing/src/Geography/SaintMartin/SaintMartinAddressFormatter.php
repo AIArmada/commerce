@@ -17,7 +17,6 @@ final class SaintMartinAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: single 97150 code left of the locality (French system).
         return AddressFormatRenderer::format('MF', $address);
     }
 }

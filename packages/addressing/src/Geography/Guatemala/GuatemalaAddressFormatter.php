@@ -17,7 +17,6 @@ final class GuatemalaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU GTM: postcode + municipality, department comma-joined (dash only sometimes).
         return AddressFormatRenderer::format('GT', $address);
     }
 }

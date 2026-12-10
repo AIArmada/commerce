@@ -7,37 +7,6 @@ namespace AIArmada\Addressing\Support;
 use AIArmada\Addressing\Data\AddressData;
 use InvalidArgumentException;
 
-/**
- * Data-driven address renderer.
- *
- * Country formatters delegate here with their definitions from
- * address-formats.json. Line specs:
- * - {"each": [...]} spread each present field onto its own line.
- * - {"join": [...], "sep": " "} join present fields onto one line.
- * - {"country": true} the resolved country line.
- * - "if"/"unless"/"unlessAll" gate a line on fields' presence
- *   (string, list, or nested spec): every "if" present, no "unless"
- *   present, and not every "unlessAll" present activates the line.
- *
- * Field grammar "base" or "base:op[:arg]" with chainable ops: abbr
- * (state map lookup), upper, components:KEY, !literal (skip-if-equal),
- * !dup:FIELD (skip-if-equal-to-field), in:A,B (keep-if-member,
- * case-insensitive). "country" resolves through the standard chain:
- * supplied country, display name for the own code, raw code.
- * Nested {"join": ...} groups, {"alt": [...]} first-present picks,
- * and {"lit": "..."} literals compose inside joins. Unknown fields, ops,
- * and malformed lines throw InvalidArgumentException instead of
- * silently dropping output.
- *
- * summaryParts() returns the short location behind cards, lists, and API
- * payloads: the full address minus street lines, postcode, and country.
- * A definition with an explicit "summary": {"join": [...]} spec resolves
- * it verbatim, rejecting street/postcode/country leaves as authoring
- * bugs; every other country falls back to the resolved non-street,
- * non-postcode, non-country pieces of its block lines, in line order,
- * with line gates honored. Adjacent case-insensitive duplicates
- * collapse in both paths.
- */
 final class AddressFormatRenderer
 {
     /** @var array<string, array<string, mixed>>|null */

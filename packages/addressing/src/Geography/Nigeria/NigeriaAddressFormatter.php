@@ -17,7 +17,6 @@ final class NigeriaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 6-digit postcode right of locality, state on its own line.
         return AddressFormatRenderer::format('NG', $address);
     }
 }

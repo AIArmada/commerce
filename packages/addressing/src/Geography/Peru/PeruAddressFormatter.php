@@ -17,7 +17,6 @@ final class PeruAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5-digit postcode above the province line.
         return AddressFormatRenderer::format('PE', $address);
     }
 }

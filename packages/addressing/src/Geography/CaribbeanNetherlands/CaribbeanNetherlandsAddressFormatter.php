@@ -17,7 +17,6 @@ final class CaribbeanNetherlandsAddressFormatter implements CountryAddressFormat
 
     public function format(AddressData $address): string
     {
-        // UPU: no postcode system yet (NL-style codes planned); prints any supplied code on its own line.
         return AddressFormatRenderer::format('BQ', $address);
     }
 }

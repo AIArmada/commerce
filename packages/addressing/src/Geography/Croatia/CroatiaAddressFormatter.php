@@ -17,7 +17,6 @@ final class CroatiaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits left of the locality; inbound mail prefixes HR- (supplied as-is).
         return AddressFormatRenderer::format('HR', $address);
     }
 }

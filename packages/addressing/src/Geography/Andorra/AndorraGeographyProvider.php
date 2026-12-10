@@ -36,7 +36,6 @@ class AndorraGeographyProvider implements CountryAddressAreaMetadataProvider, Co
     {
         $code = mb_strtoupper(mb_trim($code));
 
-        // Bundled codes carry the ADprefix; bare input gains it.
         if (preg_match('/^(?:AD?)?(\d{3})$/', $code, $matches) === 1) {
             $canonical = 'AD' . $matches[1];
 

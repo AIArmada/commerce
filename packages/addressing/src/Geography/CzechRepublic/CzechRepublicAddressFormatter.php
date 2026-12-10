@@ -17,7 +17,6 @@ final class CzechRepublicAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU CZE: NNN NN left of the locality with TWO spaces (AU/NL precedent).
         return AddressFormatRenderer::format('CZ', $address);
     }
 }

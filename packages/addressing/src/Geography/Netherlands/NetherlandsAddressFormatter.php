@@ -17,7 +17,6 @@ final class NetherlandsAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: NNNN LL postcode left of locality with two spaces between.
         return AddressFormatRenderer::format('NL', $address);
     }
 }

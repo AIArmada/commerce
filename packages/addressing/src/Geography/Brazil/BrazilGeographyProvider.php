@@ -109,7 +109,6 @@ class BrazilGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return array<string, list<array{name: string, name_type?: string, is_preferred?: bool}>> */
     public function areaNames(): array
     {
-        // Correios UF abbreviations, mirroring the formatter map.
         return [
             'br:federal_district:distrito-federal' => [
                 ['name' => 'DF', 'name_type' => 'abbreviation'],

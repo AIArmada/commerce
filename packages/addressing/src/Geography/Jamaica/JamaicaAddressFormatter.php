@@ -17,7 +17,6 @@ final class JamaicaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: no national system; Kingston sector suffix stays in the locality line.
         return AddressFormatRenderer::format('JM', $address);
     }
 }

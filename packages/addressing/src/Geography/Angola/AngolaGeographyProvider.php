@@ -69,9 +69,6 @@ class AngolaGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Portuguese is the official language and the gazette names its
-        // tiers Província and Município, so the labels use the Portuguese
-        // terms rather than the English-generic headlines.
         return [
             'province' => 'Província',
             'municipality' => 'Município',

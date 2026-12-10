@@ -17,7 +17,6 @@ final class BeninAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: no postcode system (2-digit BP prefix is office routing); prints any supplied code on its own line.
         return AddressFormatRenderer::format('BJ', $address);
     }
 }

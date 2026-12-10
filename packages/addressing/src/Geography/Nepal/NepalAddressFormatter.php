@@ -17,7 +17,6 @@ final class NepalAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits right of the locality name.
         return AddressFormatRenderer::format('NP', $address);
     }
 }

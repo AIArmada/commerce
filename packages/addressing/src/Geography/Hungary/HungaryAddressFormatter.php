@@ -17,7 +17,6 @@ final class HungaryAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 4 digits left of the town (intl one-line practice; domestic prints it below).
         return AddressFormatRenderer::format('HU', $address);
     }
 }

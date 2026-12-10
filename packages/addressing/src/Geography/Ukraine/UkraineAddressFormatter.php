@@ -17,7 +17,6 @@ final class UkraineAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: locality, oblast, then 5-digit postcode on separate lines.
         return AddressFormatRenderer::format('UA', $address);
     }
 }

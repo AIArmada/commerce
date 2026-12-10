@@ -17,7 +17,6 @@ final class TaiwanAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // Chunghwa Post: `district, city postcode` (`Da-an District, Taipei City 106409`).
         return AddressFormatRenderer::format('TW', $address);
     }
 }

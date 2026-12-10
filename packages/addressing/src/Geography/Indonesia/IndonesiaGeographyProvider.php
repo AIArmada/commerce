@@ -106,12 +106,7 @@ class IndonesiaGeographyProvider implements CountryAddressAreaMetadataProvider, 
         return [
             ['state_code' => 'AC', 'type_labels' => ['village' => 'Gampong', 'urban_village' => 'Gampong']],
             ['state_code' => 'SB', 'type_labels' => ['village' => 'Nagari']],
-            // Yogyakarta: Perda DIY — kapanewon in regencies, kemantren
-            // in the city (combined: the contract keys state+type only),
-            // kalurahan for rural villages; urban stays kelurahan.
             ['state_code' => 'YO', 'type_labels' => ['district' => 'Kapanewon / Kemantren', 'village' => 'Kalurahan']],
-            // Papua region: Otsus Law 21/2001 — kecamatan becomes
-            // distrik, desa becomes kampung.
             ['state_code' => 'PA', 'type_labels' => ['district' => 'Distrik', 'village' => 'Kampung']],
             ['state_code' => 'PB', 'type_labels' => ['district' => 'Distrik', 'village' => 'Kampung']],
             ['state_code' => 'PS', 'type_labels' => ['district' => 'Distrik', 'village' => 'Kampung']],

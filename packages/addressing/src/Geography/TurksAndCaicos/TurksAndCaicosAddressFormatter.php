@@ -17,7 +17,6 @@ final class TurksAndCaicosAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: single TKCA 1ZZ code on its own line below the locality.
         return AddressFormatRenderer::format('TC', $address);
     }
 }

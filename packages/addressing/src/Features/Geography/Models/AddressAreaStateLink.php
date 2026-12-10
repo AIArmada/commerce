@@ -9,9 +9,6 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/**
- * Explicit host/provider mapping between an AddressArea node and a canonical State row.
- */
 class AddressAreaStateLink extends Model
 {
     use HasUuids;

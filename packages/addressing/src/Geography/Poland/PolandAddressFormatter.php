@@ -17,7 +17,6 @@ final class PolandAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: NN-NNN postcode to the left of the locality name.
         return AddressFormatRenderer::format('PL', $address);
     }
 }

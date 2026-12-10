@@ -17,7 +17,6 @@ final class CostaRicaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU CRI: province, canton, district comma-joined on one line; 5 digits own line above country.
         return AddressFormatRenderer::format('CR', $address);
     }
 }

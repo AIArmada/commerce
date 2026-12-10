@@ -17,7 +17,6 @@ final class EswatiniAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: letter + 3 digits on their own line below the locality.
         return AddressFormatRenderer::format('SZ', $address);
     }
 }

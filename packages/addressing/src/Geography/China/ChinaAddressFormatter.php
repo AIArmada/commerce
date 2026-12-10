@@ -17,8 +17,6 @@ final class ChinaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 6-digit postcode left of the province name, with the
-        // district/county/city (sub-province) on its own line above.
         return AddressFormatRenderer::format('CN', $address);
     }
 }

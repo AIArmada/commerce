@@ -129,8 +129,6 @@ class UnitedStatesGeographyProvider implements CountryAddressAreaMetadataProvide
     /** @return array<string, list<array{name: string, name_type?: string, is_preferred?: bool}>> */
     public function areaNames(): array
     {
-        // USPS Publication 28 abbreviations, mirroring the formatter map
-        // (military AA/AE/AP intentionally excluded: not areas).
         return [
             'us:district:district-of-columbia' => [
                 ['name' => 'DC', 'name_type' => 'abbreviation'],

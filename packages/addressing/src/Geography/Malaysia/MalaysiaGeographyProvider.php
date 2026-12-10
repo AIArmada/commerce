@@ -184,7 +184,6 @@ class MalaysiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
             'my:state:wilayah-persekutuan-labuan' => [
                 ['name' => 'Labuan', 'name_type' => 'common', 'is_preferred' => true],
             ],
-            // JUPEM UPI spelling; the rows use the gazette/KWP "Hulu Klang" form.
             'my:subdistrict:district:selangor:gombak:hulu-klang' => [
                 ['name' => 'Hulu Kelang', 'name_type' => 'alternative'],
                 ['name' => 'Ulu Kelang', 'name_type' => 'alternative'],
@@ -196,7 +195,6 @@ class MalaysiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
             'my:subdistrict:state:wilayah-persekutuan-kuala-lumpur:bandar-bandar-baharu-sungai-besi' => [
                 ['name' => 'Bandar Bandar Baru Sungai Besi', 'name_type' => 'alternative'],
             ],
-            // Gazetted names; rows keep the long-established common spellings.
             'my:subdistrict:district:selangor:hulu-langat:hulu-langat' => [
                 ['name' => 'Ulu Langat', 'name_type' => 'alternative'],
             ],
@@ -215,11 +213,9 @@ class MalaysiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
             'my:subdistrict:district:selangor:kuala-langat:telok-panglima-garang' => [
                 ['name' => 'Teluk Panglima Garang', 'name_type' => 'alternative'],
             ],
-            // Common names for rows renamed to their gazetted UPI form.
             'my:subdistrict:district:selangor:klang:port-swettenham' => [
                 ['name' => 'Port Klang', 'name_type' => 'common', 'is_preferred' => true],
             ],
-            // Former name; still the postal locality header for 42920 addresses.
             'my:subdistrict:district:selangor:klang:pulau-indah' => [
                 ['name' => 'Pulau Lumut', 'name_type' => 'alternative'],
             ],
@@ -232,8 +228,6 @@ class MalaysiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
             'my:subdistrict:district:selangor:kuala-langat:tanjong-sepat' => [
                 ['name' => 'Tanjung Sepat', 'name_type' => 'alternative'],
             ],
-            // Variant spellings for Selangor book-to-row rows (towns take the
-            // mukim-consistent stem; the pure-UPI form stays searchable).
             'my:subdistrict:district:selangor:hulu-langat:bandar-hulu-langat' => [
                 ['name' => 'Bandar Ulu Langat', 'name_type' => 'alternative'],
             ],
@@ -280,11 +274,9 @@ class MalaysiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
             'my:subdistrict:district:pahang:temerloh:kuala-kerau' => [
                 ['name' => 'Kuala Krau', 'name_type' => 'common', 'is_preferred' => true],
             ],
-            // JUPEM UPI spellings; rows keep the common Hulu forms.
             'my:subdistrict:district:pahang:jelai:ulu-jelai' => [
                 ['name' => 'Hulu Jelai', 'name_type' => 'alternative'],
             ],
-            // Common town spelling; the row keeps the UPI "Telemung" form.
             'my:subdistrict:district:pahang:bentong:telemung' => [
                 ['name' => 'Telemong', 'name_type' => 'alternative'],
             ],
@@ -306,7 +298,6 @@ class MalaysiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
             'my:subdistrict:district:pahang:cameron-highlands:hulu-telom' => [
                 ['name' => 'Ulu Telom', 'name_type' => 'alternative'],
             ],
-            // JUPEM UPI spellings for Johor rows keeping common forms.
             'my:subdistrict:district:johor:kluang:niyor' => [
                 ['name' => 'Nyior', 'name_type' => 'alternative'],
             ],
@@ -334,7 +325,6 @@ class MalaysiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
             'my:subdistrict:district:johor:segamat:gemas-bahru' => [
                 ['name' => 'Gemas Baru', 'name_type' => 'alternative'],
             ],
-            // JUPEM UPI spellings for Melaka rows keeping common forms.
             'my:subdistrict:district:melaka:melaka-tengah:sungai-udang' => [
                 ['name' => 'Sungei Udang', 'name_type' => 'alternative'],
             ],
@@ -362,7 +352,6 @@ class MalaysiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
             'my:subdistrict:district:melaka:alor-gajah:sungai-baru-ulu' => [
                 ['name' => 'Sungei Baru Ulu', 'name_type' => 'alternative'],
             ],
-            // UPI archaic forms for the Melaka book-to-row pekan rows.
             'my:subdistrict:district:melaka:melaka-tengah:pekan-sungai-udang' => [
                 ['name' => 'Pekan Sungei Udang', 'name_type' => 'alternative'],
             ],
@@ -372,7 +361,6 @@ class MalaysiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
             'my:subdistrict:district:melaka:alor-gajah:pekan-kuala-sungai-baru' => [
                 ['name' => 'Pekan Kuala Sungei Baru', 'name_type' => 'alternative'],
             ],
-            // JUPEM UPI spellings for Penang rows keeping common forms.
             'my:subdistrict:district:pulau-pinang:timur-laut:air-itam' => [
                 ['name' => 'Ayer Itam', 'name_type' => 'alternative'],
             ],
@@ -388,11 +376,9 @@ class MalaysiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
             'my:subdistrict:district:pulau-pinang:seberang-perai-tengah:perai' => [
                 ['name' => 'Prai', 'name_type' => 'alternative'],
             ],
-            // UPI form for the Penang book-to-row row (book: BANDAR SUNGEI BAKAP).
             'my:subdistrict:district:pulau-pinang:seberang-perai-selatan:bandar-sungai-bakap' => [
                 ['name' => 'Bandar Sungei Bakap', 'name_type' => 'alternative'],
             ],
-            // Common names for Terengganu rows renamed to gazetted forms.
             'my:subdistrict:district:terengganu:kemaman:cukai' => [
                 ['name' => 'Chukai', 'name_type' => 'alternative'],
             ],
@@ -423,7 +409,6 @@ class MalaysiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
             'my:subdistrict:district:terengganu:setiu:caluk' => [
                 ['name' => 'Chalok', 'name_type' => 'alternative'],
             ],
-            // Common names for Perak rows renamed to gazetted forms.
             'my:subdistrict:district:perak:muallim:terolak' => [
                 ['name' => 'Trolak', 'name_type' => 'alternative'],
             ],
@@ -455,7 +440,6 @@ class MalaysiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
             'my:subdistrict:district:perak:kinta:hulu-kinta' => [
                 ['name' => 'Ulu Kinta', 'name_type' => 'alternative'],
             ],
-            // Variant spellings for Perak book-to-row rows (UPI Teluk Baru; common Kampung/Puluh forms).
             'my:subdistrict:district:perak:bagan-datuk:teluk-bharu' => [
                 ['name' => 'Teluk Baru', 'name_type' => 'alternative'],
             ],
@@ -489,7 +473,6 @@ class MalaysiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
             'my:subdistrict:district:perak:bagan-datuk:bagan-datuk' => [
                 ['name' => 'Bagan Datoh', 'name_type' => 'alternative'],
             ],
-            // Common names for Kedah rows renamed to gazetted forms.
             'my:subdistrict:district:kedah:kota-setar:gunung' => [
                 ['name' => 'Gunong', 'name_type' => 'alternative'],
             ],
@@ -505,7 +488,6 @@ class MalaysiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
             'my:subdistrict:district:kedah:yan:guar-cempedak' => [
                 ['name' => 'Guar Chempedak', 'name_type' => 'alternative'],
             ],
-            // Common spellings for Kedah book-to-row rows keeping UPI forms.
             'my:subdistrict:district:kedah:langkawi:telok-datai' => [
                 ['name' => 'Teluk Datai', 'name_type' => 'alternative'],
             ],
@@ -515,7 +497,6 @@ class MalaysiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
             'my:subdistrict:district:kedah:sik:gajah-puteh' => [
                 ['name' => 'Gajah Putih', 'name_type' => 'alternative'],
             ],
-            // Common names for Kelantan rows renamed to gazetted forms.
             'my:subdistrict:district:kelantan:kota-bharu:baru-kubang-kerian' => [
                 ['name' => 'Kubang Kerian', 'name_type' => 'alternative'],
             ],
@@ -531,7 +512,6 @@ class MalaysiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
             'my:subdistrict:district:kelantan:kota-bharu:kampung-sireh' => [
                 ['name' => 'Kampong Sireh', 'name_type' => 'alternative'],
             ],
-            // Common names for Negeri Sembilan rows renamed to gazetted forms.
             'my:subdistrict:district:negeri-sembilan:seremban:baru-enstek' => [
                 ['name' => 'Bandar Enstek', 'name_type' => 'alternative'],
             ],
@@ -541,7 +521,6 @@ class MalaysiaGeographyProvider implements CountryAddressAreaMetadataProvider, C
             'my:subdistrict:district:negeri-sembilan:rembau:sepri' => [
                 ['name' => 'Spri', 'name_type' => 'alternative'],
             ],
-            // Common spellings for Negeri Sembilan book-to-row rows keeping UPI forms.
             'my:subdistrict:district:negeri-sembilan:rembau:kampong-batu' => [
                 ['name' => 'Kampung Batu', 'name_type' => 'alternative'],
             ],

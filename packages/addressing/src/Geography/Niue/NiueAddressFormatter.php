@@ -17,7 +17,6 @@ final class NiueAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: sole postcode 9974 right of the locality.
         return AddressFormatRenderer::format('NU', $address);
     }
 }

@@ -17,7 +17,6 @@ final class NicaraguaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU NIC: 5 digits own line above `municipality, department` (`Managua, Managua`).
         return AddressFormatRenderer::format('NI', $address);
     }
 }

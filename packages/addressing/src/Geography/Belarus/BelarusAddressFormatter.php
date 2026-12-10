@@ -17,7 +17,6 @@ final class BelarusAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 6 digits left of the locality with a comma.
         return AddressFormatRenderer::format('BY', $address);
     }
 }

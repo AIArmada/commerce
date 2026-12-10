@@ -17,7 +17,6 @@ final class SaintVincentAndTheGrenadinesAddressFormatter implements CountryAddre
 
     public function format(AddressData $address): string
     {
-        // UPU: VC + 4 digits on its own line below the locality.
         return AddressFormatRenderer::format('VC', $address);
     }
 }

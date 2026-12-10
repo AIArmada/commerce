@@ -17,7 +17,6 @@ final class MaldivesAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits right of the locality name.
         return AddressFormatRenderer::format('MV', $address);
     }
 }

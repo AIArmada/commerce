@@ -17,7 +17,6 @@ final class FinlandAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits left of the locality (optional FI- passes through).
         return AddressFormatRenderer::format('FI', $address);
     }
 }

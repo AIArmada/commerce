@@ -17,7 +17,6 @@ final class ArgentinaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: CPA postcode to the left of the locality name.
         return AddressFormatRenderer::format('AR', $address);
     }
 }

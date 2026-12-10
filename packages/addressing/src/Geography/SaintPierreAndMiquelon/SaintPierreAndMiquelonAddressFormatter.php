@@ -17,7 +17,6 @@ final class SaintPierreAndMiquelonAddressFormatter implements CountryAddressForm
 
     public function format(AddressData $address): string
     {
-        // UPU: sole code 97500 left of the locality (French system).
         return AddressFormatRenderer::format('PM', $address);
     }
 }

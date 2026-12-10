@@ -17,7 +17,6 @@ final class MartiniqueAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits (972xx) left of the locality (French system).
         return AddressFormatRenderer::format('MQ', $address);
     }
 }

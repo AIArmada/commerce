@@ -17,7 +17,6 @@ final class KazakhstanAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: postcode (6-digit legacy or A99A9A9) left of the locality with a comma.
         return AddressFormatRenderer::format('KZ', $address);
     }
 }

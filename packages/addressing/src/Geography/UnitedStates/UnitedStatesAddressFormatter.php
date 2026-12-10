@@ -17,7 +17,6 @@ final class UnitedStatesAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // USPS Publication 28: locality, state abbreviation, and ZIP on one line.
         return AddressFormatRenderer::format('US', $address);
     }
 }

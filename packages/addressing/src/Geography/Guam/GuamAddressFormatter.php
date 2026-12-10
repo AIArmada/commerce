@@ -17,7 +17,6 @@ final class GuamAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // USPS Pub 28 s224 + UPU GUM: village detail above; last line `CITY GU ZIP`.
         return AddressFormatRenderer::format('GU', $address);
     }
 }

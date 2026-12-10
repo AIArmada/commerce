@@ -17,7 +17,6 @@ final class SenegalAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits, often written CP NNNNN, left of the delivery office.
         return AddressFormatRenderer::format('SN', $address);
     }
 }

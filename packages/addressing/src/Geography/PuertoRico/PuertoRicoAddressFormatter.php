@@ -17,7 +17,6 @@ final class PuertoRicoAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // USPS Pub 28 s224 + UPU PRI: barrio detail above; last line `CITY PR ZIP`.
         return AddressFormatRenderer::format('PR', $address);
     }
 }

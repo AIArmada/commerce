@@ -17,7 +17,6 @@ final class ReunionAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 974xx left of the locality (French system).
         return AddressFormatRenderer::format('RE', $address);
     }
 }

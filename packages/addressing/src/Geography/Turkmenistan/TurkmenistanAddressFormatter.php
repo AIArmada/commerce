@@ -17,7 +17,6 @@ final class TurkmenistanAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 6 digits on their own line below the locality.
         return AddressFormatRenderer::format('TM', $address);
     }
 }

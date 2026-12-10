@@ -6,13 +6,6 @@ namespace AIArmada\Addressing\Support;
 
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Request-scoped memoization stored on the request attributes bag.
- *
- * Long-lived workers reuse container singletons across requests, so lookup
- * results must never live on service instances. Buckets keep unrelated
- * caches apart; without a bound request the callback runs uncached.
- */
 final class RequestCache
 {
     /**

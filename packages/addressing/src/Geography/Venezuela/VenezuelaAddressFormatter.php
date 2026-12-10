@@ -17,7 +17,6 @@ final class VenezuelaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // IPOSTEL: `city postcode, state` on one line (`Caracas 1010, Distrito Capital`).
         return AddressFormatRenderer::format('VE', $address);
     }
 }

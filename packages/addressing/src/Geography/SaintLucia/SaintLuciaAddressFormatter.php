@@ -17,7 +17,6 @@ final class SaintLuciaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: LC + district + area right of the locality with a comma.
         return AddressFormatRenderer::format('LC', $address);
     }
 }

@@ -17,7 +17,6 @@ final class SamoaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: WS + 4 digits right of the locality: APIA WS1330.
         return AddressFormatRenderer::format('WS', $address);
     }
 }

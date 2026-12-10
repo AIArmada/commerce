@@ -17,7 +17,6 @@ final class BahrainAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: municipality + 3-4 digit postcode on one line.
         return AddressFormatRenderer::format('BH', $address);
     }
 }

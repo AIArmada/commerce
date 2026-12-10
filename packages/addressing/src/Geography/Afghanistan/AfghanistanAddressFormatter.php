@@ -17,8 +17,6 @@ final class AfghanistanAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU AFG 07/2025: 6-digit postcode joins the district/city; province
-        // on its own line (urban `100208 KABUL`, rural `106401 PAGHMAN / KABUL`).
         return AddressFormatRenderer::format('AF', $address);
     }
 }

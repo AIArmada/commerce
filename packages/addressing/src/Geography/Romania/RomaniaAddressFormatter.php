@@ -17,7 +17,6 @@ final class RomaniaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 6 digits left of the locality name.
         return AddressFormatRenderer::format('RO', $address);
     }
 }

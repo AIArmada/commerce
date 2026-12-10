@@ -17,7 +17,6 @@ final class UnitedKingdomAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: post town then postcode below; county omitted with postcode.
         return AddressFormatRenderer::format('GB', $address);
     }
 }

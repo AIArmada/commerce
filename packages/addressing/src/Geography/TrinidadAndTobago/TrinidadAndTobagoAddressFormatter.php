@@ -17,7 +17,6 @@ final class TrinidadAndTobagoAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 6 digits right of the locality name.
         return AddressFormatRenderer::format('TT', $address);
     }
 }

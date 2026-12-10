@@ -17,7 +17,6 @@ final class LatviaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: LV-NNNN right of the locality with a comma (prefix supplied as-is).
         return AddressFormatRenderer::format('LV', $address);
     }
 }

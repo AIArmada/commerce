@@ -17,7 +17,6 @@ final class KosovoAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits left of the locality name.
         return AddressFormatRenderer::format('XK', $address);
     }
 }

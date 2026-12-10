@@ -17,7 +17,6 @@ final class AlbaniaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 4 digits on their own line above the locality.
         return AddressFormatRenderer::format('AL', $address);
     }
 }

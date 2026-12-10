@@ -17,7 +17,6 @@ final class SierraLeoneAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: no postcode system; prints any supplied code on its own line.
         return AddressFormatRenderer::format('SL', $address);
     }
 }

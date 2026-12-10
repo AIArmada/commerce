@@ -13,9 +13,6 @@ use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Geography\Malaysia\MalaysiaAddressComponents;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Builds the canonical AddressData value object used for formatted block and summary rendering.
- */
 final class AddressPackageData
 {
     /**

@@ -17,7 +17,6 @@ final class IndiaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: locality, state, then 6-digit postcode below (secondary postcodes unsupported).
         return AddressFormatRenderer::format('IN', $address);
     }
 }

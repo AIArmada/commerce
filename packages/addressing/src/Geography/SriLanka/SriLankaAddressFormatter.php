@@ -17,7 +17,6 @@ final class SriLankaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits on their own line below the locality.
         return AddressFormatRenderer::format('LK', $address);
     }
 }

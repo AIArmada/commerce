@@ -17,7 +17,6 @@ final class BosniaAndHerzegovinaAddressFormatter implements CountryAddressFormat
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits left of the locality name.
         return AddressFormatRenderer::format('BA', $address);
     }
 }

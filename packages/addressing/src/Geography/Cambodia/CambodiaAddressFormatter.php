@@ -17,7 +17,6 @@ final class CambodiaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 6 digits right of the locality or province name.
         return AddressFormatRenderer::format('KH', $address);
     }
 }

@@ -17,7 +17,6 @@ final class EstoniaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // Omniva + UPU EST: postcode left of the locality OR the county (alternate, never both).
         return AddressFormatRenderer::format('EE', $address);
     }
 }

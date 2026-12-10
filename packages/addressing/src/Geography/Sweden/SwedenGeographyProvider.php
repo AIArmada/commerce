@@ -36,7 +36,6 @@ class SwedenGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     {
         $code = mb_strtoupper(mb_trim($code));
 
-        // Bundled codes carry the official space; spaceless input gains it.
         if (preg_match('/^(\d{3})(\d{2})$/', $code, $matches) === 1) {
             return [$code, $matches[1] . ' ' . $matches[2]];
         }

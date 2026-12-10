@@ -17,7 +17,6 @@ final class FrenchSouthernTerritoriesAddressFormatter implements CountryAddressF
 
     public function format(AddressData $address): string
     {
-        // UPU: no postcode system (uninhabited); prints any supplied code on its own line.
         return AddressFormatRenderer::format('TF', $address);
     }
 }

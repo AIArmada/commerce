@@ -7,9 +7,6 @@ namespace AIArmada\Addressing\Features\ReferenceIntegrity\Support;
 use InvalidArgumentException;
 use JsonException;
 
-/**
- * The single supported interchange contract for offline reference comparison.
- */
 final class ReferenceExportContract
 {
     public const SCHEMA = 'aiarmada.addressing.reference-export';

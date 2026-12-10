@@ -37,9 +37,6 @@ class ArgentinaGeographyProvider implements CountryAddressAreaMetadataProvider, 
         $code = mb_strtoupper((string) preg_replace('/\s+/', '', mb_trim($code)));
         $keys = [$code];
 
-        // Full 8-char CPA: province letter + 4-digit base + 3 block-face
-        // letters. Bundled codes are base level (interior 4-digit, CABA
-        // C+4-digit); the block face carries no L2 signal.
         if (preg_match('/^([A-Z])(\d{4})[A-Z]{3}$/', $code, $matches) === 1) {
             $keys[] = $matches[1] === 'C' ? 'C' . $matches[2] : $matches[2];
         }

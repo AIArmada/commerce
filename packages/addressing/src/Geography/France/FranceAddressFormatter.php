@@ -17,7 +17,6 @@ final class FranceAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5-digit postcode to the left of the locality name (CEDEX lines unsupported).
         return AddressFormatRenderer::format('FR', $address);
     }
 }

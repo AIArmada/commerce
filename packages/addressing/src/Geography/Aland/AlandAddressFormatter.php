@@ -17,7 +17,6 @@ final class AlandAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits left of the town; intl mail prefixes AX- (supplied as-is).
         return AddressFormatRenderer::format('AX', $address);
     }
 }

@@ -17,7 +17,6 @@ final class MozambiqueAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 4-digit postcode left of locality, province on its own line.
         return AddressFormatRenderer::format('MZ', $address);
     }
 }

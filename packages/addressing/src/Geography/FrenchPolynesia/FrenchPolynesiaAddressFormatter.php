@@ -17,7 +17,6 @@ final class FrenchPolynesiaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU PYF: postcode + municipality + island on one line (`98709 MAHINA TAHITI`).
         return AddressFormatRenderer::format('PF', $address);
     }
 }

@@ -36,7 +36,6 @@ class SaintLuciaGeographyProvider implements CountryAddressAreaMetadataProvider,
     {
         $code = mb_strtoupper(mb_trim($code));
 
-        // Bundled codes carry the official separator; compact input gains it.
         if (preg_match('/^(LC\d{2})\s?(\d{3})$/', $code, $matches) === 1) {
             $canonical = $matches[1] . ' ' . $matches[2];
 

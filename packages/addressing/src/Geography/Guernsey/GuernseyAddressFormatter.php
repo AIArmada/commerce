@@ -17,7 +17,6 @@ final class GuernseyAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: UK-style postcode on its own line below the post town.
         return AddressFormatRenderer::format('GG', $address);
     }
 }

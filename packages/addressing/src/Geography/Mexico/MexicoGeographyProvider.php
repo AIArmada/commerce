@@ -69,9 +69,6 @@ class MexicoGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return array<string, string> */
     public function areaTypeLabels(): array
     {
-        // Area names use Spanish official forms, so the type labels use the
-        // Spanish administrative terms (the capital's 16 boroughs are
-        // alcaldías since the 2016 city constitution).
         return [
             'state' => 'Estado',
             'municipality' => 'Municipio',
@@ -110,7 +107,6 @@ class MexicoGeographyProvider implements CountryAddressAreaMetadataProvider, Cou
     /** @return array<string, list<array{name: string, name_type?: string, is_preferred?: bool}>> */
     public function areaNames(): array
     {
-        // UPU-list state abbreviations, mirroring the formatter map.
         return [
             'mx:state:aguascalientes' => [
                 ['name' => 'AGS', 'name_type' => 'abbreviation'],

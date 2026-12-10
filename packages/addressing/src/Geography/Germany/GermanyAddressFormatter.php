@@ -17,7 +17,6 @@ final class GermanyAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5-digit postcode to the left of the locality name; never prefix with D-.
         return AddressFormatRenderer::format('DE', $address);
     }
 }

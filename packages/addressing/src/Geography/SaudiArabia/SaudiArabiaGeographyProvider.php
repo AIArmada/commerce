@@ -36,8 +36,6 @@ class SaudiArabiaGeographyProvider implements CountryAddressAreaMetadataProvider
     {
         $code = mb_trim($code);
 
-        // Bundled codes are 5-digit bases; Wasel 4-digit building
-        // suffixes (dashed or plain) strip to base.
         if (preg_match('/^(\d{5})-?(\d{4})$/', $code, $matches) === 1) {
             return [$code, $matches[1]];
         }

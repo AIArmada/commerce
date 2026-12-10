@@ -17,7 +17,6 @@ final class GhanaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: postcode right of locality (N-123 or digital), region on its own line.
         return AddressFormatRenderer::format('GH', $address);
     }
 }

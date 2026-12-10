@@ -158,7 +158,6 @@ class TimorLesteGeographyProvider implements CountryAddressAreaMetadataProvider,
             'MF' => 'MF',
             'OE' => 'OE',
             'VI' => 'VI',
-            // Atauro has no ISO 3166-2 code yet; AT is provisional.
             'AT' => 'AT',
         ];
 

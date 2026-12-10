@@ -17,7 +17,6 @@ final class ItalyAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5-digit postcode left of locality plus province abbreviation via the province_code component.
         return AddressFormatRenderer::format('IT', $address);
     }
 }

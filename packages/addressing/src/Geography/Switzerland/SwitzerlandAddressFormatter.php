@@ -17,7 +17,6 @@ final class SwitzerlandAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 4 digits left of the town (office/canton suffixes pass through).
         return AddressFormatRenderer::format('CH', $address);
     }
 }

@@ -67,13 +67,6 @@ final readonly class SyncAddressAreaAssignmentsAction implements AddressAssignme
         return $this->validator->validate($countryCode, $persistedStateId, $assignments, $stateId);
     }
 
-    /**
-     * Delete persisted assignments that are no longer valid under the
-     * address's current persisted geography.
-     *
-     * Still-valid roles are left untouched. Validity is decided solely by
-     * validate(), so pruning can never disagree with synchronization.
-     */
     public function pruneIncompatibleAssignments(string $addressId): void
     {
         $addressClass = Address::class;

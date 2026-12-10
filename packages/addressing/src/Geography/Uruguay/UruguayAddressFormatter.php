@@ -17,7 +17,6 @@ final class UruguayAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5 digits left of the locality with an en dash.
         return AddressFormatRenderer::format('UY', $address);
     }
 }

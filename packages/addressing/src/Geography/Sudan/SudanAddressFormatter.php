@@ -17,7 +17,6 @@ final class SudanAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 5-digit postcode above the locality name.
         return AddressFormatRenderer::format('SD', $address);
     }
 }

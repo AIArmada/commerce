@@ -17,7 +17,6 @@ final class CyprusAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 4 digits left of the locality; inbound mail prefixes CY- (supplied as-is).
         return AddressFormatRenderer::format('CY', $address);
     }
 }

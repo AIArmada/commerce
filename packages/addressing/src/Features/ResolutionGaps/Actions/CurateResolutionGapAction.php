@@ -19,11 +19,6 @@ final readonly class CurateResolutionGapAction implements ResolutionGapCuration
         private AreaAliasMatcher $areaMatcher,
     ) {}
 
-    /**
-     * Runs inside the caller's owner scope: the gap is re-read with a lock,
-     * so matching a tenant gap needs that tenant's context and matching a
-     * global gap needs explicit global context.
-     */
     public function match(string $gapId, string $areaId, ?string $actor = null): void
     {
         $matchedBy = $actor !== null ? mb_trim($actor) : null;

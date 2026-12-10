@@ -17,7 +17,6 @@ final class MyanmarAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: locality and 7-digit postcode with a comma, region/state below.
         return AddressFormatRenderer::format('MM', $address);
     }
 }

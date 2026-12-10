@@ -17,7 +17,6 @@ final class FaroeIslandsAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: FO-NNN left of the locality (prefix supplied as-is).
         return AddressFormatRenderer::format('FO', $address);
     }
 }

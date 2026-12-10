@@ -17,7 +17,6 @@ final class SaudiArabiaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // SPL National Address: city line above the postcode (`RIYADH` / `13337`).
         return AddressFormatRenderer::format('SA', $address);
     }
 }

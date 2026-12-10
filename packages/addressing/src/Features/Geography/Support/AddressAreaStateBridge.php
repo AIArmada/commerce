@@ -11,21 +11,10 @@ use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Support\RequestCache;
 use Carbon\CarbonImmutable;
 
-/**
- * Resolves an optional explicit relationship between canonical State rows and
- * provider-specific AddressArea hierarchies.
- *
- * State and AddressArea are independent package concepts. A host application
- * only needs this bridge when it wants to use an AddressArea tree as a child
- * selector for its State rows.
- */
 final class AddressAreaStateBridge
 {
     private const string CACHE_BUCKET = 'hierarchy-ancestors';
 
-    /**
-     * Resolve the explicitly linked AddressArea node for a State.
-     */
     public static function areaIdForState(State | string | null $state, ?string $hierarchyType = null): ?string
     {
         $cacheKey = self::stateCacheKey($state, $hierarchyType);
@@ -75,13 +64,6 @@ final class AddressAreaStateBridge
         return is_string($areaId) ? $areaId : null;
     }
 
-    /**
-     * Forget hierarchy bridge entries after links for a state are removed.
-     *
-     * Forward and reverse lookups share one memo bucket, so invalidating
-     * the hierarchy bucket keeps both directions from returning mappings
-     * for the deleted state later in the same request.
-     */
     public static function forgetState(State | string | null $state): void
     {
         $stateId = $state instanceof State ? (string) $state->getKey() : $state;
@@ -93,9 +75,6 @@ final class AddressAreaStateBridge
         self::forgetAll();
     }
 
-    /**
-     * Resolve a State from an explicitly linked AddressArea or any ancestor.
-     */
     public static function stateIdForArea(AddressArea | string | null $area): ?string
     {
         $cacheKey = self::areaCacheKey($area);

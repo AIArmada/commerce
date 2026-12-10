@@ -86,14 +86,6 @@ final class CountryAddressProfileResolver
         return $this->resolve($country)?->addressHierarchies() ?? [];
     }
 
-    /**
-     * Return the country's state-kind (region) level, if its profile defines one.
-     *
-     * Region levels carry no assignment role because a State is not an area
-     * assignment, so consumers label the State selector through this lookup
-     * instead of matching a role. When several hierarchies define one, the
-     * first wins; providers list their primary hierarchy first.
-     */
     public function stateLevel(mixed $country): ?AddressLevelDefinition
     {
         return $this->stateDefinition($country)['level'] ?? null;
@@ -245,9 +237,6 @@ final class CountryAddressProfileResolver
         return null;
     }
 
-    /**
-     * First hierarchy carrying selectable area levels.
-     */
     public function firstAreaHierarchy(mixed $country): ?AddressHierarchyDefinition
     {
         foreach ($this->hierarchies($country) as $hierarchy) {
@@ -261,9 +250,6 @@ final class CountryAddressProfileResolver
         return null;
     }
 
-    /**
-     * Declared parent level of a role, resolved within the role's own hierarchy.
-     */
     public function parentLevel(mixed $country, string $role): ?AddressLevelDefinition
     {
         $definition = $this->definitionForRole($country, $role);

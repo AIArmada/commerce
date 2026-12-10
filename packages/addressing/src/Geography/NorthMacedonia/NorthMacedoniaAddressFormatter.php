@@ -17,7 +17,6 @@ final class NorthMacedoniaAddressFormatter implements CountryAddressFormatter
 
     public function format(AddressData $address): string
     {
-        // UPU: 4 digits left of the post office name.
         return AddressFormatRenderer::format('MK', $address);
     }
 }
