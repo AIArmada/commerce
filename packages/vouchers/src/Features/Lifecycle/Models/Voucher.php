@@ -7,7 +7,6 @@ namespace AIArmada\Vouchers\Features\Lifecycle\Models;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
-use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -318,29 +317,24 @@ final class Voucher extends Model implements Auditable
      */
     public function scopeLive(Builder $query): Builder
     {
-        $predicate = $this->livePredicate($query);
+        $now = CarbonImmutable::now();
 
-        return $query->whereRaw($predicate['sql'], $predicate['bindings']);
-    }
+        $usageCount = $query->getConnection()
+            ->table('voucher_usage')
+            ->selectRaw('COUNT(*)')
+            ->whereColumn('voucher_usage.voucher_id', 'vouchers.id');
 
-    /**
-     * @param  Builder<Voucher>  $query
-     * @return array{sql: IdentifierExpression, bindings: list<mixed>}
-     */
-    public function livePredicate(Builder $query, ?CarbonImmutable $now = null): array
-    {
-        $voucherTable = $this->getTable();
-        $usageTable = (new VoucherUsage)->getTable();
-        $now ??= CarbonImmutable::now();
-
-        return [
-            'sql' => new IdentifierExpression(
-                '%1$s = ? AND (%2$s IS NULL OR %2$s <= ?) AND (%3$s IS NULL OR %3$s >= ?) AND (%4$s IS NULL OR (SELECT COUNT(*) FROM %5$s WHERE %6$s = %7$s) < %4$s)',
-                [$voucherTable . '.status', $voucherTable . '.starts_at', $voucherTable . '.expires_at', $voucherTable . '.usage_limit', $usageTable, $usageTable . '.voucher_id', $voucherTable . '.id'],
-                [4],
-            ),
-            'bindings' => [VoucherStatus::normalize(Active::class), $now, $now],
-        ];
+        return $query
+            ->where('status', VoucherStatus::normalize(Active::class))
+            ->where(function (Builder $builder) use ($now): void {
+                $builder->whereNull('starts_at')->orWhere('starts_at', '<=', $now);
+            })
+            ->where(function (Builder $builder) use ($now): void {
+                $builder->whereNull('expires_at')->orWhere('expires_at', '>=', $now);
+            })
+            ->where(function (Builder $builder) use ($usageCount): void {
+                $builder->whereNull('usage_limit')->orWhere('usage_limit', '>', $usageCount);
+            });
     }
 
     public function isExpired(): bool

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Vouchers\Features\Lifecycle\Queries;
 
-use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -120,20 +119,25 @@ final class EloquentLifecycleApi implements LifecycleApi
     {
         $now = CarbonImmutable::now();
         $voucherQuery = $this->statisticsVouchers();
-        $voucherTable = $voucherQuery->getModel()->getTable();
-        $live = $voucherQuery->getModel()->livePredicate($voucherQuery, $now);
 
         $expiredStatus = VoucherStatus::normalize(Expired::class);
         $depletedStatus = VoucherStatus::normalize(Depleted::class);
 
-        /** @var object{total: int|string, active: int|string, upcoming: int|string, expired: int|string} $counts */
-        $counts = $voucherQuery
-            ->addSelect(new IdentifierExpression(
-                'COUNT(*) as total, COALESCE(SUM(CASE WHEN %1$s THEN 1 ELSE 0 END), 0) as active, COALESCE(SUM(CASE WHEN %2$s > ? THEN 1 ELSE 0 END), 0) as upcoming, COALESCE(SUM(CASE WHEN %3$s = ? OR (%3$s NOT IN (?, ?) AND %4$s IS NOT NULL AND %4$s <= ?) THEN 1 ELSE 0 END), 0) as expired',
-                [$live['sql'], $voucherTable . '.starts_at', $voucherTable . '.status', $voucherTable . '.expires_at'],
-            ))
-            ->addBinding([...$live['bindings'], $now, $expiredStatus, $expiredStatus, $depletedStatus, $now], 'select')
-            ->first();
+        $total = (clone $voucherQuery)->count();
+        $active = (clone $voucherQuery)->live()->count();
+        $upcoming = (clone $voucherQuery)->where('starts_at', '>', $now)->count();
+        $expired = (clone $voucherQuery)
+            ->where(function (Builder $builder) use ($now, $expiredStatus, $depletedStatus): void {
+                $builder
+                    ->where('status', $expiredStatus)
+                    ->orWhere(function (Builder $builder) use ($now, $expiredStatus, $depletedStatus): void {
+                        $builder
+                            ->whereNotIn('status', [$expiredStatus, $depletedStatus])
+                            ->whereNotNull('expires_at')
+                            ->where('expires_at', '<=', $now);
+                    });
+            })
+            ->count();
 
         /** @var object{manual_redemptions: int|string, total_discount_minor: int|string} $usageCounts */
         $usageCounts = $this->statisticsUsages()
@@ -145,10 +149,10 @@ final class EloquentLifecycleApi implements LifecycleApi
             ->first();
 
         return [
-            'total' => (int) $counts->total,
-            'active' => (int) $counts->active,
-            'upcoming' => (int) $counts->upcoming,
-            'expired' => (int) $counts->expired,
+            'total' => $total,
+            'active' => $active,
+            'upcoming' => $upcoming,
+            'expired' => $expired,
             'manual_redemptions' => (int) $usageCounts->manual_redemptions,
             'total_discount_minor' => (int) $usageCounts->total_discount_minor,
         ];
