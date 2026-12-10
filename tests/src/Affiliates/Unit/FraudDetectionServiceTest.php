@@ -26,7 +26,7 @@ beforeEach(function (): void {
     $this->service = app(FraudApi::class);
 
     $this->affiliate = Affiliate::create([
-        'code' => 'FRAUD-' . uniqid(),
+        'code' => 'FRAUD-'.uniqid(),
         'name' => 'Fraud Test Affiliate',
         'contact_email' => 'fraud@example.com',
         'status' => Active::class,
@@ -61,8 +61,8 @@ describe('AnalyzeFraud', function (): void {
                 'HTTP_USER_AGENT' => 'Mozilla/5.0 Velocity Test',
             ]);
 
-            $cacheKey = "fraud:clicks:{$this->affiliate->id}:" . IpHasher::hash('192.168.1.100');
-            Cache::put($cacheKey, 5, now()->addHour());
+            $cacheKey = "fraud:clicks:{$this->affiliate->id}:".IpHasher::hash('192.168.1.100');
+            Cache::store('affiliate-fraud-clicks')->put($cacheKey, 5, now()->addHour());
 
             $result = $this->service->analyzeClick((string) $this->affiliate->getKey(), $request->ip(), $request->userAgent());
 
@@ -82,15 +82,15 @@ describe('AnalyzeFraud', function (): void {
                 'HTTP_USER_AGENT' => 'Mozilla/5.0 Counter Test',
             ]);
 
-            $cacheKey = "fraud:clicks:{$this->affiliate->id}:" . IpHasher::hash('192.168.1.200');
+            $cacheKey = "fraud:clicks:{$this->affiliate->id}:".IpHasher::hash('192.168.1.200');
 
             $this->service->analyzeClick((string) $this->affiliate->getKey(), $request->ip(), $request->userAgent());
 
-            expect(Cache::get($cacheKey))->toBe(1);
+            expect(Cache::store('affiliate-fraud-clicks')->get($cacheKey))->toBe(1);
 
             $this->service->analyzeClick((string) $this->affiliate->getKey(), $request->ip(), $request->userAgent());
 
-            expect(Cache::get($cacheKey))->toBe(2);
+            expect(Cache::store('affiliate-fraud-clicks')->get($cacheKey))->toBe(2);
         });
 
         test('respects velocity disabled config', function (): void {
@@ -101,8 +101,8 @@ describe('AnalyzeFraud', function (): void {
                 'HTTP_USER_AGENT' => 'Mozilla/5.0',
             ]);
 
-            $cacheKey = "fraud:clicks:{$this->affiliate->id}:" . IpHasher::hash('192.168.1.1');
-            Cache::put($cacheKey, 1000, now()->addHour());
+            $cacheKey = "fraud:clicks:{$this->affiliate->id}:".IpHasher::hash('192.168.1.1');
+            Cache::store('affiliate-fraud-clicks')->put($cacheKey, 1000, now()->addHour());
 
             $result = $this->service->analyzeClick((string) $this->affiliate->getKey(), $request->ip(), $request->userAgent());
 
