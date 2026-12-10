@@ -8,10 +8,8 @@ use AIArmada\Cart\Cart;
 use AIArmada\Cart\Conditions\CartCondition;
 use AIArmada\Cart\Features\Conditions\Models\Condition;
 use AIArmada\Cart\Runtime\CartOwnerIdentity;
-use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -21,7 +19,6 @@ final class ActiveGlobalConditions
     public static function forCart(Cart $cart): Collection
     {
         $query = Condition::query()->global();
-        $ownerIdColumn = OwnerTupleColumns::forModelClass(Condition::class)->ownerIdColumn;
 
         if (Condition::ownerScopingEnabled()) {
             $storage = $cart->storage();
@@ -40,7 +37,7 @@ final class ActiveGlobalConditions
             $query->forOwner($owner, OwnerScopeConfigFactory::fromConfig('cart.owner')->includeGlobal);
         }
 
-        return $query->orderBy(new IdentifierExpression('CASE WHEN %s IS NULL THEN 1 ELSE 0 END', [$ownerIdColumn]))->orderBy('id')->get();
+        return $query->orderByRaw('CASE WHEN owner_id IS NULL THEN 1 ELSE 0 END')->orderBy('id')->get();
     }
 
     /**
