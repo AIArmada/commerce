@@ -9,7 +9,6 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Jnt\Contracts\CarrierTransportFactory;
-use AIArmada\Jnt\Contracts\StatusMappingStrategyInterface;
 use AIArmada\Jnt\Contracts\TrackingReader;
 use AIArmada\Jnt\Contracts\WaybillWriter;
 use AIArmada\Jnt\Drivers\HttpCarrierTransportFactory;
@@ -21,30 +20,16 @@ use AIArmada\Jnt\EntryPoints\Commands\Orders\OrderCancelCommand;
 use AIArmada\Jnt\EntryPoints\Commands\Orders\OrderCreateCommand;
 use AIArmada\Jnt\EntryPoints\Commands\Orders\OrderPrintCommand;
 use AIArmada\Jnt\EntryPoints\Commands\Tracking\OrderTrackCommand;
-use AIArmada\Jnt\Events\JntOrderStatusChanged;
-use AIArmada\Jnt\Features\Notifications\EntryPoints\Listeners\SendShipmentNotifications;
-use AIArmada\Jnt\Features\Tracking\Actions\JntTrackingService;
-use AIArmada\Jnt\Features\Tracking\Api\ReadTrackingStatus;
 use AIArmada\Jnt\Features\Tracking\Api\TrackingPollCache;
-use AIArmada\Jnt\Features\Tracking\EntryPoints\Commands\WebhookTestCommand;
-use AIArmada\Jnt\Features\Tracking\EntryPoints\Jobs\ProcessJntWebhook;
-use AIArmada\Jnt\Features\Tracking\EntryPoints\Webhooks\JntSpatieSignatureValidator;
-use AIArmada\Jnt\Features\Tracking\EntryPoints\Webhooks\JntWebhookProfile;
-use AIArmada\Jnt\Features\Tracking\EntryPoints\Webhooks\JntWebhookResponse;
-use AIArmada\Jnt\Features\Tracking\Support\JntStatusMapper;
-use AIArmada\Jnt\Features\Tracking\Support\WebhookService;
 use AIArmada\Jnt\Platform\ExtensionRegistry;
 use AIArmada\Jnt\Platform\FeatureCatalog;
 use AIArmada\Jnt\Platform\FeatureModule;
 use AIArmada\Jnt\Services\JntExpressService;
-use AIArmada\Jnt\Support\StatusMappingStrategyRegistry;
 use AIArmada\Shipping\ShippingManager;
 use Illuminate\Contracts\Foundation\Application;
-use Illuminate\Support\Facades\Event;
 use RuntimeException;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
-use Spatie\WebhookClient\Models\WebhookCall;
 use Spatie\WebhookClient\WebhookClientServiceProvider;
 
 class JntServiceProvider extends PackageServiceProvider
@@ -62,7 +47,6 @@ class JntServiceProvider extends PackageServiceProvider
                 OrderTrackCommand::class,
                 OrderCancelCommand::class,
                 OrderPrintCommand::class,
-                WebhookTestCommand::class,
             ]);
     }
 
@@ -79,7 +63,6 @@ class JntServiceProvider extends PackageServiceProvider
             }
         }
 
-        $this->configureSpatieWebhookClient();
         $this->registerSpatieWebhookClient();
         $this->registerServices();
         $this->registerOptionalIntegrations();
@@ -113,7 +96,6 @@ class JntServiceProvider extends PackageServiceProvider
         $this->assertOwnerResolverConfigured();
         $this->registerCartConditionProvider();
         $this->registerShippingDriver();
-        $this->registerEventListeners();
     }
 
     protected function assertOwnerResolverConfigured(): void
@@ -129,59 +111,6 @@ class JntServiceProvider extends PackageServiceProvider
         if ($this->app->make(OwnerResolverInterface::class) instanceof NullOwnerResolver) {
             throw new RuntimeException('jnt.owner.enabled requires a real OwnerResolverInterface binding; NullOwnerResolver cannot scope tenants.');
         }
-    }
-
-    protected function configureSpatieWebhookClient(): void
-    {
-        if (! config('jnt.webhooks.enabled', true)) {
-            return;
-        }
-
-        if (! class_exists(WebhookCall::class)) {
-            return;
-        }
-
-        $configName = 'jnt.webhooks.status';
-
-        $configs = config('webhook-client.configs', []);
-
-        if (! is_array($configs)) {
-            $configs = [];
-        }
-
-        $configs = array_values(array_filter($configs, static function (mixed $existingConfig): bool {
-            if (! is_array($existingConfig)) {
-                return false;
-            }
-
-            $processWebhookJob = $existingConfig['process_webhook_job'] ?? null;
-
-            return is_string($processWebhookJob) && $processWebhookJob !== '';
-        }));
-
-        foreach ($configs as $existingConfig) {
-            if (is_array($existingConfig) && ($existingConfig['name'] ?? null) === $configName) {
-                return;
-            }
-        }
-
-        $configs[] = [
-            'name' => $configName,
-            'signing_secret' => (string) config('jnt.private_key', ''),
-            'signature_header_name' => 'digest',
-            'signature_validator' => JntSpatieSignatureValidator::class,
-            'webhook_profile' => JntWebhookProfile::class,
-            'webhook_response' => JntWebhookResponse::class,
-            'webhook_model' => WebhookCall::class,
-            'store_headers' => [
-                'digest',
-            ],
-            'process_webhook_job' => ProcessJntWebhook::class,
-        ];
-
-        config([
-            'webhook-client.configs' => $configs,
-        ]);
     }
 
     protected function registerServices(): void
@@ -201,29 +130,6 @@ class JntServiceProvider extends PackageServiceProvider
 
         $this->app->alias(JntExpressService::class, 'jnt-express');
 
-        $this->app->bind(WebhookService::class, fn (Application $app): WebhookService => new WebhookService(
-            privateKey: $app->make('config')->get('jnt.private_key'),
-        ));
-
-        $this->app->singleton(JntStatusMapper::class, fn (): JntStatusMapper => new JntStatusMapper);
-        $this->app->alias(JntStatusMapper::class, 'jnt.status-mapper');
-        $this->app->bind(StatusMappingStrategyInterface::class, fn (Application $app): StatusMappingStrategyInterface => $app->make(JntStatusMapper::class));
-
-        $this->app->singleton(StatusMappingStrategyRegistry::class, function (): StatusMappingStrategyRegistry {
-            $registry = new StatusMappingStrategyRegistry;
-
-            $registry->register(app(JntStatusMapper::class));
-
-            return $registry;
-        });
-
-        $this->app->bind(JntTrackingService::class, fn (Application $app): JntTrackingService => new JntTrackingService(
-            expressService: $app->make(JntExpressService::class),
-            statusMapper: $app->make(JntStatusMapper::class),
-        ));
-        $this->app->alias(JntTrackingService::class, 'jnt.tracking');
-        $this->app->bind(ReadTrackingStatus::class, fn (Application $app): ReadTrackingStatus => $app->make(JntTrackingService::class));
-        $this->app->bind(TrackingReader::class, fn (Application $app): TrackingReader => $app->make(JntTrackingService::class));
         $this->app->bind(WaybillWriter::class, LocalWaybillWriter::class);
     }
 
@@ -272,17 +178,5 @@ class JntServiceProvider extends PackageServiceProvider
         $shippingManager = $this->app->make(ShippingManager::class);
 
         $shippingManager->extend('jnt', fn (Application $app): JntShippingDriver => $app->make(JntShippingDriver::class));
-    }
-
-    protected function registerEventListeners(): void
-    {
-        if (! config('jnt.notifications.enabled', true)) {
-            return;
-        }
-
-        Event::listen(
-            JntOrderStatusChanged::class,
-            SendShipmentNotifications::class
-        );
     }
 }
