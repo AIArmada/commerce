@@ -28,7 +28,7 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class CheckoutReservationService implements CheckoutReservationServiceInterface
+final readonly class CheckoutReservationService implements CheckoutReservationServiceInterface
 {
     public function __construct(
         private readonly InventoryAllocationService $allocationService,

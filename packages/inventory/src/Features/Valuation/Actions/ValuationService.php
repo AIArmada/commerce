@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class ValuationService
+final readonly class ValuationService
 {
     public function __construct(
         private FifoCostingMethod $fifoCostingMethod,

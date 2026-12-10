@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class BackorderService
+final readonly class BackorderService
 {
     public function create(
         Model $model,

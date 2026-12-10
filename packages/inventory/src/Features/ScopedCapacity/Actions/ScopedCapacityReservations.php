@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class ScopedCapacityReservations implements ScopedCapacityReservationServiceInterface
+final readonly class ScopedCapacityReservations implements ScopedCapacityReservationServiceInterface
 {
     /** @param list<ScopedCapacityLine> $lines */
     public function reserve(string $reference, array $lines, int $ttlSeconds): ScopedCapacityOutcome

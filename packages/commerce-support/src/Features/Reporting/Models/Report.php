@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
+use LogicException;
 
 /**
  * @property string $id
@@ -71,7 +72,10 @@ class Report extends Model
 
     public function getTable(): string
     {
-        return config('commerce-support.database.tables.reports', 'reports');
+        return match (config('commerce-support.database.tables.reports', 'reports')) {
+            'reports' => 'reports',
+            default => throw new LogicException('Unknown commerce-support reports table name.'),
+        };
     }
 
     protected function casts(): array

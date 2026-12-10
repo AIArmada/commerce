@@ -11,7 +11,7 @@ use Illuminate\Database\ConnectionInterface;
 use LogicException;
 use Throwable;
 
-final class CrossConnectionTransaction
+final readonly class CrossConnectionTransaction
 {
     /**
      * Run the child write while a lock transaction on the lock connection is open.

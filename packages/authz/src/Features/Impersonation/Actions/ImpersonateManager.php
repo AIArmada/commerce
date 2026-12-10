@@ -77,12 +77,6 @@ final readonly class ImpersonateManager implements ImpersonationApi
         return $user === null ? null : (string) $user->getAuthIdentifier();
     }
 
-    /**
-     * Take impersonation of a user.
-     *
-     * Authorization requires the current authenticated identity, an allowed
-     * impersonator and target, and an accessible tenant scope.
-     */
     public function take(string | int $fromId, string | int $toId, ?string $guardName = null, ?string $backTo = null): bool
     {
         if ($this->isImpersonating()) {

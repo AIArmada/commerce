@@ -47,6 +47,9 @@ keywords:
 
 - Inventory factories resolve the default polymorphic product type lazily from `inventory.models.product`, or the installed Products model, respecting the morph map. Standalone consumers without Products must configure a model or supply an explicit inventoryable type. Supply a real inventoryable ID when testing model relations or real inventory operations; factory-generated UUIDs are suitable only for isolated record tests.
 
+## Model state contracts
+- Trait initialization can run before `HasAttributes` merges `casts()`. `HasStates::initializeHasStates()` merges the model casts itself so the state caster resolves the morph alias instead of the raw state FQN.
+
 ## Decide fast
 - Use when: Stock, allocation, costing, or replenishment.
 - Skip when: Admin UI — see filament-inventory.

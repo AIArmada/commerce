@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class FifoCostService
+final readonly class FifoCostService
 {
     public function addLayer(
         Model $model,

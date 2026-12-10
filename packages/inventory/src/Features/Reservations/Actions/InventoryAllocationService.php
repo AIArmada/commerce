@@ -27,7 +27,7 @@ use Illuminate\Support\Facades\Event;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class InventoryAllocationService implements CartStockReservations
+final readonly class InventoryAllocationService implements CartStockReservations
 {
     public function __construct(
         private StockAvailability $availability,

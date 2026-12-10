@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-final class LocationTreeService
+final readonly class LocationTreeService
 {
     /**
      * @return Collection<int, InventoryLocation>

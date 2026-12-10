@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-final class RewardBenefitStockLedger
+final readonly class RewardBenefitStockLedger
 {
     /**
      * @return array{capacity: int, reserved: int, consumed: int, available: int}

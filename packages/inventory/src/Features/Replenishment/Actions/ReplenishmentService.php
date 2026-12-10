@@ -22,7 +22,7 @@ use InvalidArgumentException;
 use OverflowException;
 use RuntimeException;
 
-final class ReplenishmentService
+final readonly class ReplenishmentService
 {
     public function __construct(
         private DemandForecastService $demandForecastService

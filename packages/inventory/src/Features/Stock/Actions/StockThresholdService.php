@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
-final class StockThresholdService
+final readonly class StockThresholdService
 {
     public function evaluateThresholds(InventoryLevel $level): AlertStatus
     {

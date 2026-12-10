@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-final class DemandForecastService
+final readonly class DemandForecastService
 {
     public function recordDemand(
         Model $model,

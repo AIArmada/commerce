@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class WeightedAverageCostService
+final readonly class WeightedAverageCostService
 {
     /**
      * Record a purchase and update weighted average.

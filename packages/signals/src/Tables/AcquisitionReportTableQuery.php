@@ -8,13 +8,6 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
-/**
- * Filament table base-query seam for the acquisition report.
- *
- * The factory returns a fresh read-only base query; Filament composes
- * search, sort, filter, and pagination on it server-side. Implementations
- * must not mutate domain state through the returned builder.
- */
 interface AcquisitionReportTableQuery
 {
     /** @return Closure(): Builder<SignalEvent> */

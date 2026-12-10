@@ -7,7 +7,7 @@ namespace AIArmada\Addressing\Features\ReferenceIntegrity\Actions;
 use Illuminate\Database\Connection;
 use InvalidArgumentException;
 
-final class ReadOnlyReferenceSnapshot
+final readonly class ReadOnlyReferenceSnapshot
 {
     /**
      * @template T

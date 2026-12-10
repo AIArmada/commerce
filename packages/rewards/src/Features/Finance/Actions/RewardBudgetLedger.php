@@ -18,7 +18,7 @@ use Illuminate\Database\QueryException;
 use InvalidArgumentException;
 use RuntimeException;
 
-final class RewardBudgetLedger
+final readonly class RewardBudgetLedger
 {
     public static function connection(): ConnectionInterface
     {
