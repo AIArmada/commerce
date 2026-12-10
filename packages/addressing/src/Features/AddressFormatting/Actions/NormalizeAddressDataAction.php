@@ -6,19 +6,21 @@ namespace AIArmada\Addressing\Features\AddressFormatting\Actions;
 
 use AIArmada\Addressing\Contracts\AddressNormalizer;
 use AIArmada\Addressing\Data\AddressData;
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
-use AIArmada\Addressing\Features\Geography\Models\City;
-use AIArmada\Addressing\Features\Geography\Models\State;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Addressing\Support\AddressCountryResolver;
 use AIArmada\Addressing\Support\RequestCache;
 use AIArmada\Addressing\Support\SchemaTableCache;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
 final readonly class NormalizeAddressDataAction implements AddressNormalizer
 {
-    public function __construct(private AddressCountryResolver $countryResolver) {}
+    public function __construct(
+        private AddressCountryResolver $countryResolver,
+        private GeographyAdminApi $geography,
+    ) {}
 
     /** @param array<array-key, mixed> $data */
     public function normalize(array $data): AddressData
@@ -68,7 +70,7 @@ final readonly class NormalizeAddressDataAction implements AddressNormalizer
     {
         if ($address->countryId !== null) {
             return $this->findExplicitReference(
-                AddressCountry::class,
+                ModelClassGuard::assertModelClass($this->geography->countryModelClass()),
                 $address->countryId,
                 'country',
             );
@@ -80,7 +82,7 @@ final readonly class NormalizeAddressDataAction implements AddressNormalizer
             return $country;
         }
 
-        $countryClass = AddressCountry::class;
+        $countryClass = ModelClassGuard::assertModelClass($this->geography->countryModelClass());
 
         if (! $this->modelTableExists($countryClass)) {
             return null;
@@ -98,7 +100,7 @@ final readonly class NormalizeAddressDataAction implements AddressNormalizer
 
     private function resolveState(AddressData $address, ?string $countryId): ?Model
     {
-        $stateClass = State::class;
+        $stateClass = ModelClassGuard::assertModelClass($this->geography->stateModelClass());
 
         if (! $this->modelTableExists($stateClass)) {
             return null;
@@ -130,7 +132,7 @@ final readonly class NormalizeAddressDataAction implements AddressNormalizer
 
     private function resolveCity(AddressData $address, ?string $countryId, ?string $stateId): ?Model
     {
-        $cityClass = City::class;
+        $cityClass = ModelClassGuard::assertModelClass($this->geography->cityModelClass());
 
         if (! $this->modelTableExists($cityClass)) {
             return null;

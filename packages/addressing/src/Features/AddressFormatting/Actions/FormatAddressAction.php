@@ -7,15 +7,17 @@ namespace AIArmada\Addressing\Features\AddressFormatting\Actions;
 use AIArmada\Addressing\Contracts\AddressFormatter;
 use AIArmada\Addressing\Contracts\AddressNormalizer;
 use AIArmada\Addressing\Data\AddressData;
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Addressing\Support\AddressLineFilter;
 use AIArmada\Addressing\Support\CountryAddressFormatterResolver;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 
 final readonly class FormatAddressAction implements AddressFormatter
 {
     public function __construct(
         private CountryAddressFormatterResolver $countryFormatters,
         private AddressNormalizer $normalizer,
+        private GeographyAdminApi $geography,
     ) {}
 
     public function format(AddressData $address): string
@@ -66,7 +68,7 @@ final readonly class FormatAddressAction implements AddressFormatter
 
     private function countryNameForCode(string $code): ?string
     {
-        $countryClass = AddressCountry::class;
+        $countryClass = ModelClassGuard::assertModelClass($this->geography->countryModelClass());
 
         $name = $countryClass::query()
             ->where('iso2', mb_strtoupper(mb_trim($code)))

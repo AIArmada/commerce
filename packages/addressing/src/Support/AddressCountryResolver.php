@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace AIArmada\Addressing\Support;
 
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
 final class AddressCountryResolver
 {
+    public function __construct(private GeographyAdminApi $geography) {}
+
     public function resolve(mixed $country): ?Model
     {
-        $countryClass = AddressCountry::class;
+        $countryClass = ModelClassGuard::assertModelClass($this->geography->countryModelClass());
 
         if ($country instanceof $countryClass) {
             return $country;

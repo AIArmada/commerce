@@ -7,10 +7,9 @@ namespace AIArmada\Addressing\Features\AddressLifecycle\Support;
 use AIArmada\Addressing\Data\AddressData;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\AddressAreaAssignment;
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
-use AIArmada\Addressing\Features\Geography\Models\State;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Addressing\Geography\Malaysia\MalaysiaAddressComponents;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use Illuminate\Database\Eloquent\Model;
 
 final class AddressPackageData
@@ -90,8 +89,9 @@ final class AddressPackageData
             return null;
         }
 
-        $country = AddressCountry::query()->find($countryId);
-        $code = $country instanceof AddressCountry ? self::clean($country->getAttribute('iso2')) : null;
+        $countryClass = ModelClassGuard::assertModelClass(app(GeographyAdminApi::class)->countryModelClass());
+        $country = $countryClass::query()->find($countryId);
+        $code = $country instanceof Model ? self::clean($country->getAttribute('iso2')) : null;
 
         return $code === null ? null : mb_strtoupper($code);
     }
@@ -120,9 +120,10 @@ final class AddressPackageData
             return null;
         }
 
-        $state = State::query()->find($stateId);
+        $stateClass = ModelClassGuard::assertModelClass(app(GeographyAdminApi::class)->stateModelClass());
+        $state = $stateClass::query()->find($stateId);
 
-        return $state instanceof State ? self::clean($state->getAttribute('name')) : null;
+        return $state instanceof Model ? self::clean($state->getAttribute('name')) : null;
     }
 
     /**
@@ -135,7 +136,7 @@ final class AddressPackageData
         if ($assignment instanceof AddressAreaAssignment) {
             $area = $assignment->relationLoaded('area') ? $assignment->getRelation('area') : null;
 
-            if ($area instanceof AddressArea) {
+            if ($area instanceof Model) {
                 return self::clean($area->getAttribute('name'));
             }
 
@@ -169,7 +170,7 @@ final class AddressPackageData
         if ($assignment instanceof AddressAreaAssignment) {
             $area = $assignment->relationLoaded('area') ? $assignment->getRelation('area') : null;
 
-            if ($area instanceof AddressArea) {
+            if ($area instanceof Model) {
                 return [
                     'name' => self::clean($area->getAttribute('name')),
                     'type' => self::clean($area->getAttribute('type')),
@@ -229,9 +230,10 @@ final class AddressPackageData
             return null;
         }
 
-        $area = AddressArea::query()->find($id);
+        $areaClass = ModelClassGuard::assertModelClass(app(GeographyAdminApi::class)->areaModelClass());
+        $area = $areaClass::query()->find($id);
 
-        return $area instanceof AddressArea ? $area : null;
+        return $area instanceof Model ? $area : null;
     }
 
     private static function idString(mixed $id): ?string

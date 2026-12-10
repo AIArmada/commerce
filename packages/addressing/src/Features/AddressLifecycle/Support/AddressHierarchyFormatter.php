@@ -6,10 +6,11 @@ namespace AIArmada\Addressing\Features\AddressLifecycle\Support;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\AddressAreaAssignment;
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Addressing\Support\AddressFormatRenderer;
 use AIArmada\Addressing\Support\LocationLevelLabels;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
 final class AddressHierarchyFormatter
@@ -230,7 +231,7 @@ final class AddressHierarchyFormatter
         }
 
         if ($missing !== []) {
-            $areaClass = AddressArea::class;
+            $areaClass = ModelClassGuard::assertModelClass(app(GeographyAdminApi::class)->areaModelClass());
             $areaNames = $areaClass::query()
                 ->whereKey(array_values(array_unique($missing)))
                 ->pluck('name', 'id')
@@ -312,9 +313,10 @@ final class AddressHierarchyFormatter
             return null;
         }
 
-        $country = AddressCountry::query()->find($countryId);
+        $countryClass = ModelClassGuard::assertModelClass(app(GeographyAdminApi::class)->countryModelClass());
+        $country = $countryClass::query()->find($countryId);
 
-        return $country instanceof AddressCountry ? self::clean($country->getAttribute('name')) : null;
+        return $country instanceof Model ? self::clean($country->getAttribute('name')) : null;
     }
 
     private static function clean(mixed $value): ?string

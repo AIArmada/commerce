@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Addressing\Support;
 
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
-use AIArmada\Addressing\Features\Geography\Models\City;
-use AIArmada\Addressing\Features\Geography\Models\State;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use Illuminate\Support\Str;
 
 final class LocationSlugSegments
@@ -62,7 +60,8 @@ final class LocationSlugSegments
             return null;
         }
 
-        $resolved = AddressArea::query()->whereKey($areaId)->value('name');
+        $areaClass = ModelClassGuard::assertModelClass(app(GeographyAdminApi::class)->areaModelClass());
+        $resolved = $areaClass::query()->whereKey($areaId)->value('name');
 
         return is_string($resolved) && mb_trim($resolved) !== '' ? $resolved : null;
     }
@@ -75,7 +74,8 @@ final class LocationSlugSegments
             return null;
         }
 
-        $resolved = City::query()->whereKey($cityId)->value('name');
+        $cityClass = ModelClassGuard::assertModelClass(app(GeographyAdminApi::class)->cityModelClass());
+        $resolved = $cityClass::query()->whereKey($cityId)->value('name');
 
         return is_string($resolved) && mb_trim($resolved) !== '' ? $resolved : null;
     }
@@ -88,7 +88,8 @@ final class LocationSlugSegments
             return null;
         }
 
-        $resolved = State::query()->whereKey($stateId)->value('name');
+        $stateClass = ModelClassGuard::assertModelClass(app(GeographyAdminApi::class)->stateModelClass());
+        $resolved = $stateClass::query()->whereKey($stateId)->value('name');
 
         return is_string($resolved) && mb_trim($resolved) !== '' ? $resolved : null;
     }
@@ -115,7 +116,8 @@ final class LocationSlugSegments
         $countryId = self::uuidValue($address['country_id'] ?? null);
 
         if ($countryId !== null) {
-            $resolved = AddressCountry::query()->whereKey($countryId)->value('iso2');
+            $countryClass = ModelClassGuard::assertModelClass(app(GeographyAdminApi::class)->countryModelClass());
+            $resolved = $countryClass::query()->whereKey($countryId)->value('iso2');
 
             if (is_string($resolved) && mb_trim($resolved) !== '') {
                 return mb_trim($resolved);
