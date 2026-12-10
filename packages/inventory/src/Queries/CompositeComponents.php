@@ -74,11 +74,15 @@ final class CompositeComponents
      */
     public static function resolveInventoryModel(array $component): ?Model
     {
-        $type = $component['inventoryable_type'];
+        return self::resolveInventoryIdentity($component['inventoryable_type'], $component['inventoryable_id']);
+    }
+
+    public static function resolveInventoryIdentity(string $type, string $id): ?Model
+    {
         $class = Relation::getMorphedModel($type) ?? $type;
 
         return self::isAllowedInventoryableClass($class)
-            ? self::findOwned($class, $component['inventoryable_id'])
+            ? self::findOwned($class, $id)
             : null;
     }
 

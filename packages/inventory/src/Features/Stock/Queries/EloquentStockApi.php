@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Inventory\Features\Stock\Queries;
 
 use AIArmada\CommerceSupport\Support\LikeSearch;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Inventory\Data\InventoryLevelData;
 use AIArmada\Inventory\Data\InventoryLocationData;
 use AIArmada\Inventory\Data\InventoryMovementData;
@@ -23,7 +24,9 @@ use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
+use AIArmada\Inventory\Queries\CompositeComponents;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
+use AIArmada\Orders\Models\Order;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,6 +34,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
+use Throwable;
 
 final readonly class EloquentStockApi implements StockApi
 {
@@ -43,6 +47,7 @@ final readonly class EloquentStockApi implements StockApi
         private MovementAnalysisReport $movementAnalysisReport,
         private InventoryStockQuery $stockQuery,
         private SetDefaultInventoryQuantity $setDefaultInventoryQuantity,
+        private FulfillmentLocationService $fulfillmentLocations,
     ) {}
 
     /** @return class-string<Model> */
@@ -185,6 +190,64 @@ final readonly class EloquentStockApi implements StockApi
         return $level === null ? null : $this->levelLabel($level);
     }
 
+    public function ownerScopingEnabled(): bool
+    {
+        return InventoryOwnerScope::isEnabled();
+    }
+
+    public function inventoryComponentIdentityAvailable(string $inventoryableType, string $inventoryableId): bool
+    {
+        $model = CompositeComponents::resolveInventoryIdentity($inventoryableType, $inventoryableId);
+
+        return $model !== null && $model->getMorphClass() === $inventoryableType;
+    }
+
+    public function activeLocationForOwner(string $locationId, ?string $ownerType, string | int | null $ownerId): ?InventoryLocationData
+    {
+        try {
+            $owner = OwnerContext::fromTypeAndIdOrFail($ownerType, $ownerId);
+        } catch (Throwable) {
+            return null;
+        }
+
+        $location = OwnerContext::withOwner(
+            $owner,
+            static fn (): ?InventoryLocation => InventoryOwnerScope::forMutation(
+                InventoryLocation::query()
+            )->whereKey($locationId)->where('is_active', true)->first(),
+        );
+
+        return $location instanceof InventoryLocation ? $this->locationData($location) : null;
+    }
+
+    public function canFulfillOrderAtLocation(string $orderId, string $locationId): bool
+    {
+        $order = Order::query()->findOrFail($orderId);
+        $owner = OwnerContext::fromTypeAndIdOrFail($order->owner_type, $order->owner_id);
+        $service = $this->fulfillmentLocations;
+
+        $canFulfill = OwnerContext::withOwner(
+            $owner,
+            static fn (): bool => $service->canFulfillAtLocation($order, $locationId),
+        );
+
+        return $canFulfill === true;
+    }
+
+    public function bestFulfillmentLocationForOrder(string $orderId): ?InventoryLocationData
+    {
+        $order = Order::query()->findOrFail($orderId);
+        $owner = OwnerContext::fromTypeAndIdOrFail($order->owner_type, $order->owner_id);
+        $service = $this->fulfillmentLocations;
+
+        $location = OwnerContext::withOwner(
+            $owner,
+            static fn (): ?InventoryLocation => $service->getBestFulfillmentLocation($order),
+        );
+
+        return $location instanceof InventoryLocation ? $this->locationData($location) : null;
+    }
+
     public function receiveStock(string $inventoryableType, string $inventoryableId, string $locationId, int $quantity, ?string $reason, ?string $note, ?string $userId, ?string $occurredAt): InventoryMovementData
     {
         return $this->movementData($this->inventory->receive(
@@ -195,6 +258,17 @@ final readonly class EloquentStockApi implements StockApi
             note: $note,
             userId: $userId,
             occurredAt: $occurredAt === null ? null : CarbonImmutable::parse($occurredAt),
+        ));
+    }
+
+    public function receiveStockAtDefault(string $inventoryableType, string $inventoryableId, int $quantity, ?string $reason, ?string $note, ?string $userId): InventoryMovementData
+    {
+        return $this->movementData($this->inventory->receiveAtDefault(
+            model: $this->item($inventoryableType, $inventoryableId),
+            quantity: $quantity,
+            reason: $reason,
+            note: $note,
+            userId: $userId,
         ));
     }
 
@@ -325,6 +399,12 @@ final readonly class EloquentStockApi implements StockApi
             id: (string) $location->getKey(),
             name: (string) $location->name,
             code: (string) $location->code,
+            line1: $location->line1,
+            line2: $location->line2,
+            city: $location->city,
+            state: $location->state,
+            postcode: $location->postcode,
+            country: $location->country,
         );
     }
 

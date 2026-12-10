@@ -10,5 +10,11 @@ final readonly class InventoryLocationData
         public string $id,
         public string $name,
         public string $code,
+        public ?string $line1 = null,
+        public ?string $line2 = null,
+        public ?string $city = null,
+        public ?string $state = null,
+        public ?string $postcode = null,
+        public ?string $country = null,
     ) {}
 }

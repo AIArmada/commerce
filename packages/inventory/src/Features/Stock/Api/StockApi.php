@@ -56,7 +56,19 @@ interface StockApi
 
     public function levelLabelForMutation(string $levelId): ?string;
 
+    public function ownerScopingEnabled(): bool;
+
+    public function inventoryComponentIdentityAvailable(string $inventoryableType, string $inventoryableId): bool;
+
+    public function activeLocationForOwner(string $locationId, ?string $ownerType, string | int | null $ownerId): ?InventoryLocationData;
+
+    public function canFulfillOrderAtLocation(string $orderId, string $locationId): bool;
+
+    public function bestFulfillmentLocationForOrder(string $orderId): ?InventoryLocationData;
+
     public function receiveStock(string $inventoryableType, string $inventoryableId, string $locationId, int $quantity, ?string $reason, ?string $note, ?string $userId, ?string $occurredAt): InventoryMovementData;
+
+    public function receiveStockAtDefault(string $inventoryableType, string $inventoryableId, int $quantity, ?string $reason, ?string $note, ?string $userId): InventoryMovementData;
 
     public function shipStock(string $inventoryableType, string $inventoryableId, string $locationId, int $quantity, ?string $reason, ?string $note, ?string $userId, ?string $occurredAt): InventoryMovementData;
 
