@@ -47,6 +47,8 @@ final class Link extends Model
 
     protected static string $ownerScopeConfigKey = 'links.owner';
 
+    protected $table = 'tracked_links';
+
     /** @var list<string> */
     protected $fillable = [
         'name',
@@ -89,14 +91,6 @@ final class Link extends Model
         'first_clicked_at' => 'immutable_datetime',
         'last_clicked_at' => 'immutable_datetime',
     ];
-
-    public function getTable(): string
-    {
-        $tables = config('links.database.tables', []);
-        $prefix = config('links.database.table_prefix', '');
-
-        return $tables['links'] ?? $prefix . 'tracked_links';
-    }
 
     /**
      * @return HasMany<LinkClick, $this>

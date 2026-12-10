@@ -48,6 +48,8 @@ final class LinkClick extends Model
 
     protected static string $ownerScopeConfigKey = 'links.owner';
 
+    protected $table = 'tracked_link_clicks';
+
     /** @var list<string> */
     protected $fillable = [
         'link_id',
@@ -86,14 +88,6 @@ final class LinkClick extends Model
         'is_bot' => 'boolean',
         'properties' => 'array',
     ];
-
-    public function getTable(): string
-    {
-        $tables = config('links.database.tables', []);
-        $prefix = config('links.database.table_prefix', '');
-
-        return $tables['clicks'] ?? $prefix . 'tracked_link_clicks';
-    }
 
     /**
      * @return BelongsTo<Link, $this>

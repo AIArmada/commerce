@@ -25,8 +25,6 @@ final class DeleteLockedLink
 
     public function deleteDependents(Link $link): void
     {
-        $click = new LinkClick;
-        $click->setConnection($link->getConnectionName());
-        $click->newQuery()->withoutOwnerScope()->where('link_id', $link->getKey())->delete();
+        LinkClick::on($link->getConnectionName())->withoutOwnerScope()->where('link_id', $link->getKey())->delete();
     }
 }
