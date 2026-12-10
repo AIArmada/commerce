@@ -372,7 +372,6 @@ final readonly class EloquentSubscriptionsApi implements SubscriptionsApi
 
         $grouped = $this->ownerScopedSubscriptionQuery()
             ->whereIn('chip_status', $statuses)
-            ->toBase()
             ->selectRaw('chip_status, COUNT(*) AS aggregate')
             ->groupBy('chip_status')
             ->pluck('aggregate', 'chip_status');
