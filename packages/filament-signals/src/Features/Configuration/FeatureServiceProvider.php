@@ -8,22 +8,23 @@ use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Policie
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Policies\SignalInteractionRulePolicy;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Policies\SignalSegmentPolicy;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Policies\TrackedPropertyPolicy;
-use AIArmada\FilamentSignals\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInteractionRule;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
 use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
-        $app->bind(Api\TrackedPropertyResourceAccess::class, Queries\TrackedPropertyResourceAuthorization::class);
+        $this->app->tag(\AIArmada\FilamentSignals\Features\Configuration\Extensions\AdminPanelContribution::class, \AIArmada\FilamentSignals\Contracts\AdminPanelContribution::class);
+
+        $this->app->bind(Api\TrackedPropertyResourceAccess::class, Queries\TrackedPropertyResourceAuthorization::class);
     }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
         Gate::policy(SignalGoal::class, SignalGoalPolicy::class);
         Gate::policy(SignalSegment::class, SignalSegmentPolicy::class);

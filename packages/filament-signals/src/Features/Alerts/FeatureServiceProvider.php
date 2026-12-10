@@ -8,20 +8,21 @@ use AIArmada\FilamentSignals\Features\Alerts\Api\AlertDashboardWidgets;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Policies\SignalAlertLogPolicy;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Policies\SignalAlertRulePolicy;
 use AIArmada\FilamentSignals\Features\Alerts\Queries\AlertDashboardWidgetList;
-use AIArmada\FilamentSignals\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertLog;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertRule;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
-        $app->bind(AlertDashboardWidgets::class, AlertDashboardWidgetList::class);
+        $this->app->tag(\AIArmada\FilamentSignals\Features\Alerts\Extensions\AdminPanelContribution::class, \AIArmada\FilamentSignals\Contracts\AdminPanelContribution::class);
+
+        $this->app->bind(AlertDashboardWidgets::class, AlertDashboardWidgetList::class);
     }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
         Gate::policy(SignalAlertRule::class, SignalAlertRulePolicy::class);
         Gate::policy(SignalAlertLog::class, SignalAlertLogPolicy::class);
