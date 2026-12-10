@@ -10,65 +10,71 @@ use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use AIArmada\Growth\Api\TrackedPropertyAccess;
 use AIArmada\Growth\Models\Experiment;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Api\IngestionApi;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 final readonly class EloquentTrackedPropertyAccess implements TrackedPropertyAccess
 {
+    public function __construct(private IngestionApi $ingestionApi) {}
+
     public function trackedPropertyOwnerScopingEnabled(): bool
     {
-        return TrackedProperty::ownerScopeConfig()->enabled;
+        return $this->ingestionApi->trackedPropertyOwnerScopingEnabled();
     }
 
     public function hasWritableTrackedProperty(): bool
     {
-        if (! TrackedProperty::ownerScopeConfig()->enabled) {
-            return true;
-        }
-
-        return ExperimentOwnership::scopeOwner(TrackedProperty::query(), writable: true)->exists();
+        return $this->ingestionApi->hasWritableTrackedProperty();
     }
 
     public function trackedPropertyOwnerTypeColumn(): string
     {
-        return OwnerTupleColumns::forModelClass(TrackedProperty::class)->ownerTypeColumn;
+        return $this->ingestionApi->trackedPropertyOwnerTypeColumn();
     }
 
     public function trackedPropertyOwnerIdColumn(): string
     {
-        return OwnerTupleColumns::forModelClass(TrackedProperty::class)->ownerIdColumn;
+        return $this->ingestionApi->trackedPropertyOwnerIdColumn();
     }
 
     public function trackedPropertyForExperiment(Experiment $experiment): ?Model
     {
-        $query = Experiment::ownerScopeConfig()->enabled
-            ? OwnerUiScope::applyForRecordOwner(
-                TrackedProperty::query(),
-                $experiment,
-                recordConfigKey: 'growth.owner',
-                queryConfigKey: 'signals.owner',
-            )
-            : OwnerUiScope::apply(TrackedProperty::query());
+        $lookup = $this->trackedPropertyLookupForExperiment($experiment);
 
-        $trackedProperty = $query
-            ->whereKey($experiment->tracked_property_id)
-            ->first();
+        $attributes = $this->ingestionApi->trackedPropertyAttributesForExperimentOwner(
+            trackedPropertyId: $lookup['trackedPropertyId'],
+            experimentOwnerType: $lookup['experimentOwnerType'],
+            experimentOwnerId: $lookup['experimentOwnerId'],
+            experimentOwnerScopingEnabled: $lookup['experimentOwnerScopingEnabled'],
+            experimentOwnerAccessible: $lookup['experimentOwnerAccessible'],
+        );
 
-        return $trackedProperty instanceof TrackedProperty ? $trackedProperty : null;
+        if ($attributes === null) {
+            return null;
+        }
+
+        /** @var class-string<Model> $trackedPropertyModelClass */
+        $trackedPropertyModelClass = $this->ingestionApi->trackedPropertyModelClass();
+
+        $trackedProperty = new $trackedPropertyModelClass;
+        $trackedProperty->forceFill($attributes);
+        $trackedProperty->exists = true;
+
+        return $trackedProperty;
     }
 
     public function trackedPropertyNameForExperiment(Experiment $experiment): ?string
     {
-        $trackedProperty = $this->trackedPropertyForExperiment($experiment);
+        $lookup = $this->trackedPropertyLookupForExperiment($experiment);
 
-        if ($trackedProperty === null) {
-            return null;
-        }
-
-        $name = $trackedProperty->getAttribute('name');
-
-        return is_string($name) ? $name : (is_scalar($name) ? (string) $name : null);
+        return $this->ingestionApi->trackedPropertyNameForExperimentOwner(
+            trackedPropertyId: $lookup['trackedPropertyId'],
+            experimentOwnerType: $lookup['experimentOwnerType'],
+            experimentOwnerId: $lookup['experimentOwnerId'],
+            experimentOwnerScopingEnabled: $lookup['experimentOwnerScopingEnabled'],
+            experimentOwnerAccessible: $lookup['experimentOwnerAccessible'],
+        );
     }
 
     /**
@@ -84,9 +90,12 @@ final readonly class EloquentTrackedPropertyAccess implements TrackedPropertyAcc
         }
 
         $experimentTable = $query->getModel()->getTable();
-        $trackedPropertyTable = (new TrackedProperty)->getTable();
+        $trackedPropertyTable = $this->ingestionApi->trackedPropertyTable();
 
-        $trackedPropertyQuery = TrackedProperty::query();
+        /** @var class-string<Model> $trackedPropertyModelClass */
+        $trackedPropertyModelClass = $this->ingestionApi->trackedPropertyModelClass();
+
+        $trackedPropertyQuery = $trackedPropertyModelClass::query();
 
         $trackedPropertyQuery = $trackedPropertyQuery->withoutGlobalScope(OwnerScope::class);
 
@@ -112,8 +121,29 @@ final readonly class EloquentTrackedPropertyAccess implements TrackedPropertyAcc
     }
 
     /**
-     * @param  Builder<TrackedProperty>  $query
-     * @return Builder<TrackedProperty>
+     * @return array{trackedPropertyId: string|int|null, experimentOwnerType: string|int|null, experimentOwnerId: string|int|null, experimentOwnerScopingEnabled: bool, experimentOwnerAccessible: bool}
+     */
+    private function trackedPropertyLookupForExperiment(Experiment $experiment): array
+    {
+        $config = Experiment::ownerScopeConfig();
+
+        return [
+            'trackedPropertyId' => self::ownerTupleValue($experiment->getAttribute('tracked_property_id')),
+            'experimentOwnerType' => self::ownerTupleValue($experiment->getAttribute($config->ownerTypeColumn)),
+            'experimentOwnerId' => self::ownerTupleValue($experiment->getAttribute($config->ownerIdColumn)),
+            'experimentOwnerScopingEnabled' => $config->enabled,
+            'experimentOwnerAccessible' => $config->enabled && OwnerUiScope::canAccessRecord($experiment, null, 'growth.owner'),
+        ];
+    }
+
+    private static function ownerTupleValue(mixed $value): string | int | null
+    {
+        return is_string($value) || is_int($value) || $value === null ? $value : '';
+    }
+
+    /**
+     * @param  Builder<Model>  $query
+     * @return Builder<Model>
      */
     private function scopeTrackedPropertyQueryToExperimentOwner(
         Builder $query,
@@ -121,25 +151,26 @@ final readonly class EloquentTrackedPropertyAccess implements TrackedPropertyAcc
         string $experimentTable,
     ): Builder {
         $experimentOwnerColumns = OwnerTupleColumns::forModelClass(Experiment::class);
-        $trackedPropertyOwnerColumns = OwnerTupleColumns::forModelClass(TrackedProperty::class);
+        $trackedPropertyOwnerTypeColumn = $this->ingestionApi->trackedPropertyOwnerTypeColumn();
+        $trackedPropertyOwnerIdColumn = $this->ingestionApi->trackedPropertyOwnerIdColumn();
 
-        return $query->where(function (Builder $query) use ($experimentOwnerColumns, $experimentTable, $trackedPropertyOwnerColumns, $trackedPropertyTable): void {
+        return $query->where(function (Builder $query) use ($experimentOwnerColumns, $experimentTable, $trackedPropertyOwnerTypeColumn, $trackedPropertyOwnerIdColumn, $trackedPropertyTable): void {
             $query
-                ->where(function (Builder $ownerMatchedQuery) use ($experimentOwnerColumns, $experimentTable, $trackedPropertyOwnerColumns, $trackedPropertyTable): void {
+                ->where(function (Builder $ownerMatchedQuery) use ($experimentOwnerColumns, $experimentTable, $trackedPropertyOwnerTypeColumn, $trackedPropertyOwnerIdColumn, $trackedPropertyTable): void {
                     $ownerMatchedQuery
                         ->whereColumn(
-                            $trackedPropertyTable . '.' . $trackedPropertyOwnerColumns->ownerTypeColumn,
+                            $trackedPropertyTable . '.' . $trackedPropertyOwnerTypeColumn,
                             $experimentTable . '.' . $experimentOwnerColumns->ownerTypeColumn,
                         )
                         ->whereColumn(
-                            $trackedPropertyTable . '.' . $trackedPropertyOwnerColumns->ownerIdColumn,
+                            $trackedPropertyTable . '.' . $trackedPropertyOwnerIdColumn,
                             $experimentTable . '.' . $experimentOwnerColumns->ownerIdColumn,
                         );
                 })
-                ->orWhere(function (Builder $globalQuery) use ($experimentOwnerColumns, $experimentTable, $trackedPropertyOwnerColumns, $trackedPropertyTable): void {
+                ->orWhere(function (Builder $globalQuery) use ($experimentOwnerColumns, $experimentTable, $trackedPropertyOwnerTypeColumn, $trackedPropertyOwnerIdColumn, $trackedPropertyTable): void {
                     $globalQuery
-                        ->whereNull($trackedPropertyTable . '.' . $trackedPropertyOwnerColumns->ownerTypeColumn)
-                        ->whereNull($trackedPropertyTable . '.' . $trackedPropertyOwnerColumns->ownerIdColumn)
+                        ->whereNull($trackedPropertyTable . '.' . $trackedPropertyOwnerTypeColumn)
+                        ->whereNull($trackedPropertyTable . '.' . $trackedPropertyOwnerIdColumn)
                         ->whereNull($experimentTable . '.' . $experimentOwnerColumns->ownerTypeColumn)
                         ->whereNull($experimentTable . '.' . $experimentOwnerColumns->ownerIdColumn);
                 });
