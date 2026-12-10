@@ -10,6 +10,7 @@ use AIArmada\Seating\Features\Reservations\EntryPoints\Console\ReleaseExpiredHol
 use AIArmada\Seating\Features\Reservations\Queries\EloquentReservationsApi;
 use AIArmada\Seating\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Seating\Services\DefaultSeatAllocator;
+use Illuminate\Console\Application as Artisan;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Foundation\Application;
 
@@ -23,6 +24,12 @@ final class FeatureModule implements FeatureModuleContract
 
     public function boot(Application $app): void
     {
+        Artisan::starting(static function (Artisan $artisan): void {
+            $artisan->resolveCommands([
+                ReleaseExpiredHoldsCommand::class,
+            ]);
+        });
+
         if (! config('seating.scheduling.release_expired_holds', true)) {
             return;
         }
