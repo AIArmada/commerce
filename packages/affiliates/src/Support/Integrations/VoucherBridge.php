@@ -13,7 +13,7 @@ final class VoucherBridge
 
     public function __construct()
     {
-        $this->available = class_exists('AIArmada\\Vouchers\\Features\\Lifecycle\\Api\\LifecycleApi') && class_exists('AIArmada\\FilamentVouchers\\Resources\\VoucherResource');
+        $this->available = interface_exists('AIArmada\\Vouchers\\Features\\Lifecycle\\Api\\LifecycleApi') && class_exists('AIArmada\\FilamentVouchers\\Resources\\VoucherResource');
     }
 
     public function warm(): void {}

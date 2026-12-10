@@ -210,7 +210,10 @@ class Affiliate extends Model implements Auditable
      */
     public function contactMethods(): MorphMany
     {
-        return $this->morphMany(app(ContactMethodsApi::class)->contactMethodModelClass(), 'contactable');
+        /** @var class-string<Model> $modelClass */
+        $modelClass = app(ContactMethodsApi::class)->contactMethodModelClass();
+
+        return $this->morphMany($modelClass, 'contactable');
     }
 
     /**
@@ -218,7 +221,10 @@ class Affiliate extends Model implements Auditable
      */
     public function socialProfiles(): MorphMany
     {
-        return $this->morphMany(app(SocialProfilesApi::class)->socialProfileModelClass(), 'socialable');
+        /** @var class-string<Model> $modelClass */
+        $modelClass = app(SocialProfilesApi::class)->socialProfileModelClass();
+
+        return $this->morphMany($modelClass, 'socialable');
     }
 
     /** @param ContactMethodData|array<array-key, mixed> $data */
