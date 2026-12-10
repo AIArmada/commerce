@@ -7,8 +7,13 @@ namespace AIArmada\Chip\Features\WebhookDelivery;
 use AIArmada\Chip\Features\WebhookDelivery\Actions\WebhooksApi;
 use AIArmada\Chip\Features\WebhookDelivery\Api\PublicKeyCache;
 use AIArmada\Chip\Features\WebhookDelivery\Api\WebhookRegistrationOperations;
+use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Commands\CleanWebhooksCommand;
+use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Commands\RetryWebhooksCommand;
+use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Jobs\ProcessChipWebhook;
 use AIArmada\Chip\Features\WebhookDelivery\Persistence\CachePublicKey;
+use AIArmada\Chip\Features\WebhookDelivery\Support\WebhookOwnerBatchRunner;
 use AIArmada\Chip\Platform\FeatureModule as FeatureModuleContract;
+use Illuminate\Console\Application as Artisan;
 use Illuminate\Contracts\Foundation\Application;
 
 final class FeatureModule implements FeatureModuleContract
@@ -17,7 +22,28 @@ final class FeatureModule implements FeatureModuleContract
     {
         $app->bind(WebhookRegistrationOperations::class, WebhooksApi::class);
         $app->bind(PublicKeyCache::class, CachePublicKey::class);
+        $app->singleton(WebhookOwnerBatchRunner::class);
+
+        $configs = config('webhook-client.configs', []);
+
+        if (is_array($configs)) {
+            foreach ($configs as $index => $existingConfig) {
+                if (is_array($existingConfig) && ($existingConfig['name'] ?? null) === 'chip.webhook') {
+                    $configs[$index]['process_webhook_job'] ??= ProcessChipWebhook::class;
+                }
+            }
+
+            config(['webhook-client.configs' => $configs]);
+        }
     }
 
-    public function boot(Application $app): void {}
+    public function boot(Application $app): void
+    {
+        Artisan::starting(static function (Artisan $artisan): void {
+            $artisan->resolveCommands([
+                RetryWebhooksCommand::class,
+                CleanWebhooksCommand::class,
+            ]);
+        });
+    }
 }

@@ -14,12 +14,6 @@ use AIArmada\Chip\EntryPoints\Commands\ChipHealthCheckCommand;
 use AIArmada\Chip\EntryPoints\Http\Middleware\VerifyWebhookSignature;
 use AIArmada\Chip\EntryPoints\Listeners\StoreWebhookData;
 use AIArmada\Chip\Events\WebhookReceived;
-use AIArmada\Chip\Features\Collect\EntryPoints\Commands\PruneIdempotencyStubsCommand;
-use AIArmada\Chip\Features\Collect\EntryPoints\Commands\SyncChipRecordsFromApiCommand;
-use AIArmada\Chip\Features\Collect\Persistence\ChipCustomerDirectory;
-use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Commands\CleanWebhooksCommand;
-use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Commands\RetryWebhooksCommand;
-use AIArmada\Chip\Features\WebhookDelivery\Support\WebhookOwnerBatchRunner;
 use AIArmada\Chip\Gateways\ChipGateway;
 use AIArmada\Chip\Platform\ExtensionRegistry;
 use AIArmada\Chip\Platform\FeatureCatalog;
@@ -55,10 +49,6 @@ final class ChipServiceProvider extends PackageServiceProvider
             ->discoversMigrations()
             ->hasCommands([
                 ChipHealthCheckCommand::class,
-                RetryWebhooksCommand::class,
-                CleanWebhooksCommand::class,
-                SyncChipRecordsFromApiCommand::class,
-                PruneIdempotencyStubsCommand::class,
             ]);
     }
 
@@ -84,7 +74,6 @@ final class ChipServiceProvider extends PackageServiceProvider
         $this->registerGateway();
         $this->registerMiddleware();
         $this->registerActions();
-        $this->registerSupport();
         $this->registerFeatureModules();
     }
 
@@ -139,7 +128,6 @@ final class ChipServiceProvider extends PackageServiceProvider
             'store_headers' => [
                 'x-signature',
             ],
-            'process_webhook_job' => Features\WebhookDelivery\EntryPoints\Jobs\ProcessChipWebhook::class,
         ];
 
         config([
@@ -179,7 +167,6 @@ final class ChipServiceProvider extends PackageServiceProvider
     {
         return [
             ChipCollectService::class,
-            ChipCustomerDirectory::class,
             ChipCustomerDirectoryInterface::class,
             ChipSendService::class,
             WebhookService::class,
@@ -220,14 +207,6 @@ final class ChipServiceProvider extends PackageServiceProvider
             );
         });
 
-        $this->app->singleton(ChipCustomerDirectory::class, function ($app): ChipCustomerDirectory {
-            return new ChipCustomerDirectory(
-                $app->make(ChipCollectService::class)
-            );
-        });
-
-        $this->app->alias(ChipCustomerDirectory::class, ChipCustomerDirectoryInterface::class);
-
         $this->app->singleton(ChipSendService::class, function ($app): ChipSendService {
             return new ChipSendService(
                 $app->make(ChipSendTransport::class)
@@ -248,11 +227,6 @@ final class ChipServiceProvider extends PackageServiceProvider
     protected function registerActions(): void
     {
         $this->app->singleton(DispatchChipWebhookAction::class);
-    }
-
-    protected function registerSupport(): void
-    {
-        $this->app->singleton(WebhookOwnerBatchRunner::class);
     }
 
     protected function registerClients(): void
