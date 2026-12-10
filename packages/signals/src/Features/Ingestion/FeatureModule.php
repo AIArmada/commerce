@@ -49,6 +49,7 @@ use AIArmada\Signals\Features\Ingestion\Queries\ReadTelemetry;
 use AIArmada\Signals\Features\Ingestion\Support\CommerceSignalsIntegrationRegistrar;
 use AIArmada\Signals\Platform\FeatureModule as FeatureModuleContract;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class FeatureModule implements FeatureModuleContract
 {
@@ -86,6 +87,14 @@ final class FeatureModule implements FeatureModuleContract
 
     public function boot(Application $app): void
     {
+        Relation::morphMap([
+            'tracked_property' => Models\TrackedProperty::class,
+            'signal_session' => Models\SignalSession::class,
+            'signal_event' => Models\SignalEvent::class,
+            'signal_identity' => Models\SignalIdentity::class,
+            'signal_interaction_rule' => Models\SignalInteractionRule::class,
+        ], true);
+
         $app->make(CommerceSignalsIntegrationRegistrar::class)->boot();
     }
 }
