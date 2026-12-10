@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace AIArmada\Signals\Features\Ingestion\Extensions;
 
 use AIArmada\Signals\Contracts\ReportInterface;
-use AIArmada\Signals\Features\Ingestion\Api\PageViewReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
+use AIArmada\Signals\Tables\PageViewReportTableQuery;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
-final class PageViewReportService implements PageViewReportRead, ReportInterface
+final class PageViewReportService implements PageViewReportTableQuery, ReportInterface
 {
     public function type(): string
     {
@@ -39,7 +39,7 @@ final class PageViewReportService implements PageViewReportRead, ReportInterface
     /**
      * @return Builder<SignalEvent>
      */
-    public function getTableQuery(
+    private function getTableQuery(
         ?string $signalSegmentId = null,
         ?string $trackedPropertyId = null,
         ?CarbonImmutable $from = null,

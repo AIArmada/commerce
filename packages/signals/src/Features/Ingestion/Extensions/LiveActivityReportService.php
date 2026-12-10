@@ -9,10 +9,11 @@ use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
 use AIArmada\Signals\Support\SignalReportRevenue;
+use AIArmada\Signals\Tables\LiveActivityReportTableQuery;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
-final class LiveActivityReportService implements LiveActivityReportRead, ReportInterface
+final class LiveActivityReportService implements LiveActivityReportRead, LiveActivityReportTableQuery, ReportInterface
 {
     public function type(): string
     {
@@ -49,7 +50,7 @@ final class LiveActivityReportService implements LiveActivityReportRead, ReportI
     /**
      * @return Builder<SignalEvent>
      */
-    public function getTableQuery(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null): Builder
+    private function getTableQuery(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null): Builder
     {
         return $this->baseQuery($trackedPropertyId, $from, $until, $signalSegmentId)
             ->with(['trackedProperty', 'identity', 'session'])

@@ -10,6 +10,7 @@ use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
+use AIArmada\Signals\Tables\AcquisitionReportTableQuery;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -84,7 +85,7 @@ final class AcquisitionReport extends ReportPage implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->query(app(AcquisitionReportRead::class)->tableQuery(
+            ->query(app(AcquisitionReportTableQuery::class)->tableQuery(
                 $this->trackedPropertyId !== '' ? $this->trackedPropertyId : null,
                 $this->dateFrom,
                 $this->dateTo,
@@ -107,7 +108,7 @@ final class AcquisitionReport extends ReportPage implements HasTable
                 TextColumn::make('acquisition_campaign')
                     ->label('Campaign')
                     ->searchable(query: function (Builder $query, string $search): Builder {
-                        $applySearch = app(AcquisitionReportRead::class)->campaignSearch(
+                        $applySearch = app(AcquisitionReportTableQuery::class)->campaignSearch(
                             $this->attributionModel !== '' ? $this->attributionModel : null,
                             $this->savedReportId !== '' ? $this->savedReportId : null,
                         );

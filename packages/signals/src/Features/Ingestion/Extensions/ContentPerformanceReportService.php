@@ -13,12 +13,13 @@ use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use AIArmada\Signals\Support\SignalCurrency;
 use AIArmada\Signals\Support\SignalReportRevenue;
+use AIArmada\Signals\Tables\ContentPerformanceReportTableQuery;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\LazyCollection;
 
-final class ContentPerformanceReportService implements ContentPerformanceReportRead, ReportInterface
+final class ContentPerformanceReportService implements ContentPerformanceReportRead, ContentPerformanceReportTableQuery, ReportInterface
 {
     public function type(): string
     {
@@ -91,7 +92,7 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
     /**
      * @return Builder<SignalEvent>
      */
-    public function getTableQuery(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $savedReportId = null): Builder
+    private function getTableQuery(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $savedReportId = null): Builder
     {
         $context = $this->resolveReportContext($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId);
         $dimension = $context['breakdown_dimension'];

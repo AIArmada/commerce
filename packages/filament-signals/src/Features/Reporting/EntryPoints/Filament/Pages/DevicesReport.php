@@ -7,6 +7,7 @@ namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages
 use AIArmada\Signals\Features\Ingestion\Api\DevicesReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
+use AIArmada\Signals\Tables\DevicesReportTableQuery;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -79,7 +80,7 @@ final class DevicesReport extends ReportPage implements HasTable
         $propertyId = $this->trackedPropertyId !== '' ? $this->trackedPropertyId : null;
         $excludeBots = ! $this->includeBots;
 
-        $query = app(DevicesReportRead::class)->dimensionQuery(
+        $query = app(DevicesReportTableQuery::class)->dimensionQuery(
             $this->activeTab,
             $propertyId,
             $this->dateFrom,

@@ -10,10 +10,11 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
+use AIArmada\Signals\Tables\JourneyReportTableQuery;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
-final class JourneyReportService implements JourneyReportRead, ReportInterface
+final class JourneyReportService implements JourneyReportRead, JourneyReportTableQuery, ReportInterface
 {
     public function type(): string
     {
@@ -61,7 +62,7 @@ final class JourneyReportService implements JourneyReportRead, ReportInterface
     /**
      * @return Builder<SignalSession>
      */
-    public function getTableQuery(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $savedReportId = null): Builder
+    private function getTableQuery(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $savedReportId = null): Builder
     {
         $context = $this->resolveReportContext($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId);
         $dimension = $context['breakdown_dimension'];

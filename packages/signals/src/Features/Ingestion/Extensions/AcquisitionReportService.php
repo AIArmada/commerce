@@ -12,10 +12,11 @@ use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use AIArmada\Signals\Support\SignalReportRevenue;
+use AIArmada\Signals\Tables\AcquisitionReportTableQuery;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
-final class AcquisitionReportService implements AcquisitionReportRead, ReportInterface
+final class AcquisitionReportService implements AcquisitionReportRead, AcquisitionReportTableQuery, ReportInterface
 {
     public function type(): string
     {
@@ -78,7 +79,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
      * @param  Builder<SignalEvent>  $query
      * @return Builder<SignalEvent>
      */
-    public function applyCampaignSearch(Builder $query, string $search, ?string $attributionModel = null, ?string $savedReportId = null): Builder
+    private function applyCampaignSearch(Builder $query, string $search, ?string $attributionModel = null, ?string $savedReportId = null): Builder
     {
         $context = $this->resolveReportContext(null, null, null, null, $attributionModel, $savedReportId);
 
@@ -92,7 +93,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
     /**
      * @return Builder<SignalEvent>
      */
-    public function getTableQuery(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $attributionModel = null, ?string $savedReportId = null): Builder
+    private function getTableQuery(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null, ?string $attributionModel = null, ?string $savedReportId = null): Builder
     {
         $context = $this->resolveReportContext($trackedPropertyId, $from, $until, $signalSegmentId, $attributionModel, $savedReportId);
         $query = $this->baseQuery(

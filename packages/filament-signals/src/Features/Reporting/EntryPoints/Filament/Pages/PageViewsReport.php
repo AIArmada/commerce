@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
-use AIArmada\Signals\Features\Ingestion\Api\PageViewReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
+use AIArmada\Signals\Tables\PageViewReportTableQuery;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Forms\Components\DatePicker;
@@ -49,7 +49,7 @@ final class PageViewsReport extends ReportPage implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->query(app(PageViewReportRead::class)->tableQuery(
+            ->query(app(PageViewReportTableQuery::class)->tableQuery(
                 $this->signalSegmentId !== '' ? $this->signalSegmentId : null,
                 $this->trackedPropertyId !== '' ? $this->trackedPropertyId : null,
                 $this->parseFilterDate($this->dateFrom),
@@ -94,7 +94,7 @@ final class PageViewsReport extends ReportPage implements HasTable
                     ->options(app(SegmentOptions::class)->getSegmentOptions())
                     ->query(function (Builder $query, array $data): Builder {
                         $segmentId = is_string($data['value'] ?? null) ? $data['value'] : null;
-                        $applySegment = app(PageViewReportRead::class)->segmentFilter($segmentId);
+                        $applySegment = app(PageViewReportTableQuery::class)->segmentFilter($segmentId);
 
                         return $applySegment($query);
                     }),
