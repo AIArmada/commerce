@@ -36,6 +36,7 @@ keywords:
 
 ## Guardrails
 - Fixed logical tables: `tax_zones`, `tax_zone_areas`, `tax_rates`, `tax_classes`, `tax_exemptions`; all model and migration access follows the Laravel connection prefix.
+- `TaxClass`, `TaxExemption`, `TaxRate`, and `TaxZone` are final with literal tables; no host subclasses or model-override config. `TaxZoneAreaPivot` resolves its table through a fail-closed `match(config('tax.database.tables.tax_zone_areas', 'tax_zone_areas'))` in `getTable()` so pivot writes stay ownership-provable; any other configured value throws.
 - Owns models, actions, services, events, calculations, and persistence rules.
 - If admin UI changes too, audit `filament-tax`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.

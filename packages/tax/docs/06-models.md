@@ -6,6 +6,10 @@ title: Models
 
 This guide provides detailed documentation for all Eloquent models in the Tax package.
 
+> **warning - breaking change**
+>
+> `TaxClass`, `TaxExemption`, `TaxRate`, and `TaxZone` are now final classes with literal table names. Delete any host subclass of these models; there is no subclass or model-override configuration. Vary owner scoping through `tax.owner` config and custom attributes through the supported Actions and settings instead.
+
 ## TaxZone
 
 Represents a legal tax jurisdiction. Addressing is the sole geographic reference system.
