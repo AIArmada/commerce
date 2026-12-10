@@ -148,7 +148,7 @@ $containerTests = [
 ];
 
 $chipContainerTests = [
-    __DIR__ . '/src/Chip/Feature/DuneFeatureCatalogTest.php',
+    __DIR__ . '/src/Chip/Feature/NativeFeatureProviderTest.php',
     __DIR__ . '/src/Chip/Feature/CollectOperationBindingsTest.php',
     __DIR__ . '/src/Chip/Feature/PackageBootstrapTest.php',
     __DIR__ . '/src/Chip/Unit/Builders/PurchaseBuilderInterfaceTest.php',
