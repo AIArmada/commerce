@@ -46,7 +46,9 @@ final readonly class ReadSignalConsent implements ConsentRead
             return null;
         }
 
-        return $this->query($property, [])->first();
+        $hash = $this->tokenHash($property, []);
+
+        return $hash === null ? null : $this->propertyGrants($property)->where('token_hash', $hash)->first();
     }
 
     /** @param  array<string, mixed>  $payload */
@@ -74,7 +76,13 @@ final readonly class ReadSignalConsent implements ConsentRead
             return ['property' => $current, 'grant' => $grant];
         }
 
-        $grant = $this->query($current, $payload)->sharedLock()->first();
+        $hash = $this->tokenHash($current, $payload);
+
+        if ($hash === null) {
+            throw new SignalConsentDenied;
+        }
+
+        $grant = $this->propertyGrants($current)->where('token_hash', $hash)->sharedLock()->first();
 
         if ($grant === null || ! $grant->allows($purpose, CarbonImmutable::now())) {
             throw new SignalConsentDenied;
@@ -197,17 +205,6 @@ final readonly class ReadSignalConsent implements ConsentRead
         }
 
         return $locked;
-    }
-
-    /** @param array<string, mixed> $payload
-     * @return Builder<SignalConsent>
-     */
-    private function query(TrackedProperty $property, array $payload): Builder
-    {
-        $hash = $this->tokenHash($property, $payload);
-        $query = $this->propertyGrants($property);
-
-        return $hash === null ? $query->whereRaw('1 = 0') : $query->where('token_hash', $hash);
     }
 
     /** @return Builder<SignalConsent> */
