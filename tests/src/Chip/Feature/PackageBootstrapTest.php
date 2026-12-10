@@ -9,10 +9,11 @@ use AIArmada\Chip\Drivers\ChipCollectClient;
 use AIArmada\Chip\Drivers\ChipSendClient;
 use AIArmada\Chip\EntryPoints\Http\Middleware\VerifyWebhookSignature;
 use AIArmada\Chip\Exceptions\ChipApiException;
-use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Gateways\ChipWebhookHandler;
 use AIArmada\Chip\Services\ChipCollectService;
 use AIArmada\Chip\Services\ChipSendService;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ReadWebhookCalls;
+use AIArmada\CommerceSupport\Features\Webhooks\Queries\WebhookCallQueries;
 use Illuminate\Support\Facades\Route;
 
 describe('Package bootstrap', function (): void {
@@ -94,12 +95,21 @@ describe('Package bootstrap', function (): void {
         [null, 'send-key', 'send-secret'],
     ]);
 
-    it('configures the CHIP webhook row through its Webhook subclass', function (): void {
+    it('configures the CHIP webhook row through the shared webhook model', function (): void {
+        $this->app->bind(ReadWebhookCalls::class, WebhookCallQueries::class);
+        config(['webhook-client.configs' => []]);
+
+        $provider = new ChipServiceProvider(app());
+
+        $method = new ReflectionMethod($provider, 'configureSpatieWebhookClient');
+        $method->setAccessible(true);
+        $method->invoke($provider);
+
         $chipConfig = collect(config('webhook-client.configs'))
-            ->firstWhere('name', Webhook::WEBHOOK_NAME);
+            ->firstWhere('name', 'chip.webhook');
 
         expect($chipConfig)->toBeArray()
-            ->and($chipConfig['webhook_model'])->toBe(Webhook::class);
+            ->and($chipConfig['webhook_model'])->toBe(app(ReadWebhookCalls::class)->modelClass());
     });
 
     it('registers the package webhook route without signature middleware', function (): void {

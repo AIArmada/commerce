@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace AIArmada\Chip\Features\WebhookDelivery\Support;
 
-use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ReadWebhookCalls;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
-use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use Illuminate\Database\Eloquent\Model;
 
 final class WebhookOwnerBatchRunner
 {
+    private const WEBHOOK_NAME = 'chip.webhook';
+
     /**
      * @param  callable(?Model, ?int=): array{processed: int, succeeded: int, failed: int}  $callback
      * @return array{processed: int, succeeded: int, failed: int}
@@ -29,17 +30,9 @@ final class WebhookOwnerBatchRunner
             return $callback($owner);
         }
 
-        $owners = Webhook::query()
-            ->withoutGlobalScope('chip_webhook_calls')
-            ->where('name', Webhook::WEBHOOK_NAME)
-            ->withoutOwnerScope()
-            ->select(['owner_type', 'owner_id'])
-            ->distinct()
-            ->orderBy('owner_type')
-            ->orderBy('owner_id')
-            ->get();
+        $owners = app(ReadWebhookCalls::class)->distinctOwnerTuples(self::WEBHOOK_NAME);
 
-        if ($owners->isEmpty()) {
+        if ($owners === []) {
             return OwnerContext::withOwner(null, fn (): array => $callback(null));
         }
 
@@ -49,13 +42,13 @@ final class WebhookOwnerBatchRunner
             'failed' => 0,
         ];
 
-        foreach ($owners as $row) {
+        foreach ($owners as $tuple) {
             if ($limit > 0 && $totals['processed'] >= $limit) {
                 break;
             }
 
             $remainingLimit = $limit > 0 ? (int) ($limit - $totals['processed']) : 0;
-            $owner = OwnerTupleParser::fromRow($row, OwnerTupleColumns::forModelClass(Webhook::class))->toOwnerModel();
+            $owner = OwnerTupleParser::fromTypeAndId($tuple->ownerType, $tuple->ownerId)->toOwnerModel();
 
             $result = OwnerContext::withOwner($owner, fn () => $callback($owner, $remainingLimit > 0 ? $remainingLimit : null));
 

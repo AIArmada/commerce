@@ -8,9 +8,7 @@ use AIArmada\Chip\Features\Collect\Actions\StoreChipWebhookPayload;
 use AIArmada\Chip\Features\Collect\Api\PurchaseMirror;
 use AIArmada\Chip\Features\Collect\Models\Payment;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
-use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Services\ChipCollectService;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -98,8 +96,8 @@ it('persists the provider payment method and falls back to the payment amount fo
         ->and((int) $payment?->amount)->toBe(3000);
 });
 
-it('keeps webhook signatures and transport payloads out of default model serialization', function (): void {
-    $webhook = Webhook::forceCreate([
+it('keeps webhook signatures and transport payloads out of default record serialization', function (): void {
+    $webhook = $this->storeChipWebhook([
         'title' => 'Serialization webhook',
         'event_type' => 'purchase.paid',
         'events' => ['purchase.paid'],
@@ -139,24 +137,16 @@ it('refuses to mark a refunded purchase as paid', function (): void {
 });
 
 it('stores webhook client attachments without exposing them in serialization', function (): void {
-    $strict = Model::preventsSilentlyDiscardingAttributes();
-    Model::preventSilentlyDiscardingAttributes();
+    $webhook = $this->storeChipWebhook([
+        'url' => 'https://example.test/chip/webhooks',
+        'event_type' => 'purchase.paid',
+        'payload' => ['id' => 'purchase-attachments'],
+        'headers' => [],
+        'attachments' => ['private/webhook-attachment.txt'],
+    ]);
 
-    try {
-        $webhook = Webhook::create([
-            'name' => Webhook::WEBHOOK_NAME,
-            'url' => 'https://example.test/chip/webhooks',
-            'event_type' => 'purchase.paid',
-            'payload' => ['id' => 'purchase-attachments'],
-            'headers' => [],
-            'attachments' => ['private/webhook-attachment.txt'],
-        ]);
+    $stored = $this->findChipWebhook($webhook->id);
 
-        $stored = $webhook->fresh();
-
-        expect($stored->getAttribute('attachments'))->toBe(['private/webhook-attachment.txt'])
-            ->and($stored->toArray())->not->toHaveKey('attachments');
-    } finally {
-        Model::preventSilentlyDiscardingAttributes($strict);
-    }
+    expect($stored?->attachments)->toBe(['private/webhook-attachment.txt'])
+        ->and($stored?->jsonSerialize())->not->toHaveKey('attachments');
 });

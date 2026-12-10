@@ -36,7 +36,6 @@ use AIArmada\Chip\Features\Payouts\Models\SendWebhook;
 use AIArmada\Chip\Features\Statements\Models\CompanyStatement;
 use AIArmada\Chip\Features\WebhookDelivery\Actions\WebhookRetryManager;
 use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Jobs\ProcessChipWebhook;
-use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Features\WebhookDelivery\Queries\WebhookMonitor;
 use AIArmada\Chip\Services\ChipSendService;
 use AIArmada\Chip\Webhooks\Handlers\PurchasePaidHandler;
@@ -44,6 +43,7 @@ use AIArmada\Chip\Webhooks\WebhookEnricher;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookCallRecord;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use Akaunting\Money\Money;
@@ -92,7 +92,7 @@ function regressionUser(string $name): User
 {
     return User::query()->create([
         'name' => $name,
-        'email' => Str::slug($name) . '@example.com',
+        'email' => Str::slug($name).'@example.com',
         'password' => 'secret',
     ]);
 }
@@ -141,7 +141,7 @@ describe('repeat mutations reach the gateway', function (): void {
                 $posts++;
 
                 return [
-                    'id' => 'payment_refund_' . $posts,
+                    'id' => 'payment_refund_'.$posts,
                     'type' => 'payment',
                     'payment' => [
                         'amount' => 500,
@@ -352,35 +352,35 @@ describe('failed deliveries can be reclaimed', function (): void {
         ];
 
         $first = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
+            'name' => 'chip.webhook',
             'url' => 'https://example.test/chip/webhooks',
             'payload' => $payload,
         ]);
 
         (new ProcessChipWebhook($first))->handle();
 
-        $stored = Webhook::query()->withoutOwnerScope()->whereKey($first->getKey())->first();
+        $stored = DB::table('webhook_calls')->where('id', $first->getKey())->first();
         expect($stored)->not->toBeNull()
-            ->and($stored->getAttribute('event_id'))->not->toBeNull()
+            ->and($stored->event_id)->not->toBeNull()
             ->and($stored->processing_time_ms)->not->toBeNull();
 
-        $stored->forceFill([
+        DB::table('webhook_calls')->where('id', $first->getKey())->update([
             'status' => 'failed',
             'processed' => false,
             'processed_at' => null,
-        ])->save();
+        ]);
 
         $second = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
+            'name' => 'chip.webhook',
             'url' => 'https://example.test/chip/webhooks',
             'payload' => $payload,
         ]);
 
         (new ProcessChipWebhook($second))->handle();
 
-        expect($stored->refresh()->getAttribute('event_id'))->toStartWith('superseded:')
+        expect(DB::table('webhook_calls')->where('id', $first->getKey())->value('event_id'))->toStartWith('superseded:')
             ->and($second->refresh()->processed_at)->not->toBeNull()
-            ->and(Webhook::query()->withoutOwnerScope()->whereKey($second->getKey())->first()?->processed)->toBeTrue();
+            ->and(DB::table('webhook_calls')->where('id', $second->getKey())->value('processed'))->toBeTrue();
     });
 });
 
@@ -392,14 +392,12 @@ describe('bounded webhook analytics', function (): void {
             ['status' => 'failed', 'processed' => false],
             ['status' => 'pending', 'processed' => false],
         ] as $attributes) {
-            $row = new Webhook;
-            $row->forceFill(array_merge([
-                'name' => Webhook::WEBHOOK_NAME,
+            $this->storeChipWebhook(array_merge([
                 'url' => 'https://example.test/chip/webhooks',
                 'event_type' => 'purchase.paid',
                 'payload' => [],
                 'created_at' => CarbonImmutable::now(),
-            ], $attributes))->save();
+            ], $attributes));
         }
 
         $health = (new WebhookMonitor)->getHealth(CarbonImmutable::now()->subDay());
@@ -412,10 +410,8 @@ describe('bounded webhook analytics', function (): void {
     });
 
     it('returns only backoff-eligible webhooks', function (): void {
-        $make = function (int $retryCount, ?CarbonImmutable $lastRetryAt): Webhook {
-            $row = new Webhook;
-            $row->forceFill([
-                'name' => Webhook::WEBHOOK_NAME,
+        $make = function (int $retryCount, ?CarbonImmutable $lastRetryAt): WebhookCallRecord {
+            return $this->storeChipWebhook([
                 'url' => 'https://example.test/chip/webhooks',
                 'event_type' => 'purchase.paid',
                 'payload' => [],
@@ -423,9 +419,7 @@ describe('bounded webhook analytics', function (): void {
                 'retry_count' => $retryCount,
                 'last_retry_at' => $lastRetryAt,
                 'created_at' => CarbonImmutable::now(),
-            ])->save();
-
-            return $row;
+            ]);
         };
 
         $neverRetried = $make(0, null);
@@ -434,8 +428,8 @@ describe('bounded webhook analytics', function (): void {
 
         $retryable = app(WebhookRetryManager::class)->getRetryableWebhooks();
 
-        expect($retryable->modelKeys())->toContain($neverRetried->getKey(), $eligible->getKey())
-            ->and($retryable->modelKeys())->not->toContain($coolingDown->getKey());
+        expect(array_column($retryable, 'id'))->toContain($neverRetried->id, $eligible->id)
+            ->and(array_column($retryable, 'id'))->not->toContain($coolingDown->id);
     });
 });
 
@@ -574,8 +568,8 @@ describe('explicit mass assignment', function (): void {
             new SendWebhook,
             new ChipCustomerLink,
         ] as $model) {
-            expect($model->isFillable('owner_type'))->toBeFalse('owner_type fillable on ' . $model::class)
-                ->and($model->isFillable('owner_id'))->toBeFalse('owner_id fillable on ' . $model::class);
+            expect($model->isFillable('owner_type'))->toBeFalse('owner_type fillable on '.$model::class)
+                ->and($model->isFillable('owner_id'))->toBeFalse('owner_id fillable on '.$model::class);
         }
 
         expect((new SendInstruction)->isFillable('amount'))->toBeTrue()
@@ -606,7 +600,7 @@ describe('wide timestamp and money columns', function (): void {
 
 describe('public key fetch uses the shared pipeline', function (): void {
     it('rate-limits public key fetches like any other API call', function (): void {
-        RateLimiter::clear('chip_api:' . ChipCollectClient::class);
+        RateLimiter::clear('chip_api:'.ChipCollectClient::class);
         config()->set('chip.http.rate_limit.max_attempts', 1);
         config()->set('chip.http.rate_limit.decay_seconds', 60);
 
@@ -619,7 +613,7 @@ describe('public key fetch uses the shared pipeline', function (): void {
 
             expect(fn () => $client->get('public_key/'))->toThrow(ChipRateLimitException::class);
         } finally {
-            RateLimiter::clear('chip_api:' . ChipCollectClient::class);
+            RateLimiter::clear('chip_api:'.ChipCollectClient::class);
             config()->set('chip.http.rate_limit.max_attempts', 60);
         }
     });

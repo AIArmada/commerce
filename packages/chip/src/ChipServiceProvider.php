@@ -19,7 +19,6 @@ use AIArmada\Chip\Features\Collect\EntryPoints\Commands\SyncChipRecordsFromApiCo
 use AIArmada\Chip\Features\Collect\Persistence\ChipCustomerDirectory;
 use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Commands\CleanWebhooksCommand;
 use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Commands\RetryWebhooksCommand;
-use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Features\WebhookDelivery\Support\WebhookOwnerBatchRunner;
 use AIArmada\Chip\Gateways\ChipGateway;
 use AIArmada\Chip\Platform\ExtensionRegistry;
@@ -30,6 +29,7 @@ use AIArmada\Chip\Services\ChipSendService;
 use AIArmada\Chip\Services\WebhookEventDispatcher;
 use AIArmada\Chip\Services\WebhookService;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentGatewayInterface;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ReadWebhookCalls;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Routing\Router;
@@ -70,8 +70,8 @@ final class ChipServiceProvider extends PackageServiceProvider
 
         Route::middleware(config('chip.webhooks.middleware', ['api']))
             ->group(function (): void {
-                $this->loadRoutesFrom(__DIR__ . '/../routes/webhooks.php');
-                $this->loadRoutesFrom(__DIR__ . '/../routes/send-webhooks.php');
+                $this->loadRoutesFrom(__DIR__.'/../routes/webhooks.php');
+                $this->loadRoutesFrom(__DIR__.'/../routes/send-webhooks.php');
             });
     }
 
@@ -94,10 +94,10 @@ final class ChipServiceProvider extends PackageServiceProvider
         $this->app->singleton(ExtensionRegistry::class, fn ($app): ExtensionRegistry => new ExtensionRegistry($app, $catalog['extensions']));
 
         foreach (array_keys($catalog['features']) as $feature) {
-            $module = $this->app->make(__NAMESPACE__ . '\\Features\\' . $feature . '\\FeatureModule');
+            $module = $this->app->make(__NAMESPACE__.'\\Features\\'.$feature.'\\FeatureModule');
 
             if (! $module instanceof FeatureModule) {
-                throw new InvalidArgumentException('Invalid CHIP feature module: ' . $feature);
+                throw new InvalidArgumentException('Invalid CHIP feature module: '.$feature);
             }
 
             $module->register($this->app);
@@ -135,7 +135,7 @@ final class ChipServiceProvider extends PackageServiceProvider
             'signature_validator' => Webhooks\ChipSpatieSignatureValidator::class,
             'webhook_profile' => Webhooks\ChipWebhookProfile::class,
             'webhook_response' => Webhooks\ChipWebhookResponse::class,
-            'webhook_model' => Webhook::class,
+            'webhook_model' => $this->app->bound(ReadWebhookCalls::class) ? app(ReadWebhookCalls::class)->modelClass() : WebhookCall::class,
             'store_headers' => [
                 'x-signature',
             ],

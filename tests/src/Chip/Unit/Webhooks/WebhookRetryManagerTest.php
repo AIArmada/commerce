@@ -6,9 +6,9 @@ use AIArmada\Chip\Actions\DispatchChipWebhookAction;
 use AIArmada\Chip\Data\EnrichedWebhookPayload;
 use AIArmada\Chip\Data\WebhookResult;
 use AIArmada\Chip\Features\WebhookDelivery\Actions\WebhookRetryManager;
-use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Webhooks\WebhookEnricher;
 use AIArmada\Chip\Webhooks\WebhookRouter;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ReadWebhookCalls;
 use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookRetries;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
@@ -31,12 +31,12 @@ describe('WebhookRetryManager', function (): void {
             fn (string $event, array $payload): EnrichedWebhookPayload => new EnrichedWebhookPayload($event, $payload),
         );
         $this->router = new FakeRetryWebhookRouter;
-        $this->manager = new WebhookRetryManager(new DispatchChipWebhookAction($enricher, $this->router), app(WebhookRetries::class));
+        $this->manager = new WebhookRetryManager(new DispatchChipWebhookAction($enricher, $this->router), app(WebhookRetries::class), app(ReadWebhookCalls::class));
     });
 
     describe('shouldRetry', function (): void {
         it('returns false for non-failed webhooks', function (): void {
-            $webhook = Webhook::forceCreate([
+            $webhook = $this->storeChipWebhook([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -52,7 +52,7 @@ describe('WebhookRetryManager', function (): void {
         });
 
         it('returns true for failed webhooks with retries remaining', function (): void {
-            $webhook = Webhook::forceCreate([
+            $webhook = $this->storeChipWebhook([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -68,7 +68,7 @@ describe('WebhookRetryManager', function (): void {
         });
 
         it('returns false for failed webhooks with max retries reached', function (): void {
-            $webhook = Webhook::forceCreate([
+            $webhook = $this->storeChipWebhook([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -86,7 +86,7 @@ describe('WebhookRetryManager', function (): void {
 
     describe('getNextRetryDelay', function (): void {
         it('returns correct delay for first retry', function (): void {
-            $webhook = Webhook::forceCreate([
+            $webhook = $this->storeChipWebhook([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -102,7 +102,7 @@ describe('WebhookRetryManager', function (): void {
         });
 
         it('returns correct delay for second retry', function (): void {
-            $webhook = Webhook::forceCreate([
+            $webhook = $this->storeChipWebhook([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -119,7 +119,7 @@ describe('WebhookRetryManager', function (): void {
         });
 
         it('returns last delay for attempts beyond schedule', function (): void {
-            $webhook = Webhook::forceCreate([
+            $webhook = $this->storeChipWebhook([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -142,7 +142,7 @@ describe('WebhookRetryManager', function (): void {
 
             $this->router->result = WebhookResult::handled('Success');
 
-            $webhook = Webhook::forceCreate([
+            $webhook = $this->storeChipWebhook([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -154,25 +154,25 @@ describe('WebhookRetryManager', function (): void {
                 'callback' => 'http://example.com/webhook',
             ]);
 
-            expect($webhook->owner_type)->toBeNull()
-                ->and($webhook->owner_id)->toBeNull();
+            expect($webhook->ownerType)->toBeNull()
+                ->and($webhook->ownerId)->toBeNull();
 
             $result = $this->manager->retry($webhook);
 
             expect($result->isHandled())->toBeTrue();
 
-            $webhook->refresh();
-            expect($webhook->retry_count)->toBe(2);
-            expect($webhook->status)->toBe('processed');
-            expect($webhook->last_error)->toBeNull()
-                ->and($webhook->exception)->toBeNull()
-                ->and($webhook->processing_time_ms)->not->toBeNull();
+            $webhook = $this->findChipWebhook($webhook->id);
+            expect($webhook?->retryCount)->toBe(2);
+            expect($webhook?->status)->toBe('processed');
+            expect($webhook?->extension('last_error'))->toBeNull()
+                ->and($webhook?->exception)->toBeNull()
+                ->and($webhook?->extension('processing_time_ms'))->not->toBeNull();
         });
 
         it('handles retry failure and updates last_error', function (): void {
             $this->router->result = WebhookResult::failed('Handler error');
 
-            $webhook = Webhook::forceCreate([
+            $webhook = $this->storeChipWebhook([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -188,17 +188,17 @@ describe('WebhookRetryManager', function (): void {
 
             expect($result->isFailed())->toBeTrue();
 
-            $webhook->refresh();
-            expect($webhook->last_error)->toBe('Handler error')
-                ->and($webhook->exception['message'])->toBe('Handler error')
-                ->and($webhook->processing_time_ms)->not->toBeNull();
+            $webhook = $this->findChipWebhook($webhook->id);
+            expect($webhook?->extension('last_error'))->toBe('Handler error')
+                ->and($webhook?->exception['message'])->toBe('Handler error')
+                ->and($webhook?->extension('processing_time_ms'))->not->toBeNull();
             expect($webhook->status)->toBe('failed');
         });
 
     });
 
     it('does not dispatch the same failed delivery twice before the backoff elapses', function (): void {
-        $webhook = Webhook::forceCreate([
+        $webhook = $this->storeChipWebhook([
             'title' => 'Retry test',
             'event_type' => 'purchase.paid',
             'events' => ['purchase.paid'],
@@ -213,7 +213,7 @@ describe('WebhookRetryManager', function (): void {
         $this->router->result = WebhookResult::failed('Retry later');
         expect($this->manager->retry($webhook)->isFailed())->toBeTrue();
         expect($this->manager->retry($webhook)->isSkipped())->toBeTrue();
-        expect($webhook->refresh()->retry_count)->toBe(1);
+        expect($this->findChipWebhook($webhook->id)?->retryCount)->toBe(1);
     });
 
     describe('withBackoffSchedule', function (): void {
@@ -228,7 +228,7 @@ describe('WebhookRetryManager', function (): void {
 
             expect($result)->not->toBe($this->manager);
 
-            $webhook = Webhook::forceCreate([
+            $webhook = $this->storeChipWebhook([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -257,7 +257,7 @@ describe('WebhookRetryManager', function (): void {
                 1 => 60,
             ]);
 
-            $eligibleWebhook = Webhook::forceCreate([
+            $eligibleWebhook = $this->storeChipWebhook([
                 'title' => 'Eligible webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -270,7 +270,7 @@ describe('WebhookRetryManager', function (): void {
                 'callback' => 'http://example.com/webhook',
             ]);
 
-            Webhook::forceCreate([
+            $this->storeChipWebhook([
                 'title' => 'Too recent webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -283,7 +283,7 @@ describe('WebhookRetryManager', function (): void {
                 'callback' => 'http://example.com/webhook',
             ]);
 
-            Webhook::forceCreate([
+            $this->storeChipWebhook([
                 'title' => 'Processed webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -298,13 +298,13 @@ describe('WebhookRetryManager', function (): void {
 
             $retryable = $manager->getRetryableWebhooks();
 
-            expect($retryable->pluck('id')->all())->toBe([$eligibleWebhook->id]);
+            expect(array_column($retryable, 'id'))->toBe([$eligibleWebhook->id]);
         });
 
         it('reclaims a stale processing claim left by a dead retry worker', function (): void {
             $now = CarbonImmutable::now();
 
-            $stale = Webhook::forceCreate([
+            $stale = $this->storeChipWebhook([
                 'title' => 'Stale processing webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -316,11 +316,11 @@ describe('WebhookRetryManager', function (): void {
                 'callback' => 'http://example.com/webhook',
             ]);
 
-            DB::table($stale->getTable())
-                ->where('id', $stale->getKey())
+            DB::table('webhook_calls')
+                ->where('id', $stale->id)
                 ->update(['updated_at' => $now->subMinutes(31)]);
 
-            $fresh = Webhook::forceCreate([
+            $fresh = $this->storeChipWebhook([
                 'title' => 'Fresh processing webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -334,10 +334,10 @@ describe('WebhookRetryManager', function (): void {
 
             $retryable = $this->manager->getRetryableWebhooks();
 
-            expect($this->manager->shouldRetry($stale->refresh()))->toBeTrue()
-                ->and($this->manager->shouldRetry($fresh->refresh()))->toBeFalse()
-                ->and($retryable->pluck('id')->all())->toContain($stale->id)
-                ->and($retryable->pluck('id')->all())->not->toContain($fresh->id);
+            expect($this->manager->shouldRetry($this->findChipWebhook($stale->id)))->toBeTrue()
+                ->and($this->manager->shouldRetry($this->findChipWebhook($fresh->id)))->toBeFalse()
+                ->and(array_column($retryable, 'id'))->toContain($stale->id)
+                ->and(array_column($retryable, 'id'))->not->toContain($fresh->id);
         });
     });
 });

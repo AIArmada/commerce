@@ -6,7 +6,6 @@ use AIArmada\Chip\EntryPoints\Http\Controllers\WebhookController;
 use AIArmada\Chip\EntryPoints\Http\Middleware\VerifyWebhookSignature;
 use AIArmada\Chip\EntryPoints\Listeners\StoreWebhookData;
 use AIArmada\Chip\Events\WebhookReceived;
-use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Services\WebhookService;
 use AIArmada\Chip\Testing\WebhookFactory;
 use Illuminate\Http\Request;
@@ -34,8 +33,8 @@ describe('WebhookController', function (): void {
         ]);
 
         if (! Schema::hasTable('webhook_calls')) {
-            (require dirname(__DIR__, 5) . '/packages/commerce-support/database/migrations/1970_01_01_000004_create_webhook_calls_table.php.stub')->up();
-            (require dirname(__DIR__, 5) . '/packages/chip/database/migrations/2000_07_01_000003_add_chip_webhook_columns_to_webhook_calls_table.php')->up();
+            (require dirname(__DIR__, 5).'/packages/commerce-support/database/migrations/1970_01_01_000004_create_webhook_calls_table.php.stub')->up();
+            (require dirname(__DIR__, 5).'/packages/chip/database/migrations/2000_07_01_000003_add_chip_webhook_columns_to_webhook_calls_table.php')->up();
         }
     });
 
@@ -194,8 +193,8 @@ describe('WebhookController', function (): void {
         expect($responseOne->getStatusCode())->toBe(200)
             ->and($responseTwo->getStatusCode())->toBe(200)
             ->and($responseTwo->getData()->status)->toBe('accepted')
-            ->and(Webhook::count())->toBe(1)
-            ->and(Webhook::query()->first()?->processed)->toBeTrue();
+            ->and($this->countChipWebhooks())->toBe(1)
+            ->and(($this->listChipWebhooks()[0] ?? null)?->extension('processed'))->toBeTrue();
     });
 });
 

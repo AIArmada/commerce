@@ -20,7 +20,6 @@ use AIArmada\Chip\Events\PurchaseReleased;
 use AIArmada\Chip\Events\WebhookReceived;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Jobs\ProcessChipWebhook;
-use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Features\WebhookDelivery\Queries\WebhookMonitor;
 use AIArmada\Chip\Services\WebhookEventDispatcher;
 use AIArmada\Chip\Testing\WebhookFactory;
@@ -34,8 +33,8 @@ describe('ProcessChipWebhook', function (): void {
         Event::fake();
 
         if (! Schema::hasTable('webhook_calls')) {
-            (require dirname(__DIR__, 4) . '/packages/commerce-support/database/migrations/1970_01_01_000004_create_webhook_calls_table.php.stub')->up();
-            (require dirname(__DIR__, 4) . '/packages/chip/database/migrations/2000_07_01_000003_add_chip_webhook_columns_to_webhook_calls_table.php')->up();
+            (require dirname(__DIR__, 4).'/packages/commerce-support/database/migrations/1970_01_01_000004_create_webhook_calls_table.php.stub')->up();
+            (require dirname(__DIR__, 4).'/packages/chip/database/migrations/2000_07_01_000003_add_chip_webhook_columns_to_webhook_calls_table.php')->up();
         }
     });
 
@@ -52,7 +51,7 @@ describe('ProcessChipWebhook', function (): void {
         ];
 
         $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
+            'name' => 'chip.webhook',
             'url' => 'https://example.test/chip/webhooks',
             'payload' => $payload,
         ]);
@@ -87,13 +86,13 @@ describe('ProcessChipWebhook', function (): void {
         ];
 
         $firstWebhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
+            'name' => 'chip.webhook',
             'url' => 'https://example.test/chip/webhooks',
             'payload' => $payload,
         ]);
 
         $secondWebhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
+            'name' => 'chip.webhook',
             'url' => 'https://example.test/chip/webhooks',
             'payload' => $payload,
         ]);
@@ -112,7 +111,7 @@ describe('ProcessChipWebhook', function (): void {
 
         foreach ([1704067200, 1704070800] as $updatedOn) {
             $call = WebhookCall::create([
-                'name' => Webhook::WEBHOOK_NAME,
+                'name' => 'chip.webhook',
                 'url' => 'https://example.test/chip/webhooks',
                 'payload' => array_replace($payload, ['updated_on' => $updatedOn]),
             ]);
@@ -131,7 +130,7 @@ describe('ProcessChipWebhook', function (): void {
         ];
 
         $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
+            'name' => 'chip.webhook',
             'url' => 'https://example.test/chip/webhooks',
             'payload' => $payload,
         ]);
@@ -147,7 +146,7 @@ describe('ProcessChipWebhook', function (): void {
         $payload = WebhookFactory::{$factory}(['id' => $id]);
 
         $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
+            'name' => 'chip.webhook',
             'url' => 'https://example.test/chip/webhooks',
             'payload' => $payload,
         ]);
@@ -185,7 +184,7 @@ describe('ProcessChipWebhook', function (): void {
         ];
 
         $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
+            'name' => 'chip.webhook',
             'url' => 'https://example.test/chip/webhooks',
             'payload' => $payload,
         ]);
@@ -256,7 +255,7 @@ describe('ProcessChipWebhook', function (): void {
         ];
 
         $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
+            'name' => 'chip.webhook',
             'url' => 'https://example.test/chip/webhooks',
             'payload' => $payload,
         ]);
@@ -307,7 +306,7 @@ describe('ProcessChipWebhook', function (): void {
         ])->save());
 
         $firstWebhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
+            'name' => 'chip.webhook',
             'url' => 'https://example.test/chip/webhooks',
             'payload' => [
                 'event_type' => 'payment.refunded',
@@ -339,7 +338,7 @@ describe('ProcessChipWebhook', function (): void {
             ->and((bool) $firstWebhookCall->fresh()?->getAttribute('processed'))->toBeTrue();
 
         $secondWebhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
+            'name' => 'chip.webhook',
             'url' => 'https://example.test/chip/webhooks',
             'payload' => [
                 'event_type' => 'payment.refunded',
@@ -415,7 +414,7 @@ describe('WebhookMonitor', function (): void {
 
     describe('getHealth', function (): void {
         it('filters by since date', function (): void {
-            Webhook::forceCreate([
+            $this->storeChipWebhook([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -427,7 +426,7 @@ describe('WebhookMonitor', function (): void {
                 'callback' => 'http://example.com/webhook',
             ]);
 
-            Webhook::forceCreate([
+            $this->storeChipWebhook([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -455,9 +454,9 @@ describe('WebhookMonitor', function (): void {
 
     describe('getEventDistribution', function (): void {
         it('returns event counts', function (): void {
-            Webhook::forceCreate(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'processed', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
-            Webhook::forceCreate(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'processed', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
-            Webhook::forceCreate(['title' => 'Test Webhook', 'events' => ['purchase.cancelled'], 'event_type' => 'purchase.cancelled', 'payload' => [], 'status' => 'processed', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
+            $this->storeChipWebhook(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'processed', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
+            $this->storeChipWebhook(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'processed', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
+            $this->storeChipWebhook(['title' => 'Test Webhook', 'events' => ['purchase.cancelled'], 'event_type' => 'purchase.cancelled', 'payload' => [], 'status' => 'processed', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
 
             $distribution = $this->monitor->getEventDistribution();
 
@@ -476,7 +475,7 @@ describe('WebhookMonitor', function (): void {
 
     describe('getFailureBreakdown', function (): void {
         it('returns failure counts by error', function (): void {
-            Webhook::forceCreate([
+            $this->storeChipWebhook([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -488,7 +487,7 @@ describe('WebhookMonitor', function (): void {
                 'callback' => 'http://example.com/webhook',
             ]);
 
-            Webhook::forceCreate([
+            $this->storeChipWebhook([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -500,7 +499,7 @@ describe('WebhookMonitor', function (): void {
                 'callback' => 'http://example.com/webhook',
             ]);
 
-            Webhook::forceCreate([
+            $this->storeChipWebhook([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -520,7 +519,7 @@ describe('WebhookMonitor', function (): void {
         });
 
         it('uses Unknown for null errors', function (): void {
-            Webhook::forceCreate([
+            $this->storeChipWebhook([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -540,19 +539,19 @@ describe('WebhookMonitor', function (): void {
 
     describe('getPendingWebhooks', function (): void {
         it('returns pending webhooks', function (): void {
-            Webhook::forceCreate(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'pending', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
-            Webhook::forceCreate(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'processed', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
+            $this->storeChipWebhook(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'pending', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
+            $this->storeChipWebhook(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'processed', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
 
             $pending = $this->monitor->getPendingWebhooks();
 
             expect($pending)->toHaveCount(1);
-            expect($pending->first()->status)->toBe('pending');
+            expect($pending[0]->status)->toBe('pending');
         });
 
         it('respects limit parameter', function (): void {
-            Webhook::forceCreate(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'pending', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
-            Webhook::forceCreate(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'pending', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
-            Webhook::forceCreate(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'pending', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
+            $this->storeChipWebhook(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'pending', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
+            $this->storeChipWebhook(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'pending', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
+            $this->storeChipWebhook(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'pending', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
 
             $pending = $this->monitor->getPendingWebhooks(2);
 
@@ -560,7 +559,7 @@ describe('WebhookMonitor', function (): void {
         });
 
         it('orders by oldest first', function (): void {
-            $oldWebhook = Webhook::forceCreate([
+            $oldWebhook = $this->storeChipWebhook([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -572,7 +571,7 @@ describe('WebhookMonitor', function (): void {
                 'callback' => 'http://example.com/webhook',
             ]);
 
-            $newWebhook = Webhook::forceCreate([
+            $newWebhook = $this->storeChipWebhook([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -586,25 +585,25 @@ describe('WebhookMonitor', function (): void {
 
             $pending = $this->monitor->getPendingWebhooks();
 
-            expect($pending->first()->id)->toBe($oldWebhook->id);
+            expect($pending[0]->id)->toBe($oldWebhook->id);
         });
     });
 
     describe('getRecentFailures', function (): void {
         it('returns failed webhooks', function (): void {
-            Webhook::forceCreate(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'failed', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
-            Webhook::forceCreate(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'processed', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
+            $this->storeChipWebhook(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'failed', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
+            $this->storeChipWebhook(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'processed', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
 
             $failures = $this->monitor->getRecentFailures();
 
             expect($failures)->toHaveCount(1);
-            expect($failures->first()->status)->toBe('failed');
+            expect($failures[0]->status)->toBe('failed');
         });
 
         it('respects limit parameter', function (): void {
-            Webhook::forceCreate(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'failed', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
-            Webhook::forceCreate(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'failed', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
-            Webhook::forceCreate(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'failed', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
+            $this->storeChipWebhook(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'failed', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
+            $this->storeChipWebhook(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'failed', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
+            $this->storeChipWebhook(['title' => 'Test Webhook', 'events' => ['purchase.paid'], 'event_type' => 'purchase.paid', 'payload' => [], 'status' => 'failed', 'created_on' => time(), 'updated_on' => time(), 'callback' => 'http://example.com/webhook']);
 
             $failures = $this->monitor->getRecentFailures(2);
 
@@ -612,7 +611,7 @@ describe('WebhookMonitor', function (): void {
         });
 
         it('orders by newest first', function (): void {
-            $oldWebhook = Webhook::forceCreate([
+            $oldWebhook = $this->storeChipWebhook([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -624,7 +623,7 @@ describe('WebhookMonitor', function (): void {
                 'callback' => 'http://example.com/webhook',
             ]);
 
-            $newWebhook = Webhook::forceCreate([
+            $newWebhook = $this->storeChipWebhook([
                 'title' => 'Test Webhook',
                 'event_type' => 'purchase.paid',
                 'events' => ['purchase.paid'],
@@ -638,7 +637,7 @@ describe('WebhookMonitor', function (): void {
 
             $failures = $this->monitor->getRecentFailures();
 
-            expect($failures->first()->id)->toBe($newWebhook->id);
+            expect($failures[0]->id)->toBe($newWebhook->id);
         });
     });
 });

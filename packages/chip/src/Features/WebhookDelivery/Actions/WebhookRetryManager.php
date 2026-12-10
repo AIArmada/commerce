@@ -6,12 +6,12 @@ namespace AIArmada\Chip\Features\WebhookDelivery\Actions;
 
 use AIArmada\Chip\Actions\DispatchChipWebhookAction;
 use AIArmada\Chip\Data\WebhookResult;
-use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ReadWebhookCalls;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookCallRecord;
 use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookRetries;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
@@ -20,10 +20,13 @@ final readonly class WebhookRetryManager
 {
     private const STALE_PROCESSING_MINUTES = 30;
 
+    private const WEBHOOK_NAME = 'chip.webhook';
+
     /** @param array<int, int> $backoffSchedule */
     public function __construct(
         private DispatchChipWebhookAction $dispatchAction,
         private WebhookRetries $retries,
+        private ReadWebhookCalls $webhookCalls,
         private array $backoffSchedule = [1 => 60, 2 => 300, 3 => 900, 4 => 3600, 5 => 14400],
     ) {
         if ($backoffSchedule === [] || array_keys($backoffSchedule) !== range(1, count($backoffSchedule)) || min($backoffSchedule) < 0) {
@@ -31,31 +34,31 @@ final readonly class WebhookRetryManager
         }
     }
 
-    public function shouldRetry(Webhook $webhook): bool
+    public function shouldRetry(WebhookCallRecord $webhook): bool
     {
-        if ($webhook->event_type === null || $webhook->event_type === '' || $webhook->processed_at !== null) {
+        if ($webhook->eventType === null || $webhook->eventType === '' || $webhook->processedAt !== null) {
             return false;
         }
 
         if ($webhook->status === 'processing' && $this->isStaleProcessingClaim($webhook)) {
-            return $webhook->retry_count < count($this->backoffSchedule);
+            return $webhook->retryCount < count($this->backoffSchedule);
         }
 
         if ($webhook->status !== 'failed') {
             return false;
         }
 
-        return $webhook->retry_count < count($this->backoffSchedule);
+        return $webhook->retryCount < count($this->backoffSchedule);
     }
 
-    public function getNextRetryDelay(Webhook $webhook): int
+    public function getNextRetryDelay(WebhookCallRecord $webhook): int
     {
-        $nextAttempt = $webhook->retry_count + 1;
+        $nextAttempt = $webhook->retryCount + 1;
 
         return $this->backoffSchedule[$nextAttempt] ?? $this->backoffSchedule[count($this->backoffSchedule)];
     }
 
-    public function retry(Webhook $webhook): WebhookResult
+    public function retry(WebhookCallRecord $webhook): WebhookResult
     {
         $scopeEnabled = OwnerScopeConfigFactory::fromConfig('chip.owner')->enabled;
         $retryOwner = $scopeEnabled ? OwnerContext::resolve() : null;
@@ -65,9 +68,9 @@ final readonly class WebhookRetryManager
         }
 
         $claim = $this->retries->claim(
-            Webhook::WEBHOOK_NAME,
+            self::WEBHOOK_NAME,
             'chip.owner',
-            (int) $webhook->getKey(),
+            $webhook->id,
             $retryOwner?->getMorphClass(),
             $retryOwner === null ? null : (string) $retryOwner->getKey(),
             $this->backoffSchedule,
@@ -107,63 +110,47 @@ final readonly class WebhookRetryManager
         }
     }
 
-    /**
-     * @return Collection<int, Webhook>
-     */
-    public function getRetryableWebhooks(int $limit = 100): Collection
+    /** @return list<WebhookCallRecord> */
+    public function getRetryableWebhooks(int $limit = 100): array
     {
-        $now = CarbonImmutable::now();
-        $maxAttempts = count($this->backoffSchedule);
-        $backoffSchedule = $this->backoffSchedule;
-        $staleCutoff = $now->subMinutes(self::STALE_PROCESSING_MINUTES);
+        [$ownerType, $ownerId] = $this->currentOwnerTuple();
 
-        return Webhook::query()
-            ->forOwner(OwnerContext::CURRENT, false)
-            ->whereNotNull('event_type')
-            ->where('event_type', '!=', '')
-            ->whereNull('processed_at')
-            ->where('retry_count', '<', $maxAttempts)
-            ->where(function ($query) use ($now, $maxAttempts, $backoffSchedule, $staleCutoff): void {
-                $query->where('status', 'failed')
-                    ->where(function ($query) use ($now, $maxAttempts, $backoffSchedule): void {
-                        $query->whereNull('last_retry_at');
-
-                        for ($retryCount = 0; $retryCount < $maxAttempts; $retryCount++) {
-                            $delay = $backoffSchedule[$retryCount + 1];
-                            $cutoff = $now->subSeconds(max(0, (int) $delay));
-
-                            $query->orWhere(function ($query) use ($retryCount, $cutoff): void {
-                                $query->where('retry_count', $retryCount)
-                                    ->where('last_retry_at', '<=', $cutoff);
-                            });
-                        }
-                    });
-
-                $query->orWhere(function ($query) use ($staleCutoff): void {
-                    $query->where('status', 'processing')
-                        ->where('updated_at', '<=', $staleCutoff);
-                });
-            })
-            ->orderBy('id')
-            ->limit(max(0, $limit))
-            ->get();
+        return $this->webhookCalls->listRetryable(
+            self::WEBHOOK_NAME,
+            'chip.owner',
+            $ownerType,
+            $ownerId,
+            $this->backoffSchedule,
+            self::STALE_PROCESSING_MINUTES,
+            max(0, $limit),
+        );
     }
 
     /** @param array<int, int> $schedule */
     public function withBackoffSchedule(array $schedule): self
     {
-        return new self($this->dispatchAction, $this->retries, $schedule);
+        return new self($this->dispatchAction, $this->retries, $this->webhookCalls, $schedule);
     }
 
-    private function isStaleProcessingClaim(Webhook $webhook): bool
+    /** @return array{0: string|null, 1: string|null} */
+    private function currentOwnerTuple(): array
     {
-        $updatedAt = $webhook->getAttribute('updated_at');
+        $scope = OwnerScopeConfigFactory::fromConfig('chip.owner');
 
-        if (! $updatedAt instanceof CarbonImmutable) {
-            $updatedAt = $updatedAt === null ? null : CarbonImmutable::parse($updatedAt);
+        if (! $scope->enabled) {
+            return [null, null];
         }
 
-        return $updatedAt instanceof CarbonImmutable
-            && $updatedAt->lessThanOrEqualTo(CarbonImmutable::now()->subMinutes(self::STALE_PROCESSING_MINUTES));
+        $owner = OwnerContext::resolveConfigured($scope);
+
+        OwnerContext::assertResolvedOrExplicitGlobal($owner);
+
+        return [$owner?->getMorphClass(), $owner === null ? null : (string) $owner->getKey()];
+    }
+
+    private function isStaleProcessingClaim(WebhookCallRecord $webhook): bool
+    {
+        return $webhook->updatedAt !== null
+            && $webhook->updatedAt->lessThanOrEqualTo(CarbonImmutable::now()->subMinutes(self::STALE_PROCESSING_MINUTES));
     }
 }

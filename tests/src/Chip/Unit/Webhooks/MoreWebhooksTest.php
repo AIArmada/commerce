@@ -10,11 +10,11 @@ use AIArmada\Chip\Events\PurchasePendingRefund;
 use AIArmada\Chip\Events\WebhookReceived;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\Chip\Features\WebhookDelivery\Actions\WebhookRetryManager;
-use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Testing\WebhookFactory;
 use AIArmada\Chip\Webhooks\Handlers\PurchasePaidHandler;
 use AIArmada\Chip\Webhooks\WebhookRouter;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookCallRecord;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
@@ -110,16 +110,31 @@ describe('WebhookRetryManager', function (): void {
     it('calculates next retry delay', function (): void {
         $manager = app(WebhookRetryManager::class);
 
-        $webhook = new Webhook;
-        $webhook->forceFill(['retry_count' => 0]);
+        $dto = fn (int $retryCount): WebhookCallRecord => new WebhookCallRecord(
+            id: 1,
+            name: 'chip.webhook',
+            url: '',
+            headers: null,
+            payload: null,
+            attachments: null,
+            exception: null,
+            status: 'failed',
+            eventType: 'purchase.paid',
+            eventId: null,
+            retryCount: $retryCount,
+            lastRetryAt: null,
+            processedAt: null,
+            failedAt: null,
+            createdAt: null,
+            updatedAt: null,
+            ownerType: null,
+            ownerId: null,
+            attributes: [],
+        );
 
-        expect($manager->getNextRetryDelay($webhook))->toBe(60);
-
-        $webhook->forceFill(['retry_count' => 1]);
-        expect($manager->getNextRetryDelay($webhook))->toBe(300);
-
-        $webhook->forceFill(['retry_count' => 2]);
-        expect($manager->getNextRetryDelay($webhook))->toBe(900);
+        expect($manager->getNextRetryDelay($dto(0)))->toBe(60)
+            ->and($manager->getNextRetryDelay($dto(1)))->toBe(300)
+            ->and($manager->getNextRetryDelay($dto(2)))->toBe(900);
     });
 
     it('retries supported dispatcher events without explicit handlers', function (): void {
@@ -127,7 +142,7 @@ describe('WebhookRetryManager', function (): void {
 
         $manager = app(WebhookRetryManager::class);
 
-        $webhook = Webhook::forceCreate([
+        $webhook = $this->storeChipWebhook([
             'title' => 'Pending refund webhook',
             'event_type' => 'purchase.pending_refund',
             'events' => ['purchase.pending_refund'],
@@ -148,10 +163,10 @@ describe('WebhookRetryManager', function (): void {
         Event::assertDispatched(WebhookReceived::class, fn (WebhookReceived $event): bool => $event->eventType === 'purchase.pending_refund');
         Event::assertDispatched(PurchasePendingRefund::class);
 
-        $webhook->refresh();
+        $webhook = $this->findChipWebhook($webhook->id);
 
-        expect($webhook->status)->toBe('processed')
-            ->and($webhook->processed)->toBeTrue();
+        expect($webhook?->status)->toBe('processed')
+            ->and($webhook?->extension('processed'))->toBeTrue();
     });
 
     it('replays dispatcher-backed events inside the explicitly selected owner context', function (): void {
@@ -167,8 +182,8 @@ describe('WebhookRetryManager', function (): void {
 
         $manager = app(WebhookRetryManager::class);
 
-        $webhook = OwnerContext::withOwner($owner, function () use ($owner, $purchaseId): Webhook {
-            return Webhook::forceCreate([
+        $webhook = OwnerContext::withOwner($owner, function () use ($owner, $purchaseId): WebhookCallRecord {
+            return $this->storeChipWebhook([
                 'title' => 'Owned pending refund webhook',
                 'event_type' => 'purchase.pending_refund',
                 'events' => ['purchase.pending_refund'],

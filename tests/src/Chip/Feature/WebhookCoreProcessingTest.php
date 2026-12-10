@@ -10,10 +10,10 @@ use AIArmada\Chip\Events\PurchaseCreated;
 use AIArmada\Chip\Events\PurchasePaid;
 use AIArmada\Chip\Events\WebhookReceived;
 use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Jobs\ProcessChipWebhook;
-use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Testing\WebhookFactory;
 use AIArmada\Chip\Testing\WebhookSimulator;
 use AIArmada\Chip\Webhooks\WebhookRouter;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Spatie\WebhookClient\Models\WebhookCall;
 
@@ -26,7 +26,7 @@ describe('ProcessChipWebhook', function (): void {
         $payload = WebhookFactory::make()->paid()->toArray();
 
         $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
+            'name' => 'chip.webhook',
             'url' => 'https://example.test/chip/webhooks',
             'payload' => $payload,
         ]);
@@ -37,9 +37,8 @@ describe('ProcessChipWebhook', function (): void {
         Event::assertDispatched(PurchasePaid::class);
         Event::assertDispatched(WebhookReceived::class);
 
-        $webhook = Webhook::query()
-            ->withoutOwnerScope()
-            ->whereKey($webhookCall->getKey())
+        $webhook = DB::table('webhook_calls')
+            ->where('id', $webhookCall->getKey())
             ->first();
 
         expect($webhook)->not->toBeNull();
@@ -51,7 +50,7 @@ describe('ProcessChipWebhook', function (): void {
         $payload = WebhookFactory::make()->created()->toArray();
 
         $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
+            'name' => 'chip.webhook',
             'url' => 'https://example.test/chip/webhooks',
             'payload' => $payload,
         ]);
@@ -86,7 +85,7 @@ describe('ProcessChipWebhook', function (): void {
         ];
 
         $webhookCall = WebhookCall::create([
-            'name' => Webhook::WEBHOOK_NAME,
+            'name' => 'chip.webhook',
             'url' => 'https://example.test/chip/webhooks',
             'payload' => $payload,
         ]);

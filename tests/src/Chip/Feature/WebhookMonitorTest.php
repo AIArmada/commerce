@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Features\WebhookDelivery\Queries\WebhookMonitor;
 use Carbon\CarbonImmutable;
 
@@ -10,7 +9,7 @@ describe('WebhookMonitor without database', function (): void {
     it('calculates health metrics from stored webhooks', function (): void {
         $since = CarbonImmutable::parse('2026-04-22 08:00:00');
 
-        Webhook::forceCreate([
+        $this->storeChipWebhook([
             'title' => 'Processed webhook',
             'event_type' => 'purchase.paid',
             'events' => ['purchase.paid'],
@@ -25,7 +24,7 @@ describe('WebhookMonitor without database', function (): void {
             'callback' => 'http://example.com/webhook',
         ]);
 
-        Webhook::forceCreate([
+        $this->storeChipWebhook([
             'title' => 'Failed webhook',
             'event_type' => 'purchase.failed',
             'events' => ['purchase.failed'],
@@ -40,7 +39,7 @@ describe('WebhookMonitor without database', function (): void {
             'callback' => 'http://example.com/webhook',
         ]);
 
-        Webhook::forceCreate([
+        $this->storeChipWebhook([
             'title' => 'Pending webhook',
             'event_type' => 'purchase.created',
             'events' => ['purchase.created'],
@@ -55,7 +54,7 @@ describe('WebhookMonitor without database', function (): void {
             'callback' => 'http://example.com/webhook',
         ]);
 
-        Webhook::forceCreate([
+        $this->storeChipWebhook([
             'title' => 'Old webhook',
             'event_type' => 'purchase.old',
             'events' => ['purchase.old'],
@@ -83,7 +82,7 @@ describe('WebhookMonitor without database', function (): void {
     it('groups hourly webhook volume using stored timestamps', function (): void {
         $since = CarbonImmutable::parse('2026-04-22 10:00:00');
 
-        Webhook::forceCreate([
+        $this->storeChipWebhook([
             'title' => 'Hour one processed',
             'event_type' => 'purchase.paid',
             'events' => ['purchase.paid'],
@@ -97,7 +96,7 @@ describe('WebhookMonitor without database', function (): void {
             'callback' => 'http://example.com/webhook',
         ]);
 
-        Webhook::forceCreate([
+        $this->storeChipWebhook([
             'title' => 'Hour one failed',
             'event_type' => 'purchase.failed',
             'events' => ['purchase.failed'],
@@ -111,7 +110,7 @@ describe('WebhookMonitor without database', function (): void {
             'callback' => 'http://example.com/webhook',
         ]);
 
-        Webhook::forceCreate([
+        $this->storeChipWebhook([
             'title' => 'Hour two processed',
             'event_type' => 'purchase.created',
             'events' => ['purchase.created'],

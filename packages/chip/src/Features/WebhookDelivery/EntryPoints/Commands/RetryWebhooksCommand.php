@@ -37,10 +37,9 @@ final class RetryWebhooksCommand extends Command
      */
     private function processRetries(WebhookRetryManager $retryManager, int $limit): array
     {
-        $webhooks = $retryManager->getRetryableWebhooks($limit)
-            ->take($limit);
+        $webhooks = array_slice($retryManager->getRetryableWebhooks($limit), 0, $limit);
 
-        if ($webhooks->isEmpty()) {
+        if ($webhooks === []) {
             $this->info('No webhooks are eligible for retry.');
 
             return [
@@ -50,7 +49,7 @@ final class RetryWebhooksCommand extends Command
             ];
         }
 
-        $this->info("Found {$webhooks->count()} webhook(s) eligible for retry.");
+        $this->info('Found '.count($webhooks).' webhook(s) eligible for retry.');
 
         if ($this->option('dry-run')) {
             $this->warn('Dry run mode - no webhooks will be processed.');
@@ -58,16 +57,16 @@ final class RetryWebhooksCommand extends Command
 
             $this->table(
                 ['ID', 'Event', 'Retry Count', 'Last Error'],
-                $webhooks->map(fn ($w) => [
+                array_map(fn ($w) => [
                     $w->id,
-                    $w->event_type,
-                    $w->retry_count,
-                    Str::limit($w->last_error ?? 'N/A', 50),
-                ])->toArray()
+                    $w->eventType,
+                    $w->retryCount,
+                    Str::limit($w->extension('last_error') ?? 'N/A', 50),
+                ], $webhooks)
             );
 
             return [
-                'processed' => $webhooks->count(),
+                'processed' => count($webhooks),
                 'succeeded' => 0,
                 'failed' => 0,
             ];
@@ -79,7 +78,7 @@ final class RetryWebhooksCommand extends Command
         $failed = 0;
 
         foreach ($webhooks as $webhook) {
-            $this->line("Retrying webhook {$webhook->id} ({$webhook->event_type})...");
+            $this->line("Retrying webhook {$webhook->id} ({$webhook->eventType})...");
 
             try {
                 $result = $retryManager->retry($webhook);
@@ -103,7 +102,7 @@ final class RetryWebhooksCommand extends Command
         $this->newLine();
 
         return [
-            'processed' => $webhooks->count(),
+            'processed' => count($webhooks),
             'succeeded' => $succeeded,
             'failed' => $failed,
         ];

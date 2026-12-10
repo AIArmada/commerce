@@ -6,7 +6,6 @@ use AIArmada\Chip\Features\WebhookDelivery\Actions\CleanWebhooks;
 use AIArmada\Chip\Features\WebhookDelivery\Actions\WebhookRetryManager;
 use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Commands\CleanWebhooksCommand;
 use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Commands\RetryWebhooksCommand;
-use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Features\WebhookDelivery\Support\WebhookOwnerBatchRunner;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
@@ -34,7 +33,7 @@ describe('CleanWebhooksCommand', function (): void {
         config()->set('chip.owner.enabled', false);
         expect(OwnerContext::resolve())->not->toBeNull();
 
-        $webhook = Webhook::forceCreate([
+        $webhook = $this->storeChipWebhook([
             'title' => 'Test Webhook',
             'event_type' => 'purchase.paid',
             'events' => ['purchase.paid'],
@@ -46,22 +45,22 @@ describe('CleanWebhooksCommand', function (): void {
             'callback' => 'http://example.com/webhook',
         ]);
 
-        expect($webhook->owner_type)->toBeNull()
-            ->and($webhook->owner_id)->toBeNull();
+        expect($webhook->ownerType)->toBeNull()
+            ->and($webhook->ownerId)->toBeNull();
 
         $this->artisan(CleanWebhooksCommand::class, ['--dry-run' => true])
             ->expectsOutputToContain('Found 1 webhook(s) older than 30 days')
             ->expectsOutput('Dry run mode - no webhooks will be deleted.')
             ->assertSuccessful();
 
-        expect(Webhook::count())->toBe(1);
+        expect($this->countChipWebhooks())->toBe(1);
 
         $this->artisan(CleanWebhooksCommand::class)
             ->expectsConfirmation('Are you sure you want to delete 1 webhook records?', 'no')
             ->expectsOutput('Operation cancelled.')
             ->assertSuccessful();
 
-        expect(Webhook::count())->toBe(1);
+        expect($this->countChipWebhooks())->toBe(1);
 
         $this->artisan(CleanWebhooksCommand::class, ['--days' => 30, '--status' => 'processed'])
             ->expectsOutputToContain('Found 1 webhook(s) older than 30 days')
@@ -69,11 +68,11 @@ describe('CleanWebhooksCommand', function (): void {
             ->expectsOutput('Successfully deleted 1 webhook record(s).')
             ->assertSuccessful();
 
-        expect(Webhook::count())->toBe(0);
+        expect($this->countChipWebhooks())->toBe(0);
     });
 
     it('respects custom days option', function (): void {
-        Webhook::forceCreate([
+        $this->storeChipWebhook([
             'title' => 'Test Webhook',
             'event_type' => 'purchase.paid',
             'events' => ['purchase.paid'],
@@ -95,7 +94,7 @@ describe('CleanWebhooksCommand', function (): void {
     });
 
     it('respects status all option', function (): void {
-        Webhook::forceCreate([
+        $this->storeChipWebhook([
             'title' => 'Test Webhook',
             'event_type' => 'purchase.paid',
             'events' => ['purchase.paid'],
@@ -137,7 +136,7 @@ describe('RetryWebhooksCommand', function (): void {
     it('shows table in dry-run mode without claiming the delivery', function (): void {
         config()->set('chip.owner.enabled', false);
 
-        $webhook = Webhook::forceCreate([
+        $webhook = $this->storeChipWebhook([
             'title' => 'Test Webhook',
             'event_type' => 'purchase.paid',
             'retry_count' => 2,
@@ -151,17 +150,17 @@ describe('RetryWebhooksCommand', function (): void {
             ->expectsOutput('Dry run mode - no webhooks will be processed.')
             ->assertSuccessful();
 
-        expect($webhook->refresh()->retry_count)->toBe(2)
-            ->and($webhook->status)->toBe('failed');
+        expect($this->findChipWebhook($webhook->id)?->retryCount)->toBe(2)
+            ->and($this->findChipWebhook($webhook->id)?->status)->toBe('failed');
     });
 
     it('respects limit option', function (): void {
         config()->set('chip.owner.enabled', false);
 
         for ($i = 0; $i < 3; $i++) {
-            Webhook::forceCreate([
+            $this->storeChipWebhook([
                 'event_type' => 'purchase.paid',
-                'payload' => ['id' => 'retry-' . $i],
+                'payload' => ['id' => 'retry-'.$i],
                 'status' => 'failed',
                 'retry_count' => 0,
             ]);
@@ -171,7 +170,7 @@ describe('RetryWebhooksCommand', function (): void {
             ->expectsOutputToContain('Found 2 webhook(s) eligible for retry')
             ->assertSuccessful();
 
-        expect(Webhook::query()->where('status', 'failed')->count())->toBe(3);
+        expect(count($this->listChipWebhooks('failed')))->toBe(3);
     });
 
     it('does not switch tenant context when asked to retry another owner delivery', function (): void {
@@ -189,7 +188,7 @@ describe('RetryWebhooksCommand', function (): void {
             'password' => 'secret',
         ]);
 
-        $webhook = OwnerContext::withOwner($ownerB, fn () => Webhook::forceCreate([
+        $webhook = OwnerContext::withOwner($ownerB, fn () => $this->storeChipWebhook([
             'event_type' => 'purchase.paid',
             'payload' => ['id' => 'retry-target'],
             'status' => 'failed',
@@ -199,7 +198,7 @@ describe('RetryWebhooksCommand', function (): void {
         $result = OwnerContext::withOwner($ownerA, fn () => app(WebhookRetryManager::class)->retry($webhook));
 
         expect($result->isSkipped())->toBeTrue()
-            ->and(OwnerContext::withOwner($ownerB, fn () => $webhook->fresh()->retry_count))->toBe(0);
+            ->and(OwnerContext::withOwner($ownerB, fn () => $this->findChipWebhook($webhook->id)?->retryCount))->toBe(0);
     });
 
     it('treats limit as a global cap across owners', function (): void {
@@ -221,9 +220,9 @@ describe('RetryWebhooksCommand', function (): void {
         foreach ([$ownerA, $ownerB] as $owner) {
             OwnerContext::withOwner($owner, function (): void {
                 for ($i = 0; $i < 2; $i++) {
-                    Webhook::forceCreate([
+                    $this->storeChipWebhook([
                         'event_type' => 'purchase.paid',
-                        'payload' => ['id' => 'owner-retry-' . $i],
+                        'payload' => ['id' => 'owner-retry-'.$i],
                         'status' => 'failed',
                         'retry_count' => 0,
                     ]);
@@ -237,7 +236,7 @@ describe('RetryWebhooksCommand', function (): void {
             ->assertSuccessful();
 
         foreach ([$ownerA, $ownerB] as $owner) {
-            expect(OwnerContext::withOwner($owner, fn (): int => Webhook::query()->forOwner()->where('status', 'failed')->where('retry_count', 0)->count()))->toBe(2);
+            expect(OwnerContext::withOwner($owner, fn (): int => count(array_filter($this->listChipWebhooks('failed'), fn ($row) => $row->retryCount === 0))))->toBe(2);
         }
     });
 });
@@ -250,7 +249,7 @@ it('prunes old duplicate deliveries only for the requested owner', function (): 
     $rows = [];
     foreach ([$owner, $other] as $tenant) {
         $rows[] = WebhookCall::query()->forceCreate([
-            'name' => Webhook::WEBHOOK_NAME,
+            'name' => 'chip.webhook',
             'url' => 'https://example.test/webhook',
             'payload' => [],
             'status' => 'processed',
@@ -274,7 +273,7 @@ it('discovers owners with only duplicate webhook rows for retention', function (
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(null));
     $owner = User::query()->create(['name' => 'Duplicate Only Owner', 'email' => 'duplicate-only-owner@example.com', 'password' => 'secret']);
     $row = WebhookCall::query()->forceCreate([
-        'name' => Webhook::WEBHOOK_NAME,
+        'name' => 'chip.webhook',
         'url' => 'https://example.test/webhook',
         'payload' => [],
         'status' => 'processed',

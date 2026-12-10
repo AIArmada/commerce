@@ -8,11 +8,11 @@ use AIArmada\Chip\EntryPoints\Listeners\StoreWebhookData;
 use AIArmada\Chip\Events\WebhookReceived;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Jobs\ProcessChipWebhook;
-use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Testing\WebhookFactory;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -25,8 +25,8 @@ beforeEach(function (): void {
     Event::listen(WebhookReceived::class, StoreWebhookData::class);
 
     if (! Schema::hasTable('webhook_calls')) {
-        (require dirname(__DIR__, 4) . '/packages/commerce-support/database/migrations/1970_01_01_000004_create_webhook_calls_table.php.stub')->up();
-        (require dirname(__DIR__, 4) . '/packages/chip/database/migrations/2000_07_01_000003_add_chip_webhook_columns_to_webhook_calls_table.php')->up();
+        (require dirname(__DIR__, 4).'/packages/commerce-support/database/migrations/1970_01_01_000004_create_webhook_calls_table.php.stub')->up();
+        (require dirname(__DIR__, 4).'/packages/chip/database/migrations/2000_07_01_000003_add_chip_webhook_columns_to_webhook_calls_table.php')->up();
     }
 });
 
@@ -135,8 +135,7 @@ it('keeps webhook owner columns empty when owner mode is disabled', function ():
     $this->postJson('/chip/webhook-test', $payload)
         ->assertStatus(200);
 
-    $webhook = Webhook::query()
-        ->withoutOwnerScope()
+    $webhook = DB::table('webhook_calls')
         ->where('event_type', 'payout.success')
         ->first();
 
@@ -197,13 +196,12 @@ it('stores matching webhook payloads separately for different owners', function 
     $this->postJson('/chip/webhook-test', $payloadTwo)
         ->assertStatus(200);
 
-    $webhooks = Webhook::query()
-        ->withoutOwnerScope()
+    $webhooks = DB::table('webhook_calls')
         ->where('event_type', 'payout.success')
         ->get();
 
     expect($webhooks)->toHaveCount(2)
-        ->and($webhooks->pluck('owner_id')->sort()->values()->all())
+        ->and(collect($webhooks)->pluck('owner_id')->sort()->values()->all())
         ->toBe(collect([(string) $ownerOne->getKey(), (string) $ownerTwo->getKey()])->sort()->values()->all());
 });
 
@@ -215,7 +213,7 @@ it('persists a mismatched queued CHIP owner as an unattributed failure', functio
     ]);
 
     $call = WebhookCall::query()->create([
-        'name' => Webhook::WEBHOOK_NAME,
+        'name' => 'chip.webhook',
         'url' => 'https://example.test/webhook',
         'payload' => [
             'event_type' => 'purchase.paid',

@@ -7,7 +7,6 @@ use AIArmada\Chip\Features\Collect\Models\Payment;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\Chip\Features\Payouts\Models\BankAccount;
 use AIArmada\Chip\Features\Payouts\Models\SendWebhook;
-use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use Akaunting\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -43,7 +42,7 @@ describe('ChipModel base class', function (): void {
         {
             protected $guarded = [];
 
-            public function getKey(): string | int | null
+            public function getKey(): string|int|null
             {
                 return 'owner-123';
             }
@@ -290,20 +289,25 @@ describe('Payment model', function (): void {
     });
 });
 
-describe('Webhook model', function (): void {
+describe('Chip webhook delivery records', function (): void {
     it('can access timestamp attributes', function (): void {
-        $webhook = new Webhook;
-        $webhook->forceFill([
+        $webhook = $this->storeChipWebhook([
+            'event_type' => 'purchase.paid',
+            'payload' => ['id' => 'purchase_123'],
             'created_on' => time(),
             'updated_on' => time(),
         ]);
 
-        expect($webhook->createdOn)->toBeInstanceOf(CarbonImmutable::class);
-        expect($webhook->updatedOn)->toBeInstanceOf(CarbonImmutable::class);
+        expect($webhook->extension('created_on'))->toBeInt()
+            ->and($webhook->extension('updated_on'))->toBeInt()
+            ->and(CarbonImmutable::createFromTimestampUTC($webhook->extension('created_on')))->toBeInstanceOf(CarbonImmutable::class)
+            ->and(CarbonImmutable::createFromTimestampUTC($webhook->extension('updated_on')))->toBeInstanceOf(CarbonImmutable::class);
     });
 
-    it('protects owner and processing state from mass assignment', function (): void {
-        $webhook = new Webhook([
+    it('stores owner and processing state only as explicit attributes', function (): void {
+        config()->set('chip.owner.enabled', false);
+
+        $webhook = $this->storeChipWebhook([
             'event_type' => 'purchase.paid',
             'payload' => ['id' => 'purchase_123'],
             'owner_type' => 'App\\Models\\User',
@@ -312,11 +316,12 @@ describe('Webhook model', function (): void {
             'processed_at' => now(),
         ]);
 
-        expect($webhook->event_type)->toBe('purchase.paid')
+        expect($webhook->eventType)->toBe('purchase.paid')
             ->and($webhook->payload)->toBe(['id' => 'purchase_123'])
-            ->and($webhook->owner_type)->toBeNull()
-            ->and($webhook->owner_id)->toBeNull()
-            ->and($webhook->status)->toBeNull()
-            ->and($webhook->processed_at)->toBeNull();
+            ->and($webhook->ownerType)->toBe('App\\Models\\User')
+            ->and($webhook->ownerId)->toBe('user-123')
+            ->and($webhook->status)->toBe('processed')
+            ->and($webhook->processedAt)->not->toBeNull();
     });
+
 });
