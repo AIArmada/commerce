@@ -23,4 +23,9 @@ interface ContactMethodsApi
     public function replaceGeneralContactMethods(string $contactableType, string $contactableId, array $changes): void;
 
     public function deleteContactMethodsForEntity(string $contactableType, string $contactableId): void;
+
+    /** @param ContactMethodData|array<array-key, mixed> $data */
+    public function validateContactMethodData(ContactMethodData | array $data): ContactMethodData;
+
+    public function moveContactMethod(string $contactMethodId, string $contactableType, string $contactableId): void;
 }

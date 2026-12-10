@@ -20,4 +20,6 @@ interface SocialProfilesApi
     public function deleteSocialProfile(string $socialProfileId): bool;
 
     public function deleteSocialProfilesForEntity(string $socialableType, string $socialableId): void;
+
+    public function moveSocialProfile(string $socialProfileId, string $socialableType, string $socialableId): void;
 }

@@ -8,8 +8,10 @@ use AIArmada\Contacting\Data\ContactMethodData;
 use AIArmada\Contacting\Features\ContactMethods\Actions\CreateContactMethodAction;
 use AIArmada\Contacting\Features\ContactMethods\Actions\DeleteContactMethodAction;
 use AIArmada\Contacting\Features\ContactMethods\Actions\DeleteContactMethodsForEntityAction;
+use AIArmada\Contacting\Features\ContactMethods\Actions\MoveContactMethodAction;
 use AIArmada\Contacting\Features\ContactMethods\Actions\ReplaceGeneralContactMethods;
 use AIArmada\Contacting\Features\ContactMethods\Actions\UpdateContactMethodAction;
+use AIArmada\Contacting\Features\ContactMethods\Actions\ValidateContactMethodData;
 use AIArmada\Contacting\Features\ContactMethods\Api\ContactMethodsApi;
 use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
 use AIArmada\Contacting\Support\ContactingModelReferenceGuard;
@@ -27,6 +29,8 @@ final readonly class EloquentContactMethodsApi implements ContactMethodsApi
         private ContactMethodDataMapper $mapper,
         private ReplaceGeneralContactMethods $replaceGeneral,
         private DeleteContactMethodsForEntityAction $deleteForEntity,
+        private ValidateContactMethodData $validate,
+        private MoveContactMethodAction $move,
     ) {}
 
     /** @return class-string<Model> */
@@ -73,6 +77,23 @@ final readonly class EloquentContactMethodsApi implements ContactMethodsApi
     public function deleteContactMethodsForEntity(string $contactableType, string $contactableId): void
     {
         $this->deleteForEntity->execute($this->entityReference($contactableType, $contactableId));
+    }
+
+    /** @param ContactMethodData|array<array-key, mixed> $data */
+    public function validateContactMethodData(ContactMethodData | array $data): ContactMethodData
+    {
+        return $this->validate->execute($data);
+    }
+
+    public function moveContactMethod(string $contactMethodId, string $contactableType, string $contactableId): void
+    {
+        $target = $this->references->resolve($contactableType, $contactableId);
+
+        if (! $target instanceof Model) {
+            throw new InvalidArgumentException('A persisted contact target is required.');
+        }
+
+        $this->move->execute($this->contactMethod($contactMethodId), $target);
     }
 
     private function entityReference(string $type, string $id): Model

@@ -8,6 +8,7 @@ use AIArmada\Contacting\Data\SocialProfileData;
 use AIArmada\Contacting\Features\SocialProfiles\Actions\CreateSocialProfileAction;
 use AIArmada\Contacting\Features\SocialProfiles\Actions\DeleteSocialProfileAction;
 use AIArmada\Contacting\Features\SocialProfiles\Actions\DeleteSocialProfilesForEntityAction;
+use AIArmada\Contacting\Features\SocialProfiles\Actions\MoveSocialProfileAction;
 use AIArmada\Contacting\Features\SocialProfiles\Actions\UpdateSocialProfileAction;
 use AIArmada\Contacting\Features\SocialProfiles\Api\SocialProfilesApi;
 use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
@@ -25,6 +26,7 @@ final readonly class EloquentSocialProfilesApi implements SocialProfilesApi
         private ContactingModelReferenceGuard $references,
         private SocialProfileDataMapper $mapper,
         private DeleteSocialProfilesForEntityAction $deleteForEntity,
+        private MoveSocialProfileAction $move,
     ) {}
 
     /** @return class-string<Model> */
@@ -59,6 +61,17 @@ final readonly class EloquentSocialProfilesApi implements SocialProfilesApi
     public function deleteSocialProfilesForEntity(string $socialableType, string $socialableId): void
     {
         $this->deleteForEntity->execute($this->entityReference($socialableType, $socialableId));
+    }
+
+    public function moveSocialProfile(string $socialProfileId, string $socialableType, string $socialableId): void
+    {
+        $target = $this->references->resolve($socialableType, $socialableId);
+
+        if (! $target instanceof Model) {
+            throw new InvalidArgumentException('A persisted contact target is required.');
+        }
+
+        $this->move->execute($this->socialProfile($socialProfileId), $target);
     }
 
     private function entityReference(string $type, string $id): Model
