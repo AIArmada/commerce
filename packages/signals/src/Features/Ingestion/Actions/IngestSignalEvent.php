@@ -97,10 +97,14 @@ final readonly class IngestSignalEvent
                 }
 
                 CrossTenantQuery::assertOpenLockedEvent($lockedProperty, $occurredAt);
-                $payload = $this->prepare->restrict($payload, $grant, $ingestionSource);
+                $acceptedKeys = $proof !== null && is_array($payload['marketing_property_keys'] ?? null)
+                    ? array_values(array_filter($payload['marketing_property_keys'], 'is_string'))
+                    : [];
+                $payload = $this->prepare->restrict($payload, $grant, $ingestionSource, $acceptedKeys);
                 $properties = is_array($payload['properties'] ?? null) ? $payload['properties'] : null;
                 $properties = $properties === [] ? null : $properties;
                 $propertyTypes = $this->propertyTypeInferrer->infer($properties);
+                $marketingKeys = $this->prepare->marketingKeys((string) $payload['event_name'], $properties ?? [], $acceptedKeys);
                 $marketing = $grant->allows('marketing', CarbonImmutable::now());
 
                 $identity = $this->resolveIdentity($trackedProperty, $payload, $occurredAt, $proof);
@@ -131,6 +135,7 @@ final readonly class IngestSignalEvent
                     'currency' => $currency,
                     'properties' => $properties,
                     'property_types' => $propertyTypes,
+                    'marketing_property_keys' => $marketingKeys === [] ? null : $marketingKeys,
                 ]);
 
                 $this->syncOwnerFromProperty($event, $trackedProperty);

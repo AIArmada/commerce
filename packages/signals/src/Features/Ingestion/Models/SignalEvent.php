@@ -46,6 +46,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $currency
  * @property array<string, mixed>|null $properties
  * @property array<string, mixed>|null $property_types
+ * @property list<string>|null $marketing_property_keys
  * @property-read TrackedProperty $trackedProperty
  * @property-read SignalSession|null $session
  * @property-read SignalIdentity|null $identity
@@ -90,9 +91,12 @@ final class SignalEvent extends Model
         'currency',
         'properties',
         'property_types',
+        'marketing_property_keys',
         'owner_type',
         'owner_id',
     ];
+
+    protected $hidden = ['marketing_property_keys'];
 
     /** @var array<string, string> */
     protected $casts = [
@@ -102,6 +106,7 @@ final class SignalEvent extends Model
         'active_duration_milliseconds' => 'integer',
         'properties' => 'array',
         'property_types' => 'array',
+        'marketing_property_keys' => 'array',
     ];
 
     /**

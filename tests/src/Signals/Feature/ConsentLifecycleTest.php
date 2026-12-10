@@ -10,6 +10,7 @@ use AIArmada\Signals\Features\Ingestion\Actions\AcceptSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalSubject;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\PruneSignalTelemetry;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
@@ -231,4 +232,43 @@ it('requires experience consent, suppresses small heatmap cells and removes revo
     $manage->withdraw($property->id, 'subject-5');
     expect($event->fresh()->properties)->toBeNull()
         ->and($read->query($query)['rows'])->toBe([]);
+});
+
+it('scrubs historical declared and nested marketing properties after catalog changes without touching another subject', function (): void {
+    $property = consentProperty('consent-property-provenance');
+    $manage = app(ManageSignalConsent::class);
+    $ingest = app(IngestSignalEvent::class);
+    $accept = app(AcceptSignalInbox::class);
+    $name = 'custom.provenance';
+    $definitions = config('signals.ingestion.event_definitions');
+    $definitions[$name] = [
+        'producer' => 'test', 'sources' => ['trusted'],
+        'properties' => ['offer_label' => ['type' => 'string', 'sensitivity' => 'marketing']],
+    ];
+    config()->set('signals.ingestion.event_definitions', $definitions);
+    $token = $manage->grant($property->id, 'subject-a', ['analytics', 'marketing'], CarbonImmutable::now()->addDay());
+    $otherToken = $manage->grant($property->id, 'subject-b', ['analytics', 'marketing'], CarbonImmutable::now()->addDay());
+    $payload = ['event_name' => $name, 'properties' => ['offer_label' => 'spring', 'details' => ['campaign' => 'private', 'duration' => 12]]];
+    $direct = $ingest->handle($property, $payload + ['consent_token' => $token], true);
+    $other = $ingest->handle($property, $payload + ['consent_token' => $otherToken], true);
+    expect($direct->marketing_property_keys)->toBe(['offer_label'])
+        ->and($accept->accept($property, $payload + ['consent_token' => $token, 'idempotency_key' => 'provenance-deferred'], true)['status'])->toBe('pending');
+
+    unset($definitions[$name]['properties']['offer_label']);
+    config()->set('signals.ingestion.event_definitions', $definitions);
+    expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1);
+    $deferred = $property->events()->where('idempotency_key', 'provenance-deferred')->sole();
+    expect($deferred->marketing_property_keys)->toBe(['offer_label']);
+
+    $manage->grant($property->id, 'subject-a', ['analytics'], CarbonImmutable::now()->addDay());
+
+    foreach ([$direct, $deferred] as $event) {
+        expect($event->fresh()->properties)->toBe(['details' => ['duration' => 12]])
+            ->and($event->fresh()->property_types)->toBe(['details' => ['duration' => 'number']])
+            ->and($event->fresh()->marketing_property_keys)->toBeNull();
+    }
+
+    expect($other->fresh()->properties)->toEqual($payload['properties'])
+        ->and($other->fresh()->marketing_property_keys)->toBe(['offer_label'])
+        ->and($property->events()->count())->toBe(3);
 });

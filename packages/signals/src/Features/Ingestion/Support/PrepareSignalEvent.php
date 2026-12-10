@@ -108,9 +108,10 @@ final readonly class PrepareSignalEvent
 
     /**
      * @param  array<string, mixed>  $payload
+     * @param  list<string>  $acceptedMarketingKeys
      * @return array<string, mixed>
      */
-    public function restrict(array $payload, SignalConsent $grant, string $source): array
+    public function restrict(array $payload, SignalConsent $grant, string $source, array $acceptedMarketingKeys = []): array
     {
         $now = CarbonImmutable::now();
 
@@ -128,10 +129,10 @@ final readonly class PrepareSignalEvent
             }
 
             if (is_array($payload['properties'] ?? null)) {
-                $properties = self::stripMarketing($payload['properties']);
+                $properties = $payload['properties'];
 
                 if (is_string($payload['event_name'] ?? null)) {
-                    $properties = $this->catalog->withoutMarketing($payload['event_name'], $properties);
+                    $properties = $this->withoutMarketingProperties($payload['event_name'], $properties, $acceptedMarketingKeys);
 
                     if ($properties !== $payload['properties']) {
                         $this->catalog->assertPayload($payload['event_name'], $source, $properties);
@@ -143,6 +144,30 @@ final readonly class PrepareSignalEvent
         }
 
         return $payload;
+    }
+
+    /**
+     * @param  array<string, mixed>  $properties
+     * @param  list<string>  $acceptedKeys
+     * @return list<string>
+     */
+    public function marketingKeys(string $name, array $properties, array $acceptedKeys = []): array
+    {
+        $keys = array_keys(array_diff_key($properties, $this->catalog->withoutMarketing($name, $properties)));
+
+        return array_values(array_unique([...$keys, ...array_intersect($acceptedKeys, array_keys($properties))]));
+    }
+
+    /**
+     * @param  array<string, mixed>  $properties
+     * @param  list<string>  $recordedKeys
+     * @return array<string, mixed>
+     */
+    public function withoutMarketingProperties(string $name, array $properties, array $recordedKeys = []): array
+    {
+        $properties = array_diff_key($properties, array_fill_keys($this->marketingKeys($name, $properties, $recordedKeys), true));
+
+        return array_filter(self::stripMarketing($properties), 'is_string', ARRAY_FILTER_USE_KEY);
     }
 
     /** @param array<mixed> $values

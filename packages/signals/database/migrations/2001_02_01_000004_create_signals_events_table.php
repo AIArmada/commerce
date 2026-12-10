@@ -39,6 +39,7 @@ return new class extends Migration
             $table->string('currency', 3)->default(config('signals.defaults.currency', 'MYR'));
             $table->jsonb('properties')->nullable();
             $table->jsonb('property_types')->nullable();
+            $table->jsonb('marketing_property_keys')->nullable();
             $table->timestampsTz();
 
             $table->index(['tracked_property_id', 'occurred_at', 'id']);

@@ -124,6 +124,12 @@ final readonly class AcceptSignalInbox
                 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'properties',
             ]));
             $safe['traits'] = $this->privacy->filter(is_array($safe['traits'] ?? null) ? $safe['traits'] : null);
+            $marketingKeys = $this->prepare->marketingKeys((string) $safe['event_name'], is_array($safe['properties'] ?? null) ? $safe['properties'] : []);
+
+            if ($marketingKeys !== []) {
+                $safe['marketing_property_keys'] = $marketingKeys;
+            }
+
             $safe['idempotency_key'] = $key;
             $safe['active_duration_milliseconds'] = $prepared['activeDuration'];
 

@@ -11,6 +11,8 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Support\PrepareSignalEvent;
+use AIArmada\Signals\Features\Ingestion\Support\SignalEventPropertyTypeInferrer;
 use AIArmada\Signals\Features\Ingestion\Support\SignalOwnershipGuard;
 use AIArmada\Signals\Features\Reporting\Api\InvalidatePropertyExports;
 use Carbon\CarbonImmutable;
@@ -19,6 +21,8 @@ use InvalidArgumentException;
 final readonly class ManageSignalConsent implements ConsentAdministration
 {
     public const array PURPOSES = ['analytics', 'identity_linkage', 'marketing', 'precise_location', 'experience_recording'];
+
+    public function __construct(private PrepareSignalEvent $prepare, private SignalEventPropertyTypeInferrer $propertyTypes) {}
 
     /** @param list<string> $purposes */
     public function grant(string $propertyId, string $subject, array $purposes, CarbonImmutable $expiresAt): string
@@ -99,6 +103,7 @@ final readonly class ManageSignalConsent implements ConsentAdministration
                         'referrer' => null, 'source' => null, 'medium' => null,
                         'campaign' => null, 'content' => null, 'term' => null,
                     ]);
+                $this->scrubMarketingProperties($lockedProperty, $consent->id);
             }
 
             if ($consent->exists && ! in_array('precise_location', $purposes, true)) {
@@ -117,7 +122,7 @@ final readonly class ManageSignalConsent implements ConsentAdministration
                 SignalEvent::query()->forOwner()->where('tracked_property_id', $lockedProperty->id)
                     ->where('consent_id', $consent->id)
                     ->whereIn('event_name', ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll'])
-                    ->update(['properties' => null, 'property_types' => null]);
+                    ->update(['properties' => null, 'property_types' => null, 'marketing_property_keys' => null]);
             }
 
             if ($consent->exists) {
@@ -143,5 +148,25 @@ final readonly class ManageSignalConsent implements ConsentAdministration
                 'expires_at' => $expiresAt,
             ])->save();
         });
+    }
+
+    private function scrubMarketingProperties(TrackedProperty $property, string $consentId): void
+    {
+        $query = SignalEvent::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consentId);
+        (clone $query)->whereNotNull('properties')->eachById(function (SignalEvent $event) use ($query): void {
+            $properties = $this->prepare->withoutMarketingProperties($event->event_name, $event->properties ?? [], $event->marketing_property_keys ?? []);
+            $properties = $properties === [] ? null : $properties;
+
+            if ($properties === $event->properties && $event->marketing_property_keys === null) {
+                return;
+            }
+
+            $types = $this->propertyTypes->infer($properties);
+            (clone $query)->whereKey($event->id)->update([
+                'properties' => $properties === null ? null : json_encode($properties, JSON_THROW_ON_ERROR),
+                'property_types' => $types === null ? null : json_encode($types, JSON_THROW_ON_ERROR),
+                'marketing_property_keys' => null,
+            ]);
+        }, 200);
     }
 }
