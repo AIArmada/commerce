@@ -31,6 +31,7 @@ The `aiarmada/jnt` package is the J&T Express Malaysia carrier adapter for the C
 ## Main models services or surfaces
 
 - **Models** — `JntOrder`, `JntOrderItem`, `JntOrderParcel`, `JntTrackingEvent` (webhook log rows live in the shared `webhook_calls` table owned by commerce-support)
+- **Filament administration surfaces** — `Features\Orders\Api\OrdersApi` and `Features\Tracking\Api\TrackingApi` expose the model class-strings, normalized tracking status, cancellability, owner accessibility, and infolist display rows consumed by `filament-jnt`; implementations live in the features' `Queries\` namespaces
 - **Core surfaces** — J&T service, builders, HTTP client, shipping driver, commands, webhook handlers, and notifications
 - **Events** — order created/cancelled, typed tracking updates, waybill generation, and status changes
 

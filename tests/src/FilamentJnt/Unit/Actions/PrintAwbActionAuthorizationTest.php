@@ -6,6 +6,7 @@ use AIArmada\Commerce\Tests\FilamentJnt\FilamentJntTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentJnt\Actions\PrintAwbTableAction;
+use AIArmada\Jnt\Features\Orders\Api\OrdersApi;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use AIArmada\Jnt\Features\Waybills\Api\PrintableWaybill;
 use AIArmada\Jnt\Services\JntExpressService;
@@ -28,14 +29,14 @@ it('blocks global orders for print action unless global context is explicit', fu
         'tracking_number' => 'TRK-PRINT-GLOBAL',
     ]));
 
-    $method = new ReflectionMethod(PrintAwbTableAction::class, 'recordIsAccessible');
+    $orders = app(OrdersApi::class);
 
-    $outsideGlobalContext = $method->invoke(null, $globalOrder);
+    $outsideGlobalContext = $orders->isAccessibleForPrint($globalOrder->id);
 
     expect($outsideGlobalContext)
         ->toBeFalse('PrintAwbTableAction should deny global rows when not in explicit global context.');
 
-    $insideGlobalContext = OwnerContext::withOwner(null, fn (): mixed => $method->invoke(null, $globalOrder));
+    $insideGlobalContext = OwnerContext::withOwner(null, fn (): mixed => $orders->isAccessibleForPrint($globalOrder->id));
 
     expect($insideGlobalContext)
         ->toBeTrue('PrintAwbTableAction should allow global rows only in explicit global context.');

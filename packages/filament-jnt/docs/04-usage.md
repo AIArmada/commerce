@@ -253,6 +253,8 @@ $panel->resources([
 ]);
 ```
 
+Resources resolve their models through the JNT feature Api surfaces — `AIArmada\Jnt\Features\Orders\Api\OrdersApi` and `AIArmada\Jnt\Features\Tracking\Api\TrackingApi` (`orderModelClass()` / `trackingEventModelClass()`, normalized status, cancellability, and owner accessibility checks). Webhook log rows resolve through the commerce-support `ReadWebhookCalls` Api with the resource query filtered to the `jnt.webhooks.status` name.
+
 ### Custom Widget
 
 Extend Filament's own widget base and pull the shared aggregator:
