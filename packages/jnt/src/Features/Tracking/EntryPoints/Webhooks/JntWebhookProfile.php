@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\Jnt\Features\Tracking\EntryPoints\Webhooks;
 
-use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProfile;
 use AIArmada\Jnt\Features\Tracking\Support\WebhookPayload;
 use Illuminate\Http\Request;
+use Spatie\WebhookClient\WebhookProfile\WebhookProfile;
 
-class JntWebhookProfile extends CommerceWebhookProfile
+class JntWebhookProfile implements WebhookProfile
 {
     public function shouldProcess(Request $request): bool
     {

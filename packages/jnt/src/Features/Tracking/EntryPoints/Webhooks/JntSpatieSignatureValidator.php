@@ -4,20 +4,29 @@ declare(strict_types=1);
 
 namespace AIArmada\Jnt\Features\Tracking\EntryPoints\Webhooks;
 
-use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceSignatureValidator;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ValidateWebhookSignature;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Spatie\WebhookClient\SignatureValidator\SignatureValidator;
+use Spatie\WebhookClient\WebhookConfig;
 
-final class JntSpatieSignatureValidator extends CommerceSignatureValidator
+final class JntSpatieSignatureValidator implements SignatureValidator
 {
-    protected function getSignatureHeader(): string
+    public function isValid(Request $request, WebhookConfig $config): bool
     {
-        return 'digest';
-    }
+        $signature = $request->header('digest');
 
-    protected function validateSignature(Request $request, string $signature, string $secret): bool
-    {
-        $bizContent = $this->getPayloadForSigning($request);
+        if (empty($signature)) {
+            return false;
+        }
+
+        $secret = $config->signingSecret;
+
+        if (empty($secret)) {
+            return false;
+        }
+
+        $bizContent = $this->payloadForSigning($request);
 
         if (mb_strlen($bizContent, '8bit') > max(1, (int) config('jnt.webhooks.max_biz_content_bytes', 1048576))) {
             return false;
@@ -40,31 +49,26 @@ final class JntSpatieSignatureValidator extends CommerceSignatureValidator
             $secret = $runtimeSecret;
         }
 
-        if ($secret === '') {
-            return false;
-        }
-
         if ($bizContent === '' || $bizContent === '0') {
             return false;
         }
 
-        return parent::validateSignature($request, $signature, $secret);
+        return app(ValidateWebhookSignature::class)->isValid(
+            signature: $signature,
+            signingSecret: $secret,
+            payload: $bizContent,
+            timestamp: null,
+            enforceTimestamp: false,
+            timestampToleranceSeconds: 300,
+            hashAlgorithm: 'md5',
+            computeSignature: fn (string $payload, string $secret): string => base64_encode(md5($payload . $secret, true)),
+        );
     }
 
-    protected function getPayloadForSigning(Request $request): string
+    private function payloadForSigning(Request $request): string
     {
         $payload = $request->input('bizContent', '');
 
         return is_string($payload) ? $payload : '';
-    }
-
-    protected function computeSignature(string $payload, string $secret): string
-    {
-        return base64_encode(md5($payload . $secret, true));
-    }
-
-    protected function getHashAlgorithm(): string
-    {
-        return 'md5';
     }
 }
