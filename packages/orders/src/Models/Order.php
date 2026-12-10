@@ -18,6 +18,7 @@ use AIArmada\CommerceSupport\Traits\FormatsMoney;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
+use AIArmada\Orders\Concerns\HasStates;
 use AIArmada\Orders\Database\Factories\OrderFactory;
 use AIArmada\Orders\Runtime\OrderDeletion;
 use AIArmada\Orders\States\OrderStatus;
@@ -40,7 +41,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use OwenIt\Auditing\Contracts\Auditable;
-use Spatie\ModelStates\HasStates;
 
 /**
  * @property string $id
