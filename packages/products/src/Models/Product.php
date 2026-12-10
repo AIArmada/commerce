@@ -13,7 +13,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
-use AIArmada\Inventory\Features\Stock\Services\InventoryService;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Pricing\Models\Price;
 use AIArmada\Products\Actions\SynchronizeCompositeShipping;
 use AIArmada\Products\Concerns\EnforcesOwnerUniqueIdentity;
@@ -729,8 +729,8 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
             }
         }
 
-        if (app()->bound(InventoryService::class)) {
-            return app(InventoryService::class)->getTotalAvailable($this);
+        if (app()->bound(StockApi::class)) {
+            return app(StockApi::class)->totalAvailable($this->getMorphClass(), (string) $this->getKey());
         }
 
         return $this->stock ?? 0;

@@ -13,7 +13,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
-use AIArmada\Inventory\Features\Stock\Services\InventoryService;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Products\Concerns\EnforcesOwnerUniqueIdentity;
 use AIArmada\Products\Contracts\Inventoryable;
 use AIArmada\Products\Enums\CompositePriceMode;
@@ -444,8 +444,8 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
             return 0;
         }
 
-        if (app()->bound(InventoryService::class)) {
-            return app(InventoryService::class)->getTotalAvailable($this);
+        if (app()->bound(StockApi::class)) {
+            return app(StockApi::class)->totalAvailable($this->getMorphClass(), (string) $this->getKey());
         }
 
         return (int) ($this->stock ?? 0);
