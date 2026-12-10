@@ -449,6 +449,39 @@ jobs:
       - name: Verify standalone responsibility
         run: vendor/bin/pest --no-tia tests/src/CommerceSupport/Architecture/CommerceSupportArchitectureTest.php --filter='development architecture tooling'
 
+  dune-consumer-proof:
+    name: Dune standalone consumer proof
+    needs: [changes, dependencies]
+    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.core == 'true' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-full-suite') || needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'commerce-support') || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'chip'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Verify standalone consumer modes
+        run: bash .github/scripts/verify-dune-consumers.sh
+      - name: Verify root production install hooks
+        run: |
+          composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-progress
+          test ! -f vendor/bin/dune
+          git diff --exit-code -- composer.lock
+      - name: Upload consumer evidence
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dune-consumer-proof
+          path: ${{ runner.temp }}/dune-consumer-proof/
+          if-no-files-found: error
+
   dune-conformance:
     name: Dune architecture conformance
     needs: [changes, dependencies]
@@ -881,7 +914,7 @@ jobs:
 
   ci:
     name: CI
-    needs: [changes, workflow-lint, dependencies, static-analysis, dune-architecture, tests, affiliate-pdf, postgres-integration, geography-full-scale]
+    needs: [changes, workflow-lint, dependencies, static-analysis, dune-architecture, dune-consumer-proof, tests, affiliate-pdf, postgres-integration, geography-full-scale]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
