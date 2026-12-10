@@ -4,15 +4,20 @@ declare(strict_types=1);
 
 namespace AIArmada\Seating\Features\Maps\Queries;
 
+use AIArmada\CommerceSupport\Data\RecordReference;
+use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Seating\Data\SeatMapRef;
 use AIArmada\Seating\Data\SeatMapSnapshot;
+use AIArmada\Seating\Data\SeatOverviewData;
 use AIArmada\Seating\Data\SeatSectionSnapshot;
 use AIArmada\Seating\Data\SeatSelectionData;
 use AIArmada\Seating\Data\SeatSnapshot;
 use AIArmada\Seating\Enums\SeatStatus;
+use AIArmada\Seating\Features\Maps\Actions\DeleteSeatMap;
+use AIArmada\Seating\Features\Maps\Actions\SaveSeatMap;
 use AIArmada\Seating\Features\Maps\Api\MapsApi;
 use AIArmada\Seating\Features\Maps\Models\Seat;
 use AIArmada\Seating\Features\Maps\Models\SeatMap;
@@ -22,11 +27,51 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use InvalidArgumentException;
 use RuntimeException;
 
 final readonly class EloquentMapsApi implements MapsApi
 {
-    public function __construct(private SeatMapLayoutCache $cache) {}
+    public function __construct(
+        private SeatMapLayoutCache $cache,
+        private SaveSeatMap $saveSeatMap,
+        private DeleteSeatMap $deleteSeatMapAction,
+    ) {}
+
+    public function seatMapModelClass(): string
+    {
+        return SeatMap::class;
+    }
+
+    public function createSeatMap(array $attributes, ?RecordReference $host = null): SeatMapRef
+    {
+        return $this->seatMapRef($this->saveSeatMap->handle($attributes, host: $host === null ? null : $this->hostModel($host)));
+    }
+
+    public function updateSeatMap(string $seatMapId, array $attributes, ?RecordReference $host = null): SeatMapRef
+    {
+        return $this->seatMapRef($this->saveSeatMap->handle($attributes, $this->seatMap($seatMapId), $host === null ? null : $this->hostModel($host)));
+    }
+
+    public function deleteSeatMap(string $seatMapId, ?RecordReference $host = null): bool
+    {
+        return $this->deleteSeatMapAction->handle($this->seatMap($seatMapId), $host === null ? null : $this->hostModel($host));
+    }
+
+    public function seatOverviewCounts(): SeatOverviewData
+    {
+        $seatMapCount = SeatMap::query()->forOwner()->count();
+        $seatCounts = Seat::query()
+            ->forOwner()
+            ->selectRaw('COUNT(*) as total, SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as blocked', [SeatStatus::Blocked->value])
+            ->first();
+
+        return new SeatOverviewData(
+            seatMapCount: $seatMapCount,
+            totalSeatCount: (int) ($seatCounts?->getAttribute('total') ?? 0),
+            blockedSeatCount: (int) ($seatCounts?->getAttribute('blocked') ?? 0),
+        );
+    }
 
     public function resolveActiveMapId(?string $seatMapId, ?string $seatableType, ?string $seatableId): ?string
     {
@@ -260,6 +305,35 @@ final readonly class EloquentMapsApi implements MapsApi
         return $section instanceof SeatSection
             ? $this->sectionSnapshot($section)
             : null;
+    }
+
+    private function seatMap(string $seatMapId): SeatMap
+    {
+        /** @var SeatMap $map */
+        $map = OwnerUiScope::apply(SeatMap::query(), includeGlobal: false)->whereKey($seatMapId)->firstOrFail();
+
+        return $map;
+    }
+
+    private function seatMapRef(SeatMap $map): SeatMapRef
+    {
+        return new SeatMapRef(
+            id: (string) $map->getKey(),
+            name: $map->name,
+            slug: $map->slug,
+            version: $map->version,
+        );
+    }
+
+    private function hostModel(RecordReference $host): Model
+    {
+        $class = Relation::getMorphedModel($host->type) ?? $host->type;
+
+        if (! is_string($class) || ! is_a($class, Model::class, true)) {
+            throw new InvalidArgumentException(sprintf('Seat-map host type [%s] must be an Eloquent model class-string.', $host->type));
+        }
+
+        return $class::query()->findOrFail($host->id);
     }
 
     /**

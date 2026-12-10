@@ -4,14 +4,28 @@ declare(strict_types=1);
 
 namespace AIArmada\Seating\Features\Maps\Api;
 
+use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\Seating\Data\SeatMapRef;
 use AIArmada\Seating\Data\SeatMapSnapshot;
+use AIArmada\Seating\Data\SeatOverviewData;
 use AIArmada\Seating\Data\SeatSectionSnapshot;
 use AIArmada\Seating\Data\SeatSelectionData;
 use AIArmada\Seating\Data\SeatSnapshot;
 
 interface MapsApi
 {
+    public function seatMapModelClass(): string;
+
+    /** @param array<string, mixed> $attributes */
+    public function createSeatMap(array $attributes, ?RecordReference $host = null): SeatMapRef;
+
+    /** @param array<string, mixed> $attributes */
+    public function updateSeatMap(string $seatMapId, array $attributes, ?RecordReference $host = null): SeatMapRef;
+
+    public function deleteSeatMap(string $seatMapId, ?RecordReference $host = null): bool;
+
+    public function seatOverviewCounts(): SeatOverviewData;
+
     public function resolveActiveMapId(?string $seatMapId, ?string $seatableType, ?string $seatableId): ?string;
 
     public function resolveMap(?string $seatMapId, ?string $seatableType, ?string $seatableId, bool $activeOnly = true): ?SeatMapRef;
