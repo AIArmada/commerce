@@ -7,6 +7,7 @@ namespace AIArmada\Commerce\Tests\Shipping\Feature\Integrations;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Inventory\Data\InventoryLocationData;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Shipping\Features\Shipments\Actions\OrderFulfillmentHandler;
@@ -50,7 +51,7 @@ function resolveFulfillmentLocation(string $locationId, Order $order): ?Inventor
     $method = new ReflectionMethod(OrderFulfillmentHandler::class, 'getLocationById');
     $method->setAccessible(true);
 
-    return $method->invoke(app(OrderFulfillmentHandler::class), $locationId, $order);
+    return $method->invoke(app(OrderFulfillmentHandler::class), app(StockApi::class), $locationId, $order);
 }
 
 describe('Forced fulfillment location scoping', function (): void {

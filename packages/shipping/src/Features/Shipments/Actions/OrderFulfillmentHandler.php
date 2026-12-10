@@ -527,7 +527,7 @@ final readonly class OrderFulfillmentHandler implements FulfillmentHandler
                 $location = null;
 
                 if ($forcedLocationId !== null) {
-                    $location = $this->getLocationById((string) $forcedLocationId, $order);
+                    $location = $this->getLocationById($stockApi, (string) $forcedLocationId, $order);
 
                     if ($location !== null && ! $stockApi->canFulfillOrderAtLocation((string) $order->getKey(), (string) $forcedLocationId)) {
                         $location = null;
@@ -547,14 +547,10 @@ final readonly class OrderFulfillmentHandler implements FulfillmentHandler
         return $this->getOriginAddress();
     }
 
-    private function getLocationById(string $locationId, Order $order): ?InventoryLocationData
+    private function getLocationById(StockApi $stockApi, string $locationId, Order $order): ?InventoryLocationData
     {
-        if (! interface_exists(StockApi::class)) {
-            return null;
-        }
-
         try {
-            return app(StockApi::class)->activeLocationForOwner($locationId, $order->owner_type, $order->owner_id);
+            return $stockApi->activeLocationForOwner($locationId, $order->owner_type, $order->owner_id);
         } catch (Throwable) {
             return null;
         }
