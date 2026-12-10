@@ -14,6 +14,7 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
+use AIArmada\Signals\Tables\JourneyReportTableQuery;
 use Carbon\CarbonImmutable;
 
 uses(SignalsTestCase::class);
@@ -101,7 +102,7 @@ it('builds an owner-safe journey report', function (): void {
 
     $service = app(JourneyReportService::class);
     $summary = $service->summary($propertyA->id, '2026-03-10', '2026-03-10');
-    $row = $service->getTableQuery($propertyA->id, '2026-03-10', '2026-03-10')
+    $row = app(JourneyReportTableQuery::class)->tableQuery($propertyA->id, '2026-03-10', '2026-03-10')()
         ->where('entry_path', '/landing')
         ->where('exit_path', '/checkout')
         ->first();
@@ -191,7 +192,7 @@ it('applies signal segments to journey reports through session events', function
 
     $service = app(JourneyReportService::class);
     $summary = $service->summary($property->id, '2026-03-10', '2026-03-10', $segment->id);
-    $row = $service->getTableQuery($property->id, '2026-03-10', '2026-03-10', $segment->id)
+    $row = app(JourneyReportTableQuery::class)->tableQuery($property->id, '2026-03-10', '2026-03-10', $segment->id)()
         ->where('entry_path', '/landing')
         ->where('exit_path', '/checkout')
         ->first();
@@ -247,7 +248,7 @@ it('uses saved journey report breakdown dimensions', function (): void {
     ]);
 
     $service = app(JourneyReportService::class);
-    $rows = $service->getTableQuery(null, '2026-03-10', '2026-03-10', null, $savedReport->id)
+    $rows = app(JourneyReportTableQuery::class)->tableQuery(null, '2026-03-10', '2026-03-10', null, $savedReport->id)()
         ->orderBy('journey_breakdown_value')
         ->get();
 

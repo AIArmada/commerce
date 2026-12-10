@@ -10,6 +10,7 @@ use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Extensions\LiveActivityReportService;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Tables\LiveActivityReportTableQuery;
 use Carbon\CarbonImmutable;
 
 uses(SignalsTestCase::class);
@@ -83,7 +84,7 @@ it('builds an owner-safe live activity report', function (): void {
 
     $service = app(LiveActivityReportService::class);
     $summary = $service->summary($propertyA->id, '2026-03-10', '2026-03-10');
-    $firstRow = $service->getTableQuery($propertyA->id, '2026-03-10', '2026-03-10')->first();
+    $firstRow = app(LiveActivityReportTableQuery::class)->tableQuery($propertyA->id, '2026-03-10', '2026-03-10')()->first();
 
     expect($summary['events'])->toBe(2)
         ->and($summary['page_views'])->toBe(1)

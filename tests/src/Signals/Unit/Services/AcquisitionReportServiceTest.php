@@ -14,6 +14,7 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
+use AIArmada\Signals\Tables\AcquisitionReportTableQuery;
 use Carbon\CarbonImmutable;
 
 uses(SignalsTestCase::class);
@@ -139,7 +140,7 @@ it('builds an owner-safe acquisition report', function (): void {
 
     $service = app(AcquisitionReportService::class);
     $summary = $service->summary($propertyA->id, '2026-03-10', '2026-03-10');
-    $row = $service->getTableQuery($propertyA->id, '2026-03-10', '2026-03-10')
+    $row = app(AcquisitionReportTableQuery::class)->tableQuery($propertyA->id, '2026-03-10', '2026-03-10')()
         ->where('source', 'google')
         ->first();
 
@@ -253,10 +254,10 @@ it('supports first touch and last touch acquisition attribution from saved repor
     $service = app(AcquisitionReportService::class);
 
     $firstTouchSummary = $service->summary(savedReportId: $firstTouchReport->id, from: '2026-03-10', until: '2026-03-10');
-    $firstTouchRow = $service->getTableQuery(savedReportId: $firstTouchReport->id, from: '2026-03-10', until: '2026-03-10')->first();
+    $firstTouchRow = app(AcquisitionReportTableQuery::class)->tableQuery(savedReportId: $firstTouchReport->id, from: '2026-03-10', until: '2026-03-10')()->first();
 
     $lastTouchSummary = $service->summary(savedReportId: $lastTouchReport->id, from: '2026-03-10', until: '2026-03-10');
-    $lastTouchRow = $service->getTableQuery(savedReportId: $lastTouchReport->id, from: '2026-03-10', until: '2026-03-10')->first();
+    $lastTouchRow = app(AcquisitionReportTableQuery::class)->tableQuery(savedReportId: $lastTouchReport->id, from: '2026-03-10', until: '2026-03-10')()->first();
 
     expect($firstTouchSummary['attributed_events'])->toBe(1)
         ->and($firstTouchSummary['conversions'])->toBe(1)
@@ -385,18 +386,16 @@ it('searches the attributed campaign for first and last touch models', function 
         'medium' => 'referral',
     ]);
 
-    $service = app(AcquisitionReportService::class);
+    $tableQuery = app(AcquisitionReportTableQuery::class);
 
-    $firstTouch = $service->applyCampaignSearch(
-        $service->getTableQuery($property->id, '2026-03-10', '2026-03-10', attributionModel: SavedSignalReportDefinition::ATTRIBUTION_MODEL_FIRST_TOUCH),
+    $firstTouch = $tableQuery->campaignSearch(SavedSignalReportDefinition::ATTRIBUTION_MODEL_FIRST_TOUCH)(
+        $tableQuery->tableQuery($property->id, '2026-03-10', '2026-03-10', attributionModel: SavedSignalReportDefinition::ATTRIBUTION_MODEL_FIRST_TOUCH)(),
         'first-campaign',
-        SavedSignalReportDefinition::ATTRIBUTION_MODEL_FIRST_TOUCH,
     )->get();
 
-    $lastTouch = $service->applyCampaignSearch(
-        $service->getTableQuery($property->id, '2026-03-10', '2026-03-10', attributionModel: SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_TOUCH),
+    $lastTouch = $tableQuery->campaignSearch(SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_TOUCH)(
+        $tableQuery->tableQuery($property->id, '2026-03-10', '2026-03-10', attributionModel: SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_TOUCH)(),
         'last-campaign',
-        SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_TOUCH,
     )->get();
 
     expect($firstTouch)->toHaveCount(1)
@@ -431,8 +430,8 @@ it('retains independent historical touch dimensions and excludes later touches',
     }
 
     $service = app(AcquisitionReportService::class);
-    $first = $service->getTableQuery($property->id, '2026-03-10', '2026-03-10', attributionModel: SavedSignalReportDefinition::ATTRIBUTION_MODEL_FIRST_TOUCH)->firstOrFail();
-    $last = $service->getTableQuery($property->id, '2026-03-10', '2026-03-10', attributionModel: SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_TOUCH)->firstOrFail();
+    $first = app(AcquisitionReportTableQuery::class)->tableQuery($property->id, '2026-03-10', '2026-03-10', attributionModel: SavedSignalReportDefinition::ATTRIBUTION_MODEL_FIRST_TOUCH)()->firstOrFail();
+    $last = app(AcquisitionReportTableQuery::class)->tableQuery($property->id, '2026-03-10', '2026-03-10', attributionModel: SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_TOUCH)()->firstOrFail();
 
     expect($first->acquisition_source)->toBe('first-source')
         ->and($first->acquisition_campaign)->toBe('first-campaign')

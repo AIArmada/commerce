@@ -13,6 +13,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
+use AIArmada\Signals\Tables\ContentPerformanceReportTableQuery;
 use Carbon\CarbonImmutable;
 
 uses(SignalsTestCase::class);
@@ -203,7 +204,7 @@ it('uses saved content report breakdown dimensions', function (): void {
         ->and(app(ReportConfiguration::class)->savedReportOptions('content_performance'))
         ->toBe([$savedReport->id => 'Content By Source']);
 
-    $queryRows = $service->getTableQuery(null, '2026-03-10', '2026-03-10', null, $savedReport->id)
+    $queryRows = app(ContentPerformanceReportTableQuery::class)->tableQuery(null, '2026-03-10', '2026-03-10', null, $savedReport->id)()
         ->orderBy('content_breakdown_value')
         ->get();
 

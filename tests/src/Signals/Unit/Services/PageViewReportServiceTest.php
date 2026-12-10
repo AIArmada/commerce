@@ -12,6 +12,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
+use AIArmada\Signals\Tables\PageViewReportTableQuery;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -125,7 +126,7 @@ it('returns aggregated page views for the current owner only', function (): void
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $result = SignalEvent::pageViewRows()
+    $result = app(PageViewReportTableQuery::class)->tableQuery()()
         ->first();
 
     expect($result)->not()->toBeNull()
@@ -156,7 +157,7 @@ it('bounds the page view table to the requested day range', function (): void {
         ]);
     }
 
-    $row = SignalEvent::pageViewRows(from: CarbonImmutable::parse('2026-01-01'), until: CarbonImmutable::parse('2026-01-01'))
+    $row = app(PageViewReportTableQuery::class)->tableQuery(from: CarbonImmutable::parse('2026-01-01'), until: CarbonImmutable::parse('2026-01-01'))()
         ->first();
 
     expect($row)->not->toBeNull()
@@ -181,7 +182,7 @@ it('groups missing paths and explicit root paths together and counts anonymous v
         ]);
     }
 
-    $rows = SignalEvent::pageViewRows(trackedPropertyId: $property->id)->get();
+    $rows = app(PageViewReportTableQuery::class)->tableQuery(trackedPropertyId: $property->id)()->get();
     $summary = app(DashboardRead::class)->report('page_view', trackedPropertyId: $property->id);
 
     expect($rows)->toHaveCount(1)

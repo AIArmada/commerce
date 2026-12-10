@@ -22,6 +22,12 @@ use AIArmada\Signals\Features\Ingestion\Support\CommerceSignalsIntegrationRegist
 use AIArmada\Signals\Features\Ingestion\Support\SignalEventMap;
 use AIArmada\Signals\Features\Reporting\Queries\ReportRegistry;
 use AIArmada\Signals\SignalsServiceProvider;
+use AIArmada\Signals\Tables\AcquisitionReportTableQuery;
+use AIArmada\Signals\Tables\ContentPerformanceReportTableQuery;
+use AIArmada\Signals\Tables\DevicesReportTableQuery;
+use AIArmada\Signals\Tables\JourneyReportTableQuery;
+use AIArmada\Signals\Tables\LiveActivityReportTableQuery;
+use AIArmada\Signals\Tables\PageViewReportTableQuery;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Mockery\MockInterface;
@@ -192,6 +198,19 @@ it('binds the typed report read contracts for sibling packages', function (): vo
         DevicesReportRead::class,
         JourneyReportRead::class,
         LiveActivityReportRead::class,
+    ] as $contract) {
+        expect(app($contract))->toBeInstanceOf($contract);
+    }
+});
+
+it('binds the typed report table query seams for filament tables', function (): void {
+    foreach ([
+        AcquisitionReportTableQuery::class,
+        ContentPerformanceReportTableQuery::class,
+        DevicesReportTableQuery::class,
+        JourneyReportTableQuery::class,
+        LiveActivityReportTableQuery::class,
+        PageViewReportTableQuery::class,
     ] as $contract) {
         expect(app($contract))->toBeInstanceOf($contract);
     }
