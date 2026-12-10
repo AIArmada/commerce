@@ -12,6 +12,7 @@ use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Support\SignalOwnershipGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\DB;
 
 uses(BrowserConsentTestCase::class);
 
@@ -23,7 +24,18 @@ it('requires a deliberate first-party consent choice and stops browser batches a
     $this->app['router']->middleware('web')->get('/consent-test-page', static fn () => response(Blade::render('<html><body>@signalsTracker</body></html>')));
 
     $this->get('/signals/privacy')->assertOk()->assertSee('not allowed')->assertCookieMissing($cookieName);
-    $this->get('/consent-test-page')->assertOk()->assertDontSee('data-signals-tracker', false);
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $this->get('/consent-test-page')->assertOk()->assertDontSee('data-signals-tracker', false);
+        $consentTable = (new SignalConsent)->getTable();
+        expect(collect(DB::getQueryLog())->pluck('query')->filter(static fn (string $query): bool => str_contains($query, $consentTable)))->toBeEmpty();
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
     $this->post('/signals/privacy', ['decision' => 'deny'])->assertRedirect(route('signals.consent.show'));
     expect(SignalConsent::query()->count())->toBe(0);
 
