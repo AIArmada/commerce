@@ -4,15 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Venues\Models;
 
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
-use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
-use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
-use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 use AIArmada\Events\Database\Factories\VenueFactory;
 use AIArmada\Events\Features\Venues\Actions\DeleteVenueDependents;
 use AIArmada\Events\Platform\ModelResolver;
+use AIArmada\Events\Platform\Traits\HasAddresses;
+use AIArmada\Events\Platform\Traits\HasContactMethods;
+use AIArmada\Events\Platform\Traits\HasSocialProfiles;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -124,15 +122,15 @@ class Venue extends Model implements HasMedia
         return $this->resolvePrimaryContactValue('website');
     }
 
-    public function primaryAddress(?string $type = null): ?Address
+    public function primaryAddress(?string $type = null): ?Model
     {
         $address = $this->primaryAddressRelation($type);
 
-        if ($address instanceof Address || OwnerContext::isExplicitGlobal()) {
+        if ($address instanceof Model || OwnerContext::isExplicitGlobal()) {
             return $address;
         }
 
-        return OwnerContext::withOwner(null, fn (): ?Address => $this->primaryAddressRelation($type));
+        return OwnerContext::withOwner(null, fn (): ?Model => $this->primaryAddressRelation($type));
     }
 
     /**
@@ -187,15 +185,15 @@ class Venue extends Model implements HasMedia
     {
         $contactMethod = $this->primaryContactMethod($type);
 
-        if (! $contactMethod instanceof ContactMethod && ! OwnerContext::isExplicitGlobal()) {
-            $contactMethod = OwnerContext::withOwner(null, fn (): ?ContactMethod => $this->primaryContactMethod($type));
+        if (! $contactMethod instanceof Model && ! OwnerContext::isExplicitGlobal()) {
+            $contactMethod = OwnerContext::withOwner(null, fn (): ?Model => $this->primaryContactMethod($type));
         }
 
-        if (! $contactMethod instanceof ContactMethod) {
+        if (! $contactMethod instanceof Model) {
             return null;
         }
 
-        $value = $contactMethod->normalized_value ?? $contactMethod->value;
+        $value = $contactMethod->getAttribute('normalized_value') ?? $contactMethod->getAttribute('value');
 
         if (! is_string($value)) {
             return null;

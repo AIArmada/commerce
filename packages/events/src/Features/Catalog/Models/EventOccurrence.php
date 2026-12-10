@@ -7,8 +7,6 @@ namespace AIArmada\Events\Features\Catalog\Models;
 use AIArmada\CommerceSupport\Concerns\ParsesPostgresTimestamps;
 use AIArmada\CommerceSupport\Contracts\InheritsOwnerScope;
 use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
-use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
-use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 use AIArmada\Events\Contracts\EventLifecycleWorkflow;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Database\Factories\EventOccurrenceFactory;
@@ -18,6 +16,8 @@ use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus as
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\RegistersEventMedia;
 use AIArmada\Events\Platform\ScopesByEventOwner;
+use AIArmada\Events\Platform\Traits\HasContactMethods;
+use AIArmada\Events\Platform\Traits\HasSocialProfiles;
 use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use AIArmada\Ticketing\Data\PricingMode;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;

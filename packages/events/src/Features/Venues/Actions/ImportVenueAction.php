@@ -7,12 +7,12 @@ namespace AIArmada\Events\Features\Venues\Actions;
 use AIArmada\Addressing\Contracts\AddressAttachmentWriter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Contacting\Data\ContactMethodData;
-use AIArmada\Contacting\Features\ContactMethods\Actions\UpdateContactMethodAction;
-use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
+use AIArmada\Contacting\Features\ContactMethods\Api\ContactMethodsApi;
 use AIArmada\Events\Features\Venues\Models\Venue;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +26,7 @@ final readonly class ImportVenueAction
 {
     public function __construct(
         private AddressAttachmentWriter $addresses,
-        private UpdateContactMethodAction $updateContactMethod,
+        private ContactMethodsApi $contactMethods,
     ) {}
 
     /** @param array<string, mixed> $data */
@@ -113,13 +113,13 @@ final readonly class ImportVenueAction
             ->where('is_primary', true)
             ->first();
 
-        if ($existing instanceof ContactMethod) {
-            $this->updateContactMethod->execute($existing, new ContactMethodData(
-                type: $type,
-                value: $value,
-                isPrimary: true,
-                isPublic: false,
-            ));
+        if ($existing instanceof Model) {
+            $this->contactMethods->updateContactMethod((string) $existing->getKey(), [
+                'type' => $type,
+                'value' => $value,
+                'isPrimary' => true,
+                'isPublic' => false,
+            ]);
 
             return;
         }

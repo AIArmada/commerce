@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Registrations\Models;
 
-use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
 use AIArmada\Events\Database\Factories\EventRegistrationParticipantFactory;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\ScopesByEventOwner;
+use AIArmada\Events\Platform\Traits\HasContactMethods;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use AIArmada\Ticketing\Features\Passes\Models\PassHolder;
 use Carbon\CarbonImmutable;

@@ -7,11 +7,11 @@ namespace AIArmada\Events\Features\Catalog\Models;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
-use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
-use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 use AIArmada\Events\Contracts\CanBeInvolvedInEvents;
 use AIArmada\Events\Contracts\OwnsEvents;
 use AIArmada\Events\Features\Catalog\Models\Concerns\HasEventInvolvements;
+use AIArmada\Events\Platform\Traits\HasContactMethods;
+use AIArmada\Events\Platform\Traits\HasSocialProfiles;
 use AIArmada\Events\Traits\CanOrganizeEvents;
 use AIArmada\Events\Traits\OwnsEvents as OwnsEventsTrait;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -117,7 +117,7 @@ final class EventOrganizer extends Model implements CanBeInvolvedInEvents, HasMe
             return null;
         }
 
-        $value = $contactMethod->normalized_value ?? $contactMethod->value;
+        $value = $contactMethod->getAttribute('normalized_value') ?? $contactMethod->getAttribute('value');
 
         if (! is_string($value)) {
             return null;

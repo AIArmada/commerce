@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Venues\Models;
 
-use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
 use AIArmada\Events\Database\Factories\FacilityTypeFactory;
 use AIArmada\Events\Features\Venues\Actions\DeleteFacilityTypeDependents;
+use AIArmada\Events\Platform\Traits\HasAddresses;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;

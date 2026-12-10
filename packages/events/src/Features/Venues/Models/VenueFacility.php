@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Venues\Models;
 
-use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
 use AIArmada\Events\Data\FacilityAvailability;
 use AIArmada\Events\Database\Factories\VenueFacilityFactory;
+use AIArmada\Events\Platform\Traits\HasAddresses;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
