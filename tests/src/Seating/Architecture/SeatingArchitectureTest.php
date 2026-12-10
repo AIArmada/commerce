@@ -51,4 +51,9 @@ arch('seating exceptions')
 
 arch('seating reservation actions')
     ->expect('AIArmada\Seating\Features\Reservations\Actions')
-    ->toHaveMethod('handle');
+    ->toHaveMethod('handle')
+    ->ignoring('AIArmada\Seating\Features\Reservations\Actions\EloquentReservationsWriteApi');
+
+arch('seating reservations write api')
+    ->expect('AIArmada\Seating\Features\Reservations\Actions\EloquentReservationsWriteApi')
+    ->toImplement('AIArmada\Seating\Features\Reservations\Api\ReservationsWriteApi');
