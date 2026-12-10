@@ -11,7 +11,7 @@ the legacy-name mapping.
 
 - Custom `EventOrderDriver` implementations supply `ownerType` and `ownerId`
   when constructing `EventRefundMatchData`. See [refund authorization](#refund-and-admissions-authorization).
-- Custom `RegistrationsApi` implementations return a list of child registration
+- Custom `RegistrationsWriteApi` implementations return a list of child registration
   IDs from `expandComponents()`. Return an empty list when there are no children.
 - `RegistrationsApi::lockOrderLinks()` returns immutable registration and item snapshots in ID order. Call it inside the existing transaction, passing the connection object identity and, when known, the exact external order ID/type. It requires the exact active event owner (including explicit global ownership), locks registrations before their item rows, and rejects a mismatched connection or inconsistent item event. Commerce actions use these snapshots without importing registration models or state classes.
 - Link bundle components to an event, occurrence, or session within the parent
@@ -1198,9 +1198,9 @@ The audience scope comes from the change log's `impact_level`: `critical` or
 You can also record a change directly through the feature API:
 
 ```php
-use AIArmada\Events\Features\Changes\Api\ChangesApi;
+use AIArmada\Events\Features\Changes\Api\ChangesWriteApi;
 
-app(ChangesApi::class)->dispatchChange(
+app(ChangesWriteApi::class)->dispatchChange(
     eventId: $eventId,
     changeType: 'venue_changed',
     changeCategory: 'administration',
@@ -1288,6 +1288,7 @@ event and its primary occurrence.
 use AIArmada\Events\Features\Governance\Actions\ApproveAssignmentRequestAction;
 use AIArmada\Events\Features\Governance\Actions\SubmitAssignmentRequestAction;
 use AIArmada\Events\Features\Governance\Api\GovernanceApi;
+use AIArmada\Events\Features\Governance\Api\GovernanceWriteApi;
 
 $request = app(SubmitAssignmentRequestAction::class)->handle(
     manageable: $event,
@@ -1299,7 +1300,7 @@ $request = app(SubmitAssignmentRequestAction::class)->handle(
 $assignment = app(ApproveAssignmentRequestAction::class)->handle($request, $reviewer, 'manager', 'Approved');
 
 // Resolve open escalations for an event (through the scalar-ID API)
-app(GovernanceApi::class)->resolveEscalations($eventId);
+app(GovernanceWriteApi::class)->resolveEscalations($eventId);
 ```
 
 Approved assignments mirror to the authz integration through the bound

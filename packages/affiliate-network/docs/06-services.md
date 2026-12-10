@@ -153,7 +153,7 @@ result is auto-approved.
 
 ## Feature APIs
 
-Sibling features and host code read through these read-only APIs.
+Sibling features and host code read through these read-only APIs. Write methods live on the paired `*WriteApi` interfaces (implemented in `Actions/`):
 
 ```php
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
@@ -162,21 +162,26 @@ use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksApi;
+use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesWriteApi;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogWriteApi;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentWriteApi;
+use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionWriteApi;
+use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksWriteApi;
 ```
 
 ### SitesApi
 `findById(string): ?SiteRecord`, `findByIdUnscoped(string): ?SiteRecord`,
 `findByIdOrDomainUnscoped(string): ?SiteRecord`, `isVerified(string): bool`,
-`matchesCatalogToken(string $siteId, ?string $token): bool`,
-`recordSyncStatus(string $siteId, SiteSyncStatus $status): void`,
-`adjustPrepaidBalance(string $siteId, int $deltaMinor): int`.
+`matchesCatalogToken(string $siteId, ?string $token): bool`.
+Write counterpart `SitesWriteApi`: `recordSyncStatus(string $siteId, SiteSyncStatus $status): void`, `adjustPrepaidBalance(string $siteId, int $deltaMinor): int`.
 
 ### CatalogApi
 `findOfferUnscoped(string): ?OfferRecord`, `findCreativeUnscoped(string): ?CreativeRecord`,
 `findPublicOffer(string): ?OfferRecord`, `wasOfferActiveAt(string, CarbonImmutable): bool`,
 `evaluateRestrictions(OfferRecord, RestrictionContext): ?string`,
 `evaluateActivePromotion(OfferRecord, CarbonImmutable): ?array`,
-`deleteOffersForSite(string): void`, `fallbackUrlForOffer(string): ?string`.
+`fallbackUrlForOffer(string): ?string`.
+Write counterpart `CatalogWriteApi`: `deleteOffersForSite(string): void`.
 
 ### EnrollmentApi
 `isApprovedForOffer(string, string): bool`, `isApprovedForOfferUnscoped(...)`,
@@ -184,15 +189,16 @@ use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksApi;
 `applicationStatusMap(string $affiliateId, array $offerIds): array`,
 `approvedOfferIds(string $affiliateId, int $limit = 500): array`,
 `activeDealFor(string $offerId, string $affiliateId, ?CarbonImmutable $at = null): ?DealRateOverride`,
-`deleteForOffer(string): void`, `averageApprovalHoursForOffer(string, CarbonImmutable): ?float`.
+`averageApprovalHoursForOffer(string, CarbonImmutable): ?float`.
+Write counterpart `EnrollmentWriteApi`: `deleteForOffer(string): void`.
 
 ### AttributionApi
 `findLinkByIdUnscoped(string): ?OfferLinkRecord`, `resolveLinkBySlug(string): ?OfferLinkRecord`,
 `findLinkBySlugUnscoped(string, bool $requireActive = false): ?OfferLinkRecord`,
 `resolveCouponForSite(string $siteId, string $code, ?CarbonImmutable $at = null): ?OfferCouponRecord`,
-`recordLinkCounters(string, int, int = 1): void`, `setLinkCounters(string, int, int): void`,
 `linkStats(string): array`, `offerLinkIds(string): array`,
-`offerLinkTotals(array): array`, `deleteForOffer(string): void`.
+`offerLinkTotals(array): array`.
+Write counterpart `AttributionWriteApi`: `recordLinkCounters(string, int, int = 1): void`, `setLinkCounters(string, int, int): void`, `deleteForOffer(string): void`.
 
 ### LedgerApi
 `isOfferCapped(string $offerId, ?string $affiliateId = null, int $proposedPayoutMinor = 0): ?string`,
@@ -202,6 +208,7 @@ use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksApi;
 ### PostbacksApi
 `endpointsFor(string $affiliateId, ?string $offerId, PostbackEventType $eventType): array`,
 `deliveryStatus(string $deliveryId): ?array`.
+Write counterpart `PostbacksWriteApi`: `configure(string, array): CreatorPostbackRecord`, `update(string, string, array): CreatorPostbackRecord`, `delete(string): void`, `retry(string): PostbackDeliveryStatus`.
 
 ## Contracts (pure seams)
 
