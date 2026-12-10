@@ -2,18 +2,7 @@
 
 declare(strict_types=1);
 
-$tablePrefix = env('MODERATION_TABLE_PREFIX', 'moderation_');
-
 return [
-
-    'database' => [
-        'table_prefix' => $tablePrefix,
-
-        'tables' => [
-            'blocks' => env('MODERATION_TABLE_BLOCKS', $tablePrefix . 'blocks'),
-            'moderation_actions' => env('MODERATION_TABLE_ACTIONS', $tablePrefix . 'actions'),
-        ],
-    ],
 
     'owner' => [
         'enabled' => env('MODERATION_OWNER_ENABLED'),

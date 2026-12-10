@@ -81,7 +81,11 @@ The reason is required and capped at 255 characters; optional notes (up to 10000
 | `Reconsidered` | `reconsidered` | Prior decision reopened |
 | `Remoderated` | `remoderated` | Item sent through moderation again |
 
-`ModerationAction` is intentionally non-final so domain packages can extend the model when they need package-specific action surfaces.
+`ModerationAction` is final and its writers (`RecordModerationAction`, `DeleteModerationActionsForActionableAction`) always use the concrete model; there is no configurable model subclass parameter.
+
+> **warning**
+>
+> Breaking change: hosts that extended `ModerationAction` or passed a custom `modelClass` to the moderation writers must use the concrete `ModerationAction` model instead. Custom model events on a subclass no longer fire for writer-created records.
 
 ## Working with queries
 
@@ -134,4 +138,4 @@ Pass the lifting actor to record the `lifted_by` audit columns. Re-activating a 
 
 ## Account lifecycle
 
-Use `ManageModerationActorLifecycleAction` to snapshot action identifiers, detach the actor, and restore still-unassigned actor links under the exact owner context. Detachment preserves the action, target, and audit history. `DeleteModerationActionsForActionableAction` deletes history only for the validated target in that owner context; an optional configured model subclass preserves host model events.
+Use `ManageModerationActorLifecycleAction` to snapshot action identifiers, detach the actor, and restore still-unassigned actor links under the exact owner context. Detachment preserves the action, target, and audit history. `DeleteModerationActionsForActionableAction` deletes history only for the validated target in that owner context.

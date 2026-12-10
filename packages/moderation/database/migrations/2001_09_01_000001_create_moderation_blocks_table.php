@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('moderation.database.tables.blocks', 'moderation_blocks'), function (Blueprint $table): void {
+        Schema::create('moderation_blocks', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->nullableUuidMorphs('blockable');

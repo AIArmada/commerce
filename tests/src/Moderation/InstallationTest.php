@@ -14,9 +14,6 @@ test('registers the package and loads its default configuration', function (): v
 
     expect(isset($providers[ModerationServiceProvider::class]))->toBeTrue();
 
-    expect(config('moderation.database.table_prefix'))->toBe('moderation_');
-    expect(config('moderation.database.tables.blocks'))->toBe('moderation_blocks');
-    expect(config('moderation.database.tables.moderation_actions'))->toBe('moderation_actions');
     expect(config('moderation.owner.enabled'))->toBeTrue();
     expect(config('moderation.defaults.block_duration_days'))->toBe(30);
 });

@@ -4,22 +4,15 @@ title: Configuration
 
 # Configuration
 
-`config/moderation.php` controls the moderation tables, owner mode, and default block duration.
+`config/moderation.php` controls owner mode and the default block duration.
 
 ## Database
 
-```php
-'database' => [
-    'table_prefix' => env('MODERATION_TABLE_PREFIX', 'moderation_'),
-    'tables' => [
-        'blocks' => env('MODERATION_TABLE_BLOCKS', $tablePrefix . 'blocks'),
-        'moderation_actions' => env('MODERATION_TABLE_ACTIONS', $tablePrefix . 'actions'),
-    ],
-],
-```
+Table names are canonical literals shared by the models and migrations (`moderation_blocks`, `moderation_actions`). There is no `database` config section and no table remapping.
 
-- `database.table_prefix` controls the default moderation table prefix
-- `database.tables.blocks` and `database.tables.moderation_actions` can be overridden individually
+> **warning**
+>
+> Breaking change: installs that published the old `moderation.database.*` keys or set `MODERATION_TABLE_PREFIX`, `MODERATION_TABLE_BLOCKS`, or `MODERATION_TABLE_ACTIONS` must rename their tables to the canonical names before upgrading. The published config keys are ignored and removed.
 
 ## Owner scoping
 

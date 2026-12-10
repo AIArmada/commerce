@@ -40,7 +40,7 @@ keywords:
 ## Key surfaces
 - Models: `Block`, `ModerationAction`
 - Actions/Services: `Actions/BlockEntityAction`, `Actions/RecordModerationAction`, `Actions/ExpireDeletedEntityBlocksAction`, `Traits/HasBlocks`, `Traits/HasModerationActions`
-- Config `moderation.php`: `database` (`table_prefix`, `tables.blocks`, `tables.moderation_actions`), `owner` (`enabled`, `include_global`, `auto_assign_on_create`), `defaults.block_duration_days`, `actors.allowed_types`
+- Config `moderation.php`: `owner` (`enabled`, `include_global`, `auto_assign_on_create`), `defaults.block_duration_days`, `actors.allowed_types`; table names are canonical literals (`moderation_blocks`, `moderation_actions`)
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

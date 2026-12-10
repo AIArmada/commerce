@@ -5,7 +5,6 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Moderation\Actions\DeleteModerationActionsForActionableAction;
 use AIArmada\Moderation\Actions\ManageModerationActorLifecycleAction;
-use AIArmada\Moderation\Actions\RecordModerationAction;
 use AIArmada\Moderation\Enums\ModerationActionType;
 use AIArmada\Moderation\Models\ModerationAction;
 
@@ -76,18 +75,6 @@ test('has morphTo actionedBy relationship', function (): void {
     expect($this->action->actionedBy->id)->toBe($this->moderator->id);
 });
 
-test('uses config-driven table name', function (): void {
-    $originalPrefix = config('moderation.database.table_prefix');
-
-    config()->set('moderation.database.table_prefix', 'custom_');
-    config()->set('moderation.database.tables.moderation_actions', 'custom_actions');
-
-    expect((new ModerationAction)->getTable())->toBe('custom_actions');
-
-    config()->set('moderation.database.table_prefix', $originalPrefix);
-    config()->set('moderation.database.tables.moderation_actions', $originalPrefix . 'actions');
-});
-
 test('filters moderation history by actionable identity', function (): void {
     expect(ModerationAction::query()->forActionable($this->actionable->getMorphClass(), (string) $this->actionable->getKey())->pluck('id')->all())
         ->toBe([$this->action->id])
@@ -124,25 +111,4 @@ test('deletes only moderation actions for the selected target', function (): voi
     app(DeleteModerationActionsForActionableAction::class)->execute($this->actionable);
 
     expect($this->action->fresh())->toBeNull();
-});
-
-test('rejects an unrelated model in moderation writers', function (): void {
-    expect(fn () => app(RecordModerationAction::class)->execute($this->actionable, ModerationActionType::Warn, 'Invalid model', modelClass: User::class))
-        ->toThrow(InvalidArgumentException::class)
-        ->and(fn () => app(DeleteModerationActionsForActionableAction::class)->execute($this->actionable, User::class))
-        ->toThrow(InvalidArgumentException::class)
-        ->and($this->action->fresh())->not->toBeNull();
-});
-
-final class ConfiguredModerationAction extends ModerationAction {}
-
-test('accepts a configured moderation model subclass', function (): void {
-    $record = app(RecordModerationAction::class)->execute($this->actionable, ModerationActionType::Warn, 'Configured moderation', $this->moderator, modelClass: ConfiguredModerationAction::class);
-
-    expect($record)->toBeInstanceOf(ConfiguredModerationAction::class)
-        ->and($record->reason)->toBe('Configured moderation');
-
-    app(DeleteModerationActionsForActionableAction::class)->execute($this->actionable, ConfiguredModerationAction::class);
-
-    expect($record->fresh())->toBeNull();
 });

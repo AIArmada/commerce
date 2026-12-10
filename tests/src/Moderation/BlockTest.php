@@ -110,15 +110,3 @@ test('centralized transitions manage block status timestamps', function (): void
 
     expect($this->block->fresh()->status)->toBe(BlockStatus::Expired);
 });
-
-test('uses config-driven table name', function (): void {
-    $originalPrefix = config('moderation.database.table_prefix');
-
-    config()->set('moderation.database.table_prefix', 'custom_');
-    config()->set('moderation.database.tables.blocks', 'custom_blocks');
-
-    expect((new Block)->getTable())->toBe('custom_blocks');
-
-    config()->set('moderation.database.table_prefix', $originalPrefix);
-    config()->set('moderation.database.tables.blocks', $originalPrefix . 'blocks');
-});
