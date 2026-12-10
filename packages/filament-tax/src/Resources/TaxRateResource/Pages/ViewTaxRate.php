@@ -78,7 +78,8 @@ class ViewTaxRate extends ViewRecord
 
                     $gate->authorize('view', $zone);
 
-                    $country = $zone->country?->iso2;
+                    $country = $zone->country?->getAttribute('iso2');
+                    $country = is_string($country) ? $country : null;
 
                     if ($country === null || $record->tax_class === null) {
                         throw ValidationException::withMessages(['transition' => 'A single-country zone is required.']);
@@ -184,7 +185,8 @@ class ViewTaxRate extends ViewRecord
             return [];
         }
 
-        $country = $zone->country?->iso2;
+        $country = $zone->country?->getAttribute('iso2');
+        $country = is_string($country) ? $country : null;
 
         if ($country === null) {
             return [];

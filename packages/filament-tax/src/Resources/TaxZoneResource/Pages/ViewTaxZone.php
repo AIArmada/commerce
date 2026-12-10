@@ -46,7 +46,8 @@ class ViewTaxZone extends ViewRecord
                 ->visible(function (): bool {
                     $zone = $this->getRecord();
 
-                    $country = $zone instanceof TaxZone ? $zone->country?->iso2 : null;
+                    $countryIso2 = $zone instanceof TaxZone ? $zone->country?->getAttribute('iso2') : null;
+                    $country = is_string($countryIso2) ? $countryIso2 : null;
 
                     return $zone instanceof TaxZone
                         && OwnerUiScope::canAccessRecord($zone, includeGlobal: false)
@@ -67,7 +68,8 @@ class ViewTaxZone extends ViewRecord
                     $gate->authorize('view', $zone);
                     $gate->authorize('viewAny', TaxRate::class);
 
-                    $country = $zone->country?->iso2;
+                    $country = $zone->country?->getAttribute('iso2');
+                    $country = is_string($country) ? $country : null;
                     $registry = app(TaxCountryRegistry::class);
 
                     return view('filament-tax::country-rate-review', [

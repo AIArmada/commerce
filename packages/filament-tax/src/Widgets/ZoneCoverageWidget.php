@@ -9,6 +9,7 @@ use AIArmada\Tax\Models\TaxZone;
 use Filament\Facades\Filament;
 use Filament\Widgets\Widget;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 
@@ -72,9 +73,9 @@ final class ZoneCoverageWidget extends Widget
                 'name' => $zone->name,
                 'code' => $zone->code,
                 'jurisdiction_level' => ucfirst($zone->jurisdiction_level),
-                'country' => $zone->country?->name,
-                'state' => $zone->state?->name,
-                'areas' => $zone->areas->pluck('name')->all(),
+                'country' => $zone->country?->getAttribute('name'),
+                'state' => $zone->state?->getAttribute('name'),
+                'areas' => $zone->areas->map(static fn ($area): string => $area instanceof Model ? (string) $area->getAttribute('name') : '')->values()->all(),
                 'priority' => $zone->priority,
                 'is_default' => $zone->is_default,
                 'rates' => $rates,
