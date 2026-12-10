@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocumentLifecycle;
+use AIArmada\Docs\Features\Lifecycle\Models\DocStatusHistory;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\Cancelled;
 use AIArmada\Docs\States\DocStatus;
@@ -135,7 +136,8 @@ final readonly class ManageDocuments implements DocumentLifecycle
 
         $doc->status->transitionTo($target);
 
-        $doc->statusHistories()->create([
+        DocStatusHistory::query()->create([
+            'doc_id' => $doc->getKey(),
             'status' => $target,
             'notes' => $notes ?? "Status changed from {$oldStatus->label()} to " . DocStatus::labelFor($target, $doc),
             'created_at' => CarbonImmutable::now(),

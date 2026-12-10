@@ -38,7 +38,8 @@ final readonly class ManageDocShareLinks implements DocumentSharing
             $owner = OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id);
 
             return OwnerContext::withOwner($owner, function () use ($doc, $data, $actions, $plainToken, $owner): array {
-                $link = $doc->shareLinks()->make([
+                $link = new DocShareLink([
+                    'doc_id' => $doc->getKey(),
                     'token_hash' => hash('sha256', $plainToken),
                     'allowed_actions' => $actions,
                     'expires_at' => $data->expiresAt ?? CarbonImmutable::now()->addDays((int) config('docs.sharing.default_expiry_days', 30)),

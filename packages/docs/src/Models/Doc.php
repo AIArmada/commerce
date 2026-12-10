@@ -227,7 +227,7 @@ final class Doc extends Model implements Auditable
 
     public function delete(): ?bool
     {
-        return app(DocumentDeletion::class)->execute($this, parent::delete(...));
+        return app(DocumentDeletion::class)->execute($this, fn (): ?bool => parent::delete());
     }
 
     protected static function booted(): void

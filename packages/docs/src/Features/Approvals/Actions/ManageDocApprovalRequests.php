@@ -52,7 +52,8 @@ final readonly class ManageDocApprovalRequests implements DocumentApprovalReques
             $doc = $this->lockDocument($docId);
 
             return OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), function () use ($doc, $actorId, $assigneeId, $expiry, $comments): string {
-                $approval = $doc->approvals()->create([
+                $approval = DocApproval::query()->create([
+                    'doc_id' => $doc->getKey(),
                     'requested_by' => $actorId,
                     'assigned_to' => $assigneeId,
                     'expires_at' => $expiry,

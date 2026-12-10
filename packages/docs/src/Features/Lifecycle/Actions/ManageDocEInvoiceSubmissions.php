@@ -44,8 +44,9 @@ final readonly class ManageDocEInvoiceSubmissions implements DocumentEInvoiceSub
                     return (string) $existing->getKey();
                 }
 
-                $submission = $doc->eInvoiceSubmission()->make([
+                $submission = new DocEInvoiceSubmission([
                     ...$attributes,
+                    'doc_id' => $doc->getKey(),
                     'submission_uid' => $submissionUid,
                 ]);
                 $submission->forceFill(['owner_type' => $doc->owner_type, 'owner_id' => $doc->owner_id]);

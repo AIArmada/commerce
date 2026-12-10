@@ -7,6 +7,7 @@ namespace AIArmada\Docs\Features\Versioning\Actions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\Docs\Features\Versioning\Models\DocVersion;
 use AIArmada\Docs\Models\Doc;
 use Carbon\CarbonImmutable;
 use RuntimeException;
@@ -36,7 +37,8 @@ final readonly class CreateDocVersion
                     throw new RuntimeException('Document version number exhausted.');
                 }
 
-                $version = $lockedDoc->versions()->make([
+                $version = new DocVersion([
+                    'doc_id' => $lockedDoc->getKey(),
                     'version_number' => $latest + 1,
                     'snapshot' => $lockedDoc->attributesToArray(),
                     'change_summary' => $summary,
