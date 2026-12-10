@@ -24,6 +24,7 @@ final class LockedSignalContext
 
     /**
      * @template TResult
+     *
      * @param  array<string, mixed>  $payload
      * @param  Closure(self): TResult  $callback
      * @return TResult

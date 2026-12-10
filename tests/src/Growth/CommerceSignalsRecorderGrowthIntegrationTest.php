@@ -241,9 +241,32 @@ it('throws when a trusted checkout source is missing its required revenue field'
     $checkoutSession->setRawAttributes([
         'id' => (string) Str::uuid(),
         'created_at' => CarbonImmutable::now(),
+        'owner_type' => $owner->getMorphClass(),
+        'owner_id' => (string) $owner->getKey(),
     ]);
-    $checkoutSession->setRelation('owner', $owner);
 
     expect(fn (): ?object => app(CommerceSignalsRecorder::class)->recordCheckoutStarted($checkoutSession))
         ->toThrow(InvalidArgumentException::class, 'grand_total');
+});
+
+it('honors separate explicit checkout and order property bindings without falling back to a sole property', function (): void {
+    $owner = growthRecorderOwner();
+    $property = growthRecorderTrackedProperty($owner);
+    $attributes = ['id' => (string) Str::uuid7(), 'owner_type' => $owner->getMorphClass(), 'owner_id' => (string) $owner->getKey(), 'grand_total' => 1000, 'currency' => 'MYR', 'created_at' => CarbonImmutable::now(), 'paid_at' => CarbonImmutable::now()];
+    $session = (new CheckoutSession)->setRawAttributes($attributes);
+    $order = (new Order)->setRawAttributes($attributes);
+    $recorder = app(CommerceSignalsRecorder::class);
+    config()->set('signals.integrations.checkout.tracked_property.id', (string) Str::uuid7());
+    config()->set('signals.integrations.orders.tracked_property.id', (string) Str::uuid7());
+
+    expect($recorder->recordCheckoutStarted($session))->toBeNull()
+        ->and($recorder->recordOrderPaid($order, 'configured-order', 'chip', 1000))->toBeNull()
+        ->and($property->events()->count())->toBe(0);
+
+    $other = growthRecorderTrackedProperty($owner);
+    config()->set('signals.integrations.checkout.tracked_property.id', $property->id);
+    config()->set('signals.integrations.orders.tracked_property.id', $other->id);
+
+    expect($recorder->recordCheckoutStarted($session)?->tracked_property_id)->toBe($property->id)
+        ->and($recorder->recordOrderPaid($order, 'configured-order', 'chip', 1000)?->tracked_property_id)->toBe($other->id);
 });

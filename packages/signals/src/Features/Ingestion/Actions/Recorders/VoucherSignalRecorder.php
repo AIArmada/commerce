@@ -30,7 +30,7 @@ final class VoucherSignalRecorder
 
     private function record(object $cart, object $voucher, string $eventName): ?SignalEvent
     {
-        $trackedProperty = $this->support->resolveTrackedPropertyForCart($cart);
+        $trackedProperty = $this->support->resolveTrackedPropertyForCart($cart, 'vouchers');
 
         if ($trackedProperty === null) {
             return null;

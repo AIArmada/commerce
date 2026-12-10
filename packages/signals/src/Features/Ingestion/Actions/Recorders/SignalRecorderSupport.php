@@ -68,7 +68,7 @@ final class SignalRecorderSupport
         return $enriched === [] ? null : $enriched;
     }
 
-    public function resolveTrackedPropertyForCart(object $cart): ?TrackedProperty
+    public function resolveTrackedPropertyForCart(object $cart, string $integration): ?TrackedProperty
     {
         $storage = $this->requiredMethod($cart, 'storage');
         $ownerType = $this->requiredMethod($storage, 'getOwnerType');
@@ -78,13 +78,13 @@ final class SignalRecorderSupport
             is_string($ownerType) ? $ownerType : null,
             is_string($ownerId) || is_int($ownerId) ? $ownerId : null,
             null,
-            'cart',
+            $integration,
         );
     }
 
-    public function resolveTrackedPropertyForModel(Model $model): ?TrackedProperty
+    public function resolveTrackedPropertyForModel(Model $model, string $integration): ?TrackedProperty
     {
-        return $this->trackedPropertyResolver->resolveForModel($model);
+        return $this->trackedPropertyResolver->resolveForModel($model, $integration);
     }
 
     public function resolveTrackedPropertyForOwnerReference(
@@ -98,7 +98,7 @@ final class SignalRecorderSupport
 
     public function resolveTrackedPropertyForAffiliateOwner(?string $ownerType, string | int | null $ownerId): ?TrackedProperty
     {
-        return $this->trackedPropertyResolver->resolveForOwner(OwnerContext::fromTypeAndIdOrFail($ownerType, $ownerId));
+        return $this->trackedPropertyResolver->resolveForOwnerReference($ownerType, $ownerId, integration: 'affiliates');
     }
 
     public function modelAttribute(Model $model, string $attribute): mixed

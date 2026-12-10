@@ -96,7 +96,7 @@ final class OrderSignalRecorder
             return null;
         }
 
-        $trackedProperty = $this->support->resolveTrackedPropertyForModel($order);
+        $trackedProperty = $this->support->resolveTrackedPropertyForModel($order, 'orders');
 
         if ($trackedProperty === null) {
             return null;

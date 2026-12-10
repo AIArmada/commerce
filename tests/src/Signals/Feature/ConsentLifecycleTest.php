@@ -21,10 +21,10 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Support\LockedSignalContext;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
-use Illuminate\Support\Facades\DB;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 
 uses(SignalsTestCase::class);
 
