@@ -60,7 +60,7 @@ use LogicException;
  * @property-read Collection<int, PassHolder> $holderHistory
  * @property-read Collection<int, PassTransfer> $transferHistory
  */
-class Pass extends Model
+final class Pass extends Model
 {
     use HasFactory;
     use HasOwner;

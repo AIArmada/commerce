@@ -7,22 +7,10 @@ use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use AIArmada\Ticketing\Features\Passes\Models\PassHolder;
 use Illuminate\Auth\Access\AuthorizationException;
 
-final class TransferOwnerScopeDisabledPass extends Pass
-{
-    protected static bool $ownerScopeEnabled = false;
-}
+it('does not compare owner columns when owner scoping is disabled', function (): void {
+    config()->set('ticketing.owner.enabled', false);
 
-final class TransferOwnerScopeCustomColumnsPass extends Pass
-{
-    protected static string $ownerScopeOwnerTypeColumn = 'host_owner_type';
-
-    protected static string $ownerScopeOwnerIdColumn = 'host_owner_id';
-}
-
-it('does not compare owner columns when the pass disables owner scoping', function (): void {
-    config()->set('ticketing.owner.enabled', true);
-
-    $pass = new TransferOwnerScopeDisabledPass;
+    $pass = new Pass;
     $pass->setRawAttributes(['id' => 'pass', 'owner_type' => 'tenant', 'owner_id' => 'one']);
 
     $holder = new PassHolder;
@@ -34,14 +22,16 @@ it('does not compare owner columns when the pass disables owner scoping', functi
     expect($method->invoke(app(PassTransferWriter::class), $pass, $holder))->toBeNull();
 });
 
-it('compares existing holders with the pass model custom owner columns', function (): void {
+it('compares existing holders with the configured custom owner columns', function (): void {
     config()->set('ticketing.owner.enabled', true);
+    config()->set('ticketing.owner.owner_type_column', 'host_owner_type');
+    config()->set('ticketing.owner.owner_id_column', 'host_owner_id');
 
-    $pass = new TransferOwnerScopeCustomColumnsPass;
+    $pass = new Pass;
     $pass->setRawAttributes(['id' => 'pass', 'host_owner_type' => 'tenant', 'host_owner_id' => 'one']);
 
     $holder = new PassHolder;
-    $holder->setRawAttributes(['pass_id' => 'pass', 'owner_type' => 'tenant', 'owner_id' => 'one']);
+    $holder->setRawAttributes(['pass_id' => 'pass', 'host_owner_type' => 'tenant', 'host_owner_id' => 'one']);
     $holder->exists = true;
 
     $writer = app(PassTransferWriter::class);
@@ -49,7 +39,7 @@ it('compares existing holders with the pass model custom owner columns', functio
 
     expect($method->invoke($writer, $pass, $holder))->toBeNull();
 
-    $holder->setAttribute('owner_id', 'two');
+    $holder->setAttribute('host_owner_id', 'two');
 
     expect(fn () => $method->invoke($writer, $pass, $holder))->toThrow(AuthorizationException::class);
 });
