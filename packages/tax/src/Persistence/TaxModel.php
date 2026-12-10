@@ -9,41 +9,22 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use RuntimeException;
 
 abstract class TaxModel extends Model
 {
     public function save(array $options = []): bool
     {
-        $rejected = new RuntimeException('Tax record save was rejected.');
-
-        try {
-            return $this->getConnection()->transaction(function () use ($options, $rejected): bool {
-                if ($this->exists && $this->locksPersistedRowOnSave() && $this->locksPersistedRowBeforeReferences()) {
-                    $this->lockPersistedRow();
-                }
-
-                $this->lockTaxReferences();
-
-                if ($this->exists && $this->locksPersistedRowOnSave() && ! $this->locksPersistedRowBeforeReferences()) {
-                    $this->lockPersistedRow();
-                }
-
-                $saved = parent::save($options);
-
-                if ($saved === false) {
-                    throw $rejected;
-                }
-
-                return $saved;
-            });
-        } catch (RuntimeException $exception) {
-            if ($exception === $rejected) {
-                return false;
-            }
-
-            throw $exception;
+        if ($this->exists && $this->locksPersistedRowOnSave() && $this->locksPersistedRowBeforeReferences()) {
+            $this->lockPersistedRow();
         }
+
+        $this->lockTaxReferences();
+
+        if ($this->exists && $this->locksPersistedRowOnSave() && ! $this->locksPersistedRowBeforeReferences()) {
+            $this->lockPersistedRow();
+        }
+
+        return parent::save($options);
     }
 
     protected function lockTaxReferences(): void {}

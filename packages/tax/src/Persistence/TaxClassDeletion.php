@@ -30,43 +30,41 @@ final class TaxClassDeletion
 
         $connection = (new TaxClass)->getConnection();
 
-        $connection->transaction(function () use ($ids, $connection): void {
-            $owner = TaxOwnerScope::resolve([]);
+        $owner = TaxOwnerScope::resolve([]);
 
-            $locked = TaxReferenceLock::lockClassesForDeletion(
-                $owner?->getMorphClass(),
-                $owner === null ? null : (string) $owner->getKey(),
-                $connection->getName(),
+        $locked = TaxReferenceLock::lockClassesForDeletion(
+            $owner?->getMorphClass(),
+            $owner === null ? null : (string) $owner->getKey(),
+            $connection->getName(),
+        );
+
+        $targets = [];
+
+        foreach ($ids as $id) {
+            $target = $locked->first(
+                static fn (TaxClass $class): bool => (string) $class->getKey() === $id,
             );
 
-            $targets = [];
-
-            foreach ($ids as $id) {
-                $target = $locked->first(
-                    static fn (TaxClass $class): bool => (string) $class->getKey() === $id,
-                );
-
-                if (! $target instanceof TaxClass) {
-                    throw new AuthorizationException('Tax record is not accessible in the current owner scope.');
-                }
-
-                $targets[] = $target;
+            if (! $target instanceof TaxClass) {
+                throw new AuthorizationException('Tax record is not accessible in the current owner scope.');
             }
 
-            app(ReassignDeletedTaxClassRatesAction::class)->executeMany($targets, $locked);
+            $targets[] = $target;
+        }
 
-            foreach ($targets as $target) {
-                self::markPrepared($target);
+        app(ReassignDeletedTaxClassRatesAction::class)->executeMany($targets, $locked);
 
-                try {
-                    if ($target->delete() !== true) {
-                        throw new RuntimeException('Tax class deletion was cancelled.');
-                    }
-                } finally {
-                    self::forgetPrepared($target);
+        foreach ($targets as $target) {
+            self::markPrepared($target);
+
+            try {
+                if ($target->delete() !== true) {
+                    throw new RuntimeException('Tax class deletion was cancelled.');
                 }
+            } finally {
+                self::forgetPrepared($target);
             }
-        });
+        }
     }
 
     public static function isPrepared(TaxClass $class): bool

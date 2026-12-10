@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Actions;
 
+use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Persistence\TaxClassDeletion;
 
 final readonly class DeleteTaxClassesAction
@@ -13,6 +14,8 @@ final readonly class DeleteTaxClassesAction
      */
     public function execute(array $ids): void
     {
-        TaxClassDeletion::execute($ids);
+        (new TaxClass)->getConnection()->transaction(function () use ($ids): void {
+            TaxClassDeletion::execute($ids);
+        });
     }
 }

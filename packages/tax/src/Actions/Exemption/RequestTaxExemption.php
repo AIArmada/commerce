@@ -30,9 +30,11 @@ final readonly class RequestTaxExemption
             'status' => PendingState::class,
         ]);
 
-        if (! $exemption->save()) {
-            throw new RuntimeException('Tax exemption request was cancelled.');
-        }
+        $exemption->getConnection()->transaction(function () use ($exemption): void {
+            if (! $exemption->save()) {
+                throw new RuntimeException('Tax exemption request was cancelled.');
+            }
+        });
 
         return $exemption;
     }

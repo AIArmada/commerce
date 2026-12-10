@@ -37,7 +37,13 @@ final readonly class SaveTaxRateAction
         ]);
 
         if ($id === null) {
-            return $this->save(new TaxRate, $attributes);
+            $record = new TaxRate;
+
+            return $record->getConnection()->transaction(function () use ($record, $attributes): TaxRate {
+                $this->lockSubmittedReferences($attributes, $record->getConnectionName());
+
+                return $this->save($record, $attributes);
+            });
         }
 
         $query = TaxRate::query();
