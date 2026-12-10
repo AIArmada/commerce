@@ -117,12 +117,13 @@ final readonly class AcceptSignalInbox
 
         return OwnerContext::withOwner($owner, fn (): array => $property->getConnection()->transaction(function () use ($property, $prepared, $payload, $trusted): array {
             ['property' => $lockedProperty, 'grant' => $grant] = $this->consent->lockEventContext($property, $payload);
+
             return $this->acceptPrepared($property, $lockedProperty, $grant, $prepared, $trusted);
         }));
     }
 
     /**
-     * @param array{payload: array<string,mixed>, ingestionSource: string, sourceEventId: ?string, idempotencyKey: ?string, occurredAt: CarbonImmutable, properties: array<string,mixed>|null, revenueMinor: int, refundedMinor: int, activeDuration: int, currency: string} $prepared
+     * @param  array{payload: array<string,mixed>, ingestionSource: string, sourceEventId: ?string, idempotencyKey: ?string, occurredAt: CarbonImmutable, properties: array<string,mixed>|null, revenueMinor: int, refundedMinor: int, activeDuration: int, currency: string}  $prepared
      * @return array{receipt_id: string|null, event_id: string|null, status: string, duplicate: bool}
      */
     private function acceptPrepared(TrackedProperty $property, TrackedProperty $lockedProperty, SignalConsent $grant, array $prepared, bool $trusted): array
