@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Communications\Features\Delivery\Services;
+namespace AIArmada\Communications\Features\Delivery\Actions;
 
 use AIArmada\Communications\Contracts\CommunicationRecorder;
 use AIArmada\Communications\Contracts\DeliveryFencing;
