@@ -6,10 +6,10 @@ namespace AIArmada\FilamentDocs\Resources\DocResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Docs\Contracts\DocumentApprovalRequests;
-use AIArmada\Docs\Contracts\DocumentApprovals;
+use AIArmada\Docs\Enums\DocApprovalStatus;
+use AIArmada\Docs\Features\Approvals\Api\ApprovalsApi;
 use AIArmada\Docs\Models\Doc;
-use AIArmada\Docs\Features\Approvals\Models\DocApproval;
+use Carbon\CarbonImmutable;
 use AIArmada\FilamentDocs\Support\DocPermissions;
 use AIArmada\FilamentDocs\Support\DocsOwnerScope;
 use Filament\Actions\Action;
@@ -120,7 +120,7 @@ final class ApprovalsRelationManager extends RelationManager
                 CreateAction::make()
                     ->label('Request Approval')
                     ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
-                    ->using(function (array $data): DocApproval {
+                    ->using(function (array $data): Model {
                         abort_unless(DocPermissions::allows(DocPermissions::DOCUMENT, 'update'), 403);
 
                         $doc = $this->getOwnerRecord();
@@ -141,12 +141,15 @@ final class ApprovalsRelationManager extends RelationManager
                             }
                         }
 
-                        $id = app(DocumentApprovalRequests::class)->request(
+                        $expiresAt = $data['expires_at'] ?? null;
+                        $comments = $data['comments'] ?? null;
+
+                        $id = app(ApprovalsApi::class)->requestApproval(
                             (string) $doc->getKey(),
                             (string) $actorId,
                             $assigneeId === null || $assigneeId === '' ? null : (string) $assigneeId,
-                            $data['expires_at'] ?? null,
-                            $data['comments'] ?? null,
+                            is_string($expiresAt) ? $expiresAt : ($expiresAt instanceof \DateTimeInterface ? CarbonImmutable::instance($expiresAt)->toDateTimeString() : null),
+                            is_string($comments) ? $comments : null,
                         );
 
                         return $doc->approvals()->findOrFail($id);
@@ -163,20 +166,22 @@ final class ApprovalsRelationManager extends RelationManager
                             ->label('Approval Comments')
                             ->maxLength(1000),
                     ])
-                    ->action(function (DocApproval $record, array $data): void {
+                    ->action(function (Model $record, array $data): void {
                         self::assertUserCanActOnApproval($record);
                         DocsOwnerScope::assertCanMutateRecord($record, 'Approval not found.');
 
-                        app(DocumentApprovals::class)->decide(
+                        $comments = $data['comments'] ?? null;
+
+                        app(ApprovalsApi::class)->decideApproval(
                             (string) $this->getOwnerRecord()->getKey(),
                             (string) $record->getKey(),
                             (string) auth()->id(),
                             true,
-                            $data['comments'] ?? null,
+                            is_string($comments) ? $comments : null,
                             DocPermissions::allows(DocPermissions::DOCUMENT_APPROVAL, 'approve'),
                         );
                     })
-                    ->visible(fn (DocApproval $record): bool => $record->isPending() && ! $record->isExpired() && self::userCanActOnApproval($record)),
+                    ->visible(fn (Model $record): bool => self::approvalActionable($record)),
 
                 Action::make('reject')
                     ->icon('heroicon-o-x-circle')
@@ -189,20 +194,20 @@ final class ApprovalsRelationManager extends RelationManager
                             ->required()
                             ->maxLength(1000),
                     ])
-                    ->action(function (DocApproval $record, array $data): void {
+                    ->action(function (Model $record, array $data): void {
                         self::assertUserCanActOnApproval($record);
                         DocsOwnerScope::assertCanMutateRecord($record, 'Approval not found.');
 
-                        app(DocumentApprovals::class)->decide(
+                        app(ApprovalsApi::class)->decideApproval(
                             (string) $this->getOwnerRecord()->getKey(),
                             (string) $record->getKey(),
                             (string) auth()->id(),
                             false,
-                            $data['comments'],
+                            is_string($data['comments'] ?? null) ? $data['comments'] : null,
                             DocPermissions::allows(DocPermissions::DOCUMENT_APPROVAL, 'approve'),
                         );
                     })
-                    ->visible(fn (DocApproval $record): bool => $record->isPending() && ! $record->isExpired() && self::userCanActOnApproval($record)),
+                    ->visible(fn (Model $record): bool => self::approvalActionable($record)),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
@@ -219,7 +224,7 @@ final class ApprovalsRelationManager extends RelationManager
                             abort_unless($doc instanceof Doc, 404);
                             DocsOwnerScope::assertCanMutateRecord($doc, 'Document not found.');
 
-                            app(DocumentApprovalRequests::class)->remove(
+                            app(ApprovalsApi::class)->removeApprovals(
                                 (string) $doc->getKey(),
                                 array_values(array_map('strval', $records->modelKeys())),
                             );
@@ -275,7 +280,7 @@ final class ApprovalsRelationManager extends RelationManager
         return [];
     }
 
-    private static function userCanActOnApproval(DocApproval $approval): bool
+    private static function userCanActOnApproval(Model $approval): bool
     {
         $userId = auth()->id();
 
@@ -283,15 +288,27 @@ final class ApprovalsRelationManager extends RelationManager
             return false;
         }
 
-        if ($approval->assigned_to === null) {
+        $assignedTo = $approval->getAttribute('assigned_to');
+
+        if ($assignedTo === null) {
             return DocPermissions::allows(DocPermissions::DOCUMENT_APPROVAL, 'approve');
         }
 
-        return (string) $approval->assigned_to === (string) $userId;
+        return is_string($assignedTo) || is_int($assignedTo) ? (string) $assignedTo === (string) $userId : false;
     }
 
-    private static function assertUserCanActOnApproval(DocApproval $approval): void
+    private static function assertUserCanActOnApproval(Model $approval): void
     {
         abort_unless(self::userCanActOnApproval($approval), 403);
+    }
+
+    private static function approvalActionable(Model $approval): bool
+    {
+        $expiresAt = $approval->getAttribute('expires_at');
+        $expired = $expiresAt instanceof CarbonImmutable && $expiresAt->isPast();
+
+        return $approval->getAttribute('status') === DocApprovalStatus::Pending
+            && ! $expired
+            && self::userCanActOnApproval($approval);
     }
 }
