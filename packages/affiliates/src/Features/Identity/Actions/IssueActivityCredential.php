@@ -12,11 +12,6 @@ use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-/**
- * Issue a reusable activity credential for an affiliate. Reuse never
- * reissues ownership proof: claiming history requires a separate
- * ownership capability.
- */
 final readonly class IssueActivityCredential
 {
     use AsAction;

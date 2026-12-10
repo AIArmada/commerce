@@ -7,13 +7,6 @@ namespace AIArmada\Affiliates\Support\Catalog;
 use AIArmada\Affiliates\Contracts\PromotableProviderInterface;
 use Illuminate\Support\Collection;
 
-/**
- * Tagged registrar for promotable providers (products, ticketing, ...).
- *
- * Falls back to deriving subjects from active product/category rule
- * conditions when no provider is registered, so catalog sync works
- * with zero integration on day one.
- */
 final class PromotableRegistry
 {
     /** @var array<int, PromotableProviderInterface> */

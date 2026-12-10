@@ -18,13 +18,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 
-/**
- * Merchant affiliate recognition.
- *
- * Merchant rows resolve by id; verified general contact email maps to
- * Active affiliates, preferring the current owner when one is resolved.
- * Unknown ids resolve to null — recognition never gates.
- */
 final class MerchantAffiliateQuery implements MerchantIdentity
 {
     public function ownerTable(): OwnerTableReference

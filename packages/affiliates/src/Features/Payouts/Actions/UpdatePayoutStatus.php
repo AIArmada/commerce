@@ -18,9 +18,6 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use LogicException;
 
-/**
- * Update the status of an affiliate payout.
- */
 final readonly class UpdatePayoutStatus
 {
     public function __construct(

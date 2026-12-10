@@ -79,9 +79,6 @@ class AffiliateProgramTier extends Model implements Auditable
         return $this->commission_rate_basis_points / 100;
     }
 
-    /**
-     * Currency the min_revenue floor is denominated in.
-     */
     public function revenueCurrency(): string
     {
         if (is_string($this->min_revenue_currency) && mb_trim($this->min_revenue_currency) !== '') {

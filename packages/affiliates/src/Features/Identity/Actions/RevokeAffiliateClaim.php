@@ -9,10 +9,6 @@ use Carbon\CarbonImmutable;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-/**
- * Revoke a claim. The row is preserved as history: a revoked claim still
- * seals the affiliate and is never re-claimable or reassignable.
- */
 final readonly class RevokeAffiliateClaim
 {
     use AsAction;

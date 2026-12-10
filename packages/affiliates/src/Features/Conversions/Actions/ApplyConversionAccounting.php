@@ -418,10 +418,6 @@ final readonly class ApplyConversionAccounting
                 'currency' => $currency,
             ]), 1);
         } catch (QueryException $exception) {
-            // Concurrent first conversion in this currency: the unique
-            // (affiliate_id, currency) row already exists, so reuse it.
-            // The nested savepoint keeps the caller's outer transaction
-            // usable on PostgreSQL after the unique violation.
             if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) !== '23505') {
                 throw $exception;
             }

@@ -51,9 +51,6 @@ class AffiliateVolumeTier extends Model implements Auditable
 
     protected $table = 'affiliate_volume_tiers';
 
-    /**
-     * Tier currency; volume thresholds are denominated in this code.
-     */
     public function currencyCode(): string
     {
         if (is_string($this->currency) && mb_trim($this->currency) !== '') {

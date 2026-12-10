@@ -7,9 +7,6 @@ namespace AIArmada\Affiliates\Support;
 use Carbon\CarbonImmutable;
 use Throwable;
 
-/**
- * Parse YYYY-MM bonus months into inclusive month ranges.
- */
 final class BonusMonth
 {
     /**

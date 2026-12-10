@@ -20,9 +20,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 
-/**
- * Create a new affiliate.
- */
 final readonly class CreateAffiliate
 {
     public function __construct(

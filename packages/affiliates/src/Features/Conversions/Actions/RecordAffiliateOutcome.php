@@ -29,27 +29,6 @@ use InvalidArgumentException;
 use LogicException;
 use RuntimeException;
 
-/**
- * Record an attributed non-cart conversion.
- *
- * Cart conversions use RecordAffiliateConversion, while referral, signup, and
- * engagement flows need the same conversion ledger without a cart aggregate.
- *
- * Identity: the caller supplies a bounded caller-owned namespaced business
- * key (for example `share-outcome:signup:user:{uuid}`). The package hashes the
- * exact validated identity (`sha256(businessKey)`) for the unique
- * `idempotency_key`, independent of affiliate/link. Lookup, insertion, and
- * collision recovery all use that same hash. Replays return the stored row
- * untouched — the original winning affiliate/owner/attribution is preserved.
- *
- * Transaction: one same-connection transaction covers insertion (via a
- * savepoint for PostgreSQL-safe unique recovery), persisted fraud-rule
- * signal writes on the real inserted conversion, rejection marking, and
- * accounting. Replays perform zero writes and rerun neither fraud nor
- * accounting. Events dispatch after commit only, gated by the payload
- * `dispatch_event` flag. Caller-level retry is safe: re-entry returns
- * `Replayed` via the idempotency preflight.
- */
 final readonly class RecordAffiliateOutcome implements OutcomePosting
 {
     public function __construct(

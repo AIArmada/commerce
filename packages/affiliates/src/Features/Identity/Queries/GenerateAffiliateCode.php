@@ -8,14 +8,8 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use Illuminate\Support\Str;
 use RuntimeException;
 
-/**
- * Generate a unique affiliate code.
- */
 final class GenerateAffiliateCode
 {
-    /**
-     * Generate a unique affiliate code based on the affiliate name.
-     */
     public function handle(string $name = ''): string
     {
         $slug = Str::slug($name, '');

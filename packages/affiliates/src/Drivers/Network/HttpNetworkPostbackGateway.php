@@ -10,14 +10,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
-/**
- * Remote-merchant client for the network conversion endpoints.
- *
- * Call {@see report()} when a network-attributed order is paid,
- * {@see adjustConversion()} when a previously reported order changes, and
- * {@see voidConversion()} when it is refunded or voided. Connection
- * details come from `affiliates.merchant` config.
- */
 final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
 {
     /**
@@ -100,10 +92,6 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
         }
     }
 
-    /**
-     * Correct a previously reported conversion (partial refund, price fix).
-     * Idempotent on the adjustment reference.
-     */
     public function adjustConversion(
         string $linkCode,
         string $externalReference,
@@ -155,11 +143,6 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
         }
     }
 
-    /**
-     * Retract a previously reported conversion (refund/void). Idempotent:
-     * repeat calls return the already-reversed state. A 404 means the
-     * network has no conversion for that link and reference.
-     */
     public function voidConversion(
         string $linkCode,
         string $externalReference,

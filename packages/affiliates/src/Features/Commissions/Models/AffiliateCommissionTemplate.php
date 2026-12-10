@@ -60,9 +60,6 @@ class AffiliateCommissionTemplate extends Model implements Auditable
         return 'affiliates';
     }
 
-    /**
-     * Get the default template.
-     */
     public static function getDefault(): ?self
     {
         return self::query()->active()->default()->first();

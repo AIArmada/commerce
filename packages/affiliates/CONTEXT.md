@@ -38,6 +38,15 @@ keywords:
 - Global affiliates and global configuration are readable only when `affiliates.owner.include_global` is enabled or the caller enters explicit global context; conversion accounting and upline allocation re-enter the canonical owner (including explicit global) before writing.
 - Payout reconciliation and reversal honor active processing leases; provider I/O never runs inside the payout transaction.
 - PostgreSQL enforces affiliate-code uniqueness using a functional `LOWER(code)` index.
+- Commission and balance money stays in integer minor units in the conversion's own currency. A payout reserves exactly one per-currency balance; mixed-currency legs are corrupt data and fail loud before completion.
+- Reversal and void keep one compensating leg per conversion. The negated commission is an audit record only, creation accounting ignores `Reversed` rows, and paid conversions recover through clawback rather than rewriting the original.
+- Conversion and award identities are caller-owned business keys hashed with SHA-256 for the unique idempotency key. Exact replays return the frozen stored row with no new accounting, fraud writes, or events; reusing a key with different terms fails without disclosing stored foreign data.
+- Fixed awards post only the validated positive minor-unit amount after an affirmative host award-policy decision inside the posting transaction. The null policy denies with zero money effects. Awards never use commercial commission clamping or derive value from a percentage of zero.
+- Fraud rules run against the real inserted conversion inside its posting transaction; replays rerun neither fraud nor accounting. Stored IP values are deterministic hashes so equality-based fraud checks work without persisting raw addresses.
+- Revenue thresholds funnel through `RevenueVolume`: convert legs to the reference currency when a rate exists, otherwise count only reference-currency legs. Never silently sum money across currencies or invent missing conversion rates.
+- Base-currency reporting uses the stored rate when present, otherwise the rate effective at occurrence time. Converted reporting values never drive money movement.
+- Payout completion requires payable affiliate state and linked conversions still in `Approved`, except through the payout's audited creation-time override for a disabled affiliate. A conversion cannot leave `Approved` while an open payout reserves it.
+- Tax worksheets render only through a configured local PDF driver, mask the recipient TIN to its last four digits, validate the generated PDF signature, and store the private `tax-documents/{year}/1099-NEC-{year}-{affiliate}-{uuid}.pdf` path behind the worksheet writer contract.
 - If admin UI changes too, audit `filament-affiliates`.
 - Update `docs/*.md` in the same pass when public behavior or config changes.
 
@@ -50,7 +59,7 @@ keywords:
 - Models: `Affiliate`, `AffiliateAttribution`, `AffiliateBalance`, `AffiliateCommissionPromotion`, `AffiliateCommissionRule`, `AffiliateCommissionTemplate`, `AffiliateConversion`, `AffiliateDailyStat`, `AffiliateFraudSignal`, `AffiliateLink`
 - Actions/Services: `Features/Identity/Api/AffiliateLifecycle`, `Features/Identity/Api/PortalActorAffiliateReader`, `Features/Attribution/Api/CartAttribution`, `Features/Attribution/EntryPoints/Middleware/CaptureAffiliateReferralFromPath`, `Features/Identity/Api/AffiliateAdministration`, `Features/Attribution/Api/TrackingLinkAdministration`, `Features/Conversions/Api/CartConversionRecording`, `Features/Conversions/Api/ConversionAdministration`
 - Seams: `Contracts/MerchantLedger`, `Contracts/MerchantIdentity`, `Features/Programs/Api/MerchantCatalog` (network-facing; merchant vocabulary only). Identity's `AffiliateReferenceReader::ownerReference()` provides scoped, connection-checked immutable owner coordinates for internal consumers.
-- Config `affiliates.php`: `database`, `currency`, `features`, `owner`, `cart`, `cookies`, `public_pages`, `commissions`, `payouts`, `tracking`, `events`, `webhooks`, `links`, `api`, `merchant`, `tax`, `bonuses`, `fraud`, `upline`, `registration`, `catalog`
+- Config `affiliates.php`: `currency`, `features`, `owner`, `cart`, `cookies`, `public_pages`, `commissions`, `payouts`, `tracking`, `events`, `webhooks`, `links`, `api`, `merchant`, `tax`, `bonuses`, `fraud`, `upline`, `registration`, `catalog`
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

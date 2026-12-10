@@ -30,13 +30,6 @@ use Illuminate\Database\QueryException;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Merchant books for externally-attributed conversions.
- *
- * Commission math arrives resolved on the draft; this service persists
- * the row, runs fraud and accounting, and emits the conversion event.
- * Posting is idempotent on (source, source ref, external reference, event type).
- */
 final readonly class ExternalConversionLedger implements MerchantLedger
 {
     /** @var list<string> */

@@ -11,17 +11,6 @@ use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Reverse a conversion: refunds, chargebacks, clawbacks.
- *
- * Money moves on the original's transition (holding/available void, or
- * clawback past zero for paid conversions). The compensating leg
- * carries the negated commission as an audit record only — creation
- * accounting ignores Reversed rows, so nothing double-counts.
- *
- * One reversal per conversion: re-entry returns the existing
- * companion leg without moving money again.
- */
 final readonly class ReverseAffiliateConversion
 {
     public function __construct(

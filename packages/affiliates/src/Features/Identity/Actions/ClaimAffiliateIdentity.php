@@ -15,16 +15,6 @@ use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 use SensitiveParameter;
 
-/**
- * Claim an affiliate identity by presenting the one-time ownership
- * capability. The caller asserts authorization (consent wording and
- * collection stay host-side); a false assertion throws before any
- * proof is processed.
- *
- * Exactly one claim row ever exists per affiliate. A replay by the same
- * claimant returns the active claim; any other claimant — and any replay
- * after revocation — meets the permanent seal.
- */
 final readonly class ClaimAffiliateIdentity
 {
     use AsAction;

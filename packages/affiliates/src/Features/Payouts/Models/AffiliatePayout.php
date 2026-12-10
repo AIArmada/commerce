@@ -105,14 +105,6 @@ class AffiliatePayout extends Model implements Auditable
         return $this->morphTo();
     }
 
-    /**
-     * Fail loud when linked conversions span currencies.
-     *
-     * Each payout reserves exactly one per-currency balance, so mixed legs
-     * are corrupt data: actions check before attaching, this guard catches
-     * every other write path (console, Filament, raw queries replayed
-     * through the model).
-     */
     public function assertHomogeneousConversions(): void
     {
         $expected = mb_strtoupper((string) $this->currency);
@@ -133,9 +125,6 @@ class AffiliatePayout extends Model implements Auditable
         }
     }
 
-    /**
-     * Fail loud when linked conversions do not belong to this payout's affiliate.
-     */
     public function assertSingleAffiliateConversions(
         ?string $candidateAffiliateId = null,
         ?string $existingConversionId = null,

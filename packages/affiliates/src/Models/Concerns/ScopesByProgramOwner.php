@@ -14,11 +14,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 
-/**
- * Database-level owner projection for program-derived records.
- * Authorization of writes belongs to Programs; filtering uses a correlated
- * table subquery instead of exposing a foreign Eloquent model or loading IDs.
- */
 trait ScopesByProgramOwner
 {
     protected static string $programOwnerForeignKey = 'program_id';

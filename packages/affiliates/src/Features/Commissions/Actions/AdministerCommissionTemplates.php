@@ -62,9 +62,6 @@ final readonly class AdministerCommissionTemplates implements CommissionTemplate
         }, attempts: 3);
     }
 
-    /**
-     * Create a standard percentage template.
-     */
     public function createStandardPercentage(
         string $name,
         int $rateBasisPoints = 1000,
@@ -93,9 +90,6 @@ final readonly class AdministerCommissionTemplates implements CommissionTemplate
         ]);
     }
 
-    /**
-     * Create a tiered volume template.
-     */
     public function createTieredVolume(
         string $name,
         int $baseRateBasisPoints = 500,
@@ -129,9 +123,6 @@ final readonly class AdministerCommissionTemplates implements CommissionTemplate
         ]);
     }
 
-    /**
-     * Create an MLM template with override commissions.
-     */
     public function createMlm(
         string $name,
         int $baseRateBasisPoints = 1000,

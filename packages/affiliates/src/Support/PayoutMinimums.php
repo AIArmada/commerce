@@ -7,17 +7,6 @@ namespace AIArmada\Affiliates\Support;
 use AIArmada\Affiliates\Settings\AffiliatePayoutSettings;
 use Throwable;
 
-/**
- * Per-currency payout minimums in minor units.
- *
- * A single global minimum cannot serve every currency: 5,000 minor units
- * means something different in MYR and USD. Balances inherit the mapped
- * minimum for their own currency and fall back to the global default.
- *
- * Values come from the `affiliate-payouts` settings group (managed through
- * the Filament adapter) with static config fallback when settings are
- * unmigrated or unavailable.
- */
 final class PayoutMinimums
 {
     public static function forCurrency(string $currency): int

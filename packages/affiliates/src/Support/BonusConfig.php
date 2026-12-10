@@ -7,13 +7,6 @@ namespace AIArmada\Affiliates\Support;
 use AIArmada\Affiliates\Settings\AffiliateBonusSettings;
 use Throwable;
 
-/**
- * Performance bonus configuration, settings-first with config fallback.
- *
- * Values come from the `affiliate-bonuses` settings group (managed through
- * the Filament adapter) and fall back to `affiliates.bonuses.*` config when
- * settings are unmigrated or unavailable.
- */
 final class BonusConfig
 {
     /**

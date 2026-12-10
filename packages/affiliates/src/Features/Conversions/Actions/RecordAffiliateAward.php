@@ -32,61 +32,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 
-/**
- * Post a generic fixed-amount monetary award as its own backing conversion.
- *
- * Fixed awards are entitlements, not earned commissions: the action posts
- * exactly the validated positive minor-unit amount or rejects before any
- * money effect. It never applies commercial `CommissionPricing::clamp()`, never derives
- * an amount from a percentage of zero, and never mutates an existing
- * zero-value row — every award is a separate new `reward_award` conversion
- * with a null attribution.
- *
- * Identity: the caller supplies a bounded caller-owned namespaced award key
- * (for example `acme:award:2026-10-07:9f2c`). The package hashes the exact
- * validated identity (`sha256(awardKey)`) for the unique `idempotency_key`,
- * independent of recipient/owner/link. Lookup, insertion, and collision
- * recovery all use that same hash. An identical retry returns the stored
- * row untouched — frozen recipient/owner/amount/currency/backing, zero new
- * accounting, zero fraud writes, zero events. Reusing a recorded key with a
- * different recipient, owner, amount, currency, or backing type fails
- * explicitly before any new effect and discloses no stored foreign data.
- *
- * Authorization: the host proves caller authorization and recipient
- * eligibility behind `AffiliateAwardPolicy`, invoked INSIDE the posting
- * transaction after the locked idempotency preflight and the locked
- * recipient read. A missing binding resolves to the null policy and
- * returns a truthful `Rejected` refusal with zero money effects, as does
- * an explicit denial. Only an affirmative decision posts new money.
- * Optional caller policy limits from that decision are enforced
- * exact-or-reject inside the transaction before any write. This action
- * has no host-namespace dependency, keeps no interpretation of host
- * membership or funding, runs no fraud rules of its own, and dispatches
- * no downline, bonus, payout, or transport side effects — only the shared
- * conversion-recorded domain event on creation (after commit, gated by
- * `dispatch_event`).
- *
- * Attribution status (`canBeAttributed`) is necessary but never
- * sufficient for new money: every new posting additionally requires an
- * affirmative host decision. Identical replays of an already-recorded
- * award settle as `Replayed` without fresh authorization — frozen row,
- * zero new accounting, zero events — so earned obligations survive later
- * deactivation or denial; binding mismatches still throw without
- * disclosing stored foreign data.
- *
- * Transaction: one same-connection transaction covers the locked
- * idempotency preflight, the authoritative locked recipient read, the
- * host authorization call, insertion via a savepoint for
- * PostgreSQL-safe unique recovery, and creation accounting through the
- * shared `ApplyConversionAccounting` matrix. Because the decision runs
- * inside the transaction, same-connection `SELECT ... FOR UPDATE` locks
- * taken by the host policy are held through commit, and a concurrent
- * deactivation or correction that commits first is observed instead of
- * slipped through. Recipient, conversion, and balance must resolve to
- * the same connection name and instance or the action fails closed.
- * After-commit dispatch is registered only after the transaction
- * commits, so deadlock retries never double-announce.
- */
 final readonly class RecordAffiliateAward implements AwardPosting
 {
     public const CONVERSION_TYPE = 'reward_award';

@@ -15,28 +15,6 @@ use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use Throwable;
 
-/**
- * Optional orders integration for affiliates.
- *
- * The affiliates core model is reference-neutral. This listener adapts an
- * orders event into the canonical payload expected by recordConversion().
- *
- * Cross-system winner rule (order metadata protocol, no cross-package
- * imports — keys are plain strings both sides document):
- *
- * - `network_touch_at`: ISO instant of the network touch, explicit null
- *   when the network abstained, key absent when no network ran.
- * - `engine_touch_at`: the engine attribution's `last_referred_at`; repeated
- *   referrals refresh the comparison time without changing the first-seen
- *   time. A null value means the engine has no touch. Written by this
- *   listener as an ISO instant.
- * - `attribution_winner`: `network`|`engine`, written by whoever decides.
- *
- * Newest touch wins; ties, malformed timestamps, and missing data resolve
- * to the engine (the merchant's direct relationship wins when indistinct).
- * The loser records nothing — the winner's row plus these markers are the
- * complete audit trail. Alone (no network key), the engine trivially wins.
- */
 final readonly class RecordCommissionForOrder
 {
     public function __construct(

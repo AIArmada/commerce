@@ -27,9 +27,6 @@ final readonly class AggregateDailyStats implements DailyStatsWriter
         private AffiliateProfileReader $profiles,
     ) {}
 
-    /**
-     * Aggregate statistics for all affiliates on a given date.
-     */
     public function aggregate(CarbonImmutable $date): int
     {
         $affiliateCount = 0;
@@ -141,9 +138,6 @@ final readonly class AggregateDailyStats implements DailyStatsWriter
         }, attempts: 3);
     }
 
-    /**
-     * Recalculate derived statistics for a requested date range.
-     */
     public function aggregateRange(CarbonImmutable $startDate, CarbonImmutable $endDate): int
     {
         $totalProcessed = 0;

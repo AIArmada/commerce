@@ -14,15 +14,6 @@ use AIArmada\Cart\Conditions\Enums\ConditionPhase;
 use AIArmada\Cart\Conditions\Enums\ConditionScope;
 use AIArmada\Cart\Runtime\ConditionProviderInterface;
 
-/**
- * Provides affiliate-specific discount conditions for the cart.
- *
- * This class bridges the Affiliates package with the Cart package,
- * applying affiliate customer discounts (if configured) as cart conditions.
- *
- * Note: This is separate from commission tracking - this provides customer-facing
- * discounts that affiliates can offer to their referrals.
- */
 final readonly class AffiliateDiscountConditionProvider implements ConditionProviderInterface
 {
     private const string CONDITION_TYPE = 'affiliate_discount';
@@ -54,9 +45,6 @@ final readonly class AffiliateDiscountConditionProvider implements ConditionProv
         return $discount === null ? [] : [$this->createCondition($discount)];
     }
 
-    /**
-     * Validate that an affiliate discount condition is still applicable.
-     */
     public function validate(CartCondition $condition, Cart $cart): bool
     {
         if ($condition->getType() !== self::CONDITION_TYPE) {
@@ -82,18 +70,11 @@ final readonly class AffiliateDiscountConditionProvider implements ConditionProv
             && $condition->getRules() === null;
     }
 
-    /**
-     * Get the condition type identifier.
-     */
     public function getType(): string
     {
         return self::CONDITION_TYPE;
     }
 
-    /**
-     * Get the priority for condition application.
-     * Affiliate discounts are applied after vouchers (priority 120).
-     */
     public function getPriority(): int
     {
         return self::PRIORITY;

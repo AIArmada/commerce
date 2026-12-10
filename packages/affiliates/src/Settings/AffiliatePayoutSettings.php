@@ -8,9 +8,6 @@ use Spatie\LaravelSettings\Settings;
 
 class AffiliatePayoutSettings extends Settings
 {
-    /**
-     * Global payout minimum in minor units, applied in each balance currency.
-     */
     public int $minimumAmount;
 
     /**

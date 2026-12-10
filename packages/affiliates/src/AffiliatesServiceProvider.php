@@ -222,9 +222,6 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
         ]);
     }
 
-    /**
-     * Register the affiliate cookie tracking middleware.
-     */
     private function registerCookieTrackingMiddleware(): void
     {
         $this->excludeTrackingCookieFromEncryption();
@@ -242,16 +239,6 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
         }
     }
 
-    /**
-     * Keep tracking-cookie reads consistent between middleware and app code.
-     *
-     * The tracking middleware is global, so it writes the cookie outside
-     * Laravel's encryption pass. Without this exclusion EncryptCookies
-     * would null the plaintext value before controllers run, silently
-     * breaking cookie-to-cart hydration (CartBridge). The value is an
-     * opaque random identifier, so plaintext transport matches the
-     * middleware's existing write behavior.
-     */
     private function excludeTrackingCookieFromEncryption(): void
     {
         if (! class_exists(EncryptCookies::class)) {
@@ -304,15 +291,6 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
         });
     }
 
-    /**
-     * Whether the marketplace coordinates listener order.
-     *
-     * When both packages are installed, the network provider registers
-     * the attribution listeners in decision order (network provisional,
-     * engine, network finalizer), so the engine must not self-register
-     * and double-record. String class check only — the engine imports
-     * no network code; standalone behavior is untouched.
-     */
     private function networkCoordinatesAttribution(): bool
     {
         $providers = $this->app->getLoadedProviders();

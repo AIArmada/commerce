@@ -15,14 +15,6 @@ use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use LogicException;
 
-/**
- * Eligibility gate for provider submission and both payout completion
- * paths (manual status updates and provider reconciliation).
- *
- * Non-payable affiliates refuse unless the payout carries the
- * creation-time audited override for a disabled affiliate, in which
- * case the completion is stamped onto the override record.
- */
 final readonly class AssertPayoutCompletable
 {
     public function __construct(
@@ -148,11 +140,6 @@ final readonly class AssertPayoutCompletable
         return mb_trim($reason);
     }
 
-    /**
-     * Resolve an affiliate id from the payout payee without trusting the
-     * ambient scope: the payee morph type may name any model, so only an
-     * affiliate target resolves, read in the payout owner scope.
-     */
     private function resolvePayeeAffiliateId(AffiliatePayout $payout): ?string
     {
         if ($payout->payee_type === null || $payout->payee_id === null) {

@@ -6,16 +6,6 @@ namespace AIArmada\Affiliates\Support\Awards;
 
 use InvalidArgumentException;
 
-/**
- * Caller-owned bounded stable award semantic key.
- *
- * The caller supplies a namespaced identity for the business operation
- * (for example `acme:award:2026-10-07:9f2c`). The package never interprets
- * the namespace structure — no delimiter coupling — and hashes the exact
- * validated identity (`sha256`) for the unique `idempotency_key`, so
- * canonical uniqueness is independent of recipient, owner, or link.
- * Replays key on that same hash and preserve the frozen original row.
- */
 final readonly class AffiliateAwardKey
 {
     public const MAX_LENGTH = 191;

@@ -99,9 +99,6 @@ class AffiliateRank extends Model implements Auditable
         return $this->override_rates[$depth] ?? 0;
     }
 
-    /**
-     * Currency the sales floors are denominated in.
-     */
     public function currencyCode(): string
     {
         if (is_string($this->currency) && mb_trim($this->currency) !== '') {
@@ -111,9 +108,6 @@ class AffiliateRank extends Model implements Auditable
         return mb_strtoupper((string) config('affiliates.currency.default', 'MYR'));
     }
 
-    /**
-     * Check if an affiliate meets the qualification requirements for this rank.
-     */
     public function meetsQualification(int $personalSales, int $teamSales, int $activeDownlines): bool
     {
         if ($personalSales < $this->min_personal_sales) {

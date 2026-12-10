@@ -167,14 +167,6 @@ class AffiliateConversion extends Model
 
     protected $table = 'affiliate_conversions';
 
-    /**
-     * Refuse to leave Approved while an open payout reserves this row.
-     *
-     * The payout lookup is unscoped by id and non-locking: scope
-     * visibility must not change reservation facts, and completion
-     * couples through the payout lock plus an Approved-only count
-     * check, so a raced reversal fails closed instead of deadlocking.
-     */
     public function hasOpenPayoutReservation(): bool
     {
         return $this->affiliate_payout_id !== null && app(PayoutAccountingReader::class)->isOpen(
@@ -308,12 +300,6 @@ class AffiliateConversion extends Model
         ];
     }
 
-    /**
-     * Commission in the stamped base currency, or null when unconvertible.
-     *
-     * The stored rate wins so history never shifts; otherwise the rate
-     * effective at occurred_at is used. Reporting only: never money movement.
-     */
     public function baseCommissionMinor(): ?int
     {
         $minor = (int) ($this->commission_minor ?? 0);

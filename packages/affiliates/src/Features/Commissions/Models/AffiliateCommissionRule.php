@@ -120,9 +120,6 @@ class AffiliateCommissionRule extends Model implements Auditable
         return true;
     }
 
-    /**
-     * Calculate commission for a given amount.
-     */
     public function calculateCommission(int $amountMinor): int
     {
         return match ($this->commission_type) {

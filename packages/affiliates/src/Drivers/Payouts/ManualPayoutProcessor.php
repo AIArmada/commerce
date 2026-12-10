@@ -12,9 +12,6 @@ use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Str;
 
-/**
- * Manual payout processor for bank transfers, checks, etc.
- */
 final class ManualPayoutProcessor implements PayoutProcessorInterface
 {
     public function process(PayoutRequest $payout): PayoutResult

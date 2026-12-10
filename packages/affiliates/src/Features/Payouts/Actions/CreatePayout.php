@@ -24,9 +24,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 
-/**
- * Create a new payout from affiliate conversions.
- */
 final readonly class CreatePayout
 {
     public function __construct(

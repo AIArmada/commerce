@@ -11,14 +11,6 @@ use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use InvalidArgumentException;
 
-/**
- * Settle a conversion as not payable, with correct money movement.
- *
- * Holding and approved conversions are rejected (holding/available
- * voided). Paid conversions route to reversal: the money left via
- * payout, so only a clawback leg recovers it. Terminal states are
- * idempotent no-ops.
- */
 final readonly class VoidAffiliateConversion
 {
     public function __construct(

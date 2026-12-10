@@ -13,11 +13,6 @@ use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-/**
- * Issue a one-time ownership capability for an affiliate. While an active
- * capability exists, no replacement is issued: a lost capability is
- * permanently unverifiable.
- */
 final readonly class IssueOwnershipCapability
 {
     use AsAction;

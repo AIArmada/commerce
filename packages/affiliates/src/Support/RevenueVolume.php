@@ -9,16 +9,6 @@ use DateTimeInterface;
 use Illuminate\Support\Collection;
 use stdClass;
 
-/**
- * Revenue volume measured in one reference currency for threshold decisions.
- *
- * Volume tiers, growth bonuses, rank metrics, and program eligibility all
- * compare earned revenue against configured thresholds. Measuring blends
- * minor units across currencies silently, so every comparison funnels
- * through here: legs convert to the reference currency when rates exist,
- * otherwise only the reference-currency leg counts. Money is never summed
- * across currencies and never invented from missing rates.
- */
 final class RevenueVolume
 {
     /**

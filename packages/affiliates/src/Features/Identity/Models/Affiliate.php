@@ -205,9 +205,6 @@ class Affiliate extends Model implements Auditable
         return $this->hasMany(self::class, 'parent_affiliate_id');
     }
 
-    /**
-     * Route mail notifications to the primary email contact method.
-     */
     public function routeNotificationForMail(): ?string
     {
         $email = $this->contact_email;
@@ -273,13 +270,6 @@ class Affiliate extends Model implements Auditable
         return $scoped;
     }
 
-    /**
-     * Commercial-participation scope: unmarked (null) or explicitly general
-     * profiles only. Host-tagged non-commercial profiles — attribution-only,
-     * reward-recipient, system — are excluded from bonuses, ranks, uplines,
-     * downlines, sweeps, and unfiltered payout queues. The package never
-     * interprets host purpose values beyond this test.
-     */
     public function scopeWhereCommercialPurpose(Builder $query): Builder
     {
         $column = $query->getModel()->qualifyColumn('purpose');

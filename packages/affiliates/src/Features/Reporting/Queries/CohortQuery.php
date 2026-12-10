@@ -22,9 +22,6 @@ use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Collection;
 use RuntimeException;
 
-/**
- * Analyzes affiliate cohorts by acquisition date to track lifetime value and performance trends.
- */
 final class CohortQuery implements CohortApi
 {
     public function __construct(private readonly AttributionReportingReader $attributions, private readonly ConversionStatisticsReader $conversions) {}
