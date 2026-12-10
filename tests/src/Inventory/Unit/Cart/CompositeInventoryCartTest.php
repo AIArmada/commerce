@@ -14,7 +14,7 @@ use AIArmada\Inventory\Features\Reservations\EntryPoints\Cart\CartManagerWithInv
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Cart\InventoryValidator;
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\ReserveStockOnCheckout;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
-use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
+use AIArmada\Inventory\Features\Reservations\Actions\InventoryAllocationService;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
 use AIArmada\Inventory\Queries\CompositeComponents;

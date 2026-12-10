@@ -8,7 +8,7 @@ use AIArmada\Inventory\Contracts\BatchReservationInvalidator;
 use AIArmada\Inventory\Contracts\CheckoutReservationServiceInterface;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryReservation;
-use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
+use AIArmada\Inventory\Features\Reservations\Actions\InventoryAllocationService;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;

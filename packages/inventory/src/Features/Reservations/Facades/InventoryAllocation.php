@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Inventory\Features\Reservations\Facades;
 
-use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
+use AIArmada\Inventory\Features\Reservations\Actions\InventoryAllocationService;
 use Illuminate\Support\Facades\Facade;
 
 /**

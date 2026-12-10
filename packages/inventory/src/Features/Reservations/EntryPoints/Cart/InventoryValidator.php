@@ -8,7 +8,7 @@ use AIArmada\Cart\Cart;
 use AIArmada\Cart\Contracts\CartValidationResult;
 use AIArmada\Cart\Models\CartItem;
 use AIArmada\Cart\Runtime\CartValidatorInterface;
-use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
+use AIArmada\Inventory\Features\Reservations\Actions\InventoryAllocationService;
 use AIArmada\Inventory\Features\Reservations\Queries\CartStockValidationQuery;
 
 final readonly class InventoryValidator implements CartValidatorInterface

@@ -7,8 +7,8 @@ namespace AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners;
 use AIArmada\Cashier\Events\PaymentSucceeded as CashierPaymentSucceeded;
 use AIArmada\CashierChip\Events\PaymentSucceeded as CashierChipPaymentSucceeded;
 use AIArmada\Inventory\Contracts\ProvidesInventoryCommitContext;
-use AIArmada\Inventory\Features\Reservations\Persistence\CheckoutReservationService;
-use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
+use AIArmada\Inventory\Features\Reservations\Actions\CheckoutReservationService;
+use AIArmada\Inventory\Features\Reservations\Actions\InventoryAllocationService;
 
 final readonly class CommitInventoryOnPayment
 {

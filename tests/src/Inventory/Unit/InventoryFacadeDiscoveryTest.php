@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Inventory\Features\Reservations\Facades\InventoryAllocation;
-use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
+use AIArmada\Inventory\Features\Reservations\Actions\InventoryAllocationService;
 use AIArmada\Inventory\Features\Stock\Facades\Inventory;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
 

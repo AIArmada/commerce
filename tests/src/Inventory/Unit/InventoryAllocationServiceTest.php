@@ -9,7 +9,7 @@ use AIArmada\Inventory\Exceptions\InsufficientInventoryException;
 use AIArmada\Inventory\Features\Reservations\Events\InventoryAllocated;
 use AIArmada\Inventory\Features\Reservations\Events\InventoryReleased;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
-use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
+use AIArmada\Inventory\Features\Reservations\Actions\InventoryAllocationService;
 use AIArmada\Inventory\Features\Stock\Api\CommittedStockMovement;
 use AIArmada\Inventory\Features\Stock\Events\LowInventoryDetected;
 use AIArmada\Inventory\Features\Stock\Events\OutOfInventory;

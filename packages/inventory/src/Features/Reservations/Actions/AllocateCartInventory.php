@@ -7,7 +7,7 @@ namespace AIArmada\Inventory\Features\Reservations\Actions;
 use AIArmada\Cart\Cart;
 use AIArmada\Inventory\Features\Reservations\Api\CartStockAllocation;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
-use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
+use AIArmada\Inventory\Features\Reservations\Actions\InventoryAllocationService;
 use AIArmada\Inventory\Features\Reservations\Queries\CartReservationIdentity;
 use AIArmada\Inventory\Queries\InventoryDemandResolver;
 use Illuminate\Database\Eloquent\Collection;

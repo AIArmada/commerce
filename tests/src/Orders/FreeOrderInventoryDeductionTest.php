@@ -10,7 +10,7 @@ use AIArmada\CommerceSupport\Tests\Fixtures\TestOwner;
 use AIArmada\Inventory\Contracts\CheckoutReservationServiceInterface;
 use AIArmada\Inventory\Data\ReservationLine;
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\DeductInventoryFromOrder;
-use AIArmada\Inventory\Features\Reservations\Persistence\CheckoutReservationService;
+use AIArmada\Inventory\Features\Reservations\Actions\CheckoutReservationService;
 use AIArmada\Inventory\Features\Stock\FeatureModule as StockFeatureModule;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;

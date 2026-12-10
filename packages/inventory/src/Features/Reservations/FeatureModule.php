@@ -27,8 +27,8 @@ use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\DeductInvento
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\ReleaseInventoryFromOrder;
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\ReleaseInventoryOnCartClear;
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\ValidateInventoryOnAdd;
-use AIArmada\Inventory\Features\Reservations\Persistence\CheckoutReservationService;
-use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
+use AIArmada\Inventory\Features\Reservations\Actions\CheckoutReservationService;
+use AIArmada\Inventory\Features\Reservations\Actions\InventoryAllocationService;
 use AIArmada\Inventory\Features\Reservations\Queries\ActiveAllocationCountQuery;
 use AIArmada\Inventory\Features\Reservations\Queries\CartStockValidationQuery;
 use AIArmada\Inventory\Features\Reservations\Queries\EloquentReservationsApi;
