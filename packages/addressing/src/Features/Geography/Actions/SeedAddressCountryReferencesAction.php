@@ -7,6 +7,7 @@ namespace AIArmada\Addressing\Features\Geography\Actions;
 use AIArmada\Addressing\Contracts\CountryLinkSeeder;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\CommerceSupport\Features\ReferenceData\Api\ReferenceDataApi;
+use AIArmada\CommerceSupport\Features\ReferenceData\Api\ReferenceDataWriteApi;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Str;
@@ -16,6 +17,7 @@ final readonly class SeedAddressCountryReferencesAction implements CountryLinkSe
 {
     public function __construct(
         private ReferenceDataApi $referenceData,
+        private ReferenceDataWriteApi $referenceDataWrite,
     ) {}
 
     /**
@@ -24,8 +26,8 @@ final readonly class SeedAddressCountryReferencesAction implements CountryLinkSe
      */
     public function execute(?callable $progress = null): array
     {
-        $this->referenceData->seedCurrencies();
-        $this->referenceData->seedTimezones();
+        $this->referenceDataWrite->seedCurrencies();
+        $this->referenceDataWrite->seedTimezones();
 
         $contents = file_get_contents(__DIR__ . '/../../../../resources/data/countries.json');
         if ($contents === false) {

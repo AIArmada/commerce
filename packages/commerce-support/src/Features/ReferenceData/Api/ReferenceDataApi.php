@@ -12,15 +12,6 @@ interface ReferenceDataApi
 
     public function timezoneModelClass(): string;
 
-    /** @return array{created:int, updated:int, skipped:int} */
-    public function seedCurrencies(): array;
-
-    /** @return array{created:int, updated:int, skipped:int} */
-    public function seedLanguages(): array;
-
-    /** @return array{created:int, updated:int, skipped:int} */
-    public function seedTimezones(): array;
-
     /** @return array<string, string> */
     public function currencyIdsByCode(): array;
 

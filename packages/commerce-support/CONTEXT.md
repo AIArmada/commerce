@@ -48,7 +48,7 @@ keywords:
 
 ## Key surfaces
 - Models: `Features/ReferenceData/Models/{Currency,Language,Timezone}`, `Features/UserPreferences/Models/{NotificationPreference,SavedSearch}`, `Features/Reporting/Models/Report`, `Tag`
-- Actions/Services: `Actions/DiscoverCommerceMigrationPublishTagsAction`, `Actions/DiscoverCommercePublishTagsAction`, `Actions/EnsureCustomGuidelinesSymlinkAction`, `Features/Webhooks/Actions/ProcessWebhookCallAction`, `Actions/ResolveOwnedModelOrFailAction`, `Actions/ResolveProjectRootAction`, `Features/ReferenceData/Actions/SeedCurrenciesAction`
+- Actions/Services: `Actions/DiscoverCommerceMigrationPublishTagsAction`, `Actions/DiscoverCommercePublishTagsAction`, `Actions/EnsureCustomGuidelinesSymlinkAction`, `Features/Webhooks/Actions/ProcessWebhookCallAction`, `Actions/ResolveOwnedModelOrFailAction`, `Actions/ResolveProjectRootAction`, `Features/ReferenceData/Actions/{SeedCurrenciesAction,EloquentReferenceDataWriteApi}`, `Features/ReferenceData/Api/{ReferenceDataApi,ReferenceDataWriteApi}`
 - Config `commerce-support.php`: `database`, `morph_key_type`, `tables`, `saved_searches`, `reports`, `notification_preferences`, `languages`, `currencies`, `timezones`
 
 ## Docs map

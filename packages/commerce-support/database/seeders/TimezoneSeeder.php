@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\CommerceSupport\Database\Seeders;
 
-use AIArmada\CommerceSupport\Features\ReferenceData\Api\ReferenceDataApi;
+use AIArmada\CommerceSupport\Features\ReferenceData\Api\ReferenceDataWriteApi;
 use Illuminate\Database\Seeder;
 
 final class TimezoneSeeder extends Seeder
 {
     public function run(): void
     {
-        app(ReferenceDataApi::class)->seedTimezones();
+        app(ReferenceDataWriteApi::class)->seedTimezones();
     }
 }
