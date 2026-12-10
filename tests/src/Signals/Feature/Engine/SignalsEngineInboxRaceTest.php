@@ -427,3 +427,37 @@ it('accepts trusted host events durably inside their source transaction without 
         ->and($property->events()->sole()->ingestion_source)->toBe('trusted')
         ->and($property->events()->sole()->source_event_id)->toBe('host-fact');
 });
+
+it('isolates a recoverable host acceptance failure without discarding the surrounding transaction', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Optional trusted acceptance');
+    $token = app(ManageSignalConsent::class)->grant($property->id, 'host-subject', ['analytics'], CarbonImmutable::now()->addDay());
+    app()->instance(ConsentTokenResolver::class, new RequestConsentTokenResolver);
+    $acceptance = app(TrustedSignalAcceptance::class);
+    $payload = ['event_name' => 'custom.host', 'idempotency_key' => 'optional-host-fact', 'source_event_id' => 'optional-host-fact'];
+
+    expect($acceptance->tryAcceptTrusted($property->id, $payload))->toBeNull()
+        ->and(SignalInbox::query()->count())->toBe(0);
+
+    $failed = false;
+    DB::connection()->beforeExecuting(static function (string $query) use (&$failed): void {
+        if (! $failed && str_starts_with($query, 'insert') && str_contains($query, 'signal_inbox')) {
+            $failed = true;
+
+            throw new RuntimeException('Injected optional acceptance failure.');
+        }
+    });
+
+    DB::transaction(function () use ($acceptance, $property, $payload, $token): void {
+        $level = DB::transactionLevel();
+        expect($acceptance->tryAcceptTrusted($property->id, [...$payload, 'consent_token' => $token]))->toBeNull()
+            ->and(DB::transactionLevel())->toBe($level)
+            ->and(SignalInbox::query()->count())->toBe(0);
+
+        $property->update(['name' => 'Host committed independently']);
+    });
+
+    expect($failed)->toBeTrue()
+        ->and($property->fresh()->name)->toBe('Host committed independently')
+        ->and(SignalInbox::query()->count())->toBe(0);
+});
