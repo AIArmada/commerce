@@ -17,9 +17,11 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property-read Reference $reference
  * @property-read Model $contributor
  */
-class ReferenceContributor extends ReferenceContributorPersistence
+final class ReferenceContributor extends ReferenceContributorPersistence
 {
     use HasUuids;
+
+    protected $table = 'reference_contributors';
 
     protected $fillable = [
         'reference_id',
@@ -35,17 +37,6 @@ class ReferenceContributor extends ReferenceContributorPersistence
                 $query->whereHas('reference');
             }
         });
-    }
-
-    public function getTable(): string
-    {
-        if (is_string($this->table) && $this->table !== '') {
-            return $this->table;
-        }
-
-        $table = config('references.database.tables.reference_contributors');
-
-        return is_string($table) && $table !== '' ? $table : 'reference_contributors';
     }
 
     protected function casts(): array

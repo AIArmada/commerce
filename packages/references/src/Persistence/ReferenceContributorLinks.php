@@ -67,7 +67,7 @@ final readonly class ReferenceContributorLinks
                 ];
             }
 
-            $inserted = $model->newQueryWithoutScopes()->toBase()->insert($rows);
+            $inserted = $model->newQueryWithoutScopes()->insert($rows);
 
             if ($inserted !== true) {
                 throw new RuntimeException('Contributor creation did not insert the expected rows.');

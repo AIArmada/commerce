@@ -171,7 +171,7 @@ test('accepts sane reference fields including ancient years', function (): void 
     expect($reference->year)->toBe(-500);
 });
 
-test('resolves the configured table with a matching fallback', function (): void {
+test('resolves the canonical table name', function (): void {
     expect((new Reference)->getTable())->toBe('references');
 
     config()->set('references.database.tables', []);

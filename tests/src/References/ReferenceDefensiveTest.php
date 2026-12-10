@@ -42,7 +42,7 @@ beforeEach(function (): void {
     config()->set('references.owner.include_global', false);
 });
 
-test('honors per-instance table aliases before configuration fallback', function (): void {
+test('honors per-instance table aliases over the canonical table name', function (): void {
     $reference = new Reference;
     $reference->setTable('alias_references');
 
@@ -215,69 +215,46 @@ test('effective contributors respect suppressed global parent inheritance', func
         ->toBe([(string) $author->getKey()]);
 });
 
-test('supports explicit host lifecycle and part vocabularies without weakening the default model', function (): void {
+test('pins lifecycle timestamps and part validation on the final default model', function (): void {
     config()->set('references.owner.enabled', false);
 
-    $host = new class extends Reference
-    {
-        protected function casts(): array
-        {
-            return [...parent::casts(), 'status' => 'string'];
-        }
+    $reference = new Reference;
 
-        protected function acceptsReferenceStatus(string $status): bool
-        {
-            return $status === 'reviewed' || parent::acceptsReferenceStatus($status);
-        }
-
-        protected function acceptsReferencePartType(string $type): bool
-        {
-            return $type === 'host-section';
-        }
-    };
-
-    $host->forceFill([
+    $reference->forceFill([
         'type' => ReferenceType::Book,
-        'status' => 'reviewed',
-        'title' => 'Host workflow',
-        'reference_parts' => [['type' => 'host-section', 'value' => null, 'label' => 'Introduction']],
+        'status' => ReferenceStatus::Draft,
+        'title' => 'Default workflow',
+        'reference_parts' => [['type' => 'volume', 'value' => '1', 'label' => null]],
     ]);
 
-    expect($host->save())->toBeTrue()
-        ->and($host->getRawOriginal('status'))->toBe('reviewed')
-        ->and($host->published_at)->toBeNull()
-        ->and($host->getPartsGrouped())->toBe([
-            ['type' => 'host-section', 'label' => 'host-section', 'value' => 'Introduction'],
+    expect($reference->save())->toBeTrue()
+        ->and($reference->getRawOriginal('status'))->toBe('draft')
+        ->and($reference->published_at)->toBeNull()
+        ->and($reference->getPartsGrouped())->toBe([
+            ['type' => 'volume', 'label' => 'Volume', 'value' => '1'],
         ]);
 
-    expect($host->forceFill(['status' => 'published'])->save())->toBeTrue()
-        ->and($host->published_at)->not->toBeNull();
+    expect($reference->forceFill(['status' => ReferenceStatus::Published])->save())->toBeTrue()
+        ->and($reference->published_at)->not->toBeNull();
 
-    $publishedAt = $host->published_at;
+    $publishedAt = $reference->published_at;
 
-    expect($host->forceFill(['status' => 'reviewed'])->save())->toBeTrue()
-        ->and($host->published_at)->toEqual($publishedAt);
+    expect($reference->forceFill(['status' => ReferenceStatus::Pending])->save())->toBeTrue()
+        ->and($reference->published_at)->toEqual($publishedAt);
 
-    expect($host->forceFill(['status' => 'draft'])->save())->toBeTrue()
-        ->and($host->published_at)->toBeNull();
+    expect($reference->forceFill(['status' => ReferenceStatus::Draft])->save())->toBeTrue()
+        ->and($reference->published_at)->toBeNull();
 
-    expect($host->forceFill(['status' => 'reviewed'])->save())->toBeTrue()
-        ->and($host->published_at)->toBeNull();
+    expect($reference->forceFill(['status' => ReferenceStatus::Archived])->save())->toBeTrue()
+        ->and($reference->published_at)->toBeNull();
 
-    expect(fn (): bool => $host->forceFill([
-        'reference_parts' => [['type' => 'host-section', 'value' => null, 'label' => '   ']],
+    expect(fn (): bool => $reference->forceFill([
+        'reference_parts' => [['type' => 'volume', 'value' => null, 'label' => '   ']],
     ])->save())->toThrow(ValidationException::class, 'Invalid reference_parts');
 
-    expect(fn (): bool => $host->forceFill([
-        'reference_parts' => [['type' => 'host-section', 'value' => '1', 'label' => 123]],
+    expect(fn (): bool => $reference->forceFill([
+        'reference_parts' => [['type' => 'volume', 'value' => '1', 'label' => 123]],
     ])->save())->toThrow(ValidationException::class, 'Invalid reference_parts');
-
-    $host->forceFill([
-        'reference_parts' => [['type' => 'host-section', 'value' => null, 'label' => 'Introduction']],
-    ]);
-
-    expect(fn (): bool => $host->forceFill(['status' => 'unknown'])->save())
-        ->toThrow(ValidationException::class, 'Invalid reference status');
 
     expect(fn (): bool => makeDefensiveReference('Default reference')->forceFill([
         'reference_parts' => [['type' => 'host-section', 'value' => '1']],

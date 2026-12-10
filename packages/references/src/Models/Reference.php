@@ -60,7 +60,7 @@ use Spatie\Sluggable\SlugOptions;
  * @property-read Collection<int, Reference> $children
  * @property-read Collection<int, ReferenceContributor> $contributors
  */
-class Reference extends ReferencePersistence implements HasMedia
+final class Reference extends ReferencePersistence implements HasMedia
 {
     use HasFactory;
     use HasOwner;
@@ -70,6 +70,8 @@ class Reference extends ReferencePersistence implements HasMedia
     use InteractsWithMedia;
 
     protected static string $ownerScopeConfigKey = 'references.owner';
+
+    protected $table = 'references';
 
     protected $fillable = [
         'type',
@@ -129,17 +131,6 @@ class Reference extends ReferencePersistence implements HasMedia
         } finally {
             $this->deletePreservingMedia = $preserveMedia;
         }
-    }
-
-    public function getTable(): string
-    {
-        if (is_string($this->table) && $this->table !== '') {
-            return $this->table;
-        }
-
-        $table = config('references.database.tables.references');
-
-        return is_string($table) && $table !== '' ? $table : 'references';
     }
 
     public function getSlugOptions(): SlugOptions
