@@ -6,6 +6,7 @@ namespace AIArmada\FilamentInventory\Policies;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Inventory\Features\Replenishment\Api\ReplenishmentApi;
 use Illuminate\Foundation\Auth\User;
 
@@ -41,7 +42,7 @@ final class InventoryReorderSuggestionPolicy
 
     private function canAccess(mixed $model): bool
     {
-        $modelClass = app(ReplenishmentApi::class)->inventoryReorderSuggestionModelClass();
+        $modelClass = ModelClassGuard::assertModelClass(app(ReplenishmentApi::class)->inventoryReorderSuggestionModelClass());
 
         return $model instanceof $modelClass
             && OwnerUiScope::canAccessRecord($model);
@@ -49,7 +50,7 @@ final class InventoryReorderSuggestionPolicy
 
     private function canMutate(mixed $model): bool
     {
-        $modelClass = app(ReplenishmentApi::class)->inventoryReorderSuggestionModelClass();
+        $modelClass = ModelClassGuard::assertModelClass(app(ReplenishmentApi::class)->inventoryReorderSuggestionModelClass());
 
         return $model instanceof $modelClass
             && OwnerUiScope::canMutateRecord($model);
