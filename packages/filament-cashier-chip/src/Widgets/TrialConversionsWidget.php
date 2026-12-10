@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashierChip\Widgets;
 
-use AIArmada\CashierChip\Enums\SubscriptionStatus;
+use AIArmada\CashierChip\Features\Subscriptions\Api\SubscriptionsApi;
 use AIArmada\FilamentCashierChip\Concerns\InteractsWithCashierChipData;
 use Carbon\CarbonImmutable;
 use Filament\Support\Icons\Heroicon;
@@ -71,28 +71,14 @@ final class TrialConversionsWidget extends BaseWidget
 
     private function conversionForMonth(CarbonImmutable $startOfMonth, CarbonImmutable $endOfMonth): float
     {
-        $row = $this->subscriptionQuery()
-            ->selectRaw('COUNT(*) AS trials_ended, COUNT(CASE WHEN chip_status = ? AND ends_at IS NULL THEN 1 END) AS converted', [SubscriptionStatus::Active->value])
-            ->whereNotNull('trial_ends_at')
-            ->whereBetween('trial_ends_at', [$startOfMonth, $endOfMonth])
-            ->first();
-
-        $trialsEnded = (int) ($row?->getAttribute('trials_ended') ?? 0);
-
-        if ($trialsEnded === 0) {
-            return 0.0;
-        }
-
-        $converted = (int) ($row?->getAttribute('converted') ?? 0);
-
-        return ($converted / $trialsEnded) * 100;
+        return app(SubscriptionsApi::class)->trialConversionRateForMonth($startOfMonth, $endOfMonth);
     }
 
     private function getActiveTrialsCount(): int
     {
         return $this->rememberWidgetValue(
             'trials.active',
-            fn (): int => $this->subscriptionQuery()->whereOnTrial()->count(),
+            fn (): int => app(SubscriptionsApi::class)->trialingSubscriptionCount(),
         );
     }
 

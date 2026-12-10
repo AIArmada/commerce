@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCashierChip\Widgets;
 
 use AIArmada\CashierChip\Enums\SubscriptionStatus;
+use AIArmada\CashierChip\Features\Subscriptions\Api\SubscriptionsApi;
 use AIArmada\FilamentCashierChip\Concerns\InteractsWithCashierChipData;
 use Filament\Widgets\ChartWidget;
 use Override;
@@ -80,12 +81,7 @@ final class SubscriptionDistributionWidget extends ChartWidget
                 SubscriptionStatus::Incomplete->value => 'Incomplete',
             ];
 
-            $grouped = $this->subscriptionQuery()
-                ->whereIn('chip_status', array_keys($statuses))
-                ->toBase()
-                ->selectRaw('chip_status, COUNT(*) AS aggregate')
-                ->groupBy('chip_status')
-                ->pluck('aggregate', 'chip_status');
+            $grouped = app(SubscriptionsApi::class)->subscriptionStatusCounts();
 
             $labels = [];
             $counts = [];

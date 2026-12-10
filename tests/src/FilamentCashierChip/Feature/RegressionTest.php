@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\CashierChip\Actions\SyncCustomersToChip;
 use AIArmada\CashierChip\Billing\Cashier;
 use AIArmada\CashierChip\Enums\SubscriptionStatus;
+use AIArmada\CashierChip\Features\Subscriptions\Api\SubscriptionsApi;
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
 use AIArmada\CashierChip\Features\Subscriptions\Models\SubscriptionItem;
 use AIArmada\Commerce\Tests\FilamentCashierChip\Fixtures\User;
@@ -207,7 +208,7 @@ it('bulk pause uses domain transitions, sets paused_at, and stays owner-scoped',
 
     $method = new ReflectionMethod(ListSubscriptions::class, 'transitionSubscriptionsInChunks');
 
-    $result = $method->invoke(null, SubscriptionStatus::Active, fn (Subscription $subscription): mixed => $subscription->pause());
+    $result = $method->invoke(null, SubscriptionStatus::Active, fn (string $subscriptionId): mixed => app(SubscriptionsApi::class)->pauseSubscription($subscriptionId));
 
     expect($result)->toBe(['succeeded' => 1, 'failed' => 0]);
     expect($activeA->refresh()->chip_status)->toBe(SubscriptionStatus::Paused);
@@ -226,7 +227,7 @@ it('bulk resume unpauses through the domain transition', function (): void {
 
     $method = new ReflectionMethod(ListSubscriptions::class, 'transitionSubscriptionsInChunks');
 
-    $result = $method->invoke(null, SubscriptionStatus::Paused, fn (Subscription $subscription): mixed => $subscription->unpause());
+    $result = $method->invoke(null, SubscriptionStatus::Paused, fn (string $subscriptionId): mixed => app(SubscriptionsApi::class)->unpauseSubscription($subscriptionId));
 
     expect($result)->toBe(['succeeded' => 1, 'failed' => 0]);
     expect($paused->refresh()->chip_status)->toBe(SubscriptionStatus::Active);
@@ -367,15 +368,10 @@ it('does not multiply tier item quantities by the subscription quantity', functi
         ['quantity' => 2, 'unit_amount' => 1000],
     );
 
-    $widget = app(MRRWidget::class);
-    $method = new ReflectionMethod(MRRWidget::class, 'monthlyNetAmount');
+    $subscriptionsApi = app(SubscriptionsApi::class);
 
-    expect($method->invoke($widget, $subscription->refresh()))->toBe(2000);
-
-    $revenue = app(RevenueChartWidget::class);
-    $grossMethod = new ReflectionMethod(RevenueChartWidget::class, 'monthlyGrossAmount');
-
-    expect($grossMethod->invoke($revenue, $subscription->refresh()))->toBe(2000);
+    expect($subscriptionsApi->monthlySubscriptionNetAmount((string) $subscription->refresh()->getKey()))->toBe(2000);
+    expect($subscriptionsApi->monthlySubscriptionGrossAmount((string) $subscription->refresh()->getKey()))->toBe(2000);
 });
 
 it('counts active and trialing subscriptions and groups distribution in one query', function (): void {
@@ -528,11 +524,10 @@ it('widgets hide when owner scoping is enabled without a resolved owner', functi
 });
 
 it('monthly normalization guards zero interval counts', function (): void {
-    $widget = app(MRRWidget::class);
-    $method = new ReflectionMethod(MRRWidget::class, 'normalizeToMonthly');
+    $subscriptionsApi = app(SubscriptionsApi::class);
 
-    expect($method->invoke($widget, 12_00, 'month', 0))->toBe(12_00);
-    expect($method->invoke($widget, 12_00, 'year', 0))->toBe(1_00);
+    expect($subscriptionsApi->normalizeSubscriptionAmountToMonthly(12_00, 'month', 0))->toBe(12_00);
+    expect($subscriptionsApi->normalizeSubscriptionAmountToMonthly(12_00, 'year', 0))->toBe(1_00);
 });
 
 it('previous churn uses the same active base as current churn', function (): void {

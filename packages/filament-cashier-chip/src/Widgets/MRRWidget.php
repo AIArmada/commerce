@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashierChip\Widgets;
 
-use AIArmada\CashierChip\Enums\SubscriptionStatus;
-use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
+use AIArmada\CashierChip\Features\Subscriptions\Api\SubscriptionsApi;
 use AIArmada\FilamentCashierChip\Concerns\InteractsWithCashierChipData;
 use Carbon\CarbonImmutable;
 use Filament\Support\Icons\Heroicon;
@@ -47,62 +46,12 @@ final class MRRWidget extends BaseWidget
 
     private function calculateMRR(): int
     {
-        return $this->rememberWidgetValue('mrr.current', fn (): int => $this->subscriptionQuery()
-            ->whereActive()
-            ->select($this->mrrColumns())
-            ->with('items:id,subscription_id,unit_amount,quantity')
-            ->lazyById(500)
-            ->sum(fn (Subscription $subscription): int => $this->monthlyNetAmount($subscription)));
+        return $this->rememberWidgetValue('mrr.current', fn (): int => app(SubscriptionsApi::class)->currentMonthlyRecurringRevenue());
     }
 
     private function calculatePreviousMRR(): int
     {
-        return $this->rememberWidgetValue('mrr.previous', fn (): int => $this->subscriptionQuery()
-            ->where('chip_status', SubscriptionStatus::Active->value)
-            ->where('created_at', '<', CarbonImmutable::now()->subMonth())
-            ->select($this->mrrColumns())
-            ->with('items:id,subscription_id,unit_amount,quantity')
-            ->lazyById(500)
-            ->sum(fn (Subscription $subscription): int => $this->monthlyNetAmount($subscription)));
-    }
-
-    private function monthlyNetAmount(Subscription $subscription): int
-    {
-        $interval = $subscription->billing_interval ?? 'month';
-        $count = $subscription->billing_interval_count ?? 1;
-
-        $monthlyAmount = $this->normalizeToMonthly(
-            $subscription->items->sum(fn ($item): int => $item->totalAmount()),
-            $interval,
-            $count,
-        );
-
-        if ($subscription->hasDiscount()) {
-            $monthlyAmount -= $this->normalizeToMonthly(
-                (int) ($subscription->coupon_discount ?? 0),
-                $interval,
-                $count,
-            );
-        }
-
-        return max(0, $monthlyAmount);
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function mrrColumns(): array
-    {
-        return [
-            'id',
-            'billing_interval',
-            'billing_interval_count',
-            'chip_status',
-            'coupon_id',
-            'coupon_discount',
-            'created_at',
-            'ends_at',
-        ];
+        return $this->rememberWidgetValue('mrr.previous', fn (): int => app(SubscriptionsApi::class)->previousMonthlyRecurringRevenue(CarbonImmutable::now()->subMonth()));
     }
 
     /**
@@ -148,43 +97,6 @@ final class MRRWidget extends BaseWidget
      */
     private function getMRRChart(): array
     {
-        return $this->rememberWidgetValue('mrr.chart', function (): array {
-            $firstMonth = CarbonImmutable::now()->subMonths(5)->startOfMonth();
-
-            $months = [];
-
-            for ($i = 5; $i >= 0; $i--) {
-                $date = CarbonImmutable::now()->subMonths($i);
-                $months[] = [$date->startOfMonth(), $date->endOfMonth()];
-            }
-
-            $chart = array_fill(0, count($months), 0);
-
-            $subscriptions = $this->subscriptionQuery()
-                ->where('chip_status', SubscriptionStatus::Active->value)
-                ->where('created_at', '<=', CarbonImmutable::now()->endOfMonth())
-                ->where(function ($query) use ($firstMonth): void {
-                    $query->whereNull('ends_at')
-                        ->orWhere('ends_at', '>=', $firstMonth);
-                })
-                ->select($this->mrrColumns())
-                ->with('items:id,subscription_id,unit_amount,quantity')
-                ->lazyById(500);
-
-            foreach ($subscriptions as $subscription) {
-                $amount = $this->monthlyNetAmount($subscription);
-
-                foreach ($months as $index => [$startOfMonth, $endOfMonth]) {
-                    if ($subscription->created_at <= $endOfMonth
-                        && ($subscription->ends_at === null || $subscription->ends_at >= $startOfMonth)) {
-                        $chart[$index] += $amount;
-                    }
-                }
-            }
-
-            $chart = array_map(static fn (int $amount): int => intdiv($amount, 100), $chart);
-
-            return $chart;
-        });
+        return $this->rememberWidgetValue('mrr.chart', fn (): array => app(SubscriptionsApi::class)->monthlyRecurringRevenueChart());
     }
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashierChip\Widgets;
 
-use AIArmada\CashierChip\Enums\SubscriptionStatus;
+use AIArmada\CashierChip\Features\Subscriptions\Api\SubscriptionsApi;
 use AIArmada\FilamentCashierChip\Concerns\InteractsWithCashierChipData;
 use Carbon\CarbonImmutable;
 use Filament\Support\Icons\Heroicon;
@@ -47,21 +47,7 @@ final class AttentionRequiredWidget extends BaseWidget
             $now = CarbonImmutable::now();
             $inThreeDays = $now->copy()->addDays(3);
 
-            $row = $this->subscriptionQuery()
-                ->selectRaw('COUNT(CASE WHEN trial_ends_at >= ? AND trial_ends_at <= ? AND chip_status = ? THEN 1 END) AS trials_ending', [$now, $inThreeDays, SubscriptionStatus::Trialing->value])
-                ->selectRaw('COUNT(CASE WHEN chip_status = ? THEN 1 END) AS past_due', [SubscriptionStatus::PastDue->value])
-                ->selectRaw('COUNT(CASE WHEN ends_at >= ? AND ends_at <= ? THEN 1 END) AS grace_ending', [$now, $inThreeDays])
-                ->selectRaw('COUNT(CASE WHEN chip_status = ? THEN 1 END) AS incomplete', [SubscriptionStatus::Incomplete->value])
-                ->selectRaw('COUNT(CASE WHEN chip_status = ? THEN 1 END) AS unpaid', [SubscriptionStatus::Unpaid->value])
-                ->first();
-
-            return [
-                'trials' => (int) ($row?->getAttribute('trials_ending') ?? 0),
-                'past_due' => (int) ($row?->getAttribute('past_due') ?? 0),
-                'grace' => (int) ($row?->getAttribute('grace_ending') ?? 0),
-                'incomplete' => (int) ($row?->getAttribute('incomplete') ?? 0),
-                'unpaid' => (int) ($row?->getAttribute('unpaid') ?? 0),
-            ];
+            return app(SubscriptionsApi::class)->attentionSubscriptionCounts($now, $inThreeDays);
         });
     }
 

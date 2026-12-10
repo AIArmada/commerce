@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\CashierChip\Enums\SubscriptionStatus;
+use AIArmada\CashierChip\Features\Subscriptions\Api\SubscriptionsApi;
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
 use AIArmada\CashierChip\Features\Subscriptions\Models\SubscriptionItem;
 use AIArmada\Commerce\Tests\FilamentCashierChip\Fixtures\User;
@@ -134,12 +135,11 @@ it('covers all dashboard widgets code paths', function (): void {
         expect($stats[0])->toBeInstanceOf(Stat::class);
     }
 
-    $mrrWidget = app(MRRWidget::class);
-    $normalizeMethod = new ReflectionMethod(MRRWidget::class, 'normalizeToMonthly');
-    expect($normalizeMethod->invoke($mrrWidget, 10_00, 'month', 1))->toBeInt();
-    expect($normalizeMethod->invoke($mrrWidget, 10_00, 'week', 1))->toBeInt();
-    expect($normalizeMethod->invoke($mrrWidget, 10_00, 'year', 1))->toBeInt();
-    expect($normalizeMethod->invoke($mrrWidget, 10_00, 'unknown', 1))->toBeInt();
+    $subscriptionsApi = app(SubscriptionsApi::class);
+    expect($subscriptionsApi->normalizeSubscriptionAmountToMonthly(10_00, 'month', 1))->toBeInt();
+    expect($subscriptionsApi->normalizeSubscriptionAmountToMonthly(10_00, 'week', 1))->toBeInt();
+    expect($subscriptionsApi->normalizeSubscriptionAmountToMonthly(10_00, 'year', 1))->toBeInt();
+    expect($subscriptionsApi->normalizeSubscriptionAmountToMonthly(10_00, 'unknown', 1))->toBeInt();
 
     $activeWidget = app(ActiveSubscribersWidget::class);
     $trendMethod = new ReflectionMethod(ActiveSubscribersWidget::class, 'calculateTrend');
@@ -173,13 +173,11 @@ it('covers all dashboard widgets code paths', function (): void {
         expect($type)->toBeString();
     }
 
-    $chartMethod = new ReflectionMethod(RevenueChartWidget::class, 'normalizeToMonthly');
-    $revenueWidget = app(RevenueChartWidget::class);
-    expect($chartMethod->invoke($revenueWidget, 10_00, 'day', 1))->toBeInt();
-    expect($chartMethod->invoke($revenueWidget, 10_00, 'week', 1))->toBeInt();
-    expect($chartMethod->invoke($revenueWidget, 10_00, 'month', 1))->toBeInt();
-    expect($chartMethod->invoke($revenueWidget, 10_00, 'year', 1))->toBeInt();
-    expect($chartMethod->invoke($revenueWidget, 10_00, 'unknown', 1))->toBeInt();
+    expect($subscriptionsApi->normalizeSubscriptionAmountToMonthly(10_00, 'day', 1))->toBeInt();
+    expect($subscriptionsApi->normalizeSubscriptionAmountToMonthly(10_00, 'week', 1))->toBeInt();
+    expect($subscriptionsApi->normalizeSubscriptionAmountToMonthly(10_00, 'month', 1))->toBeInt();
+    expect($subscriptionsApi->normalizeSubscriptionAmountToMonthly(10_00, 'year', 1))->toBeInt();
+    expect($subscriptionsApi->normalizeSubscriptionAmountToMonthly(10_00, 'unknown', 1))->toBeInt();
 
     $conversionWidget = app(TrialConversionsWidget::class);
     $trendDescriptionMethod = new ReflectionMethod(TrialConversionsWidget::class, 'getTrendDescription');

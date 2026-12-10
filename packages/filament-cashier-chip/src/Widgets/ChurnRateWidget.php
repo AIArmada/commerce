@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashierChip\Widgets;
 
-use AIArmada\CashierChip\Enums\SubscriptionStatus;
+use AIArmada\CashierChip\Features\Subscriptions\Api\SubscriptionsApi;
 use AIArmada\FilamentCashierChip\Concerns\InteractsWithCashierChipData;
 use Carbon\CarbonImmutable;
 use Filament\Support\Icons\Heroicon;
@@ -65,25 +65,7 @@ final class ChurnRateWidget extends BaseWidget
 
     private function churnForMonth(CarbonImmutable $startOfMonth, CarbonImmutable $endOfMonth): float
     {
-        $startCount = $this->subscriptionQuery()
-            ->where('created_at', '<', $startOfMonth)
-            ->where(function ($query) use ($startOfMonth): void {
-                $query->whereNull('ends_at')
-                    ->orWhere('ends_at', '>=', $startOfMonth);
-            })
-            ->whereIn('chip_status', [SubscriptionStatus::Active->value, SubscriptionStatus::Trialing->value])
-            ->count();
-
-        if ($startCount === 0) {
-            return 0.0;
-        }
-
-        $churned = $this->subscriptionQuery()
-            ->whereNotNull('ends_at')
-            ->whereBetween('ends_at', [$startOfMonth, $endOfMonth])
-            ->count();
-
-        return ($churned / $startCount) * 100;
+        return app(SubscriptionsApi::class)->subscriptionChurnRateForMonth($startOfMonth, $endOfMonth);
     }
 
     private function getChurnDescription(float $current, float $previous): string
