@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Products\Persistence;
+namespace AIArmada\Products\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Products\Enums\ProductStatus;

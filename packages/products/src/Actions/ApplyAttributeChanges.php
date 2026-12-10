@@ -6,7 +6,6 @@ namespace AIArmada\Products\Actions;
 
 use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
-use AIArmada\Products\Persistence\CustomAttributeValues;
 use Illuminate\Support\Facades\DB;
 
 final readonly class ApplyAttributeChanges

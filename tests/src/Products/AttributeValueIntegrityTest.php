@@ -13,7 +13,7 @@ use AIArmada\Products\Models\Attribute;
 use AIArmada\Products\Models\AttributeValue;
 use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
-use AIArmada\Products\Persistence\CustomAttributeValues;
+use AIArmada\Products\Actions\CustomAttributeValues;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
 

@@ -7,7 +7,7 @@ use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Models\Attribute;
 use AIArmada\Products\Models\AttributeValue;
 use AIArmada\Products\Models\Product;
-use AIArmada\Products\Persistence\CustomAttributeValues;
+use AIArmada\Products\Actions\CustomAttributeValues;
 
 describe('HasAttributes Trait', function (): void {
     describe('Custom Attribute Management', function (): void {
