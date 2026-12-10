@@ -6,6 +6,7 @@ namespace AIArmada\Customers\Features\Segmentation\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Customers\Models\Customer;
+use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
 final readonly class TransferSegmentMemberships
@@ -48,7 +49,17 @@ final readonly class TransferSegmentMemberships
             }
 
             if ($ids !== []) {
-                $target->segments()->syncWithoutDetaching($ids);
+                $now = CarbonImmutable::now();
+
+                $target->getConnection()->table('customer_segment_customer')->insertOrIgnore(array_map(
+                    static fn (string $segmentId): array => [
+                        'segment_id' => $segmentId,
+                        'customer_id' => $target->getKey(),
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ],
+                    $ids,
+                ));
             }
         });
     }

@@ -16,19 +16,38 @@ final readonly class ManageCustomerGroupMembership
     public function add(CustomerGroup $group, Customer $customer, string $role = 'member'): void
     {
         $this->mutate($group, $customer, static function (CustomerGroup $locked, Customer $member) use ($role): void {
-            $locked->members()->syncWithoutDetaching([
-                $member->getKey() => [
+            $now = CarbonImmutable::now();
+            $connection = $locked->getConnection();
+
+            $updated = $connection->table('customer_group_members')
+                ->where('group_id', $locked->getKey())
+                ->where('customer_id', $member->getKey())
+                ->update([
                     'role' => $role,
-                    'joined_at' => CarbonImmutable::now(),
-                ],
-            ]);
+                    'joined_at' => $now,
+                    'updated_at' => $now,
+                ]);
+
+            if ($updated === 0) {
+                $connection->table('customer_group_members')->insert([
+                    'group_id' => $locked->getKey(),
+                    'customer_id' => $member->getKey(),
+                    'role' => $role,
+                    'joined_at' => $now,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
         });
     }
 
     public function remove(CustomerGroup $group, Customer $customer): void
     {
         $this->mutate($group, $customer, static function (CustomerGroup $locked, Customer $member): void {
-            $locked->members()->detach($member->getKey());
+            $locked->getConnection()->table('customer_group_members')
+                ->where('group_id', $locked->getKey())
+                ->where('customer_id', $member->getKey())
+                ->delete();
         });
     }
 
@@ -45,7 +64,13 @@ final readonly class ManageCustomerGroupMembership
     private function changeRole(CustomerGroup $group, Customer $customer, string $role): void
     {
         $this->mutate($group, $customer, static function (CustomerGroup $locked, Customer $member) use ($role): void {
-            $locked->members()->updateExistingPivot($member->getKey(), ['role' => $role]);
+            $locked->getConnection()->table('customer_group_members')
+                ->where('group_id', $locked->getKey())
+                ->where('customer_id', $member->getKey())
+                ->update([
+                    'role' => $role,
+                    'updated_at' => CarbonImmutable::now(),
+                ]);
         });
     }
 

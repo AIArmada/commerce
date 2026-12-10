@@ -8,6 +8,7 @@ use AIArmada\Customers\Features\Segmentation\Models\Segment;
 use AIArmada\Customers\Features\Segmentation\Queries\LockSegmentMembership;
 use AIArmada\Customers\Features\Segmentation\Support\DeferredSegmentEvents;
 use AIArmada\Customers\Models\Customer;
+use Carbon\CarbonImmutable;
 
 final readonly class AssignCustomerToSegment
 {
@@ -22,7 +23,14 @@ final readonly class AssignCustomerToSegment
                 return;
             }
 
-            $customer->segments()->attach($segment->id);
+            $now = CarbonImmutable::now();
+
+            $customer->getConnection()->table('customer_segment_customer')->insert([
+                'segment_id' => $segment->id,
+                'customer_id' => $customer->getKey(),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
 
             DeferredSegmentEvents::dispatch($customer, $segment, 'added');
         });

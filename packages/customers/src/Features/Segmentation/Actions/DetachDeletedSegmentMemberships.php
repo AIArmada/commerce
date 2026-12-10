@@ -16,7 +16,9 @@ final readonly class DetachDeletedSegmentMemberships
             OwnerWriteGuard::findOrFailForOwner(Customer::class, $customer->getKey());
         }
 
-        $customer->segments()->detach();
+        $customer->getConnection()->table('customer_segment_customer')
+            ->where('customer_id', $customer->getKey())
+            ->delete();
     }
 
     public function forSegment(Segment $segment): void
@@ -25,6 +27,8 @@ final readonly class DetachDeletedSegmentMemberships
             OwnerWriteGuard::findOrFailForOwner(Segment::class, $segment->getKey());
         }
 
-        $segment->customers()->detach();
+        $segment->getConnection()->table('customer_segment_customer')
+            ->where('segment_id', $segment->getKey())
+            ->delete();
     }
 }

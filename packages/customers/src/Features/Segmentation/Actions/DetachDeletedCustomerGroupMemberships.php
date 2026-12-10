@@ -16,7 +16,9 @@ final readonly class DetachDeletedCustomerGroupMemberships
             OwnerWriteGuard::findOrFailForOwner(Customer::class, $customer->getKey());
         }
 
-        $customer->groups()->detach();
+        $customer->getConnection()->table('customer_group_members')
+            ->where('customer_id', $customer->getKey())
+            ->delete();
     }
 
     public function forGroup(CustomerGroup $group): void
@@ -25,6 +27,8 @@ final readonly class DetachDeletedCustomerGroupMemberships
             OwnerWriteGuard::findOrFailForOwner(CustomerGroup::class, $group->getKey());
         }
 
-        $group->members()->detach();
+        $group->getConnection()->table('customer_group_members')
+            ->where('group_id', $group->getKey())
+            ->delete();
     }
 }

@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Customers\Features\Segmentation\Models\Segment;
 use AIArmada\Customers\Models\Customer;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 
@@ -30,12 +31,27 @@ final readonly class SyncManualSegmentMemberships
             $removed = array_values(array_diff($current, $allowed));
             $added = array_values(array_diff($allowed, $current));
 
+            $connection = $customer->getConnection();
+
             if ($removed !== []) {
-                $customer->segments()->detach($removed);
+                $connection->table('customer_segment_customer')
+                    ->where('customer_id', $customer->getKey())
+                    ->whereIn('segment_id', $removed)
+                    ->delete();
             }
 
             if ($added !== []) {
-                $customer->segments()->syncWithoutDetaching($added);
+                $now = CarbonImmutable::now();
+
+                $connection->table('customer_segment_customer')->insertOrIgnore(array_map(
+                    static fn (string $segmentId): array => [
+                        'segment_id' => $segmentId,
+                        'customer_id' => $customer->getKey(),
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ],
+                    $added,
+                ));
             }
         });
     }
@@ -58,7 +74,31 @@ final readonly class SyncManualSegmentMemberships
                 throw new AuthorizationException('Only customers in the current owner scope may be assigned.');
             }
 
-            $segment->customers()->sync($allowed);
+            $current = $segment->customers()->pluck('id')->all();
+            $removed = array_values(array_diff($current, $allowed));
+            $added = array_values(array_diff($allowed, $current));
+            $connection = $segment->getConnection();
+
+            if ($removed !== []) {
+                $connection->table('customer_segment_customer')
+                    ->where('segment_id', $segment->getKey())
+                    ->whereIn('customer_id', $removed)
+                    ->delete();
+            }
+
+            if ($added !== []) {
+                $now = CarbonImmutable::now();
+
+                $connection->table('customer_segment_customer')->insertOrIgnore(array_map(
+                    static fn (string $customerId): array => [
+                        'segment_id' => $segment->getKey(),
+                        'customer_id' => $customerId,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ],
+                    $added,
+                ));
+            }
         });
     }
 

@@ -55,7 +55,22 @@ final readonly class TransferCustomerGroupMemberships
             }
 
             if ($attach !== []) {
-                $target->groups()->syncWithoutDetaching($attach);
+                $now = CarbonImmutable::now();
+                $rows = [];
+
+                foreach ($attach as $groupId => $attributes) {
+                    $rows[] = [
+                        'group_id' => $groupId,
+                        'customer_id' => $target->getKey(),
+                        'role' => $attributes['role'],
+                        'joined_at' => $attributes['joined_at'],
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
+
+                $target->getConnection()->table('customer_group_members')
+                    ->upsert($rows, ['group_id', 'customer_id'], ['role', 'joined_at', 'updated_at']);
             }
         });
     }

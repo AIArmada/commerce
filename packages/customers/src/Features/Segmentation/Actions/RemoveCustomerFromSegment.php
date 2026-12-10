@@ -18,7 +18,10 @@ final readonly class RemoveCustomerFromSegment
         $customer->getConnection()->transaction(function () use ($customer, $segment): void {
             [$customer, $segment] = LockSegmentMembership::execute($customer, $segment);
 
-            if ($customer->segments()->detach($segment->id) === 0) {
+            if ($customer->getConnection()->table('customer_segment_customer')
+                ->where('customer_id', $customer->getKey())
+                ->where('segment_id', $segment->id)
+                ->delete() === 0) {
                 return;
             }
 

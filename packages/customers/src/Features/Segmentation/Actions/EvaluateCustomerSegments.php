@@ -71,12 +71,27 @@ final readonly class EvaluateCustomerSegments
         $addedIds = array_values(array_diff($newAutoSegmentIds, $currentAutoSegmentIds));
         $removedIds = array_values(array_diff($currentAutoSegmentIds, $newAutoSegmentIds));
 
+        $connection = $customer->getConnection();
+
         if ($removedIds !== []) {
-            $customer->segments()->detach($removedIds);
+            $connection->table('customer_segment_customer')
+                ->where('customer_id', $customer->getKey())
+                ->whereIn('segment_id', $removedIds)
+                ->delete();
         }
 
         if ($addedIds !== []) {
-            $customer->segments()->syncWithoutDetaching($addedIds);
+            $now = CarbonImmutable::now();
+
+            $connection->table('customer_segment_customer')->insertOrIgnore(array_map(
+                static fn (string $segmentId): array => [
+                    'segment_id' => $segmentId,
+                    'customer_id' => $customer->getKey(),
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ],
+                $addedIds,
+            ));
         }
 
         if ($addedIds === [] && $removedIds === []) {
