@@ -7,7 +7,6 @@ namespace AIArmada\Authz;
 use AIArmada\Authz\Contracts\AdminUserProvisioner;
 use AIArmada\Authz\Drivers\EloquentAdminUserProvisioner;
 use AIArmada\Authz\Features\Impersonation\Api\ImpersonationApi;
-use AIArmada\Authz\Features\Impersonation\EntryPoints\Auth\SessionGuard;
 use AIArmada\Authz\Platform\ExtensionRegistry;
 use AIArmada\Authz\Platform\FeatureCatalog;
 use AIArmada\Authz\Platform\FeatureModule;
@@ -15,13 +14,11 @@ use AIArmada\Authz\Services\PermissionKeyBuilder;
 use AIArmada\Authz\Services\WildcardPermissionResolver;
 use AIArmada\Authz\Support\UserRoleChecker;
 use AIArmada\Authz\Support\UserWildcardPermissions;
-use Illuminate\Auth\AuthManager;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\DatabaseStore;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Events\TransactionRolledBack;
-use Illuminate\Foundation\Application;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -58,7 +55,6 @@ final class AuthzServiceProvider extends PackageServiceProvider
             $this->featureModule($feature)->register($this->app);
         }
 
-        $this->registerAuthDriver();
         $this->registerOctaneListeners();
         $this->registerCacheBoundaryListeners();
     }
@@ -243,34 +239,6 @@ final class AuthzServiceProvider extends PackageServiceProvider
                 }
             );
         }
-    }
-
-    private function registerAuthDriver(): void
-    {
-        /** @var AuthManager $auth */
-        $auth = $this->app->make('auth');
-
-        $auth->extend('authz-session', function (Application $app, string $name, array $config) use ($auth) {
-            $provider = $auth->createUserProvider($config['provider'] ?? null)
-                ?? throw new InvalidArgumentException('The authz-session guard requires a valid user provider.');
-
-            $guard = new SessionGuard(
-                $name,
-                $provider,
-                $app['session.store'],
-                $app['request'] ?? null
-            );
-
-            $guard->setCookieJar($app['cookie']);
-            $guard->setDispatcher($app->make('events'));
-            $guard->setRequest($app->refresh('request', $guard, 'setRequest'));
-
-            if (isset($config['remember'])) {
-                $guard->setRememberDuration($config['remember']);
-            }
-
-            return $guard;
-        });
     }
 
     private function registerBladeDirectives(): void
