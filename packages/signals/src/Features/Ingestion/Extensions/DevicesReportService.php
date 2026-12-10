@@ -29,7 +29,7 @@ final class DevicesReportService implements DevicesReportRead, DevicesReportTabl
     /**
      * @return Builder<SignalSession>
      */
-    public function getDeviceTypeQuery(
+    private function getDeviceTypeQuery(
         ?string $trackedPropertyId = null,
         ?string $from = null,
         ?string $until = null,
@@ -49,7 +49,7 @@ final class DevicesReportService implements DevicesReportRead, DevicesReportTabl
     /**
      * @return Builder<SignalSession>
      */
-    public function getBrowserQuery(
+    private function getBrowserQuery(
         ?string $trackedPropertyId = null,
         ?string $from = null,
         ?string $until = null,
@@ -69,7 +69,7 @@ final class DevicesReportService implements DevicesReportRead, DevicesReportTabl
     /**
      * @return Builder<SignalSession>
      */
-    public function getOsQuery(
+    private function getOsQuery(
         ?string $trackedPropertyId = null,
         ?string $from = null,
         ?string $until = null,
@@ -89,7 +89,7 @@ final class DevicesReportService implements DevicesReportRead, DevicesReportTabl
     /**
      * @return Builder<SignalSession>
      */
-    public function getBrandModelQuery(
+    private function getBrandModelQuery(
         ?string $trackedPropertyId = null,
         ?string $from = null,
         ?string $until = null,
