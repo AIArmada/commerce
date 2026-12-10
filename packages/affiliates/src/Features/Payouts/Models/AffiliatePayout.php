@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Payouts\Models;
 
+use AIArmada\Affiliates\Concerns\HasStates;
 use AIArmada\Affiliates\Features\Conversions\Api\PayoutConversionIntegrity;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateReferenceReader;
@@ -24,7 +25,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
-use Spatie\ModelStates\HasStates;
 
 /**
  * @property string $id
@@ -128,7 +128,7 @@ final class AffiliatePayout extends Model implements Auditable
     public function assertSingleAffiliateConversions(
         ?string $candidateAffiliateId = null,
         ?string $existingConversionId = null,
-        Model|string|null $owner = OwnerContext::CURRENT,
+        Model | string | null $owner = OwnerContext::CURRENT,
     ): void {
         $affiliateIds = collect(app(PayoutConversionIntegrity::class)->affiliateIds(
             (string) $this->getKey(),
@@ -255,7 +255,7 @@ final class AffiliatePayout extends Model implements Auditable
         return $this->cancelled_at !== null;
     }
 
-    public function scopeForOwner(Builder $query, Model|string|null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
+    public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
         if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return $query;

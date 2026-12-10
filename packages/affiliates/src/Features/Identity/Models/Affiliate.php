@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Identity\Models;
 
+use AIArmada\Affiliates\Concerns\HasStates;
 use AIArmada\Affiliates\Data\AffiliateData;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\RegistrationApprovalMode;
@@ -46,7 +47,6 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 use OwenIt\Auditing\Contracts\Auditable;
-use Spatie\ModelStates\HasStates;
 
 /**
  * @property string $id
@@ -227,7 +227,7 @@ final class Affiliate extends Model implements Auditable
     }
 
     /** @param ContactMethodData|array<array-key, mixed> $data */
-    public function addContactMethod(ContactMethodData|array $data): Model
+    public function addContactMethod(ContactMethodData | array $data): Model
     {
         $created = app(ContactMethodsApi::class)->createContactMethod(
             $this->getMorphClass(),
@@ -242,7 +242,7 @@ final class Affiliate extends Model implements Auditable
     }
 
     /** @param SocialProfileData|array<array-key, mixed> $data */
-    public function addSocialProfile(SocialProfileData|array $data): Model
+    public function addSocialProfile(SocialProfileData | array $data): Model
     {
         $created = app(SocialProfilesApi::class)->createSocialProfile(
             $this->getMorphClass(),
@@ -307,7 +307,7 @@ final class Affiliate extends Model implements Auditable
         return $this->paused_at !== null;
     }
 
-    public function scopeForOwner(Builder $query, Model|string|null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
+    public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
         if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return $query;
