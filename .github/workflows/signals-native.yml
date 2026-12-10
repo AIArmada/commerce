@@ -1,0 +1,70 @@
+name: Signals native runtime
+on:
+  pull_request:
+    paths:
+      - 'packages/signals/resources/js/**'
+      - 'tests/native/signals-expo/**'
+      - '.github/workflows/signals-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Prepare native Expo fixture
+        run: bash tests/native/signals-expo/prepare.sh "$RUNNER_TEMP/signals-expo"
+      - name: Boot Android emulator
+        run: |
+          sudo chmod a+rw /dev/kvm
+          sdkmanager 'system-images;android-36;google_apis;x86_64'
+          echo no | avdmanager create avd --force --name signals --package 'system-images;android-36;google_apis;x86_64'
+          emulator -avd signals -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          adb wait-for-device
+          for attempt in $(seq 1 180); do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/emulator.log"
+          exit 1
+      - name: Build and install Android release
+        run: |
+          cd "$RUNNER_TEMP/signals-expo"
+          npx expo run:android --variant release --no-bundler --device emulator-5554
+      - name: Install Maestro
+        run: |
+          curl --fail --silent --show-error --location https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Exercise Android process restart and lifecycle
+        run: maestro test tests/native/signals-expo/flow.yaml
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Prepare native Expo fixture
+        run: bash tests/native/signals-expo/prepare.sh "$RUNNER_TEMP/signals-expo"
+      - name: Boot iOS simulator
+        run: |
+          udid="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for runtime, devices in json.load(sys.stdin)["devices"].items() if "iOS" in runtime for d in devices if d["name"].startswith("iPhone")))')"
+          echo "SIGNALS_SIMULATOR=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+      - name: Build and install iOS release
+        run: |
+          cd "$RUNNER_TEMP/signals-expo"
+          npx expo run:ios --configuration Release --no-bundler --device "$SIGNALS_SIMULATOR"
+      - name: Install Maestro
+        run: |
+          curl --fail --silent --show-error --location https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Exercise iOS process restart and lifecycle
+        run: maestro test tests/native/signals-expo/flow.yaml

@@ -25,6 +25,7 @@ export interface MobileSignalsOptions {
     now?: () => number;
     inactivityMilliseconds?: number;
     onStorageError?: (error: unknown) => void;
+    initialForegrounded?: boolean;
 }
 
 const marker = /^[A-Za-z0-9._-]{1,64}$/;
@@ -82,7 +83,7 @@ async function initializeMobileSignals(options: MobileSignalsOptions, endpoint: 
     let active = true;
     let retired = false;
     let revoking: Promise<void> | null = null;
-    let foregrounded = true;
+    let foregrounded = options.initialForegrounded ?? true;
     let lastActivity = now();
     let sessionId = options.sessionId;
     let sessionStartedAt = options.sessionStartedAt;
@@ -179,7 +180,12 @@ async function initializeMobileSignals(options: MobileSignalsOptions, endpoint: 
         retired = true;
         active = false;
         transport.clear();
-        await persistence;
+        await persist();
+    }
+
+    async function suspend() {
+        if (revoking !== null) return revoking;
+        try { await retire(); } finally { release(); }
     }
 
     async function revoke() {
@@ -215,6 +221,7 @@ async function initializeMobileSignals(options: MobileSignalsOptions, endpoint: 
         background,
         flush: async () => { await transport.flush(); await persist(); },
         revoke,
+        suspend,
     });
 
     return { client, retire };
