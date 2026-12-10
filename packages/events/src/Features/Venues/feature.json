@@ -14,6 +14,7 @@
             "AIArmada\\Events\\Features\\Venues\\Actions\\DeleteVenueSpaceDependents"
         ],
         "table:event_locations": [
+            "AIArmada\\Events\\Features\\Venues\\Models\\EventLocation",
             "AIArmada\\Events\\Features\\Venues\\Actions\\CloneVenuesScopeAction",
             "AIArmada\\Events\\Features\\Venues\\Actions\\DeleteEventLocationDependents",
             "AIArmada\\Events\\Features\\Venues\\Actions\\DeleteVenuesScopeDependents",

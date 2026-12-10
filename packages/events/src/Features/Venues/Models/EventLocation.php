@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Venues\Models;
 
-use AIArmada\CommerceSupport\Persistence\SavesAtomically;
 use AIArmada\Events\Database\Factories\EventLocationFactory;
 use AIArmada\Events\Features\Venues\Actions\DeleteEventLocationDependents;
 use AIArmada\Events\Features\Venues\Actions\GuardEventLocationReferenceAction;
@@ -74,7 +73,6 @@ final class EventLocation extends Model
     use HasAddresses;
     use HasFactory;
     use HasUuids;
-    use SavesAtomically;
     use ScopesByEventOwner;
 
     protected $fillable = [
@@ -100,6 +98,16 @@ final class EventLocation extends Model
             'sort_order' => 'integer',
             'metadata' => 'array',
         ];
+    }
+
+    /** @param array<string, mixed> $options */
+    public function save(array $options = []): bool
+    {
+        return $this->getConnection()->transaction(function () use ($options): bool {
+            $this->prepareAtomicSave();
+
+            return parent::save($options);
+        });
     }
 
     protected function prepareAtomicSave(): void

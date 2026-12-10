@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Ticketing\Features\TicketTypes\Models;
 
-use AIArmada\CommerceSupport\Persistence\SavesAtomically;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Seating\Features\Maps\Api\MapsApi;
@@ -32,19 +31,28 @@ use Illuminate\Support\Carbon;
  * @property-read TicketType $ticketType
  * @property-read Model|null $section
  */
-class TicketTypeSeatingOption extends Model
+final class TicketTypeSeatingOption extends Model
 {
     use HasFactory;
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasUuids;
-    use SavesAtomically;
 
     protected static string $ownerScopeConfigKey = 'ticketing.owner';
 
     protected static function newFactory(): TicketTypeSeatingOptionFactory
     {
         return TicketTypeSeatingOptionFactory::new();
+    }
+
+    /** @param array<string, mixed> $options */
+    public function save(array $options = []): bool
+    {
+        return $this->getConnection()->transaction(function () use ($options): bool {
+            $this->prepareAtomicSave();
+
+            return parent::save($options);
+        });
     }
 
     protected function prepareAtomicSave(): void
