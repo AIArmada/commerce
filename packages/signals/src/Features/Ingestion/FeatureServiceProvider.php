@@ -43,13 +43,26 @@ use AIArmada\Signals\Features\Ingestion\Queries\FindEventProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadDailyTelemetry;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadTelemetry;
 use AIArmada\Signals\Features\Ingestion\Support\CommerceSignalsIntegrationRegistrar;
-use AIArmada\Signals\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
+        $app->tag([
+            \AIArmada\Signals\Features\Ingestion\Extensions\AcquisitionReportService::class,
+            \AIArmada\Signals\Features\Ingestion\Extensions\ConversionFunnelReportService::class,
+            \AIArmada\Signals\Features\Ingestion\Extensions\RetentionReportService::class,
+            \AIArmada\Signals\Features\Ingestion\Extensions\JourneyReportService::class,
+            \AIArmada\Signals\Features\Ingestion\Extensions\PageViewReportService::class,
+            \AIArmada\Signals\Features\Ingestion\Extensions\ContentPerformanceReportService::class,
+            \AIArmada\Signals\Features\Ingestion\Extensions\DevicesReportService::class,
+            \AIArmada\Signals\Features\Ingestion\Extensions\GoalsReportService::class,
+            \AIArmada\Signals\Features\Ingestion\Extensions\LiveActivityReportService::class,
+        ], \AIArmada\Signals\Contracts\ReportInterface::class);
+
         $app->bind(GoalsReportRead::class, GoalsReportService::class);
         $app->bind(RetentionReportRead::class, RetentionReportService::class);
         $app->bind(ConversionFunnelReportRead::class, ConversionFunnelReportService::class);
@@ -80,8 +93,10 @@ final class FeatureModule implements FeatureModuleContract
         });
     }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
+        $app = $this->app;
+
         $app->make(CommerceSignalsIntegrationRegistrar::class)->boot();
     }
 }
