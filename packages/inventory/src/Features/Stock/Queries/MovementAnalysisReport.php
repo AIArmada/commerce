@@ -263,7 +263,7 @@ final readonly class MovementAnalysisReport
 
         /** @var Collection<int, array{inventoryable_type: string, inventoryable_id: string, current_quantity: int, last_movement_at: string|null, days_since_movement: int}> $slowMovers */
         $slowMovers = $query->get()->map(static function ($row) use ($now): array {
-            $lastOccurredAt = $row->last_occurred_at;
+            $lastOccurredAt = $row->getAttribute('last_occurred_at');
 
             return [
                 'inventoryable_type' => (string) $row->inventoryable_type,
@@ -374,9 +374,9 @@ final readonly class MovementAnalysisReport
             ->map(static fn ($row): array => [
                 'reason' => (string) $row->reason,
                 'count' => (int) $row->count,
-                'total_positive' => (int) $row->total_positive,
-                'total_negative' => (int) $row->total_negative,
-                'net_adjustment' => (int) $row->net_adjustment,
+                'total_positive' => (int) $row->getAttribute('total_positive'),
+                'total_negative' => (int) $row->getAttribute('total_negative'),
+                'net_adjustment' => (int) $row->getAttribute('net_adjustment'),
             ]);
 
         return $analysis;

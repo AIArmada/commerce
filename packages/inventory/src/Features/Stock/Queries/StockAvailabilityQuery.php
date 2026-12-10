@@ -65,7 +65,7 @@ final readonly class StockAvailabilityQuery implements StockAvailability
                     'type' => (string) $row->inventoryable_type,
                     'id' => (string) $row->inventoryable_id,
                     'location_id' => (string) $row->location_id,
-                    'available' => (int) $row->available_total,
+                    'available' => (int) $row->getAttribute('available_total'),
                 ];
             }
         }

@@ -34,7 +34,7 @@ trait HasStates
         $this->setStateDefaults();
     }
 
-    /** @return Collection<int|string, mixed> */
+    /** @return Collection<string, Collection<int, int|string>> */
     public static function getStates(): Collection
     {
         $model = new static;
@@ -45,7 +45,7 @@ trait HasStates
             });
     }
 
-    /** @return Collection<int|string, mixed> */
+    /** @return Collection<string, string|null> */
     public static function getDefaultStates(): Collection
     {
         $model = new static;

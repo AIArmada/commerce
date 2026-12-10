@@ -36,7 +36,7 @@ final readonly class InventoryStockQuery
         $availability = [];
 
         foreach ($rows as $row) {
-            $availability[$row->location_id] = (int) $row->available_total;
+            $availability[$row->location_id] = (int) $row->getAttribute('available_total');
         }
 
         return $availability;
@@ -114,7 +114,7 @@ final readonly class InventoryStockQuery
                 $key = $row->inventoryable_type . ':' . $row->inventoryable_id;
 
                 if (array_key_exists($key, $totals)) {
-                    $totals[$key] = (int) $row->available_total;
+                    $totals[$key] = (int) $row->getAttribute('available_total');
                 }
             }
         }

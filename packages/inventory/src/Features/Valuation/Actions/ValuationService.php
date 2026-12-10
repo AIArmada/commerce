@@ -287,7 +287,7 @@ final class ValuationService
                     'inventoryable_id' => (string) $row->inventoryable_id,
                     'location_id' => $row->location_id === null ? null : (string) $row->location_id,
                     'quantity' => CostArithmetic::fromDatabase($row->quantity),
-                    'total_value' => CostArithmetic::fromDatabase($row->total_value),
+                    'total_value' => CostArithmetic::fromDatabase($row->getAttribute('total_value')),
                 ]);
         }
 

@@ -84,8 +84,8 @@ final readonly class InventoryValuesQuery implements InventoryValues
             ->map(static fn ($row): array => [
                 'inventoryable_type' => (string) $row->inventoryable_type,
                 'inventoryable_id' => (string) $row->inventoryable_id,
-                'total_value' => CostArithmetic::fromDatabase($row->total_value),
-                'overall_value' => CostArithmetic::fromDatabase($row->overall_value),
+                'total_value' => CostArithmetic::fromDatabase($row->getAttribute('total_value')),
+                'overall_value' => CostArithmetic::fromDatabase($row->getAttribute('overall_value')),
             ])
             ->all());
     }
@@ -121,7 +121,7 @@ final readonly class InventoryValuesQuery implements InventoryValues
                 ->get();
 
             foreach ($rows as $row) {
-                $values[$row->inventoryable_type][$row->inventoryable_id][$row->location_id] = CostArithmetic::fromDatabase($row->total_value);
+                $values[$row->inventoryable_type][$row->inventoryable_id][(string) $row->location_id] = CostArithmetic::fromDatabase($row->getAttribute('total_value'));
             }
         }
 
