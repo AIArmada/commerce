@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Vouchers\Features\Lifecycle\Concerns;
 
-use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -32,8 +31,7 @@ trait QueriesVouchers
         }
 
         if ($owner !== null && $includeGlobal) {
-            $column = OwnerScopeConfigFactory::forModelClass(Voucher::class)->ownerIdColumn;
-            $query->orderBy(new IdentifierExpression('CASE WHEN %s IS NULL THEN 1 ELSE 0 END', [$query->getModel()->qualifyColumn($column)]));
+            $query->orderByRaw('CASE WHEN owner_id IS NULL THEN 1 ELSE 0 END');
         }
 
         return $query;

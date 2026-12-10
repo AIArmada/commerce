@@ -22,7 +22,6 @@ final class ReadWalletStatistics implements WalletStatistics
         $counts = VoucherWallet::query()
             ->forOwner(includeGlobal: false)
             ->where('voucher_id', $voucherId)
-            ->toBase()
             ->selectRaw('COUNT(*) as total')
             ->selectRaw('COUNT(claimed_at) as claimed')
             ->selectRaw('COUNT(redeemed_at) as redeemed')
@@ -30,10 +29,10 @@ final class ReadWalletStatistics implements WalletStatistics
             ->first();
 
         return [
-            'total' => (int) ($counts->total ?? 0),
-            'claimed' => (int) ($counts->claimed ?? 0),
-            'redeemed' => (int) ($counts->redeemed ?? 0),
-            'available' => (int) ($counts->available ?? 0),
+            'total' => (int) ($counts?->getAttribute('total') ?? 0),
+            'claimed' => (int) ($counts?->getAttribute('claimed') ?? 0),
+            'redeemed' => (int) ($counts?->getAttribute('redeemed') ?? 0),
+            'available' => (int) ($counts?->getAttribute('available') ?? 0),
         ];
     }
 }
