@@ -11,7 +11,6 @@ use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
 
@@ -220,14 +219,17 @@ trait ScopesByEventOwner
 
     private static function guardMorphOwner(Model $model, string $relationName): void
     {
-        $relation = $model->{$relationName}();
-
-        if (! $relation instanceof MorphTo) {
-            throw new InvalidArgumentException(sprintf('%s must be a morphTo relation.', $relationName));
-        }
-
-        $typeColumn = $relation->getMorphType();
-        $idColumn = $relation->getForeignKeyName();
+        [$typeColumn, $idColumn] = match ($relationName) {
+            'approvable' => ['approvable_type', 'approvable_id'],
+            'actionable' => ['actionable_type', 'actionable_id'],
+            'blockable' => ['blockable_type', 'blockable_id'],
+            'manageable' => ['manageable_type', 'manageable_id'],
+            'recurrenceTarget' => ['recurrence_target_type', 'recurrence_target_id'],
+            'reportable' => ['reportable_type', 'reportable_id'],
+            'revisable' => ['revisable_type', 'revisable_id'],
+            'verifiable' => ['verifiable_type', 'verifiable_id'],
+            default => throw new InvalidArgumentException(sprintf('%s must be a morphTo relation.', $relationName)),
+        };
         $type = $model->getAttribute($typeColumn);
         $id = $model->getAttribute($idColumn);
 

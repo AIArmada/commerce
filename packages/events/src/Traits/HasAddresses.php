@@ -8,7 +8,6 @@ use AIArmada\Addressing\Contracts\AddressAttachmentWriter;
 use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -341,13 +340,25 @@ trait HasAddresses
             sprintf('%s requires an owner context or explicit global context.', app(AddressAdminApi::class)->addressModelClass()),
         );
 
-        OwnerQuery::applyToQueryBuilder(
-            $relation->getQuery()->getQuery(),
-            $owner,
-            OwnerScopeOverride::suppressIncludeGlobal() ? false : $config['includeGlobal'],
-            $relation->getTable() . '.' . $config['ownerTypeColumn'],
-            $relation->getTable() . '.' . $config['ownerIdColumn'],
-        );
+        $ownerTypeColumn = $relation->getTable() . '.' . $config['ownerTypeColumn'];
+        $ownerIdColumn = $relation->getTable() . '.' . $config['ownerIdColumn'];
+        $includeGlobal = OwnerScopeOverride::suppressIncludeGlobal() ? false : $config['includeGlobal'];
+
+        if ($owner === null) {
+            $relation->whereNull($ownerTypeColumn);
+            $relation->whereNull($ownerIdColumn);
+        } else {
+            $relation->where(function (Builder $query) use ($owner, $includeGlobal, $ownerTypeColumn, $ownerIdColumn): void {
+                $query->where($ownerTypeColumn, $owner->getMorphClass())
+                    ->where($ownerIdColumn, $owner->getKey());
+
+                if ($includeGlobal) {
+                    $query->orWhere(function (Builder $inner) use ($ownerTypeColumn, $ownerIdColumn): void {
+                        $inner->whereNull($ownerTypeColumn)->whereNull($ownerIdColumn);
+                    });
+                }
+            });
+        }
 
         return $relation;
     }
