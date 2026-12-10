@@ -13,7 +13,7 @@ use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServicePro
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Contacting\ContactingServiceProvider;
 use AIArmada\Links\LinksServiceProvider;
-use AIArmada\Orders\Features\Lifecycle\FeatureModule as OrdersLifecycleModule;
+use AIArmada\Orders\Features\Lifecycle\FeatureServiceProvider as OrdersLifecycleServiceProvider;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
@@ -61,7 +61,7 @@ abstract class AffiliateNetworkTestCase extends Orchestra
 
         app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
 
-        (new OrdersLifecycleModule)->register($this->app);
+        (new OrdersLifecycleServiceProvider($this->app))->register();
     }
 
     protected function setUpDatabase(): void

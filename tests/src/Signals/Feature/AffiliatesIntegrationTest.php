@@ -7,7 +7,7 @@ use AIArmada\Affiliates\Data\AffiliateConversionData;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Events\AffiliateAttributed;
 use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
-use AIArmada\Affiliates\Features\Attribution\FeatureModule;
+use AIArmada\Affiliates\Features\Attribution\FeatureServiceProvider;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
@@ -25,9 +25,9 @@ use Illuminate\Support\Facades\Schema;
 uses(SignalsTestCase::class);
 
 beforeEach(function (): void {
-    (new FeatureModule)->register(app());
-    (new AIArmada\Affiliates\Features\Identity\FeatureModule)->register(app());
-    (new AIArmada\Affiliates\Features\Conversions\FeatureModule)->register(app());
+    (new FeatureServiceProvider(app()))->register();
+    (new AIArmada\Affiliates\Features\Identity\FeatureServiceProvider(app()))->register();
+    (new AIArmada\Affiliates\Features\Conversions\FeatureServiceProvider(app()))->register();
 
     Schema::dropIfExists('affiliate_conversions');
     Schema::dropIfExists('affiliate_attributions');
