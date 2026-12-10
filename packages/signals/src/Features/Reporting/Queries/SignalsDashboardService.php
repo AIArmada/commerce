@@ -24,7 +24,7 @@ final class SignalsDashboardService implements DashboardRead
     ) {}
 
     /**
-     * @return array{tracked_properties:int,identities:int,visitors:int,converted_visitors:int,sessions:int,bounced_sessions:int,engaged_sessions:int,bounce_rate:float,engagement_rate:float,conversion_rate:float,active_duration_milliseconds:int,page_views:int,screen_views:int,events:int,conversions:int,active_alert_rules:int,unread_alerts:int,revenue_minor?:int,refunded_minor?:int,net_revenue_minor?:int,currency?:string,revenue?:array<string, int>,refunded?:array<string, int>,net_revenue?:array<string, int>}
+     * @return array{tracked_properties:int,identities:int|null,visitors:int|null,converted_visitors:int|null,sessions:int,bounced_sessions:int,engaged_sessions:int,bounce_rate:float,engagement_rate:float,conversion_rate:float|null,active_duration_milliseconds:int,page_views:int,screen_views:int,events:int,conversions:int,active_alert_rules:int,unread_alerts:int,revenue_minor?:int,refunded_minor?:int,net_revenue_minor?:int,currency?:string,revenue?:array<string, int>,refunded?:array<string, int>,net_revenue?:array<string, int>}
      */
     public function summary(?string $trackedPropertyId = null, ?CarbonImmutable $startAt = null, ?CarbonImmutable $endAt = null): array
     {
@@ -64,7 +64,7 @@ final class SignalsDashboardService implements DashboardRead
                 return [
                     ...$metrics,
                     ...$counts,
-                    'conversion_rate' => $this->rate($counts['converted_visitors'], $counts['visitors']),
+                    'conversion_rate' => $counts['converted_visitors'] === null || $counts['visitors'] === null ? null : $this->rate($counts['converted_visitors'], $counts['visitors']),
                     ...$this->alertSummary->counts($trackedPropertyId),
                 ];
             };

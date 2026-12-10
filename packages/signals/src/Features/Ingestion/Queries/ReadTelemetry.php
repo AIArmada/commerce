@@ -89,13 +89,18 @@ final readonly class ReadTelemetry implements TelemetryRead
             $events = ReportDateRange::apply($events, 'occurred_at', $startAt->toDateString(), $endAt->toDateString());
         }
 
-        $counts = ReportActor::countGroupedActors(ReportActor::groupedEvents($events->toBase()))->firstOrFail();
+        $coverage = $properties->selectRaw('COUNT(*) AS tracked_properties')
+            ->selectRaw('CASE WHEN COALESCE(BOOL_OR(raw_pruned_before > timezone(timezone, ?::date::timestamp)), false) THEN 1 ELSE 0 END AS raw_incomplete', [$startAt->toDateString()])
+            ->toBase();
+        $counts = ReportActor::countGroupedActors(ReportActor::groupedEvents($events->toBase()));
+        $row = $coverage->newQuery()->fromSub($coverage, 'coverage')->crossJoinSub($counts, 'counts')->firstOrFail();
+        $complete = (int) $row->raw_incomplete === 0;
 
         return [
-            'tracked_properties' => $properties->count(),
-            'identities' => (int) $counts->identities,
-            'visitors' => (int) $counts->visitors,
-            'converted_visitors' => (int) $counts->converted_visitors,
+            'tracked_properties' => (int) $row->tracked_properties,
+            'identities' => $complete ? (int) $row->identities : null,
+            'visitors' => $complete ? (int) $row->visitors : null,
+            'converted_visitors' => $complete ? (int) $row->converted_visitors : null,
         ];
     }
 }

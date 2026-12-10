@@ -28,6 +28,7 @@ final class SignalsStatsWidget extends StatsOverviewWidget
     {
         $summary = app(DashboardRead::class)->summary();
         $outcomesLabel = SignalsUiConfig::outcomesLabel();
+        $distinctUnavailable = 'Requested period includes pruned raw telemetry';
 
         $stats = [
             Stat::make('Tracked Properties', number_format($summary['tracked_properties']))
@@ -39,11 +40,11 @@ final class SignalsStatsWidget extends StatsOverviewWidget
             Stat::make('Unread Alerts', number_format($summary['unread_alerts']))
                 ->description('Signals needing operator attention')
                 ->color('danger'),
-            Stat::make('Identities', number_format($summary['identities']))
-                ->description('Identities with recorded activity')
+            Stat::make('Identities', $summary['identities'] === null ? 'Unavailable' : number_format($summary['identities']))
+                ->description($summary['identities'] === null ? $distinctUnavailable : 'Identities with recorded activity')
                 ->color('success'),
-            Stat::make('Visitors', number_format($summary['visitors']))
-                ->description('Distinct property-scoped visitor actors')
+            Stat::make('Visitors', $summary['visitors'] === null ? 'Unavailable' : number_format($summary['visitors']))
+                ->description($summary['visitors'] === null ? $distinctUnavailable : 'Distinct property-scoped visitor actors')
                 ->color('success'),
             Stat::make('Page Views', number_format($summary['page_views']))
                 ->description('Recorded web page views')
@@ -57,8 +58,8 @@ final class SignalsStatsWidget extends StatsOverviewWidget
             Stat::make('Engaged Sessions', number_format($summary['engaged_sessions']))
                 ->description(number_format($summary['engagement_rate'], 2) . '% engagement rate')
                 ->color('success'),
-            Stat::make('Conversion Rate', number_format($summary['conversion_rate'], 2) . '%')
-                ->description('Distinct converted visitors divided by distinct visitors')
+            Stat::make('Conversion Rate', $summary['conversion_rate'] === null ? 'Unavailable' : number_format($summary['conversion_rate'], 2) . '%')
+                ->description($summary['conversion_rate'] === null ? $distinctUnavailable : 'Distinct converted visitors divided by distinct visitors')
                 ->color('success'),
             Stat::make('Active Duration', number_format($summary['active_duration_milliseconds'] / 1000, 2) . ' s')
                 ->description('Measured activity, not elapsed session time')

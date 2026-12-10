@@ -13,6 +13,7 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadIngestionHealth;
 use AIArmada\Signals\Features\Reporting\Actions\AggregateDailyMetrics;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
+use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalHourlyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
@@ -107,4 +108,33 @@ it('matches exact standalone daily and hourly rollups across a fractional timezo
         ->and(app(ProcessSignalProjections::class)->run()['processed'])->toBe(3)
         ->and(SignalDailyMetric::query()->sum('events'))->toBe(3)
         ->and(SignalHourlyMetric::query()->sum('events'))->toBe(3);
+});
+
+it('never reports partially retained distinct dashboard metrics as exact period counts', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Pruned dashboard', 'slug' => 'pruned-dashboard', 'timezone' => 'Asia/Kuala_Lumpur']);
+    $other = TrackedProperty::query()->create(['name' => 'Complete dashboard', 'slug' => 'complete-dashboard', 'timezone' => 'Asia/Kuala_Lumpur']);
+    $old = CarbonImmutable::now()->subDays(100);
+    $day = CarbonImmutable::parse($old->setTimezone($property->timezone)->toDateString());
+    $ingest = app(IngestSignalEvent::class);
+    $ingest->handle($property, ['event_name' => 'custom.old', 'idempotency_key' => 'pruned-dashboard-old', 'occurred_at' => $old->toISOString()], false);
+    $ingest->handle($property, ['event_name' => 'custom.current', 'idempotency_key' => 'pruned-dashboard-current'], false);
+    app(ProcessSignalProjections::class)->run();
+
+    $dashboard = app(DashboardRead::class);
+    expect($dashboard->summary($property->id, $day, $day)['visitors'])->toBe(1);
+
+    expect(app(PruneSignalTelemetry::class)->run(100))->toBe(1);
+
+    $historical = $dashboard->summary($property->id, $day, $day);
+    expect($historical['events'])->toBe(1)
+        ->and($historical['identities'])->toBeNull()
+        ->and($historical['visitors'])->toBeNull()
+        ->and($historical['converted_visitors'])->toBeNull()
+        ->and($historical['conversion_rate'])->toBeNull()
+        ->and($dashboard->trend($property->id, $day, $day)[0]['visitors'])->toBe(1)
+        ->and($dashboard->summary($other->id, $day, $day)['visitors'])->toBe(0)
+        ->and($dashboard->summary(null, $day, $day)['visitors'])->toBeNull();
+
+    $today = CarbonImmutable::parse(CarbonImmutable::now()->setTimezone($property->timezone)->toDateString());
+    expect($dashboard->summary($property->id, $today, $today)['visitors'])->toBe(1);
 });
