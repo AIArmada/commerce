@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\Signals\Exceptions\CommerceSignalTransactionControlFailed;
-use AIArmada\Signals\Support\RecordingTransaction;
+use AIArmada\Signals\Features\Ingestion\Actions\RecordingTransaction;
 use AIArmada\Signals\Support\TransactionFailureClassifier;
 use Illuminate\Database\DeadlockException;
 use Illuminate\Database\QueryException;

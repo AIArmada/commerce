@@ -7,6 +7,7 @@ namespace AIArmada\Signals\Features\Ingestion\EntryPoints\Listeners;
 use AIArmada\Signals\Exceptions\CommerceSignalRecordingFailed;
 use AIArmada\Signals\Exceptions\CommerceSignalTransactionControlFailed;
 use AIArmada\Signals\Features\Ingestion\Actions\CommerceSignalsRecorder;
+use AIArmada\Signals\Features\Ingestion\Actions\RecordingTransaction;
 use AIArmada\Signals\Features\Ingestion\Support\SignalEventMap;
 use AIArmada\Signals\Support\TransactionFailureClassifier;
 use Illuminate\Database\DeadlockException;
@@ -35,7 +36,7 @@ final class RecordCommerceSignal
 
         if ($entryLevel > 0) {
             try {
-                DB::transaction(function () use ($event, $mapping): void {
+                RecordingTransaction::run(function () use ($event, $mapping): void {
                     $this->attempt($event, $mapping);
                 }, 1);
             } catch (CommerceSignalRecordingFailed $e) {

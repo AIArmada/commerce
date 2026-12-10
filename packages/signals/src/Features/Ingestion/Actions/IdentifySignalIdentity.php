@@ -10,7 +10,6 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\CrossTenantQuery;
 use AIArmada\Signals\Features\Ingestion\Support\SignalPropertyFilter;
 use AIArmada\Signals\Support\DuplicateKeyViolation;
-use AIArmada\Signals\Support\RecordingTransaction;
 use AIArmada\Signals\Support\TransactionFailureClassifier;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;

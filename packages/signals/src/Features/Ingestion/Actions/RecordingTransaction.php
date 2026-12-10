@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Signals\Support;
+namespace AIArmada\Signals\Features\Ingestion\Actions;
 
 use AIArmada\Signals\Exceptions\CommerceSignalTransactionControlFailed;
 use Illuminate\Database\DeadlockException;

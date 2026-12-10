@@ -15,7 +15,6 @@ use AIArmada\Signals\Features\Ingestion\Queries\CrossTenantQuery;
 use AIArmada\Signals\Features\Ingestion\Support\SignalEventPropertyTypeInferrer;
 use AIArmada\Signals\Features\Ingestion\Support\SignalPropertyFilter;
 use AIArmada\Signals\Support\DuplicateKeyViolation;
-use AIArmada\Signals\Support\RecordingTransaction;
 use AIArmada\Signals\Support\SignalCurrency;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
