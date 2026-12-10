@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Search\Actions;
 
+use AIArmada\Events\Features\Search\Models\EventSearchDocument;
 use AIArmada\Events\Platform\EventWriteGuard;
-use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -25,9 +25,7 @@ final readonly class DeleteSearchScopeDependents
         };
 
         DB::transaction(function () use ($column, $scopeId): void {
-            $documentClass = ModelResolver::searchDocumentClass();
-
-            $documentClass::query()
+            EventSearchDocument::query()
                 ->withoutGlobalScope(EventWriteGuard::OWNER_SCOPE)
                 ->where($column, $scopeId)
                 ->delete();

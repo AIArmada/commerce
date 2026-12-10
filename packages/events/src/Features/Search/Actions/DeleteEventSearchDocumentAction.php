@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Search\Actions;
 
+use AIArmada\Events\Features\Search\Models\EventSearchDocument;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
 
@@ -17,9 +18,7 @@ final readonly class DeleteEventSearchDocumentAction
             return;
         }
 
-        $documentClass = ModelResolver::searchDocumentClass();
-
-        $documentClass::query()
+        EventSearchDocument::query()
             ->withoutGlobalScope(EventWriteGuard::OWNER_SCOPE)
             ->where($column, $targetId)
             ->delete();

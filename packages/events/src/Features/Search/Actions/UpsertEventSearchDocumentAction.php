@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Search\Actions;
 
 use AIArmada\Events\Contracts\EventSearchRelationProvider;
+use AIArmada\Events\Features\Search\Models\EventSearchDocument;
 use AIArmada\Events\Features\Search\Queries\EventSearchDocumentBuilder;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Model;
@@ -53,9 +54,7 @@ final readonly class UpsertEventSearchDocumentAction
             return;
         }
 
-        $documentClass = ModelResolver::searchDocumentClass();
-
-        $documentClass::query()->updateOrCreate($lookup, $payload);
+        EventSearchDocument::query()->updateOrCreate($lookup, $payload);
     }
 
     private function resolveTarget(string $targetType, string $targetId): ?Model
