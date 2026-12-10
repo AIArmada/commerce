@@ -8,6 +8,8 @@ use AIArmada\Events\Contracts\EventCloneService;
 use AIArmada\Events\Contracts\EventImportScopeValidator;
 use AIArmada\Events\Contracts\EventLifecycleWorkflow;
 use AIArmada\Events\Contracts\EventReferenceResolver;
+use AIArmada\Events\Contracts\EventScopeCascadeDeleter;
+use AIArmada\Events\Contracts\EventScopeCloner;
 use AIArmada\Events\Contracts\EventTemplateService;
 use AIArmada\Events\Contracts\EventTranslationProvider;
 use AIArmada\Events\Features\Catalog\Actions\DefaultEventCloneService;
@@ -39,8 +41,8 @@ final class FeatureServiceProvider extends ServiceProvider
     {
         $app = $this->app;
 
-        $app->when(Actions\CloneEventContentsAction::class)->needs('$cloners')->giveTagged(\AIArmada\Events\Contracts\EventScopeCloner::class);
-        $app->when(Actions\DeleteCatalogScopeDependents::class)->needs('$deleters')->giveTagged(\AIArmada\Events\Contracts\EventScopeCascadeDeleter::class);
+        $app->when(Actions\CloneEventContentsAction::class)->needs('$cloners')->giveTagged(EventScopeCloner::class);
+        $app->when(Actions\DeleteCatalogScopeDependents::class)->needs('$deleters')->giveTagged(EventScopeCascadeDeleter::class);
 
         $this->defaultModelConfig('event', Event::class);
         $this->defaultModelConfig('occurrence', EventOccurrence::class);

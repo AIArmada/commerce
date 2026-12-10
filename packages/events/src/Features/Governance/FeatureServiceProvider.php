@@ -6,6 +6,7 @@ namespace AIArmada\Events\Features\Governance;
 
 use AIArmada\Events\Contracts\EventApprovalWorkflow;
 use AIArmada\Events\Contracts\EventModerationWorkflow;
+use AIArmada\Events\Contracts\EventScopeCascadeDeleter;
 use AIArmada\Events\Contracts\EventSubmissionConverter;
 use AIArmada\Events\Features\Governance\Actions\DefaultEventApprovalWorkflow;
 use AIArmada\Events\Features\Governance\Actions\DefaultEventModerationWorkflow;
@@ -27,7 +28,7 @@ final class FeatureServiceProvider extends ServiceProvider
     {
         $app = $this->app;
 
-        $app->tag(Extensions\GovernanceDeleteCascadeExtension::class, \AIArmada\Events\Contracts\EventScopeCascadeDeleter::class);
+        $app->tag(Extensions\GovernanceDeleteCascadeExtension::class, EventScopeCascadeDeleter::class);
 
         $this->defaultModelConfig('submission', EventSubmission::class);
         $this->defaultModelConfig('escalation', EventEscalation::class);

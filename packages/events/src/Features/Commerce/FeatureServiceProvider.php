@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Events\PaymentRefunded;
 use AIArmada\Events\Contracts\EventCheckoutIntentResolver;
 use AIArmada\Events\Contracts\EventOrderItemFulfillmentResolver;
 use AIArmada\Events\Contracts\EventPassIssuanceService;
+use AIArmada\Events\Contracts\EventScopeCascadeDeleter;
 use AIArmada\Events\Events\EventFreeRegistrationConfirmed;
 use AIArmada\Events\Events\EventRegistrationCancelled;
 use AIArmada\Events\Events\EventRegistrationRefunded;
@@ -41,8 +42,8 @@ use AIArmada\Ticketing\Events\PassIssued;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
-use RuntimeException;
 use Illuminate\Support\ServiceProvider;
+use RuntimeException;
 
 final class FeatureServiceProvider extends ServiceProvider
 {
@@ -50,7 +51,7 @@ final class FeatureServiceProvider extends ServiceProvider
     {
         $app = $this->app;
 
-        $app->tag(Extensions\CommerceDeleteCascadeExtension::class, \AIArmada\Events\Contracts\EventScopeCascadeDeleter::class);
+        $app->tag(Extensions\CommerceDeleteCascadeExtension::class, EventScopeCascadeDeleter::class);
 
         $this->bindCheckoutIntentResolver($app);
         $this->bindOrderItemFulfillmentResolver($app);

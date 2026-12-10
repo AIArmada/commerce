@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliates\Features\Compliance;
 
 use AIArmada\Affiliates\Features\Support\Models\AffiliateSupportTicket;
 use AIArmada\Affiliates\Features\Tax\Models\AffiliateTaxDocument;
+use AIArmada\FilamentAffiliates\Contracts\AdminPanelContribution;
 use AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Policies\AffiliateSupportTicketPolicy;
 use AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Policies\AffiliateTaxDocumentPolicy;
 use Illuminate\Support\Facades\Gate;
@@ -15,7 +16,7 @@ final class FeatureServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->tag(\AIArmada\FilamentAffiliates\Features\Compliance\Extensions\AdminPanelContribution::class, \AIArmada\FilamentAffiliates\Contracts\AdminPanelContribution::class);
+        $this->app->tag(Extensions\AdminPanelContribution::class, AdminPanelContribution::class);
     }
 
     public function boot(): void

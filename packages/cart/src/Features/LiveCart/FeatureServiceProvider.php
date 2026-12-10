@@ -12,8 +12,8 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\ConnectionResolverInterface;
-use RuntimeException;
 use Illuminate\Support\ServiceProvider;
+use RuntimeException;
 
 final class FeatureServiceProvider extends ServiceProvider
 {

@@ -8,6 +8,8 @@ use AIArmada\Events\Contracts\EventRefundEligibility;
 use AIArmada\Events\Contracts\EventRegistrationEligibility;
 use AIArmada\Events\Contracts\EventRegistrationQuestionResolver;
 use AIArmada\Events\Contracts\EventRegistrationScopeResolver;
+use AIArmada\Events\Contracts\EventScopeCascadeDeleter;
+use AIArmada\Events\Contracts\EventScopeCloner;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Events\EventRegistrationCancelled;
 use AIArmada\Events\Features\Registrations\Actions\DefaultRegistrationService;
@@ -38,10 +40,10 @@ final class FeatureServiceProvider extends ServiceProvider
     {
         $app = $this->app;
 
-        $app->when(Actions\DeleteRegistrationDependents::class)->needs('$deleters')->giveTagged(\AIArmada\Events\Contracts\EventScopeCascadeDeleter::class);
+        $app->when(Actions\DeleteRegistrationDependents::class)->needs('$deleters')->giveTagged(EventScopeCascadeDeleter::class);
 
-        $app->tag(Extensions\RegistrationsDeleteCascadeExtension::class, \AIArmada\Events\Contracts\EventScopeCascadeDeleter::class);
-        $app->tag(Extensions\RegistrationsCloneScopeExtension::class, \AIArmada\Events\Contracts\EventScopeCloner::class);
+        $app->tag(Extensions\RegistrationsDeleteCascadeExtension::class, EventScopeCascadeDeleter::class);
+        $app->tag(Extensions\RegistrationsCloneScopeExtension::class, EventScopeCloner::class);
 
         $this->defaultModelConfig('registration', EventRegistration::class);
         $app->instance('events.model-type.registration', EventRegistration::class);

@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliates\Features\Attribution;
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
+use AIArmada\FilamentAffiliates\Contracts\AdminPanelContribution;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Policies\AffiliateLinkPolicy;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Policies\AffiliateTouchpointPolicy;
 use Illuminate\Support\Facades\Gate;
@@ -15,7 +16,7 @@ final class FeatureServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->tag(\AIArmada\FilamentAffiliates\Features\Attribution\Extensions\AdminPanelContribution::class, \AIArmada\FilamentAffiliates\Contracts\AdminPanelContribution::class);
+        $this->app->tag(Extensions\AdminPanelContribution::class, AdminPanelContribution::class);
     }
 
     public function boot(): void

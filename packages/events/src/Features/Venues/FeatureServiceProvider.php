@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Venues;
 
+use AIArmada\Events\Contracts\EventScopeCascadeDeleter;
+use AIArmada\Events\Contracts\EventScopeCloner;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use AIArmada\Events\Features\Venues\Models\FacilityType;
 use AIArmada\Events\Features\Venues\Models\Venue;
@@ -19,8 +21,8 @@ final class FeatureServiceProvider extends ServiceProvider
     {
         $app = $this->app;
 
-        $app->tag(Extensions\VenuesDeleteCascadeExtension::class, \AIArmada\Events\Contracts\EventScopeCascadeDeleter::class);
-        $app->tag(Extensions\VenuesCloneScopeExtension::class, \AIArmada\Events\Contracts\EventScopeCloner::class);
+        $app->tag(Extensions\VenuesDeleteCascadeExtension::class, EventScopeCascadeDeleter::class);
+        $app->tag(Extensions\VenuesCloneScopeExtension::class, EventScopeCloner::class);
 
         $this->defaultModelConfig('venue', Venue::class);
         $this->defaultModelConfig('venue_space', VenueSpace::class);

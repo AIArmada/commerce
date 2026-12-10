@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Configuration;
 
+use AIArmada\FilamentSignals\Contracts\AdminPanelContribution;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Policies\SignalGoalPolicy;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Policies\SignalInteractionRulePolicy;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Policies\SignalSegmentPolicy;
@@ -19,7 +20,7 @@ final class FeatureServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->tag(\AIArmada\FilamentSignals\Features\Configuration\Extensions\AdminPanelContribution::class, \AIArmada\FilamentSignals\Contracts\AdminPanelContribution::class);
+        $this->app->tag(Extensions\AdminPanelContribution::class, AdminPanelContribution::class);
 
         $this->app->bind(Api\TrackedPropertyResourceAccess::class, Queries\TrackedPropertyResourceAuthorization::class);
     }

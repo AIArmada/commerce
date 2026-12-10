@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliateNetwork\Features\Catalog;
 
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
+use AIArmada\FilamentAffiliateNetwork\Contracts\PanelContribution;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Policies\AffiliateOfferCategoryPolicy;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Policies\AffiliateOfferPolicy;
 use Illuminate\Support\Facades\Gate;
@@ -15,7 +16,7 @@ final class FeatureServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->tag(\AIArmada\FilamentAffiliateNetwork\Features\Catalog\Extensions\PanelContribution::class, \AIArmada\FilamentAffiliateNetwork\Contracts\PanelContribution::class);
+        $this->app->tag(Extensions\PanelContribution::class, PanelContribution::class);
     }
 
     public function boot(): void

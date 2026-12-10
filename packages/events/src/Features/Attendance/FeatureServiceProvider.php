@@ -6,6 +6,7 @@ namespace AIArmada\Events\Features\Attendance;
 
 use AIArmada\Events\Contracts\EventAdministrativeCheckIn;
 use AIArmada\Events\Contracts\EventCheckInService;
+use AIArmada\Events\Contracts\EventScopeCascadeDeleter;
 use AIArmada\Events\Features\Attendance\Actions\DefaultEventAdministrativeCheckIn;
 use AIArmada\Events\Features\Attendance\Actions\DefaultEventCheckInService;
 use AIArmada\Events\Features\Attendance\Actions\DeleteAttendanceScopeDependents;
@@ -23,7 +24,7 @@ final class FeatureServiceProvider extends ServiceProvider
     {
         $app = $this->app;
 
-        $app->tag(Extensions\AttendanceDeleteCascadeExtension::class, \AIArmada\Events\Contracts\EventScopeCascadeDeleter::class);
+        $app->tag(Extensions\AttendanceDeleteCascadeExtension::class, EventScopeCascadeDeleter::class);
 
         $this->defaultModelConfig('attendance', EventAttendance::class);
         $this->defaultModelConfig('walk_in', EventWalkIn::class);

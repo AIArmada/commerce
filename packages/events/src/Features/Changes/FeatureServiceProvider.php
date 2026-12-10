@@ -6,6 +6,7 @@ namespace AIArmada\Events\Features\Changes;
 
 use AIArmada\Events\Contracts\EventChangeNoticeAudienceResolver;
 use AIArmada\Events\Contracts\EventChangeNoticeWorkflow;
+use AIArmada\Events\Contracts\EventScopeCascadeDeleter;
 use AIArmada\Events\Events\EventChangeNoticePublished;
 use AIArmada\Events\Features\Changes\Actions\DefaultEventChangeNoticeWorkflow;
 use AIArmada\Events\Features\Changes\Api\ChangesApi;
@@ -16,8 +17,8 @@ use AIArmada\Events\Features\Changes\Queries\DefaultEventChangeNoticeAudienceRes
 use AIArmada\Events\Features\Changes\Queries\EloquentChangesApi;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
-use RuntimeException;
 use Illuminate\Support\ServiceProvider;
+use RuntimeException;
 
 final class FeatureServiceProvider extends ServiceProvider
 {
@@ -25,7 +26,7 @@ final class FeatureServiceProvider extends ServiceProvider
     {
         $app = $this->app;
 
-        $app->tag(Extensions\ChangesDeleteCascadeExtension::class, \AIArmada\Events\Contracts\EventScopeCascadeDeleter::class);
+        $app->tag(Extensions\ChangesDeleteCascadeExtension::class, EventScopeCascadeDeleter::class);
 
         $this->defaultModelConfig('change_log', EventChangeLog::class);
         $this->defaultModelConfig('update', EventUpdate::class);

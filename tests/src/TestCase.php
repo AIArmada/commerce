@@ -32,6 +32,7 @@ use AIArmada\Jnt\JntServiceProvider;
 use AIArmada\Links\LinksServiceProvider;
 use AIArmada\Moderation\ModerationServiceProvider;
 use AIArmada\Orders\Drivers\SpatieOrderDocumentRenderer;
+use AIArmada\Orders\Features\Documents\FeatureServiceProvider;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Models\OrderItem;
 use AIArmada\Orders\Runtime\OrderDocumentRenderer;
@@ -109,7 +110,7 @@ abstract class TestCase extends Orchestra
 
     protected function registerOrdersFeatures(): void
     {
-        $this->app->register(\AIArmada\Orders\Features\Documents\FeatureServiceProvider::class);
+        $this->app->register(FeatureServiceProvider::class);
         $this->app->register(\AIArmada\Orders\Features\Lifecycle\FeatureServiceProvider::class);
         $this->app->register(\AIArmada\Orders\Features\Outbox\FeatureServiceProvider::class);
         $this->app->register(\AIArmada\Orders\Features\Payments\FeatureServiceProvider::class);

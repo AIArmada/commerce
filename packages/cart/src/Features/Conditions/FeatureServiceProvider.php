@@ -14,7 +14,6 @@ use Illuminate\Support\ServiceProvider;
 
 final class FeatureServiceProvider extends ServiceProvider
 {
-
     public function boot(): void
     {
         $app = $this->app;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Alerts;
 
+use AIArmada\FilamentSignals\Contracts\AdminPanelContribution;
 use AIArmada\FilamentSignals\Features\Alerts\Api\AlertDashboardWidgets;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Policies\SignalAlertLogPolicy;
 use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Policies\SignalAlertRulePolicy;
@@ -17,7 +18,7 @@ final class FeatureServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->tag(\AIArmada\FilamentSignals\Features\Alerts\Extensions\AdminPanelContribution::class, \AIArmada\FilamentSignals\Contracts\AdminPanelContribution::class);
+        $this->app->tag(Extensions\AdminPanelContribution::class, AdminPanelContribution::class);
 
         $this->app->bind(AlertDashboardWidgets::class, AlertDashboardWidgetList::class);
     }

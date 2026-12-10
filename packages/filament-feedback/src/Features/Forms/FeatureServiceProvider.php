@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentFeedback\Features\Forms;
 
+use AIArmada\FilamentFeedback\Contracts\AdminPanelContribution;
 use Illuminate\Support\ServiceProvider;
 
 final class FeatureServiceProvider extends ServiceProvider
@@ -11,7 +12,7 @@ final class FeatureServiceProvider extends ServiceProvider
     public function register(): void
     {
         $app = $this->app;
-        $this->app->tag(\AIArmada\FilamentFeedback\Features\Forms\Extensions\AdminPanelContribution::class, \AIArmada\FilamentFeedback\Contracts\AdminPanelContribution::class);
+        $this->app->tag(Extensions\AdminPanelContribution::class, AdminPanelContribution::class);
 
         $app->bind(Api\FeedbackFormResourceAccess::class, Queries\FeedbackFormResourceAuthorization::class);
     }

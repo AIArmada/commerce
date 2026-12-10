@@ -7,9 +7,12 @@ namespace AIArmada\FilamentAffiliates\Features\Upline;
 use AIArmada\Affiliates\Features\Upline\Models\AffiliateRank;
 use AIArmada\Affiliates\Features\Upline\Models\AffiliateRankHistory;
 use AIArmada\Affiliates\Features\Upline\Models\AffiliateUpline;
+use AIArmada\FilamentAffiliates\Contracts\AdminPanelContribution;
+use AIArmada\FilamentAffiliates\Contracts\AffiliateRelationContribution;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Policies\AffiliateRankHistoryPolicy;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Policies\AffiliateRankPolicy;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Policies\AffiliateUplinePolicy;
+use AIArmada\FilamentAffiliates\Features\Upline\Extensions\AffiliateRelations;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -17,8 +20,8 @@ final class FeatureServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->tag(\AIArmada\FilamentAffiliates\Features\Upline\Extensions\AdminPanelContribution::class, \AIArmada\FilamentAffiliates\Contracts\AdminPanelContribution::class);
-        $this->app->tag(\AIArmada\FilamentAffiliates\Features\Upline\Extensions\AffiliateRelations::class, \AIArmada\FilamentAffiliates\Contracts\AffiliateRelationContribution::class);
+        $this->app->tag(Extensions\AdminPanelContribution::class, AdminPanelContribution::class);
+        $this->app->tag(AffiliateRelations::class, AffiliateRelationContribution::class);
     }
 
     public function boot(): void

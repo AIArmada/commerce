@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Sites;
 
+use AIArmada\AffiliateNetwork\Contracts\SiteVerificationStrategy;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\AffiliateNetwork\Features\Sites\Queries\EloquentSitesApi;
@@ -23,6 +24,6 @@ final class FeatureServiceProvider extends ServiceProvider
             Extensions\DnsVerificationStrategy::class,
             Extensions\FileVerificationStrategy::class,
             Extensions\MetaTagVerificationStrategy::class,
-        ], \AIArmada\AffiliateNetwork\Contracts\SiteVerificationStrategy::class);
+        ], SiteVerificationStrategy::class);
     }
 }

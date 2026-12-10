@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Inventory\Features\Valuation;
 
+use AIArmada\Inventory\Contracts\LocationReferenceCheck;
 use AIArmada\Inventory\Features\Valuation\Api\InventoryValues;
 use AIArmada\Inventory\Features\Valuation\Api\ValuationExportRows;
+use AIArmada\Inventory\Features\Valuation\Extensions\LocationReferences;
 use AIArmada\Inventory\Features\Valuation\Persistence\FifoCostService;
 use AIArmada\Inventory\Features\Valuation\Persistence\StandardCostService;
 use AIArmada\Inventory\Features\Valuation\Persistence\ValuationService;
@@ -19,7 +21,7 @@ final class FeatureServiceProvider extends ServiceProvider
     public function register(): void
     {
         $app = $this->app;
-        $this->app->tag(\AIArmada\Inventory\Features\Valuation\Extensions\LocationReferences::class, \AIArmada\Inventory\Contracts\LocationReferenceCheck::class);
+        $this->app->tag(LocationReferences::class, LocationReferenceCheck::class);
 
         $app->singleton(InventoryValues::class, InventoryValuesQuery::class);
         $app->singleton(ValuationExportRows::class, ValuationExportRowsQuery::class);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Ingestion;
 
+use AIArmada\Signals\Contracts\ReportInterface;
 use AIArmada\Signals\Contracts\ReverseGeocoderContract;
 use AIArmada\Signals\Contracts\SignalLocationResolverContract;
 use AIArmada\Signals\Features\Ingestion\Actions\AdministerInteractionRule;
@@ -36,6 +37,7 @@ use AIArmada\Signals\Features\Ingestion\Extensions\DevicesReportService;
 use AIArmada\Signals\Features\Ingestion\Extensions\GoalsReportService;
 use AIArmada\Signals\Features\Ingestion\Extensions\JourneyReportService;
 use AIArmada\Signals\Features\Ingestion\Extensions\LiveActivityReportService;
+use AIArmada\Signals\Features\Ingestion\Extensions\PageViewReportService;
 use AIArmada\Signals\Features\Ingestion\Extensions\RetentionReportService;
 use AIArmada\Signals\Features\Ingestion\Queries\ActiveBrowserInteractionRules;
 use AIArmada\Signals\Features\Ingestion\Queries\CalculateEventMetric;
@@ -52,16 +54,16 @@ final class FeatureServiceProvider extends ServiceProvider
         $app = $this->app;
 
         $app->tag([
-            \AIArmada\Signals\Features\Ingestion\Extensions\AcquisitionReportService::class,
-            \AIArmada\Signals\Features\Ingestion\Extensions\ConversionFunnelReportService::class,
-            \AIArmada\Signals\Features\Ingestion\Extensions\RetentionReportService::class,
-            \AIArmada\Signals\Features\Ingestion\Extensions\JourneyReportService::class,
-            \AIArmada\Signals\Features\Ingestion\Extensions\PageViewReportService::class,
-            \AIArmada\Signals\Features\Ingestion\Extensions\ContentPerformanceReportService::class,
-            \AIArmada\Signals\Features\Ingestion\Extensions\DevicesReportService::class,
-            \AIArmada\Signals\Features\Ingestion\Extensions\GoalsReportService::class,
-            \AIArmada\Signals\Features\Ingestion\Extensions\LiveActivityReportService::class,
-        ], \AIArmada\Signals\Contracts\ReportInterface::class);
+            AcquisitionReportService::class,
+            ConversionFunnelReportService::class,
+            RetentionReportService::class,
+            JourneyReportService::class,
+            PageViewReportService::class,
+            ContentPerformanceReportService::class,
+            DevicesReportService::class,
+            GoalsReportService::class,
+            LiveActivityReportService::class,
+        ], ReportInterface::class);
 
         $app->bind(GoalsReportRead::class, GoalsReportService::class);
         $app->bind(RetentionReportRead::class, RetentionReportService::class);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Search;
 
+use AIArmada\Events\Contracts\EventScopeCascadeDeleter;
 use AIArmada\Events\Contracts\EventSearchDocumentBuilder as EventSearchDocumentBuilderContract;
 use AIArmada\Events\Contracts\EventSearchEngine;
 use AIArmada\Events\Features\Search\EntryPoints\Observers\EventAttributeObserver;
@@ -17,8 +18,8 @@ use AIArmada\Events\Features\Search\Queries\EloquentEventSearchEngine;
 use AIArmada\Events\Features\Search\Queries\EventSearchDocumentBuilder;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Contracts\Foundation\Application;
-use RuntimeException;
 use Illuminate\Support\ServiceProvider;
+use RuntimeException;
 
 final class FeatureServiceProvider extends ServiceProvider
 {
@@ -26,7 +27,7 @@ final class FeatureServiceProvider extends ServiceProvider
     {
         $app = $this->app;
 
-        $app->tag(Extensions\SearchDeleteCascadeExtension::class, \AIArmada\Events\Contracts\EventScopeCascadeDeleter::class);
+        $app->tag(Extensions\SearchDeleteCascadeExtension::class, EventScopeCascadeDeleter::class);
 
         $this->defaultModelConfig('search_document', EventSearchDocument::class);
 

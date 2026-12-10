@@ -12,6 +12,7 @@ use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\CashierChip\Events\PaymentSucceeded;
 use AIArmada\Inventory\Contracts\BatchReservationInvalidator;
 use AIArmada\Inventory\Contracts\CheckoutReservationServiceInterface;
+use AIArmada\Inventory\Contracts\LocationReferenceCheck;
 use AIArmada\Inventory\Features\Reservations\Actions\AllocateCartInventory;
 use AIArmada\Inventory\Features\Reservations\Actions\InvalidateBatchReservations;
 use AIArmada\Inventory\Features\Reservations\Api\ActiveAllocationCount;
@@ -25,6 +26,7 @@ use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\DeductInvento
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\ReleaseInventoryFromOrder;
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\ReleaseInventoryOnCartClear;
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\ValidateInventoryOnAdd;
+use AIArmada\Inventory\Features\Reservations\Extensions\LocationReferences;
 use AIArmada\Inventory\Features\Reservations\Persistence\CheckoutReservationService;
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
 use AIArmada\Inventory\Features\Reservations\Queries\ActiveAllocationCountQuery;
@@ -41,7 +43,7 @@ final class FeatureServiceProvider extends ServiceProvider
     public function register(): void
     {
         $app = $this->app;
-        $this->app->tag(\AIArmada\Inventory\Features\Reservations\Extensions\LocationReferences::class, \AIArmada\Inventory\Contracts\LocationReferenceCheck::class);
+        $this->app->tag(LocationReferences::class, LocationReferenceCheck::class);
 
         $app->singleton(InventoryAllocationService::class);
         $app->alias(InventoryAllocationService::class, CartStockReservations::class);

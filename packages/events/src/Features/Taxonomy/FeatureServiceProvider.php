@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Taxonomy;
 
 use AIArmada\Events\Contracts\EventClassificationResolver;
+use AIArmada\Events\Contracts\EventScopeCascadeDeleter;
+use AIArmada\Events\Contracts\EventScopeCloner;
 use AIArmada\Events\Contracts\EventTaxonomyHierarchy;
 use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
@@ -21,8 +23,8 @@ final class FeatureServiceProvider extends ServiceProvider
     {
         $app = $this->app;
 
-        $app->tag(Extensions\TaxonomyDeleteCascadeExtension::class, \AIArmada\Events\Contracts\EventScopeCascadeDeleter::class);
-        $app->tag(Extensions\TaxonomyCloneScopeExtension::class, \AIArmada\Events\Contracts\EventScopeCloner::class);
+        $app->tag(Extensions\TaxonomyDeleteCascadeExtension::class, EventScopeCascadeDeleter::class);
+        $app->tag(Extensions\TaxonomyCloneScopeExtension::class, EventScopeCloner::class);
 
         if (config('events.models.classification') === null) {
             config(['events.models.classification' => EventClassification::class]);

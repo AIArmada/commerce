@@ -18,7 +18,6 @@ final class FeatureServiceProvider extends ServiceProvider
     {
         $app = $this->app;
 
-
         foreach ([
             DiffCldrSubdivisionsAction::class,
             DiffGoogleAddressReferenceAction::class,

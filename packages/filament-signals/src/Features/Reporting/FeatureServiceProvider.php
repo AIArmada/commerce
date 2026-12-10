@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting;
 
+use AIArmada\FilamentSignals\Contracts\AdminPanelContribution;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Policies\SavedSignalReportPolicy;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use Illuminate\Support\Facades\Gate;
@@ -13,7 +14,7 @@ final class FeatureServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->tag(\AIArmada\FilamentSignals\Features\Reporting\Extensions\AdminPanelContribution::class, \AIArmada\FilamentSignals\Contracts\AdminPanelContribution::class);
+        $this->app->tag(Extensions\AdminPanelContribution::class, AdminPanelContribution::class);
     }
 
     public function boot(): void
