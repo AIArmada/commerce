@@ -61,6 +61,8 @@ final class InventoryCostLayer extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
+    protected $table = 'inventory_cost_layers';
+
     protected static string $ownerScopeConfigKey = 'inventory.owner';
 
     protected $fillable = [
@@ -174,11 +176,6 @@ final class InventoryCostLayer extends Model implements Auditable
             $layer->owner_type = $resolvedOwnerType;
             $layer->owner_id = $resolvedOwnerId;
         });
-    }
-
-    public function getTable(): string
-    {
-        return config('inventory.database.tables.cost_layers', 'inventory_cost_layers');
     }
 
     /**

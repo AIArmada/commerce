@@ -48,6 +48,8 @@ final class InventoryDemandHistory extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'inventory_demand_history';
+
     protected static string $ownerScopeConfigKey = 'inventory.owner';
 
     protected $fillable = [
@@ -119,11 +121,6 @@ final class InventoryDemandHistory extends Model
 
             $demandHistory->assignOwner($owner);
         });
-    }
-
-    public function getTable(): string
-    {
-        return config('inventory.database.tables.demand_history', 'inventory_demand_history');
     }
 
     /**

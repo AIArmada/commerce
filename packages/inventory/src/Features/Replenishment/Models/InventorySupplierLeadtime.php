@@ -55,6 +55,8 @@ final class InventorySupplierLeadtime extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
+    protected $table = 'inventory_supplier_leadtimes';
+
     protected static string $ownerScopeConfigKey = 'inventory.owner';
 
     protected $fillable = [
@@ -158,11 +160,6 @@ final class InventorySupplierLeadtime extends Model implements Auditable
 
             $leadtime->assignOwner($owner);
         });
-    }
-
-    public function getTable(): string
-    {
-        return config('inventory.database.tables.supplier_leadtimes', 'inventory_supplier_leadtimes');
     }
 
     /**

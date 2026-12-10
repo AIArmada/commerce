@@ -67,6 +67,8 @@ final class InventoryMovement extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
+    protected $table = 'inventory_movements';
+
     protected static string $ownerScopeConfigKey = 'inventory.owner';
 
     /**
@@ -88,11 +90,6 @@ final class InventoryMovement extends Model implements Auditable
         'note',
         'occurred_at',
     ];
-
-    public function getTable(): string
-    {
-        return config('inventory.database.tables.movements', 'inventory_movements');
-    }
 
     public function inventoryable(): MorphTo
     {

@@ -65,6 +65,8 @@ final class InventoryReorderSuggestion extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
+    protected $table = 'inventory_reorder_suggestions';
+
     protected static string $ownerScopeConfigKey = 'inventory.owner';
 
     protected $fillable = [
@@ -195,11 +197,6 @@ final class InventoryReorderSuggestion extends Model implements Auditable
 
             $suggestion->assignOwner($owner);
         });
-    }
-
-    public function getTable(): string
-    {
-        return config('inventory.database.tables.reorder_suggestions', 'inventory_reorder_suggestions');
     }
 
     /**

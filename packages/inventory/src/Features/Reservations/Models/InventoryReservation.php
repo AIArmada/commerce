@@ -40,6 +40,8 @@ final class InventoryReservation extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'inventory_reservations';
+
     public const string STATE_RESERVED = 'reserved';
 
     public const string STATE_COMMITTED = 'committed';
@@ -97,11 +99,6 @@ final class InventoryReservation extends Model
                 throw new AuthorizationException('Reservation owner differs from the current owner context.');
             }
         });
-    }
-
-    public function getTable(): string
-    {
-        return config('inventory.database.tables.reservations', 'inventory_reservations');
     }
 
     /** @return HasMany<InventoryAllocation, $this> */

@@ -50,6 +50,8 @@ final class InventoryValuationSnapshot extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
+    protected $table = 'inventory_valuation_snapshots';
+
     protected static string $ownerScopeConfigKey = 'inventory.owner';
 
     protected $fillable = [
@@ -81,11 +83,6 @@ final class InventoryValuationSnapshot extends Model implements Auditable
             'breakdown',
             'metadata',
         ];
-    }
-
-    public function getTable(): string
-    {
-        return config('inventory.database.tables.valuation_snapshots', 'inventory_valuation_snapshots');
     }
 
     /**

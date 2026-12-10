@@ -47,6 +47,8 @@ final class InventoryStandardCost extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
+    protected $table = 'inventory_standard_costs';
+
     protected static string $ownerScopeConfigKey = 'inventory.owner';
 
     protected $fillable = [
@@ -92,11 +94,6 @@ final class InventoryStandardCost extends Model implements Auditable
 
             $cost->assignOwner($owner);
         });
-    }
-
-    public function getTable(): string
-    {
-        return config('inventory.database.tables.standard_costs', 'inventory_standard_costs');
     }
 
     /**

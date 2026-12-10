@@ -29,6 +29,8 @@ final class CapacityHold extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'inventory_capacity_holds';
+
     public const string HELD = 'held';
 
     public const string COMMITTED = 'committed';
@@ -47,11 +49,6 @@ final class CapacityHold extends Model
             'quantity' => 'integer',
             'expires_at' => 'immutable_datetime',
         ];
-    }
-
-    public function getTable(): string
-    {
-        return config('inventory.database.tables.capacity_holds', 'inventory_capacity_holds');
     }
 
     /** @return BelongsTo<CapacityPool, $this> */

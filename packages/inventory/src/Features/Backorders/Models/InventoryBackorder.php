@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
+use AIArmada\Inventory\Concerns\HasStates;
 use AIArmada\Inventory\Database\Factories\InventoryBackorderFactory;
 use AIArmada\Inventory\Enums\BackorderPriority;
 use AIArmada\Inventory\Features\Backorders\States\BackorderStatus;
@@ -28,7 +29,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use OwenIt\Auditing\Contracts\Auditable;
-use Spatie\ModelStates\HasStates;
 
 /**
  * @property string $id
@@ -64,6 +64,8 @@ final class InventoryBackorder extends Model implements Auditable
     use HasStates;
     use HasUuids;
     use LogsCommerceActivity;
+
+    protected $table = 'inventory_backorders';
 
     protected static string $ownerScopeConfigKey = 'inventory.owner';
 
@@ -148,11 +150,6 @@ final class InventoryBackorder extends Model implements Auditable
 
             $backorder->assignOwner($owner);
         });
-    }
-
-    public function getTable(): string
-    {
-        return config('inventory.database.tables.backorders', 'inventory_backorders');
     }
 
     /**

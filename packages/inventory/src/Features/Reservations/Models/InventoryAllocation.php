@@ -58,6 +58,8 @@ final class InventoryAllocation extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
+    protected $table = 'inventory_allocations';
+
     protected static string $ownerScopeConfigKey = 'inventory.owner';
 
     /**
@@ -74,11 +76,6 @@ final class InventoryAllocation extends Model implements Auditable
         'quantity',
         'expires_at',
     ];
-
-    public function getTable(): string
-    {
-        return config('inventory.database.tables.allocations', 'inventory_allocations');
-    }
 
     public function inventoryable(): MorphTo
     {

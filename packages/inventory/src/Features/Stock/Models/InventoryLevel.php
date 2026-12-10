@@ -72,6 +72,8 @@ final class InventoryLevel extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
+    protected $table = 'inventory_levels';
+
     protected static string $ownerScopeConfigKey = 'inventory.owner';
 
     protected $attributes = [
@@ -105,11 +107,6 @@ final class InventoryLevel extends Model implements Auditable
         'allocation_strategy',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('inventory.database.tables.levels', 'inventory_levels');
-    }
 
     /**
      * @return BelongsTo<InventoryLocation, $this>

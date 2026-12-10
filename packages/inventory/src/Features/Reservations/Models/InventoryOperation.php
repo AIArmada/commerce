@@ -34,6 +34,8 @@ final class InventoryOperation extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'inventory_operations';
+
     public const string KIND_DEDUCTION = 'deduction';
 
     public const string KIND_RELEASE = 'release';
@@ -89,10 +91,5 @@ final class InventoryOperation extends Model
                 throw new AuthorizationException('Operation owner differs from the current owner context.');
             }
         });
-    }
-
-    public function getTable(): string
-    {
-        return config('inventory.database.tables.operations', 'inventory_operations');
     }
 }

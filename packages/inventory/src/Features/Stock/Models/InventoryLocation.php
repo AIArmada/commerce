@@ -84,6 +84,8 @@ final class InventoryLocation extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
+    protected $table = 'inventory_locations';
+
     protected static string $ownerScopeConfigKey = 'inventory.owner';
 
     /** @var list<string> */
@@ -120,11 +122,6 @@ final class InventoryLocation extends Model implements Auditable
         'current_utilization',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('inventory.database.tables.locations', 'inventory_locations');
-    }
 
     /**
      * @return HasMany<InventoryLevel, $this>

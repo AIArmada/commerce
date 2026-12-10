@@ -80,6 +80,8 @@ final class InventoryBatch extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
+    protected $table = 'inventory_batches';
+
     protected static string $ownerScopeConfigKey = 'inventory.owner';
 
     /** @var list<string> */
@@ -114,11 +116,6 @@ final class InventoryBatch extends Model implements Auditable
         'recalled_at',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('inventory.database.tables.batches', 'inventory_batches');
-    }
 
     public function inventoryable(): MorphTo
     {

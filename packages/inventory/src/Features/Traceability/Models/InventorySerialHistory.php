@@ -49,6 +49,8 @@ final class InventorySerialHistory extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'inventory_serial_history';
+
     protected static string $ownerScopeConfigKey = 'inventory.owner';
 
     /**
@@ -70,11 +72,6 @@ final class InventorySerialHistory extends Model
         'metadata',
         'occurred_at',
     ];
-
-    public function getTable(): string
-    {
-        return config('inventory.database.tables.serial_history', 'inventory_serial_history');
-    }
 
     /**
      * @return BelongsTo<InventorySerial, $this>

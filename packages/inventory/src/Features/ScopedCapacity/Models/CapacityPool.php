@@ -26,6 +26,8 @@ final class CapacityPool extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'inventory_capacity_pools';
+
     protected static string $ownerScopeConfigKey = 'inventory.owner';
 
     protected $guarded = ['id', 'owner_type', 'owner_id'];
@@ -37,11 +39,6 @@ final class CapacityPool extends Model
             'reserved' => 'integer',
             'committed' => 'integer',
         ];
-    }
-
-    public function getTable(): string
-    {
-        return config('inventory.database.tables.capacity_pools', 'inventory_capacity_pools');
     }
 
     /** @return HasMany<CapacityHold, $this> */

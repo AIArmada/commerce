@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
+use AIArmada\Inventory\Concerns\HasStates;
 use AIArmada\Inventory\Database\Factories\InventorySerialFactory;
 use AIArmada\Inventory\Enums\SerialCondition;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
@@ -32,7 +33,6 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
 use RuntimeException;
-use Spatie\ModelStates\HasStates;
 
 /**
  * @property string $id
@@ -80,6 +80,8 @@ final class InventorySerial extends Model implements Auditable
     use HasStates;
     use HasUuids;
     use LogsCommerceActivity;
+
+    protected $table = 'inventory_serials';
 
     protected static string $ownerScopeConfigKey = 'inventory.owner';
 
@@ -136,11 +138,6 @@ final class InventorySerial extends Model implements Auditable
             'notes',
             'metadata',
         ];
-    }
-
-    public function getTable(): string
-    {
-        return config('inventory.database.tables.serials', 'inventory_serials');
     }
 
     public function inventoryable(): MorphTo
