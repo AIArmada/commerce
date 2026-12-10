@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Throwable;
 
-final class RecordingTransaction
+final readonly class RecordingTransaction
 {
     /**
      * @template T
