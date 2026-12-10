@@ -353,14 +353,14 @@ class does not implement it.
     'customer_model' => class_exists(Customer::class) ? Customer::class : null,
     'order_model' => class_exists(Order::class) ? Order::class : null,
     'order_item_model' => class_exists(OrderItem::class) ? OrderItem::class : null,
-    'inventory_location_model' => class_exists(InventoryLocation::class) ? InventoryLocation::class : null,
+    'inventory_location_model' => null,
     'checkout_intent_resolver' => null,
     'order_item_fulfillment_resolver' => null,
 ]
 ```
 
 The events package requires `aiarmada/addressing`. Venue, space, facility, and
-event-location models use `HasAddresses` for canonical address attachments.
+event-location models use the events `HasAddresses` trait, backed by the addressing Api, for canonical address attachments.
 `Venue` and `EventLocation` read their canonical primary address attachment;
 new writes must use `attachAddress()`. The default checkout-intent and
 order-item-fulfillment resolvers bind automatically when the commerce

@@ -719,7 +719,7 @@ consumers can preserve the selected name when the live space is renamed.
 Venue catalog (`VenueSpace`, `VenueSpaceType`, `FacilityType`,
 `VenueFacility`) is unowned by design; `Venue` is also unowned.
 `EventLocation` and `EventFacility` are event-scoped via
-`ScopesByEventOwner`. All seven use only addressing `HasAddresses`.
+`ScopesByEventOwner`. All seven use the events `HasAddresses` trait, backed by the addressing Api.
 
 Place facilities are catalog values attached to venues and spaces, separate
 from event attributes and event-scoped facilities. See
