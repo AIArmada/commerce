@@ -37,7 +37,7 @@ use LogicException;
  * @property-read Collection<int, RewardEnrollmentPeriod> $periods
  * @property-read RewardEnrollmentAcceptance $currentAcceptance
  */
-class RewardEnrollment extends Model
+final class RewardEnrollment extends Model
 {
     /** @use HasFactory<RewardEnrollmentFactory> */
     use HasFactory;

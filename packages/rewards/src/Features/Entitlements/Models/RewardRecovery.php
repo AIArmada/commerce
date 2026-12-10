@@ -42,7 +42,7 @@ use LogicException;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-class RewardRecovery extends Model
+final class RewardRecovery extends Model
 {
     /** @use HasFactory<RewardRecoveryFactory> */
     use HasFactory;

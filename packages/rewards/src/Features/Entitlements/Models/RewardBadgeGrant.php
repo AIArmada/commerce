@@ -41,7 +41,7 @@ use LogicException;
  * @property Carbon|null $updated_at
  * @property-read RewardAward $award
  */
-class RewardBadgeGrant extends Model
+final class RewardBadgeGrant extends Model
 {
     /** @use HasFactory<RewardBadgeGrantFactory> */
     use HasFactory;

@@ -42,7 +42,7 @@ use LogicException;
  * @property-read RewardAward $award
  * @property-read Collection<int, RewardMilestoneContribution> $contributions
  */
-class RewardMilestoneCycle extends Model
+final class RewardMilestoneCycle extends Model
 {
     /** @use HasFactory<RewardMilestoneCycleFactory> */
     use HasFactory;

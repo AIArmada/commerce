@@ -24,7 +24,7 @@ use LogicException;
  * @property int $reserved_minor
  * @property int $net_spent_minor
  */
-class RewardBudgetBucket extends Model
+final class RewardBudgetBucket extends Model
 {
     use HasUuids;
 

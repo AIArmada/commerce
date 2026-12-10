@@ -44,7 +44,7 @@ use LogicException;
  * @property Carbon|null $updated_at
  * @property-read RewardBenefitItem $item
  */
-class RewardBenefitGrant extends Model
+final class RewardBenefitGrant extends Model
 {
     /** @use HasFactory<RewardBenefitGrantFactory> */
     use HasFactory;

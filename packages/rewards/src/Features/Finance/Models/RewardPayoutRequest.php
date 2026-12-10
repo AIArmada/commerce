@@ -59,7 +59,7 @@ use LogicException;
  * @property Carbon|null $updated_at
  * @property-read RewardPayee $payee
  */
-class RewardPayoutRequest extends Model
+final class RewardPayoutRequest extends Model
 {
     /** @use HasFactory<RewardPayoutRequestFactory> */
     use HasFactory;

@@ -37,7 +37,7 @@ use LogicException;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-class RewardBudgetMovement extends Model
+final class RewardBudgetMovement extends Model
 {
     /** @use HasFactory<RewardBudgetMovementFactory> */
     use HasFactory;

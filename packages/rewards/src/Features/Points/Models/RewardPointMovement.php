@@ -38,7 +38,7 @@ use LogicException;
  * @property-read RewardPointLot $lot
  * @property-read RewardPointMovement $linkedMovement
  */
-class RewardPointMovement extends Model
+final class RewardPointMovement extends Model
 {
     /** @use HasFactory<RewardPointMovementFactory> */
     use HasFactory;

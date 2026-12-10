@@ -49,7 +49,7 @@ use LogicException;
  * @property-read Collection<int, RewardProgramPublication> $publications
  * @property-read RewardProgramVersion $currentVersion
  */
-class RewardProgram extends Model
+final class RewardProgram extends Model
 {
     /** @use HasFactory<RewardProgramFactory> */
     use HasFactory;

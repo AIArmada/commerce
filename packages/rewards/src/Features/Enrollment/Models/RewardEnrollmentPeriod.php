@@ -30,7 +30,7 @@ use LogicException;
  * @property-read RewardEnrollment $enrollment
  * @property-read RewardEnrollmentAcceptance $joinAcceptance
  */
-class RewardEnrollmentPeriod extends Model
+final class RewardEnrollmentPeriod extends Model
 {
     /** @use HasFactory<RewardEnrollmentPeriodFactory> */
     use HasFactory;

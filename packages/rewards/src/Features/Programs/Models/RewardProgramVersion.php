@@ -36,7 +36,7 @@ use LogicException;
  * @property-read RewardProgram $program
  * @property-read RewardProgramPublication $publication
  */
-class RewardProgramVersion extends Model
+final class RewardProgramVersion extends Model
 {
     /** @use HasFactory<RewardProgramVersionFactory> */
     use HasFactory;

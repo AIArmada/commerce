@@ -44,7 +44,7 @@ use LogicException;
  * @property Carbon|null $updated_at
  * @property-read Collection<int, RewardPointMovement> $movements
  */
-class RewardPointLot extends Model
+final class RewardPointLot extends Model
 {
     /** @use HasFactory<RewardPointLotFactory> */
     use HasFactory;

@@ -56,7 +56,7 @@ use LogicException;
  * @property Carbon|null $updated_at
  * @property-read Collection<int, RewardAwardEntry> $entries
  */
-class RewardAward extends Model
+final class RewardAward extends Model
 {
     /** @use HasFactory<RewardAwardFactory> */
     use HasFactory;

@@ -26,7 +26,7 @@ use LogicException;
  * @property int $credited_points
  * @property int $seq
  */
-class RewardPointBucket extends Model
+final class RewardPointBucket extends Model
 {
     use HasUuids;
 

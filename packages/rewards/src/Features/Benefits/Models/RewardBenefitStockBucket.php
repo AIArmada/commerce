@@ -22,7 +22,7 @@ use LogicException;
  * @property int $consumed_units
  * @property int $restocked_units
  */
-class RewardBenefitStockBucket extends Model
+final class RewardBenefitStockBucket extends Model
 {
     use HasUuids;
 

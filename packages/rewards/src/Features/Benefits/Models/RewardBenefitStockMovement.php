@@ -33,7 +33,7 @@ use LogicException;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-class RewardBenefitStockMovement extends Model
+final class RewardBenefitStockMovement extends Model
 {
     /** @use HasFactory<RewardBenefitStockMovementFactory> */
     use HasFactory;

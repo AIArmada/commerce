@@ -47,7 +47,7 @@ use LogicException;
  * @property-read RewardAward $award
  * @property-read RewardAppeal $appeal
  */
-class RewardAdjustment extends Model
+final class RewardAdjustment extends Model
 {
     /** @use HasFactory<RewardAdjustmentFactory> */
     use HasFactory;

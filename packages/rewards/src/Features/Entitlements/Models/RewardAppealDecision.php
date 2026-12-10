@@ -31,7 +31,7 @@ use LogicException;
  * @property Carbon|null $updated_at
  * @property-read RewardAppeal $appeal
  */
-class RewardAppealDecision extends Model
+final class RewardAppealDecision extends Model
 {
     /** @use HasFactory<RewardAppealDecisionFactory> */
     use HasFactory;

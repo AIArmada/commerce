@@ -31,7 +31,7 @@ use LogicException;
  * @property Carbon|null $updated_at
  * @property-read RewardEnrollment $enrollment
  */
-class RewardEnrollmentAcceptance extends Model
+final class RewardEnrollmentAcceptance extends Model
 {
     /** @use HasFactory<RewardEnrollmentAcceptanceFactory> */
     use HasFactory;

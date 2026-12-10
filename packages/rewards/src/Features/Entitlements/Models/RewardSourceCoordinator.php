@@ -29,7 +29,7 @@ use LogicException;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-class RewardSourceCoordinator extends Model
+final class RewardSourceCoordinator extends Model
 {
     /** @use HasFactory<RewardSourceCoordinatorFactory> */
     use HasFactory;

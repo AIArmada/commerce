@@ -34,7 +34,7 @@ use LogicException;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-class RewardSourceComponentClaim extends Model
+final class RewardSourceComponentClaim extends Model
 {
     /** @use HasFactory<RewardSourceComponentClaimFactory> */
     use HasFactory;
