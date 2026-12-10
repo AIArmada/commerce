@@ -20,6 +20,9 @@ interface MapsApi
     /** @return class-string */
     public function seatSectionModelClass(): string;
 
+    /** @return class-string */
+    public function seatModelClass(): string;
+
     /** @param array<string, mixed> $attributes */
     public function createSeatMap(array $attributes, ?RecordReference $host = null): SeatMapRef;
 

@@ -57,6 +57,12 @@ final readonly class EloquentMapsApi implements MapsApi
         return SeatSection::class;
     }
 
+    /** @return class-string<Model> */
+    public function seatModelClass(): string
+    {
+        return Seat::class;
+    }
+
     public function createSeatMap(array $attributes, ?RecordReference $host = null): SeatMapRef
     {
         return $this->seatMapRef($this->saveSeatMap->handle($attributes, host: $host === null ? null : $this->hostModel($host)));

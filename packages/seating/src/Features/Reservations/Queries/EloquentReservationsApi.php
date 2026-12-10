@@ -34,6 +34,12 @@ final readonly class EloquentReservationsApi implements ReservationsApi
         return SeatAllocation::class;
     }
 
+    /** @return class-string<Model> */
+    public function seatHoldModelClass(): string
+    {
+        return SeatHold::class;
+    }
+
     public function allocateHolds(
         string $mapId,
         int $quantity,
