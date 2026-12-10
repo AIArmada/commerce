@@ -146,7 +146,7 @@ it('sends email successfully and pushes a success notification to the session', 
 
     $method = new ReflectionMethod(SendEmailAction::class, 'sendEmail');
 
-    $method->invoke(null, $doc, ['to' => 'to@example.test']);
+    $method->invoke(null, $doc, ['to' => 'to@example.test'], app(DeliveryApi::class));
 
     expect($doc->emails()->count())->toBe(1);
     Mail::assertSent(DocMail::class);
@@ -174,7 +174,7 @@ it('passes subject message and cc overrides through the send email action', func
         'cc' => 'copy@example.test',
         'subject' => 'Custom Subject',
         'message' => 'Custom body',
-    ]);
+    ], app(DeliveryApi::class));
 
     $email = $doc->emails()->latest('created_at')->first();
 
