@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
+use AIArmada\Seating\Contracts\SeatingMode;
 use AIArmada\Seating\Data\SeatMapRef;
 use AIArmada\Seating\Data\SeatMapSnapshot;
 use AIArmada\Seating\Data\SeatOverviewData;
@@ -16,9 +17,12 @@ use AIArmada\Seating\Data\SeatSectionSnapshot;
 use AIArmada\Seating\Data\SeatSelectionData;
 use AIArmada\Seating\Data\SeatSnapshot;
 use AIArmada\Seating\Enums\SeatStatus;
+use AIArmada\Seating\Features\Maps\Actions\CreateAdmissionSeatMap;
 use AIArmada\Seating\Features\Maps\Actions\DeleteSeatMap;
+use AIArmada\Seating\Features\Maps\Actions\ManageSeatMapAttachment;
 use AIArmada\Seating\Features\Maps\Actions\SaveSeatMap;
 use AIArmada\Seating\Features\Maps\Api\MapsApi;
+use AIArmada\Seating\Features\Maps\Api\SeatMapSyncData;
 use AIArmada\Seating\Features\Maps\Models\Seat;
 use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use AIArmada\Seating\Features\Maps\Models\SeatSection;
@@ -36,6 +40,9 @@ final readonly class EloquentMapsApi implements MapsApi
         private SeatMapLayoutCache $cache,
         private SaveSeatMap $saveSeatMap,
         private DeleteSeatMap $deleteSeatMapAction,
+        private CreateAdmissionSeatMap $createAdmissionSeatMap,
+        private ManageSeatMapAttachment $attachments,
+        private ResolveSeatMapForHostAction $resolveForHost,
     ) {}
 
     /** @return class-string<Model> */
@@ -321,6 +328,81 @@ final readonly class EloquentMapsApi implements MapsApi
         return $section instanceof SeatSection
             ? $this->sectionSnapshot($section)
             : null;
+    }
+
+    public function createAdmissionSeatMap(RecordReference $host, array $seating): SeatMapRef
+    {
+        return $this->seatMapRef($this->createAdmissionSeatMap->handle($this->hostModel($host), $seating));
+    }
+
+    public function seatSectionsForSeatMap(string $seatMapId): array
+    {
+        $sections = SeatSection::query()
+            ->where('seat_map_id', $seatMapId)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        return array_values($sections
+            ->map(fn (SeatSection $section): SeatSectionSnapshot => $this->sectionSnapshot($section))
+            ->all());
+    }
+
+    public function attachSeatMapToHost(RecordReference $host, string $seatMapId): void
+    {
+        $this->attachments->attach($this->hostModel($host), $seatMapId);
+    }
+
+    public function detachSeatMapFromHost(RecordReference $host, string $seatMapId): void
+    {
+        $this->attachments->detach($this->hostModel($host), $seatMapId);
+    }
+
+    public function lockSeatMapsForHostSync(array $seatMapIds, string $seatableType, string $seatableId): array
+    {
+        $maps = SeatMap::forOwner()
+            ->where(fn (Builder $query): Builder => $query
+                ->whereIn('id', $seatMapIds)
+                ->orWhere(fn (Builder $attached): Builder => $attached
+                    ->where('seatable_type', $seatableType)
+                    ->where('seatable_id', $seatableId)))
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        return array_values($maps
+            ->map(static fn (SeatMap $map): SeatMapSyncData => new SeatMapSyncData(
+                id: (string) $map->getKey(),
+                seatableType: $map->seatable_type !== null ? (string) $map->seatable_type : null,
+                seatableId: $map->seatable_id !== null ? (string) $map->seatable_id : null,
+            ))
+            ->all());
+    }
+
+    public function resolveSeatMapIdForHost(string $hostType, string $hostId): ?string
+    {
+        $map = $this->resolveForHost->handle($this->hostModel(new RecordReference($hostType, $hostId)), SeatingMode::Assigned);
+
+        return $map instanceof SeatMap ? (string) $map->getKey() : null;
+    }
+
+    public function lockUnchangedSeatMapAttachment(string $seatMapId): string
+    {
+        $map = SeatMap::query()->findOrFail($seatMapId);
+
+        return (string) $this->resolveForHost->lockUnchangedAttachment($map)->getKey();
+    }
+
+    public function deleteSeatMapsForHost(string $seatableType, string $seatableId): void
+    {
+        SeatMap::query()
+            ->where('seatable_type', $seatableType)
+            ->where('seatable_id', $seatableId)
+            ->chunkById(200, function (iterable $maps): void {
+                foreach ($maps as $map) {
+                    $this->deleteSeatMapAction->handle($map);
+                }
+            });
     }
 
     private function seatMap(string $seatMapId): SeatMap

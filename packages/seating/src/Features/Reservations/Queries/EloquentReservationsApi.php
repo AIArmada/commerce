@@ -8,7 +8,9 @@ use AIArmada\Seating\Contracts\SeatingMode;
 use AIArmada\Seating\Data\AllocationResult;
 use AIArmada\Seating\Data\SeatSnapshot;
 use AIArmada\Seating\Features\Maps\Api\MapsApi;
+use AIArmada\Seating\Features\Reservations\Actions\ConvertHoldsToAllocationsAction;
 use AIArmada\Seating\Features\Reservations\Actions\EnsureSeatHoldAction;
+use AIArmada\Seating\Features\Reservations\Actions\EnsureSectionAllocationAction;
 use AIArmada\Seating\Features\Reservations\Actions\ReleaseAllocationsAction;
 use AIArmada\Seating\Features\Reservations\Api\ReservationsApi;
 use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
@@ -22,6 +24,8 @@ final readonly class EloquentReservationsApi implements ReservationsApi
         private EnsureSeatHoldAction $ensureSeatHold,
         private ReleaseAllocationsAction $releaseAllocations,
         private MapsApi $maps,
+        private EnsureSectionAllocationAction $ensureSectionAllocation,
+        private ConvertHoldsToAllocationsAction $convertHolds,
     ) {}
 
     /** @return class-string<Model> */
@@ -124,5 +128,61 @@ final readonly class EloquentReservationsApi implements ReservationsApi
     public function isSeatOccupied(string $seatId, CarbonImmutable $now): bool
     {
         return $this->seatOccupancy([$seatId], $now) !== [];
+    }
+
+    public function ensureSeatHolds(
+        string $mapId,
+        int $quantity,
+        SeatingMode $mode,
+        ?string $heldByType = null,
+        ?string $heldById = null,
+        ?string $reference = null,
+    ): array {
+        $holds = $this->ensureSeatHold->handle(
+            mapId: $mapId,
+            quantity: $quantity,
+            mode: $mode,
+            heldByType: $heldByType,
+            heldById: $heldById,
+            reference: $reference,
+        );
+
+        return array_values($holds
+            ->map(static fn (SeatHold $hold): string => (string) $hold->getKey())
+            ->all());
+    }
+
+    public function ensureSectionAllocation(string $sectionId, string $allocToType, string $allocToId, ?string $reference = null): string
+    {
+        $allocation = $this->ensureSectionAllocation->handle(
+            sectionId: $sectionId,
+            allocToType: $allocToType,
+            allocToId: $allocToId,
+            reference: $reference,
+        );
+
+        return (string) $allocation->getKey();
+    }
+
+    public function convertHoldsToAllocations(array $holdIds, string $allocToType, string $allocToId, ?string $reference = null): array
+    {
+        $positions = array_flip($holdIds);
+
+        $holds = SeatHold::query()
+            ->whereKey($holdIds)
+            ->get()
+            ->sortBy(static fn (SeatHold $hold): int => $positions[(string) $hold->getKey()] ?? PHP_INT_MAX)
+            ->values();
+
+        $allocations = $this->convertHolds->handle(
+            holds: $holds,
+            allocToType: $allocToType,
+            allocToId: $allocToId,
+            reference: $reference,
+        );
+
+        return array_values($allocations
+            ->map(static fn (SeatAllocation $allocation): string => (string) $allocation->getKey())
+            ->all());
     }
 }

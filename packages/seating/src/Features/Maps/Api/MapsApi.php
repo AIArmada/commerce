@@ -77,4 +77,26 @@ interface MapsApi
     public function lockSections(array $sectionIds): array;
 
     public function lockSection(string $sectionId): ?SeatSectionSnapshot;
+
+    /** @param array<string, mixed> $seating */
+    public function createAdmissionSeatMap(RecordReference $host, array $seating): SeatMapRef;
+
+    /** @return list<SeatSectionSnapshot> */
+    public function seatSectionsForSeatMap(string $seatMapId): array;
+
+    public function attachSeatMapToHost(RecordReference $host, string $seatMapId): void;
+
+    public function detachSeatMapFromHost(RecordReference $host, string $seatMapId): void;
+
+    /**
+     * @param  list<string>  $seatMapIds
+     * @return list<SeatMapSyncData>
+     */
+    public function lockSeatMapsForHostSync(array $seatMapIds, string $seatableType, string $seatableId): array;
+
+    public function resolveSeatMapIdForHost(string $hostType, string $hostId): ?string;
+
+    public function lockUnchangedSeatMapAttachment(string $seatMapId): string;
+
+    public function deleteSeatMapsForHost(string $seatableType, string $seatableId): void;
 }
