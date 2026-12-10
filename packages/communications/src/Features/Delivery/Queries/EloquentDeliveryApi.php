@@ -10,7 +10,9 @@ use AIArmada\Communications\Enums\DeliveryStatus;
 use AIArmada\Communications\Features\Delivery\Actions\RetryCommunicationDeliveryAction;
 use AIArmada\Communications\Features\Delivery\Api\DeliveryApi;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
+use AIArmada\Communications\Features\Delivery\Models\CommunicationEvent;
 use AIArmada\Communications\Models\Communication;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 
 final readonly class EloquentDeliveryApi implements DeliveryApi
@@ -19,9 +21,16 @@ final readonly class EloquentDeliveryApi implements DeliveryApi
         private RetryCommunicationDeliveryAction $retryDelivery,
     ) {}
 
+    /** @return class-string<Model> */
     public function deliveryModelClass(): string
     {
         return CommunicationDelivery::class;
+    }
+
+    /** @return class-string<Model> */
+    public function eventModelClass(): string
+    {
+        return CommunicationEvent::class;
     }
 
     public function retryDelivery(string $deliveryId, mixed $actor): string

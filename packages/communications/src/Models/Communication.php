@@ -11,9 +11,9 @@ use AIArmada\Communications\Enums\CommunicationCategory;
 use AIArmada\Communications\Enums\CommunicationDirection;
 use AIArmada\Communications\Enums\CommunicationPriority;
 use AIArmada\Communications\Enums\CommunicationStatus;
+use AIArmada\Communications\Features\Aggregate\Api\AggregateApi;
 use AIArmada\Communications\Features\Aggregate\Api\CommunicationDependentsCleaner;
-use AIArmada\Communications\Runtime\AggregateRelationModels;
-use AIArmada\Communications\Runtime\DeliveryRelationModels;
+use AIArmada\Communications\Features\Delivery\Api\DeliveryApi;
 use Carbon\CarbonImmutable;
 use Eloquent;
 use Illuminate\Database\Eloquent\Collection;
@@ -54,28 +54,19 @@ use Illuminate\Support\Carbon;
  * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read RelatedCommunicationBatch|null $batch
- * @property-read RelatedCommunicationThread|null $thread
+ * @property-read Model|null $batch
+ * @property-read Model|null $thread
  * @property-read Communication|null $parent
  * @property-read Collection<int, Communication> $children
  * @property-read Model|Eloquent $subject
  * @property-read Model|Eloquent $sender
- * @property-read Collection<int, RelatedCommunicationRecipient> $recipients
- * @property-read Collection<int, RelatedCommunicationContent> $contents
- * @property-read Collection<int, RelatedCommunicationDelivery> $deliveries
- * @property-read Collection<int, RelatedCommunicationEvent> $events
- * @property-read Collection<int, RelatedCommunicationReference> $references
- * @property-read Collection<int, RelatedCommunicationAttachment> $attachments
+ * @property-read Collection<int, Model> $recipients
+ * @property-read Collection<int, Model> $contents
+ * @property-read Collection<int, Model> $deliveries
+ * @property-read Collection<int, Model> $events
+ * @property-read Collection<int, Model> $references
+ * @property-read Collection<int, Model> $attachments
  * @property-read Model|Eloquent $owner
- *
- * @phpstan-type RelatedCommunicationAttachment \AIArmada\Communications\Features\Aggregate\Models\CommunicationAttachment
- * @phpstan-type RelatedCommunicationBatch \AIArmada\Communications\Features\Aggregate\Models\CommunicationBatch
- * @phpstan-type RelatedCommunicationContent \AIArmada\Communications\Features\Aggregate\Models\CommunicationContent
- * @phpstan-type RelatedCommunicationRecipient \AIArmada\Communications\Features\Aggregate\Models\CommunicationRecipient
- * @phpstan-type RelatedCommunicationReference \AIArmada\Communications\Features\Aggregate\Models\CommunicationReference
- * @phpstan-type RelatedCommunicationThread \AIArmada\Communications\Features\Aggregate\Models\CommunicationThread
- * @phpstan-type RelatedCommunicationDelivery \AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery
- * @phpstan-type RelatedCommunicationEvent \AIArmada\Communications\Features\Delivery\Models\CommunicationEvent
  */
 final class Communication extends Model
 {
@@ -131,19 +122,19 @@ final class Communication extends Model
     }
 
     /**
-     * @return BelongsTo<RelatedCommunicationBatch, $this>
+     * @return BelongsTo<Model, $this>
      */
     public function batch(): BelongsTo
     {
-        return $this->belongsTo(app(AggregateRelationModels::class)->batch(), 'batch_id');
+        return $this->belongsTo(app(AggregateApi::class)->batchModelClass(), 'batch_id');
     }
 
     /**
-     * @return BelongsTo<RelatedCommunicationThread, $this>
+     * @return BelongsTo<Model, $this>
      */
     public function thread(): BelongsTo
     {
-        return $this->belongsTo(app(AggregateRelationModels::class)->thread(), 'thread_id');
+        return $this->belongsTo(app(AggregateApi::class)->threadModelClass(), 'thread_id');
     }
 
     /**
@@ -179,51 +170,51 @@ final class Communication extends Model
     }
 
     /**
-     * @return HasMany<RelatedCommunicationRecipient, $this>
+     * @return HasMany<Model, $this>
      */
     public function recipients(): HasMany
     {
-        return $this->hasMany(app(AggregateRelationModels::class)->recipient(), 'communication_id');
+        return $this->hasMany(app(AggregateApi::class)->recipientModelClass(), 'communication_id');
     }
 
     /**
-     * @return HasMany<RelatedCommunicationContent, $this>
+     * @return HasMany<Model, $this>
      */
     public function contents(): HasMany
     {
-        return $this->hasMany(app(AggregateRelationModels::class)->content(), 'communication_id');
+        return $this->hasMany(app(AggregateApi::class)->contentModelClass(), 'communication_id');
     }
 
     /**
-     * @return HasMany<RelatedCommunicationDelivery, $this>
+     * @return HasMany<Model, $this>
      */
     public function deliveries(): HasMany
     {
-        return $this->hasMany(app(DeliveryRelationModels::class)->delivery(), 'communication_id');
+        return $this->hasMany(app(DeliveryApi::class)->deliveryModelClass(), 'communication_id');
     }
 
     /**
-     * @return HasMany<RelatedCommunicationEvent, $this>
+     * @return HasMany<Model, $this>
      */
     public function events(): HasMany
     {
-        return $this->hasMany(app(DeliveryRelationModels::class)->event(), 'communication_id');
+        return $this->hasMany(app(DeliveryApi::class)->eventModelClass(), 'communication_id');
     }
 
     /**
-     * @return HasMany<RelatedCommunicationReference, $this>
+     * @return HasMany<Model, $this>
      */
     public function references(): HasMany
     {
-        return $this->hasMany(app(AggregateRelationModels::class)->reference(), 'communication_id');
+        return $this->hasMany(app(AggregateApi::class)->referenceModelClass(), 'communication_id');
     }
 
     /**
-     * @return HasMany<RelatedCommunicationAttachment, $this>
+     * @return HasMany<Model, $this>
      */
     public function attachments(): HasMany
     {
-        return $this->hasMany(app(AggregateRelationModels::class)->attachment(), 'communication_id');
+        return $this->hasMany(app(AggregateApi::class)->attachmentModelClass(), 'communication_id');
     }
 
     protected static function booted(): void

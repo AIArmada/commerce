@@ -26,11 +26,9 @@ use AIArmada\Communications\Features\Delivery\Api\TrackingDeliveryEvents;
 use AIArmada\Communications\Features\Delivery\Api\WebhookReplay;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Features\Delivery\Policies\CommunicationDeliveryPolicy;
-use AIArmada\Communications\Features\Delivery\Queries\DeliveryRelationModelsResolver;
 use AIArmada\Communications\Features\Delivery\Queries\EloquentDeliveryApi;
 use AIArmada\Communications\Features\Delivery\Services\DeliveryFencingService;
 use AIArmada\Communications\Platform\FeatureModule as FeatureModuleContract;
-use AIArmada\Communications\Runtime\DeliveryRelationModels;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
 
@@ -39,7 +37,6 @@ final class FeatureModule implements FeatureModuleContract
     public function register(Application $app): void
     {
         $app->bind(TrackingDeliveryEvents::class, RecordDeliveryTrackingEvent::class);
-        $app->bind(DeliveryRelationModels::class, DeliveryRelationModelsResolver::class);
         $app->bind(DeliveryDependentsCleaner::class, CleanupDeliveryDependents::class);
         $app->bind(DeliveryRetention::class, PruneDeliveryData::class);
         $app->bind(ProviderEventProcessor::class, ApplyProviderEventAction::class);

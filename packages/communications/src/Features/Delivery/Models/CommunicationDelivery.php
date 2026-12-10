@@ -8,10 +8,10 @@ use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Communications\Enums\DeliveryStatus;
+use AIArmada\Communications\Features\Aggregate\Api\AggregateApi;
 use AIArmada\Communications\Features\Delivery\Api\DeliveryDependentsCleaner;
+use AIArmada\Communications\Features\Tracking\Api\TrackingApi;
 use AIArmada\Communications\Models\Communication;
-use AIArmada\Communications\Runtime\AggregateRelationModels;
-use AIArmada\Communications\Runtime\TrackingRelationModel;
 use Carbon\CarbonImmutable;
 use Eloquent;
 use Illuminate\Database\Eloquent\Collection;
@@ -66,16 +66,12 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Communication $communication
- * @property-read RelatedCommunicationRecipient|null $recipient
- * @property-read RelatedCommunicationContent|null $content
+ * @property-read Model|null $recipient
+ * @property-read Model|null $content
  * @property-read Collection<int, CommunicationAttempt> $attempts
  * @property-read Collection<int, CommunicationEvent> $events
- * @property-read Collection<int, RelatedCommunicationTrackingToken> $trackingTokens
+ * @property-read Collection<int, Model> $trackingTokens
  * @property-read Model|Eloquent $owner
- *
- * @phpstan-type RelatedCommunicationContent \AIArmada\Communications\Features\Aggregate\Models\CommunicationContent
- * @phpstan-type RelatedCommunicationRecipient \AIArmada\Communications\Features\Aggregate\Models\CommunicationRecipient
- * @phpstan-type RelatedCommunicationTrackingToken \AIArmada\Communications\Features\Tracking\Models\CommunicationTrackingToken
  */
 final class CommunicationDelivery extends Model
 {
@@ -165,19 +161,19 @@ final class CommunicationDelivery extends Model
     }
 
     /**
-     * @return BelongsTo<RelatedCommunicationRecipient, $this>
+     * @return BelongsTo<Model, $this>
      */
     public function recipient(): BelongsTo
     {
-        return $this->belongsTo(app(AggregateRelationModels::class)->recipient(), 'recipient_id');
+        return $this->belongsTo(app(AggregateApi::class)->recipientModelClass(), 'recipient_id');
     }
 
     /**
-     * @return BelongsTo<RelatedCommunicationContent, $this>
+     * @return BelongsTo<Model, $this>
      */
     public function content(): BelongsTo
     {
-        return $this->belongsTo(app(AggregateRelationModels::class)->content(), 'content_id');
+        return $this->belongsTo(app(AggregateApi::class)->contentModelClass(), 'content_id');
     }
 
     /**
@@ -197,11 +193,11 @@ final class CommunicationDelivery extends Model
     }
 
     /**
-     * @return HasMany<RelatedCommunicationTrackingToken, $this>
+     * @return HasMany<Model, $this>
      */
     public function trackingTokens(): HasMany
     {
-        return $this->hasMany(app(TrackingRelationModel::class)->token(), 'delivery_id');
+        return $this->hasMany(app(TrackingApi::class)->tokenModelClass(), 'delivery_id');
     }
 
     protected static function booted(): void

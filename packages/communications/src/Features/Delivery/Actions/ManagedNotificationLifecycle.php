@@ -15,6 +15,7 @@ use AIArmada\Communications\EntryPoints\Jobs\DispatchManagedNotificationJob;
 use AIArmada\Communications\Enums\DeliveryStatus;
 use AIArmada\Communications\Enums\RecipientRole;
 use AIArmada\Communications\Exceptions\DuplicateCommunicationException;
+use AIArmada\Communications\Features\Aggregate\Api\AggregateApi;
 use AIArmada\Communications\Features\Aggregate\Api\CommunicationCancellation;
 use AIArmada\Communications\Features\Aggregate\Api\ManagedCommunicationRedrive;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationAttempt;
@@ -37,6 +38,7 @@ final readonly class ManagedNotificationLifecycle
         private DispatchManagedNotificationAction $dispatchNotification,
         private DeliveryFencing $deliveryFencing,
         private PersistDeliveryFencingAction $fencingPersistence,
+        private AggregateApi $aggregateApi,
     ) {}
 
     public function adoptOrDispatch(
@@ -84,14 +86,12 @@ final readonly class ManagedNotificationLifecycle
                     throw new InvalidArgumentException('Managed communication idempotency key belongs to a different communication context.');
                 }
 
-                $recipientIds = $locked['communication']->recipients()
-                    ->forOwner()
-                    ->where('recipient_type', $recipient->getMorphClass())
-                    ->where('recipient_id', (string) $recipient->getKey())
-                    ->where('role', RecipientRole::To->value)
-                    ->pluck('id')
-                    ->map(static fn ($id): string => (string) $id)
-                    ->all();
+                $recipientIds = $this->aggregateApi->recipientIdsForCommunication(
+                    (string) $locked['communication']->getKey(),
+                    $recipient->getMorphClass(),
+                    (string) $recipient->getKey(),
+                    RecipientRole::To->value,
+                );
 
                 if ($locked['deliveries']->contains(static fn (CommunicationDelivery $delivery): bool => ! in_array((string) $delivery->recipient_id, $recipientIds, true))) {
                     throw new InvalidArgumentException('Managed communication idempotency key belongs to a different recipient.');

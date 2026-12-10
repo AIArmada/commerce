@@ -6,7 +6,7 @@ namespace AIArmada\Communications\Features\Tracking\Models;
 
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
-use AIArmada\Communications\Runtime\DeliveryRelationModels;
+use AIArmada\Communications\Features\Delivery\Api\DeliveryApi;
 use Carbon\CarbonImmutable;
 use Eloquent;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -31,10 +31,8 @@ use Illuminate\Support\Carbon;
  * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read RelatedCommunicationDelivery $delivery
+ * @property-read Model $delivery
  * @property-read Model|Eloquent $owner
- *
- * @phpstan-type RelatedCommunicationDelivery \AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery
  */
 final class CommunicationTrackingToken extends Model
 {
@@ -74,10 +72,10 @@ final class CommunicationTrackingToken extends Model
     }
 
     /**
-     * @return BelongsTo<RelatedCommunicationDelivery, $this>
+     * @return BelongsTo<Model, $this>
      */
     public function delivery(): BelongsTo
     {
-        return $this->belongsTo(app(DeliveryRelationModels::class)->delivery(), 'delivery_id');
+        return $this->belongsTo(app(DeliveryApi::class)->deliveryModelClass(), 'delivery_id');
     }
 }

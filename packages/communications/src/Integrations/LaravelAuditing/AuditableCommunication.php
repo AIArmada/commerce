@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\Communications\Integrations\LaravelAuditing;
 
-use AIArmada\Communications\Runtime\PreferenceAuditModel;
-use AIArmada\Communications\Runtime\SuppressionAuditModel;
-use AIArmada\Communications\Runtime\TemplateRelationModels;
+use AIArmada\Communications\Features\RecipientRouting\Api\RecipientRoutingApi;
+use AIArmada\Communications\Features\Suppressions\Api\SuppressionsApi;
+use AIArmada\Communications\Features\Templates\Api\TemplatesApi;
 use OwenIt\Auditing\Auditable;
 
 trait AuditableCommunication
@@ -38,10 +38,10 @@ trait AuditableCommunication
     private function isAuditableModel(): bool
     {
         $auditableModels = [
-            app(TemplateRelationModels::class)->template(),
-            app(TemplateRelationModels::class)->version(),
-            app(PreferenceAuditModel::class)->preference(),
-            app(SuppressionAuditModel::class)->suppression(),
+            app(TemplatesApi::class)->templateModelClass(),
+            app(TemplatesApi::class)->versionModelClass(),
+            app(RecipientRoutingApi::class)->preferenceModelClass(),
+            app(SuppressionsApi::class)->suppressionModelClass(),
         ];
 
         return in_array(static::class, $auditableModels, true);

@@ -27,11 +27,9 @@ use AIArmada\Communications\Features\Aggregate\Models\CommunicationBatch;
 use AIArmada\Communications\Features\Aggregate\Models\CommunicationThread;
 use AIArmada\Communications\Features\Aggregate\Policies\CommunicationBatchPolicy;
 use AIArmada\Communications\Features\Aggregate\Policies\CommunicationThreadPolicy;
-use AIArmada\Communications\Features\Aggregate\Queries\AggregateRelationModelsResolver;
 use AIArmada\Communications\Features\Aggregate\Queries\EloquentAggregateApi;
 use AIArmada\Communications\Features\Aggregate\Queries\ValidateDeliveryReferences;
 use AIArmada\Communications\Platform\FeatureModule as FeatureModuleContract;
-use AIArmada\Communications\Runtime\AggregateRelationModels;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
 
@@ -39,7 +37,6 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
-        $app->bind(AggregateRelationModels::class, AggregateRelationModelsResolver::class);
         $app->bind(DeliveryReferenceValidator::class, ValidateDeliveryReferences::class);
         $app->bind(CommunicationCancellation::class, CancelCommunicationAction::class);
         $app->bind(CommunicationDependentsCleaner::class, CleanupCommunicationDependents::class);

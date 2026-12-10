@@ -7,8 +7,8 @@ namespace AIArmada\Communications\Features\Aggregate\Models;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Communications\Enums\RecipientRole;
+use AIArmada\Communications\Features\Delivery\Api\DeliveryApi;
 use AIArmada\Communications\Models\Communication;
-use AIArmada\Communications\Runtime\DeliveryRelationModels;
 use Eloquent;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -37,11 +37,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read Communication $communication
  * @property-read Model|Eloquent $recipient
- * @property-read Collection<int, RelatedCommunicationDelivery> $deliveries
+ * @property-read Collection<int, Model> $deliveries
  * @property-read Collection<int, CommunicationContent> $contents
  * @property-read Model|Eloquent $owner
- *
- * @phpstan-type RelatedCommunicationDelivery \AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery
  */
 final class CommunicationRecipient extends Model
 {
@@ -92,11 +90,11 @@ final class CommunicationRecipient extends Model
     }
 
     /**
-     * @return HasMany<RelatedCommunicationDelivery, $this>
+     * @return HasMany<Model, $this>
      */
     public function deliveries(): HasMany
     {
-        return $this->hasMany(app(DeliveryRelationModels::class)->delivery(), 'recipient_id');
+        return $this->hasMany(app(DeliveryApi::class)->deliveryModelClass(), 'recipient_id');
     }
 
     /**

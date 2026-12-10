@@ -74,7 +74,8 @@ final readonly class AttachCommunicationReferenceAction implements Communication
         string $referenceId,
         ?string $role,
     ): ?CommunicationReference {
-        return $communication->references()
+        return CommunicationReference::query()
+            ->where('communication_id', $communication->getKey())
             ->where('reference_type', $referenceType)
             ->where('reference_id', $referenceId)
             ->where('role', $role)

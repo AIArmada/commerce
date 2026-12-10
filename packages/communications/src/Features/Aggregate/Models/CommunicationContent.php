@@ -6,8 +6,8 @@ namespace AIArmada\Communications\Features\Aggregate\Models;
 
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
+use AIArmada\Communications\Features\Templates\Api\TemplatesApi;
 use AIArmada\Communications\Models\Communication;
-use AIArmada\Communications\Runtime\TemplateRelationModels;
 use Carbon\CarbonImmutable;
 use Eloquent;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -37,12 +37,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read Communication $communication
  * @property-read CommunicationRecipient|null $recipient
- * @property-read RelatedCommunicationTemplate|null $template
- * @property-read RelatedCommunicationTemplateVersion|null $templateVersion
+ * @property-read Model|null $template
+ * @property-read Model|null $templateVersion
  * @property-read Model|Eloquent $owner
- *
- * @phpstan-type RelatedCommunicationTemplate \AIArmada\Communications\Features\Templates\Models\CommunicationTemplate
- * @phpstan-type RelatedCommunicationTemplateVersion \AIArmada\Communications\Features\Templates\Models\CommunicationTemplateVersion
  */
 final class CommunicationContent extends Model
 {
@@ -98,18 +95,18 @@ final class CommunicationContent extends Model
     }
 
     /**
-     * @return BelongsTo<RelatedCommunicationTemplate, $this>
+     * @return BelongsTo<Model, $this>
      */
     public function template(): BelongsTo
     {
-        return $this->belongsTo(app(TemplateRelationModels::class)->template(), 'template_id');
+        return $this->belongsTo(app(TemplatesApi::class)->templateModelClass(), 'template_id');
     }
 
     /**
-     * @return BelongsTo<RelatedCommunicationTemplateVersion, $this>
+     * @return BelongsTo<Model, $this>
      */
     public function templateVersion(): BelongsTo
     {
-        return $this->belongsTo(app(TemplateRelationModels::class)->version(), 'template_version_id');
+        return $this->belongsTo(app(TemplatesApi::class)->versionModelClass(), 'template_version_id');
     }
 }
