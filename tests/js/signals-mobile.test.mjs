@@ -65,10 +65,15 @@ for (const platform of ['ios', 'android']) {
         await old.screen('old-account');
         const next = await createMobileSignals({ ...options, anonymousId: 'visitor-b', consentRevision: 'c'.repeat(64) });
         await next.screen('new-account');
+        assert.equal(await old.screen('old-client-after-switch'), false);
+        await old.revoke();
+        assert.equal(JSON.parse([...values.values()][0]).anonymousId, 'visitor-b');
+        assert.equal(JSON.parse([...values.values()][0]).queue[0].event.properties.screen, 'new-account');
         online = true;
+        await old.flush();
         await next.flush();
         assert.ok(!requests.flatMap(request => request.events).some(event => event.properties?.screen === 'old-account'));
-        await old.revoke();
+        assert.ok(!requests.flatMap(request => request.events).some(event => event.properties?.screen === 'old-client-after-switch'));
         await next.revoke();
         assert.equal(values.size, 0);
     });

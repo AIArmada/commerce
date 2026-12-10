@@ -32,6 +32,9 @@ const identifier = /^[A-Za-z0-9._:-]{1,255}$/;
 const forbiddenProperty = /(?:password|secret|token|credential|email|phone|address|latitude|longitude|authorization|cookie|user.?id|account.?id|device.?id|advertis|search.?term|query|url)/i;
 type Primitive = string | number | boolean;
 
+type MobileQueueLease = { client: Awaited<ReturnType<typeof initializeMobileSignals>>['client']; retire: () => Promise<void> };
+const mobileQueueLeases = new Map<string, Promise<MobileQueueLease>>();
+
 export async function createMobileSignals(options: MobileSignalsOptions) {
     const endpoint = new URL(options.endpoint);
     if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash ||
@@ -42,9 +45,28 @@ export async function createMobileSignals(options: MobileSignalsOptions) {
         throw new Error('Mobile telemetry requires HTTPS, valid host identifiers and an active consent grant.');
     }
 
+    const key = 'signals:mobile:' + options.writeKey;
+    const previous = mobileQueueLeases.get(key);
+    const lease: Promise<MobileQueueLease> = (async () => {
+        const old = await previous?.catch(() => null);
+        await old?.retire();
+        return initializeMobileSignals(options, endpoint, key, () => {
+            if (mobileQueueLeases.get(key) === lease) mobileQueueLeases.delete(key);
+        });
+    })();
+    mobileQueueLeases.set(key, lease);
+
+    try {
+        return (await lease).client;
+    } catch (error) {
+        if (mobileQueueLeases.get(key) === lease) mobileQueueLeases.delete(key);
+        throw error;
+    }
+}
+
+async function initializeMobileSignals(options: MobileSignalsOptions, endpoint: URL, key: string, release: () => void) {
     const now = options.now ?? Date.now;
     const inactivity = Math.max(60000, Math.min(3600000, options.inactivityMilliseconds ?? 1800000));
-    const key = 'signals:mobile:' + options.writeKey;
     const stored = await options.storage.getItem(key);
     const customKeys = new Set((options.customPropertyKeys ?? []).filter(name => marker.test(name) && !forbiddenProperty.test(name)));
     let initialQueue: QueuedSignal[] = [];
@@ -58,6 +80,7 @@ export async function createMobileSignals(options: MobileSignalsOptions) {
     }
 
     let active = true;
+    let retired = false;
     let foregrounded = true;
     let lastActivity = now();
     let sessionId = options.sessionId;
@@ -65,9 +88,11 @@ export async function createMobileSignals(options: MobileSignalsOptions) {
     let persistence = Promise.resolve();
     let failure: unknown = null;
     const save = (queue: QueuedSignal[]) => {
+        if (retired) return;
+        const keep = queue.length > 0 && active;
         persistence = persistence.catch(() => {}).then(async () => {
             try {
-                if (queue.length && active) {
+                if (keep) {
                     await options.storage.setItem(key, JSON.stringify({ revision: options.consentRevision, anonymousId: options.anonymousId, queue }));
                 } else {
                     await options.storage.removeItem(key);
@@ -149,10 +174,19 @@ export async function createMobileSignals(options: MobileSignalsOptions) {
         return result;
     }
 
+    async function retire() {
+        retired = true;
+        active = false;
+        transport.clear();
+        await persistence;
+    }
+
     async function revoke() {
+        if (retired) return;
         active = false;
         transport.clear();
         await persist();
+        release();
     }
 
     try {
@@ -163,7 +197,7 @@ export async function createMobileSignals(options: MobileSignalsOptions) {
         throw error;
     }
 
-    return Object.freeze({
+    const client = Object.freeze({
         track,
         install: () => record('custom.mobile.install'),
         launch: () => record('custom.mobile.launch'),
@@ -177,6 +211,8 @@ export async function createMobileSignals(options: MobileSignalsOptions) {
         flush: async () => { await transport.flush(); await persist(); },
         revoke,
     });
+
+    return { client, retire };
 }
 
 export type MobileSignals = Awaited<ReturnType<typeof createMobileSignals>>;

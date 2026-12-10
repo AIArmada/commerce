@@ -79,7 +79,7 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
 
         if (getenv('SIGNALS_ENGINE_PROFILE_SQL') === '1') {
             DB::listen(static function (QueryExecuted $event) use (&$groups): void {
-                $verb = strtolower((string) strtok(ltrim($event->sql), ' '));
+                $verb = mb_strtolower((string) strtok(mb_ltrim($event->sql), ' '));
                 preg_match('/\\b(?:from|into|update)\\s+"?([a-zA-Z0-9_]+)"?/i', $event->sql, $match);
                 $key = $verb . ':' . ($match[1] ?? 'other');
                 $groups[$key] ??= ['count' => 0, 'milliseconds' => 0.0];
