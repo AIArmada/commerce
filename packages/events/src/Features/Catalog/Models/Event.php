@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
+use AIArmada\Events\Concerns\HasStates;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Data\ScheduleKind;
 use AIArmada\Events\Database\Factories\EventFactory;
@@ -41,7 +42,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
-use Spatie\ModelStates\HasStates;
 
 /**
  * @property string $id

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Governance\Models;
 
+use AIArmada\Events\Concerns\HasStates;
 use AIArmada\Events\Database\Factories\EventSubmissionFactory;
 use AIArmada\Events\Features\Governance\Actions\DeleteSubmissionDependents;
 use AIArmada\Events\Features\Governance\States\EventModerationStatus\EventModerationStatus as EventModerationStatusState;
@@ -17,7 +18,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
-use Spatie\ModelStates\HasStates;
 
 /**
  * @property string $id

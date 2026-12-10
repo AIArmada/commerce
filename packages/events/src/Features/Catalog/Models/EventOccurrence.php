@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Concerns\ParsesPostgresTimestamps;
 use AIArmada\CommerceSupport\Contracts\InheritsOwnerScope;
 use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use AIArmada\Events\Concerns\HasStates;
 use AIArmada\Events\Contracts\EventLifecycleWorkflow;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Database\Factories\EventOccurrenceFactory;
@@ -36,7 +37,6 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Carbon;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
-use Spatie\ModelStates\HasStates;
 
 /**
  * @property string $id

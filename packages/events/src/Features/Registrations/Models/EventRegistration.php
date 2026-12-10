@@ -6,6 +6,7 @@ namespace AIArmada\Events\Features\Registrations\Models;
 
 use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use AIArmada\Events\Concerns\HasStates;
 use AIArmada\Events\Database\Factories\EventRegistrationFactory;
 use AIArmada\Events\Features\Registrations\Actions\DeleteRegistrationDependents;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Completed;
@@ -32,7 +33,6 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 use LogicException;
-use Spatie\ModelStates\HasStates;
 
 /**
  * @property string $id
