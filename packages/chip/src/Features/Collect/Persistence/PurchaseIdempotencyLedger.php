@@ -13,7 +13,6 @@ use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Facades\DB;
 
 final class PurchaseIdempotencyLedger
 {
@@ -113,55 +112,53 @@ final class PurchaseIdempotencyLedger
     {
         $this->assertOwnerContext();
 
-        DB::transaction(function () use ($ledger, $purchase): void {
-            $stub = Purchase::query()->forOwner(OwnerContext::CURRENT, false)
-                ->whereKey($ledger->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
+        $stub = Purchase::query()->forOwner(OwnerContext::CURRENT, false)
+            ->whereKey($ledger->getKey())
+            ->lockForUpdate()
+            ->firstOrFail();
 
-            $entry = $this->entry($stub);
-            $entry['response'] = $purchase->toArray();
+        $entry = $this->entry($stub);
+        $entry['response'] = $purchase->toArray();
 
-            $visible = Purchase::query()->forOwner(OwnerContext::CURRENT, false)
-                ->whereKey($purchase->id)
-                ->lockForUpdate()
-                ->first();
+        $visible = Purchase::query()->forOwner(OwnerContext::CURRENT, false)
+            ->whereKey($purchase->id)
+            ->lockForUpdate()
+            ->first();
 
-            if ($visible instanceof Purchase && (string) $visible->getKey() !== (string) $stub->getKey()) {
-                $visibleMetadata = $visible->getAttribute('metadata');
-                $metadata = is_array($visibleMetadata) ? $visibleMetadata : [];
-                $metadata[self::METADATA_KEY] = $entry;
-
-                $visible->forceFill([
-                    'idempotency_scope_hash' => $stub->getAttribute('idempotency_scope_hash'),
-                    'metadata' => $metadata,
-                    'status' => $this->terminalStatus($visible->getAttribute('status'), $purchase->status),
-                    'updated_on' => max((int) $visible->getRawOriginal('updated_on'), $purchase->updated_on),
-                ]);
-
-                $this->deleteLedger($stub);
-
-                Purchase::withoutEvents(function () use ($visible): void {
-                    $visible->save();
-                });
-
-                return;
-            }
-
-            $stubMetadata = $stub->getAttribute('metadata');
-            $metadata = is_array($stubMetadata) ? $stubMetadata : [];
+        if ($visible instanceof Purchase && (string) $visible->getKey() !== (string) $stub->getKey()) {
+            $visibleMetadata = $visible->getAttribute('metadata');
+            $metadata = is_array($visibleMetadata) ? $visibleMetadata : [];
             $metadata[self::METADATA_KEY] = $entry;
 
-            $stub->forceFill([
-                'id' => $purchase->id,
+            $visible->forceFill([
+                'idempotency_scope_hash' => $stub->getAttribute('idempotency_scope_hash'),
                 'metadata' => $metadata,
-                'status' => $this->terminalStatus($stub->getAttribute('status'), $purchase->status),
-                'updated_on' => $purchase->updated_on,
+                'status' => $this->terminalStatus($visible->getAttribute('status'), $purchase->status),
+                'updated_on' => max((int) $visible->getRawOriginal('updated_on'), $purchase->updated_on),
             ]);
 
-            Purchase::withoutEvents(function () use ($stub): void {
-                $stub->save();
+            $this->deleteLedger($stub);
+
+            Purchase::withoutEvents(function () use ($visible): void {
+                $visible->save();
             });
+
+            return;
+        }
+
+        $stubMetadata = $stub->getAttribute('metadata');
+        $metadata = is_array($stubMetadata) ? $stubMetadata : [];
+        $metadata[self::METADATA_KEY] = $entry;
+
+        $stub->forceFill([
+            'id' => $purchase->id,
+            'metadata' => $metadata,
+            'status' => $this->terminalStatus($stub->getAttribute('status'), $purchase->status),
+            'updated_on' => $purchase->updated_on,
+        ]);
+
+        Purchase::withoutEvents(function () use ($stub): void {
+            $stub->save();
         });
     }
 
@@ -196,22 +193,20 @@ final class PurchaseIdempotencyLedger
     {
         $this->assertOwnerContext();
 
-        return DB::transaction(function () use ($reservationId): bool {
-            $stub = Purchase::query()->forOwner(OwnerContext::CURRENT, false)
-                ->whereKey($reservationId)
-                ->whereNotNull('idempotency_scope_hash')
-                ->whereNull('metadata->chip_idempotency->response')
-                ->lockForUpdate()
-                ->first();
+        $stub = Purchase::query()->forOwner(OwnerContext::CURRENT, false)
+            ->whereKey($reservationId)
+            ->whereNotNull('idempotency_scope_hash')
+            ->whereNull('metadata->chip_idempotency->response')
+            ->lockForUpdate()
+            ->first();
 
-            if ($stub === null || ! $this->isExpiredReservation($stub, $this->entry($stub))) {
-                return false;
-            }
+        if ($stub === null || ! $this->isExpiredReservation($stub, $this->entry($stub))) {
+            return false;
+        }
 
-            $this->deleteLedger($stub);
+        $this->deleteLedger($stub);
 
-            return true;
-        });
+        return true;
     }
 
     public function countExpiredReservations(int $limit = 1000): int

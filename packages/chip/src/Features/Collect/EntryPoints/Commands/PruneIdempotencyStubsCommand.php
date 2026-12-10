@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Chip\Features\Collect\EntryPoints\Commands;
 
+use AIArmada\Chip\Features\Collect\Actions\ReleasePurchaseIdempotencyReservation;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\Chip\Features\Collect\Persistence\PurchaseIdempotencyLedger;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -22,7 +23,7 @@ final class PruneIdempotencyStubsCommand extends Command
 
     protected $description = 'Inspect expired purchase reservations or release a reconciled reservation';
 
-    public function handle(PurchaseIdempotencyLedger $ledger): int
+    public function handle(PurchaseIdempotencyLedger $ledger, ReleasePurchaseIdempotencyReservation $releaseReservation): int
     {
         $limit = max(1, (int) $this->option('limit'));
         $dryRun = (bool) $this->option('dry-run');
@@ -42,7 +43,7 @@ final class PruneIdempotencyStubsCommand extends Command
                 return self::FAILURE;
             }
 
-            if (! $ledger->releaseReconciledReservation($reservationId)) {
+            if (! $releaseReservation->handle($reservationId)) {
                 $this->error('No expired unrecorded reservation was found for this owner.');
 
                 return self::FAILURE;

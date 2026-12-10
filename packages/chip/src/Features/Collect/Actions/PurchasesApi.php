@@ -19,6 +19,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 final readonly class PurchasesApi extends CollectApi implements PurchaseOperations
@@ -197,7 +198,10 @@ final readonly class PurchasesApi extends CollectApi implements PurchaseOperatio
             $data,
         );
         $purchase = $this->postCreate($data, $idempotencyKey);
-        $this->purchaseIdempotencyLedger->record($ledger, $purchase);
+
+        DB::transaction(function () use ($ledger, $purchase): void {
+            $this->purchaseIdempotencyLedger->record($ledger, $purchase);
+        });
 
         return $purchase;
     }
