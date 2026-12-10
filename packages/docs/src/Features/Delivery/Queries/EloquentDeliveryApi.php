@@ -8,7 +8,6 @@ use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Docs\Features\Delivery\Actions\DocEmailService;
 use AIArmada\Docs\Features\Delivery\Actions\ManageDocEmailTemplates;
 use AIArmada\Docs\Features\Delivery\Api\DeliveryApi;
-use AIArmada\Docs\Features\Delivery\Models\DocEmail;
 use AIArmada\Docs\Features\Delivery\Models\DocEmailTemplate;
 
 final readonly class EloquentDeliveryApi implements DeliveryApi
@@ -21,11 +20,6 @@ final readonly class EloquentDeliveryApi implements DeliveryApi
     public function emailTemplateModelClass(): string
     {
         return DocEmailTemplate::class;
-    }
-
-    public function emailModelClass(): string
-    {
-        return DocEmail::class;
     }
 
     public function createEmailTemplate(array $data): string

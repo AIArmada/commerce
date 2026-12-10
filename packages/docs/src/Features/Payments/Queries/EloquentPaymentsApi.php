@@ -8,7 +8,6 @@ use AIArmada\Docs\Features\Payments\Actions\EditDocPayment;
 use AIArmada\Docs\Features\Payments\Actions\RecordDocPayment;
 use AIArmada\Docs\Features\Payments\Api\PaymentsApi;
 use AIArmada\Docs\Features\Payments\Models\DocPayment;
-use AIArmada\Docs\Models\Doc;
 
 final readonly class EloquentPaymentsApi implements PaymentsApi
 {
@@ -30,22 +29,5 @@ final readonly class EloquentPaymentsApi implements PaymentsApi
     public function editPayment(string $docId, string $paymentId, array $data): void
     {
         $this->editor->edit($docId, $paymentId, $data);
-    }
-
-    public function findPaymentForDocument(string $docId, string $paymentId): ?string
-    {
-        $payment = Doc::query()->findOrFail($docId)->payments()->find($paymentId);
-
-        return $payment instanceof DocPayment ? (string) $payment->getKey() : null;
-    }
-
-    public function paymentBelongsToDocument(string $docId, string $paymentId): bool
-    {
-        return $this->findPaymentForDocument($docId, $paymentId) !== null;
-    }
-
-    public function paymentDocumentId(string $paymentId): string
-    {
-        return (string) DocPayment::query()->findOrFail($paymentId)->doc_id;
     }
 }

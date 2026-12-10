@@ -13,10 +13,4 @@ interface PaymentsApi
 
     /** @param array<string, mixed> $data */
     public function editPayment(string $docId, string $paymentId, array $data): void;
-
-    public function findPaymentForDocument(string $docId, string $paymentId): ?string;
-
-    public function paymentBelongsToDocument(string $docId, string $paymentId): bool;
-
-    public function paymentDocumentId(string $paymentId): string;
 }

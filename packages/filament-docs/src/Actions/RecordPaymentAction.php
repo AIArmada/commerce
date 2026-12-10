@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentDocs\Actions;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
-use AIArmada\Docs\Contracts\DocumentPaymentRecorder;
+use AIArmada\Docs\Features\Payments\Api\PaymentsApi;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\States\Overdue;
 use AIArmada\Docs\States\PartiallyPaid;
@@ -109,7 +109,7 @@ final readonly class RecordPaymentAction
         $amountMinor = PaymentAmount::parse($data['amount_minor'] ?? null);
 
         try {
-            app(DocumentPaymentRecorder::class)->record((string) $record->getKey(), [
+            app(PaymentsApi::class)->recordPayment((string) $record->getKey(), [
                 'amount_minor' => $amountMinor,
                 'currency' => $record->currency,
                 'payment_method' => $data['payment_method'],

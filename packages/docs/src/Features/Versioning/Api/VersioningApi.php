@@ -10,8 +10,6 @@ interface VersioningApi
 
     public function restoreVersion(string $versionId, ?string $summary = null): void;
 
-    public function versionDocumentId(string $versionId): string;
-
     /** @return array<string, mixed> */
     public function versionSnapshot(string $versionId): array;
 }

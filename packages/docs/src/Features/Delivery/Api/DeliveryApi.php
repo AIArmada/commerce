@@ -8,8 +8,6 @@ interface DeliveryApi
 {
     public function emailTemplateModelClass(): string;
 
-    public function emailModelClass(): string;
-
     /** @param array<string, mixed> $data */
     public function createEmailTemplate(array $data): string;
 

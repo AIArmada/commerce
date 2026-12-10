@@ -24,11 +24,6 @@ final readonly class EloquentVersioningApi implements VersioningApi
         $this->versions->restore($versionId, $summary);
     }
 
-    public function versionDocumentId(string $versionId): string
-    {
-        return (string) DocVersion::query()->findOrFail($versionId)->doc_id;
-    }
-
     public function versionSnapshot(string $versionId): array
     {
         $snapshot = DocVersion::query()->findOrFail($versionId)->snapshot;
