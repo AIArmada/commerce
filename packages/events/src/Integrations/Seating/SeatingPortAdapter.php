@@ -168,7 +168,7 @@ final class SeatingPortAdapter implements SeatingPort
                 throw new SeatMapNotFoundException('No active seat map found for the event scope.');
             }
 
-            if ((new $seatMapClass)->getConnectionName() !== $pass->connectionName) {
+            if ((new $seatMapClass)->getConnection()->getName() !== $pass->connectionName) {
                 throw new InvalidArgumentException('The pass and seat map must share a database connection.');
             }
 

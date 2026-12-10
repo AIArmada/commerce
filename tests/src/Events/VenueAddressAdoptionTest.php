@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
-use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Catalog\Models\Event;
@@ -14,6 +13,7 @@ use AIArmada\Events\Features\Venues\Models\Venue;
 use AIArmada\Events\Features\Venues\Models\VenueFacility;
 use AIArmada\Events\Features\Venues\Models\VenueSpace;
 use AIArmada\Events\Features\Venues\Models\VenueSpaceType;
+use AIArmada\Events\Traits\HasAddresses;
 use Illuminate\Support\Facades\DB;
 
 it('adopts HasAddresses on every venue and facility model', function (): void {

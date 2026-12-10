@@ -235,7 +235,7 @@ final readonly class EloquentPassesApi implements PassesApi
             id: (string) $pass->getKey(),
             morphType: $pass->getMorphClass(),
             passNo: $pass->pass_no !== null ? (string) $pass->pass_no : null,
-            connectionName: $pass->getConnectionName(),
+            connectionName: $pass->getConnection()->getName(),
             sessionId: $pass->session_id !== null ? (string) $pass->session_id : null,
             occurrenceId: $pass->occurrence_id !== null ? (string) $pass->occurrence_id : null,
             ticketableType: $ticketable instanceof Model ? $ticketable->getMorphClass() : null,
