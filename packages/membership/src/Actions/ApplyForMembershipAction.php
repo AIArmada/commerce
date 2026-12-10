@@ -11,7 +11,6 @@ use AIArmada\Membership\Exceptions\PendingApplicationExistsException;
 use AIArmada\Membership\Models\MembershipApplication;
 use AIArmada\Membership\Persistence\MembershipUniqueViolation;
 use AIArmada\Membership\Queries\MembershipApplicationMapper;
-use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Membership\Support\MembershipRequestConflictGuard;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use AIArmada\Membership\Support\MembershipUserModel;

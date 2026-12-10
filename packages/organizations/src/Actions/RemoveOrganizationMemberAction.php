@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Organizations\Actions;
 
+use AIArmada\Membership\Actions\LockedMembershipSubject;
 use AIArmada\Membership\Actions\RemoveMemberAction;
-use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Organizations\Authorization\OrganizationAuthorization;
 use AIArmada\Organizations\Models\Organization;
 use Illuminate\Database\Eloquent\Model;

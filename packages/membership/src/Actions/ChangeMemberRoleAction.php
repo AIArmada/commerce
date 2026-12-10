@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Membership\Actions;
 
 use AIArmada\Membership\Enums\MemberRole;
-use AIArmada\Membership\Support\LockedMembershipSubject;
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
 

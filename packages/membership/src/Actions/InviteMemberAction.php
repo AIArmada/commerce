@@ -13,7 +13,6 @@ use AIArmada\Membership\Exceptions\PendingInvitationExistsException;
 use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Persistence\MembershipUniqueViolation;
 use AIArmada\Membership\Support\InvitationChannelManager;
-use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Membership\Support\MembershipRequestConflictGuard;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use AIArmada\Membership\Support\MembershipUserModel;

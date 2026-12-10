@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Membership\Support;
+namespace AIArmada\Membership\Actions;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;

@@ -12,7 +12,6 @@ use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Queries\MembershipMembersQuery;
 use AIArmada\Membership\Support\InvitationActorSnapshot;
 use AIArmada\Membership\Support\InvitationChannelManager;
-use AIArmada\Membership\Support\LockedMembershipSubject;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use AIArmada\Membership\Support\MembershipUserModel;
 use Illuminate\Database\Eloquent\Model;
