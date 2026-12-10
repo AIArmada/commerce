@@ -20,8 +20,8 @@ deploying:
 | `AIArmada\Ticketing\Jobs\BulkSendTransferNotificationsJob` | `AIArmada\Ticketing\Features\Passes\EntryPoints\Jobs\BulkSendTransferNotificationsJob` |
 | `AIArmada\Ticketing\Listeners\IssuePassesOnFulfillment`, `SendTransferNotifications` | `AIArmada\Ticketing\Features\Passes\EntryPoints\Listeners\*` |
 | `AIArmada\Ticketing\Listeners\ReleaseSeatsOnPass*` | Removed; seat release is driven by the Events commerce listeners and `ReleaseAllocationsAction` |
-| `AIArmada\Ticketing\Services\DefaultPassIssuer` | `AIArmada\Ticketing\Features\Passes\Persistence\PassIssuer` |
-| `AIArmada\Ticketing\Services\DefaultPassTransferService` | `AIArmada\Ticketing\Features\Passes\Persistence\PassTransferWriter` |
+| `AIArmada\Ticketing\Services\DefaultPassIssuer` | `AIArmada\Ticketing\Features\Passes\Actions\PassIssuer` |
+| `AIArmada\Ticketing\Services\DefaultPassTransferService` | `AIArmada\Ticketing\Features\Passes\Actions\PassTransferWriter` |
 | `AIArmada\Ticketing\Services\DefaultPassDeliveryService` | `AIArmada\Ticketing\Features\Passes\Services\DefaultPassDeliveryService` |
 | `AIArmada\Ticketing\Enums\PricingMode` | `AIArmada\Ticketing\Data\PricingMode` |
 | `AIArmada\Ticketing\Support\PassIssuanceContext` | `AIArmada\Ticketing\Data\PassIssuanceContext` |

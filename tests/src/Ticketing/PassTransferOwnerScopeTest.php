@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
+use AIArmada\Ticketing\Features\Passes\Actions\PassTransferWriter;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use AIArmada\Ticketing\Features\Passes\Models\PassHolder;
-use AIArmada\Ticketing\Features\Passes\Persistence\PassTransferWriter;
 use Illuminate\Auth\Access\AuthorizationException;
 
 final class TransferOwnerScopeDisabledPass extends Pass

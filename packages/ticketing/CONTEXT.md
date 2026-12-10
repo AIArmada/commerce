@@ -44,7 +44,7 @@ keywords:
 
 ## Key surfaces
 - Models: `Pass`, `PassHolder`, `PassTransfer`, `TicketType`, `TicketTypeComponent`, `TicketTypeProduct`, `TicketTypeSeatingOption`
-- Actions/Services: `Features/TicketTypes/Actions/*`, `Features/Passes/Actions/*`, `Features/Passes/Persistence/PassIssuer`, `Features/Passes/Services/DefaultPassDeliveryService`
+- Actions/Services: `Features/TicketTypes/Actions/*`, `Features/Passes/Actions/*`, `Features/Passes/Actions/PassIssuer`, `Features/Passes/Services/DefaultPassDeliveryService`
 - Feature APIs: `Features/TicketTypes/Api/TicketTypeApi`, `Features/Passes/Api/PassesApi` (read), `Features/Passes/Api/PassesWriteApi` (write)
 - Config `ticketing.php`: `defaults`, `ticketable_types`, `allowed_ticketable_types`, `transfers`, `issuance`, `holders`, `cart`, `notifications`, `features`, `owner`
 - Database identity: models own fixed logical tables `ticket_types`, `ticket_type_components`, `ticket_type_products`, `ticket_type_seating_options`, `ticket_passes`, `ticket_pass_holders`, `ticket_pass_transfers`; physical prefixes come from the Laravel connection.
