@@ -6,9 +6,9 @@ namespace AIArmada\Commerce\Tests\Shipping\Feature\Models;
 
 use AIArmada\Shipping\Data\CarrierOperationResult;
 use AIArmada\Shipping\Enums\ShipmentOperationStatus;
+use AIArmada\Shipping\Features\Shipments\Actions\ShipmentOperationWriter;
 use AIArmada\Shipping\Features\Shipments\Models\Shipment;
 use AIArmada\Shipping\Features\Shipments\Models\ShipmentOperation;
-use AIArmada\Shipping\Features\Shipments\Persistence\ShipmentOperationWriter;
 use InvalidArgumentException;
 use RuntimeException;
 

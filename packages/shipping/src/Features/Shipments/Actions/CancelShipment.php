@@ -10,7 +10,6 @@ use AIArmada\Shipping\Exceptions\ShipmentNotCancellableException;
 use AIArmada\Shipping\Features\Shipments\Events\ShipmentCancelled;
 use AIArmada\Shipping\Features\Shipments\Events\ShipmentStatusChanged;
 use AIArmada\Shipping\Features\Shipments\Models\Shipment;
-use AIArmada\Shipping\Features\Shipments\Persistence\ShipmentOperationWriter;
 use AIArmada\Shipping\Features\Shipments\States\Cancelled;
 use AIArmada\Shipping\ShippingManager;
 use Carbon\CarbonImmutable;

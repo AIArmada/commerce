@@ -10,7 +10,7 @@ use AIArmada\CommerceSupport\Traits\FormatsMoney;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Shipping\Concerns\HasStates;
-use AIArmada\Shipping\Features\Shipments\Persistence\DeleteShipmentChildren;
+use AIArmada\Shipping\Features\Shipments\Actions\DeleteShipmentChildren;
 use AIArmada\Shipping\Features\Shipments\States\ShipmentStatus;
 use Carbon\CarbonInterface;
 use DomainException;

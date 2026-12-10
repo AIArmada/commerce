@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Shipping\Features\Returns\Persistence;
+namespace AIArmada\Shipping\Features\Returns\Actions;
 
 use AIArmada\Shipping\Features\Returns\Models\ReturnAuthorization;
 use Illuminate\Support\Facades\DB;
