@@ -21,19 +21,24 @@ final class ReportActor
 
     public static function groupedEvents(Builder $query): Builder
     {
+        // An event without a linked identity or session is itself a unique actor.
+        // Count those events in one bucket instead of grouping by millions of unique UUIDs.
+        $linkedActor = 'COALESCE(signal_identity_id, signal_session_id)';
+
         return $query->select('tracked_property_id')
             ->selectRaw(self::EVENT_KIND . ' AS actor_kind')
-            ->selectRaw(self::EVENT_ID . ' AS actor_id')
-            ->selectRaw("BOOL_OR(event_category = 'conversion') AS converted")
-            ->groupByRaw(self::EVENT_KEY);
+            ->selectRaw($linkedActor . ' AS actor_id')
+            ->selectRaw('COUNT(*) AS actor_events')
+            ->selectRaw("COUNT(*) FILTER (WHERE event_category = 'conversion') AS actor_conversions")
+            ->groupByRaw('tracked_property_id, ' . self::EVENT_KIND . ', ' . $linkedActor);
     }
 
     public static function countGroupedActors(Builder $query): Builder
     {
-        return $query->getConnection()->query()->fromSub($query, 'actors')
+        return $query->newQuery()->fromSub($query, 'actors')
             ->selectRaw("COUNT(*) FILTER (WHERE actor_kind = 'identity') AS identities")
-            ->selectRaw('COUNT(*) AS visitors')
-            ->selectRaw('COUNT(*) FILTER (WHERE converted) AS converted_visitors');
+            ->selectRaw("COALESCE(SUM(CASE WHEN actor_kind = 'event' THEN actor_events ELSE 1 END), 0) AS visitors")
+            ->selectRaw("COALESCE(SUM(CASE WHEN actor_kind = 'event' THEN actor_conversions WHEN actor_conversions > 0 THEN 1 ELSE 0 END), 0) AS converted_visitors");
     }
 
     public static function conversionRate(int $convertedVisitors, int $visitors): float

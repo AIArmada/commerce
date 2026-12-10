@@ -12,6 +12,7 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\CrossTenantQuery;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Support\ConsentProof;
+use AIArmada\Signals\Features\Ingestion\Support\PrepareSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Support\SignalPropertyFilter;
 use AIArmada\Signals\Support\DuplicateKeyViolation;
 use AIArmada\Signals\Support\RecordingTransaction;
@@ -155,13 +156,19 @@ final readonly class IdentifySignalIdentity
             }
         }
 
+        $resolvedTraits = $linked ? ($traits ?? $identity->traits) : null;
+
+        if ($resolvedTraits !== null && ! $grant->allows('marketing', CarbonImmutable::now())) {
+            $resolvedTraits = PrepareSignalEvent::withoutMarketingTraits($resolvedTraits);
+        }
+
         $identity->fill([
             'consent_id' => $grant->id,
             'email' => $linked ? ($payload['email'] ?? $identity->email) : null,
             'external_id' => $linked ? ($payload['external_id'] ?? $identity->external_id) : null,
             'anonymous_id' => $identity->anonymous_id ?? $anonymousId,
             'anonymous_aliases' => $linked && $aliases !== [] ? $aliases : null,
-            'traits' => $linked ? ($traits ?? $identity->traits) : null,
+            'traits' => $resolvedTraits,
             'first_seen_at' => $this->earliestObservation($identity->first_seen_at, $seenAt),
             'last_seen_at' => $this->latestObservation($identity->last_seen_at, $seenAt),
             'auth_user_type' => $linked ? ($authUserType ?? $identity->auth_user_type) : null,

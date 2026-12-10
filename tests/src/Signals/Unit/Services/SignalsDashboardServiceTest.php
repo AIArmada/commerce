@@ -420,7 +420,8 @@ it('reads additive dashboard totals and trends from daily rollups', function ():
         ->and($trend[0]['conversion_rate'])->toBe(50.0)
         ->and($trend[0]['net_revenue'])->toBe(['MYR' => -500])
         ->and($sql)->toContain('signal_daily_metrics')
-        ->and($sql)->toContain('count(distinct (tracked_property_id, signal_identity_id))')
+        ->and($sql)->toContain('group by tracked_property_id, case when signal_identity_id is not null')
+        ->and($sql)->toContain('actor_conversions')
         ->and(collect($queries)->filter(static fn (array $query): bool => str_contains(mb_strtolower($query['query']), 'signal_events'))->count())->toBe(1);
 });
 

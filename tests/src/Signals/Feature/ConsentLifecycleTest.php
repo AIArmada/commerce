@@ -7,6 +7,7 @@ use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Actions\AcceptSignalInbox;
+use AIArmada\Signals\Features\Ingestion\Actions\IdentifySignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalSubject;
@@ -271,4 +272,30 @@ it('scrubs historical declared and nested marketing properties after catalog cha
     expect($other->fresh()->properties)->toEqual($payload['properties'])
         ->and($other->fresh()->marketing_property_keys)->toBe(['offer_label'])
         ->and($property->events()->count())->toBe(3);
+});
+
+it('scrubs marketing traits independently of identity linkage and prevents reintroduction through direct or deferred collection', function (): void {
+    config()->set('signals.features.privacy.property_allowlist', ['*']);
+    $property = consentProperty('consent-marketing-traits');
+    $manage = app(ManageSignalConsent::class);
+    $identify = app(IdentifySignalIdentity::class);
+    $token = $manage->grant($property->id, 'subject-a', ['analytics', 'identity_linkage', 'marketing'], CarbonImmutable::now()->addDay());
+    $otherToken = $manage->grant($property->id, 'subject-b', ['analytics', 'identity_linkage', 'marketing'], CarbonImmutable::now()->addDay());
+    $traits = ['plan' => 'pro', 'details' => ['campaign' => 'spring', 'tier' => 2]];
+    $identity = $identify->handle($property, ['anonymous_id' => 'a', 'external_id' => 'account-a', 'traits' => $traits, 'consent_token' => $token]);
+    $other = $identify->handle($property, ['anonymous_id' => 'b', 'traits' => $traits, 'consent_token' => $otherToken]);
+    expect($identity->traits)->toEqual($traits);
+    $new = $manage->grant($property->id, 'subject-a', ['analytics', 'identity_linkage'], CarbonImmutable::now()->addDay());
+    $expected = ['plan' => 'pro', 'details' => ['tier' => 2]];
+    expect($identity->fresh()->traits)->toEqual($expected)
+        ->and($identity->fresh()->external_id)->toBe('account-a')
+        ->and($other->fresh()->traits)->toEqual($traits);
+
+    $identify->handle($property, ['anonymous_id' => 'a', 'traits' => $traits, 'consent_token' => $new]);
+    expect($identity->fresh()->traits)->toEqual($expected);
+
+    $receipt = app(AcceptSignalInbox::class)->accept($property, ['event_name' => 'custom.traits', 'anonymous_id' => 'a', 'traits' => $traits, 'consent_token' => $new, 'idempotency_key' => 'marketing-traits'], true);
+    expect($receipt['status'])->toBe('pending');
+    expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
+        ->and($identity->fresh()->traits)->toEqual($expected);
 });

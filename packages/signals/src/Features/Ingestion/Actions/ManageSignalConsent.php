@@ -104,6 +104,7 @@ final readonly class ManageSignalConsent implements ConsentAdministration
                         'campaign' => null, 'content' => null, 'term' => null,
                     ]);
                 $this->scrubMarketingProperties($lockedProperty, $consent->id);
+                $this->scrubMarketingTraits($lockedProperty, $consent->id);
             }
 
             if ($consent->exists && ! in_array('precise_location', $purposes, true)) {
@@ -148,6 +149,18 @@ final readonly class ManageSignalConsent implements ConsentAdministration
                 'expires_at' => $expiresAt,
             ])->save();
         });
+    }
+
+    private function scrubMarketingTraits(TrackedProperty $property, string $consentId): void
+    {
+        $query = SignalIdentity::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consentId);
+        (clone $query)->whereNotNull('traits')->eachById(function (SignalIdentity $identity) use ($query): void {
+            $traits = PrepareSignalEvent::withoutMarketingTraits($identity->traits ?? []);
+
+            if ($traits !== $identity->traits) {
+                (clone $query)->whereKey($identity->id)->update(['traits' => $traits === null ? null : json_encode($traits, JSON_THROW_ON_ERROR)]);
+            }
+        }, 200);
     }
 
     private function scrubMarketingProperties(TrackedProperty $property, string $consentId): void

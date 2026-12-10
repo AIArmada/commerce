@@ -128,6 +128,10 @@ final readonly class PrepareSignalEvent
                 unset($payload[$field]);
             }
 
+            if (is_array($payload['traits'] ?? null)) {
+                $payload['traits'] = self::withoutMarketingTraits($payload['traits']);
+            }
+
             if (is_array($payload['properties'] ?? null)) {
                 $properties = $payload['properties'];
 
@@ -168,6 +172,17 @@ final readonly class PrepareSignalEvent
         $properties = array_diff_key($properties, array_fill_keys($this->marketingKeys($name, $properties, $recordedKeys), true));
 
         return array_filter(self::stripMarketing($properties), 'is_string', ARRAY_FILTER_USE_KEY);
+    }
+
+    /**
+     * @param  array<string, mixed>  $traits
+     * @return array<string, mixed>|null
+     */
+    public static function withoutMarketingTraits(array $traits): ?array
+    {
+        $filtered = array_filter(self::stripMarketing($traits), 'is_string', ARRAY_FILTER_USE_KEY);
+
+        return $filtered === [] ? null : $filtered;
     }
 
     /** @param array<mixed> $values
