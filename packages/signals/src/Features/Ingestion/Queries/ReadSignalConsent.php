@@ -121,6 +121,29 @@ final readonly class ReadSignalConsent implements ConsentRead
         return ['property' => $current, 'grants' => $grants];
     }
 
+    /**
+     * @param  array<string, ConsentProof>  $proofs
+     * @return array{property: TrackedProperty, grants: array<string, SignalConsent>}
+     */
+    public function lockBatchProofContexts(TrackedProperty $property, array $proofs): array
+    {
+        $current = $this->lockProperty($property);
+        $ids = array_values(array_unique(array_map(static fn (ConsentProof $proof): string => $proof->consentId, $proofs)));
+        $rows = $this->propertyGrants($current)->whereIn('id', $ids)->orderBy('id')->sharedLock()->get()->keyBy('id');
+        $grants = [];
+
+        foreach ($proofs as $key => $proof) {
+            $grant = $rows->get($proof->consentId);
+            $revision = $grant?->revision();
+
+            if ($grant instanceof SignalConsent && $grant->allows('analytics', CarbonImmutable::now()) && $revision !== null && hash_equals($revision, $proof->revision)) {
+                $grants[$key] = $grant;
+            }
+        }
+
+        return ['property' => $current, 'grants' => $grants];
+    }
+
     /** @param array<string, mixed> $payload */
     public function grantFromContext(LockedSignalContext $context, TrackedProperty $property, array $payload, ?ConsentProof $proof): SignalConsent
     {

@@ -12,6 +12,7 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\CrossTenantQuery;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Support\ConsentProof;
+use AIArmada\Signals\Features\Ingestion\Support\LockedSignalContext;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use Throwable;
@@ -112,21 +113,29 @@ final readonly class ProcessSignalInbox
                 }
 
                 $rows = $query->orderBy('available_at')->orderBy('id')->limit($limit)->lock('FOR UPDATE SKIP LOCKED')->get();
-                $results = [];
+                $proofs = [];
 
                 foreach ($rows as $row) {
-                    $candidate = clone $row;
-
-                    if (! CrossTenantQuery::lockEventKey($property, $row->ingestion_source, $row->idempotency_key, wait: false)) {
-                        $results[] = ['status' => 'skipped', 'receipt_id' => $row->id];
-
-                        continue;
-                    }
-
-                    $results[] = ['status' => $this->processLocked($property, $row), 'receipt_id' => $row->id];
+                    $proofs[$row->id] = new ConsentProof($row->consent_id, $row->consent_revision);
                 }
 
-                return $results;
+                return LockedSignalContext::runDeferredBatch(app(ReadSignalConsent::class), $property, $proofs, function (array $contexts) use ($property, $rows, &$candidate): array {
+                    $results = [];
+
+                    foreach ($rows as $row) {
+                        $candidate = clone $row;
+
+                        if (! CrossTenantQuery::lockEventKey($property, $row->ingestion_source, $row->idempotency_key, wait: false)) {
+                            $results[] = ['status' => 'skipped', 'receipt_id' => $row->id];
+
+                            continue;
+                        }
+
+                        $results[] = ['status' => $this->processLocked($property, $row, $contexts[$row->id] ?? null), 'receipt_id' => $row->id];
+                    }
+
+                    return $results;
+                });
             }, 3);
         } catch (Throwable $exception) {
             if (! $candidate instanceof SignalInbox) {
@@ -138,14 +147,14 @@ final readonly class ProcessSignalInbox
     }
 
     /** @return 'processed'|'discarded'|'quarantined' */
-    private function processLocked(TrackedProperty $property, SignalInbox $row): string
+    private function processLocked(TrackedProperty $property, SignalInbox $row, ?LockedSignalContext $context): string
     {
         try {
-            if ($row->payload === null || $row->owner_type !== $property->owner_type || $row->owner_id !== $property->owner_id) {
+            if ($context === null || $row->payload === null || $row->owner_type !== $property->owner_type || $row->owner_id !== $property->owner_id) {
                 throw new SignalConsentDenied;
             }
 
-            $event = $this->ingest->handle($property, $row->payload, $row->ingestion_source === SignalEvent::INGESTION_SOURCE_TRUSTED, new ConsentProof($row->consent_id, $row->consent_revision));
+            $event = $this->ingest->handle($property, $row->payload, $row->ingestion_source === SignalEvent::INGESTION_SOURCE_TRUSTED, new ConsentProof($row->consent_id, $row->consent_revision), $context);
         } catch (SignalConsentDenied) {
             $this->finish($row, 'discarded', null, 'consent_unavailable');
 

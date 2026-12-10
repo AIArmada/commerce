@@ -49,6 +49,47 @@ final class LockedSignalContext
         }
     }
 
+    /**
+     * @template TResult
+     *
+     * @param  array<string, ConsentProof>  $proofs
+     * @param  Closure(array<string, self>): TResult  $callback
+     * @return TResult
+     */
+    public static function runDeferredBatch(ReadSignalConsent $reader, TrackedProperty $property, array $proofs, Closure $callback): mixed
+    {
+        $connection = $property->getConnection();
+        $level = $connection->transactionLevel();
+
+        if ($level === 0) {
+            throw new LogicException('A locked Signals context requires a transaction.');
+        }
+
+        if ($proofs === []) {
+            return $callback([]);
+        }
+
+        try {
+            ['property' => $locked, 'grants' => $grants] = $reader->lockBatchProofContexts($property, $proofs);
+        } catch (SignalConsentDenied) {
+            return $callback([]);
+        }
+
+        $contexts = [];
+
+        foreach ($grants as $key => $grant) {
+            $contexts[$key] = new self($locked, $grant, $level, $connection->getPdo());
+        }
+
+        try {
+            return $callback($contexts);
+        } finally {
+            foreach ($contexts as $context) {
+                $context->active = false;
+            }
+        }
+    }
+
     private function __clone() {}
 
     public function property(): TrackedProperty

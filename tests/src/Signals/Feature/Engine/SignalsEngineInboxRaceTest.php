@@ -375,3 +375,25 @@ it('rolls back a whole worker chunk before retrying only the receipt whose write
         ->and($property->sessions()->count())->toBe(1)
         ->and(SignalProjectionWork::query()->count())->toBe(2);
 });
+
+it('revalidates each receipt proof independently within a locked worker chunk', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Worker proof batch');
+    $consent = app(ManageSignalConsent::class);
+    $first = $consent->grant($property->id, 'first', ['analytics'], CarbonImmutable::now()->addDay());
+    $second = $consent->grant($property->id, 'second', ['analytics'], CarbonImmutable::now()->addDay());
+    $receipts = app(AcceptSignalInbox::class)->acceptBatch($property, [
+        ['event_name' => 'custom.proof', 'idempotency_key' => 'first', 'consent_token' => $first],
+        ['event_name' => 'custom.proof', 'idempotency_key' => 'second', 'consent_token' => $second],
+        ['event_name' => 'custom.proof', 'idempotency_key' => 'third', 'consent_token' => $first],
+    ], false);
+    SignalInbox::query()->whereKey($receipts[1]['receipt_id'])->update(['consent_revision' => str_repeat('0', 64)]);
+    $result = app(ProcessSignalInbox::class)->run();
+
+    expect($result['processed'])->toBe(2)
+        ->and($result['discarded'])->toBe(1)
+        ->and(SignalInbox::query()->findOrFail($receipts[1]['receipt_id'])->status)->toBe('discarded')
+        ->and(SignalInbox::query()->findOrFail($receipts[1]['receipt_id'])->payload)->toBeNull()
+        ->and($property->events()->count())->toBe(2)
+        ->and(SignalProjectionWork::query()->count())->toBe(2);
+});

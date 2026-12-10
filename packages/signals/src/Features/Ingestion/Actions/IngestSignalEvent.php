@@ -41,7 +41,7 @@ final readonly class IngestSignalEvent
     /**
      * @param  array<string, mixed>  $payload
      */
-    public function handle(TrackedProperty $trackedProperty, array $payload, bool $trusted, ?ConsentProof $proof = null): SignalEvent
+    public function handle(TrackedProperty $trackedProperty, array $payload, bool $trusted, ?ConsentProof $proof = null, ?LockedSignalContext $lockedContext = null): SignalEvent
     {
         [
             'payload' => $payload,
@@ -67,11 +67,12 @@ final readonly class IngestSignalEvent
                 $refundedMinor,
                 $activeDuration,
                 $currency,
-                $proof
+                $proof,
+                $lockedContext,
             ): SignalEvent {
-                return LockedSignalContext::run($this->consent, $trackedProperty, $payload, $proof, function (LockedSignalContext $context) use ($trackedProperty, $payload, $ingestionSource, $sourceEventId, $idempotencyKey, $occurredAt, $revenueMinor, $refundedMinor, $activeDuration, $currency, $proof): SignalEvent {
+                $record = function (LockedSignalContext $context) use ($trackedProperty, $payload, $ingestionSource, $sourceEventId, $idempotencyKey, $occurredAt, $revenueMinor, $refundedMinor, $activeDuration, $currency, $proof): SignalEvent {
                     $lockedProperty = $context->property();
-                    $grant = $context->grantFor($trackedProperty);
+                    $grant = $this->consent->grantFromContext($context, $trackedProperty, $payload, $proof);
 
                     if ($idempotencyKey !== null) {
                         CrossTenantQuery::lockEventKey($trackedProperty, $ingestionSource, $idempotencyKey);
@@ -166,7 +167,11 @@ final readonly class IngestSignalEvent
                     app(RecordProjectionWork::class)->append($event->id, $trackedProperty->id, $trackedProperty->owner_type, $trackedProperty->owner_id, $occurredAt, $session?->started_at);
 
                     return $event;
-                });
+                };
+
+                return $lockedContext === null
+                    ? LockedSignalContext::run($this->consent, $trackedProperty, $payload, $proof, $record)
+                    : $record($lockedContext);
             }, 5));
         } catch (QueryException $e) {
             if ($idempotencyKey === null || ! DuplicateKeyViolation::is($e)) {
