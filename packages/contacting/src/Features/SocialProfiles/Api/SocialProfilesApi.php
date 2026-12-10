@@ -8,6 +8,7 @@ use AIArmada\Contacting\Data\SocialProfileData;
 
 interface SocialProfilesApi
 {
+    /** @return class-string */
     public function socialProfileModelClass(): string;
 
     /** @param array<string, mixed> $attributes */
@@ -17,4 +18,6 @@ interface SocialProfilesApi
     public function updateSocialProfile(string $socialProfileId, array $attributes): SocialProfileData;
 
     public function deleteSocialProfile(string $socialProfileId): bool;
+
+    public function deleteSocialProfilesForEntity(string $socialableType, string $socialableId): void;
 }

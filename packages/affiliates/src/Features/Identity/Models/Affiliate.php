@@ -28,9 +28,10 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\PublicHandle;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
-use AIArmada\Contacting\Features\ContactMethods\Actions\ReplaceGeneralContactMethods;
-use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
-use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
+use AIArmada\Contacting\Data\ContactMethodData;
+use AIArmada\Contacting\Data\SocialProfileData;
+use AIArmada\Contacting\Features\ContactMethods\Api\ContactMethodsApi;
+use AIArmada\Contacting\Features\SocialProfiles\Api\SocialProfilesApi;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,6 +41,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -85,12 +87,10 @@ use Spatie\ModelStates\HasStates;
 class Affiliate extends Model implements Auditable
 {
     use HasCommerceAudit;
-    use HasContactMethods;
     use HasOwner {
         scopeForOwner as baseScopeForOwner;
     }
     use HasOwnerScopeConfig;
-    use HasSocialProfiles;
     use HasStates;
     use HasUuids;
     use LogsCommerceActivity;
@@ -203,6 +203,52 @@ class Affiliate extends Model implements Auditable
     public function children(): HasMany
     {
         return $this->hasMany(self::class, 'parent_affiliate_id');
+    }
+
+    /**
+     * @return MorphMany<Model, $this>
+     */
+    public function contactMethods(): MorphMany
+    {
+        return $this->morphMany(app(ContactMethodsApi::class)->contactMethodModelClass(), 'contactable');
+    }
+
+    /**
+     * @return MorphMany<Model, $this>
+     */
+    public function socialProfiles(): MorphMany
+    {
+        return $this->morphMany(app(SocialProfilesApi::class)->socialProfileModelClass(), 'socialable');
+    }
+
+    /** @param ContactMethodData|array<array-key, mixed> $data */
+    public function addContactMethod(ContactMethodData | array $data): Model
+    {
+        $created = app(ContactMethodsApi::class)->createContactMethod(
+            $this->getMorphClass(),
+            (string) $this->getKey(),
+            $data instanceof ContactMethodData ? $data->toArray() : $data,
+        );
+
+        /** @var class-string<Model> $modelClass */
+        $modelClass = app(ContactMethodsApi::class)->contactMethodModelClass();
+
+        return $modelClass::query()->findOrFail($created->id);
+    }
+
+    /** @param SocialProfileData|array<array-key, mixed> $data */
+    public function addSocialProfile(SocialProfileData | array $data): Model
+    {
+        $created = app(SocialProfilesApi::class)->createSocialProfile(
+            $this->getMorphClass(),
+            (string) $this->getKey(),
+            $data instanceof SocialProfileData ? $data->toArray() : $data,
+        );
+
+        /** @var class-string<Model> $modelClass */
+        $modelClass = app(SocialProfilesApi::class)->socialProfileModelClass();
+
+        return $modelClass::query()->findOrFail($created->id);
     }
 
     public function routeNotificationForMail(): ?string
@@ -388,6 +434,9 @@ class Affiliate extends Model implements Auditable
                 || $affiliate->children()->exists()) {
                 throw new LogicException('Affiliate removal must preserve history and clean up owned records through the affiliate removal action.');
             }
+
+            app(ContactMethodsApi::class)->deleteContactMethodsForEntity($affiliate->getMorphClass(), (string) $affiliate->getKey());
+            app(SocialProfilesApi::class)->deleteSocialProfilesForEntity($affiliate->getMorphClass(), (string) $affiliate->getKey());
         });
     }
 
@@ -467,7 +516,7 @@ class Affiliate extends Model implements Auditable
                 ->orderBy('sort_order')
                 ->first();
 
-            return $this->cleanString($contactMethod->normalized_value ?? $contactMethod?->value);
+            return $this->cleanString($contactMethod?->getAttribute('normalized_value') ?? $contactMethod?->getAttribute('value'));
         });
     }
 
@@ -485,7 +534,7 @@ class Affiliate extends Model implements Auditable
                 ->orderBy('sort_order')
                 ->first();
 
-            return $this->cleanString($contactMethod->normalized_value ?? $contactMethod?->value);
+            return $this->cleanString($contactMethod?->getAttribute('normalized_value') ?? $contactMethod?->getAttribute('value'));
         });
     }
 
@@ -505,7 +554,7 @@ class Affiliate extends Model implements Auditable
             return;
         }
 
-        OwnerContext::withOwner($this->owner, fn () => app(ReplaceGeneralContactMethods::class)->execute($this, $changes));
+        OwnerContext::withOwner($this->owner, fn () => app(ContactMethodsApi::class)->replaceGeneralContactMethods($this->getMorphClass(), (string) $this->getKey(), $changes));
 
         $this->pendingContactEmail = null;
         $this->contactEmailDirty = false;

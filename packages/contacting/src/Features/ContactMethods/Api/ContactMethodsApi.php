@@ -8,6 +8,7 @@ use AIArmada\Contacting\Data\ContactMethodData;
 
 interface ContactMethodsApi
 {
+    /** @return class-string */
     public function contactMethodModelClass(): string;
 
     /** @param array<string, mixed> $attributes */
@@ -17,4 +18,9 @@ interface ContactMethodsApi
     public function updateContactMethod(string $contactMethodId, array $attributes): ContactMethodData;
 
     public function deleteContactMethod(string $contactMethodId): bool;
+
+    /** @param array<string, string|null> $changes */
+    public function replaceGeneralContactMethods(string $contactableType, string $contactableId, array $changes): void;
+
+    public function deleteContactMethodsForEntity(string $contactableType, string $contactableId): void;
 }
