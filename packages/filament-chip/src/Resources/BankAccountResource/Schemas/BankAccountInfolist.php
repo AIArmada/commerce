@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Resources\BankAccountResource\Schemas;
 
-use AIArmada\Chip\Features\Payouts\Models\BankAccount;
+use AIArmada\Chip\Features\Payouts\Api\BankAccountOperations;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
@@ -12,6 +12,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 
 final class BankAccountInfolist
 {
@@ -31,8 +32,8 @@ final class BankAccountInfolist
                             TextEntry::make('status')
                                 ->label('Status')
                                 ->badge()
-                                ->formatStateUsing(fn (BankAccount $record): string => $record->statusLabel())
-                                ->color(fn (BankAccount $record): string => $record->statusColor()),
+                                ->formatStateUsing(fn (Model $record): string => app(BankAccountOperations::class)->bankAccountStatusLabel($record->getAttribute('status') !== null ? (string) $record->getAttribute('status') : null))
+                                ->color(fn (Model $record): string => app(BankAccountOperations::class)->bankAccountStatusColor($record->getAttribute('status') !== null ? (string) $record->getAttribute('status') : null)),
 
                             TextEntry::make('reference')
                                 ->label('Reference')
@@ -92,7 +93,7 @@ final class BankAccountInfolist
                         ->label('Rejection Reason')
                         ->placeholder('No rejection reason')
                         ->columnSpanFull()
-                        ->visible(fn (BankAccount $record): bool => $record->status === 'rejected'),
+                        ->visible(fn (Model $record): bool => $record->getAttribute('status') === 'rejected'),
 
                     Grid::make(2)
                         ->schema([

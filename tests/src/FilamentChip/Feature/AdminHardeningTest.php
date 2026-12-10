@@ -11,6 +11,7 @@ use AIArmada\Chip\Features\Collect\Models\Payment;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
 use AIArmada\Chip\Features\Collect\Queries\LocalAnalyticsService;
 use AIArmada\Chip\Features\Payouts\Models\SendInstruction;
+use AIArmada\Chip\Features\Statements\Api\CompanyStatementOperations;
 use AIArmada\Chip\Features\Statements\Models\CompanyStatement;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
@@ -22,7 +23,6 @@ use AIArmada\FilamentChip\EntryPoints\Exporters\SendInstructionExporter;
 use AIArmada\FilamentChip\Pages\AnalyticsDashboardPage;
 use AIArmada\FilamentChip\Resources\ClientResource;
 use AIArmada\FilamentChip\Resources\ClientResource\Pages\ListClients;
-use AIArmada\FilamentChip\Resources\CompanyStatementResource\Pages\ViewCompanyStatement;
 use AIArmada\FilamentChip\Resources\PaymentResource;
 use AIArmada\FilamentChip\Resources\PaymentResource\Pages\ListPayments;
 use Carbon\CarbonImmutable;
@@ -261,11 +261,10 @@ it('rejects cross-owner statement resolution', function (): void {
         }
     });
 
-    $page = new ViewCompanyStatement;
-    $method = new ReflectionMethod(ViewCompanyStatement::class, 'resolveScopedCompanyStatement');
+    $operations = app(CompanyStatementOperations::class);
 
-    expect($method->invoke($page, $statementA)?->getKey())->toBe($statementA->getKey());
-    expect($method->invoke($page, $statementB))->toBeNull();
+    expect($operations->companyStatementExistsForCurrentOwner((string) $statementA->getKey()))->toBeTrue();
+    expect($operations->companyStatementExistsForCurrentOwner((string) $statementB->getKey()))->toBeFalse();
 });
 
 it('caches distinct filter options per owner', function (): void {

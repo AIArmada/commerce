@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Resources\SendInstructionResource\Pages;
 
-use AIArmada\Chip\Features\Payouts\Actions\CreateSendInstruction as CreateSendInstructionAction;
+use AIArmada\Chip\Features\Payouts\Api\SendInstructionOperations;
 use AIArmada\FilamentChip\Resources\SendInstructionResource;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
@@ -34,13 +34,16 @@ final class CreateSendInstruction extends CreateRecord
     protected function handleRecordCreation(array $data): Model
     {
         try {
-            return app(CreateSendInstructionAction::class)->handle(
+            $instructionId = app(SendInstructionOperations::class)->createSendInstruction(
                 amount: (string) $data['amount'],
                 bankAccountId: (int) $data['bank_account_id'],
                 description: (string) $data['description'],
                 reference: (string) $data['reference'],
                 email: (string) $data['email'],
             );
+            $modelClass = static::getResource()::getModel();
+
+            return $modelClass::query()->findOrFail($instructionId);
         } catch (Throwable $exception) {
             report($exception);
 

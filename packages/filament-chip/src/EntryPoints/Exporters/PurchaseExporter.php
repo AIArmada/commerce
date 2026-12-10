@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\EntryPoints\Exporters;
 
-use AIArmada\Chip\Features\Collect\Models\Purchase;
+use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
@@ -14,7 +15,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class PurchaseExporter extends Exporter
 {
-    protected static ?string $model = Purchase::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(PurchaseAnalytics::class)->purchaseModelClass());
+    }
 
     /**
      * @return array<ExportColumn>

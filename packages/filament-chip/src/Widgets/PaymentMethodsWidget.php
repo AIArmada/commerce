@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Widgets;
 
-use AIArmada\Chip\Features\Collect\Models\Purchase;
+use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\FilamentChip\Support\PurchaseRevenueExpressions;
 use AIArmada\FilamentChip\Widgets\Concerns\RequiresChipOwnerContext;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
@@ -86,51 +85,7 @@ final class PaymentMethodsWidget extends BaseWidget
      */
     private function computeBreakdown(): array
     {
-        $query = tap(Purchase::query(), function ($query): void {
-            if (method_exists($query->getModel(), 'scopeForOwner')) {
-                $query->forOwner();
-            }
-        })
-            ->whereIn('status', ['paid', 'cleared', 'settled'])
-            ->where('is_test', false);
-
-        $methodSql = PurchaseRevenueExpressions::paymentMethodKey();
-        $totalSql = PurchaseRevenueExpressions::totalMinor();
-
-        $rows = $query
-            ->selectRaw("{$methodSql} AS method_key, COUNT(*) AS method_count, SUM({$totalSql}) AS method_amount")
-            ->groupByRaw($methodSql)
-            ->get();
-
-        $breakdown = [];
-
-        foreach ($rows as $row) {
-            $method = $this->normalizePaymentMethod($row->getAttribute('method_key'));
-
-            if (! isset($breakdown[$method])) {
-                $breakdown[$method] = ['count' => 0, 'amount' => 0];
-            }
-
-            $breakdown[$method]['count'] += (int) $row->getAttribute('method_count');
-            $breakdown[$method]['amount'] += (int) $row->getAttribute('method_amount');
-        }
-
-        return $breakdown;
-    }
-
-    private function normalizePaymentMethod(mixed $method): string
-    {
-        $methodValue = mb_trim((string) ($method ?? 'unknown'));
-        $methodLower = mb_strtolower($methodValue);
-
-        return match ($methodLower) {
-            'fpx' => 'FPX',
-            'card', 'credit_card', 'debit_card' => 'Card',
-            'ewallet', 'e-wallet' => 'E-Wallet',
-            'bnpl', 'buy_now_pay_later' => 'BNPL',
-            'bank_transfer' => 'Bank Transfer',
-            default => $methodValue !== '' ? ucfirst($methodValue) : 'Unknown',
-        };
+        return app(PurchaseAnalytics::class)->paymentMethodTotals();
     }
 
     private function getMethodIcon(string $method): Heroicon

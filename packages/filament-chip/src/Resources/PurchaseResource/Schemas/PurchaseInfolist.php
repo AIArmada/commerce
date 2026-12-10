@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentChip\Resources\PurchaseResource\Schemas;
 
 use AIArmada\Chip\Contracts\PurchaseStatus;
-use AIArmada\Chip\Features\Collect\Models\Purchase;
+use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -15,6 +15,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 
 final class PurchaseInfolist
@@ -39,8 +40,8 @@ final class PurchaseInfolist
                             TextEntry::make('status')
                                 ->label('Status')
                                 ->badge()
-                                ->color(fn (Purchase $record): string => $record->statusColor())
-                                ->formatStateUsing(fn (Purchase $record): string => $record->statusBadge()),
+                                ->color(fn (Model $record): string => app(PurchaseAnalytics::class)->purchaseStatusColor($record->getAttribute('status') !== null ? (string) $record->getAttribute('status') : null))
+                                ->formatStateUsing(fn (Model $record): string => app(PurchaseAnalytics::class)->purchaseStatusBadge($record->getAttribute('status') !== null ? (string) $record->getAttribute('status') : null)),
                         ]),
                     Grid::make(3)
                         ->schema([
@@ -102,7 +103,7 @@ final class PurchaseInfolist
                                 ->badge()
                                 ->placeholder('—'),
                         ])
-                        ->visible(fn (Purchase $record): bool => Arr::hasAny($record->client ?? [], [
+                        ->visible(fn (Model $record): bool => Arr::hasAny(self::arrayAttribute($record, 'client'), [
                             'shipping_street_address',
                             'shipping_city',
                             'shipping_country',
@@ -115,33 +116,33 @@ final class PurchaseInfolist
                         ->schema([
                             TextEntry::make('purchase.total')
                                 ->label('Total')
-                                ->formatStateUsing(fn (?int $state, Purchase $record): ?string => self::formatAmount(
+                                ->formatStateUsing(fn (?int $state, Model $record): ?string => self::formatAmount(
                                     $state,
-                                    Arr::get($record->purchase ?? [], 'currency', 'MYR'),
+                                    Arr::get(self::arrayAttribute($record, 'purchase'), 'currency', 'MYR'),
                                 ))
                                 ->icon(Heroicon::OutlinedBanknotes)
                                 ->weight(FontWeight::SemiBold),
                             TextEntry::make('purchase.total_discount_override')
                                 ->label('Discount')
-                                ->formatStateUsing(fn (?int $state, Purchase $record): ?string => self::formatAmount(
+                                ->formatStateUsing(fn (?int $state, Model $record): ?string => self::formatAmount(
                                     $state,
-                                    Arr::get($record->purchase ?? [], 'currency', 'MYR'),
+                                    Arr::get(self::arrayAttribute($record, 'purchase'), 'currency', 'MYR'),
                                 ))
                                 ->color('success')
                                 ->placeholder('—'),
                             TextEntry::make('purchase.total_tax_override')
                                 ->label('Taxes')
-                                ->formatStateUsing(fn (?int $state, Purchase $record): ?string => self::formatAmount(
+                                ->formatStateUsing(fn (?int $state, Model $record): ?string => self::formatAmount(
                                     $state,
-                                    Arr::get($record->purchase ?? [], 'currency', 'MYR'),
+                                    Arr::get(self::arrayAttribute($record, 'purchase'), 'currency', 'MYR'),
                                 ))
                                 ->placeholder('—')
                                 ->icon(Heroicon::OutlinedSparkles),
                             TextEntry::make('payment.fee_amount')
                                 ->label('Fee')
-                                ->formatStateUsing(fn (?int $state, Purchase $record): ?string => self::formatAmount(
+                                ->formatStateUsing(fn (?int $state, Model $record): ?string => self::formatAmount(
                                     $state,
-                                    Arr::get($record->purchase ?? [], 'currency', 'MYR'),
+                                    Arr::get(self::arrayAttribute($record, 'purchase'), 'currency', 'MYR'),
                                 ))
                                 ->color('danger')
                                 ->placeholder('—'),
@@ -168,7 +169,7 @@ final class PurchaseInfolist
                                 ->color('gray'),
                         ])
                         ->grid(1)
-                        ->visible(fn (Purchase $record): bool => filled($record->purchase['products'] ?? [])),
+                        ->visible(fn (Model $record): bool => filled(self::arrayAttribute($record, 'purchase')['products'] ?? [])),
                 ])
                 ->collapsible(),
 
@@ -197,7 +198,7 @@ final class PurchaseInfolist
                                 ->placeholder('—'),
                         ])
                         ->grid(1)
-                        ->visible(fn (Purchase $record): bool => filled($record->timeline)),
+                        ->visible(fn (Model $record): bool => filled($record->getAttribute('timeline'))),
                 ])
                 ->collapsible(),
 
@@ -206,17 +207,17 @@ final class PurchaseInfolist
                     TextEntry::make('purchase')
                         ->label('Purchase JSON')
                         ->formatStateUsing(fn ($state) => json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES))
-                        ->visible(fn (Purchase $record): bool => filled($record->purchase))
+                        ->visible(fn (Model $record): bool => filled(self::arrayAttribute($record, 'purchase')))
                         ->columnSpanFull(),
                     TextEntry::make('payment')
                         ->label('Payment JSON')
                         ->formatStateUsing(fn ($state) => json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES))
-                        ->visible(fn (Purchase $record): bool => filled($record->payment ?? []))
+                        ->visible(fn (Model $record): bool => filled(self::arrayAttribute($record, 'payment')))
                         ->columnSpanFull(),
                     TextEntry::make('transaction_data')
                         ->label('Transaction Data JSON')
                         ->formatStateUsing(fn ($state) => json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES))
-                        ->visible(fn (Purchase $record): bool => filled($record->transaction_data ?? []))
+                        ->visible(fn (Model $record): bool => filled(self::arrayAttribute($record, 'transaction_data')))
                         ->columnSpanFull(),
                 ])
                 ->collapsible()
@@ -231,6 +232,16 @@ final class PurchaseInfolist
             ->extraAttributes([
                 'class' => 'gap-x-8',
             ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function arrayAttribute(Model $record, string $key): array
+    {
+        $value = $record->getAttribute($key);
+
+        return is_array($value) ? $value : [];
     }
 
     private static function formatAmount(?int $amount, ?string $currency): ?string

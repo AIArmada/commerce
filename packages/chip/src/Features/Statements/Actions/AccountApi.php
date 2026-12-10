@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Chip\Features\Statements\Actions;
 
+use AIArmada\Chip\Data\CompanyStatementData;
 use AIArmada\Chip\Features\Statements\Api\AccountOperations;
 use AIArmada\Chip\Support\CollectApi;
 
@@ -100,5 +101,10 @@ final readonly class AccountApi extends CollectApi implements AccountOperations
             'Failed to cancel CHIP company statement',
             ['statement_id' => $statementId]
         );
+    }
+
+    public function companyStatementDownloadUrl(string $statementId): ?string
+    {
+        return CompanyStatementData::from($this->companyStatement($statementId))->download_url;
     }
 }

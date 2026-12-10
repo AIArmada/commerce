@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Resources\SendInstructionResource\Tables;
 
-use AIArmada\Chip\Features\Payouts\Actions\ResendPayoutWebhook;
-use AIArmada\Chip\Features\Payouts\Models\SendInstruction;
+use AIArmada\Chip\Features\Payouts\Api\SendInstructionOperations;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Filament\Actions\Action;
@@ -17,6 +16,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
 final class SendInstructionTable
@@ -51,8 +51,8 @@ final class SendInstructionTable
 
                 TextColumn::make('amount')
                     ->label('Amount')
-                    ->formatStateUsing(fn (?string $state, SendInstruction $record): string => MoneyFormatter::formatMinor(
-                        $record->amountInMinorUnits(),
+                    ->formatStateUsing(fn (?string $state, Model $record): string => MoneyFormatter::formatMinor(
+                        app(SendInstructionOperations::class)->sendInstructionAmountInMinorUnits((string) $record->getAttribute('amount')),
                         (string) config('filament-chip.default_currency', 'MYR'),
                     ))
                     ->weight(FontWeight::SemiBold)
@@ -109,9 +109,9 @@ final class SendInstructionTable
                     ->label('Resend Webhook')
                     ->icon(Heroicon::ArrowPath)
                     ->color('gray')
-                    ->action(function (SendInstruction $record): void {
+                    ->action(function (Model $record): void {
                         try {
-                            app(ResendPayoutWebhook::class)->handle((int) $record->getKey());
+                            app(SendInstructionOperations::class)->resendPayoutWebhook((int) $record->getKey());
 
                             Notification::make()
                                 ->title('Webhook resent')

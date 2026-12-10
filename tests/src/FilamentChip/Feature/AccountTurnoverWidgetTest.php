@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Chip\Services\ChipCollectService;
+use AIArmada\Chip\Features\Statements\Api\AccountOperations;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentChip\Widgets\AccountBalanceWidget;
 use AIArmada\FilamentChip\Widgets\AccountTurnoverWidget;
@@ -11,8 +11,8 @@ use Illuminate\Database\Eloquent\Model;
 it('maps incoming turnover pairs to a non-zero 30-day series', function (): void {
     $seen = [];
 
-    $service = Mockery::mock(ChipCollectService::class);
-    $service->shouldReceive('getAccountTurnover')
+    $service = Mockery::mock(AccountOperations::class);
+    $service->shouldReceive('turnover')
         ->times(30)
         ->withArgs(function (array $filters) use (&$seen): bool {
             $seen[] = $filters;
@@ -22,7 +22,7 @@ it('maps incoming turnover pairs to a non-zero 30-day series', function (): void
                 && ($filters['currency'] ?? null) === 'MYR';
         })
         ->andReturn(['incoming' => ['turnover' => 15000, 'fee_sell' => 450, 'count' => 3]]);
-    app()->instance(ChipCollectService::class, $service);
+    app()->instance(AccountOperations::class, $service);
 
     $method = new ReflectionMethod(AccountTurnoverWidget::class, 'getTurnoverData');
     $data = $method->invoke(app(AccountTurnoverWidget::class));
@@ -36,9 +36,9 @@ it('maps incoming turnover pairs to a non-zero 30-day series', function (): void
 });
 
 it('zero-fills the series when turnover fails', function (): void {
-    $service = Mockery::mock(ChipCollectService::class);
-    $service->shouldReceive('getAccountTurnover')->andThrow(new RuntimeException('api down'));
-    app()->instance(ChipCollectService::class, $service);
+    $service = Mockery::mock(AccountOperations::class);
+    $service->shouldReceive('turnover')->andThrow(new RuntimeException('api down'));
+    app()->instance(AccountOperations::class, $service);
 
     $method = new ReflectionMethod(AccountTurnoverWidget::class, 'getTurnoverData');
     $data = $method->invoke(app(AccountTurnoverWidget::class));
@@ -52,8 +52,8 @@ it('keeps successful day buckets when a later day fails', function (): void {
     $calls = 0;
     $pair = ['incoming' => ['turnover' => 15000, 'fee_sell' => 450, 'count' => 3]];
 
-    $service = Mockery::mock(ChipCollectService::class);
-    $service->shouldReceive('getAccountTurnover')
+    $service = Mockery::mock(AccountOperations::class);
+    $service->shouldReceive('turnover')
         ->andReturnUsing(function () use (&$calls, $pair): array {
             $calls++;
 
@@ -63,7 +63,7 @@ it('keeps successful day buckets when a later day fails', function (): void {
 
             throw new RuntimeException('api down');
         });
-    app()->instance(ChipCollectService::class, $service);
+    app()->instance(AccountOperations::class, $service);
 
     $method = new ReflectionMethod(AccountTurnoverWidget::class, 'getTurnoverData');
     $data = $method->invoke(app(AccountTurnoverWidget::class));
@@ -74,11 +74,11 @@ it('keeps successful day buckets when a later day fails', function (): void {
 });
 
 it('serves a warm render from cached day buckets without remote calls', function (): void {
-    $service = Mockery::mock(ChipCollectService::class);
-    $service->shouldReceive('getAccountTurnover')
+    $service = Mockery::mock(AccountOperations::class);
+    $service->shouldReceive('turnover')
         ->times(30)
         ->andReturn(['incoming' => ['turnover' => 15000, 'fee_sell' => 450, 'count' => 3]]);
-    app()->instance(ChipCollectService::class, $service);
+    app()->instance(AccountOperations::class, $service);
 
     $method = new ReflectionMethod(AccountTurnoverWidget::class, 'getTurnoverData');
     $widget = app(AccountTurnoverWidget::class);
@@ -93,9 +93,9 @@ it('serves a warm render from cached day buckets without remote calls', function
 it('does not expose company turnover without explicit global context in owner mode', function (): void {
     config()->set('chip.owner.enabled', true);
 
-    $service = Mockery::mock(ChipCollectService::class);
-    $service->shouldNotReceive('getAccountTurnover');
-    app()->instance(ChipCollectService::class, $service);
+    $service = Mockery::mock(AccountOperations::class);
+    $service->shouldNotReceive('turnover');
+    app()->instance(AccountOperations::class, $service);
 
     $owner = new class extends Model
     {
@@ -124,11 +124,11 @@ it('does not expose company turnover without explicit global context in owner mo
 });
 
 it('caches company balance and hides it from tenant owner context', function (): void {
-    $service = Mockery::mock(ChipCollectService::class);
-    $service->shouldReceive('getAccountBalance')
+    $service = Mockery::mock(AccountOperations::class);
+    $service->shouldReceive('balance')
         ->once()
         ->andReturn(['available_balance' => 1000, 'pending_balance' => 200, 'reserved_balance' => 50]);
-    app()->instance(ChipCollectService::class, $service);
+    app()->instance(AccountOperations::class, $service);
 
     $method = new ReflectionMethod(AccountBalanceWidget::class, 'getAccountBalance');
     $widget = app(AccountBalanceWidget::class);

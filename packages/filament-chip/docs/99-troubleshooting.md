@@ -46,8 +46,10 @@ FilamentChipPlugin::make()
 ```php
 // 1. Check owner context
 // In a tinker session:
-use AIArmada\Chip\Features\Collect\Models\Purchase;
-Purchase::withoutOwnerScope()->count();  // Should show total
+use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
+$purchase = ModelClassGuard::assertModelClass(app(PurchaseAnalytics::class)->purchaseModelClass());
+$purchase::withoutOwnerScope()->count();  // Should show total
 
 // 2. Verify data exists
 DB::table('chip_purchases')->count();
@@ -70,7 +72,7 @@ DB::table('chip_purchases')->count();
 
 ```php
 // Check for paid purchases (owner scope applies automatically)
-Purchase::where('status', 'paid')->count();
+$purchase::where('status', 'paid')->count();
 
 // Verify widget date range
 // Some widgets filter by current period (30 days, etc.)

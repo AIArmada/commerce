@@ -135,13 +135,21 @@ Filament v5 — build the column list explicitly:
 namespace App\Filament\Resources;
 
 use AIArmada\FilamentChip\Resources\BaseChipResource;
-use AIArmada\Chip\Features\Collect\Models\Purchase;
+use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use Illuminate\Database\Eloquent\Model;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
 class PurchaseResource extends BaseChipResource
 {
-    protected static ?string $model = Purchase::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(PurchaseAnalytics::class)->purchaseModelClass());
+    }
 
     public static function table(Table $table): Table
     {

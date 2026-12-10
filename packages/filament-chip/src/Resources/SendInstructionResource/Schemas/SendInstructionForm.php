@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Resources\SendInstructionResource\Schemas;
 
-use AIArmada\Chip\Features\Payouts\Models\BankAccount;
-use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Chip\Features\Payouts\Api\BankAccountOperations;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
@@ -22,23 +21,7 @@ final class SendInstructionForm
                     ->schema([
                         Select::make('bank_account_id')
                             ->label('Bank Account')
-                            ->options(function (): array {
-                                return BankAccount::query()
-                                    ->forOwner(OwnerContext::CURRENT, false)
-                                    ->where('status', 'verified')
-                                    ->where('is_crediting_account', true)
-                                    ->whereNull('deleted_at')
-                                    ->get(['id', 'name', 'account_number', 'bank_code'])
-                                    ->mapWithKeys(fn (BankAccount $account): array => [
-                                        $account->id => sprintf(
-                                            '%s - %s (%s)',
-                                            $account->name ?? 'Unknown',
-                                            $account->account_number ?? 'N/A',
-                                            $account->bank_code ?? 'N/A'
-                                        ),
-                                    ])
-                                    ->toArray();
-                            })
+                            ->options(fn (): array => app(BankAccountOperations::class)->creditableBankAccountOptions())
                             ->searchable()
                             ->preload()
                             ->required()

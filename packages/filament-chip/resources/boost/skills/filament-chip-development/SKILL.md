@@ -11,9 +11,9 @@ description: Develop Filament CHIP integrations with Laravel Dune feature bounda
 - Never expose raw provider errors, recurring tokens, signed checkout URLs or full account numbers to unauthorized users.
 
 ```php
-use AIArmada\Chip\Features\Payouts\Actions\CreateSendInstruction;
+use AIArmada\Chip\Features\Payouts\Api\SendInstructionOperations;
 
-app(CreateSendInstruction::class)->handle('10.29', $bankAccountId, $description, $reference, $email);
+app(SendInstructionOperations::class)->createSendInstruction('10.29', $bankAccountId, $description, $reference, $email);
 ```
 
 ## Verification

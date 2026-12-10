@@ -4,18 +4,16 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Widgets;
 
-use AIArmada\Chip\Features\Collect\Models\Purchase;
+use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\FilamentChip\Support\PurchaseRevenueExpressions;
 use AIArmada\FilamentChip\Widgets\Concerns\RequiresChipOwnerContext;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use Illuminate\Support\Facades\DB;
 
 final class ChipStatsWidget extends BaseWidget
 {
@@ -87,49 +85,12 @@ final class ChipStatsWidget extends BaseWidget
 
     private function getRevenueForPeriod(DateTimeInterface $since): int
     {
-        $sinceTimestamp = $since->getTimestamp();
-        $query = tap(Purchase::query(), function ($query): void {
-            if (method_exists($query->getModel(), 'scopeForOwner')) {
-                $query->forOwner();
-            }
-        })
-            ->whereIn('status', ['paid', 'cleared', 'settled'])
-            ->where('is_test', false)
-            ->where('created_on', '>=', $sinceTimestamp);
-
-        return (int) $query->sum(DB::raw(PurchaseRevenueExpressions::totalMinor()));
+        return app(PurchaseAnalytics::class)->revenueSince(CarbonImmutable::instance($since));
     }
 
     private function getSuccessRate(): float
     {
-        $successStatuses = ['paid', 'cleared', 'settled'];
-        $failedStatuses = ['error', 'blocked', 'cancelled', 'released', 'expired', 'chargeback'];
-
-        $successful = tap(Purchase::query(), function ($query): void {
-            if (method_exists($query->getModel(), 'scopeForOwner')) {
-                $query->forOwner();
-            }
-        })
-            ->whereIn('status', $successStatuses)
-            ->where('is_test', false)
-            ->count();
-
-        $failed = tap(Purchase::query(), function ($query): void {
-            if (method_exists($query->getModel(), 'scopeForOwner')) {
-                $query->forOwner();
-            }
-        })
-            ->whereIn('status', $failedStatuses)
-            ->where('is_test', false)
-            ->count();
-
-        $total = $successful + $failed;
-
-        if ($total === 0) {
-            return 100.0;
-        }
-
-        return round(($successful / $total) * 100, 1);
+        return app(PurchaseAnalytics::class)->purchaseSuccessRate();
     }
 
     private function formatCurrency(int $amountInCents): string

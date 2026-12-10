@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Widgets;
 
-use AIArmada\Chip\Features\Payouts\Models\SendInstruction;
+use AIArmada\Chip\Features\Payouts\Api\SendInstructionOperations;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentChip\Widgets\Concerns\RequiresChipOwnerContext;
-use Brick\Math\BigDecimal;
-use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Filament\Support\Icons\Heroicon;
@@ -78,51 +76,27 @@ final class PayoutStatsWidget extends BaseWidget
 
     private function getPayoutsForPeriod(DateTimeInterface $since): int
     {
-        $query = SendInstruction::query()
-            ->forOwner()
-            ->where('state', 'completed')
-            ->where('created_at', '>=', $since)
-            ->toBase();
+        $cacheKey = 'filament-chip.payout-total.' . $since->getTimestamp() . '.' . (string) config('filament-chip.default_currency', 'MYR');
 
-        $totalMajor = OwnerCache::rememberQuery(
+        return OwnerCache::remember(
             OwnerContext::resolve(),
-            'filament-chip.payout-total',
+            $cacheKey,
             60,
-            $query,
-            fn (): string => (string) $query->sum('amount'),
+            fn (): int => app(SendInstructionOperations::class)->payoutTotalSince(
+                CarbonImmutable::instance($since),
+                (string) config('filament-chip.default_currency', 'MYR'),
+            ),
         );
-
-        $scale = 10 ** MoneyFormatter::precisionFor((string) config('filament-chip.default_currency', 'MYR'));
-
-        return BigDecimal::of($totalMajor)->multipliedBy($scale)->toScale(0, RoundingMode::HalfUp)->toInt();
     }
 
     private function getSuccessRate(): float
     {
-        $query = SendInstruction::query()->forOwner()
-            ->whereIn('state', ['completed', 'rejected', 'deleted'])
-            ->selectRaw('state, COUNT(*) as aggregate')
-            ->groupBy('state')
-            ->toBase();
-
-        $counts = OwnerCache::rememberQuery(
+        return OwnerCache::remember(
             OwnerContext::resolve(),
             'filament-chip.payout-success-rate',
             60,
-            $query,
-            fn (): array => $query->pluck('aggregate', 'state')->all(),
+            fn (): float => app(SendInstructionOperations::class)->payoutSuccessRate(),
         );
-
-        $successful = (int) ($counts['completed'] ?? 0);
-        $failed = (int) ($counts['rejected'] ?? 0) + (int) ($counts['deleted'] ?? 0);
-
-        $total = $successful + $failed;
-
-        if ($total === 0) {
-            return 100.0;
-        }
-
-        return round(($successful / $total) * 100, 1);
     }
 
     private function formatCurrency(int $amountInMinorUnits): string

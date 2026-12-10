@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Resources;
 
-use AIArmada\Chip\Features\Collect\Models\Payment;
+use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentChip\Resources\PaymentResource\Pages\ListPayments;
 use AIArmada\FilamentChip\Resources\PaymentResource\Pages\ViewPayment;
@@ -27,11 +28,18 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Override;
 
 final class PaymentResource extends BaseChipResource
 {
-    protected static ?string $model = Payment::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(PurchaseAnalytics::class)->paymentModelClass());
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedBanknotes;
 
@@ -122,21 +130,7 @@ final class PaymentResource extends BaseChipResource
                             OwnerContext::resolve(),
                             'filament-chip.filter-options.payments.currency',
                             300,
-                            static function (): array {
-                                $query = Payment::query();
-
-                                if (method_exists($query->getModel(), 'scopeForOwner')) {
-                                    $query->forOwner();
-                                }
-
-                                return $query
-                                    ->select('currency')
-                                    ->distinct()
-                                    ->orderBy('currency')
-                                    ->pluck('currency', 'currency')
-                                    ->filter()
-                                    ->all();
-                            },
+                            static fn (): array => app(PurchaseAnalytics::class)->paymentCurrencyOptions(),
                         );
 
                         return $options;

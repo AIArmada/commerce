@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Resources\ClientResource\Schemas;
 
-use AIArmada\Chip\Features\Collect\Models\Client;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Grid;
@@ -12,6 +11,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 final class ClientInfolist
@@ -99,12 +99,12 @@ final class ClientInfolist
                                 ->formatStateUsing(fn (?string $state): ?string => $state !== null && $state !== '' && $state !== '0' ? mb_strtoupper($state) : null)
                                 ->placeholder('—'),
                         ])
-                        ->visible(fn (Client $record): bool => filled(array_filter([
-                            $record->shipping_street_address,
-                            $record->shipping_city,
-                            $record->shipping_state,
-                            $record->shipping_zip_code,
-                            $record->shipping_country,
+                        ->visible(fn (Model $record): bool => filled(array_filter([
+                            $record->getAttribute('shipping_street_address'),
+                            $record->getAttribute('shipping_city'),
+                            $record->getAttribute('shipping_state'),
+                            $record->getAttribute('shipping_zip_code'),
+                            $record->getAttribute('shipping_country'),
                         ]))),
                 ]),
 
@@ -125,11 +125,11 @@ final class ClientInfolist
                                 ->label('Tax #')
                                 ->placeholder('—'),
                         ])
-                        ->visible(fn (Client $record): bool => filled(array_filter([
-                            $record->legal_name,
-                            $record->brand_name,
-                            $record->registration_number,
-                            $record->tax_number,
+                        ->visible(fn (Model $record): bool => filled(array_filter([
+                            $record->getAttribute('legal_name'),
+                            $record->getAttribute('brand_name'),
+                            $record->getAttribute('registration_number'),
+                            $record->getAttribute('tax_number'),
                         ]))),
                     self::inlineLabelledFieldset('Banking')
                         ->schema([
@@ -141,9 +141,9 @@ final class ClientInfolist
                                 ->label('Bank Code')
                                 ->placeholder('—'),
                         ])
-                        ->visible(fn (Client $record): bool => filled(array_filter([
-                            $record->bank_account,
-                            $record->bank_code,
+                        ->visible(fn (Model $record): bool => filled(array_filter([
+                            $record->getAttribute('bank_account'),
+                            $record->getAttribute('bank_code'),
                         ]))),
                 ])
                 ->collapsible(),
@@ -162,9 +162,9 @@ final class ClientInfolist
                         ->placeholder('—'),
                 ])
                 ->collapsible()
-                ->collapsed(fn (Client $record): bool => array_filter([
-                    $record->cc,
-                    $record->bcc,
+                ->collapsed(fn (Model $record): bool => array_filter([
+                    $record->getAttribute('cc'),
+                    $record->getAttribute('bcc'),
                 ]) === []),
         ]);
     }

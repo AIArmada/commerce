@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Resources;
 
-use AIArmada\Chip\Features\Collect\Models\Client;
+use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentChip\Resources\ClientResource\Pages\ListClients;
 use AIArmada\FilamentChip\Resources\ClientResource\Pages\ViewClient;
@@ -32,7 +33,13 @@ use Override;
 
 final class ClientResource extends BaseChipResource
 {
-    protected static ?string $model = Client::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(PurchaseAnalytics::class)->clientModelClass());
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedUsers;
 
@@ -131,22 +138,7 @@ final class ClientResource extends BaseChipResource
                             OwnerContext::resolve(),
                             'filament-chip.filter-options.clients.country',
                             300,
-                            static function (): array {
-                                $query = Client::query();
-
-                                if (method_exists($query->getModel(), 'scopeForOwner')) {
-                                    $query->forOwner();
-                                }
-
-                                return $query
-                                    ->select('country')
-                                    ->distinct()
-                                    ->whereNotNull('country')
-                                    ->orderBy('country')
-                                    ->pluck('country', 'country')
-                                    ->mapWithKeys(fn (string $country): array => [$country => mb_strtoupper($country)])
-                                    ->all();
-                            },
+                            static fn (): array => app(PurchaseAnalytics::class)->clientCountryOptions(),
                         );
 
                         return $options;

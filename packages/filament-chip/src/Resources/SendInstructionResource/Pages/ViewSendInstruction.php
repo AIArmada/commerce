@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Resources\SendInstructionResource\Pages;
 
-use AIArmada\Chip\Features\Payouts\Actions\ResendPayoutWebhook;
+use AIArmada\Chip\Features\Payouts\Api\SendInstructionOperations;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentChip\Resources\SendInstructionResource;
 use Filament\Actions;
@@ -50,7 +50,7 @@ final class ViewSendInstruction extends ViewRecord
                     $record = $this->getRecord();
 
                     try {
-                        app(ResendPayoutWebhook::class)->handle((int) $record->getKey());
+                        app(SendInstructionOperations::class)->resendPayoutWebhook((int) $record->getKey());
                         Notification::make()
                             ->title('Webhook resent successfully')
                             ->success()

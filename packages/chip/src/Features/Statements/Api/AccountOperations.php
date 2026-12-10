@@ -40,4 +40,6 @@ interface AccountOperations
      * @return array<string, mixed>
      */
     public function cancelCompanyStatement(string $statementId): array;
+
+    public function companyStatementDownloadUrl(string $statementId): ?string;
 }

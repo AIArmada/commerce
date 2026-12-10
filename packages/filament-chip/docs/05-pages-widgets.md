@@ -69,24 +69,17 @@ Package widgets are `final`, so build your own widget for custom metrics:
 
 namespace App\Filament\Widgets;
 
-use AIArmada\Chip\Features\Collect\Models\Purchase;
+use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
-use AIArmada\FilamentChip\Support\PurchaseRevenueExpressions;
+use Carbon\CarbonImmutable;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use Illuminate\Support\Facades\DB;
 
 class CustomChipStatsWidget extends StatsOverviewWidget
 {
     protected function getStats(): array
     {
-        // Totals live in the `purchase` JSON payload, so aggregate through the
-        // driver-aware expression rather than a plain column.
-        $query = Purchase::query()
-            ->whereIn('status', ['paid', 'cleared', 'settled'])
-            ->where('is_test', false);
-
-        $revenueMinor = (int) $query->sum(DB::raw(PurchaseRevenueExpressions::totalMinor()));
+        $revenueMinor = app(PurchaseAnalytics::class)->revenueSince(CarbonImmutable::now()->startOfDay());
 
         return [
             Stat::make('Lifetime Revenue', MoneyFormatter::formatMinor(
@@ -98,8 +91,7 @@ class CustomChipStatsWidget extends StatsOverviewWidget
 }
 ```
 
-`Purchase` carries the `HasOwner` trait, so a query inside an owner context is already
-owner-scoped.
+Local purchase reads are owner-scoped by the owning feature's `PurchaseAnalytics` surface.
 
 ### RevenueChartWidget
 

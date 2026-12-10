@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Resources;
 
-use AIArmada\Chip\Features\Payouts\Models\BankAccount;
+use AIArmada\Chip\Features\Payouts\Api\BankAccountOperations;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentChip\Resources\BankAccountResource\Pages;
 use AIArmada\FilamentChip\Resources\BankAccountResource\Schemas\BankAccountForm;
 use AIArmada\FilamentChip\Resources\BankAccountResource\Schemas\BankAccountInfolist;
@@ -14,11 +15,18 @@ use Filament\Resources\Pages\PageRegistration;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Override;
 
 final class BankAccountResource extends BaseChipResource
 {
-    protected static ?string $model = BankAccount::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(BankAccountOperations::class)->bankAccountModelClass());
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedBuildingLibrary;
 

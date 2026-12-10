@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Widgets;
 
-use AIArmada\Chip\Features\Payouts\Models\SendInstruction;
+use AIArmada\Chip\Features\Payouts\Api\SendInstructionOperations;
 use AIArmada\FilamentChip\Widgets\Concerns\RequiresChipOwnerContext;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\ChartWidget;
@@ -57,17 +57,7 @@ final class PayoutAmountWidget extends ChartWidget
         $start = CarbonImmutable::now()->subDays(29)->startOfDay();
         $end = CarbonImmutable::now()->endOfDay();
 
-        $daily = tap(SendInstruction::query(), function ($query): void {
-            if (method_exists($query->getModel(), 'scopeForOwner')) {
-                $query->forOwner();
-            }
-        })
-            ->where('state', 'completed')
-            ->whereBetween('created_at', [$start, $end])
-            ->selectRaw('DATE(created_at) as day, SUM(amount) as total')
-            ->groupBy('day')
-            ->pluck('total', 'day')
-            ->all();
+        $daily = app(SendInstructionOperations::class)->dailyPayoutAmounts($start, $end);
 
         $labels = [];
         $amounts = [];

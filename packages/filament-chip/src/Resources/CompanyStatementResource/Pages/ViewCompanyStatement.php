@@ -4,17 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Resources\CompanyStatementResource\Pages;
 
-use AIArmada\Chip\Features\Statements\Actions\CancelCompanyStatement;
-use AIArmada\Chip\Features\Statements\Models\CompanyStatement;
-use AIArmada\Chip\Services\ChipCollectService;
+use AIArmada\Chip\Features\Statements\Api\AccountOperations;
+use AIArmada\Chip\Features\Statements\Api\CompanyStatementOperations;
 use AIArmada\CommerceSupport\Filament\Pages\ReadOnlyViewRecord;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentChip\Resources\CompanyStatementResource;
 use Filament\Actions;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
 use Override;
 use Throwable;
@@ -49,9 +46,9 @@ final class ViewCompanyStatement extends ReadOnlyViewRecord
                 ->icon('heroicon-o-arrow-down-tray')
                 ->color('primary')
                 ->action(function (): void {
-                    $scoped = $this->resolveScopedCompanyStatement($this->getRecord());
+                    $statementId = (string) $this->getRecord()->getKey();
 
-                    if ($scoped === null) {
+                    if (! app(CompanyStatementOperations::class)->companyStatementExistsForCurrentOwner($statementId)) {
                         Notification::make()
                             ->title('Statement is outside your owner scope')
                             ->danger()
@@ -60,11 +57,8 @@ final class ViewCompanyStatement extends ReadOnlyViewRecord
                         return;
                     }
 
-                    $service = app(ChipCollectService::class);
-
                     try {
-                        $statement = $service->getCompanyStatement((string) $scoped->getKey());
-                        $downloadUrl = $statement->download_url;
+                        $downloadUrl = app(AccountOperations::class)->companyStatementDownloadUrl($statementId);
 
                         if (is_string($downloadUrl) && $downloadUrl !== '') {
                             $this->redirect($downloadUrl);
@@ -99,9 +93,9 @@ final class ViewCompanyStatement extends ReadOnlyViewRecord
                 ->modalHeading('Cancel Statement Request')
                 ->modalDescription('Are you sure you want to cancel this statement request?')
                 ->action(function (): void {
-                    $scoped = $this->resolveScopedCompanyStatement($this->getRecord());
+                    $statementId = (string) $this->getRecord()->getKey();
 
-                    if ($scoped === null) {
+                    if (! app(CompanyStatementOperations::class)->companyStatementExistsForCurrentOwner($statementId)) {
                         Notification::make()
                             ->title('Statement is outside your owner scope')
                             ->danger()
@@ -111,7 +105,7 @@ final class ViewCompanyStatement extends ReadOnlyViewRecord
                     }
 
                     try {
-                        app(CancelCompanyStatement::class)->handle((string) $scoped->getKey());
+                        app(CompanyStatementOperations::class)->cancelCompanyStatementRecord($statementId);
                         Notification::make()
                             ->title('Statement request cancelled')
                             ->success()
@@ -131,13 +125,5 @@ final class ViewCompanyStatement extends ReadOnlyViewRecord
                 })
                 ->visible(fn (): bool => in_array((string) $this->getRecord()->getAttribute('status'), ['queued', 'processing'], true)),
         ];
-    }
-
-    private function resolveScopedCompanyStatement(Model $record): ?CompanyStatement
-    {
-        return CompanyStatement::query()
-            ->forOwner(OwnerContext::CURRENT, false)
-            ->whereKey($record->getKey())
-            ->first();
     }
 }

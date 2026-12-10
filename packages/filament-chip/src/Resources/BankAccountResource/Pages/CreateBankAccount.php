@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Resources\BankAccountResource\Pages;
 
-use AIArmada\Chip\Features\Payouts\Actions\CreateBankAccount as CreateBankAccountAction;
+use AIArmada\Chip\Features\Payouts\Api\BankAccountOperations;
 use AIArmada\FilamentChip\Resources\BankAccountResource;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
@@ -34,12 +34,15 @@ final class CreateBankAccount extends CreateRecord
     protected function handleRecordCreation(array $data): Model
     {
         try {
-            return app(CreateBankAccountAction::class)->handle(
+            $accountId = app(BankAccountOperations::class)->createBankAccount(
                 bankCode: (string) $data['bank_code'],
                 accountNumber: (string) $data['account_number'],
                 accountHolderName: (string) $data['name'],
                 reference: (string) $data['reference'],
             );
+            $modelClass = static::getResource()::getModel();
+
+            return $modelClass::query()->findOrFail($accountId);
         } catch (Throwable $exception) {
             report($exception);
 

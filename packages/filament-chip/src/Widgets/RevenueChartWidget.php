@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Widgets;
 
-use AIArmada\Chip\Features\Collect\Models\Purchase;
+use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\FilamentChip\Support\PurchaseRevenueExpressions;
 use AIArmada\FilamentChip\Widgets\Concerns\RequiresChipOwnerContext;
 use Carbon\CarbonImmutable;
 use Filament\Support\RawJs;
@@ -118,37 +117,7 @@ final class RevenueChartWidget extends ChartWidget
      */
     private function getRevenueByDayOffset(CarbonImmutable $startDate, CarbonImmutable $endDate): array
     {
-        $query = tap(Purchase::query(), function ($query): void {
-            if (method_exists($query->getModel(), 'scopeForOwner')) {
-                $query->forOwner();
-            }
-        })
-            ->whereIn('status', ['paid', 'cleared', 'settled'])
-            ->where('is_test', false)
-            ->whereBetween('created_on', [$startDate->getTimestamp(), $endDate->getTimestamp()]);
-
-        $windowStart = (int) $startDate->getTimestamp();
-        $offsetSql = 'FLOOR((created_on - ?) / 86400)';
-        $totalSql = PurchaseRevenueExpressions::totalMinor();
-
-        $rows = $query
-            ->selectRaw("{$offsetSql} AS day_offset, SUM({$totalSql}) AS day_revenue", [$windowStart])
-            ->groupByRaw('1')
-            ->get();
-
-        $amountsByOffset = [];
-
-        foreach ($rows as $row) {
-            $offset = (int) $row->getAttribute('day_offset');
-
-            if ($offset < 0 || $offset > 29) {
-                continue;
-            }
-
-            $amountsByOffset[$offset] = (int) $row->getAttribute('day_revenue');
-        }
-
-        return $amountsByOffset;
+        return app(PurchaseAnalytics::class)->revenueByDayOffset($startDate, $endDate);
     }
 
     private function withResolvedOwnerOrExplicitGlobal(callable $callback, mixed $empty = null): mixed

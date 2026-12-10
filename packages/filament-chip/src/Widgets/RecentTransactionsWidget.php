@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Widgets;
 
-use AIArmada\Chip\Features\Collect\Models\Purchase;
+use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\FilamentChip\Widgets\Concerns\RequiresChipOwnerContext;
@@ -14,6 +15,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class RecentTransactionsWidget extends BaseWidget
 {
@@ -48,8 +50,8 @@ final class RecentTransactionsWidget extends BaseWidget
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->color(fn (Purchase $record): string => $record->statusColor())
-                    ->formatStateUsing(fn (Purchase $record): string => $record->statusBadge()),
+                    ->color(fn (Model $record): string => app(PurchaseAnalytics::class)->purchaseStatusColor($record->getAttribute('status') !== null ? (string) $record->getAttribute('status') : null))
+                    ->formatStateUsing(fn (Model $record): string => app(PurchaseAnalytics::class)->purchaseStatusBadge($record->getAttribute('status') !== null ? (string) $record->getAttribute('status') : null)),
 
                 TextColumn::make('created_on')
                     ->label('Date')
@@ -59,33 +61,37 @@ final class RecentTransactionsWidget extends BaseWidget
             ->actions([
                 Action::make('view')
                     ->icon('heroicon-o-eye')
-                    ->url(fn (Purchase $record): string => $this->getResourceViewUrl($record))
+                    ->url(fn (Model $record): string => $this->getResourceViewUrl($record))
                     ->openUrlInNewTab(),
             ])
             ->paginated(false);
     }
 
     /**
-     * @return Builder<Purchase>
+     * @return Builder<Model>
      */
     protected function getRecentTransactionsQuery(): Builder
     {
-        /** @var Builder<Purchase> $query */
-        $query = $this->withResolvedOwnerOrExplicitGlobal(function (): Builder {
-            return tap(Purchase::query(), function ($query): void {
-                if (method_exists($query->getModel(), 'scopeForOwner')) {
-                    $query->forOwner();
+        $modelClass = ModelClassGuard::assertModelClass(app(PurchaseAnalytics::class)->purchaseModelClass());
+
+        /** @var Builder<Model> $query */
+        $query = $this->withResolvedOwnerOrExplicitGlobal(function () use ($modelClass): Builder {
+            return tap($modelClass::query(), function ($query): void {
+                $model = $query->getModel();
+
+                if (method_exists($model, 'scopeForOwner')) {
+                    $model->scopeForOwner($query);
                 }
             })
                 ->where('is_test', false)
                 ->orderBy('created_on', 'desc')
                 ->limit(10);
-        }, Purchase::query()->withoutGlobalScope(OwnerScope::class)->whereRaw('1 = 0'));
+        }, $modelClass::query()->withoutGlobalScope(OwnerScope::class)->whereRaw('1 = 0'));
 
         return $query;
     }
 
-    private function getResourceViewUrl(Purchase $record): string
+    private function getResourceViewUrl(Model $record): string
     {
         $panelId = Filament::getCurrentPanel()?->getId() ?? 'admin';
 

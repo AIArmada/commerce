@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Resources\BankAccountResource\Tables;
 
-use AIArmada\Chip\Features\Payouts\Actions\DeleteBankAccount;
-use AIArmada\Chip\Features\Payouts\Models\BankAccount;
+use AIArmada\Chip\Features\Payouts\Api\BankAccountOperations;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -16,6 +15,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
 final class BankAccountTable
@@ -52,8 +52,8 @@ final class BankAccountTable
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->formatStateUsing(fn (BankAccount $record): string => $record->statusLabel())
-                    ->color(fn (BankAccount $record): string => $record->statusColor())
+                    ->formatStateUsing(fn (Model $record): string => app(BankAccountOperations::class)->bankAccountStatusLabel($record->getAttribute('status') !== null ? (string) $record->getAttribute('status') : null))
+                    ->color(fn (Model $record): string => app(BankAccountOperations::class)->bankAccountStatusColor($record->getAttribute('status') !== null ? (string) $record->getAttribute('status') : null))
                     ->sortable(),
 
                 IconColumn::make('is_debiting_account')
@@ -127,9 +127,9 @@ final class BankAccountTable
                         ->requiresConfirmation()
                         ->modalHeading('Delete Bank Account')
                         ->modalDescription('This will delete the bank account from CHIP Send. This cannot be undone.')
-                        ->action(function (BankAccount $record): void {
+                        ->action(function (Model $record): void {
                             try {
-                                app(DeleteBankAccount::class)->handle((int) $record->getKey());
+                                app(BankAccountOperations::class)->deleteBankAccount((int) $record->getKey());
                                 Notification::make()
                                     ->title('Bank account deleted')
                                     ->success()
@@ -144,7 +144,7 @@ final class BankAccountTable
                                     ->send();
                             }
                         })
-                        ->visible(fn (BankAccount $record): bool => $record->getAttribute('deleted_at') === null),
+                        ->visible(fn (Model $record): bool => $record->getAttribute('deleted_at') === null),
                 ])
                     ->iconButton()
                     ->icon(Heroicon::OutlinedEllipsisVertical),

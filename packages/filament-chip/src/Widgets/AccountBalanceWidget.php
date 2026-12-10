@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Widgets;
 
-use AIArmada\Chip\Services\ChipCollectService;
+use AIArmada\Chip\Features\Statements\Api\AccountOperations;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -85,7 +85,7 @@ final class AccountBalanceWidget extends BaseWidget
             'filament-chip.account-balance',
             max(1, (int) config('filament-chip.widgets.balance_cache_ttl', 60)),
             function (): array {
-                $response = app(ChipCollectService::class)->getAccountBalance();
+                $response = app(AccountOperations::class)->balance();
 
                 return [
                     'available' => (int) ($response['available_balance'] ?? $response['available'] ?? 0),

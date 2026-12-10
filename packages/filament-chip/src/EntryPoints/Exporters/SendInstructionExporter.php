@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\EntryPoints\Exporters;
 
-use AIArmada\Chip\Features\Payouts\Models\SendInstruction;
+use AIArmada\Chip\Features\Payouts\Api\SendInstructionOperations;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
@@ -14,7 +15,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class SendInstructionExporter extends Exporter
 {
-    protected static ?string $model = SendInstruction::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(SendInstructionOperations::class)->sendInstructionModelClass());
+    }
 
     /**
      * @return array<ExportColumn>

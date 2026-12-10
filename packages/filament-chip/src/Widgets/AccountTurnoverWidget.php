@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Widgets;
 
-use AIArmada\Chip\Services\ChipCollectService;
+use AIArmada\Chip\Features\Statements\Api\AccountOperations;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -118,7 +118,7 @@ final class AccountTurnoverWidget extends ChartWidget
     private function fetchTurnoverBucket(CarbonImmutable $date): array
     {
         try {
-            $response = app(ChipCollectService::class)->getAccountTurnover([
+            $response = app(AccountOperations::class)->turnover([
                 'from' => $date->startOfDay()->getTimestamp(),
                 'to' => $date->endOfDay()->getTimestamp(),
                 'currency' => 'MYR',

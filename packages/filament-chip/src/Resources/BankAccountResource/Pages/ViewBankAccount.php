@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Resources\BankAccountResource\Pages;
 
-use AIArmada\Chip\Features\Payouts\Actions\DeleteBankAccount;
+use AIArmada\Chip\Features\Payouts\Api\BankAccountOperations;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentChip\Resources\BankAccountResource;
 use Filament\Actions;
@@ -50,7 +50,7 @@ final class ViewBankAccount extends ViewRecord
                     $record = $this->getRecord();
 
                     try {
-                        app(DeleteBankAccount::class)->handle((int) $record->getKey());
+                        app(BankAccountOperations::class)->deleteBankAccount((int) $record->getKey());
                         Notification::make()
                             ->title('Bank account deleted')
                             ->success()

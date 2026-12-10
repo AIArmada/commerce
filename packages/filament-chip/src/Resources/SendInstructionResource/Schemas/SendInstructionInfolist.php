@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Resources\SendInstructionResource\Schemas;
 
-use AIArmada\Chip\Features\Payouts\Models\SendInstruction;
+use AIArmada\Chip\Features\Payouts\Api\BankAccountOperations;
+use AIArmada\Chip\Features\Payouts\Api\SendInstructionOperations;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
@@ -12,6 +13,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 
 final class SendInstructionInfolist
 {
@@ -35,16 +37,16 @@ final class SendInstructionInfolist
                             TextEntry::make('state')
                                 ->label('Status')
                                 ->badge()
-                                ->formatStateUsing(fn ($record): string => $record->stateLabel)
-                                ->color(fn ($record): string => $record->stateColor()),
+                                ->formatStateUsing(fn (Model $record): string => app(SendInstructionOperations::class)->sendInstructionStateLabel($record->getAttribute('state') !== null ? (string) $record->getAttribute('state') : null))
+                                ->color(fn (Model $record): string => app(SendInstructionOperations::class)->sendInstructionStateColor($record->getAttribute('state') !== null ? (string) $record->getAttribute('state') : null)),
                         ]),
 
                     Grid::make(2)
                         ->schema([
                             TextEntry::make('amount')
                                 ->label('Amount')
-                                ->formatStateUsing(fn (mixed $state, SendInstruction $record): string => MoneyFormatter::formatMinor(
-                                    $record->amountInMinorUnits(),
+                                ->formatStateUsing(fn (mixed $state, Model $record): string => MoneyFormatter::formatMinor(
+                                    app(SendInstructionOperations::class)->sendInstructionAmountInMinorUnits((string) $record->getAttribute('amount')),
                                     (string) config('filament-chip.default_currency', 'MYR'),
                                 ))
                                 ->size('lg')
@@ -85,8 +87,8 @@ final class SendInstructionInfolist
                             TextEntry::make('bankAccount.status')
                                 ->label('Account Status')
                                 ->badge()
-                                ->formatStateUsing(fn ($record): string => $record->bankAccount?->statusLabel() ?? 'Unknown')
-                                ->color(fn ($record): string => $record->bankAccount?->statusColor() ?? 'gray'),
+                                ->formatStateUsing(fn (Model $record): string => self::bankAccountStatusLabel($record))
+                                ->color(fn (Model $record): string => self::bankAccountStatusColor($record)),
 
                             TextEntry::make('bankAccount.reference')
                                 ->label('Account Reference')
@@ -128,5 +130,27 @@ final class SendInstructionInfolist
                         ]),
                 ]),
         ]);
+    }
+
+    private static function bankAccountStatusLabel(Model $record): string
+    {
+        $bankAccount = $record->getRelationValue('bankAccount');
+
+        if (! $bankAccount instanceof Model) {
+            return 'Unknown';
+        }
+
+        return app(BankAccountOperations::class)->bankAccountStatusLabel($bankAccount->getAttribute('status') !== null ? (string) $bankAccount->getAttribute('status') : null);
+    }
+
+    private static function bankAccountStatusColor(Model $record): string
+    {
+        $bankAccount = $record->getRelationValue('bankAccount');
+
+        if (! $bankAccount instanceof Model) {
+            return 'gray';
+        }
+
+        return app(BankAccountOperations::class)->bankAccountStatusColor($bankAccount->getAttribute('status') !== null ? (string) $bankAccount->getAttribute('status') : null);
     }
 }

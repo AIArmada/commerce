@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Widgets;
 
-use AIArmada\Chip\Features\Payouts\Models\SendInstruction;
+use AIArmada\Chip\Features\Payouts\Api\SendInstructionOperations;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentChip\Widgets\Concerns\RequiresChipOwnerContext;
 use Filament\Actions\ViewAction;
@@ -12,6 +13,7 @@ use Filament\Facades\Filament;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
+use Illuminate\Database\Eloquent\Model;
 
 final class RecentPayoutsWidget extends BaseWidget
 {
@@ -25,11 +27,15 @@ final class RecentPayoutsWidget extends BaseWidget
 
     public function table(Table $table): Table
     {
+        $modelClass = ModelClassGuard::assertModelClass(app(SendInstructionOperations::class)->sendInstructionModelClass());
+
         return $table
             ->query(
-                tap(SendInstruction::query(), function ($query): void {
-                    if (method_exists($query->getModel(), 'scopeForOwner')) {
-                        $query->forOwner();
+                tap($modelClass::query(), function ($query): void {
+                    $model = $query->getModel();
+
+                    if (method_exists($model, 'scopeForOwner')) {
+                        $model->scopeForOwner($query);
                     }
                 })
                     ->with('bankAccount')
@@ -51,8 +57,8 @@ final class RecentPayoutsWidget extends BaseWidget
 
                 TextColumn::make('amount')
                     ->label('Amount')
-                    ->formatStateUsing(fn (mixed $state, SendInstruction $record): string => MoneyFormatter::formatMinor(
-                        $record->amountInMinorUnits(),
+                    ->formatStateUsing(fn (mixed $state, Model $record): string => MoneyFormatter::formatMinor(
+                        app(SendInstructionOperations::class)->sendInstructionAmountInMinorUnits((string) $record->getAttribute('amount')),
                         (string) config('filament-chip.default_currency', 'MYR'),
                     ))
                     ->alignEnd(),
@@ -60,8 +66,8 @@ final class RecentPayoutsWidget extends BaseWidget
                 TextColumn::make('state')
                     ->label('Status')
                     ->badge()
-                    ->formatStateUsing(fn ($record): string => $record->stateLabel)
-                    ->color(fn ($record): string => $record->stateColor()),
+                    ->formatStateUsing(fn (Model $record): string => app(SendInstructionOperations::class)->sendInstructionStateLabel($record->getAttribute('state') !== null ? (string) $record->getAttribute('state') : null))
+                    ->color(fn (Model $record): string => app(SendInstructionOperations::class)->sendInstructionStateColor($record->getAttribute('state') !== null ? (string) $record->getAttribute('state') : null)),
 
                 TextColumn::make('created_at')
                     ->label('Created')
@@ -70,7 +76,7 @@ final class RecentPayoutsWidget extends BaseWidget
             ])
             ->actions([
                 ViewAction::make()
-                    ->url(fn (SendInstruction $record): string => $this->getResourceViewUrl($record))
+                    ->url(fn (Model $record): string => $this->getResourceViewUrl($record))
                     ->openUrlInNewTab(),
             ])
             ->paginated(false)
@@ -79,7 +85,7 @@ final class RecentPayoutsWidget extends BaseWidget
             ->emptyStateIcon('heroicon-o-banknotes');
     }
 
-    private function getResourceViewUrl(SendInstruction $record): string
+    private function getResourceViewUrl(Model $record): string
     {
         $panelId = Filament::getCurrentPanel()?->getId() ?? 'admin';
 

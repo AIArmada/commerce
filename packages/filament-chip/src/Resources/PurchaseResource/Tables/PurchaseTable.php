@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentChip\Resources\PurchaseResource\Tables;
 
 use AIArmada\Chip\Contracts\PurchaseStatus;
-use AIArmada\Chip\Features\Collect\Models\Purchase;
+use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Filament\Actions\ViewAction;
 use Filament\Support\Enums\FontWeight;
@@ -21,6 +21,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class PurchaseTable
 {
@@ -61,25 +62,25 @@ final class PurchaseTable
                                 ->weight(FontWeight::SemiBold),
                             TextColumn::make('purchase.total_discount_override')
                                 ->label('Discount override')
-                                ->formatStateUsing(fn (?int $state, Purchase $record): ?string => self::formatAmount(
+                                ->formatStateUsing(fn (?int $state, Model $record): ?string => self::formatAmount(
                                     $state,
-                                    $record->purchase['currency'] ?? null,
+                                    self::purchaseCurrency($record),
                                 ))
                                 ->icon('heroicon-o-tag')
                                 ->placeholder('—'),
                             TextColumn::make('purchase.total_tax_override')
                                 ->label('Tax override')
-                                ->formatStateUsing(fn (?int $state, Purchase $record): ?string => self::formatAmount(
+                                ->formatStateUsing(fn (?int $state, Model $record): ?string => self::formatAmount(
                                     $state,
-                                    $record->purchase['currency'] ?? null,
+                                    self::purchaseCurrency($record),
                                 ))
                                 ->icon('heroicon-o-sparkles')
                                 ->placeholder('—'),
                             TextColumn::make('payment.fee_amount')
                                 ->label('Fee')
-                                ->formatStateUsing(fn (?int $state, Purchase $record): ?string => self::formatAmount(
+                                ->formatStateUsing(fn (?int $state, Model $record): ?string => self::formatAmount(
                                     $state,
-                                    $record->purchase['currency'] ?? null,
+                                    self::purchaseCurrency($record),
                                 ))
                                 ->icon('heroicon-o-banknotes')
                                 ->placeholder('—'),
@@ -89,8 +90,8 @@ final class PurchaseTable
                         TextColumn::make('status')
                             ->label('Status')
                             ->badge()
-                            ->color(fn (Purchase $record): string => $record->statusColor())
-                            ->formatStateUsing(fn (Purchase $record): string => $record->statusBadge()),
+                            ->color(fn (Model $record): string => app(PurchaseAnalytics::class)->purchaseStatusColor($record->getAttribute('status') !== null ? (string) $record->getAttribute('status') : null))
+                            ->formatStateUsing(fn (Model $record): string => app(PurchaseAnalytics::class)->purchaseStatusBadge($record->getAttribute('status') !== null ? (string) $record->getAttribute('status') : null)),
                         TextColumn::make('created_on')
                             ->label('Created')
                             ->dateTime(config('filament-chip.tables.created_on_format', 'Y-m-d H:i:s'))
@@ -133,6 +134,17 @@ final class PurchaseTable
             ->defaultSort('created_on', 'desc')
             ->paginated([25, 50, 100])
             ->poll(config('filament-chip.polling_interval', '45s'));
+    }
+
+    private static function purchaseCurrency(Model $record): ?string
+    {
+        $purchase = $record->getAttribute('purchase');
+
+        if (is_array($purchase) && is_string($purchase['currency'] ?? null)) {
+            return $purchase['currency'];
+        }
+
+        return null;
     }
 
     private static function formatAmount(?int $amount, ?string $currency): ?string

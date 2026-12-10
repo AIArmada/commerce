@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Resources\CompanyStatementResource\Tables;
 
-use AIArmada\Chip\Features\Statements\Actions\CancelCompanyStatement;
-use AIArmada\Chip\Features\Statements\Models\CompanyStatement;
-use AIArmada\Chip\Services\ChipCollectService;
+use AIArmada\Chip\Features\Statements\Api\AccountOperations;
+use AIArmada\Chip\Features\Statements\Api\CompanyStatementOperations;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
-use AIArmada\CommerceSupport\Support\OwnerContext;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
@@ -17,6 +16,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
 final class CompanyStatementTable
@@ -36,7 +36,7 @@ final class CompanyStatementTable
                     ->label('Status')
                     ->badge()
                     ->formatStateUsing(fn ($state): string => ucfirst($state ?? 'unknown'))
-                    ->color(fn ($record): string => $record->statusColor())
+                    ->color(fn (Model $record): string => app(CompanyStatementOperations::class)->companyStatementStatusColor($record->getAttribute('status') !== null ? (string) $record->getAttribute('status') : null))
                     ->sortable(),
 
                 IconColumn::make('is_test')
@@ -49,22 +49,22 @@ final class CompanyStatementTable
 
                 TextColumn::make('began_on')
                     ->label('Period Start')
-                    ->formatStateUsing(fn ($record): string => $record->beganOn?->format('Y-m-d') ?? 'N/A')
+                    ->formatStateUsing(fn (Model $record): string => self::companyStatementPeriodDate($record->getAttribute('began_on') !== null ? (int) $record->getAttribute('began_on') : null))
                     ->sortable(),
 
                 TextColumn::make('finished_on')
                     ->label('Period End')
-                    ->formatStateUsing(fn ($record): string => $record->finishedOn?->format('Y-m-d') ?? 'N/A')
+                    ->formatStateUsing(fn (Model $record): string => self::companyStatementPeriodDate($record->getAttribute('finished_on') !== null ? (int) $record->getAttribute('finished_on') : null))
                     ->sortable(),
 
                 TextColumn::make('created_on')
                     ->label('Requested')
-                    ->formatStateUsing(fn ($record): string => $record->createdOn?->format('Y-m-d H:i') ?? 'N/A')
+                    ->formatStateUsing(fn (Model $record): string => self::companyStatementPeriodDateTime($record->getAttribute('created_on') !== null ? (int) $record->getAttribute('created_on') : null))
                     ->sortable(),
 
                 TextColumn::make('updated_on')
                     ->label('Last Updated')
-                    ->formatStateUsing(fn ($record): string => $record->updatedOn?->format('Y-m-d H:i') ?? 'N/A')
+                    ->formatStateUsing(fn (Model $record): string => self::companyStatementPeriodDateTime($record->getAttribute('updated_on') !== null ? (int) $record->getAttribute('updated_on') : null))
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
@@ -97,13 +97,10 @@ final class CompanyStatementTable
                     ->label('Download')
                     ->icon('heroicon-o-arrow-down-tray')
                     ->color('info')
-                    ->action(function ($record, $livewire): void {
-                        $scoped = CompanyStatement::query()
-                            ->forOwner(OwnerContext::CURRENT, false)
-                            ->whereKey($record->id)
-                            ->first();
+                    ->action(function (Model $record, $livewire): void {
+                        $statementId = (string) $record->getKey();
 
-                        if (! $scoped instanceof CompanyStatement) {
+                        if (! app(CompanyStatementOperations::class)->companyStatementExistsForCurrentOwner($statementId)) {
                             Notification::make()
                                 ->title('Statement is outside your owner scope')
                                 ->danger()
@@ -113,8 +110,7 @@ final class CompanyStatementTable
                         }
 
                         try {
-                            $statement = app(ChipCollectService::class)->getCompanyStatement((string) $scoped->getKey());
-                            $downloadUrl = $statement->download_url ?? null;
+                            $downloadUrl = app(AccountOperations::class)->companyStatementDownloadUrl($statementId);
 
                             if (is_string($downloadUrl) && $downloadUrl !== '') {
                                 $livewire->redirect($downloadUrl);
@@ -144,13 +140,10 @@ final class CompanyStatementTable
                     ->requiresConfirmation()
                     ->modalHeading('Cancel Statement Request')
                     ->modalDescription('Are you sure you want to cancel this statement request?')
-                    ->action(function ($record): void {
-                        $scoped = CompanyStatement::query()
-                            ->forOwner(OwnerContext::CURRENT, false)
-                            ->whereKey($record->id)
-                            ->first();
+                    ->action(function (Model $record): void {
+                        $statementId = (string) $record->getKey();
 
-                        if (! $scoped instanceof CompanyStatement) {
+                        if (! app(CompanyStatementOperations::class)->companyStatementExistsForCurrentOwner($statementId)) {
                             Notification::make()
                                 ->title('Statement is outside your owner scope')
                                 ->danger()
@@ -160,7 +153,7 @@ final class CompanyStatementTable
                         }
 
                         try {
-                            app(CancelCompanyStatement::class)->handle((string) $scoped->getKey());
+                            app(CompanyStatementOperations::class)->cancelCompanyStatementRecord($statementId);
                             Notification::make()
                                 ->title('Statement request cancelled')
                                 ->success()
@@ -180,5 +173,15 @@ final class CompanyStatementTable
             ->emptyStateDescription('Company statements from CHIP will appear here.')
             ->emptyStateIcon('heroicon-o-document-text')
             ->poll('30s');
+    }
+
+    private static function companyStatementPeriodDate(?int $timestamp): string
+    {
+        return $timestamp !== null ? CarbonImmutable::createFromTimestampUTC($timestamp)->format('Y-m-d') : 'N/A';
+    }
+
+    private static function companyStatementPeriodDateTime(?int $timestamp): string
+    {
+        return $timestamp !== null ? CarbonImmutable::createFromTimestampUTC($timestamp)->format('Y-m-d H:i') : 'N/A';
     }
 }

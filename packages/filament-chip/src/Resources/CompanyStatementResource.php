@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentChip\Resources;
 
-use AIArmada\Chip\Features\Statements\Models\CompanyStatement;
+use AIArmada\Chip\Features\Statements\Api\CompanyStatementOperations;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentChip\Resources\CompanyStatementResource\Pages;
 use AIArmada\FilamentChip\Resources\CompanyStatementResource\Schemas\CompanyStatementInfolist;
 use AIArmada\FilamentChip\Resources\CompanyStatementResource\Tables\CompanyStatementTable;
@@ -13,11 +14,18 @@ use Filament\Resources\Pages\PageRegistration;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Override;
 
 final class CompanyStatementResource extends BaseChipResource
 {
-    protected static ?string $model = CompanyStatement::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(CompanyStatementOperations::class)->companyStatementModelClass());
+    }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedDocumentText;
 
