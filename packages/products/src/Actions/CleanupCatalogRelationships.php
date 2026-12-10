@@ -26,31 +26,31 @@ final readonly class CleanupCatalogRelationships
     public function beforeAttributeDeletion(Attribute $attribute): void
     {
         $attribute->values()->delete();
-        $attribute->groups()->detach();
-        $attribute->attributeSets()->detach();
+        DB::table('product_attribute_attribute_group')->where('attribute_id', $attribute->getKey())->delete();
+        DB::table('product_attribute_attribute_set')->where('attribute_id', $attribute->getKey())->delete();
     }
 
     public function beforeAttributeGroupDeletion(AttributeGroup $group): void
     {
-        $group->groupAttributes()->detach();
-        $group->attributeSets()->detach();
+        DB::table('product_attribute_attribute_group')->where('attribute_group_id', $group->getKey())->delete();
+        DB::table('product_attribute_group_attribute_set')->where('attribute_group_id', $group->getKey())->delete();
     }
 
     public function beforeAttributeSetDeletion(AttributeSet $set): void
     {
-        $set->setAttributes()->detach();
-        $set->groups()->detach();
+        DB::table('product_attribute_attribute_set')->where('attribute_set_id', $set->getKey())->delete();
+        DB::table('product_attribute_group_attribute_set')->where('attribute_set_id', $set->getKey())->delete();
     }
 
     public function beforeCategoryDeletion(Category $category): void
     {
         $category->children()->update(['parent_id' => null]);
-        $category->products()->detach();
+        DB::table('category_product')->where('category_id', $category->getKey())->delete();
     }
 
     public function beforeCollectionDeletion(Collection $collection): void
     {
-        $collection->products()->detach();
+        DB::table('collection_product')->where('collection_id', $collection->getKey())->delete();
     }
 
     public function beforeOptionDeletion(Option $option): void
@@ -66,7 +66,7 @@ final readonly class CleanupCatalogRelationships
 
     public function beforeOptionValueDeletion(OptionValue $optionValue): void
     {
-        $optionValue->variants()->detach();
+        DB::table('product_variant_options')->where('option_value_id', $optionValue->getKey())->delete();
     }
 
     public function beforeProductDeletion(Product $product): void
@@ -107,8 +107,8 @@ final readonly class CleanupCatalogRelationships
                     });
                 });
 
-                $product->categories()->detach();
-                $product->collections()->detach();
+                DB::table('category_product')->where('product_id', $product->getKey())->delete();
+                DB::table('collection_product')->where('product_id', $product->getKey())->delete();
             });
         });
     }
@@ -137,6 +137,6 @@ final readonly class CleanupCatalogRelationships
             throw new InvalidCompositePackageException('An active composite must retain at least one enabled variant.');
         }
 
-        $variant->optionValues()->detach();
+        DB::table('product_variant_options')->where('variant_id', $variant->getKey())->delete();
     }
 }

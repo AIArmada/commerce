@@ -312,7 +312,9 @@ final readonly class GenerateVariantMatrix implements VariantGeneratorInterface
                     throw new RuntimeException('Variant creation was cancelled.');
                 }
 
-                $variant->optionValues()->sync($combination['ids']);
+                if ($combination['ids'] !== []) {
+                    DB::table('product_variant_options')->insert(array_map(static fn (string $id): array => ['variant_id' => $variant->getKey(), 'option_value_id' => $id], $combination['ids']));
+                }
 
                 return $variant;
             });

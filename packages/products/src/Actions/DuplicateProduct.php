@@ -12,6 +12,7 @@ use AIArmada\Pricing\Models\Price;
 use AIArmada\Products\Enums\ProductStatus;
 use AIArmada\Products\Models\Product;
 use AIArmada\Products\Models\Variant;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -48,9 +49,20 @@ final readonly class DuplicateProduct
                 throw new RuntimeException('Catalog duplication was cancelled.');
             }
 
-            $newProduct->categories()->sync($record->categories()->pluck($record->categories()->getRelated()->qualifyColumn('id'))->all());
-            $newProduct->collections()->sync($record->collections()->pluck($record->collections()->getRelated()->qualifyColumn('id'))->all());
-            $newProduct->tags()->sync($record->tags()->pluck($record->tags()->getRelated()->qualifyColumn('id'))->all());
+            $now = CarbonImmutable::now();
+            $categoryIds = $record->categories()->pluck($record->categories()->getRelated()->qualifyColumn('id'))->all();
+
+            if ($categoryIds !== []) {
+                DB::table('category_product')->insert(array_map(static fn (string $id): array => ['product_id' => $newProduct->getKey(), 'category_id' => $id, 'created_at' => $now, 'updated_at' => $now], $categoryIds));
+            }
+
+            $collectionIds = $record->collections()->pluck($record->collections()->getRelated()->qualifyColumn('id'))->all();
+
+            if ($collectionIds !== []) {
+                DB::table('collection_product')->insert(array_map(static fn (string $id): array => ['product_id' => $newProduct->getKey(), 'collection_id' => $id, 'created_at' => $now, 'updated_at' => $now], $collectionIds));
+            }
+
+            $newProduct->syncTagIds($record->tags()->pluck($record->tags()->getRelated()->qualifyColumn('id'))->all());
 
             $valueMap = [];
 
@@ -90,7 +102,9 @@ final readonly class DuplicateProduct
                     throw new RuntimeException('Catalog duplication was cancelled.');
                 }
                 $variantMap[(string) $variant->getKey()] = (string) $newVariant->getKey();
-                $newVariant->optionValues()->sync($remapped);
+                if ($remapped !== []) {
+                    DB::table('product_variant_options')->insert(array_map(static fn (string $id): array => ['variant_id' => $newVariant->getKey(), 'option_value_id' => $id], $remapped));
+                }
 
                 if ($copyPricing) {
                     app(CopyPriceablePrices::class)->execute($variant, $newVariant);

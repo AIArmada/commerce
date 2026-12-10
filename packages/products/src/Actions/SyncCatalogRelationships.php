@@ -12,6 +12,7 @@ use AIArmada\Products\Models\AttributeSet;
 use AIArmada\Products\Models\Category;
 use AIArmada\Products\Models\Collection;
 use AIArmada\Products\Models\Product;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -34,7 +35,19 @@ final readonly class SyncCatalogRelationships
             $ids = $this->normalizeIds($ids, 'groups');
             $allowed = AttributeGroup::query()->forOwner()->whereKey($ids)->pluck('id')->all();
             $this->assertAllowed($ids, $allowed, 'groups');
-            $locked->groups()->sync($ids);
+            $existing = DB::table('product_attribute_attribute_group')->where('attribute_id', $locked->getKey())->pluck('attribute_group_id')->all();
+            $detached = array_values(array_diff($existing, $ids));
+
+            if ($detached !== []) {
+                DB::table('product_attribute_attribute_group')->where('attribute_id', $locked->getKey())->whereIn('attribute_group_id', $detached)->delete();
+            }
+
+            $attached = array_values(array_diff($ids, $existing));
+
+            if ($attached !== []) {
+                $now = CarbonImmutable::now();
+                DB::table('product_attribute_attribute_group')->insert(array_map(static fn (string $id): array => ['id' => (string) Str::orderedUuid(), 'attribute_id' => $locked->getKey(), 'attribute_group_id' => $id, 'created_at' => $now, 'updated_at' => $now], $attached));
+            }
         }, 3);
     }
 
@@ -54,7 +67,19 @@ final readonly class SyncCatalogRelationships
             $ids = $this->normalizeIds($ids, 'groupAttributes');
             $allowed = Attribute::query()->forOwner()->whereKey($ids)->pluck('id')->all();
             $this->assertAllowed($ids, $allowed, 'groupAttributes');
-            $locked->groupAttributes()->sync($ids);
+            $existing = DB::table('product_attribute_attribute_group')->where('attribute_group_id', $locked->getKey())->pluck('attribute_id')->all();
+            $detached = array_values(array_diff($existing, $ids));
+
+            if ($detached !== []) {
+                DB::table('product_attribute_attribute_group')->where('attribute_group_id', $locked->getKey())->whereIn('attribute_id', $detached)->delete();
+            }
+
+            $attached = array_values(array_diff($ids, $existing));
+
+            if ($attached !== []) {
+                $now = CarbonImmutable::now();
+                DB::table('product_attribute_attribute_group')->insert(array_map(static fn (string $id): array => ['id' => (string) Str::orderedUuid(), 'attribute_group_id' => $locked->getKey(), 'attribute_id' => $id, 'created_at' => $now, 'updated_at' => $now], $attached));
+            }
         }, 3);
     }
 
@@ -74,7 +99,19 @@ final readonly class SyncCatalogRelationships
             $ids = $this->normalizeIds($ids, 'setAttributes');
             $allowed = Attribute::query()->forOwner()->whereKey($ids)->pluck('id')->all();
             $this->assertAllowed($ids, $allowed, 'setAttributes');
-            $locked->setAttributes()->sync($ids);
+            $existing = DB::table('product_attribute_attribute_set')->where('attribute_set_id', $locked->getKey())->pluck('attribute_id')->all();
+            $detached = array_values(array_diff($existing, $ids));
+
+            if ($detached !== []) {
+                DB::table('product_attribute_attribute_set')->where('attribute_set_id', $locked->getKey())->whereIn('attribute_id', $detached)->delete();
+            }
+
+            $attached = array_values(array_diff($ids, $existing));
+
+            if ($attached !== []) {
+                $now = CarbonImmutable::now();
+                DB::table('product_attribute_attribute_set')->insert(array_map(static fn (string $id): array => ['id' => (string) Str::orderedUuid(), 'attribute_set_id' => $locked->getKey(), 'attribute_id' => $id, 'created_at' => $now, 'updated_at' => $now], $attached));
+            }
         }, 3);
     }
 
@@ -94,7 +131,19 @@ final readonly class SyncCatalogRelationships
             $ids = $this->normalizeIds($ids, 'groups');
             $allowed = AttributeGroup::query()->forOwner()->whereKey($ids)->pluck('id')->all();
             $this->assertAllowed($ids, $allowed, 'groups');
-            $locked->groups()->sync($ids);
+            $existing = DB::table('product_attribute_group_attribute_set')->where('attribute_set_id', $locked->getKey())->pluck('attribute_group_id')->all();
+            $detached = array_values(array_diff($existing, $ids));
+
+            if ($detached !== []) {
+                DB::table('product_attribute_group_attribute_set')->where('attribute_set_id', $locked->getKey())->whereIn('attribute_group_id', $detached)->delete();
+            }
+
+            $attached = array_values(array_diff($ids, $existing));
+
+            if ($attached !== []) {
+                $now = CarbonImmutable::now();
+                DB::table('product_attribute_group_attribute_set')->insert(array_map(static fn (string $id): array => ['id' => (string) Str::orderedUuid(), 'attribute_set_id' => $locked->getKey(), 'attribute_group_id' => $id, 'created_at' => $now, 'updated_at' => $now], $attached));
+            }
         }, 3);
     }
 
@@ -118,7 +167,19 @@ final readonly class SyncCatalogRelationships
             $ids = $this->normalizeIds($ids, 'products');
             $allowed = Product::query()->forOwner()->whereKey($ids)->pluck('id')->all();
             $this->assertAllowed($ids, $allowed, 'products');
-            $locked->products()->sync($ids);
+            $existing = DB::table('collection_product')->where('collection_id', $locked->getKey())->pluck('product_id')->all();
+            $detached = array_values(array_diff($existing, $ids));
+
+            if ($detached !== []) {
+                DB::table('collection_product')->where('collection_id', $locked->getKey())->whereIn('product_id', $detached)->delete();
+            }
+
+            $attached = array_values(array_diff($ids, $existing));
+
+            if ($attached !== []) {
+                $now = CarbonImmutable::now();
+                DB::table('collection_product')->insert(array_map(static fn (string $id): array => ['collection_id' => $locked->getKey(), 'product_id' => $id, 'created_at' => $now, 'updated_at' => $now], $attached));
+            }
         }, 3);
     }
 
@@ -138,10 +199,21 @@ final readonly class SyncCatalogRelationships
             $ids = $this->normalizeIds($ids, 'categories');
             $allowed = Category::query()->forOwner()->whereKey($ids)->pluck('id')->all();
             $this->assertAllowed($ids, $allowed, 'categories');
-            if ($add) {
-                $locked->categories()->syncWithoutDetaching($ids);
-            } else {
-                $locked->categories()->sync($ids);
+            $existing = DB::table('category_product')->where('product_id', $locked->getKey())->pluck('category_id')->all();
+
+            if (! $add) {
+                $detached = array_values(array_diff($existing, $ids));
+
+                if ($detached !== []) {
+                    DB::table('category_product')->where('product_id', $locked->getKey())->whereIn('category_id', $detached)->delete();
+                }
+            }
+
+            $attached = array_values(array_diff($ids, $existing));
+
+            if ($attached !== []) {
+                $now = CarbonImmutable::now();
+                DB::table('category_product')->insert(array_map(static fn (string $id): array => ['product_id' => $locked->getKey(), 'category_id' => $id, 'created_at' => $now, 'updated_at' => $now], $attached));
             }
         }, 3);
     }

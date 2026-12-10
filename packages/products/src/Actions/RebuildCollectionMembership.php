@@ -7,6 +7,7 @@ namespace AIArmada\Products\Actions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Products\Models\Collection;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 final readonly class RebuildCollectionMembership
@@ -29,7 +30,14 @@ final readonly class RebuildCollectionMembership
             }
 
             $locked->matchingProductsQuery()->select('id')->chunkById(500, function ($products) use ($locked): void {
-                $locked->products()->syncWithoutDetaching($products->pluck('id')->all());
+                $ids = $products->pluck('id')->all();
+                $existing = DB::table('collection_product')->where('collection_id', $locked->getKey())->whereIn('product_id', $ids)->pluck('product_id')->all();
+                $attached = array_values(array_diff($ids, $existing));
+
+                if ($attached !== []) {
+                    $now = CarbonImmutable::now();
+                    DB::table('collection_product')->insert(array_map(static fn (string $id): array => ['collection_id' => $locked->getKey(), 'product_id' => $id, 'created_at' => $now, 'updated_at' => $now], $attached));
+                }
             });
 
             $locked->products()->newPivotQuery()->select('product_id')->chunkById(500, function ($rows) use ($locked): void {
@@ -38,7 +46,7 @@ final readonly class RebuildCollectionMembership
                 $stale = array_values(array_diff($pivotIds, $stillMatching));
 
                 if ($stale !== []) {
-                    $locked->products()->detach($stale);
+                    DB::table('collection_product')->where('collection_id', $locked->getKey())->whereIn('product_id', $stale)->delete();
                 }
             }, 'product_id');
         }, 3);
