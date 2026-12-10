@@ -15,6 +15,9 @@ use Illuminate\Auth\Events\Attempting;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
+use Laravel\Octane\Events\RequestReceived;
+use Laravel\Octane\Events\TaskReceived;
+use Laravel\Octane\Events\TickReceived;
 
 final class FeatureModule implements FeatureModuleContract
 {
@@ -44,6 +47,23 @@ final class FeatureModule implements FeatureModuleContract
 
     public function boot(Application $app): void
     {
+        $resetMigrationService = static function (object $event): void {
+            $application = $event->sandbox ?? app();
+            $application->forgetInstance(CartMigrationService::class);
+        };
+
+        if (class_exists(RequestReceived::class)) {
+            $app->make(Dispatcher::class)->listen(RequestReceived::class, $resetMigrationService);
+        }
+
+        if (class_exists(TaskReceived::class)) {
+            $app->make(Dispatcher::class)->listen(TaskReceived::class, $resetMigrationService);
+        }
+
+        if (class_exists(TickReceived::class)) {
+            $app->make(Dispatcher::class)->listen(TickReceived::class, $resetMigrationService);
+        }
+
         if (! config('cart.migration.auto_migrate_on_login', true)) {
             return;
         }

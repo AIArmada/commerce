@@ -9,9 +9,6 @@ use AIArmada\Cart\Conditions\ConditionProviderRegistry;
 use AIArmada\Cart\Conditions\Handlers\ConditionTypeHandlerRegistry;
 use AIArmada\Cart\Conditions\Handlers\ShippingConditionHandler;
 use AIArmada\Cart\Contracts\RulesFactoryInterface;
-use AIArmada\Cart\Features\GuestMigration\Services\CartMigrationService;
-use AIArmada\Cart\Features\Snapshots\Persistence\NormalizedCartSynchronizer;
-use AIArmada\Cart\Features\Snapshots\Services\CartSyncManager;
 use AIArmada\Cart\Platform\ExtensionRegistry;
 use AIArmada\Cart\Platform\FeatureCatalog;
 use AIArmada\Cart\Platform\FeatureModule;
@@ -102,7 +99,6 @@ final class CartServiceProvider extends PackageServiceProvider
             Cart::class,
             CartManagerInterface::class,
             StorageInterface::class,
-            CartMigrationService::class,
             CartConditionResolver::class,
             'cart.condition_resolver',
             ConditionProviderRegistry::class,
@@ -110,8 +106,6 @@ final class CartServiceProvider extends PackageServiceProvider
             'cart.storage',
             RulesFactoryInterface::class,
             CartInstanceManager::class,
-            NormalizedCartSynchronizer::class,
-            CartSyncManager::class,
             CartSnapshotSyncInterface::class,
             'cart.snapshot-sync',
         ];
@@ -219,7 +213,6 @@ final class CartServiceProvider extends PackageServiceProvider
             $application->forgetInstance('cart.storage');
             $application->forgetInstance('cart');
             $application->forgetInstance(CartFactory::class);
-            $application->forgetInstance(CartMigrationService::class);
             Facades\Cart::clearResolvedInstance('cart');
             $restorePresets();
         };
