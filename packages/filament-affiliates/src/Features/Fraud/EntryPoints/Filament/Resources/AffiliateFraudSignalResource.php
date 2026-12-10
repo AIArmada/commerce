@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Fraud\Api\FraudSeverity;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Actions\UpdateAffiliateFraudSignalStatus;
@@ -33,7 +34,7 @@ final class AffiliateFraudSignalResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(FraudReviewApi::class)->fraudSignalModelClass();
+        return ModelClassGuard::assertModelClass(app(FraudReviewApi::class)->fraudSignalModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-shield-exclamation';

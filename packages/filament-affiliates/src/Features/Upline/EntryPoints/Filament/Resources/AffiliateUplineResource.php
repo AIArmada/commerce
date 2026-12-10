@@ -7,6 +7,7 @@ namespace AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resou
 use AIArmada\Affiliates\Features\Upline\Api\UplineApi;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateUplineResource\Pages\ListAffiliateUplines;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateUplineResource\Pages\ViewAffiliateUpline;
@@ -28,7 +29,7 @@ final class AffiliateUplineResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(UplineApi::class)->uplineModelClass();
+        return ModelClassGuard::assertModelClass(app(UplineApi::class)->uplineModelClass());
     }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';

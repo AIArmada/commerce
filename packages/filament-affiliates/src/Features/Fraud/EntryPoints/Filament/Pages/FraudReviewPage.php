@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Features\Fraud\Api\FraudReviewApi;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSeverity;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Actions\BulkFraudReviewAction;
 use AIArmada\FilamentAffiliates\Features\Fraud\EntryPoints\Filament\Actions\UpdateAffiliateFraudSignalStatus;
 use AIArmada\FilamentAffiliates\Support\AffiliateReferenceProjection;
@@ -62,7 +63,7 @@ final class FraudReviewPage extends Page implements HasForms, HasTable
     public function table(Table $table): Table
     {
         /** @var class-string<Model> $fraudSignalClass */
-        $fraudSignalClass = app(FraudReviewApi::class)->fraudSignalModelClass();
+        $fraudSignalClass = ModelClassGuard::assertModelClass(app(FraudReviewApi::class)->fraudSignalModelClass());
 
         return $table
             ->query(
@@ -189,7 +190,7 @@ final class FraudReviewPage extends Page implements HasForms, HasTable
     public function getViewData(): array
     {
         /** @var class-string<Model> $fraudSignalClass */
-        $fraudSignalClass = app(FraudReviewApi::class)->fraudSignalModelClass();
+        $fraudSignalClass = ModelClassGuard::assertModelClass(app(FraudReviewApi::class)->fraudSignalModelClass());
         $base = AffiliateReferenceProjection::apply($fraudSignalClass::query(), includeGlobal: true)
             ->where('status', FraudSignalStatus::Detected);
 

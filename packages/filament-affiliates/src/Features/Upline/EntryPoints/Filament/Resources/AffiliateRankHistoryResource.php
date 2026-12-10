@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resou
 
 use AIArmada\Affiliates\Features\Upline\Api\UplineApi;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateRankHistoryResource\Pages\ListAffiliateRankHistories;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Resources\AffiliateRankHistoryResource\Pages\ViewAffiliateRankHistory;
 use AIArmada\FilamentAffiliates\Support\AffiliateReferenceProjection;
@@ -29,7 +30,7 @@ final class AffiliateRankHistoryResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(UplineApi::class)->rankHistoryModelClass();
+        return ModelClassGuard::assertModelClass(app(UplineApi::class)->rankHistoryModelClass());
     }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';

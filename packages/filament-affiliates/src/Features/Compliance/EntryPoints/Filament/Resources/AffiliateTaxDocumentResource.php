@@ -7,6 +7,7 @@ namespace AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\R
 use AIArmada\Affiliates\Features\Tax\Api\TaxDocumentApi;
 use AIArmada\Affiliates\Features\Tax\Api\TaxDocumentStatus;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Resources\AffiliateTaxDocumentResource\Pages\ListAffiliateTaxDocuments;
 use AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Resources\AffiliateTaxDocumentResource\Pages\ViewAffiliateTaxDocument;
 use AIArmada\FilamentAffiliates\Support\AffiliateReferenceProjection;
@@ -31,7 +32,7 @@ final class AffiliateTaxDocumentResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(TaxDocumentApi::class)->taxDocumentModelClass();
+        return ModelClassGuard::assertModelClass(app(TaxDocumentApi::class)->taxDocumentModelClass());
     }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';

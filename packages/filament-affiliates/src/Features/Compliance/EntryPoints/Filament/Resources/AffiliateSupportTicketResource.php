@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\R
 
 use AIArmada\Affiliates\Features\Support\Api\SupportTicketApi;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Resources\AffiliateSupportTicketResource\Pages\CreateAffiliateSupportTicket;
 use AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Resources\AffiliateSupportTicketResource\Pages\EditAffiliateSupportTicket;
 use AIArmada\FilamentAffiliates\Features\Compliance\EntryPoints\Filament\Resources\AffiliateSupportTicketResource\Pages\ListAffiliateSupportTickets;
@@ -37,7 +38,7 @@ final class AffiliateSupportTicketResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(SupportTicketApi::class)->supportTicketModelClass();
+        return ModelClassGuard::assertModelClass(app(SupportTicketApi::class)->supportTicketModelClass());
     }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';
