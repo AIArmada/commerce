@@ -83,21 +83,13 @@ abstract class ChipDatabaseTestCase extends ChipContainerTestCase
 
     protected function findChipWebhook(int $id): ?WebhookCallRecord
     {
-        [$ownerType, $ownerId, $includeGlobal] = $this->chipOwnerSelection();
-
-        return app(ReadWebhookCalls::class)->find('chip.webhook', 'chip.owner', $id, $ownerType, $ownerId, $includeGlobal);
+        return app(ReadWebhookCalls::class)->find('chip.webhook', $id);
     }
 
     protected function countChipWebhooks(): int
     {
-        [$ownerType, $ownerId, $includeGlobal] = $this->chipOwnerSelection();
-
         return count(app(ReadWebhookCalls::class)->listByProvider(
             provider: 'chip.webhook',
-            ownerConfigKey: 'chip.owner',
-            ownerType: $ownerType,
-            ownerId: $ownerId,
-            includeGlobal: $includeGlobal,
             status: null,
             eventOrFailedOnly: true,
             since: null,
@@ -110,14 +102,8 @@ abstract class ChipDatabaseTestCase extends ChipContainerTestCase
     /** @return list<WebhookCallRecord> */
     protected function listChipWebhooks(?string $status = null): array
     {
-        [$ownerType, $ownerId, $includeGlobal] = $this->chipOwnerSelection();
-
         return app(ReadWebhookCalls::class)->listByProvider(
             provider: 'chip.webhook',
-            ownerConfigKey: 'chip.owner',
-            ownerType: $ownerType,
-            ownerId: $ownerId,
-            includeGlobal: $includeGlobal,
             status: $status,
             eventOrFailedOnly: true,
             since: null,
@@ -125,21 +111,5 @@ abstract class ChipDatabaseTestCase extends ChipContainerTestCase
             direction: 'asc',
             limit: PHP_INT_MAX,
         );
-    }
-
-    /** @return array{0: string|null, 1: string|null, 2: bool} */
-    protected function chipOwnerSelection(): array
-    {
-        $scope = OwnerScopeConfigFactory::fromConfig('chip.owner');
-
-        if (! $scope->enabled) {
-            return [null, null, false];
-        }
-
-        $owner = OwnerContext::resolveConfigured($scope);
-
-        OwnerContext::assertResolvedOrExplicitGlobal($owner);
-
-        return [$owner?->getMorphClass(), $owner === null ? null : (string) $owner->getKey(), $scope->includeGlobal];
     }
 }

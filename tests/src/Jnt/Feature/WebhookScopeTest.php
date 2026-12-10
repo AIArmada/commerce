@@ -24,10 +24,6 @@ it('limits stored JNT webhook reads to JNT rows in the shared webhook table', fu
 
     $reads = app(ReadWebhookCalls::class)->listByProvider(
         provider: StoreJntWebhookLog::WEBHOOK_NAME,
-        ownerConfigKey: 'jnt.owner',
-        ownerType: null,
-        ownerId: null,
-        includeGlobal: false,
         status: null,
         eventOrFailedOnly: false,
         since: null,

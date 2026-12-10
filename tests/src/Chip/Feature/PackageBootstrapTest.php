@@ -13,6 +13,8 @@ use AIArmada\Chip\Gateways\ChipWebhookHandler;
 use AIArmada\Chip\Services\ChipCollectService;
 use AIArmada\Chip\Services\ChipSendService;
 use AIArmada\CommerceSupport\Features\Webhooks\Api\ReadWebhookCalls;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookProviderRegistry;
+use AIArmada\CommerceSupport\Features\Webhooks\Queries\InMemoryWebhookProviderRegistry;
 use AIArmada\CommerceSupport\Features\Webhooks\Queries\WebhookCallQueries;
 use Illuminate\Support\Facades\Route;
 
@@ -96,6 +98,7 @@ describe('Package bootstrap', function (): void {
     ]);
 
     it('configures the CHIP webhook row through the shared webhook model', function (): void {
+        $this->app->singletonIf(WebhookProviderRegistry::class, InMemoryWebhookProviderRegistry::class);
         $this->app->bind(ReadWebhookCalls::class, WebhookCallQueries::class);
         config(['webhook-client.configs' => []]);
 
