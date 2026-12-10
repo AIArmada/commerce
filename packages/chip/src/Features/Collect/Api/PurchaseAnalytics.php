@@ -28,9 +28,14 @@ interface PurchaseAnalytics
 
     public function purchaseModelClass(): string;
 
+    public function purchaseAccessibleForCurrentOwner(string $purchaseId): bool;
+
     public function paymentModelClass(): string;
 
     public function clientModelClass(): string;
+
+    /** @return class-string */
+    public function customerLinkModelClass(): string;
 
     public function purchaseStatusColor(?string $status): string;
 

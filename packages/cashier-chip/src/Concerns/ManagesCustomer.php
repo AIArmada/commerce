@@ -8,10 +8,12 @@ use AIArmada\CashierChip\Billing\Cashier;
 use AIArmada\CashierChip\Exceptions\CustomerAlreadyCreated;
 use AIArmada\CashierChip\Exceptions\InvalidCustomer;
 use AIArmada\Chip\Data\ClientData;
-use AIArmada\Chip\Features\Collect\Models\ChipCustomerLink;
+use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentCustomerData;
 use AIArmada\CommerceSupport\Data\RecordReference;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 
 trait ManagesCustomer
@@ -22,11 +24,11 @@ trait ManagesCustomer
     }
 
     /**
-     * @return MorphOne<ChipCustomerLink, $this>
+     * @return MorphOne<Model, $this>
      */
     public function chipCustomerLink(): MorphOne
     {
-        return $this->morphOne(ChipCustomerLink::class, 'subject');
+        return $this->morphOne(ModelClassGuard::assertModelClass(app(PurchaseAnalytics::class)->customerLinkModelClass()), 'subject');
     }
 
     public function getChipIdAttribute(): ?string

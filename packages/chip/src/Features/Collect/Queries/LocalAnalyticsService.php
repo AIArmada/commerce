@@ -8,9 +8,12 @@ use AIArmada\Chip\Data\DashboardMetrics;
 use AIArmada\Chip\Data\RevenueMetrics;
 use AIArmada\Chip\Data\TransactionMetrics;
 use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
+use AIArmada\Chip\Features\Collect\Models\ChipCustomerLink;
 use AIArmada\Chip\Features\Collect\Models\Client;
 use AIArmada\Chip\Features\Collect\Models\Payment;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -230,6 +233,18 @@ class LocalAnalyticsService implements PurchaseAnalytics
         return Purchase::class;
     }
 
+    public function purchaseAccessibleForCurrentOwner(string $purchaseId): bool
+    {
+        if (! OwnerScopeConfigFactory::forModelClass(Purchase::class)->enabled) {
+            return true;
+        }
+
+        return Purchase::query()
+            ->forOwner(OwnerContext::CURRENT, false)
+            ->whereKey($purchaseId)
+            ->exists();
+    }
+
     public function paymentModelClass(): string
     {
         return Payment::class;
@@ -238,6 +253,11 @@ class LocalAnalyticsService implements PurchaseAnalytics
     public function clientModelClass(): string
     {
         return Client::class;
+    }
+
+    public function customerLinkModelClass(): string
+    {
+        return ChipCustomerLink::class;
     }
 
     public function purchaseStatusColor(?string $status): string

@@ -11,11 +11,18 @@ use AIArmada\CashierChip\Features\Subscriptions\Actions\RenewSubscriptions;
 use AIArmada\CashierChip\Features\Subscriptions\Actions\SyncChipPurchaseStatus;
 use AIArmada\CashierChip\Features\Subscriptions\Api\CreateSubscription;
 use AIArmada\CashierChip\Features\Subscriptions\Api\SubscriptionsApi;
+use AIArmada\CashierChip\Features\Subscriptions\EntryPoints\Commands\RenewSubscriptionsCommand;
+use AIArmada\CashierChip\Features\Subscriptions\EntryPoints\Listeners\HandlePurchasePaid;
+use AIArmada\CashierChip\Features\Subscriptions\EntryPoints\Listeners\HandlePurchasePaymentFailure;
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
 use AIArmada\CashierChip\Features\Subscriptions\Models\SubscriptionItem;
 use AIArmada\CashierChip\Features\Subscriptions\Queries\EloquentSubscriptionsApi;
 use AIArmada\CashierChip\Platform\FeatureModule as FeatureModuleContract;
+use AIArmada\Chip\Events\PurchasePaid;
+use AIArmada\Chip\Events\PurchasePaymentFailure;
+use Illuminate\Console\Application as Artisan;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\Facades\Event;
 
 final class FeatureModule implements FeatureModuleContract
 {
@@ -31,5 +38,19 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(SyncChipPurchaseStatus::class);
     }
 
-    public function boot(Application $app): void {}
+    public function boot(Application $app): void
+    {
+        Artisan::starting(static function (Artisan $artisan): void {
+            $artisan->resolveCommands([
+                RenewSubscriptionsCommand::class,
+            ]);
+        });
+
+        if (! class_exists(PurchasePaid::class)) {
+            return;
+        }
+
+        Event::listen(PurchasePaid::class, HandlePurchasePaid::class);
+        Event::listen(PurchasePaymentFailure::class, HandlePurchasePaymentFailure::class);
+    }
 }
