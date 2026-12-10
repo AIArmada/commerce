@@ -38,7 +38,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read Collection<int, Customer> $members
  * @property-read Collection<int, Customer> $admins
  */
-class CustomerGroup extends Model implements Auditable
+final class CustomerGroup extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasFactory;

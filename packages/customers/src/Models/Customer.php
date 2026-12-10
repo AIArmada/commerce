@@ -85,7 +85,7 @@ use Spatie\Tags\HasTags;
  * @property-read Collection<int, Model> $notes
  * @property-read Collection<int, Model> $groups
  */
-class Customer extends Model implements Auditable, HasMedia
+final class Customer extends Model implements Auditable, HasMedia
 {
     use DeletesAtomically;
     use HasCommerceAudit;

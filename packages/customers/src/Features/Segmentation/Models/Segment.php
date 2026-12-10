@@ -45,7 +45,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read Model|null $owner
  * @property-read Collection<int, Customer> $customers
  */
-class Segment extends Model implements Auditable
+final class Segment extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasFactory;

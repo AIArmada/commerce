@@ -29,7 +29,7 @@ use Illuminate\Support\Carbon;
  * @property-read Customer $customer
  * @property-read Model|null $createdBy
  */
-class CustomerNote extends Model
+final class CustomerNote extends Model
 {
     use HasFactory;
     use HasOwner;
