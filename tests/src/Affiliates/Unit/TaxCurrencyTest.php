@@ -25,7 +25,8 @@ beforeEach(function (): void {
 
 function taxCurrencyAffiliate(string $code): Affiliate
 {
-    app()->instance(TaxRecipientProvider::class, new class implements TaxRecipientProvider {
+    app()->instance(TaxRecipientProvider::class, new class implements TaxRecipientProvider
+    {
         public function find(string $affiliateId): TaxRecipientDetails
         {
             return new TaxRecipientDetails('Tax Tester', '123-45-6789');

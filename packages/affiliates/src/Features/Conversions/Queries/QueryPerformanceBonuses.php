@@ -28,8 +28,7 @@ final readonly class QueryPerformanceBonuses implements PerformanceBonusQueries
     public function calculateBonuses(
         ?CarbonImmutable $from = null,
         ?CarbonImmutable $to = null
-    ): array
-    {
+    ): array {
         $from = $from ?? CarbonImmutable::now()->startOfMonth();
         $to = $to ?? CarbonImmutable::now()->endOfMonth();
 
@@ -74,8 +73,7 @@ final readonly class QueryPerformanceBonuses implements PerformanceBonusQueries
         ?CarbonImmutable $from = null,
         ?CarbonImmutable $to = null,
         int $limit = 10
-    ): array
-    {
+    ): array {
         $from = $from ?? CarbonImmutable::now()->startOfMonth();
         $to = $to ?? CarbonImmutable::now()->endOfMonth();
 
