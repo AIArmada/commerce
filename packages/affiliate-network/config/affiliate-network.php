@@ -29,6 +29,8 @@ return [
         'enabled' => env('AFFILIATE_NETWORK_OWNER_ENABLED'),
         'include_global' => env('AFFILIATE_NETWORK_OWNER_INCLUDE_GLOBAL'),
         'auto_assign_on_create' => env('AFFILIATE_NETWORK_OWNER_AUTO_ASSIGN_ON_CREATE'),
+        'owner_type_column' => env('AFFILIATE_NETWORK_OWNER_TYPE_COLUMN', 'owner_type'),
+        'owner_id_column' => env('AFFILIATE_NETWORK_OWNER_ID_COLUMN', 'owner_id'),
     ],
 
     'currency' => [

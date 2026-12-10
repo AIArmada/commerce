@@ -49,6 +49,8 @@ return [
     'owner' => [
         'enabled' => env('AFFILIATE_NETWORK_OWNER_ENABLED', false),
         'include_global' => env('AFFILIATE_NETWORK_OWNER_INCLUDE_GLOBAL', false),
+        'owner_type_column' => env('AFFILIATE_NETWORK_OWNER_TYPE_COLUMN', 'owner_type'),
+        'owner_id_column' => env('AFFILIATE_NETWORK_OWNER_ID_COLUMN', 'owner_id'),
     ],
 
     'currency' => [
@@ -137,14 +139,13 @@ return [
 
 | Key | Description | Default |
 |-----|-------------|---------|
-| `table_prefix` | Prefix prepended to every table name in migrations and `AffiliateSite` | `affiliate_network_` |
-| `tables` | Map of the 13 logical table keys to physical names used by migrations and `AffiliateSite` | see above |
+| `table_prefix` | Prefix prepended to every table name in migrations | `affiliate_network_` |
+| `tables` | Map of the 13 logical table keys to physical names used by migrations | see above |
 
-> **Breaking:** the twelve non-site models bind canonical literal `$table`
-> names. Changing `table_prefix` or `tables` no longer remaps those models;
-> the config now only drives table creation in migrations and the
-> `AffiliateSite` model, whose defaults must stay aligned with the literal
-> names below.
+> **Breaking:** all thirteen models bind canonical literal `$table` names.
+> Changing `table_prefix` or `tables` no longer remaps any model; the config
+> now only drives table creation in migrations, whose defaults must stay
+> aligned with the literal names below.
 
 The 13 `tables` keys are: `sites`, `offers`, `offer_categories`,
 `offer_creatives`, `offer_applications`, `offer_invitations`, `offer_deals`,
@@ -173,6 +174,15 @@ Each `FeatureModule` registers its internal relation keys at boot:
 | `models.creator_postback` | Postbacks feature | `CreatorPostbackEndpoint` |
 | `models.postback_delivery` | Postbacks feature | `CreatorPostbackDelivery` |
 
+> **Breaking:** `AffiliateSite` is `final` and binds the literal
+> `affiliate_network_sites` table. Substituting a subclass through
+> `models.site` to vary owner scoping is no longer possible. Vary scoping
+> through `affiliate-network.owner` instead: `enabled` disables owner
+> scoping package-wide, and `owner_type_column` / `owner_id_column` select
+> the owner tuple columns every direct and relationship-inherited chain
+> reads. These bindings are internal relation wiring, not an extension
+> point.
+
 Affiliate identity and its optional owner-table projection are supplied by `AffiliateIdentityResolver`, not an Eloquent model configuration.
 
 ### Owner (Multi-Tenancy)
@@ -181,6 +191,8 @@ Affiliate identity and its optional owner-table projection are supplied by `Affi
 |-----|-------------|---------|
 | `enabled` | Enable owner scoping | `false` |
 | `include_global` | Include global (`owner_type`/`owner_id` null) rows | `false` |
+| `owner_type_column` | Owner tuple type column for direct and site-rooted chains | `owner_type` |
+| `owner_id_column` | Owner tuple id column for direct and site-rooted chains | `owner_id` |
 
 See [Multi-tenancy](07-multi-tenancy.md) for the full model-by-model scoping map.
 

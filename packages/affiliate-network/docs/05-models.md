@@ -5,10 +5,11 @@ title: Models
 # Models Reference
 
 All thirteen models live under `AIArmada\AffiliateNetwork\Features\<Feature>\Models`.
-Every model uses `HasUuids`. Twelve models are `final` with a literal `$table`
-property naming their canonical table; `AffiliateSite` is the exception and
-keeps a config-backed `getTable()` override reading
-`affiliate-network.database.tables.*` (with the configured prefix as fallback).
+Every model uses `HasUuids`. All thirteen models are `final` with a literal
+`$table` property naming their canonical table, including `AffiliateSite`
+(`affiliate_network_sites`). Owner scoping varies through
+`affiliate-network.owner` config (`enabled`, `owner_type_column`,
+`owner_id_column`), not through model subclasses.
 
 ## Morph map aliases
 

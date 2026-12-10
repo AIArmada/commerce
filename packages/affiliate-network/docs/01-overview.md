@@ -126,8 +126,7 @@ The monorepo root's `vendor/bin/dune architecture` enforces those boundaries mec
 
 Models bind these canonical literal table names. The configurable
 `database.table_prefix` (`affiliate_network_`) and `database.tables` map still
-drive the migrations and `AffiliateSite`; changing them no longer remaps the
-other twelve models.
+drive the migrations; changing them no longer remaps any model.
 
 | Table | Owner | Purpose |
 |---|---|---|
