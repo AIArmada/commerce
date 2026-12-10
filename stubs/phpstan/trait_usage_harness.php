@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Commerce\PHPStan\TraitUsageHarness;
 
+use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
 use AIArmada\Authz\Features\Authorization\Concerns\HasAuthzScope;
 use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
 use AIArmada\Cashier\Concerns\Billable as UnifiedBillable;
@@ -21,6 +22,8 @@ use AIArmada\CommerceSupport\Traits\HasWebhookLifecycle;
 use AIArmada\CommerceSupport\Traits\OwnerContextJob;
 use AIArmada\Communications\Features\Inbox\Traits\HasInbox;
 use AIArmada\Communications\Integrations\LaravelAuditing\AuditableCommunication;
+use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
+use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 use AIArmada\Customers\Features\Identity\Traits\HasCustomerProfile;
 use AIArmada\Engagement\Contracts\CanInteract;
 use AIArmada\Engagement\Features\Interactions\Concerns\CanBookmark;
@@ -257,4 +260,15 @@ abstract class ModerationHarness extends Model
 {
     use HasBlocks;
     use HasModerationActions;
+}
+
+abstract class AddressableHarness extends Model
+{
+    use HasAddresses;
+}
+
+abstract class ContactableHarness extends Model
+{
+    use HasContactMethods;
+    use HasSocialProfiles;
 }
