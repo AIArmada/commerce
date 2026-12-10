@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
+use AIArmada\Customers\Features\Segmentation\Api\SegmentationApi;
 use AIArmada\Tax\Models\TaxExemption;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -23,8 +24,22 @@ final class ExemptableEntityQuery
     public static function classes(): array
     {
         $classes = [];
+        $entities = (array) config('tax.features.exemptions.entities', []);
+        $customerGroupModel = config('tax.features.exemptions.customer_group_model');
 
-        foreach ((array) config('tax.features.exemptions.entities', []) as $class => $definition) {
+        if (! is_string($customerGroupModel) || $customerGroupModel === '') {
+            $customerGroupModel = null;
+
+            if (interface_exists(SegmentationApi::class) && app()->bound(SegmentationApi::class)) {
+                $customerGroupModel = app(SegmentationApi::class)->customerGroupModelClass();
+            }
+        }
+
+        if (is_string($customerGroupModel) && $customerGroupModel !== '' && ! array_key_exists($customerGroupModel, $entities)) {
+            $entities[$customerGroupModel] = ['label' => 'Customer Group'];
+        }
+
+        foreach ($entities as $class => $definition) {
             if (! is_string($class) || ! is_a($class, Model::class, true) || ! is_array($definition)) {
                 continue;
             }

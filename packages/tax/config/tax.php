@@ -48,8 +48,8 @@ return [
             'enabled' => true,
             'entities' => [
                 'AIArmada\\Customers\\Models\\Customer' => ['label' => 'Customer'],
-                'AIArmada\\Customers\\Features\\Segmentation\\Models\\CustomerGroup' => ['label' => 'Customer Group'],
             ],
+            'customer_group_model' => env('TAX_EXEMPTABLE_CUSTOMER_GROUP_MODEL'),
         ],
     ],
 ];

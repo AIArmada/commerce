@@ -64,6 +64,10 @@ return [
         // Exemption system
         'exemptions' => [
             'enabled' => true,
+            'entities' => [
+                'AIArmada\\Customers\\Models\\Customer' => ['label' => 'Customer'],
+            ],
+            'customer_group_model' => env('TAX_EXEMPTABLE_CUSTOMER_GROUP_MODEL'),
         ],
     ],
 ];
@@ -105,6 +109,7 @@ $result = $applier->apply($amountInCents, $rates, $pricesIncludeTax);
 | `owner.include_global` | bool | `null` (inherits) | Include global (ownerless) records |
 | `owner.auto_assign_on_create` | bool | `null` (inherits) | Automatically stamp new records with the current owner when owner mode is enabled |
 | `features.exemptions.enabled` | bool | `true` | Enable tax exemption checking |
+| `features.exemptions.customer_group_model` | string\|null | `null` (resolved via the customers Segmentation API when bound) | Exemptable customer group model class override (`TAX_EXEMPTABLE_CUSTOMER_GROUP_MODEL`) |
 
 ### Zone Resolution Options
 
