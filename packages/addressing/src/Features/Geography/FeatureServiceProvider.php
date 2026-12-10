@@ -62,13 +62,14 @@ use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Features\Geography\Support\GooglePlaceGeographyMatcher;
 use AIArmada\Addressing\Features\Geography\Support\GooglePlaceGeographyResolver;
 use AIArmada\Addressing\Features\Geography\Support\GooglePlaceResolutionGapLogger;
-use AIArmada\Addressing\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->instance('addressing.model-default.area', AddressArea::class);
         $app->instance('addressing.model-default.country', AddressCountry::class);
         $app->instance('addressing.model-default.city', City::class);
@@ -104,6 +105,4 @@ final class FeatureModule implements FeatureModuleContract
         $app->singleton(AddressAreaAliasDeleter::class, DeleteAddressAreaAliasAction::class);
         $app->singleton(AddressAreaBoundaryWriter::class, SetAddressAreaBoundaryAction::class);
     }
-
-    public function boot(Application $app): void {}
 }

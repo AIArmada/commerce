@@ -10,13 +10,14 @@ use AIArmada\Addressing\Features\ReferenceIntegrity\Actions\DiffGoogleAddressRef
 use AIArmada\Addressing\Features\ReferenceIntegrity\Actions\ExportAddressingReferencesAction;
 use AIArmada\Addressing\Features\ReferenceIntegrity\Support\ReferenceExportFile;
 use AIArmada\Addressing\Features\ReferenceIntegrity\Support\ReferenceExportSorter;
-use AIArmada\Addressing\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
 
         foreach ([
             DiffCldrSubdivisionsAction::class,
@@ -29,6 +30,4 @@ final class FeatureModule implements FeatureModuleContract
             $app->singleton($class);
         }
     }
-
-    public function boot(Application $app): void {}
 }

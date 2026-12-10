@@ -26,9 +26,6 @@ use AIArmada\Addressing\Features\ReferenceIntegrity\EntryPoints\Commands\ExportA
 use AIArmada\Addressing\Features\ResolutionGaps\EntryPoints\Commands\ExportResolutionGapAliasesCommand;
 use AIArmada\Addressing\Features\ResolutionGaps\EntryPoints\Commands\ReportResolutionGapsCommand;
 use AIArmada\Addressing\GooglePlaces\GoogleMapsUrlParser;
-use AIArmada\Addressing\Platform\ExtensionRegistry;
-use AIArmada\Addressing\Platform\FeatureCatalog;
-use AIArmada\Addressing\Platform\FeatureModule;
 use AIArmada\Addressing\Support\CountryAddressFormatterResolver;
 use AIArmada\Addressing\Support\CountryAddressProfileResolver;
 use InvalidArgumentException;
@@ -57,24 +54,15 @@ final class AddressingServiceProvider extends PackageServiceProvider
             );
     }
 
-    /** @var list<FeatureModule> */
-    private array $modules = [];
-
     public function packageRegistered(): void
     {
-        $catalog = FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__);
-        $this->app->singleton(ExtensionRegistry::class, fn ($app): ExtensionRegistry => new ExtensionRegistry($app, $catalog['extensions']));
-
-        foreach (array_keys($catalog['features']) as $feature) {
-            $module = $this->app->make(__NAMESPACE__ . '\\Features\\' . $feature . '\\FeatureModule');
-
-            if (! $module instanceof FeatureModule) {
-                throw new InvalidArgumentException('Invalid addressing feature module: ' . $feature);
-            }
-
-            $module->register($this->app);
-            $this->modules[] = $module;
-        }
+        $this->app->register(Features\AddressFormatting\FeatureServiceProvider::class);
+        $this->app->register(Features\AddressLifecycle\FeatureServiceProvider::class);
+        $this->app->register(Features\Geography\FeatureServiceProvider::class);
+        $this->app->register(Features\PlaceLookup\FeatureServiceProvider::class);
+        $this->app->register(Features\PostalCodes\FeatureServiceProvider::class);
+        $this->app->register(Features\ReferenceIntegrity\FeatureServiceProvider::class);
+        $this->app->register(Features\ResolutionGaps\FeatureServiceProvider::class);
 
         $this->app->singleton(CountryAddressProfileResolver::class);
         $this->app->singleton(CountryAddressFormatterResolver::class);
@@ -105,13 +93,6 @@ final class AddressingServiceProvider extends PackageServiceProvider
             if (is_string($source)) {
                 $this->app->singleton($source);
             }
-        }
-    }
-
-    public function packageBooted(): void
-    {
-        foreach ($this->modules as $module) {
-            $module->boot($this->app);
         }
     }
 

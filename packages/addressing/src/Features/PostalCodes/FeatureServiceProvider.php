@@ -20,13 +20,14 @@ use AIArmada\Addressing\Features\PostalCodes\Api\AreaCoverageMaintenance;
 use AIArmada\Addressing\Features\PostalCodes\Api\PostalAreaLookup;
 use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
 use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
-use AIArmada\Addressing\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->instance('addressing.model-default.postal_code', PostalCode::class);
         $app->instance('addressing.model-default.area_postal_code', AddressAreaPostalCode::class);
         $app->singleton(PostalAreaLookup::class, FindPostalAreaCandidatesAction::class);
@@ -37,6 +38,4 @@ final class FeatureModule implements FeatureModuleContract
         $app->singleton(PostalCodeImporter::class, ImportPostalCodesAction::class);
         $app->singleton(SingaporePostalCodeResolver::class, ResolveSingaporePostalCodesAction::class);
     }
-
-    public function boot(Application $app): void {}
 }

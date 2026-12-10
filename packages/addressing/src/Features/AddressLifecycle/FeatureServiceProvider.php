@@ -21,13 +21,14 @@ use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressReferenceReader;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\AddressAreaAssignment;
-use AIArmada\Addressing\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->instance('addressing.model-default.address', Address::class);
         $app->instance('addressing.model-default.addressable', Addressable::class);
         $app->instance('addressing.model-default.area_assignment', AddressAreaAssignment::class);
@@ -39,6 +40,4 @@ final class FeatureModule implements FeatureModuleContract
         $app->singleton(AddressSnapshotWriter::class, CreateAddressSnapshotAction::class);
         $app->singleton(AddressAttachmentWriter::class, UpdateAddressAttachmentAction::class);
     }
-
-    public function boot(Application $app): void {}
 }

@@ -12,18 +12,17 @@ use AIArmada\Addressing\Features\AddressFormatting\Actions\BuildAddressNavigatio
 use AIArmada\Addressing\Features\AddressFormatting\Actions\FormatAddressAction;
 use AIArmada\Addressing\Features\AddressFormatting\Actions\NormalizeAddressDataAction;
 use AIArmada\Addressing\Features\AddressFormatting\Actions\ValidateAddressAction;
-use AIArmada\Addressing\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->singleton(AddressFormatter::class, FormatAddressAction::class);
         $app->singleton(AddressNavigationLinks::class, BuildAddressNavigationLinksAction::class);
         $app->singleton(AddressNormalizer::class, NormalizeAddressDataAction::class);
         $app->singleton(AddressValidator::class, ValidateAddressAction::class);
     }
-
-    public function boot(Application $app): void {}
 }
