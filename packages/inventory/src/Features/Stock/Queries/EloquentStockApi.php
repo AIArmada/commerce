@@ -8,9 +8,12 @@ use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Inventory\Data\InventoryLevelData;
 use AIArmada\Inventory\Data\InventoryLocationData;
 use AIArmada\Inventory\Data\InventoryMovementData;
+use AIArmada\Inventory\Enums\MovementType;
 use AIArmada\Inventory\Features\Stock\Actions\DeleteInventoryLevel;
 use AIArmada\Inventory\Features\Stock\Actions\SaveInventoryLocation;
+use AIArmada\Inventory\Features\Stock\Actions\SetDefaultInventoryQuantity;
 use AIArmada\Inventory\Features\Stock\Actions\UpdateInventoryLevel;
+use AIArmada\Inventory\Features\Stock\Api\InventoryShipmentData;
 use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Inventory\Features\Stock\Events\InventoryAdjusted;
 use AIArmada\Inventory\Features\Stock\Events\InventoryReceived;
@@ -38,6 +41,7 @@ final readonly class EloquentStockApi implements StockApi
         private StockLevelReport $stockLevelReport,
         private MovementAnalysisReport $movementAnalysisReport,
         private InventoryStockQuery $stockQuery,
+        private SetDefaultInventoryQuantity $setDefaultInventoryQuantity,
     ) {}
 
     /** @return class-string<Model> */
@@ -337,5 +341,84 @@ final readonly class EloquentStockApi implements StockApi
             quantityBefore: (int) $movement->quantity_before,
             quantityAfter: (int) $movement->quantity_after,
         );
+    }
+
+    public function syncDefaultInventoryQuantity(string $inventoryableType, string $inventoryableId, int $quantity): void
+    {
+        $this->setDefaultInventoryQuantity->execute(
+            $this->inventoryableModel($inventoryableType, $inventoryableId),
+            $quantity,
+        );
+    }
+
+    public function shipFromDefaultInventory(string $inventoryableType, string $inventoryableId, int $quantity, string $reason, ?string $reference = null): void
+    {
+        $this->inventory->shipFromDefault(
+            $this->inventoryableModel($inventoryableType, $inventoryableId),
+            $quantity,
+            $reason,
+            $reference,
+        );
+    }
+
+    public function restoredInventoryQuantity(string $inventoryableType, string $inventoryableId, string $reason): int
+    {
+        return (int) InventoryMovement::query()
+            ->where('type', MovementType::Receipt->value)
+            ->where('reason', $reason)
+            ->where('inventoryable_type', $inventoryableType)
+            ->where('inventoryable_id', $inventoryableId)
+            ->sum('quantity');
+    }
+
+    public function restoredInventoryQuantitiesByLocation(string $inventoryableType, string $inventoryableId, string $reason): array
+    {
+        $rows = InventoryMovement::query()
+            ->where('type', MovementType::Receipt->value)
+            ->where('reason', $reason)
+            ->where('inventoryable_type', $inventoryableType)
+            ->where('inventoryable_id', $inventoryableId)
+            ->whereNotNull('to_location_id')
+            ->selectRaw('to_location_id, SUM(quantity) as restored_quantity')
+            ->groupBy('to_location_id')
+            ->pluck('restored_quantity', 'to_location_id')
+            ->all();
+
+        $quantities = [];
+
+        foreach ($rows as $locationId => $quantity) {
+            $quantities[(string) $locationId] = (int) $quantity;
+        }
+
+        return $quantities;
+    }
+
+    public function inventoryShipmentsForReferences(string $inventoryableType, string $inventoryableId, array $references): array
+    {
+        $shipments = InventoryMovement::query()
+            ->where('type', MovementType::Shipment->value)
+            ->whereIn('reference', $references)
+            ->where('inventoryable_type', $inventoryableType)
+            ->where('inventoryable_id', $inventoryableId)
+            ->orderBy('created_at')
+            ->get();
+
+        return array_values($shipments
+            ->map(static fn (InventoryMovement $shipment): InventoryShipmentData => new InventoryShipmentData(
+                fromLocationId: $shipment->from_location_id !== null ? (string) $shipment->from_location_id : null,
+                quantity: (int) $shipment->quantity,
+            ))
+            ->all());
+    }
+
+    private function inventoryableModel(string $inventoryableType, string $inventoryableId): Model
+    {
+        $class = Relation::getMorphedModel($inventoryableType) ?? $inventoryableType;
+
+        if (! is_string($class) || ! is_a($class, Model::class, true)) {
+            throw new InvalidArgumentException('The inventoryable type does not resolve to an Eloquent model.');
+        }
+
+        return $class::query()->findOrFail($inventoryableId);
     }
 }

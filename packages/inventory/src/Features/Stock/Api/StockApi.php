@@ -81,4 +81,19 @@ interface StockApi
 
     /** @return list<array<string, mixed>> */
     public function dailyMovementTrends(): array;
+
+    public function syncDefaultInventoryQuantity(string $inventoryableType, string $inventoryableId, int $quantity): void;
+
+    public function shipFromDefaultInventory(string $inventoryableType, string $inventoryableId, int $quantity, string $reason, ?string $reference = null): void;
+
+    public function restoredInventoryQuantity(string $inventoryableType, string $inventoryableId, string $reason): int;
+
+    /** @return array<string, int> */
+    public function restoredInventoryQuantitiesByLocation(string $inventoryableType, string $inventoryableId, string $reason): array;
+
+    /**
+     * @param  list<string>  $references
+     * @return list<InventoryShipmentData>
+     */
+    public function inventoryShipmentsForReferences(string $inventoryableType, string $inventoryableId, array $references): array;
 }
