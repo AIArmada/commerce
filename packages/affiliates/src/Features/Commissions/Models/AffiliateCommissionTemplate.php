@@ -126,7 +126,7 @@ final class AffiliateCommissionTemplate extends Model implements Auditable
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
-    public function scopeForOwner(Builder $query, Model|string|null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
+    public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
         if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return $query;

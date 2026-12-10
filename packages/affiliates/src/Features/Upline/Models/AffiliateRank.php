@@ -125,7 +125,7 @@ final class AffiliateRank extends Model implements Auditable
         return true;
     }
 
-    public function scopeForOwner(Builder $query, Model|string|null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
+    public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
         if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return $query;

@@ -73,7 +73,7 @@ final class AffiliateDailyStat extends Model
         'breakdown' => 'array',
     ];
 
-    public function setDateAttribute(DateTimeInterface|string $value): void
+    public function setDateAttribute(DateTimeInterface | string $value): void
     {
         $this->attributes['date'] = CarbonImmutable::parse($value)->toDateString();
     }

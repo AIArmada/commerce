@@ -37,14 +37,14 @@ final readonly class UplinePathQuery
 
         return $paths->whereExists(function (QueryBuilder $query) use ($identity, $table, $model, $column, $active, $ownerEnabled): void {
             $query->from($table)->selectRaw('1')
-                ->whereColumn($table.'.'.$identity->keyColumn, $model->qualifyColumn($column))
+                ->whereColumn($table . '.' . $identity->keyColumn, $model->qualifyColumn($column))
                 ->where(function (QueryBuilder $query) use ($table): void {
-                    $query->whereNull($table.'.purpose')->whereRaw('LOWER(TRIM(purpose)) = ?', ['general'], 'or');
+                    $query->whereNull($table . '.purpose')->whereRaw('LOWER(TRIM(purpose)) = ?', ['general'], 'or');
                 });
 
             if ($ownerEnabled) {
                 foreach (['owner_type', 'owner_id'] as $ownerColumn) {
-                    $left = $table.'.'.$ownerColumn;
+                    $left = $table . '.' . $ownerColumn;
                     $right = $model->qualifyColumn($ownerColumn);
                     $query->where(function (QueryBuilder $query) use ($left, $right): void {
                         $query->whereColumn($left, $right)
@@ -54,7 +54,7 @@ final readonly class UplinePathQuery
             }
 
             if ($active) {
-                $query->where($table.'.status', AffiliateStatus::normalize(Active::class));
+                $query->where($table . '.status', AffiliateStatus::normalize(Active::class));
             }
         });
     }

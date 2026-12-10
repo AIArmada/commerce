@@ -29,12 +29,12 @@ function taxWorksheetRequest(array $data): TaxWorksheetRequest
 
 beforeEach(function (): void {
     $driver = Mockery::mock(PdfDriver::class);
-    $driver->shouldReceive('generatePdf')->andReturnUsing(static fn (string $html, ?string $header, ?string $footer, PdfOptions $options): string => "%PDF-1.7\n".$html);
+    $driver->shouldReceive('generatePdf')->andReturnUsing(static fn (string $html, ?string $header, ?string $footer, PdfOptions $options): string => "%PDF-1.7\n" . $html);
     app()->instance('laravel-pdf.driver.browsershot', $driver);
     $this->generator = new SpatieTaxWorksheetWriter;
 
     $this->affiliate = Affiliate::create([
-        'code' => 'TAX-'.uniqid(),
+        'code' => 'TAX-' . uniqid(),
         'name' => 'Tax Test Affiliate',
         'contact_email' => 'tax@example.com',
         'status' => Active::class,
@@ -63,7 +63,7 @@ describe('SpatieTaxWorksheetWriter', function (): void {
             $result = $this->generator->write(taxWorksheetRequest($data));
 
             expect($result)->toContain('tax-documents/2024/');
-            expect($result)->toContain('1099-NEC-2024-'.$this->affiliate->id.'-');
+            expect($result)->toContain('1099-NEC-2024-' . $this->affiliate->id . '-');
             expect($result)->toEndWith('.pdf');
 
             Storage::disk('affiliate-tax-documents')->assertExists($result);
@@ -299,7 +299,7 @@ test('renders a real private tax worksheet with Browsershot', function (): void 
     $nodeModulesPath = getenv('AFFILIATE_PDF_NODE_MODULES');
     $pdftotextPath = (new ExecutableFinder)->find('pdftotext');
     $this->assertTrue(is_string($chromePath) && $chromePath !== '' && is_executable($chromePath), 'AFFILIATE_PDF_CHROME must point to an executable Chrome or Chromium binary to render a real PDF.');
-    $this->assertTrue(is_string($nodeModulesPath) && $nodeModulesPath !== '' && is_dir($nodeModulesPath.'/puppeteer'), 'AFFILIATE_PDF_NODE_MODULES must point to a node_modules directory containing puppeteer to render a real PDF.');
+    $this->assertTrue(is_string($nodeModulesPath) && $nodeModulesPath !== '' && is_dir($nodeModulesPath . '/puppeteer'), 'AFFILIATE_PDF_NODE_MODULES must point to a node_modules directory containing puppeteer to render a real PDF.');
     $this->assertTrue(is_string($pdftotextPath), 'The pdftotext binary must be installed to verify rendered PDF content.');
 
     Storage::fake('affiliate-tax-documents');

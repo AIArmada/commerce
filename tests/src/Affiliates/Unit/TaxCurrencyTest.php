@@ -19,14 +19,13 @@ use Spatie\LaravelPdf\PdfOptions;
 
 beforeEach(function (): void {
     $driver = Mockery::mock(PdfDriver::class);
-    $driver->shouldReceive('generatePdf')->andReturnUsing(static fn (string $html, ?string $header, ?string $footer, PdfOptions $options): string => "%PDF-1.7\n".$html);
+    $driver->shouldReceive('generatePdf')->andReturnUsing(static fn (string $html, ?string $header, ?string $footer, PdfOptions $options): string => "%PDF-1.7\n" . $html);
     app()->instance('laravel-pdf.driver.browsershot', $driver);
 });
 
 function taxCurrencyAffiliate(string $code): Affiliate
 {
-    app()->instance(TaxRecipientProvider::class, new class implements TaxRecipientProvider
-    {
+    app()->instance(TaxRecipientProvider::class, new class implements TaxRecipientProvider {
         public function find(string $affiliateId): TaxRecipientDetails
         {
             return new TaxRecipientDetails('Tax Tester', '123-45-6789');

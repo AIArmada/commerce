@@ -81,7 +81,7 @@ final class AffiliateClaim extends Model
         return $this->status === 'active' && $this->revoked_at === null;
     }
 
-    public function belongsToClaimant(string $type, string|int $id): bool
+    public function belongsToClaimant(string $type, string | int $id): bool
     {
         return $this->claimant_type === $type && (string) $this->claimant_id === (string) $id;
     }

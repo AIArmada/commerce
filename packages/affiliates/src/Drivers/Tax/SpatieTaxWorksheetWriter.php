@@ -37,7 +37,7 @@ final class SpatieTaxWorksheetWriter implements TaxWorksheetWriter
             'payerAddress' => $payer['address'] ?? '',
             'recipientName' => $request->recipient->legalName,
             'recipientAddress' => $request->recipient->address,
-            'maskedTin' => mb_strlen($tin) >= 4 ? '***-**-'.mb_substr($tin, -4) : '***',
+            'maskedTin' => mb_strlen($tin) >= 4 ? '***-**-' . mb_substr($tin, -4) : '***',
             'amount' => MoneyFormatter::formatMinor($request->amountMinor, $request->currency),
             'currency' => $request->currency,
             'excludedNotes' => $request->excludedNotes,

@@ -61,7 +61,7 @@ test('click velocity fraud is detected when threshold is exceeded', function ():
     $request->server->set('REMOTE_ADDR', '192.168.1.100');
     $request->headers->set('User-Agent', 'Mozilla/5.0 Test Browser');
 
-    $cacheKey = "fraud:clicks:{$this->affiliate->id}:".IpHasher::hash('192.168.1.100');
+    $cacheKey = "fraud:clicks:{$this->affiliate->id}:" . IpHasher::hash('192.168.1.100');
     Cache::store('affiliate-fraud-clicks')->put($cacheKey, 10, now()->addHour());
 
     $result = $fraudService->analyzeClick((string) $this->affiliate->getKey(), $request->ip(), $request->userAgent());
@@ -366,7 +366,7 @@ test('multiple fraud signals accumulate to block traffic', function (): void {
         'touched_at' => now()->subMinutes(1),
     ]);
 
-    $cacheKey = "fraud:clicks:{$this->affiliate->id}:".IpHasher::hash('192.168.1.1');
+    $cacheKey = "fraud:clicks:{$this->affiliate->id}:" . IpHasher::hash('192.168.1.1');
     Cache::store('affiliate-fraud-clicks')->put($cacheKey, 10, now()->addHour());
 
     $request = Request::create('/landing', 'GET');

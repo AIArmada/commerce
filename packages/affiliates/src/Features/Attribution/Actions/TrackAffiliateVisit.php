@@ -345,7 +345,7 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
             return null;
         }
 
-        return hash('sha256', ($ua ?? '').'|'.($ip ?? ''));
+        return hash('sha256', ($ua ?? '') . '|' . ($ip ?? ''));
     }
 
     private function normalizeSubjectTitleSnapshot(mixed $value): ?string
