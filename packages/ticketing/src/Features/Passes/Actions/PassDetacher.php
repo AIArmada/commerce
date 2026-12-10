@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Ticketing\Features\Passes\Persistence;
+namespace AIArmada\Ticketing\Features\Passes\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;

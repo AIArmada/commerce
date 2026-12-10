@@ -12,7 +12,9 @@ use AIArmada\Ticketing\Contracts\PassDeliveryServiceInterface;
 use AIArmada\Ticketing\Contracts\PassIssuerInterface;
 use AIArmada\Ticketing\Contracts\PassTransferServiceInterface;
 use AIArmada\Ticketing\Events\PassTransferred;
+use AIArmada\Ticketing\Features\Passes\Actions\EloquentPassesWriteApi;
 use AIArmada\Ticketing\Features\Passes\Api\PassesApi;
+use AIArmada\Ticketing\Features\Passes\Api\PassesWriteApi;
 use AIArmada\Ticketing\Features\Passes\EntryPoints\Listeners\IssuePassesOnFulfillment;
 use AIArmada\Ticketing\Features\Passes\EntryPoints\Listeners\RevokePassesOnOrderTerminal;
 use AIArmada\Ticketing\Features\Passes\EntryPoints\Listeners\SendTransferNotifications;
@@ -34,6 +36,7 @@ final class FeatureModule implements FeatureModuleContract
     public function register(Application $app): void
     {
         $app->bind(PassesApi::class, EloquentPassesApi::class);
+        $app->bind(PassesWriteApi::class, EloquentPassesWriteApi::class);
         $app->bind(PassTransferServiceInterface::class, PassTransferWriter::class);
         $app->bind(PassIssuerInterface::class, PassIssuer::class);
         $app->singleton(PassDeliveryServiceInterface::class, function ($app) {

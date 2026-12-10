@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Ticketing\Features\TicketTypes\Actions;
 
-use AIArmada\Ticketing\Features\Passes\Api\PassesApi;
+use AIArmada\Ticketing\Features\Passes\Api\PassesWriteApi;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketTypeComponent;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketTypeProduct;
@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 final readonly class DeleteTicketTypeDependents
 {
-    public function __construct(private PassesApi $passes) {}
+    public function __construct(private PassesWriteApi $passes) {}
 
     public function handle(TicketType $ticketType): void
     {

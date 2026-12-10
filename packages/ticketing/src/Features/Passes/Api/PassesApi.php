@@ -20,8 +20,6 @@ interface PassesApi
     /** @return list<string> */
     public function checkInPassIds(string $registrationType, string $registrationClass, string $search = ''): array;
 
-    public function detachPassesFromTicketType(string $ticketTypeId, ?string $ownerType, string | int | null $ownerId): void;
-
     /** @return list<string> */
     public function issuePasses(PassIssuanceContext $context): array;
 

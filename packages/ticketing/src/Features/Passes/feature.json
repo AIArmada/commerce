@@ -22,7 +22,7 @@
       "AIArmada\\Ticketing\\Features\\Passes\\Actions\\CancelPassAction",
       "AIArmada\\Ticketing\\Features\\Passes\\Actions\\VoidPassAction",
       "AIArmada\\Ticketing\\Features\\Passes\\Actions\\ExpirePassAction",
-      "AIArmada\\Ticketing\\Features\\Passes\\Persistence\\PassDetacher"
+      "AIArmada\\Ticketing\\Features\\Passes\\Actions\\PassDetacher"
     ]
   },
   "extensions": {}

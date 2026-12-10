@@ -19,7 +19,6 @@ use AIArmada\Ticketing\Features\Passes\Api\PassSeatingData;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use AIArmada\Ticketing\Features\Passes\Models\PassHolder;
 use AIArmada\Ticketing\Features\Passes\Models\PassTransfer;
-use AIArmada\Ticketing\Features\Passes\Persistence\PassDetacher;
 use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use AIArmada\Ticketing\States\Activated;
 use AIArmada\Ticketing\States\Issued;
@@ -29,7 +28,6 @@ use Illuminate\Database\Eloquent\Model;
 final readonly class EloquentPassesApi implements PassesApi
 {
     public function __construct(
-        private PassDetacher $detacher,
         private IssuePassesAction $issuePasses,
         private RevokePassAction $revokePass,
         private DeletePass $deletePass,
@@ -85,11 +83,6 @@ final readonly class EloquentPassesApi implements PassesApi
         }
 
         return $ids;
-    }
-
-    public function detachPassesFromTicketType(string $ticketTypeId, ?string $ownerType, string | int | null $ownerId): void
-    {
-        $this->detacher->detachFromTicketType($ticketTypeId, $ownerType, $ownerId);
     }
 
     public function issuePasses(PassIssuanceContext $context): array
