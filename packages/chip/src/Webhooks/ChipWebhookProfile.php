@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Chip\Webhooks;
 
 use AIArmada\Chip\Enums\WebhookEventType;
-use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProfile;
 use Illuminate\Http\Request;
+use Spatie\WebhookClient\WebhookProfile\WebhookProfile;
 
-class ChipWebhookProfile extends CommerceWebhookProfile
+class ChipWebhookProfile implements WebhookProfile
 {
     public function shouldProcess(Request $request): bool
     {
