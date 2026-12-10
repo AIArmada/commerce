@@ -19,7 +19,6 @@ use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ExtensionRegistry;
 use AIArmada\Events\Platform\ModelResolver;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -32,7 +31,7 @@ final readonly class CloneEventContentsAction
     public function __construct(private ExtensionRegistry $extensions) {}
 
     /**
-     * @return array<string, class-string<Model>>
+     * @return array<string, class-string<EventAccessPolicy|EventAudience|EventAudienceProfile|EventEligibilityRule|EventInvolvement|EventLanguage|EventLink|EventMaterial|EventMedia|EventReference|EventTimeExpression>>
      */
     private static function modelMap(): array
     {

@@ -1020,6 +1020,7 @@ final readonly class DefaultRegistrationService implements RegistrationServiceIn
         $now = CarbonImmutable::now();
         $foreignKey = $relation->getForeignKeyName();
         $parentKey = $relation->getParent()->getKey();
+        $insertAnswers = $relation->getRelated() instanceof EventRegistrationAnswer;
         $grouped = [];
 
         foreach ($rows as $attributes) {
@@ -1062,7 +1063,11 @@ final readonly class DefaultRegistrationService implements RegistrationServiceIn
             }
 
             foreach (array_chunk($ordered, self::BULK_INSERT_CHUNK_SIZE) as $chunk) {
-                $relation->getRelated()->newQuery()->insert($chunk);
+                if ($insertAnswers) {
+                    EventRegistrationAnswer::query()->insert($chunk);
+                } else {
+                    EventRegistrationItem::query()->insert($chunk);
+                }
             }
         }
     }

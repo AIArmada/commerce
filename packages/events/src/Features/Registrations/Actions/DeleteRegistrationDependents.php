@@ -8,6 +8,8 @@ use AIArmada\Events\Contracts\EventScopeCascadeDeleter;
 use AIArmada\Events\Features\Attendance\Api\ParticipantAttendanceDeletion;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationAnswer;
+use AIArmada\Events\Features\Registrations\Models\EventRegistrationItem;
+use AIArmada\Events\Features\Registrations\Models\EventRegistrationParticipant;
 use AIArmada\Events\Features\Registrations\Queries\RegistrationDeletionTree;
 use AIArmada\Events\Features\Registrations\Support\RegistrationDeletionBatch;
 use AIArmada\Events\Platform\EventWriteGuard;
@@ -124,7 +126,7 @@ final readonly class DeleteRegistrationDependents
         });
     }
 
-    private function deleteDependent(Model $model): void
+    private function deleteDependent(EventRegistrationAnswer | EventRegistrationItem | EventRegistrationParticipant $model): void
     {
         if ($model->delete() !== true) {
             throw new LogicException('A registration dependent could not be deleted.');

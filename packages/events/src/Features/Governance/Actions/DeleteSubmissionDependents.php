@@ -7,7 +7,6 @@ namespace AIArmada\Events\Features\Governance\Actions;
 use AIArmada\Events\Features\Governance\Models\EventSubmission;
 use AIArmada\Events\Features\Governance\Models\EventSubmissionAttachment;
 use AIArmada\Events\Features\Governance\Models\EventSubmissionLog;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 final readonly class DeleteSubmissionDependents
@@ -21,7 +20,7 @@ final readonly class DeleteSubmissionDependents
     }
 
     /**
-     * @param  class-string<Model>  $modelClass
+     * @param  class-string<EventSubmissionAttachment|EventSubmissionLog>  $modelClass
      */
     private function deleteThroughModels(string $modelClass, string $submissionId): void
     {
