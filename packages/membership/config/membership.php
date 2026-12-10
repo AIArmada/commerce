@@ -2,22 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Membership\Models\MembershipApplication;
-use AIArmada\Membership\Models\MembershipInvitation;
-
 return [
-    'database' => [
-        'tables' => [
-            'applications' => env('MEMBERSHIP_TABLE_APPLICATIONS', 'membership_applications'),
-            'invitations' => env('MEMBERSHIP_TABLE_INVITATIONS', 'membership_invitations'),
-        ],
-    ],
-
-    'models' => [
-        'application' => MembershipApplication::class,
-        'invitation' => MembershipInvitation::class,
-    ],
-
     'invitations' => [
         'token_length' => 64,
         'default_expiry_days' => 14,

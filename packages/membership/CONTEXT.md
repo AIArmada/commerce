@@ -49,7 +49,7 @@ keywords:
 - Actions/Support: `Actions/AcceptInvitationAction`, `Actions/AddMemberAction`, `Actions/ApplyForMembershipAction`, `Actions/ApproveMembershipApplicationAction`, `Actions/CancelMembershipApplicationAction`, `Actions/ChangeMemberRoleAction`, `Actions/InviteMemberAction`, `Actions/RejectMembershipApplicationAction`, `Actions/RemoveMemberAction`, `Actions/RevokeInvitationAction`, `Actions/SyncMembershipRolesAction`, `Support/InvitationChannelManager`
 - Entry points: `EntryPoints/Commands/SyncRolesCommand` (`membership:sync-roles`)
 - Contracts: `Contracts/InvitationChannel`, `Contracts/InvitationRecipientVerifier`
-- Config `membership.php`: `database` (`tables.applications`, `tables.invitations`), `invitations` (`token_length`, `default_expiry_days`, `default_channel`, `channels`, `verifiers`), `pivot.table_suffix`, `role_mapping`, `role_permissions`, `owner` (`enabled`, `include_global`, `auto_assign_on_create`, `owner_type_column`, `owner_id_column`), `features.team_scoped_roles`
+- Config `membership.php`: `invitations` (`token_length`, `default_expiry_days`, `default_channel`, `channels`, `verifiers`), `pivot.table_suffix`, `role_mapping`, `role_permissions`, `owner` (`enabled`, `include_global`, `auto_assign_on_create`, `owner_type_column`, `owner_id_column`), `features.team_scoped_roles`. Application/invitation tables are canonical model literals; there is no `database`/`models` config section.
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

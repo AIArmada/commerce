@@ -12,8 +12,6 @@ use AIArmada\Membership\Queries\MembershipInvitationsQuery;
 use AIArmada\Membership\Tests\Fixtures\TestSubject;
 use AIArmada\Membership\Tests\MembershipTestCase;
 use Illuminate\Contracts\Events\Dispatcher;
-use OwenIt\Auditing\Auditable;
-use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 
 uses(MembershipTestCase::class);
 
@@ -206,20 +204,6 @@ it('is invalid at the exact expiry deadline', function (): void {
 
     expect($invitation->isExpired())->toBeTrue()
         ->and($invitation->isValid())->toBeFalse();
-});
-
-it('supports auditable invitation subclasses without a transition method collision', function (): void {
-    $invitation = new class extends MembershipInvitation implements AuditableContract
-    {
-        use Auditable;
-    };
-
-    $invitation->issue('auditable-invitation-token', now()->subDay());
-    $invitation->exists = true;
-
-    expect($invitation->transitionStatusTo(InvitationStatus::Expired))->toBe($invitation)
-        ->and($invitation->status)->toBe(InvitationStatus::Expired)
-        ->and($invitation->expired_at)->not->toBeNull();
 });
 
 it('throws and preserves the pending invitation when expiry persistence is cancelled', function (): void {

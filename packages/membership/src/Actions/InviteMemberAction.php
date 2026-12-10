@@ -14,7 +14,6 @@ use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Persistence\MembershipUniqueViolation;
 use AIArmada\Membership\Support\InvitationChannelManager;
 use AIArmada\Membership\Support\LockedMembershipSubject;
-use AIArmada\Membership\Support\MembershipInvitationModel;
 use AIArmada\Membership\Support\MembershipRequestConflictGuard;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use AIArmada\Membership\Support\MembershipUserModel;
@@ -74,7 +73,7 @@ final readonly class InviteMemberAction
             $subject = $locked->subject();
             $this->subjectGuard->validate($subject);
 
-            if (MembershipInvitationModel::make()->getConnection() !== $subject->getConnection()) {
+            if ((new MembershipInvitation)->getConnection() !== $subject->getConnection()) {
                 throw new InvalidArgumentException('Membership invitations and their subject must share a database connection.');
             }
 
@@ -104,7 +103,7 @@ final readonly class InviteMemberAction
             }
 
             $token = Str::random($tokenLength);
-            $invitation = MembershipInvitationModel::make();
+            $invitation = new MembershipInvitation;
             $invitation->fill([
                 'subject_type' => $subject->getMorphClass(),
                 'subject_id' => $subject->getKey(),
@@ -160,7 +159,7 @@ final readonly class InviteMemberAction
      */
     private function pendingInvitationQuery(Model $subject, string $channel, string $recipient): Builder
     {
-        return MembershipInvitationModel::make()->newQuery()
+        return MembershipInvitation::query()
             ->where('subject_type', $subject->getMorphClass())
             ->where('subject_id', $subject->getKey())
             ->where('channel', $channel)

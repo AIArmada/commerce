@@ -9,6 +9,8 @@ use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Exceptions\AlreadyMemberException;
 use AIArmada\Membership\Exceptions\PendingApplicationConflictException;
 use AIArmada\Membership\Exceptions\PendingInvitationConflictException;
+use AIArmada\Membership\Models\MembershipApplication;
+use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Queries\MembershipMembersQuery;
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
@@ -33,7 +35,7 @@ final readonly class MembershipRequestConflictGuard
             }
         }
 
-        foreach (MembershipApplicationModel::make()->newQuery()
+        foreach (MembershipApplication::query()
             ->where('subject_type', $subject->getMorphClass())
             ->where('subject_id', $subject->getKey())
             ->where('status', ApplicationStatus::Pending)
@@ -56,7 +58,7 @@ final readonly class MembershipRequestConflictGuard
             throw new AlreadyMemberException('The applicant is already a member.');
         }
 
-        foreach (MembershipInvitationModel::make()->newQuery()
+        foreach (MembershipInvitation::query()
             ->where('subject_type', $subject->getMorphClass())
             ->where('subject_id', $subject->getKey())
             ->where('status', InvitationStatus::Pending)
@@ -74,8 +76,8 @@ final readonly class MembershipRequestConflictGuard
 
     private function assertConnections(Model $subject): void
     {
-        if (MembershipApplicationModel::make()->getConnection() !== $subject->getConnection()
-            || MembershipInvitationModel::make()->getConnection() !== $subject->getConnection()) {
+        if ((new MembershipApplication)->getConnection() !== $subject->getConnection()
+            || (new MembershipInvitation)->getConnection() !== $subject->getConnection()) {
             throw new RuntimeException('Membership requests and their subject must share a database connection.');
         }
     }

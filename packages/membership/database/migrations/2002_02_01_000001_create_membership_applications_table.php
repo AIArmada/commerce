@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('membership.database.tables.applications', 'membership_applications');
-
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('membership_applications', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('subject_type');

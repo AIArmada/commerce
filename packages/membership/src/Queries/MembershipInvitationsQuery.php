@@ -8,7 +8,6 @@ use AIArmada\Membership\Data\MembershipIdentity;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Support\InvitationChannelManager;
-use AIArmada\Membership\Support\MembershipInvitationModel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -70,7 +69,7 @@ final readonly class MembershipInvitationsQuery
     /** @return Builder<MembershipInvitation> */
     private function query(): Builder
     {
-        return MembershipInvitationModel::resolve()::query()->forOwner();
+        return MembershipInvitation::query()->forOwner();
     }
 
     /** @return Builder<MembershipInvitation> */

@@ -7,8 +7,8 @@ namespace AIArmada\Membership\Actions;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Enums\InvitationStatus;
-use AIArmada\Membership\Support\MembershipApplicationModel;
-use AIArmada\Membership\Support\MembershipInvitationModel;
+use AIArmada\Membership\Models\MembershipApplication;
+use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -33,7 +33,7 @@ final readonly class CancelPendingMembershipRequestsAction
     {
         $now = CarbonImmutable::now();
 
-        MembershipApplicationModel::resolve()::on($connection)->whereMorphedTo('subject', $subject)
+        MembershipApplication::on($connection)->whereMorphedTo('subject', $subject)
             ->withoutGlobalScope(OwnerScope::class)
             ->where('status', ApplicationStatus::Pending->value)
             ->update([
@@ -41,7 +41,7 @@ final readonly class CancelPendingMembershipRequestsAction
                 'cancelled_at' => $now,
             ]);
 
-        MembershipInvitationModel::resolve()::on($connection)->whereMorphedTo('subject', $subject)
+        MembershipInvitation::on($connection)->whereMorphedTo('subject', $subject)
             ->withoutGlobalScope(OwnerScope::class)
             ->where('status', InvitationStatus::Pending->value)
             ->update([

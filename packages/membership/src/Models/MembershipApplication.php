@@ -31,11 +31,13 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-class MembershipApplication extends Model
+final class MembershipApplication extends Model
 {
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasUuids;
+
+    protected $table = 'membership_applications';
 
     protected $fillable = [
         'subject_type',
@@ -54,11 +56,6 @@ class MembershipApplication extends Model
         static::creating(function (self $application): void {
             $application->status ??= ApplicationStatus::Pending;
         });
-    }
-
-    public function getTable(): string
-    {
-        return (string) config('membership.database.tables.applications', 'membership_applications');
     }
 
     protected function casts(): array

@@ -9,7 +9,6 @@ use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Events\MembershipApplicationRejected;
 use AIArmada\Membership\Models\MembershipApplication;
 use AIArmada\Membership\Queries\MembershipApplicationMapper;
-use AIArmada\Membership\Support\MembershipApplicationModel;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use AIArmada\Membership\Support\MembershipUserModel;
 use Carbon\CarbonImmutable;
@@ -32,7 +31,7 @@ final readonly class RejectMembershipApplicationAction
 
         $note = $this->normalizeNote($note);
 
-        $rejectedApplication = MembershipApplicationModel::make()->getConnection()->transaction(function () use ($application, $note, $reviewer): MembershipApplication {
+        $rejectedApplication = (new MembershipApplication)->getConnection()->transaction(function () use ($application, $note, $reviewer): MembershipApplication {
             $lockedApplication = $this->guard->findApplicationOrFail((string) $application->getKey(), lockForUpdate: true);
 
             if ($lockedApplication->status !== ApplicationStatus::Pending) {

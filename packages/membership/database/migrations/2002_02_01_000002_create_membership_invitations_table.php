@@ -11,9 +11,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('membership.database.tables.invitations', 'membership_invitations');
-
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('membership_invitations', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('subject_type');
@@ -39,7 +37,7 @@ return new class extends Migration
             $table->index('invited_by');
         });
 
-        $table = DB::connection()->getQueryGrammar()->wrapTable($tableName);
+        $table = DB::connection()->getQueryGrammar()->wrapTable('membership_invitations');
         DB::statement("CREATE UNIQUE INDEX membership_invitations_pending_unique ON {$table} (subject_type, subject_id, channel, recipient) WHERE status = 'pending'");
     }
 };

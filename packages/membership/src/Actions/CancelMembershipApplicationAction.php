@@ -7,7 +7,6 @@ namespace AIArmada\Membership\Actions;
 use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Events\MembershipApplicationCancelled;
 use AIArmada\Membership\Models\MembershipApplication;
-use AIArmada\Membership\Support\MembershipApplicationModel;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use AIArmada\Membership\Support\MembershipUserModel;
 use Carbon\CarbonImmutable;
@@ -29,7 +28,7 @@ final readonly class CancelMembershipApplicationAction
             MembershipUserModel::assertPersisted($actor);
         }
 
-        $cancelledApplication = MembershipApplicationModel::make()->getConnection()->transaction(function () use ($actor, $application): MembershipApplication {
+        $cancelledApplication = (new MembershipApplication)->getConnection()->transaction(function () use ($actor, $application): MembershipApplication {
             $lockedApplication = $this->guard->findApplicationOrFail((string) $application->getKey(), lockForUpdate: true);
 
             if ($lockedApplication->status !== ApplicationStatus::Pending) {

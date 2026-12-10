@@ -7,12 +7,6 @@ title: Membership Configuration
 The shipped `config/membership.php` top-level keys, with their default values:
 
 ```php
-'database' => [
-    'tables' => [
-        'applications' => env('MEMBERSHIP_TABLE_APPLICATIONS', 'membership_applications'),
-        'invitations' => env('MEMBERSHIP_TABLE_INVITATIONS', 'membership_invitations'),
-    ],
-],
 'invitations' => [
     'token_length' => 64,
     'default_expiry_days' => 14,
@@ -46,6 +40,8 @@ The shipped `config/membership.php` top-level keys, with their default values:
     'team_scoped_roles' => env('MEMBERSHIP_TEAM_SCOPED', true),
 ],
 ```
+
+Application and invitation tables are canonical literals (`membership_applications`, `membership_invitations`) declared by the final models and migrations; there is no `membership.database` or `membership.models` configuration. The `MEMBERSHIP_TABLE_APPLICATIONS`, `MEMBERSHIP_TABLE_INVITATIONS`, and custom-model settings are retired (breaking).
 
 ## Role mapping
 

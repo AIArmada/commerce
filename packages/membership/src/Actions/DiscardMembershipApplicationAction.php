@@ -6,7 +6,6 @@ namespace AIArmada\Membership\Actions;
 
 use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Models\MembershipApplication;
-use AIArmada\Membership\Support\MembershipApplicationModel;
 use AIArmada\Membership\Support\MembershipSubjectGuard;
 use Closure;
 use Illuminate\Support\Str;
@@ -29,7 +28,7 @@ final readonly class DiscardMembershipApplicationAction
             throw ValidationException::withMessages(['application' => 'Invalid application identifier.']);
         }
 
-        MembershipApplicationModel::make()->getConnection()->transaction(function () use ($applicationId, $beforeDelete): void {
+        (new MembershipApplication)->getConnection()->transaction(function () use ($applicationId, $beforeDelete): void {
             $application = $this->guard->findApplicationOrFail($applicationId, lockForUpdate: true);
 
             if ($application->status !== ApplicationStatus::Pending) {

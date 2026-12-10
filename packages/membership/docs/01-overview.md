@@ -20,7 +20,7 @@ title: Membership Overview
 - `Actions\SyncMembershipRolesAction` — pivot → Spatie team-role sync
 - `Support\InvitationChannelManager` — registry for invitation channels and recipient verifiers
 - Contracts `InvitationChannel` and `InvitationRecipientVerifier`; plugin point for new delivery integrations
-- Config `membership.php`: `database`, `invitations` (token length, expiry, default channel, channel/verifier classes), `pivot`, `role_mapping`, `role_permissions`, `owner`, `features`
+- Config `membership.php`: `invitations` (token length, expiry, default channel, channel/verifier classes), `pivot`, `role_mapping`, `role_permissions`, `owner`, `features`
 
 ## What this package does not own
 

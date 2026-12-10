@@ -37,11 +37,13 @@ use LogicException;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-class MembershipInvitation extends Model
+final class MembershipInvitation extends Model
 {
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasUuids;
+
+    protected $table = 'membership_invitations';
 
     protected $fillable = [
         'subject_type',
@@ -64,11 +66,6 @@ class MembershipInvitation extends Model
             $invitation->status ??= InvitationStatus::Pending;
             $invitation->last_state_change_at ??= CarbonImmutable::now();
         });
-    }
-
-    public function getTable(): string
-    {
-        return (string) config('membership.database.tables.invitations', 'membership_invitations');
     }
 
     protected function casts(): array
