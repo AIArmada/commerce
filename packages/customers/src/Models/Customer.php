@@ -724,6 +724,8 @@ class Customer extends Model implements Auditable, HasMedia
     protected static function booted(): void
     {
         static::deleting(function (Customer $customer): void {
+            app(ContactMethodsApi::class)->deleteContactMethodsForEntity($customer->getMorphClass(), (string) $customer->getKey());
+            app(SocialProfilesApi::class)->deleteSocialProfilesForEntity($customer->getMorphClass(), (string) $customer->getKey());
             app(CustomerDependentsCleaner::class)->cleanup((string) $customer->getKey());
         });
     }
