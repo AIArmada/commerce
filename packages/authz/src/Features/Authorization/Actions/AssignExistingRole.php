@@ -93,7 +93,7 @@ final readonly class AssignExistingRole
                 return false;
             }
 
-            return $pivot->insert($attributes);
+            return $connection->table('model_has_roles')->insert($attributes);
         });
 
         if ($inserted === null) {

@@ -120,7 +120,7 @@ final readonly class SyncUserRoles
                 (string) config('permission.column_names.model_morph_key', 'model_id') => $user->getKey(),
                 'model_type' => $user->getMorphClass(),
             ];
-            $pivot = $connection->table((string) config('permission.table_names.model_has_roles', 'model_has_roles'))->where($identity);
+            $pivot = $connection->table('model_has_roles')->where($identity);
 
             if ($teams && $restrictToCurrentTeam) {
                 $pivot->where($teamsKey, $teamId);
@@ -163,17 +163,21 @@ final readonly class SyncUserRoles
             }
 
             foreach ($removeGroups as $group) {
-                $delete = (clone $pivot)->whereIn($pivotKey, $group['ids']);
-
-                if ($teams) {
+                if ($teams && $restrictToCurrentTeam) {
                     if ($group['scope'] === null) {
-                        $delete->whereNull($teamsKey);
+                        $connection->table('model_has_roles')->where($identity)->where($teamsKey, $teamId)->whereIn($pivotKey, $group['ids'])->whereNull($teamsKey)->delete();
                     } else {
-                        $delete->where($teamsKey, $group['scope']);
+                        $connection->table('model_has_roles')->where($identity)->where($teamsKey, $teamId)->whereIn($pivotKey, $group['ids'])->where($teamsKey, $group['scope'])->delete();
                     }
+                } elseif ($teams) {
+                    if ($group['scope'] === null) {
+                        $connection->table('model_has_roles')->where($identity)->whereIn($pivotKey, $group['ids'])->whereNull($teamsKey)->delete();
+                    } else {
+                        $connection->table('model_has_roles')->where($identity)->whereIn($pivotKey, $group['ids'])->where($teamsKey, $group['scope'])->delete();
+                    }
+                } else {
+                    $connection->table('model_has_roles')->where($identity)->whereIn($pivotKey, $group['ids'])->delete();
                 }
-
-                $delete->delete();
             }
 
             $insert = [];
@@ -193,7 +197,7 @@ final readonly class SyncUserRoles
             }
 
             if ($insert !== []) {
-                $connection->table((string) config('permission.table_names.model_has_roles', 'model_has_roles'))->insert($insert);
+                $connection->table('model_has_roles')->insert($insert);
             }
 
             return [$added, array_values(array_unique($removed))];

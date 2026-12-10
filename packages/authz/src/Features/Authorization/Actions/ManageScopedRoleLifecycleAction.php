@@ -53,8 +53,11 @@ final readonly class ManageScopedRoleLifecycleAction
         $actor->getConnection()->transaction(function () use ($actor): void {
             $this->lockActor($actor);
 
-            $this->assignments($actor, 'model_has_roles')->delete();
-            $this->assignments($actor, 'model_has_permissions')->delete();
+            $connection = $actor->getConnection();
+            $modelKey = (string) config('permission.column_names.model_morph_key', 'model_id');
+
+            $connection->table('model_has_roles')->where($modelKey, $actor->getKey())->where('model_type', $actor->getMorphClass())->whereNotNull($this->registrar->teamsKey)->delete();
+            $connection->table('model_has_permissions')->where($modelKey, $actor->getKey())->where('model_type', $actor->getMorphClass())->whereNotNull($this->registrar->teamsKey)->delete();
         });
 
         $this->invalidate($actor);
@@ -220,7 +223,11 @@ final readonly class ManageScopedRoleLifecycleAction
         }
 
         foreach (array_chunk($insert, 100) as $batch) {
-            $actor->getConnection()->table((string) config("permission.table_names.{$table}", $table))->insertOrIgnore($batch);
+            if ($table === 'model_has_roles') {
+                $actor->getConnection()->table('model_has_roles')->insertOrIgnore($batch);
+            } else {
+                $actor->getConnection()->table('model_has_permissions')->insertOrIgnore($batch);
+            }
         }
     }
 

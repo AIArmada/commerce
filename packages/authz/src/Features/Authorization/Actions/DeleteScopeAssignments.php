@@ -24,43 +24,39 @@ final readonly class DeleteScopeAssignments
         /** @var class-string<Model> $roleClass */
         $roleClass = config('permission.models.role', Role::class);
         $role = new $roleClass;
-        $roleTable = $role->getTable();
         $roleKey = $role->getKeyName();
         $rolePivotKey = $this->registrar->pivotRole;
-        $roleAssignments = (string) config('permission.table_names.model_has_roles', 'model_has_roles');
-        $permissionAssignments = (string) config('permission.table_names.model_has_permissions', 'model_has_permissions');
-        $rolePermissions = (string) config('permission.table_names.role_has_permissions', 'role_has_permissions');
         $connection = $role->getConnection();
 
         if ($scope->getConnection() !== $connection) {
             throw new LogicException('Authorization scope cleanup requires a shared database connection.');
         }
 
-        $connection->transaction(function () use ($connection, $scope, $teamsKey, $roleTable, $roleKey, $rolePivotKey, $roleAssignments, $permissionAssignments, $rolePermissions): void {
-            $roleIds = $connection->table($roleTable)
+        $connection->transaction(function () use ($connection, $scope, $teamsKey, $roleKey, $rolePivotKey): void {
+            $roleIds = $connection->table('roles')
                 ->where($teamsKey, $scope->getKey())
                 ->orderBy($roleKey)
                 ->lockForUpdate()
                 ->pluck($roleKey)
                 ->all();
 
-            $connection->table($roleAssignments)
+            $connection->table('model_has_roles')
                 ->where($teamsKey, $scope->getKey())
                 ->delete();
-            $connection->table($permissionAssignments)
+            $connection->table('model_has_permissions')
                 ->where($teamsKey, $scope->getKey())
                 ->delete();
 
             if ($roleIds !== []) {
-                $connection->table($roleAssignments)
+                $connection->table('model_has_roles')
                     ->whereIn($rolePivotKey, $roleIds)
                     ->delete();
-                $connection->table($rolePermissions)
+                $connection->table('role_has_permissions')
                     ->whereIn($rolePivotKey, $roleIds)
                     ->delete();
             }
 
-            $connection->table($roleTable)
+            $connection->table('roles')
                 ->where($teamsKey, $scope->getKey())
                 ->delete();
         });

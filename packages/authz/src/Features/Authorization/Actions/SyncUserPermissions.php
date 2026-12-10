@@ -81,8 +81,7 @@ final readonly class SyncUserPermissions
                 $identity[$this->registrar->teamsKey] = $teamId;
             }
 
-            $table = (string) config('permission.table_names.model_has_permissions', 'model_has_permissions');
-            $current = $connection->table($table)
+            $current = $connection->table('model_has_permissions')
                 ->where($identity)
                 ->whereIn($pivotKey, (clone $eligible)->select($permissionModel->getKeyName()))
                 ->pluck($pivotKey)
@@ -91,12 +90,12 @@ final readonly class SyncUserPermissions
 
             $removed = array_values(array_diff($current, $permissionIds));
             if ($removed !== []) {
-                $connection->table($table)->where($identity)->whereIn($pivotKey, $removed)->delete();
+                $connection->table('model_has_permissions')->where($identity)->whereIn($pivotKey, $removed)->delete();
             }
 
             $added = array_values(array_diff($permissionIds, $current));
             if ($added !== []) {
-                $connection->table($table)->insert(array_map(static fn (string $id): array => [...$identity, $pivotKey => $id], $added));
+                $connection->table('model_has_permissions')->insert(array_map(static fn (string $id): array => [...$identity, $pivotKey => $id], $added));
             }
 
             return [$added, $removed];
