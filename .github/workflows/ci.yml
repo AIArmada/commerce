@@ -505,6 +505,14 @@ jobs:
           status=0
           vendor/bin/dune diagnose --json > dune-diagnostics.json || status=$?
           jq '{status, scope, checks, blockers, violations, unknowns, total_findings}' dune-diagnostics.json
+          jq -r '
+            "### Dune findings by rule",
+            "",
+            "| Engine | Classification | Rule | Entries | Unique IDs |",
+            "| --- | --- | --- | ---: | ---: |",
+            (.findings | group_by([.engine, .classification, .rule]) | sort_by(-length)[] |
+              "| \(.[0].engine) | \(.[0].classification) | \(.[0].rule) | \(length) | \(map(.id) | unique | length) |")
+          ' dune-diagnostics.json >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
       - name: Upload Dune diagnostic evidence
         if: always() && !cancelled()

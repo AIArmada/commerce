@@ -25,6 +25,13 @@ describe('site verification actions', function (): void {
             ->and($methods())->toBe(['dns', 'file', 'meta_tag']);
     });
 
+    test('rejects invalid tagged verification strategies', function (): void {
+        app()->tag(stdClass::class, SiteVerificationStrategy::class);
+
+        expect(fn () => app(VerifySiteByStrategy::class)->strategies())
+            ->toThrow(RuntimeException::class, 'Invalid site verification strategy.');
+    });
+
     test('generateToken creates unique token for site', function (): void {
         $site = AffiliateSite::factory()->pending()->create();
         $token = app(GenerateVerificationToken::class)->execute($site);
