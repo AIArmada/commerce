@@ -6,9 +6,9 @@ use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Customers\Enums\CustomerStatus;
+use AIArmada\Customers\Features\Identity\Actions\CustomerResolver;
 use AIArmada\Customers\Features\Identity\Actions\MergeCustomers;
 use AIArmada\Customers\Features\Identity\Actions\SetDefaultCustomerAddress;
-use AIArmada\Customers\Features\Identity\Services\CustomerResolver;
 use AIArmada\Customers\Models\Customer;
 
 describe('Customer canonical addresses', function (): void {

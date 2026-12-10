@@ -159,7 +159,7 @@ When `aiarmada/checkout` and `aiarmada/commerce-support` are installed, this pac
 Use `CustomerResolver` when you need to turn an authenticated user, an existing session customer, and billing/shipping payloads into the best available `Customer` record.
 
 ```php
-use AIArmada\Customers\Features\Identity\Services\CustomerResolver;
+use AIArmada\Customers\Features\Identity\Actions\CustomerResolver;
 
 $customer = app(CustomerResolver::class)->resolve(
     user: auth()->user(),

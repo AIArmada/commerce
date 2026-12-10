@@ -2,13 +2,9 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Customers\Features\Identity\Services;
+namespace AIArmada\Customers\Features\Identity\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Customers\Features\Identity\Actions\CreateCustomer;
-use AIArmada\Customers\Features\Identity\Actions\LinkCustomerToUser;
-use AIArmada\Customers\Features\Identity\Actions\MergeCustomers;
-use AIArmada\Customers\Features\Identity\Actions\UpdateCustomerProfile;
 use AIArmada\Customers\Features\Identity\Concerns\NormalizesCustomerPayload;
 use AIArmada\Customers\Features\Identity\Concerns\ResolvesCustomerIdentity;
 use AIArmada\Customers\Features\Identity\Concerns\SynchronizesCustomerAddresses;
@@ -16,15 +12,15 @@ use AIArmada\Customers\Models\Customer;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-final class CustomerResolver
+final readonly class CustomerResolver
 {
     use NormalizesCustomerPayload;
     use ResolvesCustomerIdentity;
     use SynchronizesCustomerAddresses;
 
     public function __construct(
-        private readonly CreateCustomer $createCustomer,
-        private readonly UpdateCustomerProfile $updateCustomerProfile,
+        private CreateCustomer $createCustomer,
+        private UpdateCustomerProfile $updateCustomerProfile,
     ) {}
 
     /**

@@ -12,6 +12,7 @@ use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerModelLookup;
+use AIArmada\Customers\Features\Identity\Actions\CustomerResolver;
 use AIArmada\Customers\Models\Customer;
 use Illuminate\Database\Eloquent\Model;
 

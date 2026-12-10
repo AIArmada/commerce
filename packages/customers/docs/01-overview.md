@@ -84,7 +84,6 @@ cutover.
 - `HasCustomerProfile` — Eloquent integration trait for user profiles
 
 ### Services & Drivers
-- `CustomerResolver` — Resolves the best customer record from authenticated user, session customer, and payloads
 - `CustomersPaymentSubjectDriver` — Payment subject driver registered into Commerce Support
 - `SegmentationService` — Evaluate and manage segment membership
 
@@ -152,14 +151,14 @@ Works seamlessly with:
 ## Architecture
 
 The package follows SOLID principles:
-- **Actions**: Reusable action classes for customer operations (CreateCustomer, UpdateCustomerProfile, LinkCustomerToPerson, MergeCustomers, AssignCustomerToSegment, RemoveCustomerFromSegment, RebuildAllSegments)
+- **Actions**: Reusable action classes for customer operations (CreateCustomer, UpdateCustomerProfile, LinkCustomerToPerson, MergeCustomers, CustomerResolver, AssignCustomerToSegment, RemoveCustomerFromSegment, RebuildAllSegments)
 - **Models**: Eloquent models with proper relationships
 - **Enums**: Type-safe status and type definitions
 - **Events**: Dispatchable events for all major actions
 - **Policies**: Authorization via Laravel policies
 - **Concerns**: Reusable customer-profile trait (`HasCustomerProfile`)
 - **Support**: Shared profile normalization (`CustomerProfileNormalizer`)
-- **Services**: Checkout resolution and segmentation (`CustomerResolver`, `SegmentationService`)
+- **Services**: Segmentation (`SegmentationService`)
 - **Merge**: Canonical transactional merge (`MergeCustomers`)
 - **Commands**: Artisan commands for maintenance tasks (RebuildSegmentsCommand)
 
