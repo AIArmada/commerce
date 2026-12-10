@@ -85,8 +85,13 @@ it('keeps every signals index name within the engine identifier bound', function
     $match = collect(Schema::getIndexes($table))->firstWhere('name', $indexName);
 
     expect($match)->not->toBeNull()
-        ->and($match['columns'] ?? [])->toEqualCanonicalizing(['tracked_property_id', 'ingestion_source', 'idempotency_key'])
+        ->and($match['columns'] ?? [])->toEqualCanonicalizing(['tracked_property_id', 'ingestion_source', 'idempotency_key', 'id', 'consent_id'])
         ->and($match['unique'] ?? false)->toBeTrue();
+
+    $definition = DB::selectOne('SELECT i.indnkeyatts AS key_count, pg_get_indexdef(i.indexrelid) AS definition FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = current_schema() AND c.relname = ?', [$indexName]);
+
+    expect((int) $definition->key_count)->toBe(3)
+        ->and($definition->definition)->toContain('(idempotency_key, tracked_property_id, ingestion_source) INCLUDE (id, consent_id)');
 
     $types = collect(DB::select('SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND tablename = ?', [$table]))->pluck('indexdef')->implode(' ');
     expect($types)->toContain('USING brin (created_at)')->toContain('USING gin (properties jsonb_path_ops)');
