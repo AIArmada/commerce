@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Registrations\Actions;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Contracts\EventRegistrationScopeResolver;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Platform\EventTicketScope;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
-use AIArmada\Ticketing\Features\TicketTypes\Actions\ExpandTicketTypeComponentsAction;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -22,7 +23,7 @@ final readonly class CreateEventComponentRegistrationsAction
     public function __construct(
         private RegistrationServiceInterface $registrations,
         private EventRegistrationScopeResolver $scopeResolver,
-        private ExpandTicketTypeComponentsAction $components,
+        private TicketTypeApi $ticketTypes,
     ) {}
 
     /**
@@ -59,18 +60,17 @@ final readonly class CreateEventComponentRegistrationsAction
 
             $ticketType = $parentRegistration->items->first()?->ticketType;
 
-            if (! $ticketType instanceof TicketType) {
+            if (! $ticketType instanceof Model) {
                 return [];
             }
 
-            $ticketType->loadMissing('components.componentTicketType');
+            $components = $this->ticketTypes->expandTicketTypeComponents((string) $ticketType->getKey(), $multiplier);
 
-            if ($ticketType->components->isEmpty()) {
+            if ($components === []) {
                 return [];
             }
 
-            $this->components->handle($ticketType, $multiplier);
-            $ticketType->loadMissing('ticketable', 'components.componentTicketType');
+            $ticketTypeClass = ModelClassGuard::assertModelClass($this->ticketTypes->ticketTypeModelClass());
 
             $status = $this->registrationStatus($options, $parentRegistration);
             $source = $this->source($options, $parentRegistration);
@@ -81,11 +81,11 @@ final readonly class CreateEventComponentRegistrationsAction
 
             $childIds = [];
 
-            foreach ($ticketType->components as $component) {
-                $componentQuantity = $component->quantity * $multiplier;
-                $componentTicketType = $component->getRelation('componentTicketType');
+            foreach ($components as $component) {
+                $componentQuantity = $component->quantity;
+                $componentTicketType = $ticketTypeClass::query()->with('ticketable')->find($component->componentTicketTypeId);
 
-                if (! $componentTicketType instanceof TicketType) {
+                if (! $componentTicketType instanceof Model) {
                     continue;
                 }
 
@@ -129,7 +129,7 @@ final readonly class CreateEventComponentRegistrationsAction
                             'quantity' => 1,
                             'unit_price' => 0,
                             'total_price' => 0,
-                            'currency' => $componentTicketType->currency,
+                            'currency' => $componentTicketType->getAttribute('currency'),
                             'status' => $status,
                         ]],
                         'participants' => $participants,
@@ -259,7 +259,7 @@ final readonly class CreateEventComponentRegistrationsAction
     /**
      * @return array{type: string, id: string}|null
      */
-    private function scopeRef(TicketType $ticketType): ?array
+    private function scopeRef(Model $ticketType): ?array
     {
         $session = EventTicketScope::session($ticketType);
 

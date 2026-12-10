@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Registrations\Actions;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Contacting\Data\ContactMethodData;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
@@ -37,7 +38,7 @@ use AIArmada\Events\Notifications\EventWelcomeNotification;
 use AIArmada\Events\Platform\EventTicketScope;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Model;
@@ -56,6 +57,7 @@ final readonly class DefaultRegistrationService implements RegistrationServiceIn
 
     public function __construct(
         private CatalogApi $catalog,
+        private TicketTypeApi $ticketTypes,
     ) {}
 
     public function register(array $data): string
@@ -694,10 +696,11 @@ final readonly class DefaultRegistrationService implements RegistrationServiceIn
             }
         }
 
-        $ticketTypes = TicketType::query()
+        $ticketTypeClass = ModelClassGuard::assertModelClass($this->ticketTypes->ticketTypeModelClass());
+        $ticketTypes = $ticketTypeClass::query()
             ->whereIn('id', array_unique($ticketTypeIds))
             ->get()
-            ->keyBy(fn (TicketType $ticketType): string => (string) $ticketType->getKey());
+            ->keyBy(fn (Model $ticketType): string => (string) $ticketType->getKey());
 
         foreach ($data['items'] as $itemData) {
             $ticketTypeId = $itemData['ticket_type_id'] ?? null;
@@ -708,7 +711,7 @@ final readonly class DefaultRegistrationService implements RegistrationServiceIn
 
             $ticketType = $ticketTypes->get((string) $ticketTypeId);
 
-            if (! $ticketType instanceof TicketType) {
+            if (! $ticketType instanceof Model) {
                 throw new InvalidArgumentException('The selected ticket type does not exist or is not visible in this owner scope.');
             }
 
