@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\ResolutionGaps\Models;
 
 use AIArmada\Addressing\Database\Factories\ResolutionGapFactory;
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use Carbon\CarbonImmutable;
@@ -33,7 +34,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $matched_area_id
  * @property string|null $matched_by
  * @property CarbonImmutable|null $matched_at
- * @property-read AddressArea|null $matchedArea
+ * @property-read Model|null $matchedArea
  */
 class ResolutionGap extends Model
 {
@@ -110,10 +111,10 @@ class ResolutionGap extends Model
         'matched_at',
     ];
 
-    /** @return BelongsTo<AddressArea, $this> */
+    /** @return BelongsTo<Model, $this> */
     public function matchedArea(): BelongsTo
     {
-        return $this->belongsTo(AddressArea::class, 'matched_area_id');
+        return $this->belongsTo(ModelClassGuard::assertModelClass(app(GeographyAdminApi::class)->areaModelClass()), 'matched_area_id');
     }
 
     protected function casts(): array

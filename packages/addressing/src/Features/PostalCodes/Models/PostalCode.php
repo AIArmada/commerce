@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\PostalCodes\Models;
 
 use AIArmada\Addressing\Database\Factories\PostalCodeFactory;
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Addressing\Features\PostalCodes\Api\AreaCoverageMaintenance;
 use AIArmada\Addressing\Persistence\TransactionalDeletionModel;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
@@ -40,11 +42,11 @@ class PostalCode extends TransactionalDeletionModel
         'metadata',
     ];
 
-    /** @return BelongsToMany<AddressArea, $this, AddressAreaPostalCode, 'pivot'> */
+    /** @return BelongsToMany<Model, $this, AddressAreaPostalCode, 'pivot'> */
     public function areas(): BelongsToMany
     {
         return $this->belongsToMany(
-            AddressArea::class,
+            ModelClassGuard::assertModelClass(app(GeographyAdminApi::class)->areaModelClass()),
             'address_area_postal_codes',
             'postal_code_id',
             'address_area_id',

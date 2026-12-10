@@ -7,21 +7,24 @@ namespace AIArmada\Addressing\Features\Geography\Models;
 use AIArmada\Addressing\Database\Factories\AddressAreaFactory;
 use AIArmada\Addressing\Features\Geography\Api\GeographyReferenceMaintenance;
 use AIArmada\Addressing\Features\Geography\Support\AddressAreaStateBridge;
-use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
-use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
+use AIArmada\Addressing\Features\PostalCodes\Api\PostalCodeAdminApi;
 use AIArmada\Addressing\Persistence\GeographyDeletionModel;
 use AIArmada\Addressing\Support\SpatialLocation;
 use AIArmada\Addressing\Traits\HasSpatialLocation;
 use AIArmada\CommerceSupport\Support\IdentifierExpression;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use LogicException;
 
 /**
  * @property string $id
@@ -147,10 +150,10 @@ class AddressArea extends GeographyDeletionModel
         return $this->hasMany(AddressAreaRelationship::class, 'parent_address_area_id');
     }
 
-    /** @return HasMany<AddressAreaPostalCode, $this> */
+    /** @return HasMany<Model, $this> */
     public function postalCodeCoverage(): HasMany
     {
-        return $this->hasMany(AddressAreaPostalCode::class, 'address_area_id');
+        return $this->hasMany(ModelClassGuard::assertModelClass(app(PostalCodeAdminApi::class)->areaPostalCodeModelClass()), 'address_area_id');
     }
 
     /** @return HasMany<AddressAreaName, $this> */
@@ -189,16 +192,22 @@ class AddressArea extends GeographyDeletionModel
         )->withPivot(['relationship_type', 'hierarchy_type', 'source', 'valid_from', 'valid_until', 'metadata']);
     }
 
-    /** @return BelongsToMany<PostalCode, $this, AddressAreaPostalCode, 'pivot'> */
+    /** @return BelongsToMany<Model, $this, Pivot, 'pivot'> */
     public function postalCodes(): BelongsToMany
     {
+        $pivotClass = app(PostalCodeAdminApi::class)->areaPostalCodeModelClass();
+
+        if (! is_a($pivotClass, Pivot::class, true)) {
+            throw new LogicException(sprintf('Api pivot class [%s] must be an Eloquent pivot class-string.', $pivotClass));
+        }
+
         return $this->belongsToMany(
-            PostalCode::class,
+            ModelClassGuard::assertModelClass(app(PostalCodeAdminApi::class)->postalCodeModelClass()),
             'address_area_postal_codes',
             'address_area_id',
             'postal_code_id',
         )
-            ->using(AddressAreaPostalCode::class)
+            ->using($pivotClass)
             ->withPivot(['source', 'source_id', 'relationship_type', 'is_primary'])
             ->withTimestamps();
     }

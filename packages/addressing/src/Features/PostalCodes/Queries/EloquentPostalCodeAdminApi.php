@@ -7,14 +7,18 @@ namespace AIArmada\Addressing\Features\PostalCodes\Queries;
 use AIArmada\Addressing\Features\PostalCodes\Api\PostalCodeAdminApi;
 use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
 use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 
 final readonly class EloquentPostalCodeAdminApi implements PostalCodeAdminApi
 {
+    /** @return class-string<Model> */
     public function postalCodeModelClass(): string
     {
         return PostalCode::class;
     }
 
+    /** @return class-string<Pivot> */
     public function areaPostalCodeModelClass(): string
     {
         return AddressAreaPostalCode::class;

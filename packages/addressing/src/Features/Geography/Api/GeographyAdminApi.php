@@ -6,15 +6,29 @@ namespace AIArmada\Addressing\Features\Geography\Api;
 
 interface GeographyAdminApi
 {
+    /** @return class-string */
     public function countryModelClass(): string;
 
+    /** @return class-string */
     public function stateModelClass(): string;
 
+    /** @return class-string */
     public function cityModelClass(): string;
 
+    /** @return class-string */
     public function areaModelClass(): string;
 
+    /** @return class-string */
     public function areaRoleModelClass(): string;
+
+    /** @return class-string */
+    public function areaNameModelClass(): string;
+
+    /** @return class-string */
+    public function areaRelationshipModelClass(): string;
+
+    /** @return class-string */
+    public function areaStateLinkModelClass(): string;
 
     /** @return array<string, string> */
     public function parentOptions(?string $countryId, ?string $currentAreaId = null): array;
@@ -83,6 +97,21 @@ interface GeographyAdminApi
      * @param  list<int>  $areaLevels
      */
     public function areaExistsUnderAncestor(string $parentId, ?string $hierarchyType, array $areaTypes, array $areaLevels): bool;
+
+    /**
+     * @param  list<string>  $areaTypes
+     * @param  list<int>  $areaLevels
+     * @param  list<string>  $ancestorTypes
+     * @param  list<int>  $ancestorLevels
+     */
+    public function hasStructuralAreaLink(string $stateAreaId, ?string $hierarchyType, array $areaTypes, array $areaLevels, ?string $ancestorHierarchyType, array $ancestorTypes, array $ancestorLevels): bool;
+
+    /**
+     * @param  list<string>  $areaTypes
+     * @param  list<int>  $areaLevels
+     * @return list<string>
+     */
+    public function distinctAreaTypesUnderAncestor(string $parentId, ?string $hierarchyType, array $areaTypes, array $areaLevels): array;
 
     public function areaName(string $areaId): ?string;
 

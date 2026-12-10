@@ -6,40 +6,68 @@ namespace AIArmada\Addressing\Features\Geography\Queries;
 
 use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Models\AddressAreaName;
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaRelationship;
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaRole;
+use AIArmada\Addressing\Features\Geography\Models\AddressAreaStateLink;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\City;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Features\Geography\Support\AddressAreaHierarchy;
 use AIArmada\CommerceSupport\Support\LikeSearch;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 final readonly class EloquentGeographyAdminApi implements GeographyAdminApi
 {
+    /** @return class-string<Model> */
     public function countryModelClass(): string
     {
         return AddressCountry::class;
     }
 
+    /** @return class-string<Model> */
     public function stateModelClass(): string
     {
         return State::class;
     }
 
+    /** @return class-string<Model> */
     public function cityModelClass(): string
     {
         return City::class;
     }
 
+    /** @return class-string<Model> */
     public function areaModelClass(): string
     {
         return AddressArea::class;
     }
 
+    /** @return class-string<Model> */
     public function areaRoleModelClass(): string
     {
         return AddressAreaRole::class;
+    }
+
+    /** @return class-string<Model> */
+    public function areaNameModelClass(): string
+    {
+        return AddressAreaName::class;
+    }
+
+    /** @return class-string<Model> */
+    public function areaRelationshipModelClass(): string
+    {
+        return AddressAreaRelationship::class;
+    }
+
+    /** @return class-string<Model> */
+    public function areaStateLinkModelClass(): string
+    {
+        return AddressAreaStateLink::class;
     }
 
     public function parentOptions(?string $countryId, ?string $currentAreaId = null): array
@@ -288,6 +316,52 @@ final readonly class EloquentGeographyAdminApi implements GeographyAdminApi
             ->when($areaLevels !== [], fn (Builder $query): Builder => $query->whereIn('level', $areaLevels))
             ->whereAncestorLink($parentId, $hierarchyType)
             ->exists();
+    }
+
+    public function hasStructuralAreaLink(string $stateAreaId, ?string $hierarchyType, array $areaTypes, array $areaLevels, ?string $ancestorHierarchyType, array $ancestorTypes, array $ancestorLevels): bool
+    {
+        $pivot = 'address_area_relationships';
+        $query = AddressArea::query()
+            ->where('is_active', true)
+            ->when($areaTypes !== [], static fn (Builder $scoped): Builder => $scoped->whereIn('type', $areaTypes))
+            ->when($areaLevels !== [], static fn (Builder $scoped): Builder => $scoped->whereIn('level', $areaLevels));
+
+        $keyName = $query->getModel()->getQualifiedKeyName();
+
+        return $query
+            ->whereExists(function (QueryBuilder $exists) use ($pivot, $keyName, $hierarchyType, $stateAreaId, $ancestorTypes, $ancestorLevels, $ancestorHierarchyType): void {
+                $exists->selectRaw('1')
+                    ->from($pivot)
+                    ->whereColumn($pivot . '.child_address_area_id', $keyName)
+                    ->where($pivot . '.relationship_type', 'contains')
+                    ->where($pivot . '.hierarchy_type', $hierarchyType)
+                    ->whereIn($pivot . '.parent_address_area_id', AddressArea::query()
+                        ->where('is_active', true)
+                        ->when($ancestorTypes !== [], static fn (Builder $scoped): Builder => $scoped->whereIn('type', $ancestorTypes))
+                        ->when($ancestorLevels !== [], static fn (Builder $scoped): Builder => $scoped->whereIn('level', $ancestorLevels))
+                        ->whereAncestorLink($stateAreaId, $ancestorHierarchyType)
+                        ->select('id'))
+                    ->where(static function (QueryBuilder $valid) use ($pivot): void {
+                        $valid->whereNull($pivot . '.valid_from')->orWhereDate($pivot . '.valid_from', '<=', CarbonImmutable::now());
+                    })
+                    ->where(static function (QueryBuilder $valid) use ($pivot): void {
+                        $valid->whereNull($pivot . '.valid_until')->orWhereDate($pivot . '.valid_until', '>=', CarbonImmutable::now());
+                    });
+            })
+            ->exists();
+    }
+
+    public function distinctAreaTypesUnderAncestor(string $parentId, ?string $hierarchyType, array $areaTypes, array $areaLevels): array
+    {
+        return array_values(AddressArea::query()
+            ->where('is_active', true)
+            ->when($areaTypes !== [], static fn (Builder $query): Builder => $query->whereIn('type', $areaTypes))
+            ->when($areaLevels !== [], static fn (Builder $query): Builder => $query->whereIn('level', $areaLevels))
+            ->whereAncestorLink($parentId, $hierarchyType)
+            ->distinct()
+            ->pluck('type')
+            ->map(static fn (mixed $type): string => (string) $type)
+            ->all());
     }
 
     public function areaName(string $areaId): ?string

@@ -7,10 +7,11 @@ namespace AIArmada\Addressing\Features\Geography\Models;
 use AIArmada\Addressing\Database\Factories\AddressCountryFactory;
 use AIArmada\Addressing\Features\Geography\Api\GeographyReferenceMaintenance;
 use AIArmada\Addressing\Persistence\GeographyDeletionModel;
-use AIArmada\CommerceSupport\Features\ReferenceData\Models\Currency;
-use AIArmada\CommerceSupport\Features\ReferenceData\Models\Timezone;
+use AIArmada\CommerceSupport\Features\ReferenceData\Api\ReferenceDataApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -74,19 +75,19 @@ class AddressCountry extends GeographyDeletionModel
     }
 
     /**
-     * @return BelongsToMany<Currency, $this>
+     * @return BelongsToMany<Model, $this>
      */
     public function currencies(): BelongsToMany
     {
-        return $this->belongsToMany(Currency::class, 'country_currency_links', 'country_id', 'currency_id');
+        return $this->belongsToMany(ModelClassGuard::assertModelClass(app(ReferenceDataApi::class)->currencyModelClass()), 'country_currency_links', 'country_id', 'currency_id');
     }
 
     /**
-     * @return BelongsToMany<Timezone, $this>
+     * @return BelongsToMany<Model, $this>
      */
     public function timezones(): BelongsToMany
     {
-        return $this->belongsToMany(Timezone::class, 'country_timezone_links', 'country_id', 'timezone_id');
+        return $this->belongsToMany(ModelClassGuard::assertModelClass(app(ReferenceDataApi::class)->timezoneModelClass()), 'country_timezone_links', 'country_id', 'timezone_id');
     }
 
     /**

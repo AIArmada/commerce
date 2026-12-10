@@ -10,15 +10,15 @@ use AIArmada\Addressing\Contracts\AddressNormalizer;
 use AIArmada\Addressing\Data\AddressData;
 use AIArmada\Addressing\Database\Factories\AddressFactory;
 use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressDeletionCleanup;
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
-use AIArmada\Addressing\Features\Geography\Models\City;
-use AIArmada\Addressing\Features\Geography\Models\State;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Addressing\Persistence\TransactionalDeletionModel;
 use AIArmada\Addressing\Traits\HasSpatialLocation;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -192,27 +192,27 @@ class Address extends TransactionalDeletionModel
     }
 
     /**
-     * @return BelongsTo<AddressCountry, $this>
+     * @return BelongsTo<Model, $this>
      */
     public function country(): BelongsTo
     {
-        return $this->belongsTo(AddressCountry::class, 'country_id');
+        return $this->belongsTo(ModelClassGuard::assertModelClass(app(GeographyAdminApi::class)->countryModelClass()), 'country_id');
     }
 
     /**
-     * @return BelongsTo<State, $this>
+     * @return BelongsTo<Model, $this>
      */
     public function state(): BelongsTo
     {
-        return $this->belongsTo(State::class, 'state_id');
+        return $this->belongsTo(ModelClassGuard::assertModelClass(app(GeographyAdminApi::class)->stateModelClass()), 'state_id');
     }
 
     /**
-     * @return BelongsTo<City, $this>
+     * @return BelongsTo<Model, $this>
      */
     public function city(): BelongsTo
     {
-        return $this->belongsTo(City::class, 'city_id');
+        return $this->belongsTo(ModelClassGuard::assertModelClass(app(GeographyAdminApi::class)->cityModelClass()), 'city_id');
     }
 
     /** @return HasMany<AddressAreaAssignment, $this> */

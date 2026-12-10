@@ -6,7 +6,8 @@ namespace AIArmada\Addressing\Features\AddressLifecycle\Models;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressAreaAssignmentOwnerScope;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressOwnerGuard;
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -49,10 +50,10 @@ class AddressAreaAssignment extends Model
         return $this->belongsTo(Address::class);
     }
 
-    /** @return BelongsTo<AddressArea, $this> */
+    /** @return BelongsTo<Model, $this> */
     public function area(): BelongsTo
     {
-        return $this->belongsTo(AddressArea::class, 'address_area_id');
+        return $this->belongsTo(ModelClassGuard::assertModelClass(app(GeographyAdminApi::class)->areaModelClass()), 'address_area_id');
     }
 
     protected function casts(): array

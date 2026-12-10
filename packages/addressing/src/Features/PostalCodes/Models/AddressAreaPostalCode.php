@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Addressing\Features\PostalCodes\Models;
 
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
@@ -36,10 +38,10 @@ final class AddressAreaPostalCode extends Pivot
         'is_primary',
     ];
 
-    /** @return BelongsTo<AddressArea, $this> */
+    /** @return BelongsTo<Model, $this> */
     public function area(): BelongsTo
     {
-        return $this->belongsTo(AddressArea::class, 'address_area_id');
+        return $this->belongsTo(ModelClassGuard::assertModelClass(app(GeographyAdminApi::class)->areaModelClass()), 'address_area_id');
     }
 
     /** @return BelongsTo<PostalCode, $this> */
