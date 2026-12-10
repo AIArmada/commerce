@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('links.database.tables.clicks', 'tracked_link_clicks'), function (Blueprint $table): void {
+        Schema::create('tracked_link_clicks', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('link_id');
             $table->nullableUuidMorphs('owner');

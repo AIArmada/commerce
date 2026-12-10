@@ -3,14 +3,6 @@
 declare(strict_types=1);
 
 return [
-    'database' => [
-        'table_prefix' => '',
-        'tables' => [
-            'links' => 'tracked_links',
-            'clicks' => 'tracked_link_clicks',
-        ],
-    ],
-
     'defaults' => [
         'slug_length' => 7,
         'slug_alphabet' => 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789',

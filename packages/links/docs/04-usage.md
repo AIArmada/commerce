@@ -24,7 +24,7 @@ $link = CreateLink::run([
 $link->cloakedUrl(); // https://your-app.test/go/camera-deal
 ```
 
-Slugs are globally unique, `alpha_dash`, at least 3 characters, and cannot use reserved words. The uniqueness check uses the resolved `Link` connection and table, so remapped tables and connections are honoured. Destinations must be valid URLs, `https` by default, without embedded credentials.
+Slugs are globally unique, `alpha_dash`, at least 3 characters, and cannot use reserved words. The uniqueness check uses the resolved `Link` connection, so non-default connections are honoured. Destinations must be valid URLs, `https` by default, without embedded credentials.
 
 `DeleteLink` locks the link in the current owner scope and deletes it and its click rows in one transaction. For direct model deletion, call `$link->deleteOrFail()` to include click cleanup in the transaction. When owner scoping is enabled, `DeleteLinkForSubject` requires a current owner or explicit global context. It treats links outside that scope as absent and refuses a visible link whose subject does not match.
 

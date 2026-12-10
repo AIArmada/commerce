@@ -8,11 +8,11 @@ All settings live in `config/links.php`.
 
 ## Database
 
-| Key | Default | Description |
-|---|---|---|
-| `database.table_prefix` | `''` | Prefix applied when a table name is not listed in `tables`. |
-| `database.tables.links` | `tracked_links` | Link table name. |
-| `database.tables.clicks` | `tracked_link_clicks` | Click table name. |
+Table names are canonical literals shared by the models and migrations (`tracked_links`, `tracked_link_clicks`). There is no `database` config section and no table remapping.
+
+> **warning**
+>
+> Breaking change: installs that published the old `links.database.tables.*` or `links.database.table_prefix` keys must rename their tables to the canonical names before upgrading. The published config keys are ignored and removed.
 
 ## Defaults
 

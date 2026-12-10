@@ -63,7 +63,7 @@ function creativeRaceProvision(): void
         (require $root . '/vendor/spatie/laravel-medialibrary/database/migrations/create_media_table.php.stub')->up();
     }
 
-    if (! Schema::hasTable(config('links.database.tables.links', 'tracked_links'))) {
+    if (! Schema::hasTable('tracked_links')) {
         $migrator = app('migrator');
         $migrator->usingConnection(config('database.default'), fn () => $migrator->run([$root . '/packages/links/database/migrations']));
     }

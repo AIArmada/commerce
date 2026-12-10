@@ -12,8 +12,6 @@ test('service provider registers', function (): void {
 });
 
 test('loads default package configuration', function (): void {
-    expect(config('links.database.tables.links'))->toBe('tracked_links');
-    expect(config('links.database.tables.clicks'))->toBe('tracked_link_clicks');
     expect(config('links.defaults.slug_length'))->toBe(7);
     expect(config('links.defaults.redirect_status'))->toBe(302);
     expect(config('links.routing.prefix'))->toBe('go');
