@@ -7,6 +7,7 @@ use AIArmada\Signals\Exceptions\SignalRetentionExpired;
 use AIArmada\Signals\Features\Ingestion\Actions\AcceptSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Actions\PruneSignalTelemetry;
+use AIArmada\Signals\Features\Ingestion\Api\DailyTelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadIngestionHealth;
@@ -76,4 +77,34 @@ it('finalizes historical rollups before raw pruning and rejects observations tha
     expect(SignalDailyMetric::query()->where('date', $day)->sole()->events)->toBe(2)
         ->and(SignalHourlyMetric::query()->sum('events'))->toBe(3)
         ->and($property->events()->count())->toBe(1);
+});
+
+it('matches exact standalone daily and hourly rollups across a fractional timezone boundary', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Fractional timezone', 'slug' => 'fractional-timezone', 'timezone' => 'Asia/Kathmandu', 'currency' => 'MYR']);
+    $ingest = app(IngestSignalEvent::class);
+    $base = ['event_name' => 'page_view', 'event_category' => 'page_view', 'session_identifier' => 'fractional-session', 'anonymous_id' => 'fractional-visitor', 'session_started_at' => '2026-12-01T18:00:00Z'];
+    $ingest->handle($property, $base + ['idempotency_key' => 'fractional-first', 'occurred_at' => '2026-12-01T18:00:00Z'], false);
+    $ingest->handle($property, $base + ['idempotency_key' => 'fractional-second', 'occurred_at' => '2026-12-01T18:30:00Z'], false);
+    $ingest->handle($property, ['event_name' => 'custom.unlinked', 'idempotency_key' => 'fractional-third', 'occurred_at' => '2026-12-01T18:40:00Z'], false);
+
+    $days = [CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-02')];
+    $hours = [CarbonImmutable::parse('2026-12-01T18:00:00Z'), CarbonImmutable::parse('2026-12-01T19:00:00Z')];
+    $reader = app(DailyTelemetryRead::class);
+    $rows = $reader->forWindows($property->id, $days, $hours);
+
+    foreach ($days as $day) {
+        expect($rows['days'][$day->toDateString()])->toEqual($reader->forProperty($day, $property->id));
+    }
+
+    foreach ($hours as $hour) {
+        expect($rows['hours'][$hour->toIso8601String()])->toEqual($reader->forHour($hour, $property->id));
+    }
+
+    expect($rows['days']['2026-12-01']->events)->toBe(1)
+        ->and($rows['days']['2026-12-02']->events)->toBe(2)
+        ->and($rows['hours']['2026-12-01T18:00:00+00:00']->events)->toBe(3)
+        ->and($rows['hours']['2026-12-01T18:00:00+00:00']->visitors)->toBe(2)
+        ->and(app(ProcessSignalProjections::class)->run()['processed'])->toBe(3)
+        ->and(SignalDailyMetric::query()->sum('events'))->toBe(3)
+        ->and(SignalHourlyMetric::query()->sum('events'))->toBe(3);
 });

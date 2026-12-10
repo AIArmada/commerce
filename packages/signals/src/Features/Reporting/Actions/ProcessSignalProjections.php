@@ -48,12 +48,8 @@ final readonly class ProcessSignalProjections
                 ksort($days);
                 ksort($hours);
 
-                foreach ($days as $day) {
-                    $this->metrics->aggregateForDate($day, (string) $propertyId);
-                }
-
-                foreach ($hours as $hour) {
-                    $this->metrics->aggregateForHour($hour, (string) $propertyId);
+                if ($days !== [] || $hours !== []) {
+                    $this->metrics->aggregateWindows((string) $propertyId, array_values($days), array_values($hours));
                 }
 
                 $processed = SignalProjectionWork::query()->forOwner()->where('tracked_property_id', $propertyId)->whereKey($work->modelKeys())->delete();

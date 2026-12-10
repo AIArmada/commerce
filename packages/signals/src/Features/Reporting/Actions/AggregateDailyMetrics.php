@@ -41,19 +41,53 @@ final readonly class AggregateDailyMetrics
 
         return (new SignalHourlyMetric)->getConnection()->transaction(function () use ($hour, $propertyId): SignalHourlyMetric {
             $row = $this->telemetry->forHour($hour, $propertyId);
-            $this->assertOwnerParity([$row]);
-            $now = CarbonImmutable::now();
-            $values = $this->metricValues($row);
-            SignalHourlyMetric::query()->upsert([[
-                'id' => (string) Str::uuid7(),
-                'hour_start' => $hour,
-                ...$values,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]], ['tracked_property_id', 'hour_start'], self::METRIC_COLUMNS);
+            $this->persistHours([$hour->toIso8601String() => $row]);
 
             return SignalHourlyMetric::query()->forOwner()->where('tracked_property_id', $propertyId)->where('hour_start', $hour)->firstOrFail();
         });
+    }
+
+    /**
+     * @param  list<CarbonImmutable>  $days
+     * @param  list<CarbonImmutable>  $hours
+     */
+    public function aggregateWindows(string $propertyId, array $days, array $hours): void
+    {
+        (new SignalDailyMetric)->getConnection()->transaction(function () use ($propertyId, $days, $hours): void {
+            $rows = $this->telemetry->forWindows($propertyId, $days, $hours);
+
+            foreach (array_chunk(array_values($rows['days']), self::BATCH_SIZE) as $batch) {
+                $this->persistBatch($batch);
+            }
+
+            $this->persistHours($rows['hours']);
+        });
+    }
+
+    /** @param array<string, DailyTelemetry> $rows */
+    private function persistHours(array $rows): void
+    {
+        if ($rows === []) {
+            return;
+        }
+
+        $this->assertOwnerParity(array_values($rows));
+        $now = CarbonImmutable::now();
+        $values = [];
+
+        foreach ($rows as $hour => $row) {
+            $values[] = [
+                'id' => (string) Str::uuid7(),
+                'hour_start' => CarbonImmutable::parse($hour)->utc()->startOfHour(),
+                ...$this->metricValues($row),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        foreach (array_chunk($values, self::BATCH_SIZE) as $batch) {
+            SignalHourlyMetric::query()->upsert($batch, ['tracked_property_id', 'hour_start'], self::METRIC_COLUMNS);
+        }
     }
 
     public function aggregateRange(CarbonImmutable $from, CarbonImmutable $to): int
