@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Text, View, AppState, Platform } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import * as SQLite from 'expo-sqlite';
-import { createExpoQueueStorage } from './sdk/expo';
+import { createExpoQueueStorage, createExpoSignals } from './sdk/expo';
+import * as Application from 'expo-application';
 import { createMobileSignals, attachMobileLifecycle } from './sdk/mobile';
 
 const writeKey = 'native-test-property';
@@ -75,6 +76,32 @@ export default function App() {
                     await replacement.revoke();
                     assert(await storage.getItem(queueKey) === null, 'withdrawal clears native storage');
                     await storage.close();
+                    const wrapperKey = 'native-wrapper-property';
+                    const wrapperQueueKey = 'signals:mobile:' + wrapperKey;
+                    const wrapperOptions = {
+                        endpoint: options.endpoint, writeKey: wrapperKey,
+                        consentRevision: options.consentRevision, consentToken: options.consentToken,
+                        anonymousId: 'wrapper-account', sessionId: 'wrapper-session', sessionStartedAt: options.sessionStartedAt,
+                        fetch: (async () => ({ ok: false, status: 503 } as Response)) as typeof fetch,
+                        onError: (error: unknown) => setStatus('SIGNALS_FAIL ' + String(error)),
+                    };
+                    const wrapper = await createExpoSignals(wrapperOptions);
+                    assert(await wrapper.screen('wrapper-screen'), 'native wrapper accepts screen');
+                    const wrapperStore = await createExpoQueueStorage(wrapperKey);
+                    const persisted = JSON.parse((await wrapperStore.getItem(wrapperQueueKey))!);
+                    const event = persisted.queue[0].event;
+                    assert(event.properties.client_platform === Platform.OS, 'native platform metadata');
+                    assert(event.properties.app_version === Application.nativeApplicationVersion, 'native app version metadata');
+                    assert(event.properties.app_build === Application.nativeBuildVersion, 'native build metadata');
+                    const next = await createExpoSignals({ ...wrapperOptions, anonymousId: 'wrapper-next', consentRevision: 'd'.repeat(64) });
+                    assert(await wrapper.screen('retired-wrapper') === false, 'previous wrapper retired');
+                    await wrapper.revoke();
+                    assert(await next.screen('next-screen'), 'new wrapper accepts screen');
+                    const nextQueue = JSON.parse((await wrapperStore.getItem(wrapperQueueKey))!);
+                    assert(nextQueue.anonymousId === 'wrapper-next' && nextQueue.queue.length === 1, 'wrapper account isolation');
+                    await next.revoke();
+                    assert(await wrapperStore.getItem(wrapperQueueKey) === null, 'wrapper withdrawal removes queue');
+                    await wrapperStore.close();
                     setStatus('SIGNALS_NATIVE_OK');
                 } catch (error) { clearInterval(timer); detach(); setStatus('SIGNALS_FAIL ' + String(error)); }
             }, 1000);

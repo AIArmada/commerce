@@ -82,7 +82,30 @@ export type ExpoSignalsOptions = Omit<MobileSignalsOptions, 'platform' | 'appVer
     onError: (error: unknown) => void;
 };
 
+type ExpoLease = { client: Awaited<ReturnType<typeof initializeExpoSignals>>; retire: () => Promise<void> };
+const expoLeases = new Map<string, Promise<ExpoLease>>();
+
 export async function createExpoSignals(options: ExpoSignalsOptions) {
+    const key = options.writeKey;
+    const previous = expoLeases.get(key);
+    const lease: Promise<ExpoLease> = (async () => {
+        const old = await previous?.catch(() => null);
+        await old?.retire();
+        const client = await initializeExpoSignals(options, () => {
+            if (expoLeases.get(key) === lease) expoLeases.delete(key);
+        });
+        return { client, retire: client.suspend };
+    })();
+    expoLeases.set(key, lease);
+    try {
+        return (await lease).client;
+    } catch (error) {
+        if (expoLeases.get(key) === lease) expoLeases.delete(key);
+        throw error;
+    }
+}
+
+async function initializeExpoSignals(options: ExpoSignalsOptions, release: () => void) {
     const platform = Platform.OS;
     const appVersion = Application.nativeApplicationVersion;
     const appBuild = Application.nativeBuildVersion;
@@ -96,7 +119,7 @@ export async function createExpoSignals(options: ExpoSignalsOptions) {
             identifier: () => Crypto.randomUUID(),
             fetch: options.fetch ?? globalThis.fetch,
             online: () => online,
-            initialForegrounded: AppState.currentState !== 'background',
+            initialForegrounded: AppState.currentState !== 'background' && AppState.currentState !== 'inactive',
         });
         const detach = attachMobileLifecycle(client, AppState, options.onError);
         const subscription = Network.addNetworkStateListener(state => {
@@ -115,12 +138,13 @@ export async function createExpoSignals(options: ExpoSignalsOptions) {
             ...client,
             async suspend() {
                 dispose();
-                try { await client.suspend(); } finally { await storage.close(); }
+                try { await client.suspend(); } finally { await storage.close(); release(); }
             },
             async revoke() {
                 dispose();
                 await client.revoke();
                 await storage.close();
+                release();
             },
         });
     } catch (error) {

@@ -23,22 +23,35 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Boot Android emulator
+      - name: Provision Android system image
+        timeout-minutes: 12
         run: |
-          sudo chmod a+rw /dev/kvm
           sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           "$sdk/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'emulator' 'system-images;android-36;google_apis;x86_64'
           echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force --name signals --package 'system-images;android-36;google_apis;x86_64'
-          "$sdk/emulator/emulator" -avd signals -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
+      - name: Boot Android emulator
+        timeout-minutes: 10
+        run: |
+          sudo chmod a+rw /dev/kvm
+          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           echo "$sdk/platform-tools" >> "$GITHUB_PATH"
           export PATH="$sdk/platform-tools:$PATH"
-          adb wait-for-device
+          "$sdk/emulator/emulator" -accel-check
+          adb start-server
+          "$sdk/emulator/emulator" -avd signals -port 5554 -accel on -no-window -no-audio -no-boot-anim -gpu swiftshader -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator_pid=$!
           for _ in $(seq 1 180); do
-            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then exit 0; fi
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then break; fi
+            if [ "$(timeout 5 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then exit 0; fi
             sleep 2
           done
+          adb devices -l
           cat "$RUNNER_TEMP/emulator.log"
           exit 1
+      - name: Diagnose Android startup failure
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/emulator.log" ]; then cat "$RUNNER_TEMP/emulator.log"; fi
       - name: Build and install Android release
         run: |
           cd "$RUNNER_TEMP/signals-expo"
