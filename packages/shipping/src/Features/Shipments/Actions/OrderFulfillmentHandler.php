@@ -416,13 +416,21 @@ final readonly class OrderFulfillmentHandler implements FulfillmentHandler
         return $packages;
     }
 
-    private function toShippingAddressData(Address $address, bool $includeEmail = false): AddressData
+    private function toShippingAddressData(Model $address, bool $includeEmail = false): AddressData
     {
-        $metadata = $address->metadata;
+        $metadata = $address->getAttribute('metadata');
         $contact = is_array($metadata)
             && is_array($metadata[Order::ADDRESS_CONTACT_METADATA_KEY] ?? null)
             ? $metadata[Order::ADDRESS_CONTACT_METADATA_KEY]
             : [];
+
+        $line1 = $address->getAttribute('line1');
+        $line2 = $address->getAttribute('line2');
+        $city = $address->getAttribute('city');
+        $state = $address->getAttribute('state');
+        $postcode = $address->getAttribute('postcode');
+        $country = $address->getAttribute('country');
+        $countryCode = $address->getAttribute('country_code');
 
         $data = [
             'name' => mb_trim(implode(' ', array_filter([
@@ -430,12 +438,12 @@ final readonly class OrderFulfillmentHandler implements FulfillmentHandler
                 $contact['last_name'] ?? null,
             ], static fn (mixed $value): bool => is_string($value) && $value !== ''))),
             'company' => is_string($contact['company'] ?? null) ? $contact['company'] : null,
-            'line1' => $address->line1 ?? '',
-            'line2' => $address->line2,
-            'city' => $address->city,
-            'state' => $address->state,
-            'postcode' => $address->postcode ?? '',
-            'country' => $address->country ?? $address->country_code ?? 'MY',
+            'line1' => is_string($line1) ? $line1 : '',
+            'line2' => is_string($line2) ? $line2 : null,
+            'city' => is_string($city) ? $city : null,
+            'state' => is_string($state) ? $state : null,
+            'postcode' => is_string($postcode) ? $postcode : '',
+            'country' => is_string($country) ? $country : (is_string($countryCode) ? $countryCode : 'MY'),
             'phone' => is_string($contact['phone'] ?? null) ? $contact['phone'] : '',
         ];
 
