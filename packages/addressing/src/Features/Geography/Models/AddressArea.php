@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\Geography\Models;
 
 use AIArmada\Addressing\Database\Factories\AddressAreaFactory;
+use AIArmada\Addressing\Features\Geography\Actions\RemoveGeographyRecordAction;
 use AIArmada\Addressing\Features\Geography\Api\GeographyReferenceMaintenance;
 use AIArmada\Addressing\Features\Geography\Support\AddressAreaStateBridge;
 use AIArmada\Addressing\Features\PostalCodes\Api\PostalCodeAdminApi;
-use AIArmada\Addressing\Persistence\GeographyDeletionModel;
+use AIArmada\Addressing\Persistence\GeographyBuilder;
 use AIArmada\Addressing\Support\SpatialLocation;
 use AIArmada\Addressing\Traits\HasSpatialLocation;
-use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use LogicException;
+use RuntimeException;
 
 /**
  * @property string $id
@@ -49,7 +50,7 @@ use LogicException;
  * @property-read AddressCountry|null $country
  * @property-read AddressArea|null $parent
  */
-class AddressArea extends GeographyDeletionModel
+final class AddressArea extends Model
 {
     use HasFactory;
     use HasSpatialLocation;
@@ -64,7 +65,7 @@ class AddressArea extends GeographyDeletionModel
         SpatialLocation::requireEnabled('postgis');
         SpatialLocation::validateCoordinates($latitude, $longitude);
 
-        $query->whereRaw(new IdentifierExpression('ST_Covers(%s, ST_SetSRID(ST_MakePoint(?, ?), 4326))', [$query->qualifyColumn('boundary')]), [$longitude, $latitude]);
+        $query->whereRaw('ST_Covers("address_areas"."boundary", ST_SetSRID(ST_MakePoint(?, ?), 4326))', [$longitude, $latitude]);
     }
 
     protected static function booted(): void
@@ -78,9 +79,55 @@ class AddressArea extends GeographyDeletionModel
 
     protected function performDeleteOnModel(): void
     {
-        app(GeographyReferenceMaintenance::class)->clearArea($this->referenceDeletionKey(AddressArea::class));
+        $key = $this->referenceDeletionKey();
 
-        parent::performDeleteOnModel();
+        app(GeographyReferenceMaintenance::class)->clearArea($key);
+
+        app(RemoveGeographyRecordAction::class)->area($key);
+
+        $this->exists = false;
+    }
+
+    public function delete(): ?bool
+    {
+        $rejected = new RuntimeException('Model deletion was rejected.');
+
+        try {
+            return $this->getConnection()->transaction(function () use ($rejected): ?bool {
+                $deleted = parent::delete();
+
+                if ($deleted === false) {
+                    throw $rejected;
+                }
+
+                return $deleted;
+            });
+        } catch (RuntimeException $exception) {
+            if ($exception === $rejected) {
+                return false;
+            }
+
+            throw $exception;
+        }
+    }
+
+    protected static string $builder = GeographyBuilder::class;
+
+    private function referenceDeletionKey(): string
+    {
+        $key = $this->getKey();
+
+        if (! is_string($key) || $key !== $this->getRawOriginal($this->getKeyName())) {
+            throw new LogicException('Invalid geography deletion identity.');
+        }
+
+        $canonical = new self;
+
+        if ($this->getConnection() !== $canonical->getConnection() || $this->getTable() !== $canonical->getTable()) {
+            throw new LogicException('Geography deletion requires the canonical connection and table.');
+        }
+
+        return $key;
     }
 
     protected $table = 'address_areas';

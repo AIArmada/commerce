@@ -6,7 +6,9 @@
       "AIArmada\\Addressing\\Features\\Geography\\Actions\\SaveAddressAreaAction",
       "AIArmada\\Addressing\\Features\\Geography\\Actions\\SetAddressAreaBoundaryAction",
       "AIArmada\\Addressing\\Features\\Geography\\Actions\\ImportAddressAreasAction",
-      "AIArmada\\Addressing\\Features\\Geography\\Actions\\ClearGeographyReferencesAction"
+      "AIArmada\\Addressing\\Features\\Geography\\Actions\\ClearGeographyReferencesAction",
+      "AIArmada\\Addressing\\Features\\Geography\\Models\\AddressArea",
+      "AIArmada\\Addressing\\Features\\Geography\\Actions\\RemoveGeographyRecordAction"
     ],
     "table:address_area_names": [
       "AIArmada\\Addressing\\Features\\Geography\\Actions\\SaveAddressAreaAliasAction",
@@ -24,7 +26,9 @@
     "table:states": [
       "AIArmada\\Addressing\\Features\\Geography\\Actions\\SeedCountryStatesAction",
       "AIArmada\\Addressing\\Features\\Geography\\Actions\\SeedAddressStatesAction",
-      "AIArmada\\Addressing\\Features\\Geography\\Actions\\EditGeographyReferenceAction"
+      "AIArmada\\Addressing\\Features\\Geography\\Actions\\EditGeographyReferenceAction",
+      "AIArmada\\Addressing\\Features\\Geography\\Models\\State",
+      "AIArmada\\Addressing\\Features\\Geography\\Actions\\RemoveGeographyRecordAction"
     ],
     "table:address_area_roles": [
       "AIArmada\\Addressing\\Features\\Geography\\Actions\\SeedCountryGeographiesAction",
@@ -37,11 +41,14 @@
     "table:cities": [
       "AIArmada\\Addressing\\Features\\Geography\\Actions\\SeedAddressCitiesAction",
       "AIArmada\\Addressing\\Features\\Geography\\Actions\\EditGeographyReferenceAction",
-      "AIArmada\\Addressing\\Features\\Geography\\Actions\\ClearGeographyReferencesAction"
+      "AIArmada\\Addressing\\Features\\Geography\\Actions\\ClearGeographyReferencesAction",
+      "AIArmada\\Addressing\\Features\\Geography\\Models\\City"
     ],
     "table:countries": [
       "AIArmada\\Addressing\\Features\\Geography\\Actions\\SeedAddressCountriesAction",
-      "AIArmada\\Addressing\\Features\\Geography\\Actions\\EditGeographyReferenceAction"
+      "AIArmada\\Addressing\\Features\\Geography\\Actions\\EditGeographyReferenceAction",
+      "AIArmada\\Addressing\\Features\\Geography\\Models\\AddressCountry",
+      "AIArmada\\Addressing\\Features\\Geography\\Actions\\RemoveGeographyRecordAction"
     ],
     "table:country_currency_links": [
       "AIArmada\\Addressing\\Features\\Geography\\Actions\\SeedAddressCountryReferencesAction",

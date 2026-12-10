@@ -29,7 +29,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property-read Address $address
  * @property-read Model $addressable
  */
-class Addressable extends MorphPivot
+final class Addressable extends MorphPivot
 {
     use HasOwner;
     use HasOwnerScopeConfig;

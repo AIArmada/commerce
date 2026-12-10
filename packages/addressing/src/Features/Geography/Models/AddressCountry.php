@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\Geography\Models;
 
 use AIArmada\Addressing\Database\Factories\AddressCountryFactory;
+use AIArmada\Addressing\Features\Geography\Actions\RemoveGeographyRecordAction;
 use AIArmada\Addressing\Features\Geography\Api\GeographyReferenceMaintenance;
-use AIArmada\Addressing\Persistence\GeographyDeletionModel;
+use AIArmada\Addressing\Persistence\GeographyBuilder;
 use AIArmada\CommerceSupport\Features\ReferenceData\Api\ReferenceDataApi;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -14,6 +15,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use LogicException;
+use RuntimeException;
 
 /**
  * @property string $id
@@ -33,16 +36,62 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $emojiU
  * @property array<string, string|null>|null $translations
  */
-class AddressCountry extends GeographyDeletionModel
+final class AddressCountry extends Model
 {
     use HasFactory;
     use HasUuids;
 
     protected function performDeleteOnModel(): void
     {
-        app(GeographyReferenceMaintenance::class)->clearCountry($this->referenceDeletionKey(AddressCountry::class));
+        $key = $this->referenceDeletionKey();
 
-        parent::performDeleteOnModel();
+        app(GeographyReferenceMaintenance::class)->clearCountry($key);
+
+        app(RemoveGeographyRecordAction::class)->country($key);
+
+        $this->exists = false;
+    }
+
+    public function delete(): ?bool
+    {
+        $rejected = new RuntimeException('Model deletion was rejected.');
+
+        try {
+            return $this->getConnection()->transaction(function () use ($rejected): ?bool {
+                $deleted = parent::delete();
+
+                if ($deleted === false) {
+                    throw $rejected;
+                }
+
+                return $deleted;
+            });
+        } catch (RuntimeException $exception) {
+            if ($exception === $rejected) {
+                return false;
+            }
+
+            throw $exception;
+        }
+    }
+
+    protected static string $builder = GeographyBuilder::class;
+
+    private function referenceDeletionKey(): string
+    {
+        $key = $this->getKey();
+
+        if (! is_string($key) || $key !== $this->getRawOriginal($this->getKeyName())) {
+            throw new LogicException('Invalid geography deletion identity.');
+        }
+
+        $canonical = new self;
+
+        if ($this->getConnection() !== $canonical->getConnection() || $this->getTable() !== $canonical->getTable()) {
+            throw new LogicException('Geography deletion requires the canonical connection and table.');
+        }
+
+        return $key;
     }
 
     protected $table = 'countries';

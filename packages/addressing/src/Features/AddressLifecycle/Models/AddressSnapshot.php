@@ -41,7 +41,7 @@ use LogicException;
  * @property string|null $waze_url
  * @property array<array-key, mixed>|null $navigation_links
  */
-class AddressSnapshot extends Model
+final class AddressSnapshot extends Model
 {
     use HasOwner;
     use HasOwnerScopeConfig;

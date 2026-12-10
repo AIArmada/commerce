@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class AddressAreaStateLink extends Model
+final class AddressAreaStateLink extends Model
 {
     use HasUuids;
 

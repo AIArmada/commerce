@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $is_primary
  * @property-read AddressArea|null $area
  */
-class AddressAreaRole extends Model
+final class AddressAreaRole extends Model
 {
     use HasUuids;
 

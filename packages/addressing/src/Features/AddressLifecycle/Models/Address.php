@@ -11,7 +11,6 @@ use AIArmada\Addressing\Data\AddressData;
 use AIArmada\Addressing\Database\Factories\AddressFactory;
 use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressDeletionCleanup;
 use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
-use AIArmada\Addressing\Persistence\TransactionalDeletionModel;
 use AIArmada\Addressing\Traits\HasSpatialLocation;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
@@ -21,6 +20,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use RuntimeException;
 
 /**
  * @property string $id
@@ -51,7 +51,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property array<array-key, mixed>|null $navigation_links
  * @property-read Addressable|null $pivot
  */
-class Address extends TransactionalDeletionModel
+final class Address extends Model
 {
     use HasFactory;
     use HasOwner;
@@ -119,6 +119,29 @@ class Address extends TransactionalDeletionModel
         static::deleting(static function (Address $address): void {
             app(AddressDeletionCleanup::class)->execute((string) $address->getKey());
         });
+    }
+
+    public function delete(): ?bool
+    {
+        $rejected = new RuntimeException('Model deletion was rejected.');
+
+        try {
+            return $this->getConnection()->transaction(function () use ($rejected): ?bool {
+                $deleted = parent::delete();
+
+                if ($deleted === false) {
+                    throw $rejected;
+                }
+
+                return $deleted;
+            });
+        } catch (RuntimeException $exception) {
+            if ($exception === $rejected) {
+                return false;
+            }
+
+            throw $exception;
+        }
     }
 
     /**

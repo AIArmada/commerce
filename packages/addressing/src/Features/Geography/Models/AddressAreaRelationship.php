@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $relationship_type
  * @property CarbonImmutable|null $created_at
  */
-class AddressAreaRelationship extends Model
+final class AddressAreaRelationship extends Model
 {
     use HasUuids;
 

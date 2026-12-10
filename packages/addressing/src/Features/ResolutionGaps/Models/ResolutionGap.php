@@ -36,7 +36,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $matched_at
  * @property-read Model|null $matchedArea
  */
-class ResolutionGap extends Model
+final class ResolutionGap extends Model
 {
     use HasFactory;
     use HasOwner;
