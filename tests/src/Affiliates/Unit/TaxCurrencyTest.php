@@ -19,7 +19,7 @@ use Spatie\LaravelPdf\PdfOptions;
 
 beforeEach(function (): void {
     $driver = Mockery::mock(PdfDriver::class);
-    $driver->shouldReceive('generatePdf')->andReturnUsing(static fn (string $html, ?string $header, ?string $footer, PdfOptions $options): string => "%PDF-1.7\n" . $html);
+    $driver->shouldReceive('generatePdf')->andReturnUsing(static fn (string $html, ?string $header, ?string $footer, PdfOptions $options): string => "%PDF-1.7\n".$html);
     app()->instance('laravel-pdf.driver.browsershot', $driver);
 });
 
@@ -57,7 +57,7 @@ function taxCurrencyPayout(Affiliate $affiliate, string $currency, int $total, s
 }
 
 test('1099 threshold and totals use the configured threshold currency', function (): void {
-    Storage::fake('local');
+    Storage::fake('affiliate-tax-documents');
     config(['affiliates.tax.1099_threshold' => 60000]);
     config(['affiliates.tax.1099_threshold_currency' => 'MYR']);
 
@@ -75,7 +75,7 @@ test('1099 threshold and totals use the configured threshold currency', function
 });
 
 test('generated documents disclose payouts excluded by currency', function (): void {
-    Storage::fake('local');
+    Storage::fake('affiliate-tax-documents');
     config(['affiliates.tax.1099_threshold' => 60000]);
     config(['affiliates.tax.1099_threshold_currency' => 'USD']);
 
@@ -105,7 +105,7 @@ test('foreign-only earners surface excluded payouts even below threshold', funct
 });
 
 test('1099 threshold boundary is inclusive', function (): void {
-    Storage::fake('local');
+    Storage::fake('affiliate-tax-documents');
     config(['affiliates.tax.1099_threshold' => 60000]);
 
     $affiliate = taxCurrencyAffiliate('TAXCUR004');
@@ -115,7 +115,7 @@ test('1099 threshold boundary is inclusive', function (): void {
 });
 
 test('generator formats Box 1 in the document currency', function (): void {
-    Storage::fake('local');
+    Storage::fake('affiliate-tax-documents');
 
     $affiliate = taxCurrencyAffiliate('TAXCUR005');
 
@@ -127,14 +127,14 @@ test('generator formats Box 1 in the document currency', function (): void {
         new TaxRecipientDetails('Tax Tester', '123-45-6789'),
     ));
 
-    $content = Storage::disk('local')->get($path);
+    $content = Storage::disk('affiliate-tax-documents')->get($path);
 
     expect($content)->toContain('RM700.00')
         ->and($content)->not->toContain('$700.00');
 });
 
 test('annual generation keeps one record per affiliate year and currency', function (): void {
-    Storage::fake('local');
+    Storage::fake('affiliate-tax-documents');
     config(['affiliates.tax.1099_threshold' => 60000, 'affiliates.tax.1099_threshold_currency' => 'USD']);
     $affiliate = taxCurrencyAffiliate('TAXCUR-REPEAT');
     taxCurrencyPayout($affiliate, 'USD', 70000, 'TAXCUR-REPEAT-PAYOUT');
@@ -165,7 +165,7 @@ test('annual payout thresholds normalize currency without summing foreign curren
 });
 
 test('outer transaction rollback preserves the original tax worksheet and removes the replacement', function (): void {
-    Storage::fake('local');
+    Storage::fake('affiliate-tax-documents');
     config(['affiliates.tax.1099_threshold' => 60000, 'affiliates.tax.1099_threshold_currency' => 'USD']);
 
     $affiliate = taxCurrencyAffiliate('TAXCUR-ROLLBACK');
@@ -180,13 +180,13 @@ test('outer transaction rollback preserves the original tax worksheet and remove
             $replacement = AffiliateTaxDocument::query()->findOrFail($first->id)->document_path;
 
             expect($replacement)->not->toBe($original);
-            Storage::disk('local')->assertExists($original);
-            Storage::disk('local')->assertExists($replacement);
+            Storage::disk('affiliate-tax-documents')->assertExists($original);
+            Storage::disk('affiliate-tax-documents')->assertExists($replacement);
 
             throw new RuntimeException('force tax rollback');
         });
     })->toThrow(RuntimeException::class, 'force tax rollback');
 
     expect(AffiliateTaxDocument::query()->findOrFail($first->id)->document_path)->toBe($original)
-        ->and(Storage::disk('local')->allFiles())->toBe([$original]);
+        ->and(Storage::disk('affiliate-tax-documents')->allFiles())->toBe([$original]);
 });

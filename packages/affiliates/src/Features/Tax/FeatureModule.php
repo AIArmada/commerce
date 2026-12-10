@@ -15,6 +15,16 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
+        $disks = config('filesystems.disks', []);
+        $configuredDisk = (string) (config('affiliates.tax.storage_disk') ?? 'local');
+
+        if (is_array($disks)
+            && ! isset($disks['affiliate-tax-documents'])
+            && isset($disks[$configuredDisk])
+            && is_array($disks[$configuredDisk])) {
+            config(['filesystems.disks.affiliate-tax-documents' => $disks[$configuredDisk]]);
+        }
+
         $app->bind(TaxDocumentApi::class, TaxDocumentGateway::class);
         $app->tag([Queries\TaxAffiliateRemovalGuard::class], AffiliateRemovalGuard::class);
     }

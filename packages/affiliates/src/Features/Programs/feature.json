@@ -23,6 +23,9 @@
     ],
     "table:affiliate_creative_asset_cleanups": [
       "AIArmada\\Affiliates\\Features\\Programs\\Actions\\ProcessCreativeAssetCleanup"
+    ],
+    "table:media": [
+      "AIArmada\\Affiliates\\Features\\Programs\\Actions\\RemoveCreativeMedia"
     ]
   },
   "extensions": {}
