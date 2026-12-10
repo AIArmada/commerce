@@ -66,20 +66,31 @@ final class JourneyReportService implements JourneyReportRead, ReportInterface
         $context = $this->resolveReportContext($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId);
         $dimension = $context['breakdown_dimension'];
 
-        return $this->baseQuery($context['tracked_property_id'], $context['from'], $context['until'], $context['signal_segment_id'])
+        $query = $this->baseQuery($context['tracked_property_id'], $context['from'], $context['until'], $context['signal_segment_id'])
             ->select('tracked_property_id')
             ->selectRaw('MIN(CAST(id AS text)) as id')
             ->selectRaw('MIN(entry_path) as journey_entry_path')
             ->selectRaw('MIN(exit_path) as journey_exit_path')
             ->selectRaw('? as journey_breakdown_label', [$this->getBreakdownLabel($savedReportId)])
-            ->selectRaw($this->breakdownValueExpression($dimension) . ' as journey_breakdown_value')
             ->selectRaw('COUNT(*) as sessions')
             ->selectRaw('COUNT(bounced_at) as bounced_sessions')
             ->selectRaw('AVG(duration_milliseconds) / 1000 as avg_duration_seconds')
             ->selectRaw('MAX(started_at) as last_started_at')
             ->with('trackedProperty')
-            ->groupBy('tracked_property_id')
-            ->groupByRaw($this->groupByExpression($dimension));
+            ->groupBy('tracked_property_id');
+
+        return match ($dimension) {
+            'entry_path' => $query->selectRaw("COALESCE(entry_path, '(unknown)') as journey_breakdown_value")->groupBy('entry_path'),
+            'exit_path' => $query->selectRaw("COALESCE(exit_path, '(unknown)') as journey_breakdown_value")->groupBy('exit_path'),
+            'country' => $query->selectRaw("COALESCE(country_code, '(unknown)') as journey_breakdown_value")->groupBy('country_code'),
+            'device_type' => $query->selectRaw("COALESCE(device_type, '(unknown)') as journey_breakdown_value")->groupBy('device_type'),
+            'browser' => $query->selectRaw("COALESCE(browser, '(unknown)') as journey_breakdown_value")->groupBy('browser'),
+            'os' => $query->selectRaw("COALESCE(os, '(unknown)') as journey_breakdown_value")->groupBy('os'),
+            'utm_source' => $query->selectRaw("COALESCE(utm_source, 'direct') as journey_breakdown_value")->groupBy('utm_source'),
+            'utm_medium' => $query->selectRaw("COALESCE(utm_medium, 'direct') as journey_breakdown_value")->groupBy('utm_medium'),
+            'utm_campaign' => $query->selectRaw("COALESCE(utm_campaign, '(none)') as journey_breakdown_value")->groupBy('utm_campaign'),
+            default => $query->selectRaw("COALESCE(entry_path, '(unknown)') as journey_breakdown_value")->groupBy('entry_path', 'exit_path'),
+        };
     }
 
     public function getBreakdownLabel(?string $savedReportId = null): string
@@ -126,39 +137,5 @@ final class JourneyReportService implements JourneyReportRead, ReportInterface
             'signal_segment_id' => $signalSegmentId ?? $savedReport?->segmentId,
             'breakdown_dimension' => SavedSignalReportDefinition::journeyBreakdownDimension($settings),
         ];
-    }
-
-    /** @return literal-string */
-    private function breakdownValueExpression(string $dimension): string
-    {
-        return match ($dimension) {
-            'entry_path' => "COALESCE(entry_path, '(unknown)')",
-            'exit_path' => "COALESCE(exit_path, '(unknown)')",
-            'country' => "COALESCE(country_code, '(unknown)')",
-            'device_type' => "COALESCE(device_type, '(unknown)')",
-            'browser' => "COALESCE(browser, '(unknown)')",
-            'os' => "COALESCE(os, '(unknown)')",
-            'utm_source' => "COALESCE(utm_source, 'direct')",
-            'utm_medium' => "COALESCE(utm_medium, 'direct')",
-            'utm_campaign' => "COALESCE(utm_campaign, '(none)')",
-            default => "COALESCE(entry_path, '(unknown)')",
-        };
-    }
-
-    /** @return literal-string */
-    private function groupByExpression(string $dimension): string
-    {
-        return match ($dimension) {
-            'entry_path' => 'entry_path',
-            'exit_path' => 'exit_path',
-            'country' => 'country_code',
-            'device_type' => 'device_type',
-            'browser' => 'browser',
-            'os' => 'os',
-            'utm_source' => 'utm_source',
-            'utm_medium' => 'utm_medium',
-            'utm_campaign' => 'utm_campaign',
-            default => 'entry_path, exit_path',
-        };
     }
 }

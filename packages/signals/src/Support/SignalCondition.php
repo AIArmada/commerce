@@ -303,20 +303,19 @@ final class SignalCondition
     private static function applyProperty(Builder $query, array $propertySegments, string $operator, string $value, array $inValues): bool
     {
         $escapedLikeValue = LikeSearch::escape($value);
-        [$textExpression, $pathBindings] = self::jsonTextExpression('properties', $propertySegments);
-        $escapeClause = LikeSearch::escapeClause();
+        $postgresPath = '{' . implode(',', $propertySegments) . '}';
 
         match ($operator) {
-            'equals' => $query->whereRaw("{$textExpression} = ?", [...$pathBindings, $value]),
-            'not_equals' => $query->whereRaw("{$textExpression} IS NOT NULL", $pathBindings)->whereRaw("{$textExpression} <> ?", [...$pathBindings, $value]),
-            'contains' => $query->whereRaw("{$textExpression} ILIKE ? {$escapeClause}", [...$pathBindings, '%' . $escapedLikeValue . '%']),
-            'starts_with' => $query->whereRaw("{$textExpression} ILIKE ? {$escapeClause}", [...$pathBindings, $escapedLikeValue . '%']),
-            'ends_with' => $query->whereRaw("{$textExpression} ILIKE ? {$escapeClause}", [...$pathBindings, '%' . $escapedLikeValue]),
-            'greater_than' => self::applyNumericProperty($query, $propertySegments, '>', $value),
-            'greater_than_or_equal' => self::applyNumericProperty($query, $propertySegments, '>=', $value),
-            'less_than' => self::applyNumericProperty($query, $propertySegments, '<', $value),
-            'less_than_or_equal' => self::applyNumericProperty($query, $propertySegments, '<=', $value),
-            'in' => self::applyPropertyIn($query, $textExpression, $pathBindings, $inValues),
+            'equals' => $query->whereRaw('properties #>> CAST(? AS text[]) = ?', [$postgresPath, $value]),
+            'not_equals' => $query->whereRaw('properties #>> CAST(? AS text[]) IS NOT NULL', [$postgresPath])->whereRaw('properties #>> CAST(? AS text[]) <> ?', [$postgresPath, $value]),
+            'contains' => $query->whereRaw('properties #>> CAST(? AS text[]) ILIKE ?', [$postgresPath, '%' . $escapedLikeValue . '%']),
+            'starts_with' => $query->whereRaw('properties #>> CAST(? AS text[]) ILIKE ?', [$postgresPath, $escapedLikeValue . '%']),
+            'ends_with' => $query->whereRaw('properties #>> CAST(? AS text[]) ILIKE ?', [$postgresPath, '%' . $escapedLikeValue]),
+            'greater_than' => self::applyNumericProperty($query, $postgresPath, '>', $value),
+            'greater_than_or_equal' => self::applyNumericProperty($query, $postgresPath, '>=', $value),
+            'less_than' => self::applyNumericProperty($query, $postgresPath, '<', $value),
+            'less_than_or_equal' => self::applyNumericProperty($query, $postgresPath, '<=', $value),
+            'in' => self::applyPropertyIn($query, $postgresPath, $inValues),
             default => throw new RuntimeException("Unsupported signal event condition operator [{$operator}]."),
         };
 
@@ -324,10 +323,9 @@ final class SignalCondition
     }
 
     /**
-     * @param  list<string>  $propertySegments
      * @param  literal-string  $sqlOperator
      */
-    private static function applyNumericProperty(Builder $query, array $propertySegments, string $sqlOperator, string $value): void
+    private static function applyNumericProperty(Builder $query, string $postgresPath, string $sqlOperator, string $value): void
     {
         if (! is_numeric($value)) {
             self::failClosed($query);
@@ -335,22 +333,23 @@ final class SignalCondition
             return;
         }
 
-        [$typeExpression, $typeBindings] = self::jsonTextExpression('property_types', $propertySegments);
-        $postgresPath = '{' . implode(',', $propertySegments) . '}';
-        $jsonExpression = 'properties #> CAST(? AS text[])';
-
         $query
-            ->whereRaw("{$typeExpression} = ?", [...$typeBindings, 'number'])
-            ->whereRaw("jsonb_typeof({$jsonExpression}) = 'number'", [$postgresPath])
-            ->whereRaw("({$jsonExpression}) {$sqlOperator} to_jsonb(CAST(? AS numeric))", [$postgresPath, $value]);
+            ->whereRaw('property_types #>> CAST(? AS text[]) = ?', [$postgresPath, 'number'])
+            ->whereRaw("jsonb_typeof(properties #> CAST(? AS text[])) = 'number'", [$postgresPath]);
+
+        match ($sqlOperator) {
+            '>' => $query->whereRaw('(properties #> CAST(? AS text[])) > to_jsonb(CAST(? AS numeric))', [$postgresPath, $value]),
+            '>=' => $query->whereRaw('(properties #> CAST(? AS text[])) >= to_jsonb(CAST(? AS numeric))', [$postgresPath, $value]),
+            '<' => $query->whereRaw('(properties #> CAST(? AS text[])) < to_jsonb(CAST(? AS numeric))', [$postgresPath, $value]),
+            '<=' => $query->whereRaw('(properties #> CAST(? AS text[])) <= to_jsonb(CAST(? AS numeric))', [$postgresPath, $value]),
+            default => self::failClosed($query),
+        };
     }
 
     /**
-     * @param  literal-string  $expression
-     * @param  list<string>  $pathBindings
      * @param  list<string>  $values
      */
-    private static function applyPropertyIn(Builder $query, string $expression, array $pathBindings, array $values): void
+    private static function applyPropertyIn(Builder $query, string $postgresPath, array $values): void
     {
         if ($values === []) {
             self::failClosed($query);
@@ -358,20 +357,15 @@ final class SignalCondition
             return;
         }
 
-        $placeholders = str_repeat('?, ', count($values) - 1) . '?';
-        $query->whereRaw("{$expression} IN ({$placeholders})", [...$pathBindings, ...$values]);
-    }
-
-    /**
-     * @param  literal-string  $column
-     * @param  list<string>  $propertySegments
-     * @return array{literal-string, list<string>}
-     */
-    private static function jsonTextExpression(string $column, array $propertySegments): array
-    {
-        $postgresPath = '{' . implode(',', $propertySegments) . '}';
-
-        return ["{$column} #>> CAST(? AS text[])", [$postgresPath]];
+        $query->where(function (Builder $nestedQuery) use ($postgresPath, $values): void {
+            foreach ($values as $index => $value) {
+                if ($index === 0) {
+                    $nestedQuery->whereRaw('properties #>> CAST(? AS text[]) = ?', [$postgresPath, $value]);
+                } else {
+                    $nestedQuery->orWhereRaw('properties #>> CAST(? AS text[]) = ?', [$postgresPath, $value]);
+                }
+            }
+        });
     }
 
     private static function failClosed(Builder $query): Builder

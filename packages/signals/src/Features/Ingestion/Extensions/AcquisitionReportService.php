@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Ingestion\Extensions;
 
-use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\Signals\Contracts\ReportInterface;
 use AIArmada\Signals\Features\Ingestion\Api\AcquisitionReportRead;
@@ -18,8 +17,6 @@ use Illuminate\Database\Eloquent\Builder;
 
 final class AcquisitionReportService implements AcquisitionReportRead, ReportInterface
 {
-    private const array DIMENSIONS = ['source', 'medium', 'campaign', 'content', 'term', 'referrer'];
-
     public function type(): string
     {
         return 'acquisition';
@@ -49,14 +46,14 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
             $context['attribution_model'],
             $context['conversion_event_name'],
         );
-        $campaignExpression = $this->dimensionExpression('campaign', $context['attribution_model']);
-
-        $totals = (clone $query)->toBase()
+        $totalsQuery = (clone $query)
             ->selectRaw('COUNT(*) as attributed_events')
-            ->selectRaw('COUNT(DISTINCT COALESCE(signal_identity_id, signal_session_id, id)) as visitors')
-            ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions")
-            ->addSelect(new IdentifierExpression('COUNT(DISTINCT %s) as campaigns', [$campaignExpression]))
-            ->first();
+            ->selectRaw('COUNT(DISTINCT COALESCE(signal_identity_id, signal_session_id, signal_events.id)) as visitors')
+            ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions");
+
+        $totals = $context['attribution_model'] === SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT
+            ? $totalsQuery->selectRaw('COUNT(DISTINCT campaign) as campaigns')->first()
+            : $totalsQuery->selectRaw('COUNT(DISTINCT attributed_campaign) as campaigns')->first();
 
         return [
             'attributed_events' => (int) ($totals->attributed_events ?? 0),
@@ -84,12 +81,12 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
     public function applyCampaignSearch(Builder $query, string $search, ?string $attributionModel = null, ?string $savedReportId = null): Builder
     {
         $context = $this->resolveReportContext(null, null, null, null, $attributionModel, $savedReportId);
-        $expression = $this->dimensionExpression('campaign', $context['attribution_model']);
 
-        return $query->whereRaw(
-            new IdentifierExpression('(%s) ILIKE ? ' . LikeSearch::escapeClause(), [$expression]),
-            [LikeSearch::contains($search)],
-        );
+        if ($context['attribution_model'] === SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT) {
+            return $query->where('campaign', 'ilike', LikeSearch::contains($search));
+        }
+
+        return $query->where('attributed_campaign', 'ilike', LikeSearch::contains($search));
     }
 
     /**
@@ -113,19 +110,30 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
         $termExpression = $this->dimensionExpression('term', $context['attribution_model']);
         $referrerExpression = $this->dimensionExpression('referrer', $context['attribution_model']);
 
+        $query->select('tracked_property_id')
+            ->selectRaw('MIN(CAST(signal_events.id AS text)) as id');
+
+        if ($context['attribution_model'] === SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT) {
+            $query->selectRaw("COALESCE(source, 'direct') as acquisition_source");
+            $query->selectRaw("COALESCE(medium, 'direct') as acquisition_medium");
+            $query->selectRaw("COALESCE(campaign, '(none)') as acquisition_campaign");
+            $query->selectRaw("COALESCE(content, '(none)') as acquisition_content");
+            $query->selectRaw("COALESCE(term, '(none)') as acquisition_term");
+            $query->selectRaw("COALESCE(referrer, '(direct)') as acquisition_referrer");
+        } else {
+            $query->selectRaw("COALESCE(attributed_source, 'direct') as acquisition_source");
+            $query->selectRaw("COALESCE(attributed_medium, 'direct') as acquisition_medium");
+            $query->selectRaw("COALESCE(attributed_campaign, '(none)') as acquisition_campaign");
+            $query->selectRaw("COALESCE(attributed_content, '(none)') as acquisition_content");
+            $query->selectRaw("COALESCE(attributed_term, '(none)') as acquisition_term");
+            $query->selectRaw("COALESCE(attributed_referrer, '(direct)') as acquisition_referrer");
+        }
+
         return $query
-            ->select('tracked_property_id')
-            ->selectRaw('MIN(CAST(id AS text)) as id')
-            ->addSelect(new IdentifierExpression("COALESCE(%s, 'direct') as acquisition_source", [$sourceExpression]))
-            ->addSelect(new IdentifierExpression("COALESCE(%s, 'direct') as acquisition_medium", [$mediumExpression]))
-            ->addSelect(new IdentifierExpression("COALESCE(%s, '(none)') as acquisition_campaign", [$campaignExpression]))
-            ->addSelect(new IdentifierExpression("COALESCE(%s, '(none)') as acquisition_content", [$contentExpression]))
-            ->addSelect(new IdentifierExpression("COALESCE(%s, '(none)') as acquisition_term", [$termExpression]))
-            ->addSelect(new IdentifierExpression("COALESCE(%s, '(direct)') as acquisition_referrer", [$referrerExpression]))
             ->selectRaw('COUNT(*) as events')
-            ->selectRaw('COUNT(DISTINCT COALESCE(signal_identity_id, signal_session_id, id)) as visitors')
+            ->selectRaw('COUNT(DISTINCT COALESCE(signal_identity_id, signal_session_id, signal_events.id)) as visitors')
             ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions")
-            ->addSelect(new IdentifierExpression('%s as revenue_minor', [SignalReportRevenue::conditionalRevenueExpression()]))
+            ->selectRaw("SUM(CASE WHEN UPPER(signal_events.currency) = COALESCE((SELECT UPPER(signal_tracked_properties.currency) FROM signal_tracked_properties WHERE signal_tracked_properties.id = signal_events.tracked_property_id), '') THEN signal_events.revenue_minor ELSE 0 END) as revenue_minor")
             ->selectRaw('MAX(occurred_at) as last_seen_at')
             ->with('trackedProperty')
             ->groupBy('tracked_property_id')
@@ -183,42 +191,43 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
      */
     private function withAttributionDimensions(Builder $query, ?string $trackedPropertyId, ?string $until, string $attributionModel): Builder
     {
-        $table = $query->getModel()->getTable();
-        $partition = 'tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id)';
+        if ($attributionModel === SavedSignalReportDefinition::ATTRIBUTION_MODEL_FIRST_TOUCH) {
+            $history = SignalEvent::query()
+                ->when(filled($trackedPropertyId), fn (Builder $history): Builder => $history->where('tracked_property_id', $trackedPropertyId))
+                ->when(filled($until), fn (Builder $history): Builder => $history->whereDate('occurred_at', '<=', (string) $until))
+                ->select('id')
+                ->selectRaw('CASE WHEN MIN(CASE WHEN source IS NOT NULL THEN occurred_at END) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id)) <= occurred_at THEN FIRST_VALUE(source) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id) ORDER BY CASE WHEN source IS NULL THEN 1 ELSE 0 END, occurred_at, id) END as attributed_source')
+                ->selectRaw('CASE WHEN MIN(CASE WHEN medium IS NOT NULL THEN occurred_at END) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id)) <= occurred_at THEN FIRST_VALUE(medium) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id) ORDER BY CASE WHEN medium IS NULL THEN 1 ELSE 0 END, occurred_at, id) END as attributed_medium')
+                ->selectRaw('CASE WHEN MIN(CASE WHEN campaign IS NOT NULL THEN occurred_at END) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id)) <= occurred_at THEN FIRST_VALUE(campaign) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id) ORDER BY CASE WHEN campaign IS NULL THEN 1 ELSE 0 END, occurred_at, id) END as attributed_campaign')
+                ->selectRaw('CASE WHEN MIN(CASE WHEN content IS NOT NULL THEN occurred_at END) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id)) <= occurred_at THEN FIRST_VALUE(content) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id) ORDER BY CASE WHEN content IS NULL THEN 1 ELSE 0 END, occurred_at, id) END as attributed_content')
+                ->selectRaw('CASE WHEN MIN(CASE WHEN term IS NOT NULL THEN occurred_at END) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id)) <= occurred_at THEN FIRST_VALUE(term) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id) ORDER BY CASE WHEN term IS NULL THEN 1 ELSE 0 END, occurred_at, id) END as attributed_term')
+                ->selectRaw('CASE WHEN MIN(CASE WHEN referrer IS NOT NULL THEN occurred_at END) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id)) <= occurred_at THEN FIRST_VALUE(referrer) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id) ORDER BY CASE WHEN referrer IS NULL THEN 1 ELSE 0 END, occurred_at, id) END as attributed_referrer');
+
+            return $query->joinSub($history, 'attribution_history', 'attribution_history.id', '=', 'signal_events.id');
+        }
+
         $history = SignalEvent::query()
             ->when(filled($trackedPropertyId), fn (Builder $history): Builder => $history->where('tracked_property_id', $trackedPropertyId))
             ->when(filled($until), fn (Builder $history): Builder => $history->whereDate('occurred_at', '<=', (string) $until))
-            ->select($table . '.*')
-            ->toBase();
+            ->select(['id', 'tracked_property_id', 'owner_type', 'owner_id', 'signal_identity_id', 'signal_session_id', 'occurred_at'])
+            ->selectRaw('COUNT(source) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id) ORDER BY occurred_at RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) as touch_group_source')
+            ->selectRaw('COUNT(medium) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id) ORDER BY occurred_at RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) as touch_group_medium')
+            ->selectRaw('COUNT(campaign) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id) ORDER BY occurred_at RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) as touch_group_campaign')
+            ->selectRaw('COUNT(content) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id) ORDER BY occurred_at RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) as touch_group_content')
+            ->selectRaw('COUNT(term) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id) ORDER BY occurred_at RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) as touch_group_term')
+            ->selectRaw('COUNT(referrer) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id) ORDER BY occurred_at RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) as touch_group_referrer');
 
-        if ($attributionModel === SavedSignalReportDefinition::ATTRIBUTION_MODEL_FIRST_TOUCH) {
-            foreach (self::DIMENSIONS as $field) {
-                $history->addSelect(new IdentifierExpression(
-                    'CASE WHEN MIN(CASE WHEN %1$s IS NOT NULL THEN occurred_at END) OVER (PARTITION BY ' . $partition . ') <= occurred_at THEN FIRST_VALUE(%1$s) OVER (PARTITION BY ' . $partition . ' ORDER BY CASE WHEN %1$s IS NULL THEN 1 ELSE 0 END, occurred_at, id) END AS %2$s',
-                    [$field, 'attributed_' . $field],
-                ));
-            }
+        $attributed = (new SignalEvent)->getConnection()->query()
+            ->fromSub($history, 'attribution_history')
+            ->select('attribution_history.id')
+            ->selectRaw('FIRST_VALUE(source) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id), touch_group_source ORDER BY CASE WHEN source IS NULL THEN 1 ELSE 0 END, occurred_at DESC, id DESC) as attributed_source')
+            ->selectRaw('FIRST_VALUE(medium) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id), touch_group_medium ORDER BY CASE WHEN medium IS NULL THEN 1 ELSE 0 END, occurred_at DESC, id DESC) as attributed_medium')
+            ->selectRaw('FIRST_VALUE(campaign) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id), touch_group_campaign ORDER BY CASE WHEN campaign IS NULL THEN 1 ELSE 0 END, occurred_at DESC, id DESC) as attributed_campaign')
+            ->selectRaw('FIRST_VALUE(content) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id), touch_group_content ORDER BY CASE WHEN content IS NULL THEN 1 ELSE 0 END, occurred_at DESC, id DESC) as attributed_content')
+            ->selectRaw('FIRST_VALUE(term) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id), touch_group_term ORDER BY CASE WHEN term IS NULL THEN 1 ELSE 0 END, occurred_at DESC, id DESC) as attributed_term')
+            ->selectRaw('FIRST_VALUE(referrer) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id), touch_group_referrer ORDER BY CASE WHEN referrer IS NULL THEN 1 ELSE 0 END, occurred_at DESC, id DESC) as attributed_referrer');
 
-            return $query->fromSub($history, $table);
-        }
-
-        foreach (self::DIMENSIONS as $field) {
-            $history->addSelect(new IdentifierExpression(
-                'COUNT(%1$s) OVER (PARTITION BY ' . $partition . ' ORDER BY occurred_at RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS %2$s',
-                [$field, 'touch_group_' . $field],
-            ));
-        }
-
-        $attributed = $history->newQuery()->fromSub($history, 'attribution_history')->select('attribution_history.*');
-
-        foreach (self::DIMENSIONS as $field) {
-            $attributed->addSelect(new IdentifierExpression(
-                'FIRST_VALUE(%1$s) OVER (PARTITION BY ' . $partition . ', %2$s ORDER BY CASE WHEN %1$s IS NULL THEN 1 ELSE 0 END, occurred_at DESC, id DESC) AS %3$s',
-                [$field, 'touch_group_' . $field, 'attributed_' . $field],
-            ));
-        }
-
-        return $query->fromSub($attributed, $table);
+        return $query->joinSub($attributed, 'attribution_history', 'attribution_history.id', '=', 'signal_events.id');
     }
 
     private function dimensionExpression(string $field, string $attributionModel): string

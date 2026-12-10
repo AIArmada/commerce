@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Support;
 
-use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -66,20 +65,6 @@ final class SignalReportRevenue
         return (int) $query
             ->whereRaw('UPPER(currency) = ?', [$currency])
             ->sum('revenue_minor');
-    }
-
-    public static function conditionalRevenueExpression(): IdentifierExpression
-    {
-        $tables = config('signals.database.tables', []);
-        $prefix = config('signals.database.table_prefix', 'signal_');
-        $events = $tables['events'] ?? $prefix . 'events';
-        $properties = $tables['tracked_properties'] ?? $prefix . 'tracked_properties';
-
-        return new IdentifierExpression(
-            "SUM(CASE WHEN UPPER(%s) = COALESCE((SELECT UPPER(%s) FROM %s WHERE %s = %s), '') THEN %s ELSE 0 END)",
-            [$events . '.currency', $properties . '.currency', $properties, $properties . '.id', $events . '.tracked_property_id', $events . '.revenue_minor'],
-            [2],
-        );
     }
 
     /**

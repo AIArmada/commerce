@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Ingestion\Extensions;
 
-use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\Signals\Contracts\ReportInterface;
 use AIArmada\Signals\Features\Ingestion\Api\ContentPerformanceReportRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -97,22 +96,28 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
         $context = $this->resolveReportContext($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId);
         $dimension = $context['breakdown_dimension'];
 
-        return $this->baseQuery($context['tracked_property_id'], $context['from'], $context['until'], $context['signal_segment_id'])
+        $query = $this->baseQuery($context['tracked_property_id'], $context['from'], $context['until'], $context['signal_segment_id'])
             ->select('tracked_property_id')
             ->selectRaw('MIN(CAST(id AS text)) as id')
             ->selectRaw('MIN(path) as content_path')
             ->selectRaw('MAX(url) as content_url')
             ->selectRaw('? as content_breakdown_label', [$this->getBreakdownLabel($savedReportId)])
-            ->selectRaw($this->breakdownValueExpression($dimension) . ' as content_breakdown_value')
             ->selectRaw("SUM(CASE WHEN event_category = 'page_view' THEN 1 ELSE 0 END) as views")
             ->selectRaw("SUM(CASE WHEN event_category = 'conversion' THEN 1 ELSE 0 END) as conversions")
-            ->addSelect(new IdentifierExpression('%s as revenue_minor', [SignalReportRevenue::conditionalRevenueExpression()]))
+            ->selectRaw("SUM(CASE WHEN UPPER(signal_events.currency) = COALESCE((SELECT UPPER(signal_tracked_properties.currency) FROM signal_tracked_properties WHERE signal_tracked_properties.id = signal_events.tracked_property_id), '') THEN signal_events.revenue_minor ELSE 0 END) as revenue_minor")
             ->selectRaw('COUNT(DISTINCT COALESCE(signal_identity_id, signal_session_id, id)) as visitors')
             ->selectRaw('MAX(occurred_at) as last_seen_at')
             ->with('trackedProperty')
             ->whereNotNull('path')
-            ->groupBy('tracked_property_id')
-            ->groupByRaw($this->groupByExpression($dimension));
+            ->groupBy('tracked_property_id');
+
+        return match ($dimension) {
+            'source' => $query->selectRaw("COALESCE(source, 'direct') as content_breakdown_value")->groupBy('source'),
+            'medium' => $query->selectRaw("COALESCE(medium, 'direct') as content_breakdown_value")->groupBy('medium'),
+            'campaign' => $query->selectRaw("COALESCE(campaign, '(none)') as content_breakdown_value")->groupBy('campaign'),
+            'referrer' => $query->selectRaw("COALESCE(referrer, '(direct)') as content_breakdown_value")->groupBy('referrer'),
+            default => $query->selectRaw("COALESCE(path, '/') as content_breakdown_value")->groupBy('path'),
+        };
     }
 
     /**
@@ -216,29 +221,5 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
         }
 
         return $this->configuration->savedReport('content_performance', $savedReportId)?->trackedPropertyId;
-    }
-
-    /** @return literal-string */
-    private function breakdownValueExpression(string $dimension): string
-    {
-        return match ($dimension) {
-            'source' => "COALESCE(source, 'direct')",
-            'medium' => "COALESCE(medium, 'direct')",
-            'campaign' => "COALESCE(campaign, '(none)')",
-            'referrer' => "COALESCE(referrer, '(direct)')",
-            default => "COALESCE(path, '/')",
-        };
-    }
-
-    /** @return literal-string */
-    private function groupByExpression(string $dimension): string
-    {
-        return match ($dimension) {
-            'source' => 'source',
-            'medium' => 'medium',
-            'campaign' => 'campaign',
-            'referrer' => 'referrer',
-            default => 'path',
-        };
     }
 }
