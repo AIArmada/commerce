@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Addressing\Persistence;
+namespace AIArmada\Addressing\Features\ReferenceIntegrity\Actions;
 
 use Illuminate\Database\Connection;
 use InvalidArgumentException;

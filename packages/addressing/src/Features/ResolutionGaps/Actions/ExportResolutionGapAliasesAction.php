@@ -80,12 +80,16 @@ final readonly class ExportResolutionGapAliasesAction
         $skippedDuplicates = 0;
         $emitted = [];
 
-        $gaps = ResolutionGap::query()
-            ->when($allOwners, fn ($query) => $query->withoutOwnerScope())
+        $gapQuery = ResolutionGap::query()
             ->where('country_code', $countryCode)
             ->where('status', 'matched')
-            ->whereNotNull('matched_area_id')
-            ->get();
+            ->whereNotNull('matched_area_id');
+
+        if ($allOwners) {
+            $gapQuery->withoutOwnerScope();
+        }
+
+        $gaps = $gapQuery->get();
 
         $areaIds = array_values($gaps->map(fn (ResolutionGap $gap): string => (string) $gap->matched_area_id)->unique()->all());
         $areas = $this->references->areaMetadata($areaIds);

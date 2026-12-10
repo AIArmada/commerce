@@ -16,7 +16,7 @@ use AIArmada\Addressing\Features\ReferenceIntegrity\Actions\ExportAddressingRefe
 use AIArmada\Addressing\Features\ReferenceIntegrity\Support\ReferenceExportContract;
 use AIArmada\Addressing\Features\ReferenceIntegrity\Support\ReferenceExportFile;
 use AIArmada\Addressing\Geography\Malaysia\MalaysiaGeographyProvider;
-use AIArmada\Addressing\Persistence\ReadOnlyReferenceSnapshot;
+use AIArmada\Addressing\Features\ReferenceIntegrity\Actions\ReadOnlyReferenceSnapshot;
 use AIArmada\CommerceSupport\Features\ReferenceData\Models\Currency;
 use AIArmada\CommerceSupport\Features\ReferenceData\Models\Timezone;
 use Illuminate\Support\Facades\DB;

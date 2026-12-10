@@ -94,11 +94,10 @@ final readonly class ReportResolutionGapAction implements ResolutionGapReporter
             ]);
         }
 
-        $gapClass = ResolutionGap::class;
-        $config = $gapClass::ownerScopeConfig();
+        $config = ResolutionGap::ownerScopeConfig();
         $owner = $config->enabled ? OwnerContext::resolveConfigured($config) : null;
         $effectiveOwner = $config->enabled && $config->autoAssignOnCreate ? $owner : null;
-        $attempt = fn (): ResolutionGap => $gapClass::query()->getConnection()->transaction(
+        $attempt = fn (): ResolutionGap => ResolutionGap::query()->getConnection()->transaction(
             fn (): ResolutionGap => $this->upsert($effectiveOwner, $source, $countryCode, $role, $value, $reason, $normalized, $context),
         );
 
@@ -144,8 +143,7 @@ final readonly class ReportResolutionGapAction implements ResolutionGapReporter
         string $normalized,
         ?array $context,
     ): ResolutionGap {
-        $gapClass = ResolutionGap::class;
-        $dedupeHash = $gapClass::dedupeHashFor(
+        $dedupeHash = ResolutionGap::dedupeHashFor(
             $owner?->getMorphClass(),
             $owner?->getKey(),
             $source,
@@ -154,7 +152,7 @@ final readonly class ReportResolutionGapAction implements ResolutionGapReporter
             $normalized,
         );
 
-        $gap = $gapClass::query()
+        $gap = ResolutionGap::query()
             ->forOwner($owner, false)
             ->where('dedupe_hash', $dedupeHash)
             ->lockForUpdate()
@@ -163,7 +161,7 @@ final readonly class ReportResolutionGapAction implements ResolutionGapReporter
         $now = CarbonImmutable::now();
 
         if (! $gap instanceof ResolutionGap) {
-            $gap = $gapClass::query()->make([
+            $gap = ResolutionGap::query()->make([
                 'source' => $source,
                 'country_code' => $countryCode,
                 'role' => $role,

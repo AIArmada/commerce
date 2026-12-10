@@ -44,14 +44,12 @@ final readonly class CurateResolutionGapAction implements ResolutionGapCuration
 
     public function ignore(string $gapId): void
     {
-        $gapClass = ResolutionGap::class;
-
-        $gapClass::query()->getConnection()->transaction(function () use ($gapId, $gapClass): void {
-            if ($gapClass::ownerScopeConfig()->enabled) {
-                OwnerWriteGuard::findOrFailForOwner($gapClass, $gapId);
+        ResolutionGap::query()->getConnection()->transaction(function () use ($gapId): void {
+            if (ResolutionGap::ownerScopeConfig()->enabled) {
+                OwnerWriteGuard::findOrFailForOwner(ResolutionGap::class, $gapId);
             }
 
-            $locked = $gapClass::query()->whereKey($gapId)->lockForUpdate()->firstOrFail();
+            $locked = ResolutionGap::query()->whereKey($gapId)->lockForUpdate()->firstOrFail();
 
             if ($locked->status === 'ignored') {
                 return;
@@ -67,13 +65,11 @@ final readonly class CurateResolutionGapAction implements ResolutionGapCuration
 
     private function persistMatch(string $gapId, string $areaId, ?string $matchedBy): void
     {
-        $gapClass = ResolutionGap::class;
-
-        if ($gapClass::ownerScopeConfig()->enabled) {
-            OwnerWriteGuard::findOrFailForOwner($gapClass, $gapId);
+        if (ResolutionGap::ownerScopeConfig()->enabled) {
+            OwnerWriteGuard::findOrFailForOwner(ResolutionGap::class, $gapId);
         }
 
-        $gap = $gapClass::query()->whereKey($gapId)->lockForUpdate()->firstOrFail();
+        $gap = ResolutionGap::query()->whereKey($gapId)->lockForUpdate()->firstOrFail();
 
         if ($gap->status !== 'open') {
             throw ValidationException::withMessages([
