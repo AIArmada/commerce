@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Actions;
 
-use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\Docs\Features\Delivery\Api\DeliveryApi;
 use AIArmada\Docs\Models\Doc;
-use AIArmada\Docs\Features\Delivery\Models\DocEmailTemplate;
-use AIArmada\Docs\Contracts\DocumentEmailSender;
 use AIArmada\FilamentDocs\Support\DocPermissions;
 use AIArmada\FilamentDocs\Support\DocsOwnerScope;
 use Filament\Actions\Action;
@@ -15,7 +13,6 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -44,19 +41,7 @@ final readonly class SendEmailAction
 
                 Select::make('template_id')
                     ->label(__('Email Template'))
-                    ->options(function (?Doc $record = null): array {
-                        /** @var Builder<DocEmailTemplate> $query */
-                        $query = OwnerUiScope::apply(DocEmailTemplate::query(), includeGlobal: false)
-                            ->where('is_active', true)
-                            ->where('trigger', 'send')
-                            ->orderBy('name');
-
-                        if ($record !== null) {
-                            $query->where('doc_type', $record->doc_type);
-                        }
-
-                        return $query->pluck('name', 'id')->toArray();
-                    })
+                    ->options(fn (?Doc $record = null): array => app(DeliveryApi::class)->sendTemplateOptions($record?->doc_type))
                     ->nullable()
                     ->searchable(),
 
@@ -84,7 +69,7 @@ final readonly class SendEmailAction
         DocsOwnerScope::assertCanMutateRecord($record, 'Document not found.');
 
         try {
-            app(DocumentEmailSender::class)->sendTo(
+            app(DeliveryApi::class)->sendDocumentEmail(
                 docId: (string) $record->getKey(),
                 recipientEmail: $data['to'],
                 recipientName: self::getRecipientName($record),

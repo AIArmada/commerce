@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Resources\DocEmailTemplateResource\Pages;
 
-use AIArmada\Docs\Contracts\DocumentEmailTemplates;
-use AIArmada\Docs\Features\Delivery\Models\DocEmailTemplate;
+use AIArmada\Docs\Features\Delivery\Api\DeliveryApi;
 use AIArmada\FilamentDocs\Resources\DocEmailTemplateResource;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -16,8 +15,9 @@ final class CreateDocEmailTemplate extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-        $id = app(DocumentEmailTemplates::class)->create($data);
+        $id = app(DeliveryApi::class)->createEmailTemplate($data);
+        $model = static::getResource()::getModel();
 
-        return DocEmailTemplate::query()->findOrFail($id);
+        return $model::query()->findOrFail($id);
     }
 }

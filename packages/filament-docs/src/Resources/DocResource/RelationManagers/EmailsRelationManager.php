@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentDocs\Resources\DocResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\Docs\Features\Delivery\Models\DocEmail;
-use AIArmada\Docs\Contracts\DocumentEmailSender;
+use AIArmada\Docs\Features\Delivery\Api\DeliveryApi;
 use AIArmada\FilamentDocs\Support\DocPermissions;
 use AIArmada\FilamentDocs\Support\DocsOwnerScope;
 use Filament\Actions\Action;
@@ -16,6 +15,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final class EmailsRelationManager extends RelationManager
@@ -83,20 +83,23 @@ final class EmailsRelationManager extends RelationManager
                     ->icon('heroicon-o-arrow-path')
                     ->color('warning')
                     ->requiresConfirmation()
-                    ->action(function (DocEmail $record): void {
-                        $doc = $record->doc;
+                    ->action(function (Model $record): void {
+                        $doc = $record->getRelationValue('doc');
 
-                        if ($doc === null) {
+                        if (! $doc instanceof Model) {
                             throw new NotFoundHttpException('Document not found.');
                         }
 
                         DocsOwnerScope::assertCanMutateRecord($record, 'Email not found.');
                         DocsOwnerScope::assertCanMutateRecord($doc, 'Document not found.');
 
-                        app(DocumentEmailSender::class)->sendTo(
+                        $recipientEmail = $record->getAttribute('recipient_email');
+                        $recipientName = $record->getAttribute('recipient_name');
+
+                        app(DeliveryApi::class)->sendDocumentEmail(
                             docId: (string) $doc->getKey(),
-                            recipientEmail: $record->recipient_email,
-                            recipientName: $record->recipient_name,
+                            recipientEmail: is_string($recipientEmail) ? $recipientEmail : '',
+                            recipientName: is_string($recipientName) ? $recipientName : null,
                         );
 
                         Notification::make()

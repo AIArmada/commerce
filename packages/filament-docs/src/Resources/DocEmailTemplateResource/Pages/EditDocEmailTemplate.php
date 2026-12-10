@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Resources\DocEmailTemplateResource\Pages;
 
-use AIArmada\Docs\Contracts\DocumentEmailTemplates;
-use AIArmada\Docs\Features\Delivery\Models\DocEmailTemplate;
+use AIArmada\Docs\Features\Delivery\Api\DeliveryApi;
 use AIArmada\FilamentDocs\Resources\DocEmailTemplateResource;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
@@ -19,8 +18,8 @@ final class EditDocEmailTemplate extends EditRecord
     {
         return [
             Actions\DeleteAction::make()
-                ->using(function (DocEmailTemplate $record): bool {
-                    app(DocumentEmailTemplates::class)->remove([(string) $record->getKey()]);
+                ->using(function (Model $record): bool {
+                    app(DeliveryApi::class)->deleteEmailTemplates([(string) $record->getKey()]);
 
                     return true;
                 }),
@@ -29,8 +28,9 @@ final class EditDocEmailTemplate extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        abort_unless($record instanceof DocEmailTemplate, 404);
-        app(DocumentEmailTemplates::class)->update((string) $record->getKey(), $data);
+        $modelClass = static::getResource()::getModel();
+        abort_unless($record instanceof $modelClass, 404);
+        app(DeliveryApi::class)->updateEmailTemplate((string) $record->getKey(), $data);
 
         return $record->refresh();
     }

@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\FilamentDocs\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
-use AIArmada\Docs\Contracts\DocumentEmailTemplates;
 use AIArmada\Docs\Data\DocType;
-use AIArmada\Docs\Features\Delivery\Models\DocEmailTemplate;
+use AIArmada\Docs\Features\Delivery\Api\DeliveryApi;
 use AIArmada\FilamentDocs\Support\DocPermissions;
 use AIArmada\FilamentDocs\Support\DocsOwnerScope;
 use BackedEnum;
@@ -40,7 +40,13 @@ use UnitEnum;
 
 final class DocEmailTemplateResource extends Resource
 {
-    protected static ?string $model = DocEmailTemplate::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(DeliveryApi::class)->emailTemplateModelClass());
+    }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';
 
@@ -97,7 +103,7 @@ final class DocEmailTemplateResource extends Resource
                                 TextInput::make('slug')
                                     ->required()
                                     ->maxLength(255)
-                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, DocEmailTemplate::class)),
+                                    ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, ModelClassGuard::assertModelClass(app(DeliveryApi::class)->emailTemplateModelClass()))),
 
                                 Select::make('doc_type')
                                     ->label('Document Type')
@@ -208,8 +214,8 @@ final class DocEmailTemplateResource extends Resource
                 EditAction::make(),
                 Action::make('duplicate')
                     ->icon('heroicon-o-document-duplicate')
-                    ->authorize(fn (DocEmailTemplate $record): bool => self::canCreate() && self::canView($record))
-                    ->action(fn (DocEmailTemplate $record): DocEmailTemplate => self::duplicateTemplate($record)),
+                    ->authorize(fn (Model $record): bool => self::canCreate() && self::canView($record))
+                    ->action(fn (Model $record): Model => self::duplicateTemplate($record)),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
@@ -221,7 +227,7 @@ final class DocEmailTemplateResource extends Resource
                         ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT_EMAIL_TEMPLATE, 'delete'))
                         ->action(function (Collection $records): void {
                             abort_unless(DocPermissions::allows(DocPermissions::DOCUMENT_EMAIL_TEMPLATE, 'delete'), 403);
-                            app(DocumentEmailTemplates::class)->remove(array_values(array_map('strval', $records->modelKeys())));
+                            app(DeliveryApi::class)->deleteEmailTemplates(array_values(array_map('strval', $records->modelKeys())));
                         }),
                 ]),
             ]);
@@ -251,24 +257,21 @@ final class DocEmailTemplateResource extends Resource
         return config('filament-docs.resources.navigation_sort.email_templates', 91);
     }
 
-    /**
-     * @return EloquentBuilder<DocEmailTemplate>
-     */
     public static function getEloquentQuery(): EloquentBuilder
     {
-        /** @var EloquentBuilder<DocEmailTemplate> $query */
         $query = parent::getEloquentQuery();
 
         return OwnerUiScope::apply($query, includeGlobal: false);
     }
 
-    public static function duplicateTemplate(DocEmailTemplate $record): DocEmailTemplate
+    public static function duplicateTemplate(Model $record): Model
     {
         abort_unless(self::canCreate() && self::canView($record), 403);
         DocsOwnerScope::assertCanMutateRecord($record, 'Email template not found.');
 
-        $id = app(DocumentEmailTemplates::class)->duplicate((string) $record->getKey());
-        $copy = DocEmailTemplate::query()->findOrFail($id);
+        $id = app(DeliveryApi::class)->duplicateEmailTemplate((string) $record->getKey());
+        $model = static::getModel();
+        $copy = $model::query()->findOrFail($id);
 
         Notification::make()
             ->title('Email template duplicated')
