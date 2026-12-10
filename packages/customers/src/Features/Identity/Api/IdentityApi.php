@@ -31,4 +31,11 @@ interface IdentityApi
     public function deleteCustomerNote(string $customerId, string $noteId): bool;
 
     public function setDefaultCustomerAddress(string $customerId, string $addressId, string $kind): void;
+
+    /**
+     * @param  array<string, mixed>  $billingData
+     * @param  array<string, mixed>  $shippingData
+     * @return array{id: string, morph_class: string}|null
+     */
+    public function resolvePersistedCustomer(?string $actorType, ?string $actorId, ?string $sessionCustomerId, array $billingData, array $shippingData, ?string $ownerType, ?string $ownerId): ?array;
 }
