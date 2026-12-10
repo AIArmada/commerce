@@ -4,17 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Addressing\Features\ReferenceIntegrity\Support;
 
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
-use AIArmada\Addressing\Features\Geography\Models\AddressAreaName;
-use AIArmada\Addressing\Features\Geography\Models\AddressAreaRelationship;
-use AIArmada\Addressing\Features\Geography\Models\AddressAreaRole;
-use AIArmada\Addressing\Features\Geography\Models\AddressAreaStateLink;
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
-use AIArmada\Addressing\Features\Geography\Models\City;
-use AIArmada\Addressing\Features\Geography\Models\State;
-use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
-use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
+use AIArmada\Addressing\Features\PostalCodes\Api\PostalCodeAdminApi;
 use AIArmada\CommerceSupport\Features\ReferenceData\Api\ReferenceDataApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use Generator;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
@@ -26,20 +19,25 @@ use stdClass;
 /** @internal */
 final class AddressingReferenceRecords
 {
+    public function __construct(
+        private GeographyAdminApi $geography,
+        private PostalCodeAdminApi $postalCodes,
+    ) {}
+
     public function connection(): Connection
     {
-        $countryClass = AddressCountry::class;
+        $countryClass = ModelClassGuard::assertModelClass($this->geography->countryModelClass());
         $connection = (new $countryClass)->getConnection();
         $modelClasses = [
-            State::class,
-            City::class,
-            AddressArea::class,
-            AddressAreaName::class,
-            AddressAreaRole::class,
-            AddressAreaRelationship::class,
-            AddressAreaStateLink::class,
-            PostalCode::class,
-            AddressAreaPostalCode::class,
+            ModelClassGuard::assertModelClass($this->geography->stateModelClass()),
+            ModelClassGuard::assertModelClass($this->geography->cityModelClass()),
+            ModelClassGuard::assertModelClass($this->geography->areaModelClass()),
+            ModelClassGuard::assertModelClass($this->geography->areaNameModelClass()),
+            ModelClassGuard::assertModelClass($this->geography->areaRoleModelClass()),
+            ModelClassGuard::assertModelClass($this->geography->areaRelationshipModelClass()),
+            ModelClassGuard::assertModelClass($this->geography->areaStateLinkModelClass()),
+            ModelClassGuard::assertModelClass($this->postalCodes->postalCodeModelClass()),
+            ModelClassGuard::assertModelClass($this->postalCodes->areaPostalCodeModelClass()),
         ];
 
         foreach ($modelClasses as $modelClass) {

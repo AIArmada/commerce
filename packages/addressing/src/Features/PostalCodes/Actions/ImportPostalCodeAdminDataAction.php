@@ -5,16 +5,18 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\PostalCodes\Actions;
 
 use AIArmada\Addressing\Contracts\PostalCodeAdminImporter;
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
 use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\ValidationException;
 
 final readonly class ImportPostalCodeAdminDataAction implements PostalCodeAdminImporter
 {
+    public function __construct(private GeographyAdminApi $geography) {}
+
     /**
      * Import one postcode row and its explicitly supplied source-owned coverage.
      * An empty coverage list leaves existing coverage unchanged.
@@ -45,7 +47,9 @@ final readonly class ImportPostalCodeAdminDataAction implements PostalCodeAdminI
         }
 
         return PostalCode::query()->getConnection()->transaction(function () use ($code, $countryCode, $isActive, $metadata, $coverage): string {
-            if (AddressCountry::query()->where('iso2', $countryCode)->lockForUpdate()->first() === null) {
+            $countryClass = ModelClassGuard::assertModelClass($this->geography->countryModelClass());
+
+            if ($countryClass::query()->where('iso2', $countryCode)->lockForUpdate()->first() === null) {
                 throw ValidationException::withMessages([
                     'country_code' => 'The selected country is invalid.',
                 ]);
@@ -262,7 +266,7 @@ final readonly class ImportPostalCodeAdminDataAction implements PostalCodeAdminI
             ->unique(static fn (array $scope): string => $scope[0] . "\0" . $scope[1])
             ->sortBy(static fn (array $scope): string => $scope[0] . "\0" . $scope[1])
             ->values();
-        $areaClass = AddressArea::class;
+        $areaClass = ModelClassGuard::assertModelClass($this->geography->areaModelClass());
         $areaKeyName = (new $areaClass)->getKeyName();
         $areas = $areaClass::query()
             ->where('country_code', $countryCode)
@@ -276,7 +280,7 @@ final readonly class ImportPostalCodeAdminDataAction implements PostalCodeAdminI
             ->orderBy($areaKeyName)
             ->lockForUpdate()
             ->get()
-            ->keyBy(static fn ($area): string => $area->source . "\0" . $area->source_id);
+            ->keyBy(static fn ($area): string => (string) $area->getAttribute('source') . "\0" . (string) $area->getAttribute('source_id'));
         $validated = [];
         $keys = [];
 

@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Features\PostalCodes\Actions;
 
 use AIArmada\Addressing\Contracts\PostalCodeWriter;
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
 use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\ValidationException;
@@ -16,6 +16,8 @@ use LogicException;
 
 final readonly class SavePostalCodeAction implements PostalCodeWriter
 {
+    public function __construct(private GeographyAdminApi $geography) {}
+
     /**
      * @param  array<string, mixed>  $attributes
      * @param  class-string<PostalCode>|null  $modelClass
@@ -37,7 +39,9 @@ final readonly class SavePostalCodeAction implements PostalCodeWriter
                 ? (string) $postalCode->code
                 : $this->stringAttribute($attributes, 'code', null);
 
-            if (mb_strlen($countryCode) !== 2 || ! AddressCountry::query()->where('iso2', $countryCode)->exists()) {
+            $countryClass = ModelClassGuard::assertModelClass($this->geography->countryModelClass());
+
+            if (mb_strlen($countryCode) !== 2 || ! $countryClass::query()->where('iso2', $countryCode)->exists()) {
                 throw ValidationException::withMessages([
                     'country_code' => 'The selected country is invalid.',
                 ]);
@@ -189,7 +193,7 @@ final readonly class SavePostalCodeAction implements PostalCodeWriter
         }
 
         if ($areaIds !== []) {
-            $areaClass = AddressArea::class;
+            $areaClass = ModelClassGuard::assertModelClass($this->geography->areaModelClass());
             $areaKeyName = (new $areaClass)->getKeyName();
             $areas = $areaClass::query()
                 ->whereKey(array_values($areaIds))
@@ -203,7 +207,7 @@ final readonly class SavePostalCodeAction implements PostalCodeWriter
                 $key = self::coverageKey($item['area_id'], $item['relationship_type']);
                 $area = $areas->get($item['area_id']);
 
-                if ($area === null || (! $area->is_active && ! array_key_exists($key, $existingSources))) {
+                if ($area === null || (! (bool) $area->getAttribute('is_active') && ! array_key_exists($key, $existingSources))) {
                     throw ValidationException::withMessages([
                         'manual_coverage' => 'New manual postcode coverage must use an active area in the postcode country.',
                     ]);

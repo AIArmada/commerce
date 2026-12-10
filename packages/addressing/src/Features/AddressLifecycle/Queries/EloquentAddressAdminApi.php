@@ -74,9 +74,9 @@ final readonly class EloquentAddressAdminApi implements AddressAdminApi
         }
 
         return [
-            'country' => $address->country()->first()?->name,
-            'state' => $address->state()->first()?->name,
-            'city' => $address->city()->first()?->name,
+            'country' => self::nullableString($address->country()->first()?->getAttribute('name')),
+            'state' => self::nullableString($address->state()->first()?->getAttribute('name')),
+            'city' => self::nullableString($address->city()->first()?->getAttribute('name')),
         ];
     }
 
@@ -95,8 +95,8 @@ final readonly class EloquentAddressAdminApi implements AddressAdminApi
             ->get()
             ->map(static fn ($assignment): array => [
                 'role' => (string) $assignment->getAttribute('role'),
-                'area_name' => $assignment->area?->name !== null ? (string) $assignment->area->name : null,
-                'area_type' => $assignment->area?->type !== null ? (string) $assignment->area->type : null,
+                'area_name' => self::nullableString($assignment->area?->getAttribute('name')),
+                'area_type' => self::nullableString($assignment->area?->getAttribute('type')),
                 'is_primary' => (bool) $assignment->getAttribute('is_primary'),
             ])
             ->all());
@@ -113,5 +113,10 @@ final readonly class EloquentAddressAdminApi implements AddressAdminApi
         $label = $address->formatted_address ?: $address->line1;
 
         return is_string($label) && $label !== '' ? $label : null;
+    }
+
+    private static function nullableString(mixed $value): ?string
+    {
+        return is_string($value) ? $value : null;
     }
 }

@@ -10,15 +10,11 @@ use AIArmada\Addressing\Contracts\CountryHierarchyProvider;
 use AIArmada\Addressing\Data\AddressHierarchyDefinition;
 use AIArmada\Addressing\Data\AddressLevelDefinition;
 use AIArmada\Addressing\Features\Geography\Api\AreaStateLookup;
-use AIArmada\Addressing\Features\Geography\Models\AddressArea;
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
-use AIArmada\Addressing\Features\Geography\Models\City;
-use AIArmada\Addressing\Features\Geography\Models\State;
-use Carbon\CarbonImmutable;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -29,6 +25,7 @@ final class CountryAddressProfileResolver
     public function __construct(
         private readonly Container $container,
         private readonly AddressCountryResolver $countryResolver,
+        private readonly GeographyAdminApi $geography,
     ) {}
 
     public function resolve(mixed $country): ?CountryAddressProfile
@@ -39,7 +36,7 @@ final class CountryAddressProfileResolver
             return $this->resolveProfile($country);
         }
 
-        $countryClass = AddressCountry::class;
+        $countryClass = ModelClassGuard::assertModelClass($this->geography->countryModelClass());
         $scopeKey = $cacheKey . '|' . serialize(config('addressing.geography.providers', []));
         $profile = RequestCache::remember(
             self::CACHE_BUCKET,
@@ -55,11 +52,11 @@ final class CountryAddressProfileResolver
     {
         $resolvedCountry = $this->countryResolver->resolve($country);
 
-        if (! $resolvedCountry instanceof AddressCountry) {
+        if (! $resolvedCountry instanceof Model) {
             return null;
         }
 
-        $countryCode = mb_strtoupper((string) $resolvedCountry->iso2);
+        $countryCode = mb_strtoupper((string) $resolvedCountry->getAttribute('iso2'));
 
         foreach (config('addressing.geography.providers', []) as $providerClass) {
             if (! is_string($providerClass)) {
@@ -141,17 +138,17 @@ final class CountryAddressProfileResolver
      * provider defines state-kind roots, to those codes. Provider-less
      * countries fall back to all states.
      *
-     * @return EloquentBuilder<State>|null
+     * @return EloquentBuilder<Model>|null
      */
     public function stateOptionsQuery(mixed $country): ?EloquentBuilder
     {
         $resolved = $this->countryResolver->resolve($country);
 
-        if (! $resolved instanceof AddressCountry) {
+        if (! $resolved instanceof Model) {
             return null;
         }
 
-        $stateClass = State::class;
+        $stateClass = ModelClassGuard::assertModelClass($this->geography->stateModelClass());
         $query = $stateClass::query()
             ->where('country_id', $resolved->getKey())
             ->orderBy('name');
@@ -613,17 +610,11 @@ final class CountryAddressProfileResolver
             return false;
         }
 
-        $areaClass = AddressArea::class;
         $areaTypes = self::areaTypesForLevel($definition['level']);
         $areaLevels = self::areaLevelsForLevel($definition['level']);
         $hierarchyType = self::hierarchyType($definition['hierarchy'], $definition['level']);
 
-        return $areaClass::query()
-            ->where('is_active', true)
-            ->when($areaTypes !== [], static fn (EloquentBuilder $query): EloquentBuilder => $query->whereIn('type', $areaTypes))
-            ->when($areaLevels !== [], static fn (EloquentBuilder $query): EloquentBuilder => $query->whereIn('level', $areaLevels))
-            ->whereAncestorLink($parentId, $hierarchyType)
-            ->exists();
+        return $this->geography->areaExistsUnderAncestor($parentId, $hierarchyType, $areaTypes, $areaLevels);
     }
 
     private function defaultHasStructuralLinks(mixed $country, string $role, string $ancestorRole, ?string $stateId): bool
@@ -644,8 +635,6 @@ final class CountryAddressProfileResolver
             return false;
         }
 
-        $areaClass = AddressArea::class;
-        $pivot = 'address_area_relationships';
         $areaTypes = self::areaTypesForLevel($definition['level']);
         $areaLevels = self::areaLevelsForLevel($definition['level']);
         $hierarchyType = self::hierarchyType($definition['hierarchy'], $definition['level']);
@@ -653,36 +642,7 @@ final class CountryAddressProfileResolver
         $ancestorLevels = self::areaLevelsForLevel($ancestor['level']);
         $ancestorHierarchyType = self::hierarchyType($ancestor['hierarchy'], $ancestor['level']);
 
-        $query = $areaClass::query()
-            ->where('is_active', true)
-            ->when($areaTypes !== [], static fn (EloquentBuilder $scoped): EloquentBuilder => $scoped->whereIn('type', $areaTypes))
-            ->when($areaLevels !== [], static fn (EloquentBuilder $scoped): EloquentBuilder => $scoped->whereIn('level', $areaLevels));
-
-        $keyName = $query->getModel()->getQualifiedKeyName();
-
-        return $query
-            ->whereExists(function (QueryBuilder $exists) use ($pivot, $keyName, $hierarchyType, $stateAreaId, $ancestorTypes, $ancestorLevels, $ancestorHierarchyType): void {
-                $ancestorClass = AddressArea::class;
-
-                $exists->selectRaw('1')
-                    ->from($pivot)
-                    ->whereColumn($pivot . '.child_address_area_id', $keyName)
-                    ->where($pivot . '.relationship_type', 'contains')
-                    ->where($pivot . '.hierarchy_type', $hierarchyType)
-                    ->whereIn($pivot . '.parent_address_area_id', $ancestorClass::query()
-                        ->where('is_active', true)
-                        ->when($ancestorTypes !== [], static fn (EloquentBuilder $scoped): EloquentBuilder => $scoped->whereIn('type', $ancestorTypes))
-                        ->when($ancestorLevels !== [], static fn (EloquentBuilder $scoped): EloquentBuilder => $scoped->whereIn('level', $ancestorLevels))
-                        ->whereAncestorLink($stateAreaId, $ancestorHierarchyType)
-                        ->select('id'))
-                    ->where(static function (QueryBuilder $valid) use ($pivot): void {
-                        $valid->whereNull($pivot . '.valid_from')->orWhereDate($pivot . '.valid_from', '<=', CarbonImmutable::now());
-                    })
-                    ->where(static function (QueryBuilder $valid) use ($pivot): void {
-                        $valid->whereNull($pivot . '.valid_until')->orWhereDate($pivot . '.valid_until', '>=', CarbonImmutable::now());
-                    });
-            })
-            ->exists();
+        return $this->geography->hasStructuralAreaLink($stateAreaId, $hierarchyType, $areaTypes, $areaLevels, $ancestorHierarchyType, $ancestorTypes, $ancestorLevels);
     }
 
     /**
@@ -782,11 +742,11 @@ final class CountryAddressProfileResolver
      */
     private function scopeTypes(array $definition, string $parentId): array
     {
-        $areaClass = AddressArea::class;
+        $areaClass = ModelClassGuard::assertModelClass($this->geography->areaModelClass());
         $areaTypes = self::areaTypesForLevel($definition['level']);
         $areaLevels = self::areaLevelsForLevel($definition['level']);
         $hierarchyType = self::hierarchyType($definition['hierarchy'], $definition['level']);
-        $query = $areaClass::query();
+        $geography = $this->geography;
         $key = 'scope-types:' . hash('xxh128', serialize([
             $areaClass,
             $parentId,
@@ -797,18 +757,10 @@ final class CountryAddressProfileResolver
 
         $types = RequestCache::remember(
             self::CACHE_BUCKET,
-            $query->getModel(),
+            new $areaClass,
             $key,
-            static function () use ($query, $areaTypes, $areaLevels, $parentId, $hierarchyType): array {
-                $found = $query
-                    ->where('is_active', true)
-                    ->when($areaTypes !== [], static fn (EloquentBuilder $query): EloquentBuilder => $query->whereIn('type', $areaTypes))
-                    ->when($areaLevels !== [], static fn (EloquentBuilder $query): EloquentBuilder => $query->whereIn('level', $areaLevels))
-                    ->whereAncestorLink($parentId, $hierarchyType)
-                    ->distinct()
-                    ->pluck('type')
-                    ->map(static fn (mixed $type): string => (string) $type)
-                    ->all();
+            static function () use ($geography, $areaTypes, $areaLevels, $parentId, $hierarchyType): array {
+                $found = $geography->distinctAreaTypesUnderAncestor($parentId, $hierarchyType, $areaTypes, $areaLevels);
 
                 $order = array_flip($areaTypes);
 
@@ -844,7 +796,7 @@ final class CountryAddressProfileResolver
 
     private function stateCode(string $stateId): ?string
     {
-        $stateClass = State::class;
+        $stateClass = ModelClassGuard::assertModelClass($this->geography->stateModelClass());
         $model = new $stateClass;
         $code = RequestCache::remember(
             self::CACHE_BUCKET,
@@ -862,7 +814,9 @@ final class CountryAddressProfileResolver
 
     private function cacheKey(mixed $country): ?string
     {
-        if ($country instanceof AddressCountry) {
+        $countryClass = ModelClassGuard::assertModelClass($this->geography->countryModelClass());
+
+        if ($country instanceof $countryClass) {
             return 'id:' . (string) $country->getKey();
         }
 
