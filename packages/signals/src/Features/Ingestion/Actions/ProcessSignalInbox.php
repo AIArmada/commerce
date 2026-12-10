@@ -33,17 +33,23 @@ final readonly class ProcessSignalInbox
         foreach ($rows->groupBy('tracked_property_id') as $propertyId => $candidates) {
             $excluded = [];
 
-            for ($i = 0; $i < $candidates->count(); $i++) {
-                $result = $this->processNext((string) $propertyId, $excluded);
+            $remaining = $candidates->count();
 
-                if ($result === null) {
+            while ($remaining > 0) {
+                $results = $this->processChunk((string) $propertyId, min(8, $remaining), $excluded);
+
+                if ($results === []) {
                     break;
                 }
 
-                $counts[$result['status']]++;
+                $remaining -= count($results);
 
-                if ($result['status'] === 'skipped' || $result['status'] === 'retried') {
-                    $excluded[] = $result['receipt_id'];
+                foreach ($results as $result) {
+                    $counts[$result['status']]++;
+
+                    if ($result['status'] === 'skipped' || $result['status'] === 'retried') {
+                        $excluded[] = $result['receipt_id'];
+                    }
                 }
             }
         }
@@ -83,19 +89,19 @@ final readonly class ProcessSignalInbox
 
     /**
      * @param  list<string>  $excluded
-     * @return array{status: 'processed'|'discarded'|'quarantined'|'skipped'|'retried', receipt_id: string}|null
+     * @return list<array{status: 'processed'|'discarded'|'quarantined'|'skipped'|'retried', receipt_id: string}>
      */
-    private function processNext(string $propertyId, array $excluded): ?array
+    private function processChunk(string $propertyId, int $limit, array $excluded): array
     {
         $candidate = null;
 
         try {
-            return (new SignalInbox)->getConnection()->transaction(function () use ($propertyId, $excluded, &$candidate): ?array {
+            return (new SignalInbox)->getConnection()->transaction(function () use ($propertyId, $limit, $excluded, &$candidate): array {
                 $candidate = null;
                 $property = TrackedProperty::query()->forOwner()->whereKey($propertyId)->sharedLock()->first();
 
                 if ($property === null) {
-                    return null;
+                    return [];
                 }
 
                 $query = SignalInbox::query()->forOwner()->where('tracked_property_id', $propertyId)->where('status', 'pending')
@@ -105,26 +111,29 @@ final readonly class ProcessSignalInbox
                     $query->whereNotIn('id', $excluded);
                 }
 
-                $row = $query->orderBy('available_at')->orderBy('id')->lock('FOR UPDATE SKIP LOCKED')->first();
+                $rows = $query->orderBy('available_at')->orderBy('id')->limit($limit)->lock('FOR UPDATE SKIP LOCKED')->get();
+                $results = [];
 
-                if ($row === null) {
-                    return null;
+                foreach ($rows as $row) {
+                    $candidate = clone $row;
+
+                    if (! CrossTenantQuery::lockEventKey($property, $row->ingestion_source, $row->idempotency_key, wait: false)) {
+                        $results[] = ['status' => 'skipped', 'receipt_id' => $row->id];
+
+                        continue;
+                    }
+
+                    $results[] = ['status' => $this->processLocked($property, $row), 'receipt_id' => $row->id];
                 }
 
-                $candidate = clone $row;
-
-                if (! CrossTenantQuery::lockEventKey($property, $row->ingestion_source, $row->idempotency_key, wait: false)) {
-                    return ['status' => 'skipped', 'receipt_id' => $row->id];
-                }
-
-                return ['status' => $this->processLocked($property, $row), 'receipt_id' => $row->id];
+                return $results;
             }, 3);
         } catch (Throwable $exception) {
             if (! $candidate instanceof SignalInbox) {
                 throw $exception;
             }
 
-            return ['status' => $this->retry($candidate), 'receipt_id' => $candidate->id];
+            return [['status' => $this->retry($candidate), 'receipt_id' => $candidate->id]];
         }
     }
 

@@ -327,3 +327,51 @@ it('claims the next available receipt while another worker holds the oldest rece
         ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
         ->and($property->events()->count())->toBe(2);
 });
+
+it('rolls back a whole worker chunk before retrying only the receipt whose write failed', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Chunk rollback');
+    $token = app(ManageSignalConsent::class)->grant($property->id, 'chunk-subject', ['analytics'], CarbonImmutable::now()->addDay());
+    $accept = app(AcceptSignalInbox::class);
+    $receipts = $accept->acceptBatch($property, [
+        ['event_name' => 'custom.chunk', 'idempotency_key' => 'chunk-a', 'consent_token' => $token, 'anonymous_id' => 'chunk-visitor', 'session_identifier' => 'chunk-session'],
+        ['event_name' => 'custom.chunk', 'idempotency_key' => 'chunk-b', 'consent_token' => $token, 'anonymous_id' => 'chunk-visitor', 'session_identifier' => 'chunk-session'],
+    ], false);
+    SignalInbox::query()->whereKey($receipts[0]['receipt_id'])->update(['available_at' => CarbonImmutable::now()->subSecond()]);
+    config()->set('signals.ingestion.batch.max_attempts', 1);
+    $failed = false;
+    $firstWriteCount = 0;
+    $firstId = $receipts[0]['receipt_id'];
+    $secondId = $receipts[1]['receipt_id'];
+
+    DB::connection()->beforeExecuting(static function (string $query, array $bindings) use (&$failed, &$firstWriteCount, $firstId, $secondId): void {
+        if (str_starts_with($query, 'update') && str_contains($query, 'signal_inbox') && in_array('processed', $bindings, true) && in_array($firstId, $bindings, true)) {
+            $firstWriteCount++;
+        }
+
+        if (! $failed && str_starts_with($query, 'update') && str_contains($query, 'signal_inbox') && in_array('processed', $bindings, true) && in_array($secondId, $bindings, true)) {
+            $failed = true;
+
+            throw new RuntimeException('Injected second receipt write failure.');
+        }
+    });
+
+    $worker = app(ProcessSignalInbox::class);
+    $result = $worker->run(2);
+
+    expect($failed)->toBeTrue()
+        ->and($firstWriteCount)->toBe(2)
+        ->and($result['quarantined'])->toBe(1)
+        ->and($result['processed'])->toBe(1)
+        ->and($property->events()->count())->toBe(1)
+        ->and(SignalProjectionWork::query()->count())->toBe(1)
+        ->and(SignalInbox::query()->findOrFail($receipts[0]['receipt_id'])->attempts)->toBe(1)
+        ->and(SignalInbox::query()->findOrFail($secondId)->attempts)->toBe(1)
+        ->and(SignalInbox::query()->findOrFail($secondId)->status)->toBe('quarantined')
+        ->and($worker->requeue($secondId))->toBe(1)
+        ->and($worker->run()['processed'])->toBe(1)
+        ->and($property->events()->count())->toBe(2)
+        ->and($property->identities()->count())->toBe(1)
+        ->and($property->sessions()->count())->toBe(1)
+        ->and(SignalProjectionWork::query()->count())->toBe(2);
+});
