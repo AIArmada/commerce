@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Shipping\Features\Returns;
 
+use AIArmada\Orders\Contracts\PackageReturnVerifier;
 use AIArmada\Shipping\Features\Returns\Actions\ApproveReturnAuthorization;
 use AIArmada\Shipping\Features\Returns\Actions\ManagePackageReturn;
+use AIArmada\Shipping\Features\Returns\Actions\PackageReturns;
 use AIArmada\Shipping\Features\Returns\Actions\RejectReturnAuthorization;
 use AIArmada\Shipping\Features\Returns\Actions\WriteReturnAuthorization;
 use AIArmada\Shipping\Features\Returns\Api\ApproveReturn;
@@ -32,6 +34,10 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(ManageReturnAuthorization::class, WriteReturnAuthorization::class);
         $app->bind(RejectReturn::class, RejectReturnAuthorization::class);
         $app->bind(ReturnsApi::class, EloquentReturnsApi::class);
+
+        if (interface_exists(PackageReturnVerifier::class)) {
+            $app->bind(PackageReturnVerifier::class, PackageReturns::class);
+        }
     }
 
     public function boot(Application $app): void
