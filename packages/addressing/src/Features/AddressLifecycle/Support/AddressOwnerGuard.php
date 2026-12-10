@@ -34,13 +34,28 @@ final class AddressOwnerGuard
             sprintf('%s requires an owner context or explicit global context.', Address::class),
         );
 
-        OwnerQuery::applyToQueryBuilder(
-            $relation->getQuery()->getQuery(),
-            $owner,
-            OwnerScopeOverride::suppressIncludeGlobal() ? false : $config->includeGlobal,
-            $relation->getTable() . '.' . $config->ownerTypeColumn,
-            $relation->getTable() . '.' . $config->ownerIdColumn,
-        );
+        $pivotTable = $relation->getTable();
+        $ownerTypeColumn = $pivotTable . '.' . $config->ownerTypeColumn;
+        $ownerIdColumn = $pivotTable . '.' . $config->ownerIdColumn;
+
+        if ($owner === null) {
+            $relation->whereNull($ownerTypeColumn)->whereNull($ownerIdColumn);
+
+            return $relation;
+        }
+
+        $includeGlobal = OwnerScopeOverride::suppressIncludeGlobal() ? false : $config->includeGlobal;
+
+        $relation->where(static function ($builder) use ($owner, $includeGlobal, $ownerTypeColumn, $ownerIdColumn): void {
+            $builder->where($ownerTypeColumn, $owner->getMorphClass())
+                ->where($ownerIdColumn, $owner->getKey());
+
+            if ($includeGlobal) {
+                $builder->orWhere(static function ($inner) use ($ownerTypeColumn, $ownerIdColumn): void {
+                    $inner->whereNull($ownerTypeColumn)->whereNull($ownerIdColumn);
+                });
+            }
+        });
 
         return $relation;
     }
@@ -50,10 +65,9 @@ final class AddressOwnerGuard
         self::findWritableAddress($addressId, Address::class, false);
     }
 
-    /** @param class-string<Address>|null $modelClass */
-    public static function lockAddressForWrite(string $addressId, ?string $modelClass = null): Address
+    public static function lockAddressForWrite(string $addressId): Address
     {
-        return self::findWritableAddress($addressId, $modelClass ?? Address::class, true);
+        return self::findWritableAddress($addressId, Address::class, true);
     }
 
     /** @param class-string<Address> $modelClass */

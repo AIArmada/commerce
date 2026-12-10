@@ -18,15 +18,12 @@ final readonly class ClearAddressGeographyReferencesAction implements AddressRef
 
     public function clearState(string $stateId): void
     {
-        $addressClass = Address::class;
-
-        (new $addressClass)->getConnection()->transaction(function () use ($stateId, $addressClass): void {
-            $assignmentClass = AddressAreaAssignment::class;
-            $assignmentKeyName = (new $assignmentClass)->getKeyName();
+        (new Address)->getConnection()->transaction(function () use ($stateId): void {
+            $assignmentKeyName = (new AddressAreaAssignment)->getKeyName();
             $lastId = null;
 
             do {
-                $addresses = $addressClass::query()->withoutOwnerScope()
+                $addresses = Address::query()->withoutOwnerScope()
                     ->where('state_id', $stateId)
                     ->when($lastId !== null, static fn ($query) => $query->where('id', '>', $lastId))
                     ->orderBy('id')
@@ -42,12 +39,12 @@ final readonly class ClearAddressGeographyReferencesAction implements AddressRef
                     ->map(static fn ($address): string => (string) $address->getKey())
                     ->all();
 
-                $addressClass::query()->withoutOwnerScope()
+                Address::query()->withoutOwnerScope()
                     ->whereIn('id', $ids)
                     ->where('state_id', $stateId)
                     ->update(['state_id' => null]);
 
-                $assignments = $assignmentClass::query()
+                $assignments = AddressAreaAssignment::query()
                     ->withoutGlobalScope(AddressAreaAssignmentOwnerScope::class)
                     ->whereIn('address_id', $ids)
                     ->orderBy($assignmentKeyName)
@@ -84,7 +81,7 @@ final readonly class ClearAddressGeographyReferencesAction implements AddressRef
                 }
 
                 foreach ($removedByRole as $role => $addressIds) {
-                    $assignmentClass::query()
+                    AddressAreaAssignment::query()
                         ->withoutGlobalScope(AddressAreaAssignmentOwnerScope::class)
                         ->whereIn('address_id', $addressIds)
                         ->where('role', $role)

@@ -32,11 +32,11 @@ final readonly class SaveAddressAction implements AddressWriter
             throw new LogicException('Configured address model must extend Address.');
         }
 
-        $address = new $modelClass;
+        $address = new Address;
 
         return $address->getConnection()->transaction(function () use ($address, $recordId, $data, $areaAssignments, $assignmentMetadata): string {
             if ($recordId !== null) {
-                $address = AddressOwnerGuard::lockAddressForWrite($recordId, $address::class);
+                $address = AddressOwnerGuard::lockAddressForWrite($recordId);
             }
 
             $address->fill($data);

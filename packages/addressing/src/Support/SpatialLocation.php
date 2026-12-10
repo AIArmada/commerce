@@ -32,6 +32,6 @@ final class SpatialLocation
      */
     public static function column(Builder $query, string $column): string
     {
-        return $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column));
+        return $query->getConnection()->getQueryGrammar()->wrap($query->qualifyColumn($column));
     }
 }

@@ -21,9 +21,8 @@ final readonly class CreateAddressSnapshotAction implements AddressSnapshotWrite
         ?string $label = null,
     ): string {
         $reason = $this->normalizeReason($reason);
-        $snapshotClass = AddressSnapshot::class;
 
-        return (new $snapshotClass)->getConnection()->transaction(function () use ($snapshotClass, $snapshotableType, $snapshotableId, $address, $reason, $label): string {
+        return (new AddressSnapshot)->getConnection()->transaction(function () use ($snapshotableType, $snapshotableId, $address, $reason, $label): string {
             AddressOwnerGuard::lockAddressableForWrite($snapshotableType, $snapshotableId);
 
             if (is_string($address)) {
@@ -35,7 +34,7 @@ final readonly class CreateAddressSnapshotAction implements AddressSnapshotWrite
                 $addressId = null;
             }
 
-            $snapshot = new $snapshotClass;
+            $snapshot = new AddressSnapshot;
             $snapshot->fill([
                 'address_id' => $addressId,
                 'snapshotable_type' => $snapshotableType,

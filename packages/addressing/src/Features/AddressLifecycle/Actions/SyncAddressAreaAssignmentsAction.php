@@ -36,17 +36,15 @@ final readonly class SyncAddressAreaAssignmentsAction implements AddressAssignme
             throw new InvalidArgumentException('Address assignment model must extend Address.');
         }
 
-        (new $addressClass)->getConnection()->transaction(function () use ($addressId, $assignments, $stateId, $metadata, $addressClass): void {
-            $address = AddressOwnerGuard::lockAddressForWrite($addressId, $addressClass);
+        (new Address)->getConnection()->transaction(function () use ($addressId, $assignments, $stateId, $metadata): void {
+            $address = AddressOwnerGuard::lockAddressForWrite($addressId);
             $selectedAssignments = $assignments === [] ? [] : $this->validate($address->country_code, $address->state_id, $assignments, $stateId);
             AddressAreaAssignment::query()
                 ->where('address_id', $address->getKey())
                 ->delete();
 
-            $assignmentClass = AddressAreaAssignment::class;
-
             foreach ($selectedAssignments as $role => $areaId) {
-                $assignment = new $assignmentClass;
+                $assignment = new AddressAreaAssignment;
                 $assignment->fill([
                     'address_id' => $address->getKey(),
                     'address_area_id' => $areaId,
@@ -69,9 +67,7 @@ final readonly class SyncAddressAreaAssignmentsAction implements AddressAssignme
 
     public function pruneIncompatibleAssignments(string $addressId): void
     {
-        $addressClass = Address::class;
-
-        (new $addressClass)->getConnection()->transaction(function () use ($addressId): void {
+        (new Address)->getConnection()->transaction(function () use ($addressId): void {
             $persisted = AddressOwnerGuard::lockAddressForWrite($addressId);
 
             /** @var array<string, string> $current */
