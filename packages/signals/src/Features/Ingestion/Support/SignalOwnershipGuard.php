@@ -96,6 +96,20 @@ final class SignalOwnershipGuard
 
     public static function findPropertyOrFail(string $propertyId, ?Model $owner): TrackedProperty
     {
+        if (! self::ownerScopingEnabled()) {
+            $property = Str::isUuid($propertyId)
+                ? TrackedProperty::query()->withoutOwnerScope()->whereKey($propertyId)
+                    ->where('owner_type', $owner?->getMorphClass())
+                    ->where('owner_id', $owner?->getKey())->first()
+                : null;
+
+            if (! $property instanceof TrackedProperty) {
+                throw new AuthorizationException('Tracked property not found in the requested owner context.');
+            }
+
+            return $property;
+        }
+
         /** @var TrackedProperty */
         return self::findOwnedOrFail(TrackedProperty::class, $propertyId, $owner);
     }

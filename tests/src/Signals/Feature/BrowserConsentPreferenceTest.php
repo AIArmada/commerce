@@ -9,6 +9,8 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
+use AIArmada\Signals\Features\Ingestion\Support\SignalOwnershipGuard;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Blade;
 
 uses(BrowserConsentTestCase::class);
@@ -68,4 +70,27 @@ it('keeps consent preferences and withdrawal isolated between properties on the 
     $this->get('/signals/privacy')->assertOk()->assertSee('currently allowed');
     expect(SignalConsent::query()->where('tracked_property_id', $first->id)->sole()->status)->toBe('granted')
         ->and(SignalConsent::query()->where('tracked_property_id', $second->id)->sole()->status)->toBe('withdrawn');
+});
+
+it('supports explicit consent on a global property when owner scoping is disabled', function (): void {
+    app()->bind(ConsentTokenResolver::class, RequestConsentTokenResolver::class);
+    $owned = TrackedProperty::query()->create(['name' => 'Owned property', 'slug' => 'owned-property']);
+    config()->set('signals.owner.enabled', false);
+    $property = TrackedProperty::query()->create(['name' => 'Global property', 'slug' => 'global-property']);
+    config()->set('signals.integrations.browser.tracked_property.slug', $property->slug);
+    $cookieName = BrowserConsentCookie::nameFor($property->id);
+    $this->app['router']->middleware('web')->get('/global-consent-test-page', static fn () => response(Blade::render('<html><body>@signalsTracker</body></html>')));
+
+    expect($property->owner_id)->toBeNull();
+    expect(fn () => SignalOwnershipGuard::findPropertyOrFail($owned->id, null))
+        ->toThrow(AuthorizationException::class);
+
+    $this->get('/global-consent-test-page')->assertOk()->assertDontSee('data-signals-tracker', false);
+    $response = $this->post('/signals/privacy', ['decision' => 'allow'])->assertRedirect(route('signals.consent.show'))->assertCookie($cookieName);
+    $cookie = $response->getCookie($cookieName);
+    expect($cookie)->not->toBeNull();
+    $this->withCookie($cookieName, $cookie->getValue())->get('/global-consent-test-page')->assertOk()->assertSee('data-signals-tracker', false);
+    $this->post('/signals/privacy', ['decision' => 'deny'])->assertRedirect(route('signals.consent.show'))->assertCookieExpired($cookieName);
+    expect(SignalConsent::query()->sole()->status)->toBe('withdrawn');
+    $this->get('/global-consent-test-page')->assertOk()->assertDontSee('data-signals-tracker', false);
 });
