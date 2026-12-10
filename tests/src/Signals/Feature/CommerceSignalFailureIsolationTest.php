@@ -1250,13 +1250,30 @@ it('marks a lost connection thrown from rollback during ingestion', function ():
         ->and($real->inTransaction())->toBeFalse();
 });
 
-function useIsolatedWeakConnection(): void
+function useIsolatedWeakConnection(User $owner): void
 {
     config()->set('database.connections.testing_weak', PostgresTestDatabase::isolatedConfiguration());
 
     DB::purge('testing_weak');
     DB::setDefaultConnection('testing_weak');
     Schema::clearResolvedInstance('db.schema');
+
+    Schema::create('users', function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->string('name');
+        $table->string('email');
+        $table->string('password');
+        $table->timestampsTz();
+    });
+
+    DB::table('users')->insert([
+        'id' => $owner->getKey(),
+        'name' => $owner->name,
+        'email' => $owner->email,
+        'password' => $owner->getAuthPassword(),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
 
     Schema::create(config('signals.database.tables.tracked_properties', 'signal_tracked_properties'), function (Blueprint $table): void {
         $table->uuid('id')->primary();
@@ -1287,7 +1304,7 @@ function restoreDefaultConnection(): void
 it('detects a released connection replaced with matching nesting and presence', function (): void {
     $owner = User::query()->firstOrFail();
 
-    useIsolatedWeakConnection();
+    useIsolatedWeakConnection($owner);
 
     try {
         DB::table(config('signals.database.tables.tracked_properties', 'signal_tracked_properties'))->insert([
@@ -1375,7 +1392,7 @@ it('detects a released connection replaced with matching nesting and presence', 
 it('detects a replaced connection inside an outer transaction by instance', function (): void {
     $owner = User::query()->firstOrFail();
 
-    useIsolatedWeakConnection();
+    useIsolatedWeakConnection($owner);
 
     DB::beginTransaction();
 
