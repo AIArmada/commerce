@@ -79,7 +79,7 @@ final readonly class ReadTelemetry implements TelemetryRead
     public function counts(?string $propertyId, CarbonImmutable $startAt, CarbonImmutable $endAt): array
     {
         $properties = TrackedProperty::query();
-        $events = SignalEvent::query()->whereNotIn('event_name', ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll']);
+        $events = SignalEvent::query()->whereRaw("event_name NOT IN ('custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll')");
 
         if ($propertyId !== null) {
             $properties->whereKey($propertyId);

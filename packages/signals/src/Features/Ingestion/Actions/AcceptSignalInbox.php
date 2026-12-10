@@ -78,7 +78,8 @@ final readonly class AcceptSignalInbox
             CrossTenantQuery::lockEventKeys($property, $source, $keys);
             $receipts = SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)
                 ->where('ingestion_source', $source)->whereIn('idempotency_key', $keys)->get()->keyBy('idempotency_key');
-            $events = CrossTenantQuery::findExistingEvents($property, $source, $keys)->keyBy('idempotency_key');
+            $unreservedKeys = array_values(array_diff($keys, $receipts->keys()->all()));
+            $events = CrossTenantQuery::findExistingEvents($property, $source, $unreservedKeys)->keyBy('idempotency_key');
             $rows = [];
 
             foreach ($payloads as $index => $payload) {

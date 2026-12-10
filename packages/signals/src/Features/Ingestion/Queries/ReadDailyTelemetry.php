@@ -87,7 +87,7 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
         $day = $date->toDateString();
 
         $events = SignalEvent::query()->forOwner()->whereIn('tracked_property_id', $ids)
-            ->whereNotIn('event_name', ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll']);
+            ->whereRaw("event_name NOT IN ('custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll')");
         $property = $properties->count() === 1 ? $properties->first() : null;
         $events = $hourly
             ? $events->where('occurred_at', '>=', $date)->where('occurred_at', '<', $date->addHour())

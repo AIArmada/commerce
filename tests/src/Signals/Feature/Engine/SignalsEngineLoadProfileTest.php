@@ -60,6 +60,7 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
             }
 
             $offset = $end;
+            DB::statement("ANALYZE {$table}");
             $metrics->aggregateForDate($fixtureHour, $propertyId);
             $metrics->aggregateForHour($fixtureHour, $propertyId);
         }
