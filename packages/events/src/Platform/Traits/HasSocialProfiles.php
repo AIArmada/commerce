@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Platform\Traits;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Contacting\Data\SocialProfileData;
 use AIArmada\Contacting\Features\SocialProfiles\Api\SocialProfilesApi;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
-use LogicException;
 
 trait HasSocialProfiles
 {
@@ -29,7 +29,7 @@ trait HasSocialProfiles
      */
     public function socialProfiles(): MorphMany
     {
-        return $this->morphMany($this->socialProfileModelClass(), 'socialable');
+        return $this->morphMany(ModelClassGuard::assertModelClass(app(SocialProfilesApi::class)->socialProfileModelClass()), 'socialable');
     }
 
     /**
@@ -80,20 +80,8 @@ trait HasSocialProfiles
             $attributes,
         );
 
-        $socialProfileClass = $this->socialProfileModelClass();
+        $socialProfileClass = ModelClassGuard::assertModelClass(app(SocialProfilesApi::class)->socialProfileModelClass());
 
         return $socialProfileClass::query()->findOrFail($created->id);
-    }
-
-    /** @return class-string<Model> */
-    private function socialProfileModelClass(): string
-    {
-        $class = app(SocialProfilesApi::class)->socialProfileModelClass();
-
-        if (! is_a($class, Model::class, true)) {
-            throw new LogicException('The social profiles Api must return an Eloquent model class.');
-        }
-
-        return $class;
     }
 }

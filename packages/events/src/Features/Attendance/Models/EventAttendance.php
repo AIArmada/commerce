@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Attendance\Models;
 
 use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Database\Factories\EventAttendanceFactory;
 use AIArmada\Events\Features\Attendance\Actions\DeleteAttendanceDependents;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\ScopesByEventOwner;
-use AIArmada\Ticketing\Features\Passes\Models\Pass;
+use AIArmada\Ticketing\Features\Passes\Api\PassesApi;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -128,11 +129,11 @@ class EventAttendance extends Model
     }
 
     /**
-     * @return BelongsTo<Pass, $this>
+     * @return BelongsTo<Model, $this>
      */
     public function pass(): BelongsTo
     {
-        return $this->belongsTo(Pass::class, 'pass_id');
+        return $this->belongsTo(ModelClassGuard::assertModelClass(app(PassesApi::class)->passModelClass()), 'pass_id');
     }
 
     /**

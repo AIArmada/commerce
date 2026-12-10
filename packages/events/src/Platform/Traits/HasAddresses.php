@@ -6,6 +6,7 @@ namespace AIArmada\Events\Platform\Traits;
 
 use AIArmada\Addressing\Contracts\AddressAttachmentWriter;
 use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -26,7 +27,7 @@ trait HasAddresses
     /** @return MorphMany<Model, $this> */
     public function addressAttachments(): MorphMany
     {
-        return $this->morphMany($this->addressableModelClass(), 'addressable')
+        return $this->morphMany(ModelClassGuard::assertModelClass(app(AddressAdminApi::class)->addressableModelClass()), 'addressable')
             ->whereHas('address');
     }
 
@@ -38,7 +39,7 @@ trait HasAddresses
         $pivotTable = 'addressables';
 
         $relation = $this->morphToMany(
-            $this->addressModelClass(),
+            ModelClassGuard::assertModelClass(app(AddressAdminApi::class)->addressModelClass()),
             'addressable',
             'addressables',
         )
@@ -249,7 +250,7 @@ trait HasAddresses
         $this->unsetRelation('addresses');
         $this->unsetRelation('addressAttachments');
 
-        $addressableClass = $this->addressableModelClass();
+        $addressableClass = ModelClassGuard::assertModelClass(app(AddressAdminApi::class)->addressableModelClass());
 
         return $addressableClass::query()->findOrFail($id);
     }
@@ -266,7 +267,7 @@ trait HasAddresses
         $this->unsetRelation('addresses');
         $this->unsetRelation('addressAttachments');
 
-        $addressableClass = $this->addressableModelClass();
+        $addressableClass = ModelClassGuard::assertModelClass(app(AddressAdminApi::class)->addressableModelClass());
 
         return $addressableClass::query()->findOrFail($id);
     }
@@ -311,30 +312,6 @@ trait HasAddresses
             });
 
         return $query;
-    }
-
-    /** @return class-string<Model> */
-    private function addressModelClass(): string
-    {
-        $class = app(AddressAdminApi::class)->addressModelClass();
-
-        if (! is_a($class, Model::class, true)) {
-            throw new LogicException('The address Api must return an Eloquent model class.');
-        }
-
-        return $class;
-    }
-
-    /** @return class-string<Model> */
-    private function addressableModelClass(): string
-    {
-        $class = app(AddressAdminApi::class)->addressableModelClass();
-
-        if (! is_a($class, Model::class, true)) {
-            throw new LogicException('The address Api must return an Eloquent model class.');
-        }
-
-        return $class;
     }
 
     /** @return class-string<MorphPivot> */

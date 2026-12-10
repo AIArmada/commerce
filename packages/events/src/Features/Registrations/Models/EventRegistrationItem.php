@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Registrations\Models;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Database\Factories\EventRegistrationItemFactory;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\ScopesByEventOwner;
-use AIArmada\Ticketing\Features\Passes\Models\Pass;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\Passes\Api\PassesApi;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -108,10 +109,10 @@ final class EventRegistrationItem extends Model
         return 'registration.event';
     }
 
-    /** @return BelongsTo<TicketType, $this> */
+    /** @return BelongsTo<Model, $this> */
     public function ticketType(): BelongsTo
     {
-        return $this->belongsTo(TicketType::class, 'ticket_type_id');
+        return $this->belongsTo(ModelClassGuard::assertModelClass(app(TicketTypeApi::class)->ticketTypeModelClass()), 'ticket_type_id');
     }
 
     /**
@@ -122,10 +123,10 @@ final class EventRegistrationItem extends Model
         return $this->morphTo();
     }
 
-    /** @return HasMany<Pass, $this> */
+    /** @return HasMany<Model, $this> */
     public function passes(): HasMany
     {
-        return $this->hasMany(Pass::class, 'registration_id', 'event_registration_id')
+        return $this->hasMany(ModelClassGuard::assertModelClass(app(PassesApi::class)->passModelClass()), 'registration_id', 'event_registration_id')
             ->where('registration_type', (new EventRegistration)->getMorphClass())
             ->where('ticket_type_id', $this->ticket_type_id);
     }

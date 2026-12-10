@@ -7,6 +7,7 @@ namespace AIArmada\Events\Features\Catalog\Models;
 use AIArmada\CommerceSupport\Concerns\ParsesPostgresTimestamps;
 use AIArmada\CommerceSupport\Contracts\InheritsOwnerScope;
 use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Contracts\EventLifecycleWorkflow;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Database\Factories\EventOccurrenceFactory;
@@ -18,10 +19,10 @@ use AIArmada\Events\Platform\RegistersEventMedia;
 use AIArmada\Events\Platform\ScopesByEventOwner;
 use AIArmada\Events\Platform\Traits\HasContactMethods;
 use AIArmada\Events\Platform\Traits\HasSocialProfiles;
-use AIArmada\Seating\Features\Maps\Models\SeatMap;
+use AIArmada\Seating\Features\Maps\Api\MapsApi;
 use AIArmada\Ticketing\Data\PricingMode;
-use AIArmada\Ticketing\Features\Passes\Models\Pass;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\Passes\Api\PassesApi;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -75,8 +76,8 @@ use Spatie\ModelStates\HasStates;
  * @property-read Collection<int, Model> $registrations
  * @property-read Collection<int, Model> $registrationQuestions
  * @property-read Collection<int, Model> $participants
- * @property-read Collection<int, TicketType> $ticketTypes
- * @property-read Collection<int, Pass> $passes
+ * @property-read Collection<int, Model> $ticketTypes
+ * @property-read Collection<int, Model> $passes
  * @property-read Collection<int, Model> $attendances
  * @property-read Collection<int, EventMaterial> $materials
  * @property-read Collection<int, EventReference> $references
@@ -91,7 +92,7 @@ use Spatie\ModelStates\HasStates;
  * @property-read Collection<int, EventItinerary> $itineraries
  * @property-read Collection<int, Model> $changeLogs
  * @property-read Collection<int, Model> $updates
- * @property-read Collection<int, SeatMap> $seatMaps
+ * @property-read Collection<int, Model> $seatMaps
  * @property-read EventOccurrence|null $rescheduledFromOccurrence
  * @property-read EventOccurrence|null $rescheduledToOccurrence
  */
@@ -256,19 +257,19 @@ class EventOccurrence extends Model implements HasMedia, InheritsOwnerScope
     }
 
     /**
-     * @return MorphMany<TicketType, $this>
+     * @return MorphMany<Model, $this>
      */
     public function ticketTypes(): MorphMany
     {
-        return $this->morphMany(TicketType::class, 'ticketable');
+        return $this->morphMany(ModelClassGuard::assertModelClass(app(TicketTypeApi::class)->ticketTypeModelClass()), 'ticketable');
     }
 
     /**
-     * @return MorphMany<Pass, $this>
+     * @return MorphMany<Model, $this>
      */
     public function passes(): MorphMany
     {
-        return $this->morphMany(Pass::class, 'ticketable');
+        return $this->morphMany(ModelClassGuard::assertModelClass(app(PassesApi::class)->passModelClass()), 'ticketable');
     }
 
     /**
@@ -389,11 +390,11 @@ class EventOccurrence extends Model implements HasMedia, InheritsOwnerScope
     }
 
     /**
-     * @return MorphMany<SeatMap, $this>
+     * @return MorphMany<Model, $this>
      */
     public function seatMaps(): MorphMany
     {
-        return $this->morphMany(SeatMap::class, 'seatable');
+        return $this->morphMany(ModelClassGuard::assertModelClass(app(MapsApi::class)->seatMapModelClass()), 'seatable');
     }
 
     /**
@@ -455,7 +456,7 @@ class EventOccurrence extends Model implements HasMedia, InheritsOwnerScope
             return $this->event?->effectivePricingMode() ?? PricingMode::Paid;
         }
 
-        /** @var Collection<int, TicketType> $ticketTypes */
+        /** @var Collection<int, Model> $ticketTypes */
         $ticketTypes = $this->relationLoaded('ticketTypes')
             ? $this->getRelation('ticketTypes')
             : $this->ticketTypes()->get(['id', 'ticketable_id', 'ticketable_type', 'price']);
@@ -464,8 +465,8 @@ class EventOccurrence extends Model implements HasMedia, InheritsOwnerScope
             return $this->event?->effectivePricingMode() ?? PricingMode::Paid;
         }
 
-        $hasPaid = $ticketTypes->contains(fn ($t): bool => (int) $t->price > 0);
-        $hasFree = $ticketTypes->contains(fn ($t): bool => (int) $t->price === 0);
+        $hasPaid = $ticketTypes->contains(fn ($t): bool => (int) $t->getAttribute('price') > 0);
+        $hasFree = $ticketTypes->contains(fn ($t): bool => (int) $t->getAttribute('price') === 0);
 
         return match (true) {
             $hasPaid && $hasFree => PricingMode::Mixed,

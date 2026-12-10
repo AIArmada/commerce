@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Platform\Traits;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Contacting\Data\ContactMethodData;
 use AIArmada\Contacting\Features\ContactMethods\Api\ContactMethodsApi;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
-use LogicException;
 
 trait HasContactMethods
 {
@@ -29,7 +29,7 @@ trait HasContactMethods
      */
     public function contactMethods(): MorphMany
     {
-        return $this->morphMany($this->contactMethodModelClass(), 'contactable');
+        return $this->morphMany(ModelClassGuard::assertModelClass(app(ContactMethodsApi::class)->contactMethodModelClass()), 'contactable');
     }
 
     /**
@@ -177,20 +177,8 @@ trait HasContactMethods
             $attributes,
         );
 
-        $contactMethodClass = $this->contactMethodModelClass();
+        $contactMethodClass = ModelClassGuard::assertModelClass(app(ContactMethodsApi::class)->contactMethodModelClass());
 
         return $contactMethodClass::query()->findOrFail($created->id);
-    }
-
-    /** @return class-string<Model> */
-    private function contactMethodModelClass(): string
-    {
-        $class = app(ContactMethodsApi::class)->contactMethodModelClass();
-
-        if (! is_a($class, Model::class, true)) {
-            throw new LogicException('The contact methods Api must return an Eloquent model class.');
-        }
-
-        return $class;
     }
 }

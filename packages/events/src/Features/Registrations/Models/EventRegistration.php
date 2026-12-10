@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Registrations\Models;
 
 use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Database\Factories\EventRegistrationFactory;
 use AIArmada\Events\Features\Registrations\Actions\DeleteRegistrationDependents;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Completed;
@@ -13,7 +14,7 @@ use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Registratio
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Waitlisted;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\ScopesByEventOwner;
-use AIArmada\Ticketing\Features\Passes\Models\Pass;
+use AIArmada\Ticketing\Features\Passes\Api\PassesApi;
 use Carbon\CarbonImmutable;
 use Eloquent;
 use Illuminate\Database\Eloquent\Builder;
@@ -79,7 +80,7 @@ use Spatie\ModelStates\HasStates;
  * @property-read EventRegistrationParticipant|null $displayParticipant
  * @property-read Collection<int, EventRegistrationAnswer> $answers
  * @property-read Collection<int, EventRegistrationItem> $items
- * @property-read Collection<int, Pass> $passes
+ * @property-read Collection<int, Model> $passes
  * @property-read Collection<int, Model> $attendances
  */
 class EventRegistration extends Model
@@ -323,11 +324,11 @@ class EventRegistration extends Model
     }
 
     /**
-     * @return MorphMany<Pass, $this>
+     * @return MorphMany<Model, $this>
      */
     public function passes(): MorphMany
     {
-        return $this->morphMany(Pass::class, 'registration');
+        return $this->morphMany(ModelClassGuard::assertModelClass(app(PassesApi::class)->passModelClass()), 'registration');
     }
 
     /**

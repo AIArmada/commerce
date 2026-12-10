@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Registrations\Models;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Database\Factories\EventRegistrationParticipantFactory;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\ScopesByEventOwner;
 use AIArmada\Events\Platform\Traits\HasContactMethods;
-use AIArmada\Ticketing\Features\Passes\Models\Pass;
-use AIArmada\Ticketing\Features\Passes\Models\PassHolder;
+use AIArmada\Ticketing\Features\Passes\Api\PassesApi;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -233,14 +233,15 @@ final class EventRegistrationParticipant extends Model
     }
 
     /**
-     * @return BelongsToMany<Pass, $this>
+     * @return BelongsToMany<Model, $this>
      */
     public function passes(): BelongsToMany
     {
-        $passHolderTable = (new PassHolder)->getTable();
+        $passHolderClass = ModelClassGuard::assertModelClass(app(PassesApi::class)->passHolderModelClass());
+        $passHolderTable = (new $passHolderClass)->getTable();
 
         return $this->belongsToMany(
-            Pass::class,
+            ModelClassGuard::assertModelClass(app(PassesApi::class)->passModelClass()),
             $passHolderTable,
             'holder_id',
             'pass_id',
