@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Commerce\StaticAnalysis;
 
-use AIArmada\Jnt\Platform\FeatureCatalog as JntFeatureCatalog;
-use AIArmada\Shipping\Platform\FeatureCatalog as ShippingFeatureCatalog;
+use AIArmada\Dune\Catalog;
+use AIArmada\Dune\Project;
 use PhpParser\Node;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\IdentifierRuleError;
@@ -17,7 +17,7 @@ use PHPStan\Type\Type;
 /** @implements Rule<Node\Expr> */
 final class ShippingSupplementalMutationRule implements Rule
 {
-    /** @var array<string, array{features: array<string, string>, owners: array<string, string>, writes: array<string, list<string>>, extensions: array<string, list<string>>}> */
+    /** @var array<string, Catalog> */
     private array $catalogs = [];
 
     public function __construct(private readonly string $projectRoot) {}
@@ -97,16 +97,17 @@ final class ShippingSupplementalMutationRule implements Rule
         $package = $matches[1];
         $sourceRelative = $matches[2];
         $packageNamespace = $package === 'jnt' ? 'AIArmada\\Jnt' : 'AIArmada\\Shipping';
-        $packageRoot = $root . 'packages/' . $package;
-        $catalog = $this->catalogs[$package] ??= $package === 'jnt'
-            ? JntFeatureCatalog::scan($packageRoot, $packageNamespace)
-            : ShippingFeatureCatalog::scan($packageRoot, $packageNamespace);
+        $catalog = $this->catalogs[$package] ??= new Catalog(new Project($this->projectRoot), [
+            'namespace' => $packageNamespace,
+            'path' => 'packages/' . $package . '/src',
+            'application' => false,
+        ]);
 
         $feature = preg_match('~^Features/([^/]+)/~', $sourceRelative, $m) ? $m[1] : null;
-        $class = $scope->getClassReflection()?->getName();
-        $declaredResources = $class === null ? [] : ($catalog['writes'][$class] ?? []);
+        $declaredResources = $feature === null ? [] : array_keys(array_filter($catalog->owners, static fn (string $owner): bool => $owner === $feature));
+        $ownsWriteLocation = preg_match('~^Features/[^/]+/(Actions|Persistence)/~', $sourceRelative) === 1;
         $resource = $isDatabase ? $this->tableResource($node) : $this->storeResource($node);
-        $owner = $resource === null ? null : ($catalog['owners'][$resource] ?? null);
+        $owner = $resource === null ? null : ($catalog->owners[$resource] ?? null);
 
         if ($isDatabase) {
             foreach ($this->modelFeatures($type, $packageNamespace) as $modelFeature) {
@@ -125,7 +126,7 @@ final class ShippingSupplementalMutationRule implements Rule
             }
 
             return [$this->error(
-                "Storage mutation in '{$relative}' belongs inside an owning Feature's Actions/Persistence class declared in feature.json.",
+                "Storage mutation in '{$relative}' belongs inside the owning feature's Actions/Persistence class.",
                 'commerce.shippingWriteLocation'
             )];
         }
@@ -137,22 +138,16 @@ final class ShippingSupplementalMutationRule implements Rule
             )];
         }
 
-        if ($resource !== null && ! in_array($resource, $declaredResources, true)) {
+        $prefix = $isDatabase ? 'table:' : 'store:';
+        $allowed = $resource === null
+            ? array_filter($declaredResources, static fn (string $value): bool => str_starts_with($value, $prefix))
+            : array_filter($declaredResources, static fn (string $value): bool => $value === $resource);
+
+        if (! $ownsWriteLocation || $allowed === []) {
             return [$this->error(
-                "Class '{$class}' is not listed as a writer for '{$resource}' in feature.json. Delegate to an owning Action or declare it.",
+                "Unregistered storage write in '{$relative}'. Move mutations into the owning feature's Actions/ or Persistence/ class and declare the resource in feature.json.",
                 'commerce.shippingWriteOwner'
             )];
-        }
-
-        if ($resource === null) {
-            $prefix = $isDatabase ? 'table:' : 'store:';
-            $allowed = array_filter($declaredResources, static fn (string $v): bool => str_starts_with($v, $prefix));
-            if ($allowed === []) {
-                return [$this->error(
-                    "Unregistered storage write in '{$relative}'. Move mutations into a named Actions/ or Persistence/ class listed in feature.json.",
-                    'commerce.shippingWriteOwner'
-                )];
-            }
         }
 
         return [];
