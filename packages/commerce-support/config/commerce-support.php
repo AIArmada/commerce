@@ -8,13 +8,7 @@ return [
     'database' => [
         'morph_key_type' => env('COMMERCE_MORPH_KEY_TYPE', 'uuid'),
         'tables' => [
-            'saved_searches' => env('COMMERCE_SUPPORT_TABLE_SAVED_SEARCHES', 'saved_searches'),
             'reports' => env('COMMERCE_SUPPORT_TABLE_REPORTS', 'reports'),
-            'slug_redirects' => env('COMMERCE_SUPPORT_TABLE_SLUG_REDIRECTS', 'slug_redirects'),
-            'notification_preferences' => env('COMMERCE_SUPPORT_TABLE_NOTIFICATION_PREFERENCES', 'notification_preferences'),
-            'languages' => env('COMMERCE_SUPPORT_TABLE_LANGUAGES', 'languages'),
-            'currencies' => env('COMMERCE_SUPPORT_TABLE_CURRENCIES', 'currencies'),
-            'timezones' => env('COMMERCE_SUPPORT_TABLE_TIMEZONES', 'timezones'),
             'tags' => env('COMMERCE_SUPPORT_TABLE_TAGS', 'tags'),
             'taggables' => env('COMMERCE_SUPPORT_TABLE_TAGGABLES', 'taggables'),
 

@@ -19,7 +19,6 @@ final readonly class SeedLanguagesAction
             throw new RuntimeException('Language data file must return an array.');
         }
 
-        $table = config('commerce-support.database.tables.languages', 'languages');
         $now = CarbonImmutable::now()->toIso8601ZuluString();
         $result = ['created' => 0, 'updated' => 0, 'skipped' => 0];
 
@@ -45,8 +44,8 @@ final readonly class SeedLanguagesAction
             return $result;
         }
 
-        return DB::transaction(function () use ($table, $now, $valid, $result): array {
-            $existing = DB::table($table)->whereIn('code', array_keys($valid))->get()->keyBy('code');
+        return DB::transaction(function () use ($now, $valid, $result): array {
+            $existing = DB::table('languages')->whereIn('code', array_keys($valid))->get()->keyBy('code');
 
             $inserts = [];
             $updates = [];
@@ -76,11 +75,11 @@ final readonly class SeedLanguagesAction
             }
 
             foreach (array_chunk($inserts, 500) as $chunk) {
-                $result['created'] += DB::table($table)->insertOrIgnore($chunk);
+                $result['created'] += DB::table('languages')->insertOrIgnore($chunk);
             }
 
             foreach (array_chunk($updates, 500) as $chunk) {
-                DB::table($table)->upsert($chunk, ['code'], ['name', 'native', 'dir', 'updated_at']);
+                DB::table('languages')->upsert($chunk, ['code'], ['name', 'native', 'dir', 'updated_at']);
             }
 
             $result['updated'] = count($updates);

@@ -30,7 +30,7 @@ use Illuminate\Support\Carbon;
  * @property-read Model|Eloquent $user
  * @property-read Model|Eloquent|null $searchable
  */
-class SavedSearch extends Model
+final class SavedSearch extends Model
 {
     use HasFactory;
     use HasUuids;
@@ -51,10 +51,7 @@ class SavedSearch extends Model
         'notify' => 'daily',
     ];
 
-    public function getTable(): string
-    {
-        return config('commerce-support.database.tables.saved_searches', 'saved_searches');
-    }
+    protected $table = 'saved_searches';
 
     protected function casts(): array
     {

@@ -23,12 +23,7 @@ return [
         // Morph key type: 'uuid', 'ulid', or 'int'
         'morph_key_type' => env('COMMERCE_MORPH_KEY_TYPE', 'uuid'),
         'tables' => [
-            'saved_searches' => env('COMMERCE_SUPPORT_TABLE_SAVED_SEARCHES', 'saved_searches'),
             'reports' => env('COMMERCE_SUPPORT_TABLE_REPORTS', 'reports'),
-            'notification_preferences' => env('COMMERCE_SUPPORT_TABLE_NOTIFICATION_PREFERENCES', 'notification_preferences'),
-            'languages' => env('COMMERCE_SUPPORT_TABLE_LANGUAGES', 'languages'),
-            'currencies' => env('COMMERCE_SUPPORT_TABLE_CURRENCIES', 'currencies'),
-            'timezones' => env('COMMERCE_SUPPORT_TABLE_TIMEZONES', 'timezones'),
             'tags' => env('COMMERCE_SUPPORT_TABLE_TAGS', 'tags'),
             'taggables' => env('COMMERCE_SUPPORT_TABLE_TAGGABLES', 'taggables'),
         ],
@@ -123,21 +118,21 @@ Controls the Schema default morph key type for polymorphic relationships. It app
 
 #### `tables`
 
-Physical table names for the shared reference tables. Every model reads its own
-name from this map (`getTable()`), so remapping here also remaps the matching
-migrations.
+Physical table names for the remaining config-remappable tables (`reports`,
+`tags`, `taggables`). The other shared tables (`saved_searches`,
+`notification_preferences`, `languages`, `currencies`, `timezones`,
+`slug_redirects`) use canonical logical table names on their models and
+migrations and are no longer remappable through this map.
 
-**Default:** `saved_searches`, `reports`, `notification_preferences`,
-`languages`, `currencies`, `timezones`, `tags`, `taggables`
+> **Breaking change:** hosts that remapped `saved_searches`,
+> `notification_preferences`, `languages`, `currencies`, `timezones`, or
+> `slug_redirects` through `commerce-support.database.tables` must rename
+> those tables to the canonical names above (or rename in the opposite
+> direction in their database) before upgrading. The
+> `COMMERCE_SUPPORT_TABLE_*` environment variables for these tables are
+> removed.
 
-```php
-'database' => [
-    'tables' => [
-        'currencies' => 'currencies',
-        'languages' => 'languages',
-    ],
-],
-```
+**Default:** `reports`, `tags`, `taggables`
 
 ### Owner Settings
 
@@ -348,9 +343,6 @@ Supported item keys are `visible`, `hidden`, `group`, `parent_item`, and `sort`.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `COMMERCE_MORPH_KEY_TYPE` | `uuid` | Polymorphic key type |
-| `COMMERCE_SUPPORT_TABLE_LANGUAGES` | `languages` | Shared language reference table |
-| `COMMERCE_SUPPORT_TABLE_CURRENCIES` | `currencies` | Shared currency reference table |
-| `COMMERCE_SUPPORT_TABLE_TIMEZONES` | `timezones` | Shared timezone reference table |
 | `COMMERCE_DEFAULT_CURRENCY` | `MYR` | Default currency code used by `MoneyNormalizer::format()`, `FormatsMoney`, and `currency_symbol()` |
 | `COMMERCE_EXCHANGE_RATE_BASE` | `USD` | Reporting base currency for static exchange rates |
 | `COMMERCE_OWNER_ENABLED` | `false` | Global owner scope default; requires a concrete owner resolver when enabled |
@@ -362,9 +354,7 @@ Supported item keys are `visible`, `hidden`, `group`, `parent_item`, and `sort`.
 | `COMMERCE_OWNER_TEAM_TYPE` | `null` | Optional owner team morph class |
 | `COMMERCE_TARGETING_TRUST_PROXY_HEADERS` | `false` | Allow proxy/CDN headers to steer targeting resolution |
 | `COMMERCE_FILESYSTEM_DISK` | `null` | Disk used by `OwnerFilesystem` |
-| `COMMERCE_SUPPORT_TABLE_SAVED_SEARCHES` | `saved_searches` | Shared saved-search table |
 | `COMMERCE_SUPPORT_TABLE_REPORTS` | `reports` | Shared report table |
-| `COMMERCE_SUPPORT_TABLE_NOTIFICATION_PREFERENCES` | `notification_preferences` | Shared notification-preference table |
 | `COMMERCE_SUPPORT_TABLE_TAGS` | `tags` | Shared tag table |
 | `COMMERCE_SUPPORT_TABLE_TAGGABLES` | `taggables` | Shared taggable pivot table |
 

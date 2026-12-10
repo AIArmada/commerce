@@ -11,7 +11,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = config('commerce-support.database.tables.slug_redirects', 'slug_redirects');
+        $tableName = 'slug_redirects';
 
         if (Schema::hasTable($tableName)) {
             return;

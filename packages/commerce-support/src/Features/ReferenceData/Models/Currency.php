@@ -7,7 +7,7 @@ namespace AIArmada\CommerceSupport\Features\ReferenceData\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
-class Currency extends Model
+final class Currency extends Model
 {
     use HasUuids;
 
@@ -22,10 +22,7 @@ class Currency extends Model
         'thousands_separator',
     ];
 
-    public function getTable(): string
-    {
-        return config('commerce-support.database.tables.currencies', 'currencies');
-    }
+    protected $table = 'currencies';
 
     protected function casts(): array
     {

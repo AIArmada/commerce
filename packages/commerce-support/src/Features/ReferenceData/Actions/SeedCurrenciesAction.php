@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\CommerceSupport\Features\ReferenceData\Actions;
 
-use AIArmada\CommerceSupport\Features\ReferenceData\Models\Currency;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -22,7 +21,6 @@ final readonly class SeedCurrenciesAction
             throw new RuntimeException('Currency data file must return an array.');
         }
 
-        $table = (new Currency)->getTable();
         $now = CarbonImmutable::now()->toIso8601ZuluString();
         $result = ['created' => 0, 'updated' => 0, 'skipped' => 0];
 
@@ -52,8 +50,8 @@ final readonly class SeedCurrenciesAction
             return $result;
         }
 
-        return DB::transaction(function () use ($table, $now, $valid, $result): array {
-            $existing = DB::table($table)->whereIn('code', array_keys($valid))->get()->keyBy('code');
+        return DB::transaction(function () use ($now, $valid, $result): array {
+            $existing = DB::table('currencies')->whereIn('code', array_keys($valid))->get()->keyBy('code');
 
             $inserts = [];
             $updates = [];
@@ -79,11 +77,11 @@ final readonly class SeedCurrenciesAction
             }
 
             foreach (array_chunk($inserts, 500) as $chunk) {
-                $result['created'] += DB::table($table)->insertOrIgnore($chunk);
+                $result['created'] += DB::table('currencies')->insertOrIgnore($chunk);
             }
 
             foreach (array_chunk($updates, 500) as $chunk) {
-                DB::table($table)->upsert($chunk, ['code'], [
+                DB::table('currencies')->upsert($chunk, ['code'], [
                     'name', 'symbol', 'symbol_native', 'precision',
                     'symbol_first', 'decimal_mark', 'thousands_separator',
                     'updated_at',

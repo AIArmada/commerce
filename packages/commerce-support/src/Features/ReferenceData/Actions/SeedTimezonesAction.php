@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\CommerceSupport\Features\ReferenceData\Actions;
 
-use AIArmada\CommerceSupport\Features\ReferenceData\Models\Timezone;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -22,7 +21,6 @@ final readonly class SeedTimezonesAction
             throw new RuntimeException('Timezone data file must return an array.');
         }
 
-        $table = (new Timezone)->getTable();
         $now = CarbonImmutable::now()->toIso8601ZuluString();
         $result = ['created' => 0, 'updated' => 0, 'skipped' => 0];
 
@@ -43,8 +41,8 @@ final readonly class SeedTimezonesAction
             return $result;
         }
 
-        return DB::transaction(function () use ($table, $now, $valid, $result): array {
-            $existingNames = array_fill_keys(DB::table($table)
+        return DB::transaction(function () use ($now, $valid, $result): array {
+            $existingNames = array_fill_keys(DB::table('timezones')
                 ->whereIn('name', array_keys($valid))
                 ->pluck('name')
                 ->all(), true);
@@ -66,7 +64,7 @@ final readonly class SeedTimezonesAction
             }
 
             foreach (array_chunk($inserts, 500) as $chunk) {
-                $result['created'] += DB::table($table)->insertOrIgnore($chunk);
+                $result['created'] += DB::table('timezones')->insertOrIgnore($chunk);
             }
 
             return $result;

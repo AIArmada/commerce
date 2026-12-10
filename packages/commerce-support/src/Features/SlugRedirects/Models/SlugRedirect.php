@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property CarbonImmutable|null $last_redirected_at
  * @property int $redirect_count
  */
-class SlugRedirect extends Model
+final class SlugRedirect extends Model
 {
     use HasUuids;
 
@@ -30,10 +30,7 @@ class SlugRedirect extends Model
         'source_slug', 'source_path', 'destination_slug', 'destination_path',
     ];
 
-    public function getTable(): string
-    {
-        return config('commerce-support.database.tables.slug_redirects', 'slug_redirects');
-    }
+    protected $table = 'slug_redirects';
 
     protected function casts(): array
     {

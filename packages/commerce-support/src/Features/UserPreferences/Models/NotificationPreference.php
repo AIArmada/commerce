@@ -49,10 +49,7 @@ final class NotificationPreference extends Model
         'meta',
     ];
 
-    public function getTable(): string
-    {
-        return config('commerce-support.database.tables.notification_preferences', 'notification_preferences');
-    }
+    protected $table = 'notification_preferences';
 
     protected function casts(): array
     {
