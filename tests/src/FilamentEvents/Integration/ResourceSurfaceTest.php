@@ -341,44 +341,32 @@ it('keeps the current event resources owner scoped', function (): void {
         ->and($ownerBIds['changeLogs'])->toBe([$ownerBGraph['changeLog']->id]);
 });
 
-final class FilamentOwnerScopeDisabledEvent extends Event
-{
-    protected static bool $ownerScopeEnabled = false;
-}
-
-final class FilamentOwnerScopeCustomColumnsEvent extends Event
-{
-    protected static string $ownerScopeOwnerTypeColumn = 'host_owner_type';
-
-    protected static string $ownerScopeOwnerIdColumn = 'host_owner_id';
-}
-
-it('keeps event and occurrence resources unscoped with an explicitly unscoped event model', function (): void {
+it('keeps event and occurrence resources unscoped when event owner scoping is disabled', function (): void {
     config()->set([
         'commerce-support.owner.enabled' => true,
-        'events.owner.enabled' => true,
-        'events.models.event' => FilamentOwnerScopeDisabledEvent::class,
+        'events.owner.enabled' => false,
     ]);
     app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
 
-    $event = FilamentOwnerScopeDisabledEvent::query()->create(Event::factory()->raw());
+    $event = Event::query()->create(Event::factory()->raw());
     $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
 
     expect(EventResource::getEloquentQuery()->whereKey($event->id)->exists())->toBeTrue()
         ->and(EventOccurrenceResource::getEloquentQuery()->whereKey($occurrence->id)->exists())->toBeTrue();
 });
 
-it('builds slug uniqueness rules from the configured event model owner columns', function (): void {
+it('builds slug uniqueness rules from the configured event owner columns', function (): void {
     config()->set([
         'commerce-support.owner.enabled' => true,
         'events.owner.enabled' => true,
-        'events.models.event' => FilamentOwnerScopeCustomColumnsEvent::class,
+        'events.owner.owner_type_column' => 'host_owner_type',
+        'events.owner.owner_id_column' => 'host_owner_id',
     ]);
 
     $owner = User::factory()->create();
 
     OwnerContext::withOwner($owner, function (): void {
-        $schema = EventResource::form(Schema::make(filamentEvents_makeSchemaLivewire())->model(FilamentOwnerScopeCustomColumnsEvent::class));
+        $schema = EventResource::form(Schema::make(filamentEvents_makeSchemaLivewire())->model(Event::class));
         $slug = collect($schema->getFlatComponents())->first(fn (Component $component): bool => $component instanceof TextInput && $component->getName() === 'slug');
 
         expect($slug)->toBeInstanceOf(TextInput::class);
@@ -390,15 +378,14 @@ it('builds slug uniqueness rules from the configured event model owner columns',
     });
 });
 
-it('builds an unscoped slug uniqueness rule when the configured event model disables owner scoping', function (): void {
+it('builds an unscoped slug uniqueness rule when event owner scoping is disabled', function (): void {
     config()->set([
         'commerce-support.owner.enabled' => true,
-        'events.owner.enabled' => true,
-        'events.models.event' => FilamentOwnerScopeDisabledEvent::class,
+        'events.owner.enabled' => false,
     ]);
     app()->instance(OwnerResolverInterface::class, new NullOwnerResolver);
 
-    $schema = EventResource::form(Schema::make(filamentEvents_makeSchemaLivewire())->model(FilamentOwnerScopeDisabledEvent::class));
+    $schema = EventResource::form(Schema::make(filamentEvents_makeSchemaLivewire())->model(Event::class));
     $slug = collect($schema->getFlatComponents())->first(fn (Component $component): bool => $component instanceof TextInput && $component->getName() === 'slug');
 
     expect($slug)->toBeInstanceOf(TextInput::class);

@@ -12,51 +12,11 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Taxonomy\Actions\ManageEventTermAction;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Venues\Models\Venue;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
-
-final class FormExtensionEvent extends Event
-{
-    protected $fillable = [
-        'title', 'slug', 'summary', 'description',
-        'type', 'schedule_kind', 'status', 'visibility', 'delivery_mode',
-        'timezone', 'default_venue_id',
-        'pricing_mode', 'registration_mode', 'issue_passes_for_free',
-        'status_reason', 'metadata',
-        'owner_type', 'owner_id', 'published_at', 'host_note',
-    ];
-}
-
-final class FormExtensionOccurrence extends EventOccurrence
-{
-    protected $fillable = [
-        'event_id',
-        'title', 'slug',
-        'starts_at', 'ends_at', 'timezone',
-        'status', 'visibility', 'delivery_mode', 'capacity', 'is_featured',
-        'pricing_mode', 'registration_mode', 'issue_passes_for_free',
-        'published_at', 'delayed_at', 'postponed_at', 'rescheduled_at',
-        'cancelled_at', 'completed_at', 'archived_at',
-        'rescheduled_from_occurrence_id', 'rescheduled_to_occurrence_id',
-        'status_reason', 'metadata', 'host_note',
-    ];
-}
 
 beforeEach(function (): void {
     config()->set('events.owner.enabled', false);
-
-    Schema::table((new FormExtensionEvent)->getTable(), function (Blueprint $table): void {
-        $table->string('host_note')->nullable();
-    });
-
-    Schema::table((new FormExtensionOccurrence)->getTable(), function (Blueprint $table): void {
-        $table->string('host_note')->nullable();
-    });
-
-    config()->set('events.models.event', FormExtensionEvent::class);
-    config()->set('events.models.occurrence', FormExtensionOccurrence::class);
 });
 
 it('persists supported event extension attributes without exposing owner or lifecycle fields', function (): void {
@@ -71,22 +31,22 @@ it('persists supported event extension attributes without exposing owner or life
         $event = $action->save(null, [
             'title' => 'Extension Event',
             'slug' => 'extension-event',
-            'host_note' => 'created by host extension',
+            'metadata' => ['host_note' => 'created by host extension'],
             'default_venue_id' => $venue->id,
         ], $owner);
 
-        expect($event)->toBeInstanceOf(FormExtensionEvent::class)
-            ->and($event->host_note)->toBe('created by host extension')
+        expect($event)->toBeInstanceOf(Event::class)
+            ->and($event->metadata)->toBe(['host_note' => 'created by host extension'])
             ->and($event->default_venue_id)->toBe($venue->id);
 
         $updated = $action->save($event->id, [
-            'host_note' => 'updated by host extension',
+            'metadata' => ['host_note' => 'updated by host extension'],
             'owner_id' => $outsider->id,
             'status' => 'published',
             'published_at' => now(),
         ], $owner);
 
-        expect($updated->host_note)->toBe('updated by host extension')
+        expect($updated->metadata)->toBe(['host_note' => 'updated by host extension'])
             ->and((string) $updated->owner_id)->toBe((string) $owner->id)
             ->and($updated->status->getValue())->toBe('draft')
             ->and($updated->published_at)->toBeNull();
@@ -127,13 +87,13 @@ it('persists supported occurrence extension attributes while protecting scope an
     $owner = User::factory()->create();
 
     OwnerContext::withOwner($owner, function (): void {
-        $event = FormExtensionEvent::query()->create([
+        $event = Event::query()->create([
             'title' => 'Parent Event',
             'slug' => 'parent-event',
             'status' => 'draft',
             'visibility' => 'public',
         ]);
-        $other = FormExtensionEvent::query()->create([
+        $other = Event::query()->create([
             'title' => 'Other Event',
             'slug' => 'other-event',
             'status' => 'draft',
@@ -142,15 +102,15 @@ it('persists supported occurrence extension attributes while protecting scope an
 
         $occurrence = app(CreateEventOccurrenceAction::class)->handle($event, [
             'title' => 'Extension Occurrence',
-            'host_note' => 'created by host extension',
+            'metadata' => ['host_note' => 'created by host extension'],
             'is_featured' => true,
             'event_id' => $other->id,
             'published_at' => now(),
             'status_reason' => 'forged',
         ]);
 
-        expect($occurrence)->toBeInstanceOf(FormExtensionOccurrence::class)
-            ->and($occurrence->host_note)->toBe('created by host extension')
+        expect($occurrence)->toBeInstanceOf(EventOccurrence::class)
+            ->and($occurrence->metadata)->toBe(['host_note' => 'created by host extension'])
             ->and($occurrence->is_featured)->toBeTrue()
             ->and($occurrence->event_id)->toBe($event->id)
             ->and($occurrence->status->getValue())->toBe(EventOccurrence::SCHEDULED)
@@ -160,13 +120,13 @@ it('persists supported occurrence extension attributes while protecting scope an
         $publishedAt = $occurrence->published_at;
 
         $updated = app(UpdateEventOccurrenceAction::class)->handle($occurrence, [
-            'host_note' => 'updated by host extension',
+            'metadata' => ['host_note' => 'updated by host extension'],
             'event_id' => $other->id,
             'published_at' => now(),
             'status_reason' => 'forged',
         ])['occurrence'];
 
-        expect($updated->host_note)->toBe('updated by host extension')
+        expect($updated->metadata)->toBe(['host_note' => 'updated by host extension'])
             ->and($updated->event_id)->toBe($event->id)
             ->and($updated->published_at)->toBe($publishedAt)
             ->and($updated->status_reason)->toBeNull();

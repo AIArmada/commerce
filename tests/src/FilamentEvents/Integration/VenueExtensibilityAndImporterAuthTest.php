@@ -27,10 +27,6 @@ use Filament\Tables\Table;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Gate;
 
-final class ConfiguredCustomVenue extends Venue {}
-
-final class ConfiguredCustomVenueSpace extends VenueSpace {}
-
 final class TestVenueRelationManager extends RelationManager
 {
     protected static string $relationship = 'spaces';
@@ -95,9 +91,7 @@ final class DenyRegistrationImportPolicy
     }
 }
 
-it('resolves configured venue models, navigation groups, and relation managers', function (): void {
-    config()->set('events.models.venue', ConfiguredCustomVenue::class);
-    config()->set('events.models.venue_space', ConfiguredCustomVenueSpace::class);
+it('resolves final venue models, navigation groups, and relation managers', function (): void {
     config()->set('filament-events.navigation.group', 'Events');
     config()->set('filament-events.resources.navigation_group.venue', 'Places');
     config()->set('filament-events.resources.navigation_group.venue_space', 'Places');
@@ -110,12 +104,12 @@ it('resolves configured venue models, navigation groups, and relation managers',
         'MissingClass',
     ]);
 
-    expect(ModelResolver::venueClass())->toBe(ConfiguredCustomVenue::class)
-        ->and(ModelResolver::venueSpaceClass())->toBe(ConfiguredCustomVenueSpace::class)
-        ->and(VenueResource::getModel())->toBe(ConfiguredCustomVenue::class)
-        ->and(VenueSpaceResource::getModel())->toBe(ConfiguredCustomVenueSpace::class)
-        ->and(VenueImporter::getModel())->toBe(ConfiguredCustomVenue::class)
-        ->and(VenueExporter::getModel())->toBe(ConfiguredCustomVenue::class)
+    expect(ModelResolver::venueClass())->toBe(Venue::class)
+        ->and(ModelResolver::venueSpaceClass())->toBe(VenueSpace::class)
+        ->and(VenueResource::getModel())->toBe(Venue::class)
+        ->and(VenueSpaceResource::getModel())->toBe(VenueSpace::class)
+        ->and(VenueImporter::getModel())->toBe(Venue::class)
+        ->and(VenueExporter::getModel())->toBe(Venue::class)
         ->and(VenueResource::getNavigationGroup())->toBe('Places')
         ->and(VenueSpaceResource::getNavigationGroup())->toBe('Places')
         ->and(VenueResource::getRelations())->toBe([TestVenueRelationManager::class])

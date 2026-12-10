@@ -71,17 +71,12 @@ it('generates valid occurrence ranges including explicit start overrides', funct
     expect($occurrence->ends_at->equalTo($occurrence->starts_at->addHours(2)))->toBeTrue();
 });
 
-it('resolves configured registration subclasses and rejects unrelated models', function (): void {
-    $registration = new class extends EventRegistration {};
-
-    config()->set('events.models.registration', $registration::class);
-
-    expect(ModelResolver::registrationClass())->toBe($registration::class);
+it('resolves the final registration model regardless of removed config', function (): void {
+    expect(ModelResolver::registrationClass())->toBe(EventRegistration::class);
 
     $unrelated = new class extends Model {};
 
     config()->set('events.models.registration', $unrelated::class);
 
-    expect(fn (): string => ModelResolver::registrationClass())
-        ->toThrow(RuntimeException::class, 'must be ' . EventRegistration::class);
+    expect(ModelResolver::registrationClass())->toBe(EventRegistration::class);
 });

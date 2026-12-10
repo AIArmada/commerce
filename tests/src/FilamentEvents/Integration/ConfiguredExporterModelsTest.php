@@ -14,42 +14,28 @@ use AIArmada\FilamentEvents\EntryPoints\Exporters\EventOccurrenceExporter;
 use AIArmada\FilamentEvents\EntryPoints\Exporters\EventRegistrationExporter;
 use AIArmada\FilamentEvents\EntryPoints\Exporters\EventSessionExporter;
 
-final class ExportConfiguredEvent extends Event {}
+it('resolves final models for event exports regardless of removed config', function (string $key, string $exporter, string $model, string $ignored): void {
+    config()->set('events.models.' . $key, $ignored);
 
-final class ExportConfiguredOccurrence extends EventOccurrence {}
+    expect($exporter::getModel())->toBe($model);
 
-final class ExportConfiguredSession extends EventSession {}
+    config()->set('events.models.' . $key, $model);
 
-final class ExportConfiguredRegistration extends EventRegistration {}
-
-final class ExportConfiguredAttendance extends EventAttendance {}
-
-it('resolves configured models for event exports without caching the binding', function (string $key, string $exporter, string $default, string $configured): void {
-    config()->set('events.models.' . $key, $default);
-
-    expect($exporter::getModel())->toBe($default);
-
-    config()->set('events.models.' . $key, $configured);
-
-    expect($exporter::getModel())->toBe($configured);
-
-    config()->set('events.models.' . $key, $default);
-
-    expect($exporter::getModel())->toBe($default);
+    expect($exporter::getModel())->toBe($model);
 })->with([
-    'event' => ['event', EventExporter::class, Event::class, ExportConfiguredEvent::class],
-    'occurrence' => ['occurrence', EventOccurrenceExporter::class, EventOccurrence::class, ExportConfiguredOccurrence::class],
-    'session' => ['session', EventSessionExporter::class, EventSession::class, ExportConfiguredSession::class],
-    'registration' => ['registration', EventRegistrationExporter::class, EventRegistration::class, ExportConfiguredRegistration::class],
-    'attendance' => ['attendance', EventAttendanceExporter::class, EventAttendance::class, ExportConfiguredAttendance::class],
+    'event' => ['event', EventExporter::class, Event::class, EventRegistration::class],
+    'occurrence' => ['occurrence', EventOccurrenceExporter::class, EventOccurrence::class, EventSession::class],
+    'session' => ['session', EventSessionExporter::class, EventSession::class, EventOccurrence::class],
+    'registration' => ['registration', EventRegistrationExporter::class, EventRegistration::class, Event::class],
+    'attendance' => ['attendance', EventAttendanceExporter::class, EventAttendance::class, Event::class],
 ]);
 
-it('rejects incompatible catalog model bindings before reads or writes', function (string $key, string $wrongModel): void {
+it('ignores incompatible removed catalog bindings and returns final models', function (string $key, string $wrongModel, string $model): void {
     config()->set('events.models.' . $key, $wrongModel);
 
-    expect(fn () => ModelResolver::resolve($key))->toThrow(RuntimeException::class);
+    expect(ModelResolver::resolve($key))->toBe($model);
 })->with([
-    'event' => ['event', EventRegistration::class],
-    'occurrence' => ['occurrence', EventSession::class],
-    'session' => ['session', EventOccurrence::class],
+    'event' => ['event', EventRegistration::class, Event::class],
+    'occurrence' => ['occurrence', EventSession::class, EventOccurrence::class],
+    'session' => ['session', EventOccurrence::class, EventSession::class],
 ]);

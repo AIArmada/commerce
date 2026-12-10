@@ -29,12 +29,6 @@ use Illuminate\Support\Facades\Storage;
 use Spatie\MediaLibrary\Support\FileNamer\DefaultFileNamer;
 use Spatie\MediaLibrary\Support\PathGenerator\DefaultPathGenerator;
 
-final class CloneConfiguredEvent extends Event {}
-
-final class CloneConfiguredOccurrence extends EventOccurrence {}
-
-final class CloneConfiguredSession extends EventSession {}
-
 beforeEach(function (): void {
     config()->set('events.owner.enabled', false);
 });
@@ -543,18 +537,17 @@ it('rejects mismatched occurrence scopes before copying contents', function (): 
     ))->toThrow(ModelNotFoundException::class);
 });
 
-it('uses the configured event model when cloning', function (): void {
+it('clones through the final event model', function (): void {
     $event = Event::factory()->create();
-    config()->set('events.models.event', CloneConfiguredEvent::class);
 
     $clone = app(CloneEventAction::class)->handle($event);
 
-    expect($clone)->toBeInstanceOf(CloneConfiguredEvent::class)
+    expect($clone)->toBeInstanceOf(Event::class)
         ->and($clone->id)->not->toBe($event->id);
 
     $id = app(EventCloneService::class)->cloneEvent($event->id);
 
-    expect(CloneConfiguredEvent::query()->findOrFail($id)->id)->not->toBe($event->id);
+    expect(Event::query()->findOrFail($id)->id)->not->toBe($event->id);
 });
 
 it('restores each event template session into its original occurrence', function (): void {
@@ -576,14 +569,13 @@ it('restores each event template session into its original occurrence', function
         ->and($dayTwo->sessions()->firstOrFail()->sort_order)->toBe(7);
 });
 
-it('restores an event template using the configured event model', function (): void {
+it('restores an event template through the final event model', function (): void {
     $event = Event::factory()->create();
     EventOccurrence::factory()->create(['event_id' => $event->id]);
     $template = app(SaveEventTemplateAction::class)->createFromEvent($event);
-    config()->set('events.models.event', CloneConfiguredEvent::class);
 
     $id = app(EventTemplateService::class)->createFromTemplate($template->id);
-    $restored = CloneConfiguredEvent::query()->findOrFail($id);
+    $restored = Event::query()->findOrFail($id);
 
     expect($restored->occurrences()->count())->toBe(1);
 });
@@ -661,7 +653,7 @@ it('clones nested location scopes to the corresponding cloned occurrence and ses
         ->and($locations['Session hall']->event_session_id)->toBe($clonedSession->id);
 });
 
-it('creates and clones occurrences and sessions through configured models', function (): void {
+it('creates and clones occurrences and sessions through final models', function (): void {
     $event = Event::factory()->create();
     $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
     $session = EventSession::factory()->create([
@@ -669,16 +661,11 @@ it('creates and clones occurrences and sessions through configured models', func
         'event_occurrence_id' => $occurrence->id,
     ]);
 
-    config([
-        'events.models.occurrence' => CloneConfiguredOccurrence::class,
-        'events.models.session' => CloneConfiguredSession::class,
-    ]);
-
     $created = [];
-    CloneConfiguredOccurrence::created(function (CloneConfiguredOccurrence $record) use (&$created): void {
+    EventOccurrence::created(function (EventOccurrence $record) use (&$created): void {
         $created[] = (string) $record->getKey();
     });
-    CloneConfiguredSession::created(function (CloneConfiguredSession $record) use (&$created): void {
+    EventSession::created(function (EventSession $record) use (&$created): void {
         $created[] = (string) $record->getKey();
     });
 
@@ -687,22 +674,22 @@ it('creates and clones occurrences and sessions through configured models', func
     $sessionId = $service->cloneSession((string) $session->getKey(), ['clone_children' => false]);
 
     expect($created)->toBe([$occurrenceId, $sessionId])
-        ->and($event->occurrences()->getRelated())->toBeInstanceOf(CloneConfiguredOccurrence::class)
-        ->and($event->primaryOccurrence()->getRelated())->toBeInstanceOf(CloneConfiguredOccurrence::class)
-        ->and($event->sessions()->getRelated())->toBeInstanceOf(CloneConfiguredSession::class)
-        ->and($occurrence->sessions()->getRelated())->toBeInstanceOf(CloneConfiguredSession::class)
-        ->and($session->occurrence()->getRelated())->toBeInstanceOf(CloneConfiguredOccurrence::class);
+        ->and($event->occurrences()->getRelated())->toBeInstanceOf(EventOccurrence::class)
+        ->and($event->primaryOccurrence()->getRelated())->toBeInstanceOf(EventOccurrence::class)
+        ->and($event->sessions()->getRelated())->toBeInstanceOf(EventSession::class)
+        ->and($occurrence->sessions()->getRelated())->toBeInstanceOf(EventSession::class)
+        ->and($session->occurrence()->getRelated())->toBeInstanceOf(EventOccurrence::class);
 
     $nestedOccurrenceId = $service->cloneOccurrence((string) $occurrence->getKey());
-    $nestedOccurrence = CloneConfiguredOccurrence::query()->findOrFail($nestedOccurrenceId);
+    $nestedOccurrence = EventOccurrence::query()->findOrFail($nestedOccurrenceId);
     $nestedSessions = $nestedOccurrence->sessions()->get();
 
     expect($nestedSessions)->toHaveCount(2)
-        ->and($nestedSessions->first())->toBeInstanceOf(CloneConfiguredSession::class)
+        ->and($nestedSessions->first())->toBeInstanceOf(EventSession::class)
         ->and($created)->toContain($nestedOccurrenceId, ...$nestedSessions->modelKeys());
 });
 
-it('keeps explicit relationship keys when configured models have different class names', function (): void {
+it('keeps explicit relationship keys on final models', function (): void {
     $event = Event::factory()->create();
     $occurrence = EventOccurrence::factory()->create(['event_id' => $event->id]);
     $session = EventSession::factory()->create([
@@ -710,18 +697,12 @@ it('keeps explicit relationship keys when configured models have different class
         'event_occurrence_id' => $occurrence->id,
     ]);
 
-    config([
-        'events.models.event' => CloneConfiguredEvent::class,
-        'events.models.occurrence' => CloneConfiguredOccurrence::class,
-        'events.models.session' => CloneConfiguredSession::class,
-    ]);
+    $finalOccurrence = EventOccurrence::query()->findOrFail($occurrence->id);
+    $finalSession = EventSession::query()->findOrFail($session->id);
 
-    $configuredOccurrence = CloneConfiguredOccurrence::query()->findOrFail($occurrence->id);
-    $configuredSession = CloneConfiguredSession::query()->findOrFail($session->id);
-
-    expect($configuredOccurrence->event?->getKey())->toBe($event->id)
-        ->and($configuredSession->event?->getKey())->toBe($event->id)
-        ->and($configuredSession->occurrence?->getKey())->toBe($occurrence->id);
+    expect($finalOccurrence->event?->getKey())->toBe($event->id)
+        ->and($finalSession->event?->getKey())->toBe($event->id)
+        ->and($finalSession->occurrence?->getKey())->toBe($occurrence->id);
 });
 
 it('clones only explicitly selected event relations', function (): void {

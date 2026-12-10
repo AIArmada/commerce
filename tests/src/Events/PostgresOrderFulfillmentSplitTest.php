@@ -14,11 +14,6 @@ use AIArmada\Orders\States\Processing;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event as EventFacade;
 
-final class CrossConnectionChildRegistration extends EventRegistration
-{
-    protected $connection = 'pr43_child';
-}
-
 beforeEach(function (): void {
     $this->assertTrue(getenv('ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY') === 'true', 'Set ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY=true with PostgreSQL DB_* settings.');
 });
@@ -131,16 +126,12 @@ it('confirms registrations stored on a dedicated child connection', function ():
         );
 
         config([
-            'orders.database.connection' => null,
-            'events.models.registration' => CrossConnectionChildRegistration::class,
             'events.notifications.welcome.enabled' => false,
         ]);
 
-        DB::setDefaultConnection($environment->orderConnectionName());
-
         $order = splitFulfillmentOrder();
         $event = Event::factory()->create();
-        $registration = new CrossConnectionChildRegistration;
+        $registration = new EventRegistration;
         $registration->forceFill([
             'event_id' => $event->getKey(),
             'registration_no' => 'REG-CHILD-' . mb_strtoupper(fake()->bothify('??####')),
@@ -177,7 +168,6 @@ it('confirms registrations stored on a dedicated child connection', function ():
                 ->count())->toBe(0);
     } finally {
         config([
-            'events.models.registration' => null,
             'events.notifications.welcome.enabled' => true,
         ]);
         $environment->tearDown();

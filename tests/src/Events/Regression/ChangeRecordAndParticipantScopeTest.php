@@ -17,10 +17,8 @@ beforeEach(function (): void {
     config()->set('events.owner.enabled', false);
 });
 
-it('uses the canonical item foreign key for event update subclasses', function (): void {
-    $update = new class extends EventUpdate {};
-
-    expect($update->items()->getForeignKeyName())->toBe('event_update_id');
+it('uses the canonical item foreign key for event updates', function (): void {
+    expect((new EventUpdate)->items()->getForeignKeyName())->toBe('event_update_id');
 });
 
 it('records add and remove entries from the union of changed keys', function (): void {

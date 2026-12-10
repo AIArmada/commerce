@@ -11,10 +11,6 @@ use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\FilamentEvents\Resources\EventRegistrationParticipantResource;
 use Illuminate\Support\Facades\Gate;
 
-final class ParticipantScopedEvent extends Event {}
-
-final class ParticipantScopedRegistration extends EventRegistration {}
-
 final class DenyParticipantBadgePolicy
 {
     public function viewAny(): bool
@@ -47,12 +43,10 @@ it('hides the participant navigation badge when viewAny is denied', function ():
     expect(EventRegistrationParticipantResource::getNavigationBadge())->toBeNull();
 });
 
-it('scopes participant queries through configured registration and event models', function (): void {
+it('scopes participant queries through final registration and event models', function (): void {
     config()->set('events.owner.enabled', true);
     config()->set('events.owner.include_global', false);
     config()->set('events.owner.auto_assign_on_create', true);
-    config()->set('events.models.event', ParticipantScopedEvent::class);
-    config()->set('events.models.registration', ParticipantScopedRegistration::class);
 
     Gate::before(static fn (): bool => true);
 

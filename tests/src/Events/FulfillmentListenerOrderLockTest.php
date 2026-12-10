@@ -14,11 +14,6 @@ use AIArmada\Orders\States\Fraud;
 use AIArmada\Orders\States\Refunded;
 use Illuminate\Support\Facades\DB;
 
-class CrossConnectionEventRegistration extends EventRegistration
-{
-    protected $connection = 'secondary';
-}
-
 function eventFulfillmentLockOrder(): Order
 {
     return Order::factory()->paid()->create();
@@ -130,10 +125,11 @@ it('leaves registrations pending when the event owner does not match the persist
 
 it('fails closed when a split-connection listener starts inside an outer transaction', function (): void {
     config()->set('database.connections.secondary', config('database.connections.testing'));
-    config()->set('events.models.registration', CrossConnectionEventRegistration::class);
 
     $order = eventFulfillmentLockOrder();
     $registration = eventFulfillmentLockRegistration($order);
+
+    config()->set('orders.database.connection', 'secondary');
 
     expect(fn (): mixed => app(SyncEventOrderRegistrationsOnFulfillment::class)->handle(
         new OrderFulfillmentRequired($order, 'txn-connection', 'stripe')

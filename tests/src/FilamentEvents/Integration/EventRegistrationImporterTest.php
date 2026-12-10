@@ -13,8 +13,6 @@ use Filament\Actions\Imports\Models\Import;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Validation\ValidationException;
 
-final class ConfiguredEventRegistration extends EventRegistration {}
-
 beforeEach(function (): void {
     app()->bind(Authenticatable::class, User::class);
 });
@@ -77,9 +75,7 @@ it('rejects an unknown registration status during import', function (): void {
     expect(EventRegistration::query()->where('event_id', $event->getKey())->exists())->toBeFalse();
 });
 
-it('imports through the configured registration model', function (): void {
-    config(['events.models.registration' => ConfiguredEventRegistration::class]);
-
+it('imports through the final registration model', function (): void {
     $owner = OwnerContext::resolve();
 
     expect($owner)->toBeInstanceOf(Authenticatable::class);
@@ -103,12 +99,12 @@ it('imports through the configured registration model', function (): void {
         'source' => 'import',
     ]);
 
-    $registration = ConfiguredEventRegistration::query()
+    $registration = EventRegistration::query()
         ->where('event_id', $event->getKey())
         ->firstOrFail();
 
-    expect($registration)->toBeInstanceOf(ConfiguredEventRegistration::class)
-        ->and(EventRegistrationImporter::getModel())->toBe(ConfiguredEventRegistration::class);
+    expect($registration)->toBeInstanceOf(EventRegistration::class)
+        ->and(EventRegistrationImporter::getModel())->toBe(EventRegistration::class);
 });
 
 it('does not persist unmapped registration columns', function (): void {
