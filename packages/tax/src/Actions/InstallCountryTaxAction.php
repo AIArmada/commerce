@@ -9,6 +9,7 @@ use AIArmada\Tax\Data\InstallCountryTaxResultData;
 use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Persistence\TaxZoneAreaWriter;
 use AIArmada\Tax\Queries\ResolvePresetGeography;
 use AIArmada\Tax\Queries\TaxOwnerScope;
 use AIArmada\Tax\Services\TaxCountryRegistry;
@@ -22,6 +23,7 @@ final readonly class InstallCountryTaxAction
     public function __construct(
         private TaxCountryRegistry $registry,
         private ResolvePresetGeography $geography,
+        private TaxZoneAreaWriter $areas,
     ) {}
 
     public function execute(string $countryCode, bool $setAsDefault = false): InstallCountryTaxResultData
@@ -73,7 +75,7 @@ final readonly class InstallCountryTaxAction
                 unset($attributes['country_code'], $attributes['state_code'], $attributes['area_references']);
                 $zone = new TaxZone;
                 $this->persist($zone, array_replace($attributes, ['country_id' => $coverage['country_id'], 'state_id' => $coverage['state_id']]), $owner);
-                $zone->areas()->sync($coverage['area_ids']);
+                $this->areas->sync($zone, $coverage['area_ids']);
                 $newZones[$attributes['code']] = $zone->id;
                 $zonesCreated += 1;
             }

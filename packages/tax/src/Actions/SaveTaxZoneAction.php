@@ -6,6 +6,7 @@ namespace AIArmada\Tax\Actions;
 
 use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Persistence\TaxZoneAreaWriter;
 use AIArmada\Tax\Queries\TaxGeographyReferenceLock;
 use AIArmada\Tax\Queries\TaxOwnerScope;
 use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
@@ -15,6 +16,8 @@ use RuntimeException;
 
 final readonly class SaveTaxZoneAction
 {
+    public function __construct(private TaxZoneAreaWriter $areas) {}
+
     /**
      * @param  array<string, mixed>  $attributes
      */
@@ -66,7 +69,7 @@ final readonly class SaveTaxZoneAction
                 TaxGeographyReferenceLock::lockAreas($ids, $record->country_id, $record->getConnectionName());
 
                 if ($record->exists && $record->isDirty('country_id')) {
-                    $record->areas()->detach();
+                    $this->areas->detachAll($record);
                 }
             }
 
@@ -75,7 +78,7 @@ final readonly class SaveTaxZoneAction
             }
 
             if ($ids !== null) {
-                $record->areas()->sync($ids);
+                $this->areas->sync($record, $ids);
                 $record->unsetRelation('areas');
             }
 

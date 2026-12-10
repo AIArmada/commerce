@@ -11,35 +11,40 @@ use AIArmada\Tax\Queries\TaxGeographyReferenceLock;
 use AIArmada\Tax\Queries\TaxOwnerScope;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use LogicException;
 
 final class TaxZoneAreaPivot extends Pivot
 {
     protected $table = 'tax_zone_areas';
 
+    public function getTable(): string
+    {
+        return match (config('tax.database.tables.tax_zone_areas', 'tax_zone_areas')) {
+            'tax_zone_areas' => 'tax_zone_areas',
+            default => throw new LogicException('Unknown tax_zone_areas table name.'),
+        };
+    }
+
     /** @param array<string, mixed> $options */
     public function save(array $options = []): bool
     {
-        return $this->getConnection()->transaction(function () use ($options): bool {
-            $zone = $this->lockZone();
-            $areaId = $this->getAttribute('address_area_id');
+        $zone = $this->lockZone();
+        $areaId = $this->getAttribute('address_area_id');
 
-            if (! is_string($areaId)) {
-                throw new AuthorizationException('Invalid tax coverage area identity.');
-            }
+        if (! is_string($areaId)) {
+            throw new AuthorizationException('Invalid tax coverage area identity.');
+        }
 
-            TaxGeographyReferenceLock::lockAreas([$areaId], $zone->country_id, $this->getConnectionName());
+        TaxGeographyReferenceLock::lockAreas([$areaId], $zone->country_id, $this->getConnectionName());
 
-            return parent::save($options);
-        });
+        return parent::save($options);
     }
 
     public function delete(): int
     {
-        return $this->getConnection()->transaction(function (): int {
-            $this->lockZone();
+        $this->lockZone();
 
-            return parent::delete();
-        });
+        return parent::delete();
     }
 
     private function lockZone(): TaxZone

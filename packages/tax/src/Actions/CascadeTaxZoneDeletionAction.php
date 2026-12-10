@@ -9,12 +9,15 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Tax\Models\TaxExemption;
 use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
+use AIArmada\Tax\Persistence\TaxZoneAreaWriter;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 
 final readonly class CascadeTaxZoneDeletionAction
 {
+    public function __construct(private TaxZoneAreaWriter $areas) {}
+
     public function execute(TaxZone $zone): void
     {
         if ($zone->getConnection() !== (new TaxRate)->getConnection() || $zone->getConnection() !== (new TaxExemption)->getConnection()) {
@@ -83,7 +86,8 @@ final readonly class CascadeTaxZoneDeletionAction
                     ->whereNull('owner_id')
                     ->delete();
 
-                $zone->areas()->detach();
+                $this->areas->detachAll($zone);
+                $this->deleteZoneRow($zone);
 
                 return;
             }
@@ -109,12 +113,35 @@ final readonly class CascadeTaxZoneDeletionAction
                 ->where('owner_id', $zone->owner_id)
                 ->delete();
 
-            $zone->areas()->detach();
+            $this->areas->detachAll($zone);
+            $this->deleteZoneRow($zone);
 
             return;
         }
 
         $zone->rates()->delete();
-        $zone->areas()->detach();
+        $this->areas->detachAll($zone);
+        $this->deleteZoneRow($zone);
+    }
+
+    private function deleteZoneRow(TaxZone $zone): void
+    {
+        if ($zone->owner_type === null && $zone->owner_id === null) {
+            $deleted = $zone->getConnection()->table('tax_zones')
+                ->where('id', $zone->getKey())
+                ->whereNull('owner_type')
+                ->whereNull('owner_id')
+                ->delete();
+        } else {
+            $deleted = $zone->getConnection()->table('tax_zones')
+                ->where('id', $zone->getKey())
+                ->where('owner_type', $zone->owner_type)
+                ->where('owner_id', $zone->owner_id)
+                ->delete();
+        }
+
+        if ($deleted !== 1) {
+            throw new AuthorizationException('Tax zone is not accessible in the current owner scope.');
+        }
     }
 }

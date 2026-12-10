@@ -269,7 +269,7 @@ final class TaxZone extends TaxModel implements Auditable
     {
         app(CascadeTaxZoneDeletionAction::class)->execute($this);
 
-        parent::performDeleteOnModel();
+        $this->exists = false;
 
         $this->getConnection()->afterCommit(self::clearResolverCache(...));
     }
