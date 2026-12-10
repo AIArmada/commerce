@@ -11,12 +11,8 @@ interface SegmentationApi
     /** @return class-string */
     public function segmentModelClass(): string;
 
-<<<<<<< HEAD
     /** @return class-string */
-    public function groupModelClass(): string;
-=======
     public function customerGroupModelClass(): string;
->>>>>>> c871f1a11 (Expose customer group model class through SegmentationApi)
 
     /** @param array<string, mixed> $attributes */
     public function createSegment(array $attributes): SegmentData;
