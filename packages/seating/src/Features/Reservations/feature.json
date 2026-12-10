@@ -1,17 +1,11 @@
 {
-  "schema": 1,
-  "name": "Reservations",
-  "owns": {
-    "table:seat_holds": [
-      "AIArmada\\Seating\\Features\\Reservations\\Actions\\EnsureSeatHoldAction",
-      "AIArmada\\Seating\\Features\\Reservations\\Actions\\ConvertHoldsToAllocationsAction",
-      "AIArmada\\Seating\\Features\\Reservations\\Actions\\ReleaseExpiredHoldsAction"
+    "schema": 1,
+    "name": "Reservations",
+    "owns": [
+        "table:seat_holds",
+        "table:seat_allocations"
     ],
-    "table:seat_allocations": [
-      "AIArmada\\Seating\\Features\\Reservations\\Actions\\ConvertHoldsToAllocationsAction",
-      "AIArmada\\Seating\\Features\\Reservations\\Actions\\EnsureSectionAllocationAction",
-      "AIArmada\\Seating\\Features\\Reservations\\Actions\\ReleaseAllocationsAction"
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  },
-  "extensions": {}
 }

@@ -1,26 +1,13 @@
 {
-  "schema": 1,
-  "name": "Maps",
-  "owns": {
-    "table:seat_maps": [
-      "AIArmada\\Seating\\Features\\Maps\\Actions\\SaveSeatMap",
-      "AIArmada\\Seating\\Features\\Maps\\Actions\\DeleteSeatMap",
-      "AIArmada\\Seating\\Features\\Maps\\Actions\\ManageSeatMapAttachment",
-      "AIArmada\\Seating\\Features\\Maps\\Actions\\CreateAdmissionSeatMap"
+    "schema": 1,
+    "name": "Maps",
+    "owns": [
+        "table:seat_maps",
+        "table:seat_sections",
+        "table:seats",
+        "store:seating.layout"
     ],
-    "table:seat_sections": [
-      "AIArmada\\Seating\\Features\\Maps\\Actions\\DeleteSeatMap",
-      "AIArmada\\Seating\\Features\\Maps\\Actions\\DeleteSeatMapDependents",
-      "AIArmada\\Seating\\Features\\Maps\\Actions\\CreateAdmissionSeatMap"
-    ],
-    "table:seats": [
-      "AIArmada\\Seating\\Features\\Maps\\Actions\\DeleteSeatMap",
-      "AIArmada\\Seating\\Features\\Maps\\Actions\\DeleteSeatSectionDependents",
-      "AIArmada\\Seating\\Features\\Maps\\Actions\\CreateAdmissionSeatMap"
-    ],
-    "store:seating.layout": [
-      "AIArmada\\Seating\\Features\\Maps\\Persistence\\SeatMapLayoutCache"
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  },
-  "extensions": {}
 }

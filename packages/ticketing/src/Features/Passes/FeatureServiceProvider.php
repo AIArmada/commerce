@@ -20,22 +20,21 @@ use AIArmada\Ticketing\Features\Passes\Persistence\PassIssuer;
 use AIArmada\Ticketing\Features\Passes\Persistence\PassTransferWriter;
 use AIArmada\Ticketing\Features\Passes\Policies\PassTransferPolicy;
 use AIArmada\Ticketing\Features\Passes\Queries\EloquentPassesApi;
-use AIArmada\Ticketing\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Ticketing\Support\Integration\TicketingIntegration;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
-        $app->bind(PassesApi::class, EloquentPassesApi::class);
-        $app->bind(PassTransferServiceInterface::class, PassTransferWriter::class);
-        $app->bind(PassIssuerInterface::class, PassIssuer::class);
+        $this->app->bind(PassesApi::class, EloquentPassesApi::class);
+        $this->app->bind(PassTransferServiceInterface::class, PassTransferWriter::class);
+        $this->app->bind(PassIssuerInterface::class, PassIssuer::class);
     }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
         Gate::policy(Pass::class, PassTransferPolicy::class);
 

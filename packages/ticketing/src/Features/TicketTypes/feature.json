@@ -1,26 +1,13 @@
 {
-  "schema": 1,
-  "name": "TicketTypes",
-  "owns": {
-    "table:ticket_types": [
-      "AIArmada\\Ticketing\\Features\\TicketTypes\\Actions\\EnsureTicketTypeAction",
-      "AIArmada\\Ticketing\\Features\\TicketTypes\\Actions\\SaveTicketType",
-      "AIArmada\\Ticketing\\Features\\TicketTypes\\Actions\\DeleteTicketType",
-      "AIArmada\\Ticketing\\Features\\TicketTypes\\Actions\\DeleteTicketTypeDependents"
+    "schema": 1,
+    "name": "TicketTypes",
+    "owns": [
+        "table:ticket_types",
+        "table:ticket_type_components",
+        "table:ticket_type_products",
+        "table:ticket_type_seating_options"
     ],
-    "table:ticket_type_components": [
-      "AIArmada\\Ticketing\\Features\\TicketTypes\\Actions\\DeleteTicketType",
-      "AIArmada\\Ticketing\\Features\\TicketTypes\\Actions\\DeleteTicketTypeDependents"
-    ],
-    "table:ticket_type_products": [
-      "AIArmada\\Ticketing\\Features\\TicketTypes\\Actions\\DeleteTicketType",
-      "AIArmada\\Ticketing\\Features\\TicketTypes\\Actions\\DeleteTicketTypeDependents"
-    ],
-    "table:ticket_type_seating_options": [
-      "AIArmada\\Ticketing\\Features\\TicketTypes\\Actions\\DeleteTicketType",
-      "AIArmada\\Ticketing\\Features\\TicketTypes\\Actions\\DeleteTicketTypeDependents",
-      "AIArmada\\Ticketing\\Features\\TicketTypes\\Actions\\AttachTicketTypeSeatSection"
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  },
-  "extensions": {}
 }
