@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Authz\Features\Authorization\Actions;
 
+use Illuminate\Database\Connection;
 use Illuminate\Database\ConnectionInterface;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -22,7 +23,7 @@ final readonly class ForgetCachedPermissions
 
             $table = is_string($storeName) ? config("cache.stores.{$storeName}.table") : null;
 
-            if (is_string($table) && ! $connection->getSchemaBuilder()->hasTable($table)) {
+            if ($connection instanceof Connection && is_string($table) && ! $connection->getSchemaBuilder()->hasTable($table)) {
                 return;
             }
 
