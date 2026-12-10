@@ -8,7 +8,7 @@ use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\Fulfillment;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
-use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
+use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionWriteApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -18,7 +18,7 @@ final readonly class RecordNetworkConversion
 {
     public function __construct(
         private PostConversionLeg $postConversionLeg,
-        private AttributionApi $attribution,
+        private AttributionWriteApi $attribution,
         private SitesApi $sites,
         private Fulfillment $fulfillment,
         private FulfillConversionLeg $fulfillConversionLeg,

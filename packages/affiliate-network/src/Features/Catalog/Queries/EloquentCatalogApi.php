@@ -12,7 +12,6 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Actions\CreateCategory;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\CreateCreative;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\CreateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\DeleteCreative;
-use AIArmada\AffiliateNetwork\Features\Catalog\Actions\DeleteOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\PublishOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\SyncSiteOffers;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\UpdateCategory;
@@ -117,18 +116,6 @@ final class EloquentCatalogApi implements CatalogApi
     public function evaluateActivePromotion(OfferRecord $offer, CarbonImmutable $at): ?array
     {
         return $this->promotions->evaluate($offer, $at);
-    }
-
-    public function deleteOffersForSite(string $siteId): void
-    {
-        $offers = AffiliateOffer::query()
-            ->withoutGlobalScopes()
-            ->where('site_id', $siteId)
-            ->lazyById(500);
-
-        foreach ($offers as $offer) {
-            app(DeleteOffer::class)->execute($offer);
-        }
     }
 
     public function fallbackUrlForOffer(string $offerId): ?string

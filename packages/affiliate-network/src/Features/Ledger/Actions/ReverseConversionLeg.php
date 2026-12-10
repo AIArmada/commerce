@@ -8,9 +8,10 @@ use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Events\ConversionReversed;
-use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
+use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionWriteApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
+use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesWriteApi;
 use AIArmada\AffiliateNetwork\Platform\LedgerSourceRef;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
@@ -21,8 +22,9 @@ final readonly class ReverseConversionLeg
 {
     public function __construct(
         private SitesApi $sites,
-        private AttributionApi $attribution,
+        private AttributionWriteApi $attribution,
         private AffiliateIdentityResolver $identities,
+        private SitesWriteApi $sitesWrite,
         private ?NetworkLedger $ledger = null,
     ) {}
 
@@ -119,7 +121,7 @@ final readonly class ReverseConversionLeg
             $site = $locked->site_id === null ? null : $this->sites->findByIdUnscoped((string) $locked->site_id);
 
             if ($site !== null && $site->prepaidBalanceMinor !== null && $netCommission > 0) {
-                $this->sites->adjustPrepaidBalance((string) $site->id, $netCommission);
+                $this->sitesWrite->adjustPrepaidBalance((string) $site->id, $netCommission);
             }
 
             $this->voidLedgerPosting($locked, $reason);

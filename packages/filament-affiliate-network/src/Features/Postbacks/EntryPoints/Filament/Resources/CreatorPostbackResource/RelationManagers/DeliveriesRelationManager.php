@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliateNetwork\Features\Postbacks\EntryPoints\Filament\Resources\CreatorPostbackResource\RelationManagers;
 
 use AIArmada\AffiliateNetwork\Data\PostbackDeliveryStatus;
-use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksApi;
+use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksWriteApi;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -68,7 +68,7 @@ final class DeliveriesRelationManager extends RelationManager
                     ->visible(fn (Model $record): bool => $record->getAttribute('status') !== PostbackDeliveryStatus::Delivered)
                     ->action(function (Model $record): void {
                         try {
-                            $status = app(PostbacksApi::class)->retry((string) $record->getKey());
+                            $status = app(PostbacksWriteApi::class)->retry((string) $record->getKey());
 
                             $notification = Notification::make()
                                 ->title('Delivery retried')

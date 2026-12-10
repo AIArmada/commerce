@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Catalog;
 
+use AIArmada\AffiliateNetwork\Features\Catalog\Actions\EloquentCatalogWriteApi;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogWriteApi;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferNameQuery;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
@@ -19,6 +21,7 @@ final class FeatureModule implements FeatureModuleContract
     public function register(Application $app): void
     {
         $app->bind(CatalogApi::class, EloquentCatalogApi::class);
+        $app->bind(CatalogWriteApi::class, EloquentCatalogWriteApi::class);
         $app->bind(OfferNameQuery::class, EloquentOfferNameQuery::class);
 
         config([

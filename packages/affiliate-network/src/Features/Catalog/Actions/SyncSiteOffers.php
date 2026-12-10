@@ -11,7 +11,7 @@ use AIArmada\AffiliateNetwork\Data\SiteSyncStatus;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SiteRecord;
-use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
+use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesWriteApi;
 use AIArmada\CommerceSupport\Support\AbsoluteHttpUrl;
 use AIArmada\CommerceSupport\Support\CanonicalJson;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -27,7 +27,7 @@ final readonly class SyncSiteOffers
         private CreateOffer $createOffer,
         private UpdateOffer $updateOffer,
         private SyncOfferCreatives $syncCreatives,
-        private SitesApi $sites,
+        private SitesWriteApi $sites,
     ) {}
 
     /**

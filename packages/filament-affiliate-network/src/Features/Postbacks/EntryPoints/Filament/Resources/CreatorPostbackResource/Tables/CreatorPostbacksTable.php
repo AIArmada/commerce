@@ -6,7 +6,7 @@ namespace AIArmada\FilamentAffiliateNetwork\Features\Postbacks\EntryPoints\Filam
 
 use AIArmada\AffiliateNetwork\Data\PostbackEventType;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferNameQuery;
-use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksApi;
+use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksWriteApi;
 use Filament\Actions;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -82,7 +82,7 @@ final class CreatorPostbacksTable
                 Actions\EditAction::make(),
                 Actions\DeleteAction::make()
                     ->action(function (Model $record): void {
-                        app(PostbacksApi::class)->delete((string) $record->getKey());
+                        app(PostbacksWriteApi::class)->delete((string) $record->getKey());
                     }),
             ])
             ->bulkActions([
@@ -90,7 +90,7 @@ final class CreatorPostbacksTable
                     Actions\DeleteBulkAction::make()
                         ->action(function ($records): void {
                             foreach ($records as $record) {
-                                app(PostbacksApi::class)->delete((string) $record->getKey());
+                                app(PostbacksWriteApi::class)->delete((string) $record->getKey());
                             }
                         }),
                 ]),

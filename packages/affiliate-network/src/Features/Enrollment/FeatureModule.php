@@ -7,7 +7,9 @@ namespace AIArmada\AffiliateNetwork\Features\Enrollment;
 use AIArmada\AffiliateNetwork\Contracts\AffiliateReferenceReader;
 use AIArmada\AffiliateNetwork\Events\ApplicationApproved;
 use AIArmada\AffiliateNetwork\Events\ApplicationSubmitted;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\EloquentEnrollmentWriteApi;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentWriteApi;
 use AIArmada\AffiliateNetwork\Features\Enrollment\EntryPoints\Listeners\NotifyApplicationApproved;
 use AIArmada\AffiliateNetwork\Features\Enrollment\EntryPoints\Listeners\NotifyApplicationSubmitted;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
@@ -24,6 +26,7 @@ final class FeatureModule implements FeatureModuleContract
     {
         $app->tag([Queries\EnrollmentAffiliateReferences::class], AffiliateReferenceReader::class);
         $app->bind(EnrollmentApi::class, EloquentEnrollmentApi::class);
+        $app->bind(EnrollmentWriteApi::class, EloquentEnrollmentWriteApi::class);
 
         config([
             'affiliate-network.models.offer_application' => AffiliateOfferApplication::class,

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Postbacks\EntryPoints\Filament\Resources\CreatorPostbackResource\Pages;
 
-use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksApi;
+use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksWriteApi;
 use AIArmada\FilamentAffiliateNetwork\Features\Postbacks\EntryPoints\Filament\Resources\CreatorPostbackResource;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
@@ -16,7 +16,7 @@ final class EditCreatorPostback extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        app(PostbacksApi::class)->update((string) $record->getKey(), (string) $record->getAttribute('affiliate_id'), $data);
+        app(PostbacksWriteApi::class)->update((string) $record->getKey(), (string) $record->getAttribute('affiliate_id'), $data);
 
         return $record->refresh();
     }
@@ -24,7 +24,7 @@ final class EditCreatorPostback extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            Actions\DeleteAction::make()->action(fn (Model $record) => app(PostbacksApi::class)->delete((string) $record->getKey())),
+            Actions\DeleteAction::make()->action(fn (Model $record) => app(PostbacksWriteApi::class)->delete((string) $record->getKey())),
         ];
     }
 }

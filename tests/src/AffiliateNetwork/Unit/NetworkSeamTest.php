@@ -23,6 +23,7 @@ use AIArmada\AffiliateNetwork\Drivers\UserKeyIdentityDriver;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RecordLinkCounters;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
+use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionWriteApi;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\SyncSiteOffers;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
@@ -384,7 +385,7 @@ describe('Network seam', function (): void {
             linkId: (string) $link->getKey(),
         );
 
-        $report = (new LedgerReconciliationQuery(app(AttributionApi::class), null))
+        $report = (new LedgerReconciliationQuery(app(AttributionApi::class), app(AttributionWriteApi::class), null))
             ->reconcileLink((string) $link->getKey());
 
         expect($report['match'])->toBeTrue()
@@ -418,7 +419,7 @@ describe('Network seam', function (): void {
             commissionMinor: $leg->payout_minor,
         ));
 
-        $report = (new LedgerReconciliationQuery(app(AttributionApi::class), $ledger))
+        $report = (new LedgerReconciliationQuery(app(AttributionApi::class), app(AttributionWriteApi::class), $ledger))
             ->reconcileLink((string) $link->getKey());
 
         expect($report['match'])->toBeTrue();

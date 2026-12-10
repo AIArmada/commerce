@@ -14,6 +14,7 @@ use AIArmada\AffiliateNetwork\Features\Enrollment\Api\DealRateOverride;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
+use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesWriteApi;
 use AIArmada\AffiliateNetwork\Platform\AffiliateProfileGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -27,6 +28,7 @@ final readonly class PostConversionLeg
         private EnrollmentApi $enrollments,
         private AffiliateProfileGuard $affiliateProfileGuard,
         private CheckOfferCaps $caps,
+        private SitesWriteApi $sitesWrite,
     ) {}
 
     /**
@@ -150,7 +152,7 @@ final readonly class PostConversionLeg
                             throw CapExceededException::forOffer($offerId, 'site_prepaid_balance');
                         }
 
-                        $this->sites->adjustPrepaidBalance($site->id, -$commission);
+                        $this->sitesWrite->adjustPrepaidBalance($site->id, -$commission);
                     }
                 }
 

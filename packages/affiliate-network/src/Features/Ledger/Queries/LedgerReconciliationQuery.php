@@ -7,6 +7,7 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Queries;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
+use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionWriteApi;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\OfferLinkRecord;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use Illuminate\Support\Collection;
@@ -15,6 +16,7 @@ final class LedgerReconciliationQuery
 {
     public function __construct(
         private readonly AttributionApi $attribution,
+        private readonly AttributionWriteApi $attributionWrite,
         private readonly ?NetworkLedger $ledger = null,
     ) {}
 
@@ -106,7 +108,7 @@ final class LedgerReconciliationQuery
 
         $counters = $this->expectedCounters($legs, $linkCurrency);
 
-        $this->attribution->setLinkCounters($linkId, $counters['conversions'], $counters['revenue_minor']);
+        $this->attributionWrite->setLinkCounters($linkId, $counters['conversions'], $counters['revenue_minor']);
 
         return $counters;
     }

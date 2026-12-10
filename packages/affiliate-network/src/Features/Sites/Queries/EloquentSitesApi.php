@@ -5,10 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Features\Sites\Queries;
 
 use AIArmada\AffiliateNetwork\Data\SiteStatus;
-use AIArmada\AffiliateNetwork\Data\SiteSyncStatus;
-use AIArmada\AffiliateNetwork\Features\Sites\Actions\AdjustMerchantPrepaidBalance;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\CreateSite;
-use AIArmada\AffiliateNetwork\Features\Sites\Actions\RecordSiteSyncStatus;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\ReinstateSite;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\RejectSite;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\RotateCatalogToken;
@@ -25,8 +22,6 @@ final class EloquentSitesApi implements SitesApi
 {
     public function __construct(
         private readonly SiteLookupQuery $lookup,
-        private readonly RecordSiteSyncStatus $recordSyncStatus,
-        private readonly AdjustMerchantPrepaidBalance $adjustPrepaidBalance,
         private readonly CreateSite $createSite,
         private readonly UpdateSite $updateSite,
         private readonly VerifySite $verifySite,
@@ -72,16 +67,6 @@ final class EloquentSitesApi implements SitesApi
     public function matchesCatalogToken(string $siteId, ?string $token): bool
     {
         return $this->lookup->findByIdUnscoped($siteId)?->matchesCatalogToken($token) ?? false;
-    }
-
-    public function recordSyncStatus(string $siteId, SiteSyncStatus $status): void
-    {
-        $this->recordSyncStatus->execute($siteId, $status);
-    }
-
-    public function adjustPrepaidBalance(string $siteId, int $deltaMinor): int
-    {
-        return $this->adjustPrepaidBalance->execute($siteId, $deltaMinor);
     }
 
     public function countVerifiedSitesUnscoped(): int

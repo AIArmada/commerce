@@ -8,7 +8,6 @@ use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Data\ApplicationStatus;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApproveApplication;
-use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\DeleteOfferEnrollments;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\InviteAffiliateToOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RejectApplication;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\RevokeApplication;
@@ -30,7 +29,6 @@ final class EloquentEnrollmentApi implements EnrollmentApi
 {
     public function __construct(
         private readonly ApplicationStatusQuery $query,
-        private readonly DeleteOfferEnrollments $deleteOfferEnrollments,
         private readonly CatalogApi $catalog,
         private readonly AffiliateIdentityResolver $identities,
         private readonly ApproveApplication $approveApplication,
@@ -75,11 +73,6 @@ final class EloquentEnrollmentApi implements EnrollmentApi
     public function activeDealFor(string $offerId, string $affiliateId, ?CarbonImmutable $at = null): ?DealRateOverride
     {
         return $this->query->activeDealFor($offerId, $affiliateId, $at);
-    }
-
-    public function deleteForOffer(string $offerId): void
-    {
-        $this->deleteOfferEnrollments->execute($offerId);
     }
 
     public function averageApprovalHoursForOffer(string $offerId, CarbonImmutable $since): ?float

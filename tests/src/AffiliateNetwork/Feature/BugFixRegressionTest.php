@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
+use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionWriteApi;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\CreateOffer;
@@ -185,7 +186,7 @@ describe('bug fix regressions', function (): void {
         app(AdjustConversionLeg::class)->execute((string) $legA->getKey(), 'ADJ-1', 5000, 'price correction');
         app(ReverseConversionLeg::class)->execute((string) $legB->getKey(), 'refund');
 
-        $query = new LedgerReconciliationQuery(app(AttributionApi::class), null);
+        $query = new LedgerReconciliationQuery(app(AttributionApi::class), app(AttributionWriteApi::class), null);
         $report = $query->reconcileLink((string) $link->getKey());
 
         expect($report['match'])->toBeTrue()

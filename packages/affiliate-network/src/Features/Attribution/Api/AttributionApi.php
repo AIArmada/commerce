@@ -16,10 +16,6 @@ interface AttributionApi
 
     public function resolveCouponForSite(string $siteId, string $code, ?CarbonImmutable $at = null): ?OfferCouponRecord;
 
-    public function recordLinkCounters(string $linkId, int $revenueDeltaMinor, int $conversionDelta = 1): void;
-
-    public function setLinkCounters(string $linkId, int $conversions, int $revenueMinor): void;
-
     /**
      * @return array{clicks: int, conversions: int, revenue: int, currency: string|null, conversion_rate: float, revenue_per_click: float}
      */
@@ -35,8 +31,6 @@ interface AttributionApi
      * @return array<string, array{clicks: int, conversions: int, revenue_minor: int}>
      */
     public function offerLinkTotals(array $offerIds): array;
-
-    public function deleteForOffer(string $offerId): void;
 
     /** @return list<array{currency: string|null, revenue: int, clicks: int, conversions: int}> */
     public function networkLinkTotalsUnscoped(): array;

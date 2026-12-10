@@ -5,9 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Features\Attribution\Queries;
 
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
-use AIArmada\AffiliateNetwork\Features\Attribution\Actions\DeleteOfferLinks;
-use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RecordLinkCounters;
-use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RecountLinkCounters;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RevokeOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\OfferCouponRecord;
@@ -22,9 +19,6 @@ final class EloquentAttributionApi implements AttributionApi
         private readonly ResolveOfferLinkQuery $links,
         private readonly ResolveOfferCouponQuery $coupons,
         private readonly LinkStatsQuery $stats,
-        private readonly DeleteOfferLinks $deleteOfferLinks,
-        private readonly RecordLinkCounters $recordLinkCounters,
-        private readonly RecountLinkCounters $recountLinkCounters,
         private readonly AssignOfferCoupon $assignOfferCoupon,
         private readonly RevokeOfferCoupon $revokeOfferCoupon,
     ) {}
@@ -47,16 +41,6 @@ final class EloquentAttributionApi implements AttributionApi
     public function resolveCouponForSite(string $siteId, string $code, ?CarbonImmutable $at = null): ?OfferCouponRecord
     {
         return $this->coupons->forSite($siteId, $code, $at)?->toRecord();
-    }
-
-    public function recordLinkCounters(string $linkId, int $revenueDeltaMinor, int $conversionDelta = 1): void
-    {
-        $this->recordLinkCounters->execute($linkId, $revenueDeltaMinor, $conversionDelta);
-    }
-
-    public function setLinkCounters(string $linkId, int $conversions, int $revenueMinor): void
-    {
-        $this->recountLinkCounters->execute($linkId, $conversions, $revenueMinor);
     }
 
     public function linkStats(string $linkId): array
@@ -104,11 +88,6 @@ final class EloquentAttributionApi implements AttributionApi
         }
 
         return $totals;
-    }
-
-    public function deleteForOffer(string $offerId): void
-    {
-        $this->deleteOfferLinks->execute($offerId);
     }
 
     public function networkLinkTotalsUnscoped(): array

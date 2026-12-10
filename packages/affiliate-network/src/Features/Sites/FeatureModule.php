@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Sites;
 
+use AIArmada\AffiliateNetwork\Features\Sites\Actions\EloquentSitesWriteApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
+use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesWriteApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\AffiliateNetwork\Features\Sites\Queries\EloquentSitesApi;
 use AIArmada\AffiliateNetwork\Platform\FeatureModule as FeatureModuleContract;
@@ -15,6 +17,7 @@ final class FeatureModule implements FeatureModuleContract
     public function register(Application $app): void
     {
         $app->bind(SitesApi::class, EloquentSitesApi::class);
+        $app->bind(SitesWriteApi::class, EloquentSitesWriteApi::class);
 
         config(['affiliate-network.models.site' => AffiliateSite::class]);
     }

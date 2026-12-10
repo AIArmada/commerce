@@ -6,10 +6,11 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Events\ConversionAdjusted;
-use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
+use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionWriteApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLegOwnerQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
+use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesWriteApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -19,9 +20,10 @@ final readonly class AdjustConversionLeg
 {
     public function __construct(
         private SitesApi $sites,
-        private AttributionApi $attribution,
+        private AttributionWriteApi $attribution,
         private ResolveLegOwnerQuery $owners,
         private PropagateLedgerAdjustment $propagation,
+        private SitesWriteApi $sitesWrite,
     ) {}
 
     public function execute(
@@ -160,7 +162,7 @@ final readonly class AdjustConversionLeg
             $site = $original->site_id === null ? null : $this->sites->findByIdUnscoped((string) $original->site_id);
 
             if ($site !== null && $site->prepaidBalanceMinor !== null && $deltaCommission !== 0) {
-                $this->sites->adjustPrepaidBalance((string) $site->id, -$deltaCommission);
+                $this->sitesWrite->adjustPrepaidBalance((string) $site->id, -$deltaCommission);
             }
 
             if ($original->fulfilled_at !== null) {

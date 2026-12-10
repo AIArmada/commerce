@@ -57,7 +57,7 @@ keywords:
 ## Key surfaces
 - Models: `Features/Sites/Models/AffiliateSite`, `Features/Catalog/Models/{AffiliateOffer,AffiliateOfferCategory,AffiliateOfferCreative}`, `Features/Enrollment/Models/{AffiliateOfferApplication,AffiliateOfferInvitation,AffiliateOfferDeal}`, `Features/Attribution/Models/{AffiliateOfferLink,AffiliateOfferCoupon}`, `Features/Ledger/Models/{NetworkConversionLeg,MerchantStatement}`, `Features/Postbacks/Models/{CreatorPostbackEndpoint,CreatorPostbackDelivery}`
 - Actions: `Features/Sites/Actions/*`, `Features/Catalog/Actions/*`, `Features/Enrollment/Actions/*`, `Features/Attribution/Actions/*`, `Features/Ledger/Actions/*`, `Features/Postbacks/Actions/*`
-- Feature APIs: `SitesApi`, `CatalogApi`, `EnrollmentApi`, `AttributionApi`, `LedgerApi`, `PostbacksApi`
+- Feature APIs: `SitesApi`, `CatalogApi`, `EnrollmentApi`, `AttributionApi`, `LedgerApi`, `PostbacksApi` (read); `SitesWriteApi`, `CatalogWriteApi`, `EnrollmentWriteApi`, `AttributionWriteApi`, `PostbacksWriteApi` (write, `Actions/` impls)
 - Queries: `OfferDiscoveryQuery`, `OfferMetricsQuery`, `CreatorBalancesQuery`, `LedgerReconciliationQuery`, `MerchantReceivablesQuery`, `ResolveLegOwnerQuery`, `ApplicationStatusQuery`
 - Public seams: `Contracts/{AffiliateIdentityResolver, NetworkLedger, Fulfillment, CatalogReader, DnsResolver, SiteContentClient, SiteVerificationStrategy, CreatorPostbackTransport, NotificationDispatcher}`
 - Drivers: `Drivers/Affiliates/*`, `Drivers/UserKeyIdentityDriver`, `Drivers/HttpCreatorPostbackDriver`, `Drivers/HttpSiteContentDriver`, `Drivers/NativeDnsDriver`, `Drivers/RemoteCatalogHttpDriver`

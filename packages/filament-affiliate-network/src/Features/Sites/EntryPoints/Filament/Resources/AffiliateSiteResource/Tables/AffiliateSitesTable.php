@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\
 
 use AIArmada\AffiliateNetwork\Data\SiteStatus;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
+use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesWriteApi;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Actions\SyncSiteCatalog;
@@ -125,7 +126,7 @@ final class AffiliateSitesTable
                             ->helperText('Positive to top up, negative to debit.'),
                     ])
                     ->action(function (Model $record, array $data): void {
-                        $balance = app(SitesApi::class)->adjustPrepaidBalance((string) $record->getKey(), (int) $data['delta_minor']);
+                        $balance = app(SitesWriteApi::class)->adjustPrepaidBalance((string) $record->getKey(), (int) $data['delta_minor']);
 
                         Notification::make()
                             ->title('Prepaid balance adjusted')

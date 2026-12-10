@@ -33,8 +33,6 @@ interface CatalogApi
      */
     public function evaluateActivePromotion(OfferRecord $offer, CarbonImmutable $at): ?array;
 
-    public function deleteOffersForSite(string $siteId): void;
-
     public function fallbackUrlForOffer(string $offerId): ?string;
 
     public function countPublishedOffersUnscoped(): int;

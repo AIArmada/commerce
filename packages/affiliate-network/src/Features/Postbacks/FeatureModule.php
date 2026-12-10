@@ -9,7 +9,9 @@ use AIArmada\AffiliateNetwork\Events\ConversionAdjusted;
 use AIArmada\AffiliateNetwork\Events\ConversionLocked;
 use AIArmada\AffiliateNetwork\Events\ConversionReversed;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
+use AIArmada\AffiliateNetwork\Features\Postbacks\Actions\EloquentPostbacksWriteApi;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksApi;
+use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksWriteApi;
 use AIArmada\AffiliateNetwork\Features\Postbacks\EntryPoints\Listeners\DispatchCreatorPostbacks;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackDelivery;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackEndpoint;
@@ -24,6 +26,7 @@ final class FeatureModule implements FeatureModuleContract
     {
         $app->tag([Queries\PostbacksAffiliateReferences::class], AffiliateReferenceReader::class);
         $app->bind(PostbacksApi::class, EloquentPostbacksApi::class);
+        $app->bind(PostbacksWriteApi::class, EloquentPostbacksWriteApi::class);
 
         config([
             'affiliate-network.models.creator_postback' => CreatorPostbackEndpoint::class,
