@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
  * @property-read CarbonImmutable|null $beganOn
  * @property-read CarbonImmutable|null $finishedOn
  */
-class CompanyStatement extends ChipModel
+final class CompanyStatement extends ChipModel
 {
     public $timestamps = true;
 

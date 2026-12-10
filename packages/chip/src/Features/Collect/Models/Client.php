@@ -34,7 +34,7 @@ use Illuminate\Support\Arr;
  * @property int|null $created_on
  * @property int|null $updated_on
  */
-class Client extends ChipModel
+final class Client extends ChipModel
 {
     public $timestamps = true;
 

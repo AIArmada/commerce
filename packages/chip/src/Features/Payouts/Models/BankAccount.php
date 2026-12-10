@@ -18,7 +18,7 @@ use AIArmada\Chip\Models\ChipIntegerModel;
  * @property string|null $reference
  * @property string|null $rejection_reason
  */
-class BankAccount extends ChipIntegerModel
+final class BankAccount extends ChipIntegerModel
 {
     public $timestamps = true;
 

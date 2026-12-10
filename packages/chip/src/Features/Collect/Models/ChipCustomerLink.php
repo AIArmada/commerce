@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property CarbonImmutable|null $updated_at
  * @property-read Model|null $subject
  */
-class ChipCustomerLink extends ChipModel
+final class ChipCustomerLink extends ChipModel
 {
     public $timestamps = true;
 

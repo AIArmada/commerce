@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
  * @property int $approvals_required
  * @property int $approvals_received
  */
-class SendLimit extends ChipIntegerModel
+final class SendLimit extends ChipIntegerModel
 {
     /**
      * @var list<string>

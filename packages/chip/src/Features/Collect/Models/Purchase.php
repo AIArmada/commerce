@@ -47,7 +47,7 @@ use Illuminate\Support\Arr;
  * @property-read Money|null $totalMoney
  * @property-read array<int, array{status: string, timestamp: CarbonImmutable|null, translated: string}> $timeline
  */
-class Purchase extends ChipModel
+final class Purchase extends ChipModel
 {
     /**
      * @var list<string>

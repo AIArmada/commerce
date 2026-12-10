@@ -31,7 +31,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property-read Money|null $feeAmountMoney
  * @property-read Money|null $pendingAmountMoney
  */
-class Payment extends ChipModel
+final class Payment extends ChipModel
 {
     /**
      * @var list<string>

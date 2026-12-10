@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $slug
  * @property-read string $stateLabel
  */
-class SendInstruction extends ChipIntegerModel
+final class SendInstruction extends ChipIntegerModel
 {
     /**
      * @var list<string>

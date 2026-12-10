@@ -14,7 +14,7 @@ use AIArmada\Chip\Models\ChipIntegerModel;
  * @property string $email
  * @property array<int, string>|null $event_hooks
  */
-class SendWebhook extends ChipIntegerModel
+final class SendWebhook extends ChipIntegerModel
 {
     public $timestamps = false;
 
