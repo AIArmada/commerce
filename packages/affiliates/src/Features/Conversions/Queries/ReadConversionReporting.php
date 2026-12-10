@@ -252,7 +252,7 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
      */
     private function project(iterable $rows): array
     {
-        $value = static function (object $row, string $key) use (&$value): mixed {
+        $value = static function (object $row, string $key): mixed {
             return $row instanceof AffiliateConversion
                 ? $row->getAttribute($key)
                 : (get_object_vars($row)[$key] ?? null);
