@@ -63,7 +63,7 @@ keywords:
 - Persistence: `CheckoutSessionStore` owns computed session writes; extension steps use `setStepData` on that store.
 - Contracts and Data: immutable value types, pure compensation and inventory ports; framework-bound extension interfaces live in `Runtime/`.
 - Drivers: payment, tax, shipping, inventory and discount integrations. Entry points: HTTP, webhook, queue and listener handlers.
-- Actions/Services: `Actions/BuildCheckoutSessionViewData`, `Actions/CheckoutFinalizer`, `Actions/EnsureCheckoutOfferProduct`, `Actions/HandleCheckoutPaymentCallback`, `Actions/ProcessCheckoutPaymentNotification`, `Actions/ValidatePromoCodeAction`, `Services/CheckoutService`, `Services/CheckoutStepRegistry`
+- Actions/Services: `Actions/BuildCheckoutSessionViewData`, `Actions/CheckoutFinalizer`, `Actions/EnsureCheckoutOfferProduct`, `Actions/HandleCheckoutPaymentCallback`, `Actions/ProcessCheckoutPaymentNotification`, `Actions/ValidatePromoCodeAction`, `Actions/CheckoutService`, `Services/CheckoutStepRegistry`
 - Config `checkout.php`: `database`, `defaults`, `models`, `transformers`, `steps`, `create_order`, `owner`, `checkout_actor`, `integrations`, `payment`, `routes`, `redirects`, `response_mode`, `views`, `webhooks`, `documents`
 
 ## Docs map

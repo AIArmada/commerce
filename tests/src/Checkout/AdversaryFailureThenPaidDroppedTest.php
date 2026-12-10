@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
+use AIArmada\Checkout\Actions\CheckoutService;
 use AIArmada\Checkout\Actions\HandleCheckoutPaymentCallback;
 use AIArmada\Checkout\Actions\ProcessCheckoutPaymentNotification;
 use AIArmada\Checkout\Data\PaymentStatus;
@@ -11,7 +12,6 @@ use AIArmada\Checkout\Drivers\Payment\ChipProcessor;
 use AIArmada\Checkout\Drivers\Payment\ChipRefundGateway;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Runtime\CheckoutStepInterface;
-use AIArmada\Checkout\Services\CheckoutService;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\PaymentGatewayResolver;
 use AIArmada\Checkout\Services\StepExecutor;

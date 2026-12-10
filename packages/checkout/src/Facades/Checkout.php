@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Facades;
 
+use AIArmada\Checkout\Actions\CheckoutService;
 use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
-use AIArmada\Checkout\Services\CheckoutService;
 use Illuminate\Support\Facades\Facade;
 
 /**

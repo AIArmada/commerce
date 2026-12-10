@@ -2,12 +2,10 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Checkout\Services;
+namespace AIArmada\Checkout\Actions;
 
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Runtime\CartManagerInterface;
-use AIArmada\Checkout\Actions\CheckoutFinalizer;
-use AIArmada\Checkout\Actions\PaymentAttemptManager;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
 use AIArmada\Checkout\Data\CheckoutResult;
 use AIArmada\Checkout\Data\PaymentFailureOrigin;
@@ -31,6 +29,7 @@ use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Runtime\ProviderAwarePaymentProcessorInterface;
 use AIArmada\Checkout\Runtime\SessionDataTransformerInterface;
+use AIArmada\Checkout\Services\StepExecutor;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Cancelled;
 use AIArmada\Checkout\States\Completed;
@@ -51,15 +50,15 @@ use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
-final class CheckoutService implements CheckoutServiceInterface
+final readonly class CheckoutService implements CheckoutServiceInterface
 {
     public function __construct(
-        private readonly CheckoutStepRegistryInterface $stepRegistry,
-        private readonly Dispatcher $events,
-        private readonly StepExecutor $stepExecutor,
-        private readonly CheckoutFinalizer $finalizer,
-        private readonly ?PaymentGatewayResolverInterface $paymentResolver = null,
-        private readonly ?PaymentAttemptManager $attemptManager = null,
+        private CheckoutStepRegistryInterface $stepRegistry,
+        private Dispatcher $events,
+        private StepExecutor $stepExecutor,
+        private CheckoutFinalizer $finalizer,
+        private ?PaymentGatewayResolverInterface $paymentResolver = null,
+        private ?PaymentAttemptManager $attemptManager = null,
     ) {}
 
     public function startCheckout(string $cartId, ?string $customerId = null): CheckoutSession
