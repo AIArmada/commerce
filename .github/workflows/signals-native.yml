@@ -23,13 +23,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
       - name: Boot Android emulator
         run: |
           sudo chmod a+rw /dev/kvm
-          sdkmanager 'platform-tools' 'emulator' 'system-images;android-36;google_apis;x86_64'
-          echo no | avdmanager create avd --force --name signals --package 'system-images;android-36;google_apis;x86_64'
-          emulator -avd signals -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'emulator' 'system-images;android-36;google_apis;x86_64'
+          echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force --name signals --package 'system-images;android-36;google_apis;x86_64'
+          "$sdk/emulator/emulator" -avd signals -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          echo "$sdk/platform-tools" >> "$GITHUB_PATH"
+          export PATH="$sdk/platform-tools:$PATH"
           adb wait-for-device
           for _ in $(seq 1 180); do
             if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then exit 0; fi

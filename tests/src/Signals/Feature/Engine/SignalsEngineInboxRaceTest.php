@@ -246,3 +246,34 @@ it('does not durably acknowledge a partial batch when an unexpected second inser
         ->and($receipts[1]['duplicate'])->toBeFalse()
         ->and(SignalInbox::query()->count())->toBe(2);
 });
+
+it('resolves mixed batch grants independently and never exposes a receipt from another subject', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Mixed batch grants');
+    $consent = app(ManageSignalConsent::class);
+    $first = $consent->grant($property->id, 'first', ['analytics'], CarbonImmutable::now()->addDay());
+    $second = $consent->grant($property->id, 'second', ['analytics'], CarbonImmutable::now()->addDay());
+    $expired = $consent->grant($property->id, 'expired', ['analytics'], CarbonImmutable::now()->addDay());
+    $consent->withdraw($property->id, 'expired');
+    $base = ['event_name' => 'custom.mixed'];
+    $accept = app(AcceptSignalInbox::class);
+    $receipts = $accept->acceptBatch($property, [
+        $base + ['idempotency_key' => 'a', 'consent_token' => $first],
+        $base + ['idempotency_key' => 'b', 'consent_token' => $second],
+        $base + ['idempotency_key' => 'a', 'consent_token' => $second],
+        $base + ['idempotency_key' => 'c', 'consent_token' => $expired],
+        $base + ['idempotency_key' => 'd', 'consent_token' => $first, 'consent_revision' => str_repeat('0', 64)],
+        $base + ['idempotency_key' => 'b', 'consent_token' => $second],
+    ], false);
+
+    expect($receipts[0]['status'])->toBe('pending')
+        ->and($receipts[1]['status'])->toBe('pending')
+        ->and($receipts[2])->toBe(['status' => 'rejected', 'code' => 'consent_denied'])
+        ->and($receipts[3])->toBe(['status' => 'rejected', 'code' => 'consent_denied'])
+        ->and($receipts[4])->toBe(['status' => 'rejected', 'code' => 'consent_denied'])
+        ->and($receipts[5]['duplicate'])->toBeTrue()
+        ->and($receipts[5]['receipt_id'])->toBe($receipts[1]['receipt_id'])
+        ->and(SignalInbox::query()->count())->toBe(2)
+        ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(2)
+        ->and($property->events()->count())->toBe(2);
+});

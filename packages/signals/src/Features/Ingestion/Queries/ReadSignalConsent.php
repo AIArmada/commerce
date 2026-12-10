@@ -78,6 +78,44 @@ final readonly class ReadSignalConsent implements ConsentRead
         return ['property' => $current, 'grant' => $grant];
     }
 
+    /**
+     * Lock a property once and resolve each independently authorized batch member.
+     * Only valid grants are returned; the surrounding acceptance transaction owns all locks.
+     *
+     * @param  array<int, array<string, mixed>>  $payloads
+     * @return array{property: TrackedProperty, grants: array<int, SignalConsent>}
+     */
+    public function lockBatchEventContexts(TrackedProperty $property, array $payloads): array
+    {
+        $current = $this->lockProperty($property);
+        $hashes = [];
+
+        foreach ($payloads as $index => $payload) {
+            $hash = $this->tokenHash($current, $payload);
+
+            if ($hash !== null) {
+                $hashes[$index] = $hash;
+            }
+        }
+
+        $grants = [];
+
+        if ($hashes !== []) {
+            $rows = $this->propertyGrants($current)->whereIn('token_hash', array_values(array_unique($hashes)))
+                ->orderBy('id')->sharedLock()->get()->keyBy('token_hash');
+
+            foreach ($hashes as $index => $hash) {
+                $grant = $rows->get($hash);
+
+                if ($grant instanceof SignalConsent && $grant->allows('analytics', CarbonImmutable::now())) {
+                    $grants[$index] = $grant;
+                }
+            }
+        }
+
+        return ['property' => $current, 'grants' => $grants];
+    }
+
     public function lockById(TrackedProperty $property, string $consentId, string $purpose): SignalConsent
     {
         return $this->lockGrantById($this->lockProperty($property), $consentId, $purpose);
@@ -116,24 +154,37 @@ final readonly class ReadSignalConsent implements ConsentRead
      */
     private function query(TrackedProperty $property, array $payload): Builder
     {
-        $token = $this->tokens->resolve((string) $property->id, $payload);
+        $hash = $this->tokenHash($property, $payload);
+        $query = $this->propertyGrants($property);
 
-        $query = SignalConsent::query()->withoutOwnerScope()
+        return $hash === null ? $query->whereRaw('1 = 0') : $query->where('token_hash', $hash);
+    }
+
+    /** @return Builder<SignalConsent> */
+    private function propertyGrants(TrackedProperty $property): Builder
+    {
+        return SignalConsent::query()->withoutOwnerScope()
             ->where('tracked_property_id', $property->id)
             ->where('owner_type', $property->owner_type)
             ->where('owner_id', $property->owner_id);
+    }
 
-        if ($token === null || preg_match('/\A[a-f0-9]{64}\z/', $token) !== 1) {
-            return $query->whereRaw('1 = 0');
+    /** @param array<string, mixed> $payload */
+    private function tokenHash(TrackedProperty $property, array $payload): ?string
+    {
+        $token = $this->tokens->resolve((string) $property->id, $payload);
+
+        if ($token === null || preg_match('/\\A[a-f0-9]{64}\\z/', $token) !== 1) {
+            return null;
         }
 
         $tokenHash = hash('sha256', $token);
         $revision = $payload['consent_revision'] ?? null;
 
         if ($revision !== null && (! is_string($revision) || ! hash_equals(hash('sha256', 'signals-browser-revision:' . $tokenHash), $revision))) {
-            return $query->whereRaw('1 = 0');
+            return null;
         }
 
-        return $query->where('token_hash', $tokenHash);
+        return $tokenHash;
     }
 }
