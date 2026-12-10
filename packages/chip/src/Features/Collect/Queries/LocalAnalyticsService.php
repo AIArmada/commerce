@@ -45,7 +45,6 @@ class LocalAnalyticsService implements PurchaseAnalytics
             ->forOwner()
             ->withoutIdempotencyStubs()
             ->whereBetween('created_on', [$startDate->timestamp, $endDate->timestamp])
-            ->toBase()
             ->selectRaw('
                 SUM(CASE WHEN (status IN (?, ?, ?) OR ' . self::GROSS_REVENUE_CONDITION . ') THEN total_minor ELSE 0 END) as revenue,
                 SUM(CASE WHEN status IN (?) THEN refund_amount_minor ELSE 0 END) as refunds,
@@ -93,7 +92,6 @@ class LocalAnalyticsService implements PurchaseAnalytics
             ->forOwner()
             ->withoutIdempotencyStubs()
             ->whereBetween('created_on', [$startDate->timestamp, $endDate->timestamp])
-            ->toBase()
             ->selectRaw('
                 COUNT(*) as total,
                 SUM(CASE WHEN (status IN (?, ?, ?) OR ' . self::PARTIAL_REFUND_CONDITION . ") THEN 1 ELSE 0 END) as successful,
@@ -131,7 +129,6 @@ class LocalAnalyticsService implements PurchaseAnalytics
             ->forOwner()
             ->withoutIdempotencyStubs()
             ->whereBetween('created_on', [$startDate->timestamp, $endDate->timestamp])
-            ->toBase()
             ->selectRaw("
                 COALESCE(payment_method, 'unknown') as payment_method,
                 COUNT(*) as total_attempts,
@@ -143,14 +140,14 @@ class LocalAnalyticsService implements PurchaseAnalytics
             ])
             ->groupBy('payment_method')
             ->get()
-            ->map(fn (object $row): array => [
-                'method' => (string) $row->payment_method,
-                'attempts' => (int) $row->total_attempts,
-                'successful' => (int) $row->successful,
-                'success_rate' => (int) $row->total_attempts > 0
-                    ? round(((int) $row->successful) / ((int) $row->total_attempts) * 100, 2)
+            ->map(fn (Purchase $row): array => [
+                'method' => (string) $row->getAttribute('payment_method'),
+                'attempts' => (int) $row->getAttribute('total_attempts'),
+                'successful' => (int) $row->getAttribute('successful'),
+                'success_rate' => (int) $row->getAttribute('total_attempts') > 0
+                    ? round(((int) $row->getAttribute('successful')) / ((int) $row->getAttribute('total_attempts')) * 100, 2)
                     : 0,
-                'revenue' => (int) $row->revenue,
+                'revenue' => (int) $row->getAttribute('revenue'),
             ])
             ->sortByDesc('revenue')
             ->values()
@@ -169,7 +166,6 @@ class LocalAnalyticsService implements PurchaseAnalytics
             ->withoutIdempotencyStubs()
             ->whereBetween('created_on', [$startDate->timestamp, $endDate->timestamp])
             ->whereIn('status', ['error', 'blocked'])
-            ->toBase()
             ->selectRaw("
                 COALESCE(failure_reason, 'Unknown') as failure_reason,
                 COUNT(*) as count,
@@ -178,10 +174,10 @@ class LocalAnalyticsService implements PurchaseAnalytics
             ->groupBy('failure_reason')
             ->orderByDesc('count')
             ->get()
-            ->map(fn (object $row): array => [
-                'reason' => (string) $row->failure_reason,
-                'count' => (int) $row->count,
-                'lost_revenue' => (int) ($row->lost_revenue ?? 0),
+            ->map(fn (Purchase $row): array => [
+                'reason' => (string) $row->getAttribute('failure_reason'),
+                'count' => (int) $row->getAttribute('count'),
+                'lost_revenue' => (int) ($row->getAttribute('lost_revenue') ?? 0),
             ])
             ->toArray();
     }
@@ -332,7 +328,7 @@ class LocalAnalyticsService implements PurchaseAnalytics
             ->whereIn('status', self::SUCCESSFUL_REVENUE_STATUSES)
             ->where('is_test', false)
             ->where('created_on', '>=', $since->getTimestamp())
-            ->sum(DB::raw(self::totalMinorExpression()));
+            ->sum(DB::raw("COALESCE(CASE WHEN (purchase->>'total') ~ '^-?[0-9]+$' THEN (purchase->>'total')::bigint ELSE 0 END, 0)"));
     }
 
     public function purchaseSuccessRate(): float
@@ -380,7 +376,7 @@ class LocalAnalyticsService implements PurchaseAnalytics
             ->forOwner()
             ->whereNotNull('recurring_token')
             ->whereIn('status', self::SUCCESSFUL_REVENUE_STATUSES)
-            ->sum(DB::raw(self::totalMinorExpression()));
+            ->sum(DB::raw("COALESCE(CASE WHEN (purchase->>'total') ~ '^-?[0-9]+$' THEN (purchase->>'total')::bigint ELSE 0 END, 0)"));
 
         return [
             'active_tokens' => $activeTokens,
@@ -394,15 +390,12 @@ class LocalAnalyticsService implements PurchaseAnalytics
      */
     public function paymentMethodTotals(): array
     {
-        $methodSql = self::paymentMethodKeyExpression();
-        $totalSql = self::totalMinorExpression();
-
         $rows = Purchase::query()
             ->forOwner()
             ->whereIn('status', self::SUCCESSFUL_REVENUE_STATUSES)
             ->where('is_test', false)
-            ->selectRaw("{$methodSql} AS method_key, COUNT(*) AS method_count, SUM({$totalSql}) AS method_amount")
-            ->groupByRaw($methodSql)
+            ->selectRaw("COALESCE(payment->>'payment_type', transaction_data->>'payment_method', 'unknown') AS method_key, COUNT(*) AS method_count, SUM(COALESCE(CASE WHEN (purchase->>'total') ~ '^-?[0-9]+$' THEN (purchase->>'total')::bigint ELSE 0 END, 0)) AS method_amount")
+            ->groupByRaw("COALESCE(payment->>'payment_type', transaction_data->>'payment_method', 'unknown')")
             ->get();
 
         $breakdown = [];
@@ -427,15 +420,13 @@ class LocalAnalyticsService implements PurchaseAnalytics
     public function revenueByDayOffset(CarbonImmutable $startDate, CarbonImmutable $endDate): array
     {
         $windowStart = (int) $startDate->getTimestamp();
-        $offsetSql = 'FLOOR((created_on - ?) / 86400)';
-        $totalSql = self::totalMinorExpression();
 
         $rows = Purchase::query()
             ->forOwner()
             ->whereIn('status', self::SUCCESSFUL_REVENUE_STATUSES)
             ->where('is_test', false)
             ->whereBetween('created_on', [$startDate->getTimestamp(), $endDate->getTimestamp()])
-            ->selectRaw("{$offsetSql} AS day_offset, SUM({$totalSql}) AS day_revenue", [$windowStart])
+            ->selectRaw("FLOOR((created_on - ?) / 86400) AS day_offset, SUM(COALESCE(CASE WHEN (purchase->>'total') ~ '^-?[0-9]+$' THEN (purchase->>'total')::bigint ELSE 0 END, 0)) AS day_revenue", [$windowStart])
             ->groupByRaw('1')
             ->get();
 
@@ -452,22 +443,6 @@ class LocalAnalyticsService implements PurchaseAnalytics
         }
 
         return $amountsByOffset;
-    }
-
-    /**
-     * @return literal-string
-     */
-    private static function totalMinorExpression(): string
-    {
-        return "COALESCE(CASE WHEN (purchase->>'total') ~ '^-?[0-9]+$' THEN (purchase->>'total')::bigint ELSE 0 END, 0)";
-    }
-
-    /**
-     * @return literal-string
-     */
-    private static function paymentMethodKeyExpression(): string
-    {
-        return "COALESCE(payment->>'payment_type', transaction_data->>'payment_method', 'unknown')";
     }
 
     private function normalizePaymentMethod(mixed $method): string
