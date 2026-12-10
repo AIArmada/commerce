@@ -31,7 +31,10 @@ return new class extends Migration
             );
         });
 
-        $table = DB::connection()->getQueryGrammar()->wrapTable('addressables');
-        DB::statement("CREATE UNIQUE INDEX addrbl_single_primary_unique ON {$table} (addressable_type, addressable_id, type, owner_type, owner_id) NULLS NOT DISTINCT WHERE is_primary");
+        $connection = DB::connection();
+        $grammar = $connection->getQueryGrammar();
+        $table = $grammar->wrapTable('addressables');
+        $index = $grammar->wrap($connection->getTablePrefix() . 'addrbl_single_primary_unique');
+        DB::statement("CREATE UNIQUE INDEX {$index} ON {$table} (addressable_type, addressable_id, type, owner_type, owner_id) NULLS NOT DISTINCT WHERE is_primary");
     }
 };

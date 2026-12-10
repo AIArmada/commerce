@@ -20,12 +20,20 @@ return new class extends Migration
         }
 
         $this->requireExtension('postgis');
-        DB::statement('ALTER TABLE "addresses" ADD COLUMN IF NOT EXISTS "location" geography(Point, 4326) GENERATED ALWAYS AS (CASE WHEN latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180 THEN ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography END) STORED');
-        DB::statement('CREATE INDEX IF NOT EXISTS "addr_location_fe79d7d4f725" ON "addresses" USING GIST ("location")');
-        DB::statement('ALTER TABLE "address_areas" ADD COLUMN IF NOT EXISTS "location" geography(Point, 4326) GENERATED ALWAYS AS (CASE WHEN latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180 THEN ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography END) STORED');
-        DB::statement('CREATE INDEX IF NOT EXISTS "addr_location_0b41bda5cc6b" ON "address_areas" USING GIST ("location")');
-        DB::statement('ALTER TABLE "address_areas" ADD COLUMN IF NOT EXISTS "boundary" geometry(MultiPolygon, 4326)');
-        DB::statement('CREATE INDEX IF NOT EXISTS "addr_boundary_0b41bda5cc6b" ON "address_areas" USING GIST ("boundary")');
+        $connection = DB::connection();
+        $grammar = $connection->getQueryGrammar();
+        $addresses = $grammar->wrapTable('addresses');
+        $addressAreas = $grammar->wrapTable('address_areas');
+
+        DB::statement("ALTER TABLE {$addresses} ADD COLUMN IF NOT EXISTS \"location\" geography(Point, 4326) GENERATED ALWAYS AS (CASE WHEN latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180 THEN ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography END) STORED");
+        $index = $grammar->wrap($connection->getTablePrefix() . 'addr_location_fe79d7d4f725');
+        DB::statement("CREATE INDEX IF NOT EXISTS {$index} ON {$addresses} USING GIST (\"location\")");
+        DB::statement("ALTER TABLE {$addressAreas} ADD COLUMN IF NOT EXISTS \"location\" geography(Point, 4326) GENERATED ALWAYS AS (CASE WHEN latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180 THEN ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography END) STORED");
+        $index2 = $grammar->wrap($connection->getTablePrefix() . 'addr_location_0b41bda5cc6b');
+        DB::statement("CREATE INDEX IF NOT EXISTS {$index2} ON {$addressAreas} USING GIST (\"location\")");
+        DB::statement("ALTER TABLE {$addressAreas} ADD COLUMN IF NOT EXISTS \"boundary\" geometry(MultiPolygon, 4326)");
+        $index3 = $grammar->wrap($connection->getTablePrefix() . 'addr_boundary_0b41bda5cc6b');
+        DB::statement("CREATE INDEX IF NOT EXISTS {$index3} ON {$addressAreas} USING GIST (\"boundary\")");
     }
 
     private function requireExtension(string $extension): void

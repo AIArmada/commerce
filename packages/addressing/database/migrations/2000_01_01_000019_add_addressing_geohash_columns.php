@@ -20,10 +20,17 @@ return new class extends Migration
         }
 
         $this->requireExtension('postgis');
-        DB::statement('ALTER TABLE "addresses" ADD COLUMN IF NOT EXISTS "geohash" varchar(12) COLLATE "C" GENERATED ALWAYS AS (CASE WHEN latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180 THEN ST_GeoHash(ST_SetSRID(ST_MakePoint(longitude, latitude), 4326), 12) END) STORED');
-        DB::statement('CREATE INDEX IF NOT EXISTS "addr_geohash_fe79d7d4f725" ON "addresses" USING BTREE ("geohash")');
-        DB::statement('ALTER TABLE "address_areas" ADD COLUMN IF NOT EXISTS "geohash" varchar(12) COLLATE "C" GENERATED ALWAYS AS (CASE WHEN latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180 THEN ST_GeoHash(ST_SetSRID(ST_MakePoint(longitude, latitude), 4326), 12) END) STORED');
-        DB::statement('CREATE INDEX IF NOT EXISTS "addr_geohash_0b41bda5cc6b" ON "address_areas" USING BTREE ("geohash")');
+        $connection = DB::connection();
+        $grammar = $connection->getQueryGrammar();
+        $addresses = $grammar->wrapTable('addresses');
+        $addressAreas = $grammar->wrapTable('address_areas');
+
+        DB::statement("ALTER TABLE {$addresses} ADD COLUMN IF NOT EXISTS \"geohash\" varchar(12) COLLATE \"C\" GENERATED ALWAYS AS (CASE WHEN latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180 THEN ST_GeoHash(ST_SetSRID(ST_MakePoint(longitude, latitude), 4326), 12) END) STORED");
+        $index = $grammar->wrap($connection->getTablePrefix() . 'addr_geohash_fe79d7d4f725');
+        DB::statement("CREATE INDEX IF NOT EXISTS {$index} ON {$addresses} USING BTREE (\"geohash\")");
+        DB::statement("ALTER TABLE {$addressAreas} ADD COLUMN IF NOT EXISTS \"geohash\" varchar(12) COLLATE \"C\" GENERATED ALWAYS AS (CASE WHEN latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180 THEN ST_GeoHash(ST_SetSRID(ST_MakePoint(longitude, latitude), 4326), 12) END) STORED");
+        $index2 = $grammar->wrap($connection->getTablePrefix() . 'addr_geohash_0b41bda5cc6b');
+        DB::statement("CREATE INDEX IF NOT EXISTS {$index2} ON {$addressAreas} USING BTREE (\"geohash\")");
     }
 
     private function requireExtension(string $extension): void

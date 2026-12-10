@@ -20,10 +20,17 @@ return new class extends Migration
         }
 
         $this->requireExtension('h3');
-        DB::statement('ALTER TABLE "addresses" ADD COLUMN IF NOT EXISTS "h3_cell" h3index GENERATED ALWAYS AS (CASE WHEN latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180 THEN h3_latlng_to_cell(point(longitude, latitude), 9) END) STORED');
-        DB::statement('CREATE INDEX IF NOT EXISTS "addr_h3_cell_fe79d7d4f725" ON "addresses" USING BTREE ("h3_cell")');
-        DB::statement('ALTER TABLE "address_areas" ADD COLUMN IF NOT EXISTS "h3_cell" h3index GENERATED ALWAYS AS (CASE WHEN latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180 THEN h3_latlng_to_cell(point(longitude, latitude), 9) END) STORED');
-        DB::statement('CREATE INDEX IF NOT EXISTS "addr_h3_cell_0b41bda5cc6b" ON "address_areas" USING BTREE ("h3_cell")');
+        $connection = DB::connection();
+        $grammar = $connection->getQueryGrammar();
+        $addresses = $grammar->wrapTable('addresses');
+        $addressAreas = $grammar->wrapTable('address_areas');
+
+        DB::statement("ALTER TABLE {$addresses} ADD COLUMN IF NOT EXISTS \"h3_cell\" h3index GENERATED ALWAYS AS (CASE WHEN latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180 THEN h3_latlng_to_cell(point(longitude, latitude), 9) END) STORED");
+        $index = $grammar->wrap($connection->getTablePrefix() . 'addr_h3_cell_fe79d7d4f725');
+        DB::statement("CREATE INDEX IF NOT EXISTS {$index} ON {$addresses} USING BTREE (\"h3_cell\")");
+        DB::statement("ALTER TABLE {$addressAreas} ADD COLUMN IF NOT EXISTS \"h3_cell\" h3index GENERATED ALWAYS AS (CASE WHEN latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180 THEN h3_latlng_to_cell(point(longitude, latitude), 9) END) STORED");
+        $index2 = $grammar->wrap($connection->getTablePrefix() . 'addr_h3_cell_0b41bda5cc6b');
+        DB::statement("CREATE INDEX IF NOT EXISTS {$index2} ON {$addressAreas} USING BTREE (\"h3_cell\")");
     }
 
     private function requireExtension(string $extension): void

@@ -23,6 +23,11 @@ return new class extends Migration
             $table->unique(['country_id', 'code']);
         });
 
-        DB::statement('CREATE INDEX "states_name_lower_index" ON "states" (LOWER("name"))');
+        $connection = DB::connection();
+        $grammar = $connection->getQueryGrammar();
+        $states = $grammar->wrapTable('states');
+
+        $index = $grammar->wrap($connection->getTablePrefix() . 'states_name_lower_index');
+        DB::statement("CREATE INDEX {$index} ON {$states} (LOWER(\"name\"))");
     }
 };

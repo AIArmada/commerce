@@ -23,6 +23,11 @@ return new class extends Migration
             $table->index('name');
         });
 
-        DB::statement('CREATE INDEX "address_area_names_name_lower_index" ON "address_area_names" (LOWER("name"))');
+        $connection = DB::connection();
+        $grammar = $connection->getQueryGrammar();
+        $address_area_names = $grammar->wrapTable('address_area_names');
+
+        $index = $grammar->wrap($connection->getTablePrefix() . 'address_area_names_name_lower_index');
+        DB::statement("CREATE INDEX {$index} ON {$address_area_names} (LOWER(\"name\"))");
     }
 };

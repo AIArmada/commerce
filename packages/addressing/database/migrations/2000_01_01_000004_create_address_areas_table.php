@@ -37,7 +37,13 @@ return new class extends Migration
             $table->index(['country_code', 'type', 'name']);
         });
 
-        DB::statement('CREATE INDEX "address_areas_name_lower_index" ON "address_areas" (LOWER("name"))');
-        DB::statement('CREATE INDEX "address_areas_slug_lower_index" ON "address_areas" (LOWER("slug"))');
+        $connection = DB::connection();
+        $grammar = $connection->getQueryGrammar();
+        $addressAreas = $grammar->wrapTable('address_areas');
+
+        $index = $grammar->wrap($connection->getTablePrefix() . 'address_areas_name_lower_index');
+        DB::statement("CREATE INDEX {$index} ON {$addressAreas} (LOWER(\"name\"))");
+        $index2 = $grammar->wrap($connection->getTablePrefix() . 'address_areas_slug_lower_index');
+        DB::statement("CREATE INDEX {$index2} ON {$addressAreas} (LOWER(\"slug\"))");
     }
 };

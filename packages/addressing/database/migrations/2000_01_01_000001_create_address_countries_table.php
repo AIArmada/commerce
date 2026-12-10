@@ -31,6 +31,11 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        DB::statement('CREATE INDEX "countries_name_lower_index" ON "countries" (LOWER("name"))');
+        $connection = DB::connection();
+        $grammar = $connection->getQueryGrammar();
+        $countries = $grammar->wrapTable('countries');
+
+        $index = $grammar->wrap($connection->getTablePrefix() . 'countries_name_lower_index');
+        DB::statement("CREATE INDEX {$index} ON {$countries} (LOWER(\"name\"))");
     }
 };

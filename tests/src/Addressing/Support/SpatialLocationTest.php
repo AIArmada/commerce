@@ -54,6 +54,16 @@ it('enables indexed spatial queries on existing rows and preserves address owner
 
         expect(Artisan::call('migrate', $options))->toBe(0);
         expect(Schema::hasColumn('addresses', 'location'))->toBeFalse();
+        $indexNames = array_column($connection->select('SELECT indexname FROM pg_indexes WHERE schemaname = ?', [$schema]), 'indexname');
+        expect($indexNames)->toContain(
+            'spatial_countries_name_lower_index',
+            'spatial_states_name_lower_index',
+            'spatial_cities_name_lower_index',
+            'spatial_address_areas_name_lower_index',
+            'spatial_address_areas_slug_lower_index',
+            'spatial_address_area_names_name_lower_index',
+            'spatial_addrbl_single_primary_unique',
+        );
 
         $ownerA = new User(['name' => 'Owner A']);
         $ownerA->id = (string) Str::uuid();
