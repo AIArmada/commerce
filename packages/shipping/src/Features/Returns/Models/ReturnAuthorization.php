@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
+use AIArmada\Shipping\Concerns\HasStates;
 use AIArmada\Shipping\Enums\ReturnReason;
 use AIArmada\Shipping\Features\Returns\Actions\PackageReturns;
 use AIArmada\Shipping\Features\Returns\Persistence\DeleteReturnItems;
@@ -27,7 +28,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 use OwenIt\Auditing\Contracts\Auditable;
-use Spatie\ModelStates\HasStates;
 
 /**
  * @property string $id
@@ -54,7 +54,7 @@ use Spatie\ModelStates\HasStates;
  * @property CarbonImmutable $updated_at
  * @property-read Collection<int, ReturnAuthorizationItem> $items
  */
-class ReturnAuthorization extends Model implements Auditable
+final class ReturnAuthorization extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasOwner;
@@ -68,6 +68,8 @@ class ReturnAuthorization extends Model implements Auditable
     public $incrementing = false;
 
     protected $keyType = 'string';
+
+    protected $table = 'return_authorizations';
 
     protected $fillable = [
         'owner_id',
@@ -99,11 +101,6 @@ class ReturnAuthorization extends Model implements Auditable
     public static function generateRmaNumber(): string
     {
         return 'RMA-' . Str::upper((string) Str::ulid());
-    }
-
-    public function getTable(): string
-    {
-        return config('shipping.database.tables.return_authorizations', 'return_authorizations');
     }
 
     /**

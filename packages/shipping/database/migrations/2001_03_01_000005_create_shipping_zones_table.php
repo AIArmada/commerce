@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = config('shipping.database.tables.shipping_zones', 'shipping_zones');
+        $tableName = 'shipping_zones';
         Schema::create($tableName, function (Blueprint $table) use ($tableName): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');

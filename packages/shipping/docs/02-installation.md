@@ -32,7 +32,7 @@ This will publish the configuration file to `config/shipping.php`.
 php artisan migrate
 ```
 
-This creates the following tables (with configurable prefix via `SHIPPING_TABLE_PREFIX`, default none):
+This creates the following tables with fixed canonical names:
 
 | Table | Purpose |
 |-------|---------|

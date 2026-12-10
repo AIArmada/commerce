@@ -39,7 +39,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonImmutable $updated_at
  * @property-read Collection<int, ShippingRate> $rates
  */
-class ShippingZone extends Model implements Auditable
+final class ShippingZone extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasOwner;
@@ -53,6 +53,8 @@ class ShippingZone extends Model implements Auditable
     public $incrementing = false;
 
     protected $keyType = 'string';
+
+    protected $table = 'shipping_zones';
 
     protected $fillable = [
         'owner_id',
@@ -99,11 +101,6 @@ class ShippingZone extends Model implements Auditable
         'is_default' => false,
         'active' => true,
     ];
-
-    public function getTable(): string
-    {
-        return config('shipping.database.tables.shipping_zones', 'shipping_zones');
-    }
 
     protected static function booted(): void
     {

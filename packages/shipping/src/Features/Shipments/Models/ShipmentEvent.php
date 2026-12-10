@@ -28,7 +28,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable $updated_at
  * @property-read Shipment $shipment
  */
-class ShipmentEvent extends Model
+final class ShipmentEvent extends Model
 {
     use HasUuids;
     use LogsCommerceActivity;
@@ -36,6 +36,8 @@ class ShipmentEvent extends Model
     public $incrementing = false;
 
     protected $keyType = 'string';
+
+    protected $table = 'shipment_events';
 
     protected $fillable = [
         'shipment_id',
@@ -50,11 +52,6 @@ class ShipmentEvent extends Model
         'occurred_at',
         'raw_data',
     ];
-
-    public function getTable(): string
-    {
-        return config('shipping.database.tables.shipment_events', 'shipment_events');
-    }
 
     /**
      * @return BelongsTo<Shipment, $this>

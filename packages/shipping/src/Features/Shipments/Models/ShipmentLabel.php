@@ -24,7 +24,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonImmutable $updated_at
  * @property-read Shipment $shipment
  */
-class ShipmentLabel extends Model implements Auditable
+final class ShipmentLabel extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasUuids;
@@ -34,6 +34,8 @@ class ShipmentLabel extends Model implements Auditable
 
     protected $keyType = 'string';
 
+    protected $table = 'shipment_labels';
+
     protected $fillable = [
         'shipment_id',
         'format',
@@ -42,11 +44,6 @@ class ShipmentLabel extends Model implements Auditable
         'content',
         'generated_at',
     ];
-
-    public function getTable(): string
-    {
-        return config('shipping.database.tables.shipment_labels', 'shipment_labels');
-    }
 
     /**
      * @return BelongsTo<Shipment, $this>

@@ -39,7 +39,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read ShippingZone $zone
  * @property-read string $formatted_base_rate
  */
-class ShippingRate extends Model implements Auditable
+final class ShippingRate extends Model implements Auditable
 {
     use FormatsMoney;
     use HasCommerceAudit;
@@ -49,6 +49,8 @@ class ShippingRate extends Model implements Auditable
     public $incrementing = false;
 
     protected $keyType = 'string';
+
+    protected $table = 'shipping_rates';
 
     protected $fillable = [
         'zone_id',
@@ -116,11 +118,6 @@ class ShippingRate extends Model implements Auditable
         if (app()->bound(ShippingZoneResolver::class)) {
             app(ShippingZoneResolver::class)->clearCache();
         }
-    }
-
-    public function getTable(): string
-    {
-        return config('shipping.database.tables.shipping_rates', 'shipping_rates');
     }
 
     /**

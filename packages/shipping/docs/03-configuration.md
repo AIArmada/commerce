@@ -7,38 +7,15 @@ title: Configuration
 All configuration is in `config/shipping.php`. Each section below shows the
 shipped default for that key only.
 
-## Database
-
-The shipped config builds every table name from a single prefix variable, so
-setting `SHIPPING_TABLE_PREFIX` (or `COMMERCE_TABLE_PREFIX`) renames all tables
-at once.
-
-```php
-$tablePrefix = env('SHIPPING_TABLE_PREFIX', env('COMMERCE_TABLE_PREFIX', ''));
-
-return [
-'database' => [
-    'table_prefix' => $tablePrefix,
-    'tables' => [
-        'shipments' => $tablePrefix . 'shipments',
-        'shipment_items' => $tablePrefix . 'shipment_items',
-        'shipment_labels' => $tablePrefix . 'shipment_labels',
-        'shipment_events' => $tablePrefix . 'shipment_events',
-        'shipping_zones' => $tablePrefix . 'shipping_zones',
-        'shipping_rates' => $tablePrefix . 'shipping_rates',
-        'return_authorizations' => $tablePrefix . 'return_authorizations',
-        'return_authorization_items' => $tablePrefix . 'return_authorization_items',
-        'shipment_operations' => $tablePrefix . 'shipment_operations',
-    ],
-],
-];
-```
-
-> **info**
-> `shipment_operations` is read by the package (`config('shipping.database.tables.shipment_operations')`)
-> but is not defined in the shipped `tables` array, so `ShipmentOperation` falls
-> back to the default name. Add `'shipment_operations' => $tablePrefix . 'shipment_operations'`
-> if you need a prefixed name for it.
+> **warning**
+> Breaking change: shipping tables now use fixed canonical names
+> (`shipments`, `shipment_items`, `shipment_labels`, `shipment_events`,
+> `shipping_zones`, `shipping_rates`, `return_authorizations`,
+> `return_authorization_items`, `shipment_operations`). The `database`
+> config section and the `SHIPPING_TABLE_PREFIX` / `COMMERCE_TABLE_PREFIX`
+> renaming behavior are removed; prefixed installs must rename their
+> tables (and run the package migrations against the canonical names) to
+> upgrade.
 
 ## Defaults
 

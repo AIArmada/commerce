@@ -13,6 +13,8 @@ final class ShipmentOperation extends Model
 {
     use HasUuids;
 
+    protected $table = 'shipment_operations';
+
     protected $fillable = [
         'shipment_id',
         'operation_type',
@@ -34,11 +36,6 @@ final class ShipmentOperation extends Model
             'operation_started_at' => 'immutable_datetime',
             'operation_completed_at' => 'immutable_datetime',
         ];
-    }
-
-    public function getTable(): string
-    {
-        return config('shipping.database.tables.shipment_operations', 'shipment_operations');
     }
 
     /** @return BelongsTo<Shipment, $this> */

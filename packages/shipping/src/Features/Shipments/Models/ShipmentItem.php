@@ -35,7 +35,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonImmutable $updated_at
  * @property-read Shipment $shipment
  */
-class ShipmentItem extends Model implements Auditable
+final class ShipmentItem extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasUuids;
@@ -44,6 +44,8 @@ class ShipmentItem extends Model implements Auditable
     public $incrementing = false;
 
     protected $keyType = 'string';
+
+    protected $table = 'shipment_items';
 
     protected $fillable = [
         'shipment_id',
@@ -89,11 +91,6 @@ class ShipmentItem extends Model implements Auditable
         'weight' => 0,
         'declared_value' => 0,
     ];
-
-    public function getTable(): string
-    {
-        return config('shipping.database.tables.shipment_items', 'shipment_items');
-    }
 
     /**
      * @return BelongsTo<Shipment, $this>

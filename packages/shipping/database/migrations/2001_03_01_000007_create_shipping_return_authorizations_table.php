@@ -10,8 +10,8 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = config('shipping.database.tables.return_authorizations', 'return_authorizations');
-        $itemsTable = config('shipping.database.tables.return_authorization_items', 'return_authorization_items');
+        $tableName = 'return_authorizations';
+        $itemsTable = 'return_authorization_items';
         Schema::create($tableName, function (Blueprint $table) use ($tableName): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');

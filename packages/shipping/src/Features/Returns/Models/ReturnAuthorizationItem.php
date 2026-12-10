@@ -32,7 +32,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonImmutable $updated_at
  * @property-read ReturnAuthorization $returnAuthorization
  */
-class ReturnAuthorizationItem extends Model implements Auditable
+final class ReturnAuthorizationItem extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasUuids;
@@ -43,6 +43,8 @@ class ReturnAuthorizationItem extends Model implements Auditable
     public $incrementing = false;
 
     protected $keyType = 'string';
+
+    protected $table = 'return_authorization_items';
 
     protected $fillable = [
         'return_authorization_id',
@@ -66,11 +68,6 @@ class ReturnAuthorizationItem extends Model implements Auditable
         'quantity_approved' => 0,
         'quantity_received' => 0,
     ];
-
-    public function getTable(): string
-    {
-        return config('shipping.database.tables.return_authorization_items', 'return_authorization_items');
-    }
 
     /**
      * @return BelongsTo<ReturnAuthorization, $this>

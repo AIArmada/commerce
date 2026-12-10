@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Traits\FormatsMoney;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
+use AIArmada\Shipping\Concerns\HasStates;
 use AIArmada\Shipping\Features\Shipments\Persistence\DeleteShipmentChildren;
 use AIArmada\Shipping\Features\Shipments\States\ShipmentStatus;
 use Carbon\CarbonInterface;
@@ -20,7 +21,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Str;
 use OwenIt\Auditing\Contracts\Auditable;
-use Spatie\ModelStates\HasStates;
 
 /**
  * @property string $id
@@ -56,7 +56,7 @@ use Spatie\ModelStates\HasStates;
  * @property-read Collection<int, ShipmentLabel> $labels
  * @property-read Collection<int, ShipmentOperation> $operations
  */
-class Shipment extends Model implements Auditable
+final class Shipment extends Model implements Auditable
 {
     use FormatsMoney;
     use HasCommerceAudit;
@@ -71,6 +71,8 @@ class Shipment extends Model implements Auditable
     public $incrementing = false;
 
     protected $keyType = 'string';
+
+    protected $table = 'shipments';
 
     protected $fillable = [
         'shippable_id',
@@ -110,11 +112,6 @@ class Shipment extends Model implements Auditable
         'shipping_cost' => 0,
         'insurance_cost' => 0,
     ];
-
-    public function getTable(): string
-    {
-        return config('shipping.database.tables.shipments', 'shipments');
-    }
 
     /**
      * @return HasMany<ShipmentItem, $this>
