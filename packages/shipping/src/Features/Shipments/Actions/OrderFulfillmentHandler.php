@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Shipping\Features\Shipments\Actions;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
-use AIArmada\Inventory\Features\Stock\Queries\FulfillmentLocationService;
-use AIArmada\Inventory\Support\InventoryOwnerScope;
+use AIArmada\Inventory\Data\InventoryLocationData;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Orders\Contracts\FulfillmentHandler;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Models\OrderItem;
@@ -512,7 +510,7 @@ final readonly class OrderFulfillmentHandler implements FulfillmentHandler
      * Get the best origin address for an order using inventory awareness when available.
      *
      * When the inventory package is installed, this method queries the
-     * FulfillmentLocationService to find the optimal warehouse that can
+     * inventory stock api to find the optimal warehouse that can
      * fulfill the order items. Falls back to static config if inventory
      * package is not available or if no suitable location is found.
      *
@@ -522,29 +520,24 @@ final readonly class OrderFulfillmentHandler implements FulfillmentHandler
     {
         $forcedLocationId = $shipmentData['location_id'] ?? null;
 
-        if (class_exists(FulfillmentLocationService::class)) {
+        if (interface_exists(StockApi::class)) {
             try {
-                /** @var FulfillmentLocationService|null $fulfillmentService */
-                $fulfillmentService = app(FulfillmentLocationService::class);
+                $stockApi = app(StockApi::class);
 
-                if ($fulfillmentService !== null) {
-                    $owner = OwnerContext::fromTypeAndIdOrFail($order->owner_type, $order->owner_id);
+                $location = null;
 
-                    $location = OwnerContext::withOwner($owner, function () use ($order, $forcedLocationId, $fulfillmentService): ?object {
-                        if ($forcedLocationId !== null) {
-                            $location = $this->getLocationById((string) $forcedLocationId, $order);
+                if ($forcedLocationId !== null) {
+                    $location = $this->getLocationById((string) $forcedLocationId, $order);
 
-                            if ($location !== null && $fulfillmentService->canFulfillAtLocation($order, (string) $forcedLocationId)) {
-                                return $location;
-                            }
-                        }
-
-                        return $fulfillmentService->getBestFulfillmentLocation($order);
-                    });
-
-                    if ($location !== null) {
-                        return $this->locationToAddress($location);
+                    if ($location !== null && ! $stockApi->canFulfillOrderAtLocation((string) $order->getKey(), (string) $forcedLocationId)) {
+                        $location = null;
                     }
+                }
+
+                $location ??= $stockApi->bestFulfillmentLocationForOrder((string) $order->getKey());
+
+                if ($location !== null) {
+                    return $this->locationToAddress($location);
                 }
             } catch (Throwable $e) {
                 report($e);
@@ -554,49 +547,31 @@ final readonly class OrderFulfillmentHandler implements FulfillmentHandler
         return $this->getOriginAddress();
     }
 
-    /**
-     * Get a location model by ID, scoped to the order's owner.
-     *
-     * A caller-supplied location must belong to the same owner as the order;
-     * otherwise shipments could originate from (and disclose) a foreign
-     * warehouse. Unresolvable locations fall back to automatic selection.
-     *
-     * @return object|null Location model or null
-     */
-    private function getLocationById(string $locationId, Order $order): ?object
+    private function getLocationById(string $locationId, Order $order): ?InventoryLocationData
     {
-        if (! class_exists(InventoryLocation::class)) {
+        if (! interface_exists(StockApi::class)) {
             return null;
         }
 
         try {
-            $owner = OwnerContext::fromTypeAndIdOrFail($order->owner_type, $order->owner_id);
-
-            $location = OwnerContext::withOwner(
-                $owner,
-                static fn (): ?InventoryLocation => InventoryOwnerScope::forMutation(
-                    InventoryLocation::query()
-                )->whereKey($locationId)->where('is_active', true)->first(),
-            );
-
-            return $location instanceof InventoryLocation ? $location : null;
+            return app(StockApi::class)->activeLocationForOwner($locationId, $order->owner_type, $order->owner_id);
         } catch (Throwable) {
             return null;
         }
     }
 
-    private function locationToAddress(object $location): AddressData
+    private function locationToAddress(InventoryLocationData $location): AddressData
     {
         $origin = (array) config('shipping.defaults.origin', []);
 
-        $line1 = $location->line1 ?? null;
+        $line1 = $location->line1;
 
         if ($line1 === null || $line1 === '') {
             $line1 = $origin['line1'] ?? '';
         }
 
         return AddressData::from([
-            'name' => $location->name ?? config('app.name'),
+            'name' => $location->name,
             'company' => $origin['company'] ?? null,
             'line1' => $line1,
             'line2' => $location->line2 ?? $origin['line2'] ?? null,

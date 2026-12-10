@@ -6,6 +6,7 @@ namespace AIArmada\Commerce\Tests\Shipping\Feature\Integrations;
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Inventory\Data\InventoryLocationData;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Shipping\Features\Shipments\Actions\OrderFulfillmentHandler;
@@ -44,7 +45,7 @@ function fulfillmentOrderFor(User $owner): Order
     return $order;
 }
 
-function resolveFulfillmentLocation(string $locationId, Order $order): ?object
+function resolveFulfillmentLocation(string $locationId, Order $order): ?InventoryLocationData
 {
     $method = new ReflectionMethod(OrderFulfillmentHandler::class, 'getLocationById');
     $method->setAccessible(true);
@@ -65,7 +66,7 @@ describe('Forced fulfillment location scoping', function (): void {
 
         $resolved = OwnerContext::withOwner(
             $ownerA,
-            fn (): ?object => resolveFulfillmentLocation((string) $foreignLocation->getKey(), fulfillmentOrderFor($ownerA))
+            fn (): ?InventoryLocationData => resolveFulfillmentLocation((string) $foreignLocation->getKey(), fulfillmentOrderFor($ownerA))
         );
 
         expect($resolved)->toBeNull();
@@ -77,11 +78,11 @@ describe('Forced fulfillment location scoping', function (): void {
 
         $resolved = OwnerContext::withOwner(
             $owner,
-            fn (): ?object => resolveFulfillmentLocation((string) $ownLocation->getKey(), fulfillmentOrderFor($owner))
+            fn (): ?InventoryLocationData => resolveFulfillmentLocation((string) $ownLocation->getKey(), fulfillmentOrderFor($owner))
         );
 
         expect($resolved)->not->toBeNull()
-            ->and((string) $resolved->getKey())->toBe((string) $ownLocation->getKey());
+            ->and($resolved->id)->toBe((string) $ownLocation->getKey());
     });
 });
 
@@ -98,7 +99,7 @@ it('fails closed when the order owner no longer exists', function (): void {
 
     $resolved = OwnerContext::withOwner(
         $owner,
-        fn (): ?object => resolveFulfillmentLocation((string) $location->getKey(), fulfillmentOrderFor($missingOwner))
+        fn (): ?InventoryLocationData => resolveFulfillmentLocation((string) $location->getKey(), fulfillmentOrderFor($missingOwner))
     );
 
     expect($resolved)->toBeNull();
@@ -117,7 +118,7 @@ it('rejects a tenant-visible global warehouse as a forced location', function ()
 
     $resolved = OwnerContext::withOwner(
         $owner,
-        fn (): ?object => resolveFulfillmentLocation((string) $location->getKey(), fulfillmentOrderFor($owner))
+        fn (): ?InventoryLocationData => resolveFulfillmentLocation((string) $location->getKey(), fulfillmentOrderFor($owner))
     );
 
     expect($resolved)->toBeNull();
