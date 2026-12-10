@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Authz\Features\Authorization\Api;
 
+use AIArmada\CommerceSupport\Data\RecordReference;
 use Closure;
 
 interface AuthorizationApi
@@ -31,6 +32,16 @@ interface AuthorizationApi
      * @param  object  $user  Authorizable user object checked against the ability.
      */
     public function userHasPermissionAcrossScopes(object $user, string $ability): bool;
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function createUser(string $userModel, array $attributes): RecordReference;
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function updateUser(RecordReference $record, array $attributes): RecordReference;
 
     public function clearCache(): void;
 

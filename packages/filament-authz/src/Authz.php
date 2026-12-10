@@ -8,6 +8,7 @@ use AIArmada\Authz\Features\Authorization\Api\AuthorizationApi;
 use AIArmada\Authz\Services\PermissionKeyBuilder;
 use AIArmada\Authz\Support\UserRoleChecker;
 use AIArmada\Authz\Support\UserWildcardPermissions;
+use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\FilamentAuthz\Support\PanelExclusions;
 use Closure;
 use Filament\Facades\Filament;
@@ -85,6 +86,22 @@ class Authz implements AuthorizationApi
     public function userHasPermissionAcrossScopes(object $user, string $ability): bool
     {
         return $this->core->userHasPermissionAcrossScopes($user, $ability);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function createUser(string $userModel, array $attributes): RecordReference
+    {
+        return $this->core->createUser($userModel, $attributes);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function updateUser(RecordReference $record, array $attributes): RecordReference
+    {
+        return $this->core->updateUser($record, $attributes);
     }
 
     public function shouldScopeRecordsToTenant(): bool

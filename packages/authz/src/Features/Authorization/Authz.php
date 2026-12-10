@@ -6,6 +6,8 @@ namespace AIArmada\Authz\Features\Authorization;
 
 use AIArmada\Authz\Exceptions\ScopeResolutionException;
 use AIArmada\Authz\Exceptions\ScopeRestorationException;
+use AIArmada\Authz\Features\Authorization\Actions\CreateAuthUser;
+use AIArmada\Authz\Features\Authorization\Actions\UpdateAuthUser;
 use AIArmada\Authz\Features\Authorization\Api\AuthorizationApi;
 use AIArmada\Authz\Features\Authorization\Concerns\ScopesAuthzTenancy;
 use AIArmada\Authz\Features\Authorization\Support\AuthzScopeContext;
@@ -14,6 +16,7 @@ use AIArmada\Authz\Features\Authorization\Support\AuthzScopeTeamResolver;
 use AIArmada\Authz\Services\PermissionKeyBuilder;
 use AIArmada\Authz\Support\UserRoleChecker;
 use AIArmada\Authz\Support\UserWildcardPermissions;
+use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerContextTeamResolver;
 use Closure;
@@ -151,6 +154,22 @@ class Authz implements AuthorizationApi
         }
 
         return (bool) $this->withoutTeams(fn (): bool => $user->can($ability), $user);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function createUser(string $userModel, array $attributes): RecordReference
+    {
+        return app(CreateAuthUser::class)->execute($userModel, $attributes);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function updateUser(RecordReference $record, array $attributes): RecordReference
+    {
+        return app(UpdateAuthUser::class)->execute($record, $attributes);
     }
 
     public function clearCache(): void

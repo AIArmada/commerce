@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateAdministration;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateDirectory;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateRecord;
 use AIArmada\Affiliates\Features\Identity\Api\RegistrationApi;
+use AIArmada\Authz\Features\Authorization\Api\AuthorizationApi;
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
@@ -104,11 +105,17 @@ class PortalRegistration extends FilamentRegister
         }
 
         return $connection->transaction(function () use ($data, $userModel): Model {
-            $user = $userModel::create([
+            $userReference = app(AuthorizationApi::class)->createUser($userModel, [
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'password' => $data['password'],
             ]);
+
+            $user = EloquentRecordReference::resolve($userReference);
+
+            if ($user === null) {
+                throw new InvalidArgumentException('A persisted user is required.');
+            }
 
             $this->createAffiliateForUser($user, $data);
 
