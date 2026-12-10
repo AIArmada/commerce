@@ -7,76 +7,61 @@ namespace AIArmada\Events\Integrations\Ticketing;
 use AIArmada\Cart\Cart;
 use AIArmada\Events\Contracts\TicketTypePort;
 use AIArmada\Events\Platform\ModelResolver;
-use AIArmada\Ticketing\Features\TicketTypes\Actions\AutoAddRequiredTicketBundlesAction;
-use AIArmada\Ticketing\Features\TicketTypes\Actions\DeleteTicketType;
-use AIArmada\Ticketing\Features\TicketTypes\Actions\EnsureTicketTypeAction;
 use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
 
 final class TicketingTicketTypePort implements TicketTypePort
 {
+    public function __construct(
+        private readonly Application $app,
+    ) {}
+
     public function ensureTicketType(string $targetType, string $targetId, array $attributes = []): string
     {
-        $this->ensureAvailable();
+        $ticketTypeApi = $this->api();
 
-        $ticketType = app(EnsureTicketTypeAction::class)->handle($this->scopeModel($targetType, $targetId), $attributes);
+        $modelClass = $this->scopeModelClass($targetType);
 
-        return (string) $ticketType->getKey();
+        return $ticketTypeApi->ensureTicketType(
+            (new $modelClass)->getMorphClass(),
+            $targetId,
+            $attributes,
+        );
     }
 
     public function deleteTicketTypesForTicketable(string $ticketableType, string $ticketableId): void
     {
-        $this->ensureAvailable();
-
-        TicketType::query()
-            ->where('ticketable_type', $ticketableType)
-            ->where('ticketable_id', $ticketableId)
-            ->chunkById(200, function (iterable $ticketTypes): void {
-                foreach ($ticketTypes as $ticketType) {
-                    app(DeleteTicketType::class)->handle($ticketType);
-                }
-            });
+        $this->api()->deleteTicketTypesForTicketable($ticketableType, $ticketableId);
     }
 
     public function addRequiredBundles(Cart $cart, string $ticketTypeId): void
     {
-        if (! class_exists(TicketType::class) || ! class_exists(AutoAddRequiredTicketBundlesAction::class)) {
+        if (! interface_exists(TicketTypeApi::class) || ! $this->app->bound(TicketTypeApi::class)) {
             return;
         }
 
-        $ticketType = TicketType::query()->find($ticketTypeId);
-
-        if (! $ticketType instanceof TicketType) {
-            return;
-        }
-
-        app(AutoAddRequiredTicketBundlesAction::class)->handle($cart, $ticketType);
+        $this->app->make(TicketTypeApi::class)->addRequiredBundles($cart, $ticketTypeId);
     }
 
     public function ticketTypeIdIfTicketType(string $type, string | int $id): ?string
     {
-        if (! interface_exists(TicketTypeApi::class) || ! app()->bound(TicketTypeApi::class)) {
+        if (! interface_exists(TicketTypeApi::class) || ! $this->app->bound(TicketTypeApi::class)) {
             return null;
         }
 
-        return app(TicketTypeApi::class)->isTicketType($type) ? (string) $id : null;
+        return $this->app->make(TicketTypeApi::class)->isTicketType($type) ? (string) $id : null;
     }
 
-    private function ensureAvailable(): void
+    private function api(): TicketTypeApi
     {
-        if (! class_exists(TicketType::class)) {
+        if (! interface_exists(TicketTypeApi::class) || ! $this->app->bound(TicketTypeApi::class)) {
             throw new RuntimeException('The AIArmada ticketing integration is unavailable.');
         }
-    }
 
-    private function scopeModel(string $scopeType, string $scopeId): Model
-    {
-        $modelClass = $this->scopeModelClass($scopeType);
-
-        return $modelClass::query()->findOrFail($scopeId);
+        return $this->app->make(TicketTypeApi::class);
     }
 
     /**

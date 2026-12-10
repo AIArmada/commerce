@@ -17,6 +17,7 @@ final readonly class PassSeatingData
         public ?string $occurrenceId,
         public ?string $ticketableType,
         public ?string $ticketableId,
+        public ?string $ticketTypeId,
         public ?SeatingMode $seatingMode,
     ) {}
 }

@@ -4,32 +4,38 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Integrations\Inventory;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Contracts\TicketStockPort;
-use AIArmada\Inventory\Enums\MovementType;
-use AIArmada\Inventory\Features\Stock\Actions\SetDefaultInventoryQuantity;
-use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
-use AIArmada\Inventory\Features\Stock\Services\InventoryService;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 final class InventoryTicketStockPort implements TicketStockPort
 {
+    public function __construct(
+        private readonly Application $app,
+    ) {}
+
     public function syncQuota(string $ticketTypeId, int $quantity): void
     {
-        $this->ensureAvailable();
-
-        $ticketType = TicketType::query()->findOrFail($ticketTypeId);
-        app(SetDefaultInventoryQuantity::class)->execute($ticketType, $quantity);
+        $this->stockApi()->syncDefaultInventoryQuantity(
+            $this->ticketTypeMorphClass($ticketTypeId),
+            $ticketTypeId,
+            $quantity,
+        );
     }
 
     public function ship(string $ticketTypeId, int $quantity, string $reason, ?string $reference = null): void
     {
-        $this->ensureAvailable();
-
-        $ticketType = TicketType::query()->findOrFail($ticketTypeId);
-
-        app(InventoryService::class)->shipFromDefault($ticketType, $quantity, $reason, $reference);
+        $this->stockApi()->shipFromDefaultInventory(
+            $this->ticketTypeMorphClass($ticketTypeId),
+            $ticketTypeId,
+            $quantity,
+            $reason,
+            $reference,
+        );
     }
 
     public function restoreRefundedRegistrationItemInventory(
@@ -39,20 +45,13 @@ final class InventoryTicketStockPort implements TicketStockPort
         string $ticketTypeId,
         int $quantity,
     ): void {
-        $this->ensureAvailable();
+        $stockApi = $this->stockApi();
+        $morphType = $this->ticketTypeMorphClass($ticketTypeId);
 
         $reason = 'event_registration_item_refunded:' . $registrationItemId;
         $note = sprintf('Restored from refunded event registration item %s', $registrationItemId);
 
-        $ticketType = TicketType::query()->findOrFail($ticketTypeId);
-        $morphType = $ticketType->getMorphClass();
-
-        $restored = (int) InventoryMovement::query()
-            ->where('type', MovementType::Receipt->value)
-            ->where('reason', $reason)
-            ->where('inventoryable_type', $morphType)
-            ->where('inventoryable_id', $ticketType->getKey())
-            ->sum('quantity');
+        $restored = $stockApi->restoredInventoryQuantity($morphType, $ticketTypeId, $reason);
 
         $remaining = max(0, $quantity - $restored);
 
@@ -60,49 +59,37 @@ final class InventoryTicketStockPort implements TicketStockPort
             return;
         }
 
-        $restoredByLocation = InventoryMovement::query()
-            ->where('type', MovementType::Receipt->value)
-            ->where('reason', $reason)
-            ->where('inventoryable_type', $morphType)
-            ->where('inventoryable_id', $ticketType->getKey())
-            ->whereNotNull('to_location_id')
-            ->selectRaw('to_location_id, SUM(quantity) as restored_quantity')
-            ->groupBy('to_location_id')
-            ->pluck('restored_quantity', 'to_location_id')
-            ->all();
+        $restoredByLocation = $stockApi->restoredInventoryQuantitiesByLocation($morphType, $ticketTypeId, $reason);
 
         $references = array_values(array_filter(
             [$orderId, $orderNumber],
             static fn (?string $value): bool => $value !== null && $value !== '',
         ));
 
-        $shipments = InventoryMovement::query()
-            ->where('type', MovementType::Shipment->value)
-            ->whereIn('reference', $references)
-            ->where('inventoryable_type', $morphType)
-            ->where('inventoryable_id', $ticketType->getKey())
-            ->orderBy('created_at')
-            ->get();
+        $shipments = $stockApi->inventoryShipmentsForReferences($morphType, $ticketTypeId, $references);
 
         foreach ($shipments as $shipment) {
-            if ($remaining === 0 || ! $shipment instanceof InventoryMovement || $shipment->from_location_id === null) {
+            if ($remaining === 0 || $shipment->fromLocationId === null) {
                 continue;
             }
 
-            $locationId = (string) $shipment->from_location_id;
-            $alreadyRestored = (int) ($restoredByLocation[$locationId] ?? 0);
-            $restorable = min($remaining, max(0, (int) $shipment->quantity - $alreadyRestored));
+            $locationId = $shipment->fromLocationId;
+            $alreadyRestored = $restoredByLocation[$locationId] ?? 0;
+            $restorable = min($remaining, max(0, $shipment->quantity - $alreadyRestored));
 
             if ($restorable < 1) {
                 continue;
             }
 
-            app(InventoryService::class)->receive(
-                model: $ticketType,
-                locationId: $locationId,
-                quantity: $restorable,
-                reason: $reason,
-                note: $note,
+            $stockApi->receiveStock(
+                $morphType,
+                $ticketTypeId,
+                $locationId,
+                $restorable,
+                $reason,
+                $note,
+                null,
+                null,
             );
 
             $restoredByLocation[$locationId] = $alreadyRestored + $restorable;
@@ -119,10 +106,26 @@ final class InventoryTicketStockPort implements TicketStockPort
         }
     }
 
-    private function ensureAvailable(): void
+    private function stockApi(): StockApi
     {
-        if (! class_exists(TicketType::class) || ! class_exists(InventoryMovement::class)) {
+        if (! interface_exists(StockApi::class) || ! $this->app->bound(StockApi::class)) {
             throw new RuntimeException('The AIArmada inventory integration is unavailable.');
         }
+
+        return $this->app->make(StockApi::class);
+    }
+
+    private function ticketTypeMorphClass(string $ticketTypeId): string
+    {
+        if (! interface_exists(TicketTypeApi::class) || ! $this->app->bound(TicketTypeApi::class)) {
+            throw new RuntimeException('The AIArmada inventory integration is unavailable.');
+        }
+
+        $ticketTypeClass = ModelClassGuard::assertModelClass(
+            $this->app->make(TicketTypeApi::class)->ticketTypeModelClass(),
+        );
+        $ticketType = $ticketTypeClass::query()->findOrFail($ticketTypeId);
+
+        return $ticketType->getMorphClass();
     }
 }

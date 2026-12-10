@@ -7,25 +7,20 @@ namespace AIArmada\Events\Integrations\Ticketing;
 use AIArmada\Events\Contracts\PassPort;
 use AIArmada\Events\Data\EventPassIssuanceData;
 use AIArmada\Ticketing\Data\PassIssuanceContext;
-use AIArmada\Ticketing\Features\Passes\Actions\DeletePass;
-use AIArmada\Ticketing\Features\Passes\Actions\IssuePassesAction;
-use AIArmada\Ticketing\Features\Passes\Actions\RevokePassAction;
-use AIArmada\Ticketing\Features\Passes\Models\Pass;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
-use AIArmada\Ticketing\States\Activated;
-use AIArmada\Ticketing\States\Issued;
+use AIArmada\Ticketing\Features\Passes\Api\PassesApi;
+use Illuminate\Contracts\Foundation\Application;
 use RuntimeException;
 
 final class TicketingPassPort implements PassPort
 {
+    public function __construct(
+        private readonly Application $app,
+    ) {}
+
     public function issuePasses(EventPassIssuanceData $issuance): array
     {
-        $this->ensureAvailable();
-
-        $ticketType = TicketType::query()->findOrFail($issuance->ticketTypeId);
-
-        $passes = app(IssuePassesAction::class)->handle(new PassIssuanceContext(
-            ticketTypeId: (string) $ticketType->getKey(),
+        return $this->api()->issuePasses(new PassIssuanceContext(
+            ticketTypeId: $issuance->ticketTypeId,
             quantity: max(1, $issuance->quantity),
             holderAttributes: $issuance->holderAttributes,
             metadata: $issuance->metadata,
@@ -34,99 +29,39 @@ final class TicketingPassPort implements PassPort
             occurrenceId: $issuance->occurrenceId,
             sessionId: $issuance->sessionId,
         ));
-
-        return array_values($passes
-            ->map(static fn (Pass $pass): string => (string) $pass->getKey())
-            ->all());
     }
 
     public function revokePasses(string $registrationType, string $registrationId, ?string $reason = null): int
     {
-        $this->ensureAvailable();
-
-        $passes = Pass::query()
-            ->where('registration_type', $registrationType)
-            ->where('registration_id', $registrationId)
-            ->get();
-
-        $revoked = 0;
-
-        foreach ($passes as $pass) {
-            if ($pass->status instanceof Issued || $pass->status instanceof Activated) {
-                app(RevokePassAction::class)->handle($pass, $reason ?? 'Registration terminal');
-                $revoked++;
-            }
-        }
-
-        return $revoked;
+        return $this->api()->revokePassesForRegistration($registrationType, $registrationId, $reason);
     }
 
     public function revokePassesByIds(array $passIds, string $reason): int
     {
-        $this->ensureAvailable();
-
-        if ($passIds === []) {
-            return 0;
-        }
-
-        $passes = Pass::query()->whereKey($passIds)->get();
-        $revoked = 0;
-
-        foreach ($passes as $pass) {
-            if (! ($pass->status instanceof Issued || $pass->status instanceof Activated)) {
-                continue;
-            }
-
-            app(RevokePassAction::class)->handle($pass, $reason);
-            $revoked++;
-        }
-
-        return $revoked;
+        return $this->api()->revokePassesByIds($passIds, $reason);
     }
 
     public function countPassesForRegistrationTicket(string $registrationType, string $registrationId, string $ticketTypeId): int
     {
-        $this->ensureAvailable();
-
-        return Pass::query()
-            ->where('registration_type', $registrationType)
-            ->where('registration_id', $registrationId)
-            ->where('ticket_type_id', $ticketTypeId)
-            ->count();
+        return $this->api()->countPassesForRegistrationTicket($registrationType, $registrationId, $ticketTypeId);
     }
 
     public function deletePassesForRegistration(string $registrationType, string $registrationId): void
     {
-        $this->ensureAvailable();
-
-        Pass::query()
-            ->where('registration_type', $registrationType)
-            ->where('registration_id', $registrationId)
-            ->chunkById(200, function (iterable $passes): void {
-                foreach ($passes as $pass) {
-                    app(DeletePass::class)->handle($pass);
-                }
-            });
+        $this->api()->deletePassesForRegistration($registrationType, $registrationId);
     }
 
     public function deletePassesForTicketable(string $ticketableType, string $ticketableId): void
     {
-        $this->ensureAvailable();
-
-        Pass::query()
-            ->where('ticketable_type', $ticketableType)
-            ->where('ticketable_id', $ticketableId)
-            ->chunkById(200, function (iterable $passes): void {
-                foreach ($passes as $pass) {
-                    app(DeletePass::class)->handle($pass);
-                }
-            });
+        $this->api()->deletePassesForTicketable($ticketableType, $ticketableId);
     }
 
-    private function ensureAvailable(): void
+    private function api(): PassesApi
     {
-        if (! class_exists(Pass::class) || ! class_exists(TicketType::class)) {
+        if (! interface_exists(PassesApi::class) || ! $this->app->bound(PassesApi::class)) {
             throw new RuntimeException('The AIArmada ticketing integration is unavailable.');
         }
+
+        return $this->app->make(PassesApi::class);
     }
 }
