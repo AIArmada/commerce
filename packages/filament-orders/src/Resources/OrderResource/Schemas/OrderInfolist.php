@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentOrders\Resources\OrderResource\Schemas;
 
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Orders\Models\Order;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 
 class OrderInfolist
@@ -120,13 +120,13 @@ class OrderInfolist
         ];
     }
 
-    private static function formatAddress(?Address $address): ?HtmlString
+    private static function formatAddress(?Model $address): ?HtmlString
     {
         if ($address === null) {
             return null;
         }
 
-        $metadata = $address->metadata;
+        $metadata = $address->getAttribute('metadata');
         $contact = is_array($metadata)
             && is_array($metadata[Order::ADDRESS_CONTACT_METADATA_KEY] ?? null)
             ? $metadata[Order::ADDRESS_CONTACT_METADATA_KEY]
@@ -137,21 +137,21 @@ class OrderInfolist
             $contact['last_name'] ?? null,
         ], $hasText)));
         $locality = implode(', ', array_filter([
-            $address->city,
-            $address->state,
+            $address->getAttribute('city'),
+            $address->getAttribute('state'),
         ], $hasText));
         $location = mb_trim(implode(' ', array_filter([
             $locality,
-            $address->postcode,
+            $address->getAttribute('postcode'),
         ], $hasText)));
 
         $lines = array_filter([
             $name,
             is_string($contact['company'] ?? null) ? $contact['company'] : null,
-            $address->line1,
-            $address->line2,
+            $address->getAttribute('line1'),
+            $address->getAttribute('line2'),
             $location,
-            $address->country_code ?? $address->country,
+            $address->getAttribute('country_code') ?? $address->getAttribute('country'),
             is_string($contact['phone'] ?? null) ? $contact['phone'] : null,
         ], $hasText);
 
