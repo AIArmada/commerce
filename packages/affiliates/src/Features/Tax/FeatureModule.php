@@ -22,7 +22,10 @@ final class FeatureModule implements FeatureModuleContract
             && ! isset($disks['affiliate-tax-documents'])
             && isset($disks[$configuredDisk])
             && is_array($disks[$configuredDisk])) {
-            config(['filesystems.disks.affiliate-tax-documents' => $disks[$configuredDisk]]);
+            $diskConfig = $disks[$configuredDisk];
+            unset($diskConfig['url']);
+            $diskConfig['serve'] = false;
+            config(['filesystems.disks.affiliate-tax-documents' => $diskConfig]);
         }
 
         $app->bind(TaxDocumentApi::class, TaxDocumentGateway::class);

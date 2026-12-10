@@ -23,15 +23,15 @@ final readonly class WebhookStatsQueries implements WebhookStats
         $base = $this->baseQuery($provider, $ownerConfigKey, $ownerType, $ownerId, $includeGlobal, $since);
 
         $stats = Schema::hasColumn($record->getTable(), 'processing_time_ms')
-            ? $base->selectRaw("COUNT(*) as total, SUM(CASE WHEN status = 'processed' THEN 1 ELSE 0 END) as processed, SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending, AVG(processing_time_ms) as avg_processing_time_ms")->first()
-            : $base->selectRaw("COUNT(*) as total, SUM(CASE WHEN status = 'processed' THEN 1 ELSE 0 END) as processed, SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending, 0 as avg_processing_time_ms")->first();
+            ? $base->selectRaw("COUNT(*) as total_count, SUM(CASE WHEN status = 'processed' THEN 1 ELSE 0 END) as processed_count, SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed_count, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_count, AVG(processing_time_ms) as avg_processing_time_ms")->first()
+            : $base->selectRaw("COUNT(*) as total_count, SUM(CASE WHEN status = 'processed' THEN 1 ELSE 0 END) as processed_count, SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed_count, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_count, 0 as avg_processing_time_ms")->first();
 
         return new WebhookStatsSnapshot(
-            total: (int) ($stats->total ?? 0),
-            processed: (int) ($stats->processed ?? 0),
-            failed: (int) ($stats->failed ?? 0),
-            pending: (int) ($stats->pending ?? 0),
-            avgProcessingTimeMs: (float) ($stats->avg_processing_time_ms ?? 0),
+            total: (int) ($stats->getAttribute('total_count') ?? 0),
+            processed: (int) ($stats->getAttribute('processed_count') ?? 0),
+            failed: (int) ($stats->getAttribute('failed_count') ?? 0),
+            pending: (int) ($stats->getAttribute('pending_count') ?? 0),
+            avgProcessingTimeMs: (float) ($stats->getAttribute('avg_processing_time_ms') ?? 0),
         );
     }
 
