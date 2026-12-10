@@ -8,14 +8,16 @@ use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\CommerceSupport\Targeting\Contracts\TargetingEngineInterface;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
+use AIArmada\Promotions\Actions\DeletePromotionRows;
 use AIArmada\Promotions\Actions\IncrementPromotionUsage;
+use AIArmada\Promotions\Actions\RestorePromotionFromAudit;
 use AIArmada\Promotions\Database\Factories\PromotionFactory;
 use AIArmada\Promotions\Enums\PromotionType;
 use AIArmada\Promotions\Persistence\PromotionBuilder;
-use AIArmada\Promotions\Persistence\PromotionDeletionModel;
 use AIArmada\Promotions\Persistence\PromotionTargetPivot;
 use AIArmada\Promotions\Support\IssuedVoucherTrackingState;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
@@ -31,6 +33,8 @@ use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 use LogicException;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
+use RuntimeException;
 use Spatie\Activitylog\Support\LogOptions;
 use Throwable;
 
@@ -60,7 +64,7 @@ use Throwable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-class Promotion extends PromotionDeletionModel implements Auditable
+final class Promotion extends Model implements Auditable
 {
     use HasCommerceAudit;
 
@@ -305,8 +309,8 @@ class Promotion extends PromotionDeletionModel implements Auditable
     /**
      * Scope query to the specified owner.
      *
-     * @param  Builder<static>  $query
-     * @return Builder<static>
+     * @param  Builder<self>  $query
+     * @return Builder<self>
      */
     public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = true): Builder
     {
@@ -316,7 +320,7 @@ class Promotion extends PromotionDeletionModel implements Auditable
 
         $includeGlobal = $includeGlobal && OwnerScopeConfigFactory::fromConfig('promotions.owner')->includeGlobal;
 
-        /** @var Builder<static> $scoped */
+        /** @var Builder<self> $scoped */
         $scoped = $this->baseScopeForOwner($query, $owner, $includeGlobal);
 
         return $scoped;
@@ -426,6 +430,79 @@ class Promotion extends PromotionDeletionModel implements Auditable
             'starts_at',
             'ends_at',
         ];
+    }
+
+    public function delete(): ?bool
+    {
+        if (! $this->exists) {
+            return null;
+        }
+
+        $connection = $this->getConnection();
+        $promotionId = $this->getKey();
+
+        if (! is_string($promotionId) || $promotionId !== $this->getRawOriginal($this->getKeyName())) {
+            throw new AuthorizationException('Invalid promotion deletion identity.');
+        }
+
+        $ownerScoped = OwnerScopeConfigFactory::fromConfig('promotions.owner')->enabled;
+
+        if ($ownerScoped && $connection !== (new self)->getConnection()) {
+            throw new AuthorizationException('Promotion connection differs from the owner write connection.');
+        }
+
+        $cancelled = new RuntimeException('Promotion deletion was cancelled.');
+        $deletedResult = false;
+
+        try {
+            return $connection->transaction(function () use ($ownerScoped, $promotionId, $cancelled, &$deletedResult): bool {
+                $locked = $ownerScoped
+                    ? OwnerWriteGuard::findOrFailForOwner(self::class, $promotionId, lockForUpdate: true)
+                    : self::on($this->getConnectionName())->whereKey($promotionId)->lockForUpdate()->first();
+
+                if (! $locked instanceof self) {
+                    $deletedResult = false;
+
+                    throw $cancelled;
+                }
+
+                $deleted = parent::delete();
+                $deletedResult = $deleted;
+
+                if ($deleted !== true) {
+                    throw $cancelled;
+                }
+
+                return true;
+            });
+        } catch (Throwable $exception) {
+            if ($exception === $cancelled) {
+                return $deletedResult;
+            }
+
+            $this->exists = true;
+
+            throw $exception;
+        }
+    }
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return app(RestorePromotionFromAudit::class)->handle($this, $audit, $old);
+    }
+
+    protected function performDeleteOnModel(): void
+    {
+        $promotionId = $this->getRawOriginal($this->getKeyName());
+
+        if (! is_string($promotionId) || $promotionId !== $this->getKey()) {
+            throw new AuthorizationException('Invalid promotion deletion identity.');
+        }
+
+        app(DeletePromotionRows::class)->handle($this, $promotionId);
+
+        $this->exists = false;
     }
 
     protected static function booted(): void
