@@ -18,6 +18,7 @@ use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
 use AIArmada\Customers\Features\Identity\Actions\CreateCustomer;
 use AIArmada\Customers\Features\Identity\Actions\CustomerResolver;
 use AIArmada\Customers\Features\Identity\Actions\LinkCustomerToPerson;
+use AIArmada\Customers\Features\Identity\Actions\LinkCustomerToUser;
 use AIArmada\Customers\Features\Identity\Actions\UpdateCustomerProfile;
 use AIArmada\Customers\Features\Identity\Services\CustomersPaymentSubjectDriver;
 use AIArmada\Customers\Features\Identity\Support\CustomerProfileNormalizer;
@@ -299,6 +300,7 @@ describe('ResolveCustomerStep', function (): void {
         $driver = new CustomersPaymentSubjectDriver(new CustomerResolver(
             new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson),
             new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson),
+            new LinkCustomerToUser,
         ));
 
         $resolved = $driver->resolve(new PaymentSubjectContext(
@@ -330,6 +332,7 @@ describe('ResolveCustomerStep', function (): void {
         $driver = new CustomersPaymentSubjectDriver(new CustomerResolver(
             new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson),
             new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson),
+            new LinkCustomerToUser,
         ));
 
         $resolved = $driver->resolve(new PaymentSubjectContext(

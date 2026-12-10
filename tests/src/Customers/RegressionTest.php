@@ -106,7 +106,7 @@ describe('session customer owner scoping', function (): void {
             'is_guest' => true,
         ]));
 
-        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson));
+        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson), new LinkCustomerToUser);
 
         $resolved = OwnerContext::withOwner($ownerA, fn (): ?Customer => $resolver->resolveExisting(
             user: null,
@@ -137,7 +137,7 @@ describe('session customer owner scoping', function (): void {
             return $guest;
         });
 
-        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson));
+        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson), new LinkCustomerToUser);
 
         $resolved = OwnerContext::withOwner($ownerA, fn (): ?Customer => $resolver->resolve(
             user: $user,
@@ -172,7 +172,7 @@ describe('user relation owner verification', function (): void {
             'status' => CustomerStatus::Active,
         ]));
 
-        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson));
+        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson), new LinkCustomerToUser);
 
         $resolved = OwnerContext::withOwner($ownerA, fn (): ?Customer => $resolver->resolveExisting(
             user: $user,
@@ -439,6 +439,7 @@ describe('sargable email lookup', function (): void {
             $resolved = OwnerContext::withOwner($owner, fn (): ?Customer => (new CustomerResolver(
                 new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson),
                 new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson),
+                new LinkCustomerToUser,
             ))->resolveExisting(
                 user: null,
                 sessionCustomer: null,
@@ -634,7 +635,7 @@ describe('checkout contact bloat', function (): void {
     });
 
     it('does not duplicate addresses that differ only by case', function (): void {
-        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson));
+        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson), new LinkCustomerToUser);
         $email = 'case-address-' . uniqid() . '@example.com';
 
         $addressData = [

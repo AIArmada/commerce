@@ -9,6 +9,7 @@ use AIArmada\Contacting\Data\ContactMethodData;
 use AIArmada\Customers\Features\Identity\Actions\CreateCustomer;
 use AIArmada\Customers\Features\Identity\Actions\CustomerResolver;
 use AIArmada\Customers\Features\Identity\Actions\LinkCustomerToPerson;
+use AIArmada\Customers\Features\Identity\Actions\LinkCustomerToUser;
 use AIArmada\Customers\Features\Identity\Actions\UpdateCustomerProfile;
 use AIArmada\Customers\Features\Identity\Support\CustomerProfileNormalizer;
 use AIArmada\Customers\Features\Segmentation\Models\CustomerGroup;
@@ -56,7 +57,7 @@ beforeEach(function (): void {
 
 describe('CustomerResolver', function (): void {
     it('does not resolve a non-guest customer by email for unauthenticated checkouts', function (): void {
-        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson));
+        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson), new LinkCustomerToUser);
 
         $email = 'registered-' . uniqid() . '@example.com';
 
@@ -93,7 +94,7 @@ describe('CustomerResolver', function (): void {
     });
 
     it('resolves existing guest customer by email for unauthenticated checkouts', function (): void {
-        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson));
+        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson), new LinkCustomerToUser);
 
         $owner = CustomersTestOwner::query()->create(['name' => 'Resolver Owner']);
         $email = 'guest-' . uniqid() . '@example.com';
@@ -133,7 +134,7 @@ describe('CustomerResolver', function (): void {
     });
 
     it('does not reuse a guest without a canonical contact method', function (): void {
-        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson));
+        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson), new LinkCustomerToUser);
 
         $owner = CustomersTestOwner::query()->create(['name' => 'Resolver Owner']);
         $email = 'legacy-guest-' . uniqid() . '@example.com';
@@ -172,7 +173,7 @@ describe('CustomerResolver', function (): void {
     });
 
     it('resolves existing guest customer by email contact method using its canonical normalized value', function (): void {
-        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson));
+        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson), new LinkCustomerToUser);
 
         $owner = CustomersTestOwner::query()->create(['name' => 'Resolver Owner']);
         $email = 'normalized-contact-' . uniqid() . '@example.com';
@@ -211,7 +212,7 @@ describe('CustomerResolver', function (): void {
     });
 
     it('syncs purchaser company onto an existing guest customer resolved by email', function (): void {
-        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson));
+        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson), new LinkCustomerToUser);
 
         $owner = CustomersTestOwner::query()->create(['name' => 'Resolver Owner']);
 
@@ -251,7 +252,7 @@ describe('CustomerResolver', function (): void {
     });
 
     it('merges segment and group memberships into the target customer', function (): void {
-        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson));
+        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson), new LinkCustomerToUser);
 
         $source = createResolverTestCustomer([
             'first_name' => 'Source',
@@ -292,7 +293,7 @@ describe('CustomerResolver', function (): void {
     });
 
     it('preserves multi-word names and purchaser company when creating a guest customer', function (): void {
-        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson));
+        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson), new LinkCustomerToUser);
 
         $resolved = $resolver->resolve(
             user: null,
@@ -314,7 +315,7 @@ describe('CustomerResolver', function (): void {
     });
 
     it('promotes an existing guest customer by email when the authenticated user has no customer yet', function (): void {
-        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson));
+        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson), new LinkCustomerToUser);
 
         $email = 'promote-existing-guest-' . uniqid() . '@example.com';
 
@@ -365,7 +366,7 @@ describe('CustomerResolver', function (): void {
         config()->set('customers.owner.enabled', true);
         config()->set('customers.owner.include_global', false);
 
-        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson));
+        $resolver = new CustomerResolver(new CreateCustomer(new CustomerProfileNormalizer, new LinkCustomerToPerson), new UpdateCustomerProfile(new CustomerProfileNormalizer, new LinkCustomerToPerson), new LinkCustomerToUser);
         $ownerA = CustomersTestOwner::query()->create(['name' => 'Owner A']);
         $ownerB = CustomersTestOwner::query()->create(['name' => 'Owner B']);
         $email = 'shared-guest-' . uniqid() . '@example.com';

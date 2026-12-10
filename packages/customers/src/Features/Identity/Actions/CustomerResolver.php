@@ -21,6 +21,7 @@ final readonly class CustomerResolver
     public function __construct(
         private CreateCustomer $createCustomer,
         private UpdateCustomerProfile $updateCustomerProfile,
+        private LinkCustomerToUser $linkCustomerToUser,
     ) {}
 
     /**
@@ -103,7 +104,7 @@ final readonly class CustomerResolver
                     }
 
                     if ($sessionCustomer !== null && $sessionCustomer->is_guest) {
-                        $sessionCustomer = app(LinkCustomerToUser::class)->execute($sessionCustomer, $user);
+                        $sessionCustomer = $this->linkCustomerToUser->execute($sessionCustomer, $user);
 
                         $this->updateCustomerProfile->execute($sessionCustomer, $billingData, $shippingData, $user);
                         $this->syncAddressesFromPayload($sessionCustomer, $billingData, $shippingData);
@@ -131,7 +132,7 @@ final readonly class CustomerResolver
                             $this->mergeCustomers($sessionCustomer, $emailCustomer);
                         }
 
-                        $emailCustomer = app(LinkCustomerToUser::class)->execute($emailCustomer, $user);
+                        $emailCustomer = $this->linkCustomerToUser->execute($emailCustomer, $user);
 
                         $this->updateCustomerProfile->execute($emailCustomer, $billingData, $shippingData, $user);
                         $this->syncAddressesFromPayload($emailCustomer, $billingData, $shippingData);
