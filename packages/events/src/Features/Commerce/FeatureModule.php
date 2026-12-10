@@ -39,7 +39,7 @@ use AIArmada\Orders\Events\OrderFulfillmentRequired;
 use AIArmada\Orders\Events\OrderRefunded;
 use AIArmada\Orders\Events\OrderRefundFailed;
 use AIArmada\Ticketing\Events\PassIssued;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
 use RuntimeException;
@@ -85,7 +85,10 @@ final class FeatureModule implements FeatureModuleContract
             $dispatcher->listen(PaymentRefunded::class, CompletePendingRefundOnPaymentRefunded::class);
         }
 
-        TicketType::observe(ObserveEventTicketTypePricingConsistency::class);
+        if (interface_exists(TicketTypeApi::class) && $app->bound(TicketTypeApi::class)) {
+            $ticketTypeClass = $app->make(TicketTypeApi::class)->ticketTypeModelClass();
+            $ticketTypeClass::observe(ObserveEventTicketTypePricingConsistency::class);
+        }
 
         if (interface_exists(StepContributor::class)) {
             $app->tag(EventsStepContributor::class, 'checkout.steps');

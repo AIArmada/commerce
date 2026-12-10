@@ -6,6 +6,8 @@ namespace AIArmada\Events\Features\Search;
 
 use AIArmada\Events\Contracts\EventSearchDocumentBuilder as EventSearchDocumentBuilderContract;
 use AIArmada\Events\Contracts\EventSearchEngine;
+use AIArmada\Events\Contracts\EventSearchIndexer;
+use AIArmada\Events\Features\Search\Actions\IndexEventSearchTargetAction;
 use AIArmada\Events\Features\Search\EntryPoints\Observers\EventAttributeObserver;
 use AIArmada\Events\Features\Search\EntryPoints\Observers\EventAudienceObserver;
 use AIArmada\Events\Features\Search\EntryPoints\Observers\EventClassificationObserver;
@@ -27,6 +29,8 @@ final class FeatureModule implements FeatureModuleContract
         $this->defaultModelConfig('search_document', EventSearchDocument::class);
 
         $app->bind(EventSearchDocumentBuilderContract::class, EventSearchDocumentBuilder::class);
+
+        $app->bind(EventSearchIndexer::class, IndexEventSearchTargetAction::class);
 
         $this->bindSearchEngine($app);
     }

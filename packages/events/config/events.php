@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use AIArmada\Customers\Models\Customer;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Models\OrderItem;
 use AIArmada\Products\Models\Product;
@@ -222,7 +221,7 @@ return [
         'customer_model' => class_exists(Customer::class) ? Customer::class : null,
         'order_model' => class_exists(Order::class) ? Order::class : null,
         'order_item_model' => class_exists(OrderItem::class) ? OrderItem::class : null,
-        'inventory_location_model' => class_exists(InventoryLocation::class) ? InventoryLocation::class : null,
+        'inventory_location_model' => null,
         'checkout_intent_resolver' => null,
         'order_item_fulfillment_resolver' => null,
     ],

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Commerce\EntryPoints\Listeners;
 
 use AIArmada\Events\Features\Commerce\Actions\AssertEventTicketTypePricingConsistencyAction;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use Illuminate\Database\Eloquent\Model;
 
 final class ObserveEventTicketTypePricingConsistency
 {
@@ -13,7 +13,7 @@ final class ObserveEventTicketTypePricingConsistency
         private readonly AssertEventTicketTypePricingConsistencyAction $assertConsistency,
     ) {}
 
-    public function saved(TicketType $ticketType): void
+    public function saved(Model $ticketType): void
     {
         $ticketTypeId = $ticketType->getKey();
 

@@ -39,7 +39,6 @@ use AIArmada\Events\Drivers\NullEventSearchIndexerDriver;
 use AIArmada\Events\Drivers\OrdersDriver;
 use AIArmada\Events\Drivers\SeatingDriver;
 use AIArmada\Events\Drivers\TicketingDriver;
-use AIArmada\Events\Features\Search\Actions\IndexEventSearchTargetAction;
 use AIArmada\Events\Integrations\Authz\AuthzPortAdapter;
 use AIArmada\Events\Integrations\Inventory\InventoryTicketStockPort;
 use AIArmada\Events\Integrations\Seating\SeatingPortAdapter;
@@ -182,7 +181,7 @@ final class EventsServiceProvider extends PackageServiceProvider
         );
 
         $this->app->bind(EventChangeNoticeNotificationDispatcher::class, EventChangeNoticeNotificationDriver::class);
-        $this->app->bind(EventSearchIndexer::class, fn (): EventSearchIndexer => $this->app->make($this->searchIndexerClass()));
+        $this->registerSearchIndexer();
     }
 
     private function bindIntegrationPorts(): void
@@ -255,10 +254,7 @@ final class EventsServiceProvider extends PackageServiceProvider
         $this->app->bind($contract, $configured);
     }
 
-    /**
-     * @return class-string<EventSearchIndexer>
-     */
-    private function searchIndexerClass(): string
+    private function registerSearchIndexer(): void
     {
         $configured = config('events.search.indexer');
 
@@ -267,14 +263,14 @@ final class EventsServiceProvider extends PackageServiceProvider
                 throw new RuntimeException('The events.search.indexer config value must be an EventSearchIndexer class.');
             }
 
-            return $configured;
+            $this->app->bind(EventSearchIndexer::class, $configured);
+
+            return;
         }
 
-        if (class_exists(IndexEventSearchTargetAction::class)) {
-            return IndexEventSearchTargetAction::class;
+        if (! $this->app->bound(EventSearchIndexer::class)) {
+            $this->app->bind(EventSearchIndexer::class, NullEventSearchIndexerDriver::class);
         }
-
-        return NullEventSearchIndexerDriver::class;
     }
 
     private function registerMorphMap(): void
