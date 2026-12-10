@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use AIArmada\Addressing\Database\Migrations\SpatialSchema;
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -19,6 +19,23 @@ return new class extends Migration
             return;
         }
 
-        SpatialSchema::geohash(Schema::getConnection());
+        $this->requireExtension('postgis');
+        DB::statement('ALTER TABLE "addresses" ADD COLUMN IF NOT EXISTS "geohash" varchar(12) COLLATE "C" GENERATED ALWAYS AS (CASE WHEN latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180 THEN ST_GeoHash(ST_SetSRID(ST_MakePoint(longitude, latitude), 4326), 12) END) STORED');
+        DB::statement('CREATE INDEX IF NOT EXISTS "addr_geohash_fe79d7d4f725" ON "addresses" USING BTREE ("geohash")');
+        DB::statement('ALTER TABLE "address_areas" ADD COLUMN IF NOT EXISTS "geohash" varchar(12) COLLATE "C" GENERATED ALWAYS AS (CASE WHEN latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180 THEN ST_GeoHash(ST_SetSRID(ST_MakePoint(longitude, latitude), 4326), 12) END) STORED');
+        DB::statement('CREATE INDEX IF NOT EXISTS "addr_geohash_0b41bda5cc6b" ON "address_areas" USING BTREE ("geohash")');
+    }
+
+    private function requireExtension(string $extension): void
+    {
+        $connection = Schema::getConnection();
+
+        if ($connection->pretending()) {
+            return;
+        }
+
+        if (! $connection->scalar('SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = ?)', [$extension], false)) {
+            throw new LogicException("Install the PostgreSQL [{$extension}] extension before running the addressing spatial migration.");
+        }
     }
 };

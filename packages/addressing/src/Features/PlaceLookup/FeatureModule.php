@@ -15,6 +15,17 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
+        $defaultStore = config('cache.default');
+        $stores = config('cache.stores', []);
+
+        if (is_array($stores)
+            && ! isset($stores['addressing-onemap'])
+            && is_string($defaultStore)
+            && isset($stores[$defaultStore])
+            && is_array($stores[$defaultStore])) {
+            config(['cache.stores.addressing-onemap' => $stores[$defaultStore]]);
+        }
+
         $app->singleton(GoogleMapsInputNormalizer::class, NormalizeGoogleMapsInputAction::class);
         $app->singleton(GooglePlaceSelectionResolver::class, ResolveGooglePlaceSelectionAction::class);
     }

@@ -1,6 +1,10 @@
 {
   "schema": 1,
   "name": "PlaceLookup",
-  "owns": {},
+  "owns": {
+    "store:addressing-onemap": [
+      "AIArmada\\Addressing\\Features\\PlaceLookup\\Actions\\OneMapTokenCacheAction"
+    ]
+  },
   "extensions": {}
 }

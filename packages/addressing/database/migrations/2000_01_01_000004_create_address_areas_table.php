@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use AIArmada\Addressing\Database\Migrations\LowerIndex;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -37,7 +37,7 @@ return new class extends Migration
             $table->index(['country_code', 'type', 'name']);
         });
 
-        LowerIndex::create('address_areas', 'name', 'address_areas_name_lower_index');
-        LowerIndex::create('address_areas', 'slug', 'address_areas_slug_lower_index');
+        DB::statement('CREATE INDEX "address_areas_name_lower_index" ON "address_areas" (LOWER("name"))');
+        DB::statement('CREATE INDEX "address_areas_slug_lower_index" ON "address_areas" (LOWER("slug"))');
     }
 };

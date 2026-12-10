@@ -6,6 +6,7 @@ namespace AIArmada\Addressing\Drivers\OneMap;
 
 use AIArmada\Addressing\Contracts\PostalAddressLookup;
 use AIArmada\Addressing\Exceptions\OneMapException;
+use AIArmada\Addressing\Features\PlaceLookup\Actions\OneMapTokenCacheAction;
 use Carbon\CarbonImmutable;
 use Exception;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -13,15 +14,14 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
 class OneMapClient implements PostalAddressLookup
 {
-    private const string TOKEN_CACHE_KEY = 'aiarmada.addressing.onemap.token';
-
     private const int TOKEN_EXPIRY_BUFFER_SECONDS = 3600;
+
+    public function __construct(private OneMapTokenCacheAction $tokenCache) {}
 
     private const int MAX_RETRY_AFTER_SECONDS = 60;
 
@@ -129,21 +129,21 @@ class OneMapClient implements PostalAddressLookup
      */
     private function token(): string
     {
-        $cached = Cache::get(self::TOKEN_CACHE_KEY);
+        $cached = $this->tokenCache->get();
 
-        if (is_string($cached) && $cached !== '') {
+        if ($cached !== null) {
             return $cached;
         }
 
         try {
-            return Cache::lock(self::TOKEN_CACHE_KEY . ':lock', 15)->block(
+            return $this->tokenCache->lock()->block(
                 10,
                 fn (): string => $this->fetchToken(),
             );
         } catch (LockTimeoutException $exception) {
-            $cached = Cache::get(self::TOKEN_CACHE_KEY);
+            $cached = $this->tokenCache->get();
 
-            if (is_string($cached) && $cached !== '') {
+            if ($cached !== null) {
                 return $cached;
             }
 
@@ -156,9 +156,9 @@ class OneMapClient implements PostalAddressLookup
      */
     private function fetchToken(): string
     {
-        $cached = Cache::get(self::TOKEN_CACHE_KEY);
+        $cached = $this->tokenCache->get();
 
-        if (is_string($cached) && $cached !== '') {
+        if ($cached !== null) {
             return $cached;
         }
 
@@ -191,14 +191,14 @@ class OneMapClient implements PostalAddressLookup
             throw new OneMapException('OneMap authentication failed: no access token was returned.');
         }
 
-        Cache::put(self::TOKEN_CACHE_KEY, $token, $this->tokenTtl($response->json('expiry_timestamp')));
+        $this->tokenCache->put($token, $this->tokenTtl($response->json('expiry_timestamp')));
 
         return $token;
     }
 
     private function forgetToken(): void
     {
-        Cache::forget(self::TOKEN_CACHE_KEY);
+        $this->tokenCache->forget();
     }
 
     private function tokenTtl(mixed $expiryTimestamp): CarbonImmutable

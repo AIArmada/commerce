@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use AIArmada\Addressing\Database\Migrations\LowerIndex;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -24,6 +24,6 @@ return new class extends Migration
             $table->unique(['country_id', 'state_id', 'name']);
         });
 
-        LowerIndex::create('cities', 'name', 'cities_name_lower_index');
+        DB::statement('CREATE INDEX "cities_name_lower_index" ON "cities" (LOWER("name"))');
     }
 };
