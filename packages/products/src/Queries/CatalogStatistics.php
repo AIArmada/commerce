@@ -29,7 +29,6 @@ final readonly class CatalogStatistics
         $previousWeekStart = $now->subWeeks(2);
 
         $productStats = Product::query()->forOwner()
-            ->toBase()
             ->selectRaw('COUNT(*) AS total_products')
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS active_products', [ProductStatus::Active->value])
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS draft_products', [ProductStatus::Draft->value])
@@ -40,7 +39,7 @@ final readonly class CatalogStatistics
             )
             ->first();
 
-        $productStats = (array) ($productStats ?? []);
+        $productStats = $productStats?->getAttributes() ?? [];
 
         $totalProducts = (int) ($productStats['total_products'] ?? 0);
         $activeProducts = (int) ($productStats['active_products'] ?? 0);

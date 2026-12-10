@@ -145,7 +145,6 @@ final class Variant extends Model implements Auditable, Buyable, HasMedia, Inven
 
     /**
      * @param  Builder<static>  $query
-     * @return Builder<static>
      */
     public function scopeForOwner(Builder $query, ?Model $owner = null, bool $includeGlobal = false): Builder
     {

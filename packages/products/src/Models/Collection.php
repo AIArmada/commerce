@@ -8,7 +8,9 @@ use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Products\Actions\CleanupCatalogRelationships;
@@ -128,7 +130,6 @@ final class Collection extends Model implements Auditable, HasMedia
 
     /**
      * @param  Builder<static>  $query
-     * @return Builder<static>
      */
     public function scopeForOwner(Builder $query, ?Model $owner = null, bool $includeGlobal = false): Builder
     {
@@ -164,7 +165,7 @@ final class Collection extends Model implements Auditable, HasMedia
             'product_id'
         )->withTimestamps()->withPivot('position');
 
-        $this->applyOwnerScopeToProductsQuery($relation->getQuery());
+        $this->applyOwnerScopeToProductsRelation($relation);
 
         return $relation;
     }
@@ -229,10 +230,13 @@ final class Collection extends Model implements Auditable, HasMedia
     public function matchingProductsQuery(): Builder
     {
         if ($this->isManual()) {
-            $relation = $this->products();
-            $this->applyOwnerScopeToProductsQuery($relation->getQuery());
+            $query = Product::query()
+                ->join('collection_product', 'collection_product.product_id', '=', 'products.id')
+                ->where('collection_product.collection_id', $this->getKey())
+                ->select('products.*');
+            $this->applyOwnerScopeToProductsQuery($query);
 
-            return $relation->getQuery();
+            return $query;
         }
 
         $query = Product::query()->active();
@@ -267,6 +271,37 @@ final class Collection extends Model implements Auditable, HasMedia
     public function isScheduled(): bool
     {
         return $this->published_at && CarbonImmutable::now()->lt($this->published_at);
+    }
+
+    protected function applyOwnerScopeToProductsRelation(BelongsToMany $relation): void
+    {
+        if (! OwnerScopeConfigFactory::fromConfig('products.owner')->enabled) {
+            return;
+        }
+
+        $relation->withoutGlobalScope(OwnerScope::class);
+
+        $includeGlobal = OwnerScopeConfigFactory::fromConfig('products.owner')->includeGlobal
+            && ! OwnerScopeOverride::suppressIncludeGlobal();
+
+        $owner = $this->getKey() === null ? OwnerContext::resolve() : $this->owner;
+
+        if ($owner === null) {
+            $relation->whereNull('products.owner_type')->whereNull('products.owner_id');
+
+            return;
+        }
+
+        $relation->where(function (Builder $query) use ($owner, $includeGlobal): void {
+            $query->where('products.owner_type', $owner->getMorphClass())
+                ->where('products.owner_id', $owner->getKey());
+
+            if ($includeGlobal) {
+                $query->orWhere(function (Builder $inner): void {
+                    $inner->whereNull('products.owner_type')->whereNull('products.owner_id');
+                });
+            }
+        });
     }
 
     public function scopeVisible(Builder $query): Builder

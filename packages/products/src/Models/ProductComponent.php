@@ -98,7 +98,6 @@ final class ProductComponent extends Model implements Auditable
 
     /**
      * @param  Builder<static>  $query
-     * @return Builder<static>
      */
     public function scopeForOwner(Builder $query, ?Model $owner = null, bool $includeGlobal = false): Builder
     {
