@@ -20,7 +20,6 @@ use AIArmada\Signals\Features\Ingestion\Actions\Recorders\VoucherSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
-use InvalidArgumentException;
 
 /**
  * Public dispatcher for commerce integrations.
@@ -199,53 +198,6 @@ final class CommerceSignalsRecorder
     public function recordDomainLifecycle(object $event): ?SignalEvent
     {
         return $this->lifecycle->record($event);
-    }
-
-    public function recordCustomerCreated(Model $customer): ?SignalEvent
-    {
-        return $this->recordLifecycle($customer, 'customers', 'customer.created', 'created_at');
-    }
-
-    public function recordMembershipApplicationApproved(Model $application): ?SignalEvent
-    {
-        return $this->recordLifecycle($application, 'membership', 'membership.application.approved', 'reviewed_at');
-    }
-
-    private function recordLifecycle(Model $source, string $integration, string $eventName, string $timestamp): ?SignalEvent
-    {
-        if (! config("signals.integrations.{$integration}.enabled", false) || ! $this->support->isEventRecordingEnabled($eventName)) {
-            return null;
-        }
-
-        $id = $this->support->stringValue($source->getKey());
-
-        if ($id === null || $id === '') {
-            throw new InvalidArgumentException('Lifecycle signal requires a stable source identifier.');
-        }
-
-        $attributes = $source->getAttributes();
-        $ownerType = $attributes['owner_type'] ?? null;
-        $ownerId = $attributes['owner_id'] ?? null;
-
-        if (! array_key_exists('owner_type', $attributes) || ! array_key_exists('owner_id', $attributes)) {
-            throw new InvalidArgumentException('Lifecycle signal requires explicit source ownership.');
-        }
-
-        $property = $this->support->resolveTrackedPropertyForOwnerReference($ownerType, $ownerId, source: $integration);
-
-        if ($property === null) {
-            return null;
-        }
-
-        return $this->support->ingest($property, [
-            'event_name' => $eventName,
-            'event_category' => 'commerce',
-            'occurred_at' => $this->support->requiredModelTimestamp($source, [$timestamp]),
-            'source_event_id' => $id,
-            'idempotency_key' => $eventName . ':' . hash('sha256', $id),
-            'currency' => $property->currency,
-            'revenue_minor' => 0,
-        ]);
     }
 
     /**

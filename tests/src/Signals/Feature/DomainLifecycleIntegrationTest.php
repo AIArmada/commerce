@@ -8,6 +8,8 @@ use AIArmada\Cashier\Events\PaymentSucceeded;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\Communications\Events\DeliveryDelivered;
+use AIArmada\Customers\Events\CustomerCreated;
+use AIArmada\Customers\Models\Customer;
 use AIArmada\Engagement\Events\BookmarkCreated;
 use AIArmada\Events\Events\EventRegistrationCreated;
 use AIArmada\Feedback\Events\FeedbackResponseSubmitted;
@@ -15,6 +17,8 @@ use AIArmada\Growth\Events\ExperimentCreated;
 use AIArmada\Inventory\Features\Stock\Events\InventoryReceived;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
+use AIArmada\Membership\Events\MembershipApplicationApproved;
+use AIArmada\Membership\Models\MembershipApplication;
 use AIArmada\Products\Events\ProductCreated;
 use AIArmada\Products\Models\Product;
 use AIArmada\Promotions\Events\PromotionCreated;
@@ -114,7 +118,11 @@ it('records each canonical lifecycle adapter with owner isolation, stable idempo
     $invite = (new ReferralInvite)->setRawAttributes(['id' => $id, 'qualified_at' => $at->toDateTimeString()])->setRelation('program', $program);
     $payment = Mockery::mock(PaymentContract::class);
     $payment->shouldReceive('id')->andReturn($id);
+    $customer = (new Customer)->setRawAttributes([...$attributes, 'created_at' => $at->toDateTimeString()]);
+    $application = (new MembershipApplication)->setRawAttributes([...$attributes, 'reviewed_at' => $at->toDateTimeString()]);
     $sources = [
+        [new CustomerCreated($customer), $id],
+        [new MembershipApplicationApproved($application), $id],
         [new ProductCreated($product), $id],
         [new PromotionCreated($promotion), $id],
         [new InventoryReceived($product, new InventoryLevel, $movement), $id],

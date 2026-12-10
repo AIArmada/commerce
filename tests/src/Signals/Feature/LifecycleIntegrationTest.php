@@ -22,8 +22,8 @@ it('records opt-in lifecycle events idempotently without copying customer data',
     $application = (new MembershipApplication)->forceFill([...$owner, 'id' => (string) Str::uuid7(), 'reviewed_at' => now(), 'justification' => 'Private reason']);
     $recorder = app(CommerceSignalsRecorder::class);
 
-    expect($recorder->recordCustomerCreated($customer))->toBeNull()
-        ->and($recorder->recordMembershipApplicationApproved($application))->toBeNull();
+    expect($recorder->recordDomainLifecycle(new CustomerCreated($customer)))->toBeNull()
+        ->and($recorder->recordDomainLifecycle(new MembershipApplicationApproved($application)))->toBeNull();
 
     config()->set('signals.integrations.customers.enabled', true);
     config()->set('signals.integrations.membership.enabled', true);
@@ -37,6 +37,7 @@ it('records opt-in lifecycle events idempotently without copying customer data',
     $events = SignalEvent::query()->where('tracked_property_id', $property->id)->orderBy('event_name')->get();
 
     expect($events->pluck('event_name')->all())->toBe(['customer.created', 'membership.application.approved'])
+        ->and($events->pluck('source_event_id')->all())->toBe([hash('sha256', $customer->id), hash('sha256', $application->id)])
         ->and($events->sum('revenue_minor'))->toBe(0)
         ->and($events->pluck('currency')->unique()->values()->all())->toBe(['USD']);
 

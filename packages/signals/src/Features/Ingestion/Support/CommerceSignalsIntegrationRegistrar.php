@@ -25,14 +25,6 @@ final class CommerceSignalsIntegrationRegistrar
                 $this->listenIfAvailable($eventClass);
             }
         }
-
-        if (config('signals.integrations.customers.enabled', false)) {
-            $this->listenIfAvailable('AIArmada\\Customers\\Events\\CustomerCreated');
-        }
-
-        if (config('signals.integrations.membership.enabled', false)) {
-            $this->listenIfAvailable('AIArmada\\Membership\\Events\\MembershipApplicationApproved');
-        }
     }
 
     private function bootAffiliatesIntegration(): void

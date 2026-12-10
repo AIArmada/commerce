@@ -137,14 +137,6 @@ final class SignalEventMap
                     ['property' => 'click', 'type' => 'model'],
                 ],
             ],
-            'AIArmada\\Customers\\Events\\CustomerCreated' => [
-                'method' => 'recordCustomerCreated',
-                'arguments' => [['property' => 'customer', 'type' => 'model']],
-            ],
-            'AIArmada\\Membership\\Events\\MembershipApplicationApproved' => [
-                'method' => 'recordMembershipApplicationApproved',
-                'arguments' => [['property' => 'application', 'type' => 'model']],
-            ],
         ][$eventClass] ?? null;
     }
 
@@ -152,6 +144,8 @@ final class SignalEventMap
     public static function lifecycle(): array
     {
         return [
+            'AIArmada\\Customers\\Events\\CustomerCreated' => ['integration' => 'customers', 'name' => 'customer.created', 'kind' => 'model', 'subject' => 'customer', 'timestamp' => 'created_at'],
+            'AIArmada\\Membership\\Events\\MembershipApplicationApproved' => ['integration' => 'membership', 'name' => 'membership.application.approved', 'kind' => 'model', 'subject' => 'application', 'timestamp' => 'reviewed_at'],
             'AIArmada\\Products\\Events\\ProductCreated' => ['integration' => 'products', 'name' => 'product.created', 'kind' => 'model', 'subject' => 'product', 'timestamp' => 'created_at'],
             'AIArmada\\Promotions\\Events\\PromotionCreated' => ['integration' => 'promotions', 'name' => 'promotion.created', 'kind' => 'model', 'subject' => 'promotion', 'timestamp' => 'created_at'],
             'AIArmada\\Inventory\\Features\\Stock\\Events\\InventoryReceived' => ['integration' => 'inventory', 'name' => 'inventory.received', 'kind' => 'model', 'subject' => 'movement', 'timestamp' => 'occurred_at'],
