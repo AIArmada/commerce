@@ -6,6 +6,7 @@ namespace AIArmada\CommerceSupport\Features\Webhooks\Actions;
 
 use AIArmada\CommerceSupport\Features\Webhooks\Api\ProcessWebhookCall;
 use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookCallRecord;
+use AIArmada\CommerceSupport\Features\Webhooks\Models\WebhookRecord;
 use AIArmada\CommerceSupport\Features\Webhooks\Queries\WebhookCallQueries;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -42,7 +43,7 @@ final readonly class ProcessWebhookCallAction implements ProcessWebhookCall
         ?Closure $claimAttributes = null,
         ?Closure $outcomeAttributes = null,
     ): void {
-        $webhookCall = WebhookCall::query()->find($webhookCallId);
+        $webhookCall = WebhookRecord::query()->find($webhookCallId);
 
         if ($webhookCall === null) {
             return;
@@ -168,7 +169,7 @@ final readonly class ProcessWebhookCallAction implements ProcessWebhookCall
             );
             $failedCall = clone $webhookCall;
             $failedCall->forceFill($attributes);
-            WebhookCall::query()->whereKey($failedCall->getKey())
+            WebhookRecord::query()->whereKey($failedCall->getKey())
                 ->whereNull('processed_at')
                 ->whereNull('claim_token')
                 ->whereIn('status', ['pending', 'failed'])
@@ -221,7 +222,7 @@ final readonly class ProcessWebhookCallAction implements ProcessWebhookCall
         $call = clone $call;
         $call->forceFill(array_merge($attributes, ['claim_token' => null]));
 
-        return WebhookCall::query()
+        return WebhookRecord::query()
             ->whereKey($call->getKey())
             ->where('status', 'processing')
             ->where('claim_token', $token)
@@ -268,16 +269,16 @@ final readonly class ProcessWebhookCallAction implements ProcessWebhookCall
         array $identity,
         ?callable $claimAttributes,
         int $collisionRetries = 0,
-    ): ?WebhookCall {
+    ): ?WebhookRecord {
         try {
-            return DB::transaction(function () use ($webhookCall, $eventType, $payload, $identity, $claimAttributes, $collisionRetries): ?WebhookCall {
-                /** @var WebhookCall|null $locked */
-                $locked = WebhookCall::query()
+            return DB::transaction(function () use ($webhookCall, $eventType, $payload, $identity, $claimAttributes, $collisionRetries): ?WebhookRecord {
+                /** @var WebhookRecord|null $locked */
+                $locked = WebhookRecord::query()
                     ->whereKey($webhookCall->getKey())
                     ->lockForUpdate()
                     ->first();
 
-                if (! $locked instanceof WebhookCall) {
+                if (! $locked instanceof WebhookRecord) {
                     return null;
                 }
 
@@ -324,9 +325,9 @@ final readonly class ProcessWebhookCallAction implements ProcessWebhookCall
     private function settleDuplicate(WebhookCall $call, array $identity): bool
     {
         return DB::transaction(function () use ($call, $identity): bool {
-            $locked = WebhookCall::query()->whereKey($call->getKey())->lockForUpdate()->first();
+            $locked = WebhookRecord::query()->whereKey($call->getKey())->lockForUpdate()->first();
 
-            if (($locked instanceof WebhookCall) === false || $locked->getAttribute('processed_at') !== null || $locked->getAttribute('status') === 'superseded') {
+            if (($locked instanceof WebhookRecord) === false || $locked->getAttribute('processed_at') !== null || $locked->getAttribute('status') === 'superseded') {
                 return true;
             }
 
@@ -336,7 +337,7 @@ final readonly class ProcessWebhookCallAction implements ProcessWebhookCall
 
             $holder = $this->findHolder($locked, $identity);
 
-            if (($holder instanceof WebhookCall) === false || $this->isReclaimable($holder)) {
+            if (($holder instanceof WebhookRecord) === false || $this->isReclaimable($holder)) {
                 return false;
             }
 
@@ -358,7 +359,7 @@ final readonly class ProcessWebhookCallAction implements ProcessWebhookCall
     {
         $holder = $this->findHolder($webhookCall, $identity);
 
-        if (! $holder instanceof WebhookCall) {
+        if (! $holder instanceof WebhookRecord) {
             return true;
         }
 
@@ -376,9 +377,9 @@ final readonly class ProcessWebhookCallAction implements ProcessWebhookCall
     }
 
     /** @param  array{event_type: string, event_id: string, owner_type: string|null, owner_id: string|null, owner_hash: string}  $identity */
-    private function findHolder(WebhookCall $webhookCall, array $identity): ?WebhookCall
+    private function findHolder(WebhookCall $webhookCall, array $identity): ?WebhookRecord
     {
-        return WebhookCall::query()
+        return WebhookRecord::query()
             ->where('name', $webhookCall->name)
             ->whereKeyNot($webhookCall->getKey())
             ->where('event_id', $identity['event_id'])
@@ -388,7 +389,7 @@ final readonly class ProcessWebhookCallAction implements ProcessWebhookCall
             ->first();
     }
 
-    private function isReclaimable(WebhookCall $holder): bool
+    private function isReclaimable(WebhookRecord $holder): bool
     {
         $status = $holder->getAttribute('status');
 
@@ -424,7 +425,7 @@ final readonly class ProcessWebhookCallAction implements ProcessWebhookCall
      *
      * @param  array{event_type: string, event_id: string, owner_type: string|null, owner_id: string|null, owner_hash: string}  $identity
      */
-    private function markProcessedAsDuplicate(WebhookCall $call, array $identity): void
+    private function markProcessedAsDuplicate(WebhookRecord $call, array $identity): void
     {
         $call->forceFill([
             'status' => 'processed',

@@ -20,20 +20,11 @@ final readonly class WebhookStatsQueries implements WebhookStats
         $this->assertReadSelection($provider, $ownerConfigKey, $ownerType, $ownerId);
 
         $record = new WebhookRecord;
-        $avgExpression = Schema::hasColumn($record->getTable(), 'processing_time_ms')
-            ? 'AVG(processing_time_ms)'
-            : '0';
+        $base = $this->baseQuery($provider, $ownerConfigKey, $ownerType, $ownerId, $includeGlobal, $since);
 
-        $stats = $this->baseQuery($provider, $ownerConfigKey, $ownerType, $ownerId, $includeGlobal, $since)
-            ->toBase()
-            ->selectRaw("
-                COUNT(*) as total,
-                SUM(CASE WHEN status = 'processed' THEN 1 ELSE 0 END) as processed,
-                SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed,
-                SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending,
-                {$avgExpression} as avg_processing_time_ms
-            ")
-            ->first();
+        $stats = Schema::hasColumn($record->getTable(), 'processing_time_ms')
+            ? $base->selectRaw("COUNT(*) as total, SUM(CASE WHEN status = 'processed' THEN 1 ELSE 0 END) as processed, SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending, AVG(processing_time_ms) as avg_processing_time_ms")->first()
+            : $base->selectRaw("COUNT(*) as total, SUM(CASE WHEN status = 'processed' THEN 1 ELSE 0 END) as processed, SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending, 0 as avg_processing_time_ms")->first();
 
         return new WebhookStatsSnapshot(
             total: (int) ($stats->total ?? 0),
