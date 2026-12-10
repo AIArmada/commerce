@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace AIArmada\Jnt\Features\Tracking\EntryPoints\Jobs;
 
-use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProcessor;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ProcessWebhookCall;
 use AIArmada\Jnt\Features\Tracking\Actions\ProcessTrackingWebhook;
 use AIArmada\Jnt\Features\Tracking\Actions\StoreJntWebhookLog;
 use Illuminate\Support\Str;
+use Spatie\WebhookClient\Jobs\ProcessWebhookJob;
 use Spatie\WebhookClient\Models\WebhookCall;
 use Throwable;
 
-class ProcessJntWebhook extends CommerceWebhookProcessor
+class ProcessJntWebhook extends ProcessWebhookJob
 {
     public int $tries = 1;
 
@@ -35,12 +36,33 @@ class ProcessJntWebhook extends CommerceWebhookProcessor
         return max(1, (int) config('jnt.webhooks.retry_backoff_seconds', 60));
     }
 
+    public function handle(): void
+    {
+        app(ProcessWebhookCall::class)->process(
+            webhookCallId: (int) $this->webhookCall->getKey(),
+            processEvent: function (string $eventType, array $payload): void {
+                $this->processEvent($eventType, $payload);
+            },
+            extractEventType: fn (array $payload): string => $this->extractEventType($payload),
+            extractEventId: fn (array $payload): ?string => $this->extractEventId($payload),
+            outcomeAttributes: fn (?Throwable $error, float $processingTimeMs): array => $this->outcomeAttributes($error, $processingTimeMs),
+        );
+    }
+
     /**
      * @param  array<string, mixed>  $payload
      */
     protected function extractEventId(array $payload): ?string
     {
-        $eventId = parent::extractEventId($payload);
+        $eventId = null;
+
+        foreach ([$payload['event_id'] ?? null, $payload['id'] ?? null] as $candidate) {
+            if (is_scalar($candidate) && (string) $candidate !== '') {
+                $eventId = (string) $candidate;
+
+                break;
+            }
+        }
 
         if ($eventId !== null) {
             return $eventId;
@@ -110,6 +132,7 @@ class ProcessJntWebhook extends CommerceWebhookProcessor
         return $this->cachedBizContent;
     }
 
+    /** @param  array<string, mixed>  $payload */
     protected function extractEventType(array $payload): string
     {
         $biz = $this->decodeBizContent($payload);

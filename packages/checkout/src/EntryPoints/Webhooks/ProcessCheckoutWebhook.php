@@ -9,15 +9,28 @@ use AIArmada\Checkout\Support\CheckoutWebhookRegistry;
 use AIArmada\CommerceSupport\Contracts\Payment\WebhookHandlerInterface;
 use AIArmada\CommerceSupport\Contracts\Payment\WebhookPayload;
 use AIArmada\CommerceSupport\Data\WebhookRequestData;
-use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProcessor;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ProcessWebhookCall;
 use Illuminate\Support\Facades\Log;
+use Spatie\WebhookClient\Jobs\ProcessWebhookJob;
 use Throwable;
 
-final class ProcessCheckoutWebhook extends CommerceWebhookProcessor
+final class ProcessCheckoutWebhook extends ProcessWebhookJob
 {
     private ?WebhookPayload $parsedPayload = null;
 
     private bool $payloadParsed = false;
+
+    public function handle(): void
+    {
+        app(ProcessWebhookCall::class)->process(
+            webhookCallId: (int) $this->webhookCall->getKey(),
+            processEvent: function (string $eventType, array $payload): void {
+                $this->processEvent($eventType, $payload);
+            },
+            extractEventType: fn (array $payload): string => $this->extractEventType($payload),
+            extractEventId: fn (array $payload): ?string => $this->extractEventId($payload),
+        );
+    }
 
     /**
      * @param  array<string, mixed>  $payload
@@ -26,9 +39,19 @@ final class ProcessCheckoutWebhook extends CommerceWebhookProcessor
     {
         $eventType = $this->parseWebhookPayload($payload)?->eventType;
 
-        return is_string($eventType) && $eventType !== '' && $eventType !== 'unknown'
-            ? $eventType
-            : parent::extractEventType($payload);
+        if (is_string($eventType) && $eventType !== '' && $eventType !== 'unknown') {
+            return $eventType;
+        }
+
+        foreach (['event_type', 'event', 'type'] as $key) {
+            $candidate = $payload[$key] ?? null;
+
+            if (is_string($candidate) && $candidate !== '') {
+                return $candidate;
+            }
+        }
+
+        return 'unknown';
     }
 
     /**
@@ -42,7 +65,13 @@ final class ProcessCheckoutWebhook extends CommerceWebhookProcessor
             return $parsed->eventId;
         }
 
-        return parent::extractEventId($payload);
+        foreach ([$payload['event_id'] ?? null, $payload['id'] ?? null] as $candidate) {
+            if (is_scalar($candidate) && (string) $candidate !== '') {
+                return (string) $candidate;
+            }
+        }
+
+        return null;
     }
 
     /**

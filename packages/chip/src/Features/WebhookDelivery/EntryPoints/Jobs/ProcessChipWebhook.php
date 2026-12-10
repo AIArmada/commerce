@@ -6,19 +6,35 @@ namespace AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Jobs;
 
 use AIArmada\Chip\Actions\DispatchChipWebhookAction;
 use AIArmada\Chip\Support\ChipWebhookOwnerResolver;
-use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProcessor;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ProcessWebhookCall;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookCallRecord;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use RuntimeException;
-use Spatie\WebhookClient\Models\WebhookCall;
+use Spatie\WebhookClient\Jobs\ProcessWebhookJob;
 use Throwable;
 
-class ProcessChipWebhook extends CommerceWebhookProcessor
+class ProcessChipWebhook extends ProcessWebhookJob
 {
     private ?Model $resolvedOwner = null;
 
+    public function handle(): void
+    {
+        app(ProcessWebhookCall::class)->process(
+            webhookCallId: (int) $this->webhookCall->getKey(),
+            processEvent: function (string $eventType, array $payload): void {
+                $this->processEvent($eventType, $payload);
+            },
+            extractEventId: fn (array $payload): ?string => $this->extractEventId($payload),
+            extractOwner: fn (array $payload): array => $this->extractOwner($payload),
+            claimAttributes: fn (WebhookCallRecord $record, string $eventType, array $payload): array => $this->claimAttributes($record, $eventType, $payload),
+            outcomeAttributes: fn (?Throwable $error, float $processingTimeMs): array => $this->outcomeAttributes($error, $processingTimeMs),
+        );
+    }
+
+    /** @param  array<string, mixed>  $payload */
     protected function processEvent(string $eventType, array $payload): void
     {
         $result = app(DispatchChipWebhookAction::class)->execute($eventType, $payload, $this->resolvedOwner);
@@ -80,7 +96,7 @@ class ProcessChipWebhook extends CommerceWebhookProcessor
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
-    protected function claimAttributes(WebhookCall $call, string $eventType, array $payload): array
+    protected function claimAttributes(WebhookCallRecord $call, string $eventType, array $payload): array
     {
         if (! config('chip.webhooks.store_webhooks', true)) {
             return ['verified' => true, 'processed' => false];
