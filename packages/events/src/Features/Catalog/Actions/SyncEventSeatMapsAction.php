@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Catalog\Actions;
 
+use AIArmada\CommerceSupport\Data\RecordReference;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Platform\EventWriteGuard;
-use AIArmada\Seating\Features\Maps\Actions\ManageSeatMapAttachment;
-use AIArmada\Seating\Features\Maps\Models\SeatMap;
-use Illuminate\Database\Eloquent\Builder;
+use AIArmada\Seating\Features\Maps\Api\MapsApi;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 final readonly class SyncEventSeatMapsAction
 {
-    public function __construct(private ManageSeatMapAttachment $attachments) {}
+    public function __construct(private MapsApi $seatMaps) {}
 
     /** @param list<string> $seatMapIds */
     public function handle(Event $event, array $seatMapIds): void
@@ -29,7 +29,9 @@ final readonly class SyncEventSeatMapsAction
         $seatMapIds = array_values(array_unique($seatMapIds));
         $connection = $event->getConnection();
 
-        if ((new SeatMap)->getConnection() !== $connection) {
+        $seatMapClass = ModelClassGuard::assertModelClass($this->seatMaps->seatMapModelClass());
+
+        if ((new $seatMapClass)->getConnection() !== $connection) {
             throw new RuntimeException('Seat maps and their event must share a database connection.');
         }
 
@@ -40,25 +42,31 @@ final readonly class SyncEventSeatMapsAction
                 throw new RuntimeException('The configured event model must extend the package event.');
             }
 
-            $maps = SeatMap::forOwner()
-                ->where(fn (Builder $query): Builder => $query
-                    ->whereIn('id', $seatMapIds)
-                    ->orWhere(fn (Builder $attached): Builder => $attached
-                        ->where('seatable_type', $locked->getMorphClass())
-                        ->where('seatable_id', $locked->getKey())))
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get();
+            $maps = $this->seatMaps->lockSeatMapsForHostSync(
+                $seatMapIds,
+                $locked->getMorphClass(),
+                (string) $locked->getKey(),
+            );
 
-            if ($maps->whereIn('id', $seatMapIds)->count() !== count($seatMapIds)) {
-                throw ValidationException::withMessages(['seat_map_ids' => 'One or more selected seat maps are unavailable.']);
-            }
+            $selectedCount = 0;
 
             foreach ($maps as $map) {
                 if (in_array($map->id, $seatMapIds, true)) {
-                    $this->attachments->attach($locked, $map->id);
+                    $selectedCount++;
+                }
+            }
+
+            if ($selectedCount !== count($seatMapIds)) {
+                throw ValidationException::withMessages(['seat_map_ids' => 'One or more selected seat maps are unavailable.']);
+            }
+
+            $host = new RecordReference($locked->getMorphClass(), (string) $locked->getKey());
+
+            foreach ($maps as $map) {
+                if (in_array($map->id, $seatMapIds, true)) {
+                    $this->seatMaps->attachSeatMapToHost($host, $map->id);
                 } else {
-                    $this->attachments->detach($locked, $map->id);
+                    $this->seatMaps->detachSeatMapFromHost($host, $map->id);
                 }
             }
         });

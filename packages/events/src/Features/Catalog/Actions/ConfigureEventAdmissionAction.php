@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Catalog\Actions;
 
+use AIArmada\CommerceSupport\Data\RecordReference;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Contracts\EventTicketingDriver;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Features\Catalog\Models\Event;
@@ -13,12 +15,9 @@ use AIArmada\Events\Platform\EventCommercePolicy;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Seating\Contracts\SeatingMode;
-use AIArmada\Seating\Features\Maps\Actions\CreateAdmissionSeatMap;
-use AIArmada\Seating\Features\Maps\Models\SeatMap;
-use AIArmada\Seating\Features\Maps\Models\SeatSection;
+use AIArmada\Seating\Features\Maps\Api\MapsApi;
 use AIArmada\Ticketing\Data\PricingMode;
-use AIArmada\Ticketing\Features\TicketTypes\Actions\AttachTicketTypeSeatSection;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -26,8 +25,8 @@ final readonly class ConfigureEventAdmissionAction
 {
     public function __construct(
         private EventTicketingDriver $ticketing,
-        private CreateAdmissionSeatMap $seatMaps,
-        private AttachTicketTypeSeatSection $seatOptions,
+        private MapsApi $seatMaps,
+        private TicketTypeApi $seatOptions,
     ) {}
 
     /**
@@ -46,7 +45,7 @@ final readonly class ConfigureEventAdmissionAction
         $eventClass = ModelResolver::eventClass();
         $connection = (new $eventClass)->getConnection();
 
-        foreach ([ModelResolver::occurrenceClass(), EventAccessPolicy::class, TicketType::class] as $class) {
+        foreach ([ModelResolver::occurrenceClass(), EventAccessPolicy::class, ModelClassGuard::assertModelClass($this->seatOptions->ticketTypeModelClass())] as $class) {
             if ((new $class)->getConnection() !== $connection) {
                 throw new RuntimeException('Event admission requires a shared database connection.');
             }
@@ -118,10 +117,13 @@ final readonly class ConfigureEventAdmissionAction
             throw new RuntimeException('Admission scope persistence was cancelled.');
         }
 
-        $map = $requiresSeating ? $this->seatMaps->handle($event, $seating) : null;
+        $map = $requiresSeating ? $this->seatMaps->createAdmissionSeatMap(
+            new RecordReference($event->getMorphClass(), (string) $event->getKey()),
+            $seating,
+        ) : null;
 
         if ($map !== null) {
-            $this->validateSeatingCapacity($tickets, $map);
+            $this->validateSeatingCapacity($tickets, $map->id);
         }
 
         $policy = $event->accessPolicies()->whereNull('event_occurrence_id')->whereNull('event_session_id')->firstOrNew(['event_id' => $event->getKey()]);
@@ -138,7 +140,8 @@ final readonly class ConfigureEventAdmissionAction
             throw new RuntimeException('Admission policy persistence was cancelled.');
         }
 
-        $section = $map?->sections->sortBy('sort_order')->first();
+        $sections = $map !== null ? $this->seatMaps->seatSectionsForSeatMap($map->id) : [];
+        $section = $sections[0] ?? null;
 
         foreach ($tickets as $ticket) {
             $mode = SeatingMode::from($ticket['seating_mode']);
@@ -161,7 +164,14 @@ final readonly class ConfigureEventAdmissionAction
                     throw new InvalidArgumentException('At least one seating section is required.');
                 }
 
-                $this->seatOptions->handle($occurrence, $event, $id, $map->id, $section->id, $ticket['max_quantity']);
+                $this->seatOptions->attachTicketTypeSeatSection(
+                    new RecordReference($occurrence->getMorphClass(), (string) $occurrence->getKey()),
+                    new RecordReference($event->getMorphClass(), (string) $event->getKey()),
+                    $id,
+                    $map->id,
+                    $section->id,
+                    $ticket['max_quantity'],
+                );
             }
         }
     }
@@ -219,7 +229,7 @@ final readonly class ConfigureEventAdmissionAction
     }
 
     /** @param  list<array{quota: ?int, seating_mode: string}>  $tickets */
-    private function validateSeatingCapacity(array $tickets, SeatMap $seatMap): void
+    private function validateSeatingCapacity(array $tickets, string $seatMapId): void
     {
         $requestedCapacity = array_sum(array_map(
             static fn (array $ticket): int => (int) ($ticket['quota'] ?? 0),
@@ -228,7 +238,10 @@ final readonly class ConfigureEventAdmissionAction
                 static fn (array $ticket): bool => $ticket['seating_mode'] !== SeatingMode::None->value,
             )),
         ));
-        $availableCapacity = (int) $seatMap->sections->sum(static fn (SeatSection $section): int => $section->capacity);
+        $availableCapacity = (int) array_sum(array_map(
+            static fn ($section): int => $section->capacity,
+            $this->seatMaps->seatSectionsForSeatMap($seatMapId),
+        ));
 
         if ($requestedCapacity > 0 && $requestedCapacity > $availableCapacity) {
             throw new InvalidArgumentException('Ticket capacity cannot exceed the seating map capacity.');
