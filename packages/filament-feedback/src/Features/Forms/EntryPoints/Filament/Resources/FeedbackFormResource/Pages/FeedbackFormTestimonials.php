@@ -39,7 +39,7 @@ final class FeedbackFormTestimonials extends Page implements HasTable
     {
         abort_unless(static::getResource()::canView($this->getRecord()), 403);
 
-        $testimonialModel = app(TestimonialsApi::class)->testimonialModelClass();
+        $testimonialModel = ModelClassGuard::assertModelClass(app(TestimonialsApi::class)->testimonialModelClass());
 
         if (Gate::getPolicyFor($testimonialModel) !== null) {
             Gate::authorize('viewAny', $testimonialModel);
@@ -95,7 +95,7 @@ final class FeedbackFormTestimonials extends Page implements HasTable
      */
     private static function responseModelClass(): string
     {
-        return ModelClassGuard::assertModelClass(app(ResponsesApi::class)->responseModelClass()());
+        return ModelClassGuard::assertModelClass(app(ResponsesApi::class)->responseModelClass());
     }
 
     /**
@@ -103,7 +103,7 @@ final class FeedbackFormTestimonials extends Page implements HasTable
      */
     private static function answerModelClass(): string
     {
-        return ModelClassGuard::assertModelClass(app(ResponsesApi::class)->answerModelClass()());
+        return ModelClassGuard::assertModelClass(app(ResponsesApi::class)->answerModelClass());
     }
 
     /**
@@ -111,6 +111,6 @@ final class FeedbackFormTestimonials extends Page implements HasTable
      */
     private static function testimonialModelClass(): string
     {
-        return ModelClassGuard::assertModelClass(app(TestimonialsApi::class)->testimonialModelClass()());
+        return ModelClassGuard::assertModelClass(app(TestimonialsApi::class)->testimonialModelClass());
     }
 }

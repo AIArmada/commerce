@@ -22,7 +22,7 @@ final class FeedbackResponsesExport extends Exporter
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(ResponsesApi::class)->responseModelClass()());
+        return ModelClassGuard::assertModelClass(app(ResponsesApi::class)->responseModelClass());
     }
 
     public static function getColumns(): array
@@ -93,6 +93,6 @@ final class FeedbackResponsesExport extends Exporter
      */
     private static function formModelClass(): string
     {
-        return ModelClassGuard::assertModelClass(app(FormsApi::class)->formModelClass()());
+        return ModelClassGuard::assertModelClass(app(FormsApi::class)->formModelClass());
     }
 }

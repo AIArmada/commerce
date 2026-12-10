@@ -37,7 +37,7 @@ final class FeedbackFormInvitations extends Page implements HasTable
     {
         abort_unless(static::getResource()::canView($this->getRecord()), 403);
 
-        $invitationModel = app(InvitationsApi::class)->invitationModelClass();
+        $invitationModel = ModelClassGuard::assertModelClass(app(InvitationsApi::class)->invitationModelClass());
 
         if (Gate::getPolicyFor($invitationModel) !== null) {
             Gate::authorize('viewAny', $invitationModel);
@@ -90,6 +90,6 @@ final class FeedbackFormInvitations extends Page implements HasTable
      */
     private static function invitationModelClass(): string
     {
-        return ModelClassGuard::assertModelClass(app(InvitationsApi::class)->invitationModelClass()());
+        return ModelClassGuard::assertModelClass(app(InvitationsApi::class)->invitationModelClass());
     }
 }

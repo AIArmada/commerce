@@ -37,7 +37,7 @@ final class FeedbackFormResponses extends Page implements HasTable
     {
         abort_unless(static::getResource()::canView($this->getRecord()), 403);
 
-        $responseModel = app(ResponsesApi::class)->responseModelClass();
+        $responseModel = ModelClassGuard::assertModelClass(app(ResponsesApi::class)->responseModelClass());
 
         if (Gate::getPolicyFor($responseModel) !== null) {
             Gate::authorize('viewAny', $responseModel);
@@ -92,6 +92,6 @@ final class FeedbackFormResponses extends Page implements HasTable
      */
     private static function responseModelClass(): string
     {
-        return ModelClassGuard::assertModelClass(app(ResponsesApi::class)->responseModelClass()());
+        return ModelClassGuard::assertModelClass(app(ResponsesApi::class)->responseModelClass());
     }
 }

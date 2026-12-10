@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\EntryPoints\Importers;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\FilamentEvents\EntryPoints\Importers\Concerns\AuthorizesImportedRecords;
 use AIArmada\FilamentEvents\EntryPoints\Importers\Concerns\ReadsMappedImportData;
@@ -27,7 +28,7 @@ final class EventRegistrationImporter extends Importer
      */
     public static function getModel(): string
     {
-        return app(RegistrationsApi::class)->registrationModelClass();
+        return ModelClassGuard::assertModelClass(app(RegistrationsApi::class)->registrationModelClass());
     }
 
     public static function getColumns(): array

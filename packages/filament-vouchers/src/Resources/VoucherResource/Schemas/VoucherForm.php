@@ -6,6 +6,7 @@ namespace AIArmada\FilamentVouchers\Resources\VoucherResource\Schemas;
 
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateReferenceReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\FilamentVouchers\Support\ConditionTargetPreset;
@@ -73,7 +74,7 @@ final class VoucherForm
                                 ->required()
                                 ->maxLength(64)
                                 ->alphaDash()
-                                ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, app(LifecycleApi::class)->voucherModelClass()))
+                                ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, ModelClassGuard::assertModelClass(app(LifecycleApi::class)->voucherModelClass())))
                                 ->helperText('Alphanumeric voucher code shown to customers')
                                 ->afterStateUpdated(static function (?string $state, Set $set): void {
                                     if ($state !== null) {

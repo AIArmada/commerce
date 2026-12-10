@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\Resources;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Features\Taxonomy\Api\TaxonomyApi;
 use AIArmada\FilamentEvents\Resources\EventTaxonomyResource\Pages\CreateEventTaxonomy;
 use AIArmada\FilamentEvents\Resources\EventTaxonomyResource\Pages\EditEventTaxonomy;
@@ -30,7 +31,7 @@ final class EventTaxonomyResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(TaxonomyApi::class)->eventTaxonomyModelClass();
+        return ModelClassGuard::assertModelClass(app(TaxonomyApi::class)->eventTaxonomyModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-folder';

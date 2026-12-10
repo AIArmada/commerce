@@ -132,7 +132,7 @@ class AddressAreaImporter extends Importer
     {
         $record = $this->record;
 
-        if (! is_a($record, app(GeographyAdminApi::class)->areaModelClass())) {
+        if ($record === null || ! is_a($record, app(GeographyAdminApi::class)->areaModelClass())) {
             throw new RowImportFailedException('Expected AddressArea record');
         }
 
@@ -146,7 +146,7 @@ class AddressAreaImporter extends Importer
             $areaClass = self::getModel();
             $persistedRecord = $areaClass::query()->whereKey($record->getKey())->firstOrFail();
 
-            if (! is_a($persistedRecord, app(GeographyAdminApi::class)->areaModelClass())) {
+            if ($persistedRecord === null || ! is_a($persistedRecord, app(GeographyAdminApi::class)->areaModelClass())) {
                 throw new LogicException('Configured area model must extend AddressArea.');
             }
 

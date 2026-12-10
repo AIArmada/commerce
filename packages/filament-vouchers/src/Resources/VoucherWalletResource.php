@@ -30,7 +30,7 @@ final class VoucherWalletResource extends Resource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(WalletApi::class)->walletModelClass()());
+        return ModelClassGuard::assertModelClass(app(WalletApi::class)->walletModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedWallet;

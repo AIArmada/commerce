@@ -21,7 +21,7 @@ final class FeedbackAnswersExport extends Exporter
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(ResponsesApi::class)->answerModelClass()());
+        return ModelClassGuard::assertModelClass(app(ResponsesApi::class)->answerModelClass());
     }
 
     public static function getColumns(): array
@@ -106,7 +106,7 @@ final class FeedbackAnswersExport extends Exporter
      */
     private static function responseModelClass(): string
     {
-        return ModelClassGuard::assertModelClass(app(ResponsesApi::class)->responseModelClass()());
+        return ModelClassGuard::assertModelClass(app(ResponsesApi::class)->responseModelClass());
     }
 
     /**
@@ -114,7 +114,7 @@ final class FeedbackAnswersExport extends Exporter
      */
     private static function formModelClass(): string
     {
-        return ModelClassGuard::assertModelClass(app(FormsApi::class)->formModelClass()());
+        return ModelClassGuard::assertModelClass(app(FormsApi::class)->formModelClass());
     }
 
     /**
@@ -122,6 +122,6 @@ final class FeedbackAnswersExport extends Exporter
      */
     private static function questionModelClass(): string
     {
-        return ModelClassGuard::assertModelClass(app(FormsApi::class)->questionModelClass()());
+        return ModelClassGuard::assertModelClass(app(FormsApi::class)->questionModelClass());
     }
 }

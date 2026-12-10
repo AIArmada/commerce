@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Widgets;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Inventory\Features\Backorders\Api\BackordersApi;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Filament\Actions\Action;
@@ -33,7 +34,7 @@ final class BackordersWidget extends TableWidget
      */
     private static function backorderModelClass(): string
     {
-        return app(BackordersApi::class)->inventoryBackorderModelClass();
+        return ModelClassGuard::assertModelClass(app(BackordersApi::class)->inventoryBackorderModelClass());
     }
 
     public function table(Table $table): Table

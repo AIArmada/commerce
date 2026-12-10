@@ -21,7 +21,7 @@ final class VoucherUsageExporter extends Exporter
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(LifecycleApi::class)->voucherUsageModelClass()());
+        return ModelClassGuard::assertModelClass(app(LifecycleApi::class)->voucherUsageModelClass());
     }
 
     /**

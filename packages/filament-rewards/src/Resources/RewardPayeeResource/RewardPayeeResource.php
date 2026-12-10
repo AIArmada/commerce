@@ -38,7 +38,7 @@ class RewardPayeeResource extends StaffRewardResource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(RewardFinanceAdminApi::class)->payeeModelClass()());
+        return ModelClassGuard::assertModelClass(app(RewardFinanceAdminApi::class)->payeeModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedIdentification;

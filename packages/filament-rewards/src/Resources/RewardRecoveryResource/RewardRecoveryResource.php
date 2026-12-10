@@ -35,7 +35,7 @@ class RewardRecoveryResource extends StaffRewardResource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(RewardAwardAdminApi::class)->recoveryModelClass()());
+        return ModelClassGuard::assertModelClass(app(RewardAwardAdminApi::class)->recoveryModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedScale;

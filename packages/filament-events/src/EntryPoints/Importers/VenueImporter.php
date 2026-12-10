@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\EntryPoints\Importers;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Features\Venues\Api\VenuesApi;
 use AIArmada\FilamentEvents\EntryPoints\Importers\Concerns\AuthorizesImportedRecords;
 use AIArmada\FilamentEvents\EntryPoints\Importers\Concerns\ReadsMappedImportData;
@@ -26,7 +27,7 @@ final class VenueImporter extends Importer
      */
     public static function getModel(): string
     {
-        return app(VenuesApi::class)->venueModelClass();
+        return ModelClassGuard::assertModelClass(app(VenuesApi::class)->venueModelClass());
     }
 
     public static function getColumns(): array

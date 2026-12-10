@@ -20,7 +20,7 @@ final class ContactMethodExporter extends Exporter
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(ContactMethodsApi::class)->contactMethodModelClass()());
+        return ModelClassGuard::assertModelClass(app(ContactMethodsApi::class)->contactMethodModelClass());
     }
 
     public static function modifyQuery(Builder $query): Builder

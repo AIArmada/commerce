@@ -36,7 +36,7 @@ final class VoucherResource extends Resource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(LifecycleApi::class)->voucherModelClass()());
+        return ModelClassGuard::assertModelClass(app(LifecycleApi::class)->voucherModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedTicket;

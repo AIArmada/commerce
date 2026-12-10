@@ -27,7 +27,7 @@ final class ContactMethodImporter extends Importer
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(ContactMethodsApi::class)->contactMethodModelClass()());
+        return ModelClassGuard::assertModelClass(app(ContactMethodsApi::class)->contactMethodModelClass());
     }
 
     public static function getColumns(): array

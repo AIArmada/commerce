@@ -7,6 +7,7 @@ namespace AIArmada\FilamentEvents\Resources;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use BackedEnum;
@@ -29,7 +30,7 @@ final class EventRegistrationParticipantResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(RegistrationsApi::class)->registrationParticipantModelClass();
+        return ModelClassGuard::assertModelClass(app(RegistrationsApi::class)->registrationParticipantModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedUserGroup;

@@ -6,6 +6,7 @@ namespace AIArmada\FilamentInventory\Resources;
 
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentInventory\Resources\InventoryLevelResource\Pages\EditInventoryLevel;
 use AIArmada\FilamentInventory\Resources\InventoryLevelResource\Pages\ListInventoryLevels;
 use AIArmada\FilamentInventory\Resources\InventoryLevelResource\Pages\ViewInventoryLevel;
@@ -30,7 +31,7 @@ final class InventoryLevelResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(StockApi::class)->inventoryLevelModelClass();
+        return ModelClassGuard::assertModelClass(app(StockApi::class)->inventoryLevelModelClass());
     }
 
     protected static ?string $tenantOwnershipRelationshipName = 'location.owner';

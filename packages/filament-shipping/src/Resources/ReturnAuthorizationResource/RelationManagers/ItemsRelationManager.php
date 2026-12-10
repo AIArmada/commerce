@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentShipping\Resources\ReturnAuthorizationResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentShipping\Support\StatusValue;
 use AIArmada\Shipping\Features\Returns\Api\ManageReturnAuthorization;
 use AIArmada\Shipping\Features\Returns\Api\ReturnsApi;
@@ -59,7 +60,7 @@ class ItemsRelationManager extends RelationManager
 
             $owner = $this->getOwnerRecord();
 
-            $authorizationClass = app(ReturnsApi::class)->returnAuthorizationModelClass();
+            $authorizationClass = ModelClassGuard::assertModelClass(app(ReturnsApi::class)->returnAuthorizationModelClass());
 
             return $owner instanceof $authorizationClass
                 && ! app(ReturnsApi::class)->isPackageReturn($owner->getAttributes())
@@ -111,7 +112,7 @@ class ItemsRelationManager extends RelationManager
                     ->using(function (array $data): Model {
                         $owner = $this->getOwnerRecord();
 
-                        $authorizationClass = app(ReturnsApi::class)->returnAuthorizationModelClass();
+                        $authorizationClass = ModelClassGuard::assertModelClass(app(ReturnsApi::class)->returnAuthorizationModelClass());
 
                         if (! $owner instanceof $authorizationClass) {
                             throw new LogicException('Return authorization is required.');

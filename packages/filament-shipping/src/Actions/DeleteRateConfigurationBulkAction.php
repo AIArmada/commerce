@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentShipping\Actions;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Shipping\Features\Rates\Api\ManageRateConfiguration;
 use AIArmada\Shipping\Features\Rates\Api\RatesApi;
 use Filament\Actions\BulkAction;
@@ -22,8 +23,8 @@ final readonly class DeleteRateConfigurationBulkAction
             ->requiresConfirmation()
             ->deselectRecordsAfterCompletion()
             ->action(function ($records, ManageRateConfiguration $api, RatesApi $ratesApi) use ($zones): void {
-                $zoneClass = $ratesApi->zoneModelClass();
-                $rateClass = $ratesApi->rateModelClass();
+                $zoneClass = ModelClassGuard::assertModelClass($ratesApi->zoneModelClass());
+                $rateClass = ModelClassGuard::assertModelClass($ratesApi->rateModelClass());
                 $deleted = 0;
                 $failed = 0;
 

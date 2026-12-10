@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentEvents\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Contracts\EventCloneService;
 use AIArmada\Events\Contracts\EventLifecycleWorkflow;
 use AIArmada\Events\Data\EventVisibility;
@@ -48,7 +49,7 @@ final class EventSessionResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(CatalogApi::class)->sessionModelClass();
+        return ModelClassGuard::assertModelClass(app(CatalogApi::class)->sessionModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-list-bullet';

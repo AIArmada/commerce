@@ -27,7 +27,7 @@ class ShipmentResource extends Resource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(ShipmentsApi::class)->shipmentModelClass()());
+        return ModelClassGuard::assertModelClass(app(ShipmentsApi::class)->shipmentModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedTruck;

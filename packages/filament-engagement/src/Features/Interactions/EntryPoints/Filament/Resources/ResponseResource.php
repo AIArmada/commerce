@@ -30,7 +30,7 @@ final class ResponseResource extends Resource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(InteractionsApi::class)->responseModelClass()());
+        return ModelClassGuard::assertModelClass(app(InteractionsApi::class)->responseModelClass());
     }
 
     public static function canViewAny(): bool

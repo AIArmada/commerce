@@ -35,7 +35,7 @@ class RewardBenefitGrantResource extends StaffRewardResource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(RewardBenefitAdminApi::class)->benefitGrantModelClass()());
+        return ModelClassGuard::assertModelClass(app(RewardBenefitAdminApi::class)->benefitGrantModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedTicket;

@@ -157,7 +157,7 @@ class PostalCodeImporter extends Importer
     {
         $record = $this->record;
 
-        if (! is_a($record, app(PostalCodeAdminApi::class)->postalCodeModelClass())) {
+        if ($record === null || ! is_a($record, app(PostalCodeAdminApi::class)->postalCodeModelClass())) {
             throw new RowImportFailedException('Expected PostalCode record');
         }
 
@@ -165,7 +165,7 @@ class PostalCodeImporter extends Importer
             ? $record->newQuery()->whereKey($record->getKey())->first()
             : $record;
 
-        if (! is_a($persistedRecord, app(PostalCodeAdminApi::class)->postalCodeModelClass())) {
+        if ($persistedRecord === null || ! is_a($persistedRecord, app(PostalCodeAdminApi::class)->postalCodeModelClass())) {
             throw new RowImportFailedException('The postcode could not be found for import.');
         }
 

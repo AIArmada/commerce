@@ -6,6 +6,7 @@ namespace AIArmada\FilamentInventory\Resources;
 
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentInventory\Resources\InventoryBatchResource\Pages\CreateInventoryBatch;
 use AIArmada\FilamentInventory\Resources\InventoryBatchResource\Pages\EditInventoryBatch;
 use AIArmada\FilamentInventory\Resources\InventoryBatchResource\Pages\ListInventoryBatches;
@@ -33,7 +34,7 @@ final class InventoryBatchResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(TraceabilityApi::class)->inventoryBatchModelClass();
+        return ModelClassGuard::assertModelClass(app(TraceabilityApi::class)->inventoryBatchModelClass());
     }
 
     protected static ?string $tenantOwnershipRelationshipName = 'location.owner';

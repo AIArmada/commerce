@@ -20,7 +20,7 @@ final class SocialProfileExporter extends Exporter
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(SocialProfilesApi::class)->socialProfileModelClass()());
+        return ModelClassGuard::assertModelClass(app(SocialProfilesApi::class)->socialProfileModelClass());
     }
 
     public static function modifyQuery(Builder $query): Builder

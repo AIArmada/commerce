@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentEvents\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\FilamentEvents\Resources\EventTemplateResource\Pages\CreateEventTemplate;
 use AIArmada\FilamentEvents\Resources\EventTemplateResource\Pages\EditEventTemplate;
@@ -32,7 +33,7 @@ final class EventTemplateResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(CatalogApi::class)->eventTemplateModelClass();
+        return ModelClassGuard::assertModelClass(app(CatalogApi::class)->eventTemplateModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-document-duplicate';

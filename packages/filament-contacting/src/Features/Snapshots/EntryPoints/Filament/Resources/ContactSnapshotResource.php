@@ -23,7 +23,7 @@ final class ContactSnapshotResource extends Resource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(SnapshotsApi::class)->contactSnapshotModelClass()());
+        return ModelClassGuard::assertModelClass(app(SnapshotsApi::class)->contactSnapshotModelClass());
     }
 
     protected static BackedEnum | string | null $navigationIcon = 'heroicon-o-archive-box';

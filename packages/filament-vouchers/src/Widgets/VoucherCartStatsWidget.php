@@ -6,6 +6,7 @@ namespace AIArmada\FilamentVouchers\Widgets;
 
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentVouchers\Resources\VoucherResource;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
 use AIArmada\FilamentVouchers\Support\VoucherCartConditionQuery;
@@ -33,7 +34,9 @@ final class VoucherCartStatsWidget extends BaseWidget
 
     protected function getStats(): array
     {
-        if (! $this->isVoucherRecord()) {
+        $record = $this->voucherRecord();
+
+        if ($record === null) {
             return [];
         }
 
@@ -48,14 +51,14 @@ final class VoucherCartStatsWidget extends BaseWidget
                 ->color($activeCarts > 0 ? 'success' : 'gray');
         }
 
-        $totalRedemptions = app(LifecycleApi::class)->usageCount((string) $this->record->getKey());
+        $totalRedemptions = app(LifecycleApi::class)->usageCount((string) $record->getKey());
         $stats[] = Stat::make('Total Redemptions', $totalRedemptions)
             ->description('Number of times this voucher has been used')
             ->descriptionIcon(Heroicon::OutlinedCheckCircle)
             ->color($totalRedemptions > 0 ? 'info' : 'gray');
 
-        if ($this->record->getAttribute('usage_limit') !== null) {
-            $remaining = max(0, (int) $this->record->getAttribute('usage_limit') - $totalRedemptions);
+        if ($record->getAttribute('usage_limit') !== null) {
+            $remaining = max(0, (int) $record->getAttribute('usage_limit') - $totalRedemptions);
             $stats[] = Stat::make('Remaining Uses', $remaining)
                 ->description('Available redemptions left')
                 ->descriptionIcon(Heroicon::OutlinedTicket)
@@ -67,7 +70,9 @@ final class VoucherCartStatsWidget extends BaseWidget
 
     protected function getActiveCartsCount(): int
     {
-        if (! $this->isVoucherRecord()) {
+        $record = $this->voucherRecord();
+
+        if ($record === null) {
             return 0;
         }
 
@@ -77,7 +82,7 @@ final class VoucherCartStatsWidget extends BaseWidget
 
             $cartQuery = VoucherCartConditionQuery::apply(
                 CartSnapshotAccess::scope($cartModel::query()),
-                (string) $this->record->getAttribute('code'),
+                (string) $record->getAttribute('code'),
             );
 
             return $cartQuery->count();
@@ -86,10 +91,16 @@ final class VoucherCartStatsWidget extends BaseWidget
         }
     }
 
-    private function isVoucherRecord(): bool
+    private function voucherRecord(): ?Model
     {
-        $voucherClass = app(LifecycleApi::class)->voucherModelClass();
+        $record = $this->record;
 
-        return $this->record instanceof $voucherClass;
+        if ($record === null) {
+            return null;
+        }
+
+        $voucherClass = ModelClassGuard::assertModelClass(app(LifecycleApi::class)->voucherModelClass());
+
+        return $record instanceof $voucherClass ? $record : null;
     }
 }

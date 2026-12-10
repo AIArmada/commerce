@@ -27,7 +27,7 @@ final class SocialProfileImporter extends Importer
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(SocialProfilesApi::class)->socialProfileModelClass()());
+        return ModelClassGuard::assertModelClass(app(SocialProfilesApi::class)->socialProfileModelClass());
     }
 
     public static function getColumns(): array

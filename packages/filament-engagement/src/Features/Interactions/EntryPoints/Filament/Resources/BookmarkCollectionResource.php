@@ -28,7 +28,7 @@ final class BookmarkCollectionResource extends Resource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(InteractionsApi::class)->bookmarkCollectionModelClass()());
+        return ModelClassGuard::assertModelClass(app(InteractionsApi::class)->bookmarkCollectionModelClass());
     }
 
     public static function canViewAny(): bool

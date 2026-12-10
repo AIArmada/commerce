@@ -25,7 +25,7 @@ final class SocialProfileResource extends Resource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(SocialProfilesApi::class)->socialProfileModelClass()());
+        return ModelClassGuard::assertModelClass(app(SocialProfilesApi::class)->socialProfileModelClass());
     }
 
     protected static BackedEnum | string | null $navigationIcon = 'heroicon-o-share';

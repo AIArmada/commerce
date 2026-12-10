@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\EntryPoints\Exporters;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
@@ -13,7 +14,7 @@ final class EventExporter extends Exporter
 {
     public static function getModel(): string
     {
-        return app(CatalogApi::class)->eventModelClass();
+        return ModelClassGuard::assertModelClass(app(CatalogApi::class)->eventModelClass());
     }
 
     public static function getColumns(): array

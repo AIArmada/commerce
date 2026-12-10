@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\FilamentVouchers\Resources\VoucherResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentVouchers\Resources\VoucherResource\Tables\WalletEntriesTable;
 use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
 use AIArmada\Vouchers\Features\Wallet\Api\WalletApi;
@@ -34,11 +39,24 @@ final class WalletEntriesRelationManager extends RelationManager
     public function getRelationship(): HasMany
     {
         $ownerRecord = $this->getOwnerRecord();
-        $walletClass = app(WalletApi::class)->walletModelClass();
+        $walletClass = ModelClassGuard::assertModelClass(app(WalletApi::class)->walletModelClass());
 
-        $query = $walletClass::query()
-            ->where('voucher_id', $ownerRecord->getKey())
-            ->forOwner(includeGlobal: false);
+        $walletConfig = OwnerScopeConfigFactory::forModelClass($walletClass);
+        $owner = OwnerContext::resolveConfigured($walletConfig);
+        OwnerContext::assertResolvedOrExplicitGlobal(
+            $owner,
+            sprintf('%s requires an owner context or explicit global context.', $walletClass),
+        );
+
+        $query = OwnerQuery::applyToEloquentBuilder(
+            $walletClass::query()
+                ->withoutGlobalScope(OwnerScope::class)
+                ->where('voucher_id', $ownerRecord->getKey()),
+            $owner,
+            false,
+            $walletConfig->ownerTypeColumn,
+            $walletConfig->ownerIdColumn,
+        );
 
         return new HasMany($query, $ownerRecord, 'voucher_id', $ownerRecord->getKeyName());
     }
@@ -46,7 +64,7 @@ final class WalletEntriesRelationManager extends RelationManager
     #[Unexposed]
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        $voucherClass = app(LifecycleApi::class)->voucherModelClass();
+        $voucherClass = ModelClassGuard::assertModelClass(app(LifecycleApi::class)->voucherModelClass());
 
         if (! $ownerRecord instanceof $voucherClass) {
             return false;
@@ -57,7 +75,7 @@ final class WalletEntriesRelationManager extends RelationManager
         }
 
         try {
-            return authorize('viewAny', app(WalletApi::class)->walletModelClass(), static::shouldCheckPolicyExistence())->allowed();
+            return authorize('viewAny', ModelClassGuard::assertModelClass(app(WalletApi::class)->walletModelClass()), static::shouldCheckPolicyExistence())->allowed();
         } catch (AuthorizationException $exception) {
             return $exception->toResponse()->allowed();
         }

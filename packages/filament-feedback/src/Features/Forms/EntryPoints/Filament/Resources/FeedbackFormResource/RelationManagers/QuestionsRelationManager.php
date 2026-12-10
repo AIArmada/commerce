@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentFeedback\Features\Forms\EntryPoints\Filament\Resources\FeedbackFormResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Feedback\Enums\FeedbackQuestionType;
 use AIArmada\Feedback\Features\Forms\Api\FormsApi;
 use Filament\Actions\CreateAction;
@@ -94,7 +95,7 @@ final class QuestionsRelationManager extends RelationManager
     private function sectionOptions(): array
     {
         $form = $this->getOwnerRecord();
-        $modelClass = app(FormsApi::class)->formModelClass();
+        $modelClass = ModelClassGuard::assertModelClass(app(FormsApi::class)->formModelClass());
 
         if (! $form instanceof $modelClass) {
             throw new LogicException('The question relation manager requires a feedback form owner record.');

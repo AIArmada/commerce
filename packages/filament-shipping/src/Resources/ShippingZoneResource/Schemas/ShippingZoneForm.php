@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentShipping\Resources\ShippingZoneResource\Schemas;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Shipping\Features\Rates\Api\RatesApi;
@@ -33,7 +34,7 @@ final class ShippingZoneForm
                         TextInput::make('code')
                             ->required()
                             ->rules(function ($record) {
-                                $zoneClass = app(RatesApi::class)->zoneModelClass();
+                                $zoneClass = ModelClassGuard::assertModelClass(app(RatesApi::class)->zoneModelClass());
                                 $config = OwnerScopeConfigFactory::forModelClass($zoneClass);
                                 $rule = Rule::unique($zoneClass, 'code');
 

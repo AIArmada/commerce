@@ -25,7 +25,7 @@ final class VoucherUsageResource extends Resource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(LifecycleApi::class)->voucherUsageModelClass()());
+        return ModelClassGuard::assertModelClass(app(LifecycleApi::class)->voucherUsageModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;

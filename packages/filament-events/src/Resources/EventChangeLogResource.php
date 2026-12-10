@@ -6,6 +6,7 @@ namespace AIArmada\FilamentEvents\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\JsonDisplay;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Features\Changes\Api\ChangesApi;
 use AIArmada\FilamentEvents\Resources\EventChangeLogResource\Pages\ListEventChangeLogs;
 use AIArmada\FilamentEvents\Resources\EventChangeLogResource\Pages\ViewEventChangeLog;
@@ -28,7 +29,7 @@ final class EventChangeLogResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(ChangesApi::class)->changeLogModelClass();
+        return ModelClassGuard::assertModelClass(app(ChangesApi::class)->changeLogModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-document-text';

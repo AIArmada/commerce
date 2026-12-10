@@ -25,7 +25,7 @@ final class FeedbackTestimonialResource extends Resource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(TestimonialsApi::class)->testimonialModelClass()());
+        return ModelClassGuard::assertModelClass(app(TestimonialsApi::class)->testimonialModelClass());
     }
 
     public static function getNavigationGroup(): ?string

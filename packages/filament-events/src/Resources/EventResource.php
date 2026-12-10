@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentEvents\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Events\Contracts\EventCloneService;
@@ -53,7 +54,7 @@ class EventResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(CatalogApi::class)->eventModelClass();
+        return ModelClassGuard::assertModelClass(app(CatalogApi::class)->eventModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-calendar';

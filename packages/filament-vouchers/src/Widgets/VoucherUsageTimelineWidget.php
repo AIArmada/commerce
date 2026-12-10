@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentVouchers\Widgets;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentVouchers\Resources\VoucherUsageResource;
 use AIArmada\FilamentVouchers\Support\AffiliateReportingContextResolver;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
@@ -52,12 +53,14 @@ final class VoucherUsageTimelineWidget extends Widget
      */
     public function getTimelineEvents(): Collection
     {
-        if (! $this->hasVisibleVoucherRecord()) {
+        $record = $this->record;
+
+        if ($record === null || ! $this->hasVisibleVoucherRecord()) {
             return collect();
         }
 
         $affiliateReporting = app(AffiliateReportingContextResolver::class);
-        $usages = app(LifecycleApi::class)->usageTimeline((string) $this->record->getKey(), 50);
+        $usages = app(LifecycleApi::class)->usageTimeline((string) $record->getKey(), 50);
 
         return collect($usages)->map(
             fn (VoucherUsageData $usage): array => $this->buildTimelineEvent($usage, $affiliateReporting)
@@ -71,7 +74,9 @@ final class VoucherUsageTimelineWidget extends Widget
      */
     public function getSummaryStats(): array
     {
-        if (! $this->hasVisibleVoucherRecord()) {
+        $record = $this->record;
+
+        if ($record === null || ! $this->hasVisibleVoucherRecord()) {
             return [
                 'total_redemptions' => 0,
                 'total_savings' => MoneyHelper::formatMoney(0, (string) config('filament-vouchers.default_currency', 'MYR')),
@@ -79,7 +84,7 @@ final class VoucherUsageTimelineWidget extends Widget
             ];
         }
 
-        $summary = app(LifecycleApi::class)->usageSummary((string) $this->record->getKey());
+        $summary = app(LifecycleApi::class)->usageSummary((string) $record->getKey());
 
         return [
             'total_redemptions' => $summary['total_redemptions'],
@@ -94,7 +99,7 @@ final class VoucherUsageTimelineWidget extends Widget
             return false;
         }
 
-        $voucherClass = app(LifecycleApi::class)->voucherModelClass();
+        $voucherClass = ModelClassGuard::assertModelClass(app(LifecycleApi::class)->voucherModelClass());
 
         if (! $this->record instanceof $voucherClass) {
             return false;

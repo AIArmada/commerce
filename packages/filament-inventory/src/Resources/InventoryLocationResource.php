@@ -6,6 +6,7 @@ namespace AIArmada\FilamentInventory\Resources;
 
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentInventory\Resources\InventoryLocationResource\Pages\CreateInventoryLocation;
 use AIArmada\FilamentInventory\Resources\InventoryLocationResource\Pages\EditInventoryLocation;
 use AIArmada\FilamentInventory\Resources\InventoryLocationResource\Pages\ListInventoryLocations;
@@ -31,7 +32,7 @@ final class InventoryLocationResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(StockApi::class)->inventoryLocationModelClass();
+        return ModelClassGuard::assertModelClass(app(StockApi::class)->inventoryLocationModelClass());
     }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';

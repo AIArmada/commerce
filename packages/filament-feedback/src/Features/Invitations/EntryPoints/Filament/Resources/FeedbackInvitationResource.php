@@ -23,7 +23,7 @@ final class FeedbackInvitationResource extends Resource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(InvitationsApi::class)->invitationModelClass()());
+        return ModelClassGuard::assertModelClass(app(InvitationsApi::class)->invitationModelClass());
     }
 
     /**
@@ -31,7 +31,7 @@ final class FeedbackInvitationResource extends Resource
      */
     private static function formModelClass(): string
     {
-        return ModelClassGuard::assertModelClass(app(FormsApi::class)->formModelClass()());
+        return ModelClassGuard::assertModelClass(app(FormsApi::class)->formModelClass());
     }
 
     public static function getNavigationGroup(): ?string

@@ -35,7 +35,7 @@ class RewardPayoutResource extends StaffRewardResource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(RewardFinanceAdminApi::class)->payoutRequestModelClass()());
+        return ModelClassGuard::assertModelClass(app(RewardFinanceAdminApi::class)->payoutRequestModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedCurrencyDollar;

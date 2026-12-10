@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentEvents\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Features\Attendance\Api\AttendanceApi;
 use AIArmada\FilamentEvents\EntryPoints\Exporters\EventAttendanceExporter;
 use AIArmada\FilamentEvents\EntryPoints\Exporters\Jobs\OwnerAwarePrepareCsvExport;
@@ -31,7 +32,7 @@ final class EventAttendanceResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(AttendanceApi::class)->attendanceModelClass();
+        return ModelClassGuard::assertModelClass(app(AttendanceApi::class)->attendanceModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-clipboard-document-check';

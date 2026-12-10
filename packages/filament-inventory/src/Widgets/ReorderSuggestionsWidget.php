@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentInventory\Widgets;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentInventory\Actions\ApproveReorderSuggestionAction;
 use AIArmada\FilamentInventory\Actions\RejectReorderSuggestionAction;
 use AIArmada\Inventory\Enums\ReorderSuggestionStatus;
@@ -35,7 +36,7 @@ final class ReorderSuggestionsWidget extends TableWidget
      */
     private static function reorderSuggestionModelClass(): string
     {
-        return app(ReplenishmentApi::class)->inventoryReorderSuggestionModelClass();
+        return ModelClassGuard::assertModelClass(app(ReplenishmentApi::class)->inventoryReorderSuggestionModelClass());
     }
 
     public function table(Table $table): Table

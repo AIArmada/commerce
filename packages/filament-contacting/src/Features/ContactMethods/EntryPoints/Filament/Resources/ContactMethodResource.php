@@ -25,7 +25,7 @@ final class ContactMethodResource extends Resource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(ContactMethodsApi::class)->contactMethodModelClass()());
+        return ModelClassGuard::assertModelClass(app(ContactMethodsApi::class)->contactMethodModelClass());
     }
 
     protected static BackedEnum | string | null $navigationIcon = 'heroicon-o-phone';

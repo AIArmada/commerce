@@ -13,16 +13,16 @@ final class ResolvesContactingModels
 {
     public function contactMethod(): string
     {
-        return ModelClassGuard::assertModelClass(app(ContactMethodsApi::class)->contactMethodModelClass()());
+        return ModelClassGuard::assertModelClass(app(ContactMethodsApi::class)->contactMethodModelClass());
     }
 
     public function socialProfile(): string
     {
-        return ModelClassGuard::assertModelClass(app(SocialProfilesApi::class)->socialProfileModelClass()());
+        return ModelClassGuard::assertModelClass(app(SocialProfilesApi::class)->socialProfileModelClass());
     }
 
     public function contactSnapshot(): string
     {
-        return ModelClassGuard::assertModelClass(app(SnapshotsApi::class)->contactSnapshotModelClass()());
+        return ModelClassGuard::assertModelClass(app(SnapshotsApi::class)->contactSnapshotModelClass());
     }
 }

@@ -24,7 +24,7 @@ final class FeedbackTemplateResource extends Resource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(FormsApi::class)->templateModelClass()());
+        return ModelClassGuard::assertModelClass(app(FormsApi::class)->templateModelClass());
     }
 
     public static function getNavigationGroup(): ?string

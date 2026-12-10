@@ -27,7 +27,7 @@ class ReturnAuthorizationResource extends Resource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(ReturnsApi::class)->returnAuthorizationModelClass()());
+        return ModelClassGuard::assertModelClass(app(ReturnsApi::class)->returnAuthorizationModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedArrowUturnLeft;

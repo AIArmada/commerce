@@ -35,7 +35,7 @@ class RewardFundingResource extends StaffRewardResource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(RewardFinanceAdminApi::class)->fundingEntryModelClass()());
+        return ModelClassGuard::assertModelClass(app(RewardFinanceAdminApi::class)->fundingEntryModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedBanknotes;

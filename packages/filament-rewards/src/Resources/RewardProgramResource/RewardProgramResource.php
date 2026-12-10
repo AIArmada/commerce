@@ -39,7 +39,7 @@ class RewardProgramResource extends StaffRewardResource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(RewardProgramAdminApi::class)->programModelClass()());
+        return ModelClassGuard::assertModelClass(app(RewardProgramAdminApi::class)->programModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedGift;

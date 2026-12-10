@@ -23,7 +23,7 @@ final class CreateEventSession extends CreateRecord
     protected function handleRecordCreation(array $data): Model
     {
         $occurrence = ModelResolver::occurrenceClass()::query()
-            ->findOrFail($data['event_occurrence_id']);
+            ->findOrFail((string) $data['event_occurrence_id']);
 
         $event = EventWriteGuard::findOrFail((string) $occurrence->getAttribute('event_id'));
         Gate::forUser(Filament::auth()->user())->authorize('create', EventSessionResource::getModel());

@@ -31,7 +31,7 @@ final class FollowResource extends Resource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(InteractionsApi::class)->followModelClass()());
+        return ModelClassGuard::assertModelClass(app(InteractionsApi::class)->followModelClass());
     }
 
     public static function canViewAny(): bool

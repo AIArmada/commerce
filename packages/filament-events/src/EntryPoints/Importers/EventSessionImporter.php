@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\EntryPoints\Importers;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\FilamentEvents\EntryPoints\Importers\Concerns\AuthorizesImportedRecords;
 use AIArmada\FilamentEvents\EntryPoints\Importers\Concerns\ReadsMappedImportData;
@@ -27,7 +28,7 @@ final class EventSessionImporter extends Importer
      */
     public static function getModel(): string
     {
-        return app(CatalogApi::class)->sessionModelClass();
+        return ModelClassGuard::assertModelClass(app(CatalogApi::class)->sessionModelClass());
     }
 
     public static function getColumns(): array

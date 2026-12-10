@@ -30,7 +30,7 @@ final class ReactionResource extends Resource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(InteractionsApi::class)->reactionModelClass()());
+        return ModelClassGuard::assertModelClass(app(InteractionsApi::class)->reactionModelClass());
     }
 
     public static function canViewAny(): bool

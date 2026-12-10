@@ -6,6 +6,7 @@ namespace AIArmada\FilamentInventory\Resources;
 
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentInventory\Resources\InventoryAllocationResource\Pages\ListInventoryAllocations;
 use AIArmada\FilamentInventory\Resources\InventoryAllocationResource\Pages\ViewInventoryAllocation;
 use AIArmada\FilamentInventory\Resources\InventoryAllocationResource\Schemas\InventoryAllocationInfolist;
@@ -29,7 +30,7 @@ final class InventoryAllocationResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(ReservationsApi::class)->inventoryAllocationModelClass();
+        return ModelClassGuard::assertModelClass(app(ReservationsApi::class)->inventoryAllocationModelClass());
     }
 
     protected static ?string $tenantOwnershipRelationshipName = 'location.owner';

@@ -30,7 +30,7 @@ final class SubscriptionResource extends Resource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(SubscriptionsApi::class)->subscriptionModelClass()());
+        return ModelClassGuard::assertModelClass(app(SubscriptionsApi::class)->subscriptionModelClass());
     }
 
     public static function canViewAny(): bool

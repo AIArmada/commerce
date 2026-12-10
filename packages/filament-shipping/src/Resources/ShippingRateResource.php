@@ -26,7 +26,7 @@ class ShippingRateResource extends Resource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(RatesApi::class)->rateModelClass()());
+        return ModelClassGuard::assertModelClass(app(RatesApi::class)->rateModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedCurrencyDollar;

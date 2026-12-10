@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\Resources;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Features\Venues\Api\VenuesApi;
 use AIArmada\FilamentEvents\Resources\VenueSpaceResource\Pages\CreateVenueSpace;
 use AIArmada\FilamentEvents\Resources\VenueSpaceResource\Pages\EditVenueSpace;
@@ -31,7 +32,7 @@ class VenueSpaceResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(VenuesApi::class)->venueSpaceModelClass();
+        return ModelClassGuard::assertModelClass(app(VenuesApi::class)->venueSpaceModelClass());
     }
 
     public static function getNavigationGroup(): string | UnitEnum | null

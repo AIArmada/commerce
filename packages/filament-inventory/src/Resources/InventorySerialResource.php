@@ -6,6 +6,7 @@ namespace AIArmada\FilamentInventory\Resources;
 
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentInventory\Resources\InventorySerialResource\Pages\CreateInventorySerial;
 use AIArmada\FilamentInventory\Resources\InventorySerialResource\Pages\EditInventorySerial;
 use AIArmada\FilamentInventory\Resources\InventorySerialResource\Pages\ListInventorySerials;
@@ -31,7 +32,7 @@ final class InventorySerialResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(TraceabilityApi::class)->inventorySerialModelClass();
+        return ModelClassGuard::assertModelClass(app(TraceabilityApi::class)->inventorySerialModelClass());
     }
 
     protected static ?string $tenantOwnershipRelationshipName = 'location.owner';

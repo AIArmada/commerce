@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\EntryPoints\Exporters;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Features\Attendance\Api\AttendanceApi;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
@@ -13,7 +14,7 @@ final class EventAttendanceExporter extends Exporter
 {
     public static function getModel(): string
     {
-        return app(AttendanceApi::class)->attendanceModelClass();
+        return ModelClassGuard::assertModelClass(app(AttendanceApi::class)->attendanceModelClass());
     }
 
     public static function getColumns(): array

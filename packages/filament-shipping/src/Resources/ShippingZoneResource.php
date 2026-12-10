@@ -27,7 +27,7 @@ class ShippingZoneResource extends Resource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(RatesApi::class)->zoneModelClass()());
+        return ModelClassGuard::assertModelClass(app(RatesApi::class)->zoneModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedMap;

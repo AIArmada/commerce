@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentEvents\EntryPoints\Exporters;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Features\Venues\Api\VenueAddressData;
 use AIArmada\Events\Features\Venues\Api\VenuesApi;
 use Carbon\CarbonImmutable;
@@ -23,7 +24,7 @@ final class VenueExporter extends Exporter
      */
     public static function getModel(): string
     {
-        return app(VenuesApi::class)->venueModelClass();
+        return ModelClassGuard::assertModelClass(app(VenuesApi::class)->venueModelClass());
     }
 
     /**

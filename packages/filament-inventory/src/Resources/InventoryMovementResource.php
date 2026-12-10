@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentInventory\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentInventory\Resources\InventoryMovementResource\Pages\ListInventoryMovements;
 use AIArmada\FilamentInventory\Resources\InventoryMovementResource\Pages\ViewInventoryMovement;
 use AIArmada\FilamentInventory\Resources\InventoryMovementResource\Schemas\InventoryMovementInfolist;
@@ -27,7 +28,7 @@ final class InventoryMovementResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(StockApi::class)->inventoryMovementModelClass();
+        return ModelClassGuard::assertModelClass(app(StockApi::class)->inventoryMovementModelClass());
     }
 
     protected static ?string $tenantOwnershipRelationshipName = 'fromLocation.owner';

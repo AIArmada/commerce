@@ -30,7 +30,7 @@ final class ReminderResource extends Resource
      */
     public static function getModel(): string
     {
-        return ModelClassGuard::assertModelClass(app(RemindersApi::class)->reminderModelClass()());
+        return ModelClassGuard::assertModelClass(app(RemindersApi::class)->reminderModelClass());
     }
 
     public static function canViewAny(): bool
