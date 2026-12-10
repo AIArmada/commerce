@@ -30,7 +30,7 @@ final readonly class MembershipRequestConflictGuard
         $relation = $this->members->relation($subject);
         $related = $relation->getRelated();
 
-        foreach ($relation->getQuery()->select($related->qualifyColumn('*'))->lazyById(200, $related->getQualifiedKeyName(), $related->getKeyName()) as $member) {
+        foreach ($relation->select($related->qualifyColumn('*'))->lazyById(200, $related->getQualifiedKeyName(), $related->getKeyName()) as $member) {
             if ($this->matches($member, $channel, $recipient)) {
                 throw new AlreadyMemberException('The recipient is already a member.');
             }

@@ -25,7 +25,7 @@ final readonly class MembershipMembersQuery
             throw new InvalidArgumentException('The membership subject must expose a belongs-to-many members relationship.');
         }
 
-        if ($relation->getQuery()->getConnection() !== $subject->getConnection()) {
+        if ($relation->getRelated()->getConnection() !== $subject->getConnection()) {
             throw new InvalidArgumentException('Membership writes require the subject and member relation to share a database connection.');
         }
 
