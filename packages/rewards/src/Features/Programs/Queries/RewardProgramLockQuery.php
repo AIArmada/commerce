@@ -17,7 +17,6 @@ use AIArmada\Rewards\Features\Programs\Persistence\RewardProgramGuard;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Connection;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use InvalidArgumentException;
 
@@ -26,18 +25,6 @@ final readonly class RewardProgramLockQuery implements RewardProgramLockApi
     public function assertProgramInScope(string $programId): void
     {
         RewardProgramGuard::findProgramOrFail($programId);
-    }
-
-    /** @return Builder<RewardProgram> */
-    public function accessibleProgramIds(): Builder
-    {
-        return RewardProgram::query()->forOwner(includeGlobal: true)->select('id');
-    }
-
-    /** @return Builder<RewardProgram> */
-    public function allProgramIds(): Builder
-    {
-        return RewardProgram::query()->withoutGlobalScopes()->select('id');
     }
 
     public function accessibleProgramScope(): Closure

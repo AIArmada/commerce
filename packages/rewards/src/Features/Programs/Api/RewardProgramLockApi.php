@@ -4,19 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Programs\Api;
 
-use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use Closure;
-use Illuminate\Database\Eloquent\Builder;
 
 interface RewardProgramLockApi
 {
     public function assertProgramInScope(string $programId): void;
-
-    /** @return Builder<RewardProgram> */
-    public function accessibleProgramIds(): Builder;
-
-    /** @return Builder<RewardProgram> */
-    public function allProgramIds(): Builder;
 
     /** Subquery scope selecting ids of programs accessible to the current owner (global programs included). */
     public function accessibleProgramScope(): Closure;
