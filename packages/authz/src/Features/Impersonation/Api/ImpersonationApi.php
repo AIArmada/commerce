@@ -32,6 +32,5 @@ interface ImpersonationApi
 
     public function sanitizeBackToUrl(?string $url): string;
 
-    /** @return Closure(\Illuminate\Database\Eloquent\Builder): \Illuminate\Database\Eloquent\Builder */
     public function userQueryScope(): Closure;
 }

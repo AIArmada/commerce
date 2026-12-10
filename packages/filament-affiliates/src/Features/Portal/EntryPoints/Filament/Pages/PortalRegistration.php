@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateRecord;
 use AIArmada\Affiliates\Features\Identity\Api\RegistrationApi;
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\PublicHandle;
@@ -96,8 +97,7 @@ class PortalRegistration extends FilamentRegister
         /** @var class-string<Model> $affiliateClass */
         $affiliateClass = app(AffiliateAdministration::class)->affiliateModelClass();
 
-        /** @var class-string<Model> $roleClass */
-        $roleClass = app(RoleAdministrationApi::class)->roleModelClass();
+        $roleClass = ModelClassGuard::assertModelClass(app(RoleAdministrationApi::class)->roleModelClass());
 
         if ((new $affiliateClass)->getConnection() !== $connection || (new $roleClass)->getConnection() !== $connection) {
             throw new LogicException('Affiliate registration requires a shared database connection for users, affiliates, and roles.');

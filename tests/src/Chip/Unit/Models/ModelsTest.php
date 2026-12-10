@@ -42,7 +42,7 @@ describe('ChipModel base class', function (): void {
         {
             protected $guarded = [];
 
-            public function getKey(): string|int|null
+            public function getKey(): string | int | null
             {
                 return 'owner-123';
             }

@@ -323,7 +323,7 @@ describe('JNT webhook log storage', function (): void {
 
         foreach ([StoreJntWebhookLog::STATUS_PROCESSED, StoreJntWebhookLog::STATUS_FAILED, StoreJntWebhookLog::STATUS_PENDING] as $status) {
             $record = app(StoreJntWebhookLog::class)->handle([
-                'tracking_number' => 'TRK-'.$status,
+                'tracking_number' => 'TRK-' . $status,
                 'processing_status' => $status,
             ]);
 
