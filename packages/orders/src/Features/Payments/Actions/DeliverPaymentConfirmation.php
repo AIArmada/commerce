@@ -9,7 +9,9 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Features\Payments\Api\PaymentConfirmationDelivery;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Notifications\PaymentConfirmationNotification;
+use BadMethodCallException;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 
@@ -42,7 +44,13 @@ final readonly class DeliverPaymentConfirmation implements PaymentConfirmationDe
 
             $key = OwnerCache::key($owner, 'orders-payment-confirmation-' . hash('sha256', (string) $order->getKey() . '|' . $transactionId));
 
-            Cache::store('orders.payment-confirmation')->lock($key . '.lock', 60)->block(10, static function () use ($key, $recipient, $notification): void {
+            $store = Cache::store('orders.payment-confirmation')->getStore();
+
+            if (! $store instanceof LockProvider) {
+                throw new BadMethodCallException('The orders.payment-confirmation cache store does not support locks.');
+            }
+
+            $store->lock($key . '.lock', 60)->block(10, static function () use ($key, $recipient, $notification): void {
                 if (Cache::store('orders.payment-confirmation')->has($key)) {
                     return;
                 }

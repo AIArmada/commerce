@@ -89,8 +89,8 @@ final readonly class ManageOrders implements OrderAdministration
                 ->selectRaw('COALESCE(SUM(discount_amount), 0) AS line_discount')
                 ->first();
 
-            $subtotal = $this->minorUnits($totals->getAttribute('subtotal') ?? 0);
-            $tax = $this->minorUnits($totals->getAttribute('tax_total') ?? 0);
+            $subtotal = $this->minorUnits($totals?->getAttribute('subtotal') ?? 0);
+            $tax = $this->minorUnits($totals?->getAttribute('tax_total') ?? 0);
             $shippingTax = $this->minorUnits(data_get($order->metadata, 'tax_data.shipping_additional_tax', 0));
 
             if ($tax > PHP_INT_MAX - $shippingTax) {
@@ -98,7 +98,7 @@ final readonly class ManageOrders implements OrderAdministration
             }
 
             $tax += $shippingTax;
-            $lineDiscount = $this->minorUnits($totals->getAttribute('line_discount') ?? 0);
+            $lineDiscount = $this->minorUnits($totals?->getAttribute('line_discount') ?? 0);
             $shipping = $this->minorUnits($order->shipping_total);
             $discount = $this->minorUnits($order->discount_total);
 
