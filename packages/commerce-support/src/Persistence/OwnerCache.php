@@ -179,13 +179,6 @@ final class OwnerCache
     {
         $ownerKey = OwnerScopeKey::forOwner($owner);
 
-        if (self::supportsTagging()) {
-            try {
-                Cache::tags([self::tag($ownerKey)])->flush();
-            } catch (Throwable) {
-            }
-        }
-
         (new CacheVersionStore)->bump(self::versionKey($ownerKey));
     }
 
