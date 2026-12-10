@@ -6,6 +6,7 @@ use AIArmada\Checkout\Actions\EnsureCheckoutOfferProduct;
 use AIArmada\Checkout\Data\CheckoutOfferProductData;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
+use AIArmada\Inventory\InventoryServiceProvider;
 use AIArmada\Pricing\Models\Price;
 use AIArmada\Pricing\Models\PriceList;
 use AIArmada\Products\Models\Product;
@@ -13,6 +14,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
 
 it('creates a checkout offer product with price list, price, and seeded inventory', function (): void {
+    app()->register(InventoryServiceProvider::class);
     config()->set('checkout.integrations.inventory.enabled', true);
 
     $suffix = Str::lower(Str::random(8));
