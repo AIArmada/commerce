@@ -17,22 +17,19 @@ use AIArmada\Communications\Features\Delivery\Api\ScheduledDeliveryLifecycle;
 use AIArmada\Communications\Features\Delivery\Api\TrackingDeliveryEvents;
 use AIArmada\Communications\Features\Delivery\Api\WebhookReplay;
 use AIArmada\Communications\Features\Delivery\Queries\DeliveryRelationModelsResolver;
-use AIArmada\Communications\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Communications\Runtime\DeliveryRelationModels;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
-        $app->bind(TrackingDeliveryEvents::class, RecordDeliveryTrackingEvent::class);
-        $app->bind(DeliveryRelationModels::class, DeliveryRelationModelsResolver::class);
-        $app->bind(DeliveryDependentsCleaner::class, CleanupDeliveryDependents::class);
-        $app->bind(DeliveryRetention::class, PruneDeliveryData::class);
-        $app->bind(ProviderEventProcessor::class, ApplyProviderEventAction::class);
-        $app->bind(ScheduledDeliveryLifecycle::class, ManageScheduledDeliveries::class);
-        $app->bind(WebhookReplay::class, ReplayWebhookEvent::class);
+        $this->app->bind(TrackingDeliveryEvents::class, RecordDeliveryTrackingEvent::class);
+        $this->app->bind(DeliveryRelationModels::class, DeliveryRelationModelsResolver::class);
+        $this->app->bind(DeliveryDependentsCleaner::class, CleanupDeliveryDependents::class);
+        $this->app->bind(DeliveryRetention::class, PruneDeliveryData::class);
+        $this->app->bind(ProviderEventProcessor::class, ApplyProviderEventAction::class);
+        $this->app->bind(ScheduledDeliveryLifecycle::class, ManageScheduledDeliveries::class);
+        $this->app->bind(WebhookReplay::class, ReplayWebhookEvent::class);
     }
-
-    public function boot(Application $app): void {}
 }

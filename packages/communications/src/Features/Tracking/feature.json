@@ -1,12 +1,10 @@
 {
-  "schema": 1,
-  "name": "Tracking",
-  "owns": {
-    "table:communication_tracking_tokens": [
-      "AIArmada\\Communications\\Features\\Tracking\\Actions\\CreateTrackingTokenAction",
-      "AIArmada\\Communications\\Features\\Tracking\\Actions\\RecordTrackingInteractionAction",
-      "AIArmada\\Communications\\Features\\Tracking\\Actions\\DeleteDeliveryTrackingTokens"
+    "schema": 1,
+    "name": "Tracking",
+    "owns": [
+        "table:communication_tracking_tokens"
+    ],
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  },
-  "extensions": {}
 }

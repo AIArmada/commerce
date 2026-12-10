@@ -16,22 +16,19 @@ use AIArmada\Communications\Features\Aggregate\Api\ManagedCommunicationRedrive;
 use AIArmada\Communications\Features\Aggregate\Api\ScheduledCommunicationLifecycle;
 use AIArmada\Communications\Features\Aggregate\Queries\AggregateRelationModelsResolver;
 use AIArmada\Communications\Features\Aggregate\Queries\ValidateDeliveryReferences;
-use AIArmada\Communications\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Communications\Runtime\AggregateRelationModels;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
-        $app->bind(AggregateRelationModels::class, AggregateRelationModelsResolver::class);
-        $app->bind(DeliveryReferenceValidator::class, ValidateDeliveryReferences::class);
-        $app->bind(CommunicationCancellation::class, CancelCommunicationAction::class);
-        $app->bind(CommunicationDependentsCleaner::class, CleanupCommunicationDependents::class);
-        $app->bind(InboxCommunicationCreator::class, CreateInboxCommunication::class);
-        $app->bind(ManagedCommunicationRedrive::class, ManageScheduledCommunications::class);
-        $app->bind(ScheduledCommunicationLifecycle::class, ManageScheduledCommunications::class);
+        $this->app->bind(AggregateRelationModels::class, AggregateRelationModelsResolver::class);
+        $this->app->bind(DeliveryReferenceValidator::class, ValidateDeliveryReferences::class);
+        $this->app->bind(CommunicationCancellation::class, CancelCommunicationAction::class);
+        $this->app->bind(CommunicationDependentsCleaner::class, CleanupCommunicationDependents::class);
+        $this->app->bind(InboxCommunicationCreator::class, CreateInboxCommunication::class);
+        $this->app->bind(ManagedCommunicationRedrive::class, ManageScheduledCommunications::class);
+        $this->app->bind(ScheduledCommunicationLifecycle::class, ManageScheduledCommunications::class);
     }
-
-    public function boot(Application $app): void {}
 }
