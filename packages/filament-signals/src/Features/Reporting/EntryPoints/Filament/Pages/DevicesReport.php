@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
 use AIArmada\Signals\Features\Ingestion\Api\DevicesReportRead;
-use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
-use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -36,6 +34,11 @@ final class DevicesReport extends ReportPage implements HasTable
     protected static ?string $slug = 'signals/devices';
 
     protected string $view = 'filament-signals::pages.devices-report';
+
+    protected function savedReportType(): string
+    {
+        return 'devices';
+    }
 
     public static function getNavigationSort(): int
     {
@@ -146,13 +149,5 @@ final class DevicesReport extends ReportPage implements HasTable
             ->columns($columns)
             ->emptyStateHeading('No device data recorded yet')
             ->emptyStateDescription('Device information will appear here once Signals starts capturing traffic with User-Agent parsing enabled.');
-    }
-
-    protected function getHeaderActions(): array
-    {
-        return $this->getDateRangeHeaderActions(
-            app(TelemetryRead::class)->propertyOptions(),
-            app(SegmentOptions::class)->getSegmentOptions(),
-        );
     }
 }

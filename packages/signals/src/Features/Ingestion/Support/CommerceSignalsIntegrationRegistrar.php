@@ -19,6 +19,12 @@ final class CommerceSignalsIntegrationRegistrar
         $this->bootOrdersIntegration();
         $this->bootVoucherIntegration();
         $this->bootLinksIntegration();
+
+        foreach (SignalEventMap::lifecycle() as $eventClass => $definition) {
+            if (config('signals.integrations.' . $definition['integration'] . '.enabled', false)) {
+                $this->listenIfAvailable($eventClass);
+            }
+        }
     }
 
     private function bootAffiliatesIntegration(): void

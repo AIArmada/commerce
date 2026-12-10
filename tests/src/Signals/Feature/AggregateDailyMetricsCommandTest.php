@@ -7,6 +7,7 @@ use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
+use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
@@ -16,6 +17,7 @@ use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 uses(SignalsTestCase::class);
 
@@ -61,6 +63,15 @@ it('aggregates daily metrics from raw records', function (): void {
     ]);
     $pageView->assignOwner($owner)->save();
 
+    SignalEvent::query()->create([
+        'tracked_property_id' => $property->id,
+        'signal_session_id' => $session->id,
+        'signal_identity_id' => $identity->id,
+        'occurred_at' => CarbonImmutable::parse('2026-03-10 08:02:00'),
+        'event_name' => 'screen_view',
+        'event_category' => 'screen_view',
+    ]);
+
     $conversion = SignalEvent::query()->create([
         'tracked_property_id' => $property->id,
         'signal_session_id' => $session->id,
@@ -79,9 +90,11 @@ it('aggregates daily metrics from raw records', function (): void {
 
     expect($metric)->not()->toBeNull()
         ->and($metric?->unique_identities)->toBe(1)
+        ->and($metric?->unique_visitors)->toBe(1)
         ->and($metric?->sessions)->toBe(1)
         ->and($metric?->page_views)->toBe(1)
-        ->and($metric?->events)->toBe(2)
+        ->and($metric?->screen_views)->toBe(1)
+        ->and($metric?->events)->toBe(3)
         ->and($metric?->conversions)->toBe(1)
         ->and($metric?->revenue_minor)->toBe(2500);
 });
@@ -218,7 +231,10 @@ it('keeps repeated daily rollups idempotent for the same property and date', fun
     $second = app(AggregateDailyMetrics::class)->aggregateForDate(CarbonImmutable::parse('2026-03-11'), $property->id);
 
     expect($second->id)->toBe($first->id)
+        ->and(mb_substr($second->id, 14, 1))->toBe('7')
         ->and($second->events)->toBe(1)
+        ->and($second->unique_visitors)->toBe(1)
+        ->and($second->unique_identities)->toBe(0)
         ->and(SignalDailyMetric::query()->where('tracked_property_id', $property->id)->where('date', '2026-03-11')->count())->toBe(1);
 });
 
@@ -241,7 +257,91 @@ it('persists a full property batch in one rollup write', function (): void {
         DB::flushQueryLog();
     }
 
+    // One additional property-batch advisory lock serializes projection writers.
     expect($count)->toBe(100)
-        ->and(count($queries))->toBeLessThanOrEqual(6)
+        ->and(count($queries))->toBeLessThanOrEqual(7)
         ->and(SignalDailyMetric::query()->count())->toBe(100);
+});
+
+it('aggregates mixed-currency properties in one batch without mixing monetary amounts or visitor counts', function (): void {
+    $myr = TrackedProperty::query()->create(['name' => 'MYR rollup', 'slug' => 'myr-rollup', 'currency' => 'MYR', 'timezone' => 'UTC']);
+    $usd = TrackedProperty::query()->create(['name' => 'USD rollup', 'slug' => 'usd-rollup', 'currency' => 'USD', 'timezone' => 'UTC']);
+    $date = CarbonImmutable::parse('2026-03-11T12:00:00Z');
+
+    foreach ([
+        [$myr, 'MYR', 1500, 0],
+        [$myr, 'MYR', 0, 200],
+        [$myr, 'USD', 9000, 0],
+        [$myr, 'USD', 0, 800],
+        [$usd, 'USD', 2500, 0],
+        [$usd, 'USD', 0, 300],
+        [$usd, 'MYR', 7000, 0],
+        [$usd, 'MYR', 0, 600],
+    ] as [$property, $currency, $revenue, $refund]) {
+        $event = SignalEvent::query()->create([
+            'tracked_property_id' => $property->id,
+            'occurred_at' => $date,
+            'event_name' => 'custom.currency-rollup',
+            'event_category' => $refund > 0 ? 'refund' : 'conversion',
+            'currency' => $property->currency,
+            'revenue_minor' => $revenue,
+            'refunded_minor' => $refund,
+        ]);
+
+        if ($currency !== $property->currency) {
+            DB::table($event->getTable())->where('id', $event->id)->update(['currency' => $currency]);
+        }
+    }
+
+    expect(app(AggregateDailyMetrics::class)->aggregateRange($date, $date))->toBe(2);
+    $myrMetric = SignalDailyMetric::query()->where('tracked_property_id', $myr->id)->sole();
+    $usdMetric = SignalDailyMetric::query()->where('tracked_property_id', $usd->id)->sole();
+
+    expect($myrMetric->events)->toBe(4)
+        ->and($myrMetric->unique_visitors)->toBe(4)
+        ->and($myrMetric->revenue_minor)->toBe(1500)
+        ->and($myrMetric->refunded_minor)->toBe(200)
+        ->and($usdMetric->events)->toBe(4)
+        ->and($usdMetric->unique_visitors)->toBe(4)
+        ->and($usdMetric->revenue_minor)->toBe(2500)
+        ->and($usdMetric->refunded_minor)->toBe(300);
+});
+
+it('shares exact distinct actor semantics between dashboard and rollups even when actor UUIDs collide', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Actor parity', 'slug' => 'actor-parity', 'currency' => 'MYR', 'timezone' => 'UTC']);
+    $date = CarbonImmutable::parse('2026-03-11T12:00:00Z');
+    $actorId = (string) Str::uuid7();
+    $identity = new SignalIdentity;
+    $identity->forceFill(['id' => $actorId, 'tracked_property_id' => $property->id, 'anonymous_id' => 'identity-actor', 'last_seen_at' => $date])->save();
+    $session = new SignalSession;
+    $session->forceFill(['id' => $actorId, 'tracked_property_id' => $property->id, 'session_identifier' => 'session-actor', 'started_at' => $date])->save();
+
+    $rows = [
+        ['signal_identity_id' => $actorId, 'event_name' => 'page_view', 'event_category' => 'page_view'],
+        ['signal_identity_id' => $actorId, 'event_name' => 'custom.convert', 'event_category' => 'conversion', 'revenue_minor' => 100],
+        ['signal_identity_id' => $actorId, 'event_name' => 'custom.convert', 'event_category' => 'conversion', 'revenue_minor' => 200],
+        ['signal_session_id' => $actorId, 'event_name' => 'screen_view', 'event_category' => 'screen_view'],
+        ['signal_session_id' => $actorId, 'event_name' => 'custom.convert', 'event_category' => 'conversion', 'revenue_minor' => 300],
+        ['id' => $actorId, 'event_name' => 'page_view', 'event_category' => 'page_view'],
+        ['event_name' => 'custom.engagement.heatmap_click', 'event_category' => 'engagement'],
+    ];
+
+    foreach ($rows as $row) {
+        (new SignalEvent)->forceFill(['tracked_property_id' => $property->id, 'occurred_at' => $date, ...$row])->save();
+    }
+
+    $counts = app(TelemetryRead::class)->counts($property->id, $date, $date);
+    expect($counts)->toBe(['tracked_properties' => 1, 'identities' => 1, 'visitors' => 3, 'converted_visitors' => 2]);
+    $aggregator = app(AggregateDailyMetrics::class);
+
+    foreach ([$aggregator->aggregateForDate($date, $property->id), $aggregator->aggregateForHour($date, $property->id)] as $metric) {
+        expect($metric->unique_identities)->toBe(1)
+            ->and($metric->unique_visitors)->toBe(3)
+            ->and($metric->converted_visitors)->toBe(2)
+            ->and($metric->events)->toBe(6)
+            ->and($metric->page_views)->toBe(2)
+            ->and($metric->screen_views)->toBe(1)
+            ->and($metric->conversions)->toBe(3)
+            ->and($metric->revenue_minor)->toBe(600);
+    }
 });

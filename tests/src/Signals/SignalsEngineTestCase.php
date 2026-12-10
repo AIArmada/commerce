@@ -5,12 +5,18 @@ declare(strict_types=1);
 namespace AIArmada\Commerce\Tests\Signals;
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Support\FixtureConsentTokenResolver;
 use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
+use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
 use AIArmada\Signals\SignalsServiceProvider;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -94,11 +100,12 @@ abstract class SignalsEngineTestCase extends Orchestra
         ]);
         $this->engineOwner = $owner;
         app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
+        app()->singleton(ConsentTokenResolver::class, FixtureConsentTokenResolver::class);
     }
 
     public function engineProperty(string $prefix): TrackedProperty
     {
-        return TrackedProperty::query()->create([
+        $property = TrackedProperty::query()->create([
             'name' => $prefix,
             'slug' => Str::slug($prefix) . '-pgsql-' . Str::lower(Str::random(8)),
             'type' => 'website',
@@ -106,6 +113,9 @@ abstract class SignalsEngineTestCase extends Orchestra
             'timezone' => 'UTC',
             'is_active' => true,
         ]);
+        app(ConsentTokenResolver::class)->resolve($property->id, []);
+
+        return $property;
     }
 
     /** @return array{version: string, isolation: string} */
@@ -206,8 +216,17 @@ abstract class SignalsEngineTestCase extends Orchestra
         try {
             flock($lock, LOCK_EX);
             $eventsTable = (new SignalEvent)->getTable();
-            if (! Schema::connection($this->engineConnection)->hasTable($eventsTable)) {
-                $this->artisan('migrate', ['--database' => $this->engineConnection]);
+            if (! Schema::connection($this->engineConnection)->hasTable((new SignalProjectionWork)->getTable())
+                || ! Schema::connection($this->engineConnection)->hasTable((new SignalInbox)->getTable())
+                || ! Schema::connection($this->engineConnection)->hasTable((new SignalConsent)->getTable())
+                || ! Schema::connection($this->engineConnection)->hasIndex((new SignalIdentity)->getTable(), 'signal_identity_consent_anon_unique')
+                || ! Schema::connection($this->engineConnection)->hasColumn((new SignalIdentity)->getTable(), 'anonymous_aliases')
+                || ! Schema::connection($this->engineConnection)->hasColumn($eventsTable, 'consent_id')
+                || ! Schema::connection($this->engineConnection)->hasColumn((new TrackedProperty)->getTable(), 'raw_pruned_before')
+                || ! Schema::connection($this->engineConnection)->hasTable('activity_log')) {
+                $this->artisan('migrate:fresh', [
+                    '--database' => $this->engineConnection,
+                ])->assertSuccessful();
             }
             if (! Schema::connection($this->engineConnection)->hasTable('users')) {
                 Schema::connection($this->engineConnection)->create('users', function (Blueprint $table): void {

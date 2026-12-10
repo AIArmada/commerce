@@ -9,6 +9,7 @@ use AIArmada\FilamentSignals\Platform\SignalFormOptionLists;
 use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
 use Filament\Forms;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Str;
@@ -50,6 +51,28 @@ final class SignalSegmentForm
                         ->default('all')
                         ->required(),
 
+                    Forms\Components\Select::make('membership_type')
+                        ->label('Membership')
+                        ->options(['event' => 'Matching events only', 'cohort' => 'Dynamic behavioral cohort'])
+                        ->default('event')
+                        ->required()
+                        ->live(),
+                    Forms\Components\TextInput::make('lookback_days')
+                        ->label('Rolling lookback (days)')
+                        ->integer()
+                        ->minValue(1)
+                        ->maxValue(365)
+                        ->default(30)
+                        ->required()
+                        ->visible(fn (Get $get): bool => $get('membership_type') === 'cohort'),
+                    Forms\Components\TextInput::make('minimum_events')
+                        ->label('Minimum matching observations')
+                        ->integer()
+                        ->minValue(1)
+                        ->maxValue(100000)
+                        ->default(1)
+                        ->required()
+                        ->visible(fn (Get $get): bool => $get('membership_type') === 'cohort'),
                     Forms\Components\Toggle::make('is_active')
                         ->label('Active')
                         ->default(true),

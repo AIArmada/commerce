@@ -4,29 +4,18 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
-use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\InteractsWithSavedSignalReportState;
 use AIArmada\Signals\Features\Ingestion\Api\ContentPerformanceReportRead;
-use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
-use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
-use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
 use BackedEnum;
-use Filament\Actions\Action;
-use Filament\Forms\Components\Select;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
-use Livewire\Attributes\Url;
 
 final class ContentPerformanceReport extends ReportPage implements HasTable
 {
-    use InteractsWithSavedSignalReportState;
     use InteractsWithTable;
-
-    #[Url]
-    public string $savedReportId = '';
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedDocumentChartBar;
 
@@ -37,12 +26,6 @@ final class ContentPerformanceReport extends ReportPage implements HasTable
     protected static ?string $slug = 'signals/content-performance';
 
     protected string $view = 'filament-signals::pages.content-performance-report';
-
-    public function mount(): void
-    {
-        $this->initializeDefaultDateRange();
-        $this->sanitizeSavedReportState();
-    }
 
     protected function savedReportType(): string
     {
@@ -61,7 +44,7 @@ final class ContentPerformanceReport extends ReportPage implements HasTable
     }
 
     /**
-     * @return array{paths:int,views:int,conversions:int,avg_conversion_rate:float,revenue_minor?:int,currency?:string,revenue?:array<string, int>}
+     * @return array{paths:int,views:int,conversions:int,visitors:int,converted_visitors:int,conversion_rate:float,revenue_minor?:int,currency?:string,revenue?:array<string, int>}
      */
     public function getSummary(): array
     {
@@ -124,31 +107,5 @@ final class ContentPerformanceReport extends ReportPage implements HasTable
             ])
             ->emptyStateHeading('No content performance data recorded yet')
             ->emptyStateDescription('Paths and outcome performance will appear here once page views and primary outcomes start flowing through Signals.');
-    }
-
-    protected function getHeaderActions(): array
-    {
-        return [
-            ...$this->getDateRangeHeaderActions(
-                app(TelemetryRead::class)->propertyOptions(),
-                app(SegmentOptions::class)->getSegmentOptions(),
-            ),
-            Action::make('savedContentReport')
-                ->label('Saved Content Report')
-                ->schema([
-                    Select::make('savedReportId')
-                        ->label('Saved Report')
-                        ->options(app(ReportConfiguration::class)->savedReportOptions('content_performance'))
-                        ->searchable()
-                        ->preload(),
-                ])
-                ->fillForm([
-                    'savedReportId' => $this->savedReportId,
-                ])
-                ->action(function (array $data): void {
-                    $this->savedReportId = (string) ($data['savedReportId'] ?? '');
-                    $this->sanitizeSavedReportState();
-                }),
-        ];
     }
 }

@@ -1,0 +1,205 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
+use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
+use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
+use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
+use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
+use Carbon\CarbonImmutable;
+
+uses(SignalsTestCase::class);
+
+it('runs bounded generic PostgreSQL analytics without mixing properties or numeric strings', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Explorer', 'slug' => 'explorer', 'timezone' => 'Asia/Kuala_Lumpur', 'currency' => 'MYR']);
+    $other = TrackedProperty::query()->create(['name' => 'Other explorer', 'slug' => 'other-explorer', 'currency' => 'USD']);
+
+    foreach ([$property, $other] as $target) {
+        foreach ([10, 20, '999'] as $duration) {
+            SignalEvent::query()->create([
+                'tracked_property_id' => $target->id,
+                'event_name' => 'custom.explorer',
+                'event_category' => 'engagement',
+                'occurred_at' => '2026-10-01T17:00:00Z',
+                'properties' => ['duration' => $duration],
+            ]);
+        }
+    }
+
+    $read = app(AnalyticsRead::class);
+    $query = new AnalyticsQuery('2026-10-02', '2026-10-02', propertyId: $property->id, eventNames: ['custom.explorer'], metric: 'median', field: 'properties.duration', dimensions: ['day']);
+    $result = $read->query($query);
+
+    expect($result['rows'][0]['dimensions'])->toBe(['day' => '2026-10-02'])
+        ->and((float) $result['rows'][0]['value'])->toBe(15.0)
+        ->and($result['truncated'])->toBeFalse()
+        ->and($result['currency'])->toBe('MYR');
+
+    $result = $read->query(new AnalyticsQuery('2026-10-01', '2026-10-02', dimensions: ['tracked_property_id'], limit: 1));
+    expect($result['rows'])->toHaveCount(1)
+        ->and($result['truncated'])->toBeTrue();
+});
+
+it('rejects arbitrary analytics expressions and ambiguous currency totals', function (): void {
+    expect(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', dimensions: ['id; DROP TABLE signal_events']))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', metric: 'sum', field: 'revenue_minor'))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => new AnalyticsQuery('2026-02-30', '2026-10-02'))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', metric: 'sum', field: 'properties.x)'))->toThrow(InvalidArgumentException::class);
+});
+
+it('round trips explorer definitions through the existing saved report and registry', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Saved explorer', 'slug' => 'saved-explorer', 'currency' => 'MYR']);
+    $report = SavedSignalReport::query()->create([
+        'tracked_property_id' => $property->id, 'name' => 'Events by day', 'slug' => 'events-by-day',
+        'report_type' => 'event_explorer', 'settings' => ['metric' => 'count', 'dimensions' => ['day'], 'event_names' => ['custom.explorer']],
+    ]);
+    $settings = $report->normalizedSettings();
+
+    expect($settings['dimensions'])->toBe(['day'])
+        ->and($settings['event_names'])->toBe(['custom.explorer'])
+        ->and(app(DashboardRead::class)->availableReports())->toHaveKey('event_explorer')
+        ->and(AnalyticsQuery::fromSettings('2026-10-01', '2026-10-02', $property->id, null, $settings)->settings())->toBe($settings);
+});
+
+it('calculates an explicit event ratio and equal length previous period without zero division', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Ratio', 'slug' => 'ratio', 'timezone' => 'Asia/Kuala_Lumpur', 'currency' => 'MYR']);
+
+    foreach (['custom.start', 'custom.start', 'custom.finish'] as $name) {
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id, 'event_name' => $name,
+            'event_category' => 'engagement', 'occurred_at' => '2026-10-01T17:00:00Z',
+        ]);
+    }
+
+    $query = new AnalyticsQuery('2026-10-02', '2026-10-03', propertyId: $property->id, eventNames: ['custom.finish', 'custom.start'], metric: 'event_ratio');
+    $read = app(AnalyticsRead::class);
+    $previous = $query->previousPeriod();
+
+    expect((float) $read->query($query)['rows'][0]['value'])->toBe(0.5)
+        ->and($previous->from)->toBe('2026-09-30')
+        ->and($previous->until)->toBe('2026-10-01')
+        ->and($read->query($previous)['rows'][0]['value'])->toBeNull()
+        ->and(fn () => new AnalyticsQuery('2026-10-02', '2026-10-03', eventNames: ['custom.start'], metric: 'event_ratio'))->toThrow(InvalidArgumentException::class);
+});
+
+it('requires a single property and exact heatmap context before grouping clicks', function (): void {
+    expect(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', dimensions: ['heatmap_cell']))
+        ->toThrow(InvalidArgumentException::class);
+
+    $property = TrackedProperty::query()->create(['name' => 'Heatmap', 'slug' => 'heatmap', 'currency' => 'MYR']);
+
+    $query = new AnalyticsQuery('2026-10-01', '2026-10-02', propertyId: $property->id, eventNames: ['custom.engagement.heatmap_click'], dimensions: ['heatmap_cell'], conditions: [
+        ['field' => 'path', 'operator' => 'equals', 'value' => '/catalog'],
+        ['field' => 'properties.viewport_class', 'operator' => 'equals', 'value' => 'desktop'],
+        ['field' => 'properties.page_version', 'operator' => 'equals', 'value' => 'v1'],
+    ]);
+
+    expect(app(AnalyticsRead::class)->query($query)['rows'])->toBe([]);
+});
+
+it('enforces monetary configuration at the shared analytics boundary', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Disabled money', 'slug' => 'disabled-money', 'currency' => 'MYR']);
+    config()->set('signals.features.monetary.enabled', false);
+
+    expect(fn () => app(AnalyticsRead::class)->query(new AnalyticsQuery('2026-10-01', '2026-10-02', propertyId: $property->id, metric: 'sum', field: 'revenue_minor')))
+        ->toThrow(InvalidArgumentException::class);
+});
+
+it('rejects raw heatmap dimension counts and unbounded property paths', function (): void {
+    expect(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', metric: 'distinct', field: 'heatmap_cell'))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', conditions: [
+            ['field' => 'properties.a.b.c.d.e.f.g.h.i', 'operator' => 'equals', 'value' => 'x'],
+        ]))->toThrow(InvalidArgumentException::class);
+});
+
+it('does not expose heatmap observations through generic numeric or dimension queries', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Private map', 'slug' => 'private-map']);
+    SignalEvent::query()->create([
+        'tracked_property_id' => $property->id, 'event_name' => 'custom.engagement.heatmap_click',
+        'event_category' => 'engagement', 'occurred_at' => '2026-10-01T10:00:00Z',
+        'properties' => ['heatmap_cell' => 34, 'page_version' => 'v1', 'viewport_class' => 'desktop'],
+    ]);
+
+    $read = app(AnalyticsRead::class);
+    $name = ['custom.engagement.heatmap_click'];
+
+    expect($read->query(new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $property->id, eventNames: $name, metric: 'sum', field: 'properties.heatmap_cell'))['rows'][0]['value'])->toBeNull()
+        ->and($read->query(new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $property->id, eventNames: $name, dimensions: ['page_version']))['rows'])->toBe([]);
+});
+
+it('separates approximate geography from consented resolved geography and suppresses small groups', function (): void {
+    config()->set('signals.features.geolocation.enabled', true);
+    config()->set('signals.features.geolocation.reverse_geocode.enabled', true);
+    $property = TrackedProperty::query()->create(['name' => 'Geography explorer', 'slug' => 'geography-explorer', 'currency' => 'MYR']);
+    $manage = app(ManageSignalConsent::class);
+    $now = CarbonImmutable::now();
+    $date = $now->toDateString();
+
+    for ($i = 0; $i < 6; $i++) {
+        $manage->grant($property->id, 'geo-' . $i, ['analytics', 'precise_location'], $now->addDay());
+        $consent = SignalConsent::query()->where('subject_hash', $manage->subjectHash($property->id, 'geo-' . $i))->firstOrFail();
+        $session = SignalSession::query()->create([
+            'tracked_property_id' => $property->id, 'consent_id' => $consent->id,
+            'session_identifier' => 'geo-' . $i, 'started_at' => $now,
+            'country_code' => 'SG', 'country_source' => 'cloudflare',
+            'resolved_country_code' => 'MY', 'resolved_state' => 'Selangor',
+            'resolved_city' => $i < 5 ? 'Shah Alam' : 'Subang Jaya',
+            'geolocation_captured_at' => $now->addSecond(), 'device_type' => 'mobile',
+        ]);
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id, 'consent_id' => $consent->id,
+            'signal_session_id' => $session->id, 'event_name' => 'page_view',
+            'event_category' => 'page_view', 'occurred_at' => $now,
+        ]);
+    }
+
+    $read = app(AnalyticsRead::class);
+    $approximate = new AnalyticsQuery($date, $date, propertyId: $property->id, metric: 'sessions', dimensions: ['approximate_country', 'country_source']);
+    $resolved = new AnalyticsQuery($date, $date, propertyId: $property->id, metric: 'sessions', dimensions: ['region', 'city']);
+
+    expect($read->query($approximate)['rows'])->toBe([['dimensions' => ['approximate_country' => 'SG', 'country_source' => 'cloudflare'], 'value' => '6']])
+        ->and($read->query($resolved)['rows'])->toBe([['dimensions' => ['region' => 'Selangor', 'city' => 'Shah Alam'], 'value' => '5']]);
+
+    $manage->withdraw($property->id, 'geo-0');
+
+    expect($read->query($resolved)['rows'])->toBe([])
+        ->and(fn () => new AnalyticsQuery($date, $date, metric: 'distinct', field: 'city'))->toThrow(InvalidArgumentException::class);
+});
+
+it('calculates stickiness using distinct actors and the last property-local calendar day', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Stickiness', 'slug' => 'stickiness', 'timezone' => 'Asia/Kuala_Lumpur']);
+    $read = app(AnalyticsRead::class);
+    $first = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'first-sticky']);
+    $second = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'second-sticky']);
+
+    foreach ([
+        [$first->id, '2026-10-01T01:00:00Z'],
+        [$second->id, '2026-10-01T02:00:00Z'],
+        [$first->id, '2026-10-06T16:00:00Z'],
+        [$first->id, '2026-10-07T02:00:00Z'],
+        [$second->id, '2026-10-07T16:00:00Z'],
+    ] as [$actor, $time]) {
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id, 'signal_identity_id' => $actor,
+            'event_name' => 'custom.active', 'event_category' => 'engagement', 'occurred_at' => $time,
+        ]);
+    }
+
+    $week = new AnalyticsQuery('2026-10-01', '2026-10-07', propertyId: $property->id, metric: 'dau_wau');
+    $month = new AnalyticsQuery('2026-09-08', '2026-10-07', propertyId: $property->id, metric: 'dau_mau');
+    $frequency = new AnalyticsQuery('2026-10-01', '2026-10-07', propertyId: $property->id, metric: 'frequency');
+
+    expect((float) $read->query($week)['rows'][0]['value'])->toBe(50.0)
+        ->and((float) $read->query($month)['rows'][0]['value'])->toBe(50.0)
+        ->and((float) $read->query($frequency)['rows'][0]['value'])->toBe(2.0)
+        ->and(fn () => new AnalyticsQuery('2026-10-01', '2026-10-06', propertyId: $property->id, metric: 'dau_wau'))->toThrow(InvalidArgumentException::class);
+});

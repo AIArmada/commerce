@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Signals\SignalsEngineTestCase;
+use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Actions\IdentifySignalIdentity;
+use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Support\Facades\DB;
@@ -165,6 +167,7 @@ it('recovers duplicate identity creation inside an outer transaction after a con
             ->insert([
                 'id' => (string) Str::uuid(),
                 'tracked_property_id' => $property->id,
+                'consent_id' => SignalConsent::query()->where('tracked_property_id', $property->id)->sole()->id,
                 'owner_type' => $property->owner_type,
                 'owner_id' => $property->owner_id,
                 'external_id' => $externalId,
@@ -208,4 +211,44 @@ it('recovers duplicate identity creation inside an outer transaction after a con
             ->where('tracked_property_id', $property->id)
             ->where('external_id', $secondExternalId)
             ->count())->toBe(1);
+});
+
+it('conserves one anonymous identity under concurrent observations and refuses account reassignment', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Anonymous account switch');
+    $propertyId = $property->id;
+    $anonymous = 'shared-anonymous';
+
+    $results = EngineRace::run([
+        'first' => static fn (): string => app(IdentifySignalIdentity::class)->handle(TrackedProperty::query()->findOrFail($propertyId), ['anonymous_id' => $anonymous])->id,
+        'second' => static fn (): string => app(IdentifySignalIdentity::class)->handle(TrackedProperty::query()->findOrFail($propertyId), ['anonymous_id' => $anonymous])->id,
+    ]);
+
+    $identify = app(IdentifySignalIdentity::class);
+    $linked = $identify->handle($property, ['anonymous_id' => $anonymous, 'external_id' => 'account-a']);
+    $other = $identify->handle($property, ['anonymous_id' => 'new-anonymous', 'external_id' => 'account-b']);
+
+    expect($results['first'])->toBe($results['second'])
+        ->and($linked->id)->toBe($results['first'])
+        ->and(fn () => $identify->handle($property, ['anonymous_id' => $anonymous, 'external_id' => 'account-b']))->toThrow(SignalConsentDenied::class)
+        ->and(fn () => $identify->handle($property, ['anonymous_id' => $anonymous, 'external_id' => 'account-c']))->toThrow(SignalConsentDenied::class)
+        ->and($linked->fresh()->external_id)->toBe('account-a')
+        ->and($other->fresh()->anonymous_id)->toBe('new-anonymous')
+        ->and($property->identities()->count())->toBe(2);
+});
+
+it('keeps an original anonymous identifier and resolves additional linked device identifiers', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Identity aliases');
+    $identify = app(IdentifySignalIdentity::class);
+    $first = $identify->handle($property, ['external_id' => 'same-account', 'anonymous_id' => 'first-device']);
+    $second = $identify->handle($property, ['external_id' => 'same-account', 'anonymous_id' => 'second-device']);
+
+    expect($second->id)->toBe($first->id)
+        ->and($second->anonymous_id)->toBe('first-device')
+        ->and($second->anonymous_aliases)->toBe(['second-device'])
+        ->and($identify->handle($property, ['anonymous_id' => 'first-device'])->id)->toBe($first->id)
+        ->and($identify->handle($property, ['anonymous_id' => 'second-device'])->id)->toBe($first->id)
+        ->and(fn () => $identify->handle($property, ['external_id' => 'other-account', 'anonymous_id' => 'second-device']))->toThrow(SignalConsentDenied::class)
+        ->and($property->identities()->count())->toBe(1);
 });

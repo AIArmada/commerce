@@ -15,5 +15,7 @@ final class PassIssued
     public function __construct(
         public readonly PassData $pass,
         public readonly CarbonImmutable $issuedAt,
+        public readonly ?string $ownerType,
+        public readonly ?string $ownerId,
     ) {}
 }

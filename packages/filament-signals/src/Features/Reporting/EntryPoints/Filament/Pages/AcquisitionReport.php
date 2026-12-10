@@ -4,16 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
-use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns\InteractsWithSavedSignalReportState;
 use AIArmada\Signals\Features\Ingestion\Api\AcquisitionReportRead;
-use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
-use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
-use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use BackedEnum;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Select;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -25,14 +20,10 @@ use Livewire\Attributes\Url;
 
 final class AcquisitionReport extends ReportPage implements HasTable
 {
-    use InteractsWithSavedSignalReportState;
     use InteractsWithTable;
 
     #[Url]
     public string $attributionModel = '';
-
-    #[Url]
-    public string $savedReportId = '';
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedArrowTrendingUp;
 
@@ -43,12 +34,6 @@ final class AcquisitionReport extends ReportPage implements HasTable
     protected static ?string $slug = 'signals/acquisition';
 
     protected string $view = 'filament-signals::pages.acquisition-report';
-
-    public function mount(): void
-    {
-        $this->initializeDefaultDateRange();
-        $this->sanitizeSavedReportState();
-    }
 
     protected function savedReportType(): string
     {
@@ -125,14 +110,14 @@ final class AcquisitionReport extends ReportPage implements HasTable
                     ->limit(50)
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('events')
-                    ->numeric(decimalPlaces: 0)
+                    ->formatStateUsing(fn (mixed $state): string => $this->formatCredit($state))
                     ->sortable(),
                 TextColumn::make('visitors')
                     ->numeric(decimalPlaces: 0)
                     ->sortable(),
                 TextColumn::make('conversions')
                     ->label($this->outcomesLabel())
-                    ->numeric(decimalPlaces: 0)
+                    ->formatStateUsing(fn (mixed $state): string => $this->formatCredit($state))
                     ->sortable(),
                 TextColumn::make('revenue_minor')
                     ->label($this->monetaryValueLabel())
@@ -157,30 +142,15 @@ final class AcquisitionReport extends ReportPage implements HasTable
             ->emptyStateDescription('Source, campaign, medium, and referrer data will appear here once traffic events are being collected.');
     }
 
+    private function formatCredit(mixed $state): string
+    {
+        return mb_rtrim(mb_rtrim(number_format((float) $state, 6, '.', ','), '0'), '.');
+    }
+
     protected function getHeaderActions(): array
     {
         return [
-            ...$this->getDateRangeHeaderActions(
-                app(TelemetryRead::class)->propertyOptions(),
-                app(SegmentOptions::class)->getSegmentOptions(),
-            ),
-            Action::make('savedReport')
-                ->label('Saved Report')
-                ->icon(Heroicon::OutlinedBookmarkSquare)
-                ->form([
-                    Select::make('saved_report_id')
-                        ->label('Saved Acquisition Report')
-                        ->options(app(ReportConfiguration::class)->savedReportOptions('acquisition'))
-                        ->default($this->savedReportId !== '' ? $this->savedReportId : null)
-                        ->searchable(),
-                ])
-                ->action(function (array $data): void {
-                    $this->savedReportId = is_string($data['saved_report_id'] ?? null)
-                        ? $data['saved_report_id']
-                        : '';
-
-                    $this->sanitizeSavedReportState();
-                }),
+            ...parent::getHeaderActions(),
             Action::make('eventTouch')
                 ->label('Event Touch')
                 ->outlined()
@@ -193,6 +163,22 @@ final class AcquisitionReport extends ReportPage implements HasTable
                 ->label('Last Touch')
                 ->outlined()
                 ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_TOUCH),
+            Action::make('lastNonDirect')
+                ->label('Last Non-Direct Touch')
+                ->outlined()
+                ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_NON_DIRECT),
+            Action::make('linear')
+                ->label('Linear')
+                ->outlined()
+                ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_LINEAR),
+            Action::make('timeDecay')
+                ->label('Time Decay')
+                ->outlined()
+                ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_TIME_DECAY),
+            Action::make('positionBased')
+                ->label('Position Based')
+                ->outlined()
+                ->action(fn (): string => $this->attributionModel = SavedSignalReportDefinition::ATTRIBUTION_MODEL_POSITION),
         ];
     }
 }

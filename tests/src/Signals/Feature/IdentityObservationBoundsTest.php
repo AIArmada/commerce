@@ -113,7 +113,7 @@ it('keeps identity bounds chronological through the public identify endpoint', f
         ->and($identity->last_seen_at->toDateString())->toBe('2026-10-17');
 });
 
-it('keeps retention results based on the preserved earliest and latest observations', function (): void {
+it('requires recorded return activity rather than identity observations for retention', function (): void {
     $property = sig03_property('retention');
     $action = app(IdentifySignalIdentity::class);
 
@@ -124,10 +124,23 @@ it('keeps retention results based on the preserved earliest and latest observati
     $summary = app(RetentionReportService::class)->summary($property->id, '2026-10-01', '2026-10-31');
 
     expect($summary['identities'])->toBe(1)
+        ->and(collect($summary['windows'])->firstWhere('days', 7)['eligible'])->toBe(1)
+        ->and(collect($summary['windows'])->firstWhere('days', 7)['retained'])->toBe(0);
+
+    app(IngestSignalEvent::class)->handle($property, [
+        'event_name' => 'page_view',
+        'event_category' => 'page_view',
+        'external_id' => 'bounds-retention',
+        'occurred_at' => '2026-10-17 12:00:00',
+    ], trusted: true);
+
+    $summary = app(RetentionReportService::class)->summary($property->id, '2026-10-01', '2026-10-31');
+
+    expect($summary['identities'])->toBe(1)
         ->and(collect($summary['windows'])->firstWhere('days', 7)['retained'])->toBe(1);
 });
 
-it('keeps identities active in ranges anchored on the latest observation', function (): void {
+it('counts recorded identity activity in the requested range and excludes identify-only observations', function (): void {
     $property = sig03_property('activity');
     $action = app(IdentifySignalIdentity::class);
 
@@ -135,11 +148,18 @@ it('keeps identities active in ranges anchored on the latest observation', funct
     $action->handle($property, ['external_id' => 'bounds-activity', 'seen_at' => '2026-10-17 12:00:00']);
     $action->handle($property, ['external_id' => 'bounds-activity', 'seen_at' => '2026-10-05 12:00:00']);
 
-    $summary = app(DashboardRead::class)->summary(
-        $property->id,
-        CarbonImmutable::parse('2026-10-10 00:00:00'),
-        CarbonImmutable::parse('2026-10-20 23:59:59'),
-    );
+    $dashboard = app(DashboardRead::class);
+    $start = CarbonImmutable::parse('2026-10-10 00:00:00');
+    $end = CarbonImmutable::parse('2026-10-20 23:59:59');
 
-    expect($summary['identities'])->toBe(1);
+    expect($dashboard->summary($property->id, $start, $end)['identities'])->toBe(0);
+
+    app(IngestSignalEvent::class)->handle($property, [
+        'event_name' => 'page_view',
+        'event_category' => 'page_view',
+        'external_id' => 'bounds-activity',
+        'occurred_at' => '2026-10-17 12:00:00',
+    ], trusted: true);
+
+    expect($dashboard->summary($property->id, $start, $end)['identities'])->toBe(1);
 });

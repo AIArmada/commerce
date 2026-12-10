@@ -76,9 +76,10 @@ it('escapes tracker attribute values', function (): void {
         ->not->toContain('data-write-key="browser-key" onerror="alert(1)"');
 });
 
-it('uses the authenticated model email when auth tracking is enabled', function (): void {
+it('uses the authenticated identifier without exposing email when auth tracking is enabled', function (): void {
     config()->set('signals.integrations.browser.auto_inject', false);
     config()->set('signals.features.auth_tracking.enabled', true);
+    config()->set('signals.integrations.browser.identify.enabled', true);
 
     $owner = User::query()->firstOrFail();
     $this->actingAs($owner);
@@ -107,7 +108,7 @@ it('uses the authenticated model email when auth tracking is enabled', function 
 
     $response->assertOk()
         ->assertSee('data-external-id="' . $owner->getAuthIdentifier() . '"', false)
-        ->assertSee('data-email="signals-owner@example.com"', false);
+        ->assertDontSee('data-email=', false);
 });
 
 it('auto injects the tracker into eligible html responses', function (): void {

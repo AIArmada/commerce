@@ -4,18 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
-use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
-use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
 use BackedEnum;
 use Carbon\CarbonImmutable;
-use Filament\Forms\Components\DatePicker;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\Filter;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Throwable;
@@ -33,6 +29,11 @@ final class PageViewsReport extends ReportPage implements HasTable
     protected static ?string $slug = 'signals/page-views';
 
     protected string $view = 'filament-signals::pages.page-views-report';
+
+    protected function savedReportType(): string
+    {
+        return 'page_view';
+    }
 
     public static function getNavigationSort(): int
     {
@@ -85,56 +86,6 @@ final class PageViewsReport extends ReportPage implements HasTable
                     ->sortable(),
             ])
             ->filters([
-                SelectFilter::make('tracked_property_id')
-                    ->label('Property')
-                    ->options(app(TelemetryRead::class)->propertyOptions()),
-                SelectFilter::make('signal_segment_id')
-                    ->label('Segment')
-                    ->options(app(SegmentOptions::class)->getSegmentOptions())
-                    ->query(function (Builder $query, array $data): Builder {
-                        $segmentId = is_string($data['value'] ?? null) ? $data['value'] : null;
-
-                        return SignalEvent::applyReportSegment($query, $segmentId);
-                    }),
-                Filter::make('occurred_at')
-                    ->label('Date Range')
-                    ->form([
-                        DatePicker::make('from'),
-                        DatePicker::make('until'),
-                    ])
-                    ->query(function (Builder $query, array $data): Builder {
-                        $from = $this->parseFilterDate($data['from'] ?? null);
-                        $until = $this->parseFilterDate($data['until'] ?? null);
-
-                        if ($from !== null && $until !== null && $from->isAfter($until)) {
-                            [$from, $until] = [$until, $from];
-                        }
-
-                        return $query
-                            ->when(
-                                $from,
-                                fn (Builder $query, CarbonImmutable $date): Builder => $query->where('occurred_at', '>=', $date->startOfDay())
-                            )
-                            ->when(
-                                $until,
-                                fn (Builder $query, CarbonImmutable $date): Builder => $query->where('occurred_at', '<', $date->startOfDay()->addDay())
-                            );
-                    })
-                    ->indicateUsing(function (array $data): array {
-                        $indicators = [];
-                        $from = $this->parseFilterDate($data['from'] ?? null);
-                        $until = $this->parseFilterDate($data['until'] ?? null);
-
-                        if ($from instanceof CarbonImmutable) {
-                            $indicators[] = 'From ' . $from->toFormattedDateString();
-                        }
-
-                        if ($until instanceof CarbonImmutable) {
-                            $indicators[] = 'Until ' . $until->toFormattedDateString();
-                        }
-
-                        return $indicators;
-                    }),
                 Filter::make('exclude_bots')
                     ->label('Exclude Bots')
                     ->toggle()

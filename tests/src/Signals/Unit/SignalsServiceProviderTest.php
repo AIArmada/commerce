@@ -17,13 +17,21 @@ use AIArmada\Signals\Features\Ingestion\Api\GoalsReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\JourneyReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\RetentionReportRead;
+use AIArmada\Signals\Features\Ingestion\Api\SubjectExplorerRead;
+use AIArmada\Signals\Features\Ingestion\EntryPoints\Console\DiscoverSignalCatalogCommand;
+use AIArmada\Signals\Features\Ingestion\EntryPoints\Console\ProcessSignalInboxCommand;
+use AIArmada\Signals\Features\Ingestion\EntryPoints\Console\PruneSignalsCommand;
+use AIArmada\Signals\Features\Ingestion\EntryPoints\Console\SignalsHealthCommand;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Http\Middleware\VerifyTrustedSignalSignature;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Listeners\RecordCommerceSignal;
 use AIArmada\Signals\Features\Ingestion\Support\CommerceSignalsIntegrationRegistrar;
 use AIArmada\Signals\Features\Ingestion\Support\SignalEventMap;
 use AIArmada\Signals\Features\Reporting\EntryPoints\Console\AggregateDailyMetricsCommand;
+use AIArmada\Signals\Features\Reporting\EntryPoints\Console\ProcessReportExportsCommand;
+use AIArmada\Signals\Features\Reporting\EntryPoints\Console\ProcessSignalProjectionsCommand;
 use AIArmada\Signals\Features\Reporting\Queries\ReportRegistry;
 use AIArmada\Signals\SignalsServiceProvider;
+use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Mockery\MockInterface;
@@ -40,19 +48,28 @@ it('configures the package name, config, and migrations', function (): void {
     $package = Mockery::mock(Package::class);
     $package->shouldReceive('name')->once()->with('signals')->andReturnSelf();
     $package->shouldReceive('hasConfigFile')->once()->withNoArgs()->andReturnSelf();
+    $package->shouldReceive('hasViews')->once()->withNoArgs()->andReturnSelf();
     $package->shouldReceive('runsMigrations')->once()->withNoArgs()->andReturnSelf();
     $package->shouldReceive('discoversMigrations')->once()->withNoArgs()->andReturnSelf();
     $package->shouldReceive('hasCommand')->once()->with(AggregateDailyMetricsCommand::class)->andReturnSelf();
     $package->shouldReceive('hasCommand')->once()->with(ProcessSignalAlertsCommand::class)->andReturnSelf();
+    $package->shouldReceive('hasCommand')->once()->with(PruneSignalsCommand::class)->andReturnSelf();
+    $package->shouldReceive('hasCommand')->once()->with(ProcessSignalInboxCommand::class)->andReturnSelf();
+    $package->shouldReceive('hasCommand')->once()->with(ProcessSignalProjectionsCommand::class)->andReturnSelf();
+    $package->shouldReceive('hasCommand')->once()->with(ProcessReportExportsCommand::class)->andReturnSelf();
+    $package->shouldReceive('hasCommand')->once()->with(SignalsHealthCommand::class)->andReturnSelf();
+    $package->shouldReceive('hasCommand')->once()->with(DiscoverSignalCatalogCommand::class)->andReturnSelf();
 
     $provider = new SignalsServiceProvider(app());
     $provider->configurePackage($package);
 });
 
 it('registers the default reverse geocoder and optional location resolver on the pipeline', function (): void {
-    app()->bind(SignalLocationResolverContract::class, fn (): SignalLocationResolverContract => new class implements SignalLocationResolverContract
-    {
-        public function resolve(SessionLocation $location): void {}
+    app()->bind(SignalLocationResolverContract::class, function (): SignalLocationResolverContract {
+        return new class implements SignalLocationResolverContract
+        {
+            public function resolve(SessionLocation $location): void {}
+        };
     });
 
     $pipeline = app(SignalLocationResolverPipeline::class);
@@ -150,12 +167,15 @@ it('discovers and resolves every built-in report extension', function (): void {
         'content_performance',
         'conversion_funnel',
         'devices',
+        'event_explorer',
         'goals',
         'journey',
         'live_activity',
         'page_view',
         'retention',
     ]);
+
+    expect(array_keys(SavedSignalReportDefinition::reportTypeOptions()))->toEqualCanonicalizing(array_keys($registry->all()));
 
     foreach ($registry->all() as $type => $report) {
         expect($report->type())->toBe($type)
@@ -167,6 +187,7 @@ it('preserves all signal route names, HTTP methods and middleware', function ():
     $prefix = mb_trim((string) config('signals.http.prefix', 'api/signals'), '/');
     $middleware = config('signals.http.middleware', ['api']);
     $routes = [
+        'signals.analytics.query' => ['analytics/query', ['POST'], [...$middleware, 'auth', 'throttle:60,1']],
         'signals.tracker.script' => [(string) config('signals.http.tracker_script', 'tracker.js'), ['GET', 'HEAD'], $middleware],
         'signals.collect.identify' => ['collect/identify', ['POST'], [...$middleware, 'throttle:signals-collect']],
         'signals.collect.browser-event' => ['collect/browser-event', ['POST'], [...$middleware, 'throttle:signals-collect']],
@@ -195,6 +216,7 @@ it('binds the typed report read contracts for sibling packages', function (): vo
         DevicesReportRead::class,
         JourneyReportRead::class,
         LiveActivityReportRead::class,
+        SubjectExplorerRead::class,
     ] as $contract) {
         expect(app($contract))->toBeInstanceOf($contract);
     }

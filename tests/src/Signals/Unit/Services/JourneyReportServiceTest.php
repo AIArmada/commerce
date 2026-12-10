@@ -240,7 +240,7 @@ it('uses saved journey report breakdown dimensions', function (): void {
         'tracked_property_id' => $property->id,
         'name' => 'Journey By Device',
         'slug' => 'journey-by-device',
-        'report_type' => 'journeys',
+        'report_type' => 'journey',
         'settings' => [
             'breakdown_dimension' => 'device_type',
         ],
@@ -257,6 +257,6 @@ it('uses saved journey report breakdown dimensions', function (): void {
         ->and((int) $rows[0]->sessions)->toBe(1)
         ->and($rows[1]->journey_breakdown_value)->toBe('mobile')
         ->and((int) $rows[1]->sessions)->toBe(2)
-        ->and(app(ReportConfiguration::class)->savedReportOptions('journeys'))
+        ->and(app(ReportConfiguration::class)->savedReportOptions('journey'))
         ->toBe([$savedReport->id => 'Journey By Device']);
 });

@@ -50,7 +50,7 @@ final class CheckoutSignalRecorder
             return null;
         }
 
-        $trackedProperty = $this->support->resolveTrackedPropertyForModel($session);
+        $trackedProperty = $this->support->resolveTrackedPropertyForModel($session, 'checkout');
 
         if ($trackedProperty === null) {
             return null;

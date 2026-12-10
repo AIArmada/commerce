@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Signals\Features\Ingestion\Actions\Recorders;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Actions\ResolveTrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -27,9 +28,13 @@ final class SignalRecorderSupport
     ) {}
 
     /** @param array<string, mixed> $payload */
-    public function ingest(TrackedProperty $trackedProperty, array $payload): SignalEvent
+    public function ingest(TrackedProperty $trackedProperty, array $payload): ?SignalEvent
     {
-        return $this->ingestSignalEvent->handle($trackedProperty, $payload, trusted: true);
+        try {
+            return $this->ingestSignalEvent->handle($trackedProperty, $payload, trusted: true);
+        } catch (SignalConsentDenied) {
+            return null;
+        }
     }
 
     /**
@@ -63,7 +68,7 @@ final class SignalRecorderSupport
         return $enriched === [] ? null : $enriched;
     }
 
-    public function resolveTrackedPropertyForCart(object $cart): ?TrackedProperty
+    public function resolveTrackedPropertyForCart(object $cart, string $integration): ?TrackedProperty
     {
         $storage = $this->requiredMethod($cart, 'storage');
         $ownerType = $this->requiredMethod($storage, 'getOwnerType');
@@ -73,13 +78,13 @@ final class SignalRecorderSupport
             is_string($ownerType) ? $ownerType : null,
             is_string($ownerId) || is_int($ownerId) ? $ownerId : null,
             null,
-            'cart',
+            $integration,
         );
     }
 
-    public function resolveTrackedPropertyForModel(Model $model): ?TrackedProperty
+    public function resolveTrackedPropertyForModel(Model $model, string $integration): ?TrackedProperty
     {
-        return $this->trackedPropertyResolver->resolveForModel($model);
+        return $this->trackedPropertyResolver->resolveForModel($model, $integration);
     }
 
     public function resolveTrackedPropertyForOwnerReference(
@@ -93,7 +98,7 @@ final class SignalRecorderSupport
 
     public function resolveTrackedPropertyForAffiliateOwner(?string $ownerType, string | int | null $ownerId): ?TrackedProperty
     {
-        return $this->trackedPropertyResolver->resolveForOwner(OwnerContext::fromTypeAndIdOrFail($ownerType, $ownerId));
+        return $this->trackedPropertyResolver->resolveForOwnerReference($ownerType, $ownerId, integration: 'affiliates');
     }
 
     public function modelAttribute(Model $model, string $attribute): mixed

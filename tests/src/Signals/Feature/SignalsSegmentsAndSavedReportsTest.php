@@ -183,7 +183,7 @@ it('blocks saved reports from referencing another owners property or segment', f
         'signal_segment_id' => $segmentA->id,
         'name' => 'Cross Tenant Property Reference',
         'slug' => 'cross-tenant-property-reference',
-        'report_type' => 'page_views',
+        'report_type' => 'page_view',
     ]))->toThrow(RuntimeException::class, 'Invalid tracked_property_id: does not belong to the current owner scope.');
 
     expect(fn (): SavedSignalReport => SavedSignalReport::query()->create([
@@ -191,7 +191,7 @@ it('blocks saved reports from referencing another owners property or segment', f
         'signal_segment_id' => $segmentB->id,
         'name' => 'Cross Tenant Segment Reference',
         'slug' => 'cross-tenant-segment-reference',
-        'report_type' => 'page_views',
+        'report_type' => 'page_view',
     ]))->toThrow(RuntimeException::class, 'Invalid signal_segment_id: does not belong to the current owner scope.');
 
     expect(fn (): SavedSignalReport => SavedSignalReport::query()->create([
@@ -199,7 +199,7 @@ it('blocks saved reports from referencing another owners property or segment', f
         'signal_segment_id' => $segmentA->id,
         'name' => 'Invalid Saved Report Filters',
         'slug' => 'invalid-saved-report-filters',
-        'report_type' => 'page_views',
+        'report_type' => 'page_view',
         'filters' => [
             ['key' => 'event_name', 'value' => 'page_view'],
         ],
@@ -210,7 +210,7 @@ it('blocks saved reports from referencing another owners property or segment', f
         'signal_segment_id' => $segmentA->id,
         'name' => 'Invalid Saved Report Date Range',
         'slug' => 'invalid-saved-report-date-range',
-        'report_type' => 'page_views',
+        'report_type' => 'page_view',
         'filters' => [
             ['key' => 'date_from', 'value' => '2026-03-10'],
             ['key' => 'date_to', 'value' => '2026-03-01'],
@@ -317,20 +317,28 @@ it('normalizes structured saved report settings and rejects invalid funnel setti
             'funnel_steps' => [
                 [
                     'label' => 'Landing',
+                    'step_type' => 'event',
+                    'optional' => false,
                     'event_name' => 'landing_viewed',
                     'event_category' => 'page_view',
                 ],
                 [
                     'label' => 'Signup',
+                    'step_type' => 'event',
+                    'optional' => false,
                     'event_name' => 'signup_started',
                     'event_category' => 'engagement',
                 ],
             ],
+            'funnel_actor' => 'visitor',
+            'funnel_order' => 'ordered',
+            'funnel_breakdown' => 'none',
             'step_window_minutes' => 45,
         ])
         ->and($acquisition->fresh()?->normalizedSettings())
         ->toBe([
             'attribution_model' => SavedSignalReportDefinition::ATTRIBUTION_MODEL_LAST_TOUCH,
+            'lookback_days' => 30,
             'conversion_event_name' => 'subscription_activated',
         ]);
 
@@ -348,4 +356,33 @@ it('normalizes structured saved report settings and rejects invalid funnel setti
             ],
         ],
     ]))->toThrow(InvalidArgumentException::class, 'Invalid saved report settings: funnel reports require at least two valid steps.');
+});
+
+it('requires exact unambiguous calendar dates in saved report filters', function (): void {
+    foreach (['tomorrow', '2026-02-30', '2026-2-01', '2026-02-01T23:00:00Z'] as $invalid) {
+        expect(fn () => SavedSignalReportDefinition::normalizeFilters([['key' => 'date_from', 'value' => $invalid]]))
+            ->toThrow(InvalidArgumentException::class, 'an exact calendar date is required');
+    }
+
+    expect(fn () => SavedSignalReportDefinition::normalizeFilters([
+        ['key' => 'date_from', 'value' => '2026-02-01'],
+        ['key' => 'date_from', 'value' => '2026-02-02'],
+    ]))->toThrow(InvalidArgumentException::class, 'duplicate key');
+
+    expect(SavedSignalReportDefinition::filtersToMap([['key' => 'date_from', 'value' => '2028-02-29']]))
+        ->toBe(['date_from' => '2028-02-29']);
+});
+
+it('prevents changes to the property calendar that would invalidate existing rollups', function (): void {
+    $property = TrackedProperty::query()->create([
+        'name' => 'Immutable Calendar',
+        'slug' => 'immutable-calendar',
+        'timezone' => 'Asia/Kuala_Lumpur',
+        'currency' => 'MYR',
+    ]);
+
+    expect(fn () => $property->update(['timezone' => 'UTC']))
+        ->toThrow(InvalidArgumentException::class, 'reporting timezone is immutable');
+
+    expect($property->fresh()->timezone)->toBe('Asia/Kuala_Lumpur');
 });

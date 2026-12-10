@@ -28,6 +28,7 @@ final class SignalsStatsWidget extends StatsOverviewWidget
     {
         $summary = app(DashboardRead::class)->summary();
         $outcomesLabel = SignalsUiConfig::outcomesLabel();
+        $distinctUnavailable = 'Requested period includes pruned raw telemetry';
 
         $stats = [
             Stat::make('Tracked Properties', number_format($summary['tracked_properties']))
@@ -39,9 +40,30 @@ final class SignalsStatsWidget extends StatsOverviewWidget
             Stat::make('Unread Alerts', number_format($summary['unread_alerts']))
                 ->description('Signals needing operator attention')
                 ->color('danger'),
-            Stat::make('Identities', number_format($summary['identities']))
-                ->description('Known or anonymous people')
+            Stat::make('Identities', $summary['identities'] === null ? 'Unavailable' : number_format($summary['identities']))
+                ->description($summary['identities'] === null ? $distinctUnavailable : 'Identities with recorded activity')
                 ->color('success'),
+            Stat::make('Visitors', $summary['visitors'] === null ? 'Unavailable' : number_format($summary['visitors']))
+                ->description($summary['visitors'] === null ? $distinctUnavailable : 'Distinct property-scoped visitor actors')
+                ->color('success'),
+            Stat::make('Page Views', number_format($summary['page_views']))
+                ->description('Recorded web page views')
+                ->color('info'),
+            Stat::make('Screen Views', number_format($summary['screen_views']))
+                ->description('Recorded application screen views')
+                ->color('info'),
+            Stat::make('Bounced Sessions', number_format($summary['bounced_sessions']))
+                ->description('Sessions with a recorded bounce marker')
+                ->color('warning'),
+            Stat::make('Engaged Sessions', number_format($summary['engaged_sessions']))
+                ->description(number_format($summary['engagement_rate'], 2) . '% engagement rate')
+                ->color('success'),
+            Stat::make('Conversion Rate', $summary['conversion_rate'] === null ? 'Unavailable' : number_format($summary['conversion_rate'], 2) . '%')
+                ->description($summary['conversion_rate'] === null ? $distinctUnavailable : 'Distinct converted visitors divided by distinct visitors')
+                ->color('success'),
+            Stat::make('Active Duration', number_format($summary['active_duration_milliseconds'] / 1000, 2) . ' s')
+                ->description('Measured activity, not elapsed session time')
+                ->color('info'),
             Stat::make('Sessions', number_format($summary['sessions']))
                 ->description('Sessions in the active range')
                 ->color('warning'),
@@ -49,7 +71,7 @@ final class SignalsStatsWidget extends StatsOverviewWidget
                 ->description('Captured interactions')
                 ->color('info'),
             Stat::make($outcomesLabel, number_format($summary['conversions']))
-                ->description('Events matching the primary outcome')
+                ->description('Events in the conversion category')
                 ->color('success'),
         ];
 
@@ -58,8 +80,16 @@ final class SignalsStatsWidget extends StatsOverviewWidget
                 SignalsUiConfig::monetaryValueLabel(),
                 $this->formatRevenue($summary['revenue'] ?? $summary['revenue_minor'] ?? 0, $summary['currency'] ?? null),
             )
-                ->description('Tracked monetary value in range')
+                ->description('Gross tracked monetary value in range')
                 ->color('warning');
+            $stats[] = Stat::make(
+                'Refunds',
+                $this->formatRevenue($summary['refunded'] ?? $summary['refunded_minor'] ?? 0, $summary['currency'] ?? null),
+            )->color('warning');
+            $stats[] = Stat::make(
+                'Net ' . SignalsUiConfig::monetaryValueLabel(),
+                $this->formatRevenue($summary['net_revenue'] ?? $summary['net_revenue_minor'] ?? 0, $summary['currency'] ?? null),
+            )->color('success');
         }
 
         return $stats;

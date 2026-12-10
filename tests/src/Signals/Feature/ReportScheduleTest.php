@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\Signals\Contracts\ReportReadyTransport;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Actions\ProcessReportExports;
+use AIArmada\Signals\Features\Reporting\Actions\ProcessReportNotifications;
+use AIArmada\Signals\Features\Reporting\Actions\ProcessReportSchedules;
+use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
+use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
+use AIArmada\Signals\Features\Reporting\Models\SignalReportSchedule;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Gate;
+
+uses(SignalsTestCase::class);
+
+afterEach(fn () => CarbonImmutable::setTestNow());
+
+it('delivers a scheduled local-calendar report once and stops when permission is revoked', function (): void {
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-01T12:00:00Z'));
+    $property = TrackedProperty::query()->create(['name' => 'Schedule', 'slug' => 'schedule', 'timezone' => 'Asia/Kuala_Lumpur']);
+    $report = SavedSignalReport::query()->create([
+        'tracked_property_id' => $property->id, 'name' => 'Events', 'slug' => 'schedule-events',
+        'report_type' => 'event_explorer', 'settings' => ['metric' => 'count', 'dimensions' => []],
+    ]);
+    $user = User::query()->firstOrFail();
+    config()->set('signals.http.exports_enabled', true);
+    Gate::define('signal-report.view', static fn (): bool => true);
+    Gate::define('signal-report.export', static fn (): bool => true);
+    Gate::define('signal-report.schedule', static fn (): bool => true);
+    $url = '/api/signals/analytics/schedules';
+    $id = $this->actingAs($user)->postJson($url, ['report_id' => $report->id, 'cadence' => 'daily', 'format' => 'json'])->assertCreated()->json('id');
+    expect(SignalReportSchedule::query()->findOrFail($id)->next_at->utc()->toIso8601String())->toBe('2026-10-01T16:00:00+00:00');
+    expect(app(ProcessReportSchedules::class)->run()['scheduled'])->toBe(0);
+
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-01T16:01:00Z'));
+    expect(app(ProcessReportSchedules::class)->run())->toBe(['scheduled' => 1, 'schedule_retry' => 0, 'schedule_disabled' => 0])
+        ->and(app(ProcessReportSchedules::class)->run()['scheduled'])->toBe(0)
+        ->and(app(ProcessReportExports::class)->run()['ready'])->toBe(1);
+    $exportId = $this->getJson($url)->assertOk()->assertJsonPath('schedules.0.id', $id)->json('schedules.0.last_export_id');
+    $this->getJson('/api/signals/analytics/exports')->assertOk()->assertJsonPath('exports.0.id', $exportId);
+    $this->getJson('/api/signals/analytics/exports/' . $exportId . '/download')->assertOk()->assertJsonPath('rows.0.value', '0');
+
+    Gate::define('signal-report.schedule', static fn (): bool => false);
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-02T16:01:00Z'));
+    expect(app(ProcessReportSchedules::class)->run()['schedule_disabled'])->toBe(1);
+    $this->getJson($url)->assertForbidden();
+    Gate::define('signal-report.schedule', static fn (): bool => true);
+    $this->getJson($url)->assertOk()->assertJsonPath('schedules.0.is_active', false);
+    $this->deleteJson($url . '/' . $id)->assertNoContent();
+});
+
+it('leases authorized report notifications, retries failures and rejects revoked channel access', function (): void {
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-01T12:00:00Z'));
+    $property = TrackedProperty::query()->create(['name' => 'Notification', 'slug' => 'notification', 'timezone' => 'UTC']);
+    $report = SavedSignalReport::query()->create([
+        'tracked_property_id' => $property->id, 'name' => 'Events', 'slug' => 'notification-events',
+        'report_type' => 'event_explorer', 'settings' => ['metric' => 'count', 'dimensions' => []],
+    ]);
+    $user = User::query()->firstOrFail();
+    $destination = ['owner_type' => $user->getMorphClass(), 'owner_id' => (string) $user->getKey(), 'to' => 'reports@example.com'];
+    config()->set('signals.http.exports_enabled', true);
+    config()->set('signals.reporting.notifications.destinations.email.operations', $destination);
+    config()->set('signals.reporting.notifications.destinations.email.foreign', [...$destination, 'owner_id' => 'another-owner']);
+    foreach (['view', 'export', 'schedule', 'deliver.email'] as $ability) {
+        Gate::define('signal-report.' . $ability, static fn (): bool => true);
+    }
+
+    $url = '/api/signals/analytics/schedules';
+    $payload = ['report_id' => $report->id, 'cadence' => 'daily', 'format' => 'json', 'notification_channel' => 'email', 'notification_destination' => 'operations'];
+    $this->actingAs($user)->postJson($url, [...$payload, 'notification_destination' => 'foreign'])->assertUnprocessable();
+    $this->postJson($url, [...$payload, 'notification_destination' => 'https://example.com'])->assertUnprocessable();
+    $id = $this->postJson($url, $payload)->assertCreated()->json('id');
+
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-02T00:01:00Z'));
+    expect(app(ProcessReportSchedules::class)->run()['scheduled'])->toBe(1)
+        ->and(app(ProcessReportExports::class)->run()['ready'])->toBe(1);
+    $exportId = SignalReportSchedule::query()->findOrFail($id)->last_export_id;
+    $transport = Mockery::mock(ReportReadyTransport::class);
+    $transport->shouldReceive('sendReportReady')->once()->with('email', $destination, $exportId)->andThrow(new RuntimeException('unavailable'));
+    $transport->shouldReceive('sendReportReady')->once()->with('email', $destination, $exportId);
+    app()->instance(ReportReadyTransport::class, $transport);
+
+    expect(app(ProcessReportNotifications::class)->run()['notification_retry'])->toBe(1)
+        ->and(app(ProcessReportNotifications::class)->run()['notification_sent'])->toBe(0);
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-02T00:07:00Z'));
+    expect(app(ProcessReportNotifications::class)->run()['notification_sent'])->toBe(1)
+        ->and(app(ProcessReportNotifications::class)->run()['notification_sent'])->toBe(0)
+        ->and(SignalReportExport::query()->findOrFail($exportId)->notification_attempts)->toBe(2);
+
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-03T00:01:00Z'));
+    expect(app(ProcessReportSchedules::class)->run()['scheduled'])->toBe(1)
+        ->and(app(ProcessReportExports::class)->run()['ready'])->toBe(1);
+    Gate::define('signal-report.deliver.email', static fn (): bool => false);
+    expect(app(ProcessReportNotifications::class)->run()['notification_failed'])->toBe(1);
+    $nextExportId = SignalReportSchedule::query()->findOrFail($id)->last_export_id;
+    expect(SignalReportExport::query()->findOrFail($nextExportId)->notification_status)->toBe('failed');
+});

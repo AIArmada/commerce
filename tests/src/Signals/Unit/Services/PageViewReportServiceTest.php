@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Extensions\PageViewReportService;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
@@ -220,5 +221,62 @@ it('computes the page view summary in one aggregate query', function (): void {
             'total_page_views' => 2,
             'total_visitors' => 2,
             'total_pages' => 1,
+        ]);
+});
+
+it('distinguishes visitor identifier kinds and property-local page paths', function (): void {
+    $first = TrackedProperty::query()->create(['name' => 'First Site', 'slug' => 'first-site', 'write_key' => 'first-site']);
+    $second = TrackedProperty::query()->create(['name' => 'Second Site', 'slug' => 'second-site', 'write_key' => 'second-site']);
+    $identity = SignalIdentity::query()->create(['tracked_property_id' => $first->id, 'external_id' => 'same-id']);
+    $session = new SignalSession([
+        'tracked_property_id' => $first->id,
+        'started_at' => CarbonImmutable::parse('2026-03-10 10:00:00'),
+    ]);
+    $session->forceFill(['id' => $identity->id])->save();
+
+    foreach ([
+        ['tracked_property_id' => $first->id, 'signal_identity_id' => $identity->id],
+        ['tracked_property_id' => $first->id, 'signal_identity_id' => $identity->id],
+        ['tracked_property_id' => $first->id, 'signal_session_id' => $session->id],
+        ['tracked_property_id' => $second->id],
+    ] as $attributes) {
+        SignalEvent::query()->create([
+            ...$attributes,
+            'event_name' => 'page_view',
+            'event_category' => 'page_view',
+            'path' => '/',
+            'occurred_at' => CarbonImmutable::parse('2026-03-10 10:00:00'),
+        ]);
+    }
+
+    expect(app(PageViewReportService::class)->summary(from: '2026-03-10', until: '2026-03-10'))->toBe([
+        'total_page_views' => 4,
+        'total_visitors' => 3,
+        'total_pages' => 2,
+    ]);
+});
+
+it('uses the same fail-closed segment scope in page rows and summaries', function (): void {
+    $property = TrackedProperty::query()->create([
+        'name' => 'Segment scoped pages',
+        'slug' => 'segment-scoped-pages',
+        'write_key' => 'segment-scoped-pages',
+    ]);
+    SignalEvent::query()->create([
+        'tracked_property_id' => $property->id,
+        'occurred_at' => CarbonImmutable::now(),
+        'event_name' => 'page_view',
+        'event_category' => 'page_view',
+        'path' => '/',
+    ]);
+
+    $missingSegment = '00000000-0000-7000-8000-000000000001';
+    $service = app(PageViewReportService::class);
+
+    expect($service->getTableQuery($missingSegment, $property->id)->get())->toBeEmpty()
+        ->and($service->summary($property->id, signalSegmentId: $missingSegment))->toBe([
+            'total_page_views' => 0,
+            'total_visitors' => 0,
+            'total_pages' => 0,
         ]);
 });

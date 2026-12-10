@@ -5,11 +5,17 @@
     "table:signal_events": [
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\IngestSignalEvent",
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CleanUpTrackedProperty",
-      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\DetachDeletedTelemetry"
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\DetachDeletedTelemetry",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalSubject",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\PruneSignalTelemetry",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalConsent"
     ],
     "table:signal_identities": [
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\IdentifySignalIdentity",
-      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CleanUpTrackedProperty"
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CleanUpTrackedProperty",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalSubject",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\PruneSignalTelemetry",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalConsent"
     ],
     "table:signal_sessions": [
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ResolveSession",
@@ -17,11 +23,15 @@
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CaptureSignalGeolocation",
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\SignalLocationResolverPipeline",
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CleanUpTrackedProperty",
-      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\DetachDeletedTelemetry"
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\DetachDeletedTelemetry",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalSubject",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalConsent",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\PruneSignalTelemetry"
     ],
     "table:signal_tracked_properties": [
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ResolveTrackedProperty",
-      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\AdministerTrackedProperty"
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\AdministerTrackedProperty",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\PruneSignalTelemetry"
     ],
     "table:signal_interaction_rules": [
       "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CleanUpTrackedProperty",
@@ -29,6 +39,20 @@
     ],
     "store:signals:trusted:signature": [
       "AIArmada\\Signals\\Features\\Ingestion\\Persistence\\TrustedSignatureReplayStore"
+    ],
+    "table:signal_consents": [
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalConsent",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CleanUpTrackedProperty",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalSubject",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\PruneSignalTelemetry"
+    ],
+    "table:signal_inbox": [
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\AcceptSignalInbox",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ProcessSignalInbox",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalConsent",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\ManageSignalSubject",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\CleanUpTrackedProperty",
+      "AIArmada\\Signals\\Features\\Ingestion\\Actions\\PruneSignalTelemetry"
     ]
   },
   "extensions": {
@@ -41,7 +65,8 @@
       "AIArmada\\Signals\\Features\\Ingestion\\Extensions\\ContentPerformanceReportService",
       "AIArmada\\Signals\\Features\\Ingestion\\Extensions\\DevicesReportService",
       "AIArmada\\Signals\\Features\\Ingestion\\Extensions\\GoalsReportService",
-      "AIArmada\\Signals\\Features\\Ingestion\\Extensions\\LiveActivityReportService"
+      "AIArmada\\Signals\\Features\\Ingestion\\Extensions\\LiveActivityReportService",
+      "AIArmada\\Signals\\Features\\Ingestion\\Extensions\\EventExplorerReport"
     ]
   }
 }

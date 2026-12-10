@@ -13,7 +13,9 @@ use AIArmada\Signals\Data\SessionLocation;
 use AIArmada\Signals\Features\Alerts\EntryPoints\Jobs\EvaluateSignalAlertsForEvent;
 use AIArmada\Signals\Features\Browser\EntryPoints\Http\TrackerScriptController;
 use AIArmada\Signals\Features\Ingestion\Actions\SignalLocationResolverPipeline;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Jobs\ReverseGeocodeSessionJob;
+use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
@@ -461,10 +463,11 @@ it('serves a lightweight tracker script', function (): void {
 
     expect((string) $response->headers->get('content-type'))->toContain('application/javascript')
         ->and($response->getContent())->toContain('navigator.sendBeacon')
-        ->and($response->getContent())->toContain('/collect/pageview')
+        ->and($response->getContent())->toContain('/collect/browser-batch')
         ->and($response->getContent())->toContain('URLSearchParams')
-        ->and($response->getContent())->toContain("utm_source: params.get('utm_source')")
-        ->and($response->getContent())->toContain('data-write-key');
+        ->and($response->getContent())->toContain("utm_source: marketing ? params.get('utm_source') : null")
+        ->and($response->getContent())->toContain('script.dataset.writeKey')
+        ->and($response->getContent())->toContain('data.consent_revision = consentRevision');
 });
 
 it('uses the configured tracker filename when deriving the pageview endpoint', function (): void {
@@ -474,7 +477,7 @@ it('uses the configured tracker filename when deriving the pageview endpoint', f
 
     expect($response->getContent())->toContain('/pulse\\.min\\.js$')
         ->and($response->getContent())->not()->toContain('/tracker\\.js$')
-        ->and($response->getContent())->toContain('/collect/pageview');
+        ->and($response->getContent())->toContain('/collect/browser-batch');
 });
 
 it('rolls back reverse geocoding when an enrichment resolver fails and allows retry', function (): void {
@@ -483,8 +486,15 @@ it('rolls back reverse geocoding when an enrichment resolver fails and allows re
         'slug' => 'location-retry',
         'write_key' => 'location-retry-key',
     ]);
+    config()->set('signals.features.geolocation.enabled', true);
+    config()->set('signals.features.geolocation.reverse_geocode.enabled', true);
+    app(ConsentTokenResolver::class)->resolve($property->id, []);
+    $consent = SignalConsent::query()->where('tracked_property_id', $property->id)->firstOrFail();
+
     $session = SignalSession::query()->create([
         'tracked_property_id' => $property->id,
+        'consent_id' => $consent->id,
+        'geolocation_captured_at' => now(),
         'session_identifier' => 'location-retry-session',
         'started_at' => now(),
         'latitude' => 3.139,

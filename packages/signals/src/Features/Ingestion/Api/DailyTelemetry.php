@@ -13,11 +13,16 @@ final readonly class DailyTelemetry
         public ?string $ownerId,
         public string $currency,
         public int $identities,
+        public int $visitors,
         public int $sessions,
         public int $bouncedSessions,
         public int $pageViews,
+        public int $screenViews,
         public int $events,
         public int $conversions,
+        public int $convertedVisitors,
+        public int $activeDurationMilliseconds,
         public int $revenueMinor,
+        public int $refundedMinor,
     ) {}
 }

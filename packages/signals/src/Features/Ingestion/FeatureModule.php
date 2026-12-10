@@ -10,11 +10,16 @@ use AIArmada\Signals\Features\Ingestion\Actions\AdministerInteractionRule;
 use AIArmada\Signals\Features\Ingestion\Actions\AdministerTrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Actions\CommerceSignalsRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignal;
+use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\ResolveBrowserProperty;
 use AIArmada\Signals\Features\Ingestion\Actions\SignalLocationResolverPipeline;
 use AIArmada\Signals\Features\Ingestion\Api\AcquisitionReportRead;
+use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Ingestion\Api\BrowserInteractionRules;
 use AIArmada\Signals\Features\Ingestion\Api\BrowserPropertyResolver;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentAdministration;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentRead;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Api\ContentPerformanceReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\ConversionFunnelReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\DailyTelemetryRead;
@@ -28,7 +33,9 @@ use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
 use AIArmada\Signals\Features\Ingestion\Api\RetentionReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
+use AIArmada\Signals\Features\Ingestion\Api\SubjectExplorerRead;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
+use AIArmada\Signals\Features\Ingestion\Api\TrustedSignalAcceptance;
 use AIArmada\Signals\Features\Ingestion\Extensions\AcquisitionReportService;
 use AIArmada\Signals\Features\Ingestion\Extensions\ContentPerformanceReportService;
 use AIArmada\Signals\Features\Ingestion\Extensions\ConversionFunnelReportService;
@@ -40,9 +47,13 @@ use AIArmada\Signals\Features\Ingestion\Extensions\RetentionReportService;
 use AIArmada\Signals\Features\Ingestion\Queries\ActiveBrowserInteractionRules;
 use AIArmada\Signals\Features\Ingestion\Queries\CalculateEventMetric;
 use AIArmada\Signals\Features\Ingestion\Queries\FindEventProperty;
+use AIArmada\Signals\Features\Ingestion\Queries\ReadAnalytics;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadDailyTelemetry;
+use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Queries\ReadSubjectExplorer;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadTelemetry;
 use AIArmada\Signals\Features\Ingestion\Support\CommerceSignalsIntegrationRegistrar;
+use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use AIArmada\Signals\Platform\FeatureModule as FeatureModuleContract;
 use Illuminate\Contracts\Foundation\Application;
 
@@ -50,6 +61,9 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
+        $app->bindIf(ConsentTokenResolver::class, RequestConsentTokenResolver::class);
+        $app->bind(ConsentRead::class, ReadSignalConsent::class);
+        $app->bind(ConsentAdministration::class, ManageSignalConsent::class);
         $app->bind(GoalsReportRead::class, GoalsReportService::class);
         $app->bind(RetentionReportRead::class, RetentionReportService::class);
         $app->bind(ConversionFunnelReportRead::class, ConversionFunnelReportService::class);
@@ -57,6 +71,8 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(JourneyReportRead::class, JourneyReportService::class);
         $app->bind(LiveActivityReportRead::class, LiveActivityReportService::class);
         $app->bind(AcquisitionReportRead::class, AcquisitionReportService::class);
+        $app->bind(AnalyticsRead::class, ReadAnalytics::class);
+        $app->bind(SubjectExplorerRead::class, ReadSubjectExplorer::class);
         $app->bind(ContentPerformanceReportRead::class, ContentPerformanceReportService::class);
         $app->bind(DailyTelemetryRead::class, ReadDailyTelemetry::class);
         $app->bind(TelemetryRead::class, ReadTelemetry::class);
@@ -66,6 +82,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(InteractionRuleAdministration::class, AdministerInteractionRule::class);
         $app->bind(PropertyAdministration::class, AdministerTrackedProperty::class);
         $app->bind(SignalIngestion::class, IngestSignal::class);
+        $app->bind(TrustedSignalAcceptance::class, IngestSignal::class);
         $app->singleton(CommerceSignalsRecorder::class);
         $app->bind(BrowserPropertyResolver::class, ResolveBrowserProperty::class);
         $app->singleton(SignalLocationResolverPipeline::class, function ($app): SignalLocationResolverPipeline {

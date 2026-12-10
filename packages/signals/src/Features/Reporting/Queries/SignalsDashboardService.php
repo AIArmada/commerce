@@ -10,10 +10,10 @@ use AIArmada\Signals\Features\Alerts\Api\AlertSummary;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
-use AIArmada\Signals\Support\SignalCurrency;
 use AIArmada\Signals\Support\SignalReportRevenue;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Connection;
+use stdClass;
 
 final class SignalsDashboardService implements DashboardRead
 {
@@ -24,7 +24,7 @@ final class SignalsDashboardService implements DashboardRead
     ) {}
 
     /**
-     * @return array{tracked_properties:int,identities:int,sessions:int,events:int,conversions:int,active_alert_rules:int,unread_alerts:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>}
+     * @return array{tracked_properties:int,identities:int|null,visitors:int|null,converted_visitors:int|null,sessions:int,bounced_sessions:int,engaged_sessions:int,bounce_rate:float,engagement_rate:float,conversion_rate:float|null,active_duration_milliseconds:int,page_views:int,screen_views:int,events:int,conversions:int,active_alert_rules:int,unread_alerts:int,revenue_minor?:int,refunded_minor?:int,net_revenue_minor?:int,currency?:string,revenue?:array<string, int>,refunded?:array<string, int>,net_revenue?:array<string, int>}
      */
     public function summary(?string $trackedPropertyId = null, ?CarbonImmutable $startAt = null, ?CarbonImmutable $endAt = null): array
     {
@@ -41,64 +41,58 @@ final class SignalsDashboardService implements DashboardRead
 
             $query = $dailyMetrics
                 ->selectRaw('UPPER(currency) as currency')
+                ->selectRaw('SUM(unique_visitors) as visitors')
+                ->selectRaw('SUM(converted_visitors) as converted_visitors')
+                ->selectRaw('SUM(active_duration_milliseconds) as active_duration_milliseconds')
                 ->selectRaw('COALESCE(SUM(sessions), 0) as sessions')
+                ->selectRaw('COALESCE(SUM(bounced_sessions), 0) as bounced_sessions')
+                ->selectRaw('COALESCE(SUM(page_views), 0) as page_views')
+                ->selectRaw('COALESCE(SUM(screen_views), 0) as screen_views')
                 ->selectRaw('COALESCE(SUM(events), 0) as events')
                 ->selectRaw('COALESCE(SUM(conversions), 0) as conversions')
                 ->selectRaw('COALESCE(SUM(revenue_minor), 0) as revenue_minor')
+                ->selectRaw('COALESCE(SUM(refunded_minor), 0) as refunded_minor')
                 ->groupByRaw('UPPER(currency)')
                 ->toBase();
 
             $snapshot = function () use ($query, $trackedPropertyId, $startAt, $endAt, $propertyCurrency): array {
                 $rows = $query->get()->all();
 
-                $sessions = 0;
-                $events = 0;
-                $conversions = 0;
-
-                foreach ($rows as $row) {
-                    $sessions += (int) $row->sessions;
-                    $events += (int) $row->events;
-                    $conversions += (int) $row->conversions;
-                }
+                $counts = $this->telemetry->counts($trackedPropertyId, $startAt, $endAt);
+                $metrics = $this->metrics($rows, $trackedPropertyId, $propertyCurrency);
 
                 return [
-                    ...$this->telemetry->counts($trackedPropertyId, $startAt, $endAt),
-                    'sessions' => $sessions,
-                    'events' => $events,
-                    'conversions' => $conversions,
+                    ...$metrics,
+                    ...$counts,
+                    'conversion_rate' => $counts['converted_visitors'] === null || $counts['visitors'] === null ? null : $this->rate($counts['converted_visitors'], $counts['visitors']),
                     ...$this->alertSummary->counts($trackedPropertyId),
-                    ...SignalReportRevenue::shape(
-                        $trackedPropertyId,
-                        SignalReportRevenue::fromCurrencyRows($rows),
-                        $propertyCurrency,
-                    ),
                 ];
             };
 
             $connection = $query->getConnection();
 
-            if (! $connection instanceof Connection || $connection->transactionLevel() > 0) {
-                return $snapshot();
+            if ($connection instanceof Connection && $connection->transactionLevel() === 0) {
+                $key = hash('sha256', serialize([
+                    $connection->getName(),
+                    $connection->getDatabaseName(),
+                    $connection->getTablePrefix(),
+                    $query->toSql(),
+                    $query->getBindings(),
+                    $trackedPropertyId,
+                    $startAt->toIso8601String(),
+                    $endAt->toIso8601String(),
+                    $propertyCurrency,
+                ]));
+
+                return OwnerCache::remember(OwnerContext::resolve(), 'signals.dashboard.summary.' . $key, 60, $snapshot);
             }
 
-            $key = hash('sha256', serialize([
-                $connection->getName(),
-                $connection->getDatabaseName(),
-                $connection->getTablePrefix(),
-                $query->toSql(),
-                $query->getBindings(),
-                $trackedPropertyId,
-                $startAt->toIso8601String(),
-                $endAt->toIso8601String(),
-                $propertyCurrency,
-            ]));
-
-            return OwnerCache::remember(OwnerContext::resolve(), 'signals.dashboard.summary.' . $key, 60, $snapshot);
+            return $snapshot();
         });
     }
 
     /**
-     * @return list<array{date:string,events:int,conversions:int,revenue_minor?:int,currency?:string,revenue?:array<string, int>}>
+     * @return list<array{date:string,visitors:int,converted_visitors:int,sessions:int,bounced_sessions:int,engaged_sessions:int,bounce_rate:float,engagement_rate:float,conversion_rate:float,active_duration_milliseconds:int,page_views:int,screen_views:int,events:int,conversions:int,revenue_minor?:int,refunded_minor?:int,net_revenue_minor?:int,currency?:string,revenue?:array<string, int>,refunded?:array<string, int>,net_revenue?:array<string, int>}>
      */
     public function trend(?string $trackedPropertyId = null, ?CarbonImmutable $startAt = null, ?CarbonImmutable $endAt = null): array
     {
@@ -111,9 +105,17 @@ final class SignalsDashboardService implements DashboardRead
                 ->whereBetween('date', [$startAt->toDateString(), $endAt->toDateString()])
                 ->selectRaw('date as period')
                 ->selectRaw('UPPER(currency) as currency')
+                ->selectRaw('SUM(unique_visitors) as visitors')
+                ->selectRaw('SUM(converted_visitors) as converted_visitors')
+                ->selectRaw('SUM(active_duration_milliseconds) as active_duration_milliseconds')
+                ->selectRaw('SUM(sessions) as sessions')
+                ->selectRaw('SUM(bounced_sessions) as bounced_sessions')
+                ->selectRaw('SUM(page_views) as page_views')
+                ->selectRaw('SUM(screen_views) as screen_views')
                 ->selectRaw('SUM(events) as events')
                 ->selectRaw('SUM(conversions) as conversions')
                 ->selectRaw('COALESCE(SUM(revenue_minor), 0) as revenue_minor')
+                ->selectRaw('COALESCE(SUM(refunded_minor), 0) as refunded_minor')
                 ->groupBy('date')
                 ->groupByRaw('UPPER(currency)')
                 ->orderBy('date');
@@ -134,27 +136,15 @@ final class SignalsDashboardService implements DashboardRead
             $periods = [];
 
             foreach ($rows as $row) {
-                $period = (string) $row->period;
-                $periods[$period] ??= ['events' => 0, 'conversions' => 0, 'revenue' => []];
-                $periods[$period]['events'] += (int) $row->events;
-                $periods[$period]['conversions'] += (int) $row->conversions;
-                $currency = SignalCurrency::normalize($row->currency);
-
-                if ($currency !== null) {
-                    $periods[$period]['revenue'][$currency] = ($periods[$period]['revenue'][$currency] ?? 0)
-                        + (int) $row->revenue_minor;
-                }
+                $periods[(string) $row->period][] = $row;
             }
 
             $result = [];
 
-            foreach ($periods as $period => $totals) {
-                ksort($totals['revenue']);
+            foreach ($periods as $period => $periodRows) {
                 $result[] = [
                     'date' => $period,
-                    'events' => $totals['events'],
-                    'conversions' => $totals['conversions'],
-                    ...SignalReportRevenue::shape($trackedPropertyId, $totals['revenue'], $propertyCurrency),
+                    ...$this->metrics($periodRows, $trackedPropertyId, $propertyCurrency),
                 ];
             }
 
@@ -178,6 +168,61 @@ final class SignalsDashboardService implements DashboardRead
 
             return $this->reportRegistry->get($type)->summary($trackedPropertyId, $from, $until);
         });
+    }
+
+    /**
+     * @param  array<int, stdClass>  $rows
+     * @return array{visitors:int,converted_visitors:int,sessions:int,bounced_sessions:int,engaged_sessions:int,bounce_rate:float,engagement_rate:float,conversion_rate:float,active_duration_milliseconds:int,page_views:int,screen_views:int,events:int,conversions:int,revenue_minor?:int,refunded_minor?:int,net_revenue_minor?:int,currency?:string,revenue?:array<string, int>,refunded?:array<string, int>,net_revenue?:array<string, int>}
+     */
+    private function metrics(array $rows, ?string $propertyId, ?string $currency): array
+    {
+        $totals = [
+            'visitors' => 0,
+            'converted_visitors' => 0,
+            'sessions' => 0,
+            'bounced_sessions' => 0,
+            'active_duration_milliseconds' => 0,
+            'page_views' => 0,
+            'screen_views' => 0,
+            'events' => 0,
+            'conversions' => 0,
+        ];
+
+        foreach ($rows as $row) {
+            foreach (array_keys($totals) as $key) {
+                $totals[$key] += (int) $row->{$key};
+            }
+        }
+
+        $gross = SignalReportRevenue::fromCurrencyRows($rows);
+        $refunded = SignalReportRevenue::fromCurrencyRows(array_map(
+            static fn (stdClass $row): stdClass => (object) ['currency' => $row->currency, 'revenue_minor' => $row->refunded_minor],
+            $rows,
+        ));
+        $net = [];
+
+        foreach ($gross as $code => $amount) {
+            $net[$code] = $amount - ($refunded[$code] ?? 0);
+        }
+
+        $engaged = max(0, $totals['sessions'] - $totals['bounced_sessions']);
+
+        return [
+            ...$totals,
+            'engaged_sessions' => $engaged,
+            'bounce_rate' => $this->rate($totals['bounced_sessions'], $totals['sessions']),
+            'engagement_rate' => $this->rate($engaged, $totals['sessions']),
+            'conversion_rate' => $this->rate($totals['converted_visitors'], $totals['visitors']),
+            ...SignalReportRevenue::shape($propertyId, $gross, $currency),
+            ...($currency === null
+                ? ['refunded' => $refunded, 'net_revenue' => $net]
+                : ['refunded_minor' => $refunded[$currency] ?? 0, 'net_revenue_minor' => $net[$currency] ?? 0]),
+        ];
+    }
+
+    private function rate(int $numerator, int $denominator): float
+    {
+        return $denominator > 0 ? round(100 * $numerator / $denominator, 2) : 0.0;
     }
 
     private function withResolvedOwnerOrExplicitGlobal(callable $callback): mixed

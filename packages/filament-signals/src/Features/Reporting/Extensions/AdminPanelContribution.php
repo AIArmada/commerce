@@ -8,13 +8,17 @@ use AIArmada\FilamentSignals\Contracts\AdminPanelContribution as ContributionCon
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\AcquisitionReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ContentPerformanceReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ConversionFunnelReport;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\CustomDashboards;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\DevicesReport;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\EventExplorer;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\GoalsReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\JourneyReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\LiveActivityReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\PageViewsReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\RetentionReport;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\SessionExplorer;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\SignalsDashboard;
+use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\VisitorExplorer;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource;
 
 final class AdminPanelContribution implements ContributionContract
@@ -32,6 +36,10 @@ final class AdminPanelContribution implements ContributionContract
             7 => config('filament-signals.features.live_activity', true) ? LiveActivityReport::class : null,
             8 => config('filament-signals.features.goals_report', true) ? GoalsReport::class : null,
             9 => config('filament-signals.features.devices_report', true) ? DevicesReport::class : null,
+            10 => config('filament-signals.features.event_explorer', true) ? EventExplorer::class : null,
+            11 => config('filament-signals.features.visitor_explorer', false) ? VisitorExplorer::class : null,
+            12 => config('filament-signals.features.session_explorer', false) ? SessionExplorer::class : null,
+            13 => config('filament-signals.features.custom_dashboards', true) ? CustomDashboards::class : null,
         ], static fn (?string $class): bool => $class !== null);
     }
 

@@ -1,0 +1,19 @@
+appId: com.aiarmada.signals.nativecheck
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: SIGNALS_PHASE_1
+    timeout: 60000
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: SIGNALS_PHASE_2
+    timeout: 60000
+- pressKey: Home
+- waitForAnimationToEnd
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: SIGNALS_NATIVE_OK
+    timeout: 60000

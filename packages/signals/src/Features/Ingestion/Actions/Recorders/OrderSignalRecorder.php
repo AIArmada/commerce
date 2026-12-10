@@ -36,6 +36,7 @@ final class OrderSignalRecorder
             idempotencyKey: $this->paidIdempotencyKey($orderKey, $gateway, $transactionId),
             sourceEventId: $transactionId,
             revenueMinor: $amount,
+            refundedMinor: 0,
             extraProperties: [
                 'gateway' => $gateway,
                 'transaction_id' => $transactionId,
@@ -68,9 +69,9 @@ final class OrderSignalRecorder
             idempotencyKey: $this->refundedIdempotencyKey($orderKey, $refundId),
             sourceEventId: $refundId,
             revenueMinor: 0,
+            refundedMinor: $amount,
             extraProperties: [
                 'refund_id' => $refundId,
-                'refund_amount_minor' => $amount,
                 'refund_reason' => $reason,
             ],
         );
@@ -88,13 +89,14 @@ final class OrderSignalRecorder
         string $idempotencyKey,
         ?string $sourceEventId,
         int $revenueMinor,
+        int $refundedMinor,
         array $extraProperties,
     ): ?SignalEvent {
         if (! $this->support->isEventRecordingEnabled($eventKey)) {
             return null;
         }
 
-        $trackedProperty = $this->support->resolveTrackedPropertyForModel($order);
+        $trackedProperty = $this->support->resolveTrackedPropertyForModel($order, 'orders');
 
         if ($trackedProperty === null) {
             return null;
@@ -108,7 +110,7 @@ final class OrderSignalRecorder
         return $this->support->ingest($trackedProperty, [
             'event_name' => $eventName,
             'event_category' => $eventKey === 'order.refunded'
-                ? (string) config('signals.integrations.orders.refund_event_category', 'conversion')
+                ? 'refund'
                 : (string) config('signals.integrations.orders.event_category', 'conversion'),
             'external_id' => $this->support->stringValue($this->support->modelAttribute($order, 'customer_id')),
             'anonymous_id' => $anonymousId,
@@ -116,6 +118,7 @@ final class OrderSignalRecorder
             'idempotency_key' => $idempotencyKey,
             'source_event_id' => $sourceEventId,
             'revenue_minor' => $revenueMinor,
+            'refunded_minor' => $refundedMinor,
             'currency' => $this->support->stringValue($this->support->modelAttribute($order, 'currency'))
                 ?? (string) config('signals.defaults.currency', 'MYR'),
             'properties' => $this->support->enrichProperties($order, $trackedProperty, array_merge([

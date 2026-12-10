@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
+
+use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerFields;
+use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
+use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
+use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
+use AIArmada\Signals\Support\AnalyticsComparison;
+use AIArmada\Signals\Support\AnalyticsCsv;
+use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Support\Icons\Heroicon;
+use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+final class EventExplorer extends ReportPage
+{
+    protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedChartBar;
+
+    protected static ?string $navigationLabel = 'Event Explorer';
+
+    protected static ?string $title = 'Event Explorer';
+
+    protected static ?string $slug = 'signals/event-explorer';
+
+    protected string $view = 'filament-signals::pages.event-explorer';
+
+    /** @var array<string, mixed> */
+    public array $explorerSettings = [];
+
+    public bool $comparePreviousPeriod = false;
+
+    protected function savedReportType(): string
+    {
+        return 'event_explorer';
+    }
+
+    public static function getNavigationSort(): int
+    {
+        return (int) config('filament-signals.resources.navigation_sort.event_explorer', 24);
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            ...parent::getHeaderActions(),
+            Action::make('comparePreviousPeriod')->label(fn (): string => $this->comparePreviousPeriod ? 'Hide comparison' : 'Compare previous period')->action(function (): void {
+                $this->comparePreviousPeriod = ! $this->comparePreviousPeriod;
+            }),
+            Action::make('exportCsv')->label('Export CSV')->visible(fn (): bool => FilamentPermission::hasAbility('signal-report.export'))->action(fn (): StreamedResponse => $this->export('csv')),
+            Action::make('exportJson')->label('Export JSON')->visible(fn (): bool => FilamentPermission::hasAbility('signal-report.export'))->action(fn (): StreamedResponse => $this->export('json')),
+            Action::make('configureQuery')
+                ->label('Configure query')
+                ->schema(ExplorerFields::schema())
+                ->fillForm($this->settings())
+                ->action(function (array $data): void {
+                    $this->savedReportId = '';
+                    $this->explorerSettings = $data;
+                }),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function settings(): array
+    {
+        return app(ReportConfiguration::class)->savedReport($this->savedReportType(), $this->savedReportId)->settings ?? $this->explorerSettings;
+    }
+
+    /** @return array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null, error?: string} */
+    public function getResult(bool $previous = false): array
+    {
+        abort_unless(static::canAccess(), 403);
+
+        try {
+            $query = AnalyticsQuery::fromSettings($this->dateFrom, $this->dateTo, $this->trackedPropertyId !== '' ? $this->trackedPropertyId : null, $this->signalSegmentId !== '' ? $this->signalSegmentId : null, $this->settings());
+
+            return app(AnalyticsRead::class)->query($previous ? $query->previousPeriod() : $query);
+        } catch (InvalidArgumentException $exception) {
+            return ['rows' => [], 'truncated' => false, 'currency' => null, 'error' => $exception->getMessage()];
+        }
+    }
+
+    /**
+     * @param  array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null, error?: string}  $current
+     * @param  array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null, error?: string}  $previous
+     * @return array{delta: int, drivers: list<array{dimensions: array<string, string|null>, current: int, previous: int, delta: int}>}|null
+     */
+    public function comparison(array $current, array $previous): ?array
+    {
+        abort_unless(static::canAccess(), 403);
+
+        try {
+            $query = AnalyticsQuery::fromSettings($this->dateFrom, $this->dateTo, $this->trackedPropertyId !== '' ? $this->trackedPropertyId : null, $this->signalSegmentId !== '' ? $this->signalSegmentId : null, $this->settings());
+
+            return AnalyticsComparison::summarize($query, $current, $previous);
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+    }
+
+    private function export(string $format): StreamedResponse
+    {
+        abort_unless(static::canAccess() && FilamentPermission::hasAbility('signal-report.export'), 403);
+        $result = $this->getResult();
+        abort_if(isset($result['error']) || $result['truncated'], 422, 'Refine the query before exporting a complete result.');
+
+        return response()->streamDownload(static function () use ($result, $format): void {
+            if ($format === 'json') {
+                echo json_encode($result, JSON_THROW_ON_ERROR);
+
+                return;
+            }
+
+            foreach (AnalyticsCsv::lines($result['rows']) as $line) {
+                echo $line;
+            }
+        }, 'signals-explorer.' . $format, ['Content-Type' => $format === 'json' ? 'application/json' : 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
+    }
+}

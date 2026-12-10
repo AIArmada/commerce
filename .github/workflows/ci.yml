@@ -359,11 +359,11 @@ jobs:
               echo "No existing changed PHP files; skipping Pint."
               exit 0
             fi
-            vendor/bin/pint --test --parallel "${files[@]}"
+            vendor/bin/pint --test --parallel --verbose "${files[@]}"
             exit 0
           fi
           mkdir -p var/cache
-          vendor/bin/pint --test --parallel --cache-file=var/cache/pint.cache
+          vendor/bin/pint --test --parallel --verbose --cache-file=var/cache/pint.cache
       - name: Run Rector
         id: run-rector
         if: ${{ !cancelled() && steps.setup-php.outcome == 'success' }}
@@ -739,6 +739,8 @@ jobs:
           SIGNALS_ENGINE_PGSQL_PORT: 5432
           SIGNALS_ENGINE_PGSQL_USER: postgres
           SIGNALS_ENGINE_PGSQL_PASSWORD: postgres
+          SIGNALS_ENGINE_LOAD_SECONDS: '30'
+          SIGNALS_ENGINE_RESIDENT_EVENTS: '100000'
           REWARDS_ENGINE_PGSQL_PASSWORD: postgres
           EVENTS_POSTGRES_CONCURRENCY: 'true'
         run: |
@@ -785,6 +787,27 @@ jobs:
           SUITES
           run_group 2 "${concurrency[@]}" || status=1
           exit "$status"
+      - name: Verify Signals million-resident capacity
+        if: ${{ !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'signals')) }}
+        env:
+          SIGNALS_ENGINE_PGSQL_DATABASE: sigeng_capacity_ci
+          SIGNALS_ENGINE_PGSQL_HOST: 127.0.0.1
+          SIGNALS_ENGINE_PGSQL_PORT: 5432
+          SIGNALS_ENGINE_PGSQL_USER: postgres
+          SIGNALS_ENGINE_PGSQL_PASSWORD: postgres
+          SIGNALS_ENGINE_LOAD_SECONDS: '30'
+          SIGNALS_ENGINE_RESIDENT_EVENTS: '1000000'
+          SIGNALS_ENGINE_HOT_RESIDENT_PERCENT: '10'
+          SIGNALS_ENGINE_BATCH_SIZE: '4'
+          SIGNALS_ENGINE_PROFILE_SQL: '1'
+          SIGNALS_ENGINE_REQUIRE_RATE: '1'
+        run: vendor/bin/pest --no-tia --fail-on-skipped tests/src/Signals/Feature/Engine/SignalsEngineLoadProfileTest.php
+      - name: Verify Signals browser transport
+        if: ${{ !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'signals')) }}
+        run: |
+          node --test tests/js/signals-transport.test.mjs tests/js/signals-mobile.test.mjs
+          npm install --prefix "$RUNNER_TEMP/signals-browser" --ignore-scripts --no-save --package-lock=false puppeteer@24.31.0
+          SIGNALS_BROWSER_NODE_MODULES="$RUNNER_TEMP/signals-browser/node_modules" SIGNALS_BROWSER_CHROME="$(command -v google-chrome)" node --test tests/js/signals-browser.test.mjs
       - name: Verify Events without optional Commerce packages
         if: ${{ !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'events')) }}
         run: bash .github/scripts/test-events-isolated.sh

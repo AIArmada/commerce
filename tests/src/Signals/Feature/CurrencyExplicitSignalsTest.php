@@ -112,7 +112,7 @@ it('adopts the property currency for zero-value foreign and missing currencies',
 
     $zeroForeign = $ingest->handle($property, [
         'event_name' => 'order.refunded',
-        'event_category' => 'conversion',
+        'event_category' => 'refund',
         'revenue_minor' => 0,
         'currency' => 'usd',
     ], trusted: true);
@@ -122,6 +122,13 @@ it('adopts the property currency for zero-value foreign and missing currencies',
         'event_category' => 'conversion',
         'revenue_minor' => 7500,
     ], trusted: true);
+
+    expect(fn () => $ingest->handle($property, [
+        'event_name' => 'order.refunded',
+        'event_category' => 'refund',
+        'refunded_minor' => 100,
+        'currency' => 'USD',
+    ], trusted: true))->toThrow(InvalidArgumentException::class);
 
     $matching = $ingest->handle($property, [
         'event_name' => 'order.paid',
@@ -153,7 +160,7 @@ it('guards direct event writes and normalizes zero-revenue foreign currency', fu
         'tracked_property_id' => $property->id,
         'occurred_at' => CarbonImmutable::parse('2026-10-17 11:00:00'),
         'event_name' => 'order.refunded',
-        'event_category' => 'conversion',
+        'event_category' => 'refund',
         'revenue_minor' => 0,
         'currency' => 'USD',
     ]);
@@ -467,7 +474,7 @@ it('returns scalar revenue with currency for property goals and a currency map f
 
     $scoped = $service->summary($myr->id, '2026-03-10', '2026-03-10');
 
-    expect($scoped['revenue_minor'])->toBe(1000)
+    expect($scoped['revenue_minor'])->toBe(1400)
         ->and($scoped['currency'])->toBe('MYR');
 });
 

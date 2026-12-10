@@ -9,14 +9,21 @@ return [
         'table_prefix' => $tablePrefix,
         'tables' => [
             'tracked_properties' => $tablePrefix . 'tracked_properties',
+            'consents' => $tablePrefix . 'consents',
+            'inbox' => $tablePrefix . 'inbox',
             'identities' => $tablePrefix . 'identities',
             'sessions' => $tablePrefix . 'sessions',
             'events' => $tablePrefix . 'events',
             'interaction_rules' => $tablePrefix . 'interaction_rules',
             'daily_metrics' => $tablePrefix . 'daily_metrics',
+            'hourly_metrics' => $tablePrefix . 'hourly_metrics',
+            'projection_work' => $tablePrefix . 'projection_work',
             'goals' => $tablePrefix . 'goals',
             'segments' => $tablePrefix . 'segments',
             'saved_reports' => $tablePrefix . 'saved_reports',
+            'dashboards' => $tablePrefix . 'dashboards',
+            'report_exports' => $tablePrefix . 'report_exports',
+            'report_schedules' => $tablePrefix . 'report_schedules',
             'alert_rules' => $tablePrefix . 'alert_rules',
             'alert_logs' => $tablePrefix . 'alert_logs',
             'alert_deliveries' => $tablePrefix . 'alert_deliveries',
@@ -54,6 +61,11 @@ return [
         'session_key' => env('SIGNALS_SESSION_COOKIE', 'ssid'),
     ],
 
+    'retention' => [
+        'days' => ['events' => 90, 'identities' => 180, 'sessions' => 180, 'geo' => 30, 'rollups' => 365, 'logs' => 90, 'deliveries' => 90, 'recordings' => 30],
+        'owners' => [],
+    ],
+
     'recording' => [
         'events' => [
             'checkout.started' => env('SIGNALS_RECORDING_EVENT_CHECKOUT_STARTED', true),
@@ -72,21 +84,18 @@ return [
     'features' => [
         'ua_parsing' => [
             'enabled' => true,
-            'store_raw' => true, // store the raw User-Agent string on signal_sessions
         ],
         'ip_tracking' => [
             'enabled' => true,
-            'anonymize' => false, // true = zero-out last octet (IPv4) / last 80 bits (IPv6)
         ],
         'auth_tracking' => [
             'enabled' => false, // opt-in: when true, links auth()->user() to SignalIdentity
         ],
         'geolocation' => [
-            'enabled' => true,  // allow browser geolocation coordinate capture via /collect/geo
+            'enabled' => false,
             'reverse_geocode' => [
                 'enabled' => false,  // opt-in: reverse-geocode coordinates to address fields
                 'async' => true,     // dispatch ReverseGeocodeSessionJob instead of inline
-                'store_raw_payload' => false, // persist raw provider response in raw_reverse_geocode_payload
             ],
         ],
         'monetary' => [
@@ -110,6 +119,22 @@ return [
                 'conversion_type',
                 'currency',
                 'external_reference',
+                'depth_percent',
+                'interaction_key',
+                'result_count',
+                'client_origin',
+                'client_platform',
+                'app_version',
+                'app_build',
+                'network_type',
+                'screen',
+                'heatmap_cell',
+                'viewport_class',
+                'page_version',
+                'metric_name',
+                'metric_value',
+                'metric_unit',
+                'error_kind',
                 'experiment_contexts',
                 'experiment_id',
                 'experiment_slug',
@@ -129,7 +154,6 @@ return [
                 'payment_gateway',
                 'quantity',
                 'referrer_url',
-                'refund_reason',
                 'shipping_method',
                 'source_event_id',
                 'status',
@@ -168,11 +192,30 @@ return [
     ],
 
     'integrations' => [
+        'customers' => ['enabled' => false],
+        'membership' => ['enabled' => false],
+        'products' => ['enabled' => false],
+        'promotions' => ['enabled' => false],
+        'inventory' => ['enabled' => false],
+        'shipping' => ['enabled' => false],
+        'referrals' => ['enabled' => false],
+        'rewards' => ['enabled' => false],
+        'communications' => ['enabled' => false],
+        'engagement' => ['enabled' => false],
+        'feedback' => ['enabled' => false],
+        'events' => ['enabled' => false],
+        'ticketing' => ['enabled' => false],
+        'cashier' => ['enabled' => false],
+        'growth' => ['enabled' => false],
         'browser' => [
             'enabled' => false,
             'auto_register_middleware' => true,
             'middleware_group' => 'web',
             'auto_inject' => true,
+            'consent' => ['enabled' => false, 'view' => 'signals::browser-consent'],
+            'engagement' => ['enabled' => true],
+            'heatmaps' => ['enabled' => false],
+            'performance' => ['enabled' => false],
             'interaction_tracking' => [
                 'enabled' => true,
                 'include_rules_without_selector' => false,
@@ -197,10 +240,10 @@ return [
                 'name' => 'Commerce Browser',
             ],
             'identify' => [
-                'enabled' => true,
+                'enabled' => false,
             ],
             'geolocation' => [
-                'enabled' => true,
+                'enabled' => false,
             ],
         ],
         'cart' => [
@@ -250,7 +293,6 @@ return [
             'event_name' => 'order.paid',
             'event_category' => 'conversion',
             'refund_event_name' => 'order.refunded',
-            'refund_event_category' => 'conversion',
         ],
         'vouchers' => [
             'enabled' => true,
@@ -299,17 +341,69 @@ return [
     ],
 
     'reporting' => [
+        'requester_provider' => env('SIGNALS_REPORT_REQUESTER_PROVIDER'),
+        'notifications' => ['destinations' => ['email' => [], 'slack' => [], 'webhook' => []]],
         'funnel' => [
             'default_window_days' => 90,
-            'max_events' => 25000,
         ],
         'retention' => [
             'default_window_days' => 90,
-            'max_identities' => 25000,
         ],
     ],
 
     'ingestion' => [
+        'unknown_event_policy' => 'allow',
+        'event_definitions' => [
+            'customer.created' => ['producer' => 'customers', 'sources' => ['trusted'], 'properties' => []],
+            'membership.application.approved' => ['producer' => 'membership', 'sources' => ['trusted'], 'properties' => []],
+            'product.created' => ['producer' => 'products', 'sources' => ['trusted'], 'properties' => []],
+            'promotion.created' => ['producer' => 'promotions', 'sources' => ['trusted'], 'properties' => []],
+            'inventory.received' => ['producer' => 'inventory', 'sources' => ['trusted'], 'properties' => []],
+            'shipment.delivered' => ['producer' => 'shipping', 'sources' => ['trusted'], 'properties' => []],
+            'reward.program.version.published' => ['producer' => 'rewards', 'sources' => ['trusted'], 'properties' => []],
+            'referral.qualified' => ['producer' => 'referrals', 'sources' => ['trusted'], 'properties' => []],
+            'communication.delivery.delivered' => ['producer' => 'communications', 'sources' => ['trusted'], 'properties' => []],
+            'engagement.bookmark.created' => ['producer' => 'engagement', 'sources' => ['trusted'], 'properties' => []],
+            'feedback.response.submitted' => ['producer' => 'feedback', 'sources' => ['trusted'], 'properties' => []],
+            'event.registration.created' => ['producer' => 'events', 'sources' => ['trusted'], 'properties' => []],
+            'ticket.pass.issued' => ['producer' => 'ticketing', 'sources' => ['trusted'], 'properties' => []],
+            'cashier.payment.succeeded' => ['producer' => 'cashier', 'sources' => ['trusted'], 'properties' => []],
+            'cashier.payment.failed' => ['producer' => 'cashier', 'sources' => ['trusted'], 'properties' => []],
+            'growth.experiment.created' => ['producer' => 'growth', 'sources' => ['trusted'], 'properties' => []],
+            'page_view' => ['producer' => 'signals', 'sources' => ['browser', 'trusted'], 'properties' => []],
+            'product.viewed' => ['producer' => 'products', 'sources' => ['browser', 'trusted'], 'properties' => []],
+            'checkout_progressed' => ['producer' => 'checkout', 'sources' => ['browser', 'trusted'], 'properties' => []],
+            'custom.mobile.install' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => []],
+            'custom.mobile.deep_link' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => []],
+            'custom.mobile.push_opened' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => []],
+            'custom.mobile.error' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => []],
+            'custom.mobile.network' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => []],
+            'custom.mobile.launch' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => []],
+            'custom.mobile.screen' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => []],
+            'custom.mobile.foreground' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => []],
+            'custom.mobile.background' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => []],
+            'custom.engagement.heatmap_scroll' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => ['depth_percent' => ['type' => 'integer', 'sensitivity' => 'analytics', 'required' => true], 'viewport_class' => ['type' => 'string', 'sensitivity' => 'analytics', 'required' => true], 'page_version' => ['type' => 'string', 'sensitivity' => 'analytics', 'required' => true]]],
+            'custom.engagement.heatmap_click' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => ['heatmap_cell' => ['type' => 'integer', 'sensitivity' => 'analytics', 'required' => true], 'viewport_class' => ['type' => 'string', 'sensitivity' => 'analytics', 'required' => true], 'page_version' => ['type' => 'string', 'sensitivity' => 'analytics', 'required' => true]]],
+            'custom.engagement.impression' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => ['interaction_key' => ['type' => 'string', 'sensitivity' => 'analytics', 'required' => true]]],
+            'custom.engagement.form_start' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => ['interaction_key' => ['type' => 'string', 'sensitivity' => 'analytics', 'required' => true]]],
+            'custom.engagement.form_submit' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => ['interaction_key' => ['type' => 'string', 'sensitivity' => 'analytics', 'required' => true]]],
+            'custom.engagement.form_complete' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => ['interaction_key' => ['type' => 'string', 'sensitivity' => 'analytics', 'required' => true]]],
+            'custom.engagement.form_abandon' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => ['interaction_key' => ['type' => 'string', 'sensitivity' => 'analytics', 'required' => true]]],
+            'custom.engagement.media_progress' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => ['interaction_key' => ['type' => 'string', 'sensitivity' => 'analytics', 'required' => true], 'depth_percent' => ['type' => 'integer', 'sensitivity' => 'analytics', 'required' => true]]],
+            'custom.engagement.rage_click' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => ['interaction_key' => ['type' => 'string', 'sensitivity' => 'analytics', 'required' => true]]],
+            'custom.engagement.dead_click' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => ['interaction_key' => ['type' => 'string', 'sensitivity' => 'analytics', 'required' => true]]],
+            'custom.engagement.outbound' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => []],
+            'custom.engagement.download' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => []],
+            'custom.engagement.search' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => ['result_count' => ['type' => 'integer', 'sensitivity' => 'analytics', 'required' => true]]],
+            'custom.engagement.search_empty' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => ['result_count' => ['type' => 'integer', 'sensitivity' => 'analytics', 'required' => true]]],
+            'custom.engagement.active' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => []],
+            'custom.engagement.scroll' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => ['depth_percent' => ['type' => 'integer', 'sensitivity' => 'analytics', 'required' => true]]],
+            'custom.performance.metric' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => ['metric_name' => ['type' => 'string', 'sensitivity' => 'analytics', 'required' => true], 'metric_value' => ['type' => 'integer', 'sensitivity' => 'analytics', 'required' => true], 'metric_unit' => ['type' => 'string', 'sensitivity' => 'analytics', 'required' => true]]],
+            'custom.performance.error' => ['producer' => 'signals', 'sources' => ['browser'], 'properties' => ['error_kind' => ['type' => 'string', 'sensitivity' => 'analytics', 'required' => true]]],
+            'order.paid' => ['producer' => 'orders', 'sources' => ['trusted'], 'properties' => []],
+            'order.refunded' => ['producer' => 'orders', 'sources' => ['trusted'], 'properties' => []],
+        ],
+        'batch' => ['max_events' => 100, 'max_bytes' => 262144, 'worker_limit' => 100, 'max_attempts' => 8],
         'browser' => [
             'event_allowlist' => [
                 'page_view',
@@ -340,5 +434,7 @@ return [
         'prefix' => 'api/signals',
         'middleware' => ['api'],
         'tracker_script' => 'tracker.js',
+        'analytics_enabled' => false,
+        'exports_enabled' => false,
     ],
 ];

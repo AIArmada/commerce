@@ -21,6 +21,7 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 uses(SignalsTestCase::class);
 
@@ -165,10 +166,13 @@ it('records an affiliate attributed signal for the matching owner property', fun
         'owner_id' => $owner->getKey(),
     ])->save();
 
-    Event::dispatch(new AffiliateAttributed(
-        $affiliate->toData(),
-        $attribution->toData(),
-    ));
+    $source = new AffiliateAttributed($affiliate->toData(), $attribution->toData());
+    config()->set('signals.integrations.affiliates.tracked_property.id', (string) Str::uuid7());
+    Event::dispatch($source);
+    expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0);
+
+    config()->set('signals.integrations.affiliates.tracked_property.id', $property->id);
+    Event::dispatch($source);
 
     $event = SignalEvent::query()->withoutOwnerScope()->sole();
 
@@ -188,9 +192,9 @@ it('records an affiliate attributed signal for the matching owner property', fun
             'affiliate_code' => 'USTAZ-ALI',
             'subject_key' => 'event:ramadan-series',
             'subject_instance' => 'share-link',
-            'cookie_value' => 'cookie-share-001',
             'voucher_code' => 'DAKWAH10',
-        ]);
+        ])
+        ->and($event->properties)->not->toHaveKey('cookie_value');
 });
 
 it('records an affiliate conversion signal for the matching owner property', function (): void {

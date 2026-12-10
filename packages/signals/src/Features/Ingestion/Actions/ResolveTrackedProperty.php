@@ -8,20 +8,27 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
 
 final readonly class ResolveTrackedProperty
 {
-    public function resolveForModel(Model $model, ?string $propertyType = null): ?TrackedProperty
+    public function resolveForModel(Model $model, string $integration, ?string $propertyType = null): ?TrackedProperty
     {
-        return $this->resolveForOwner($this->resolveOwner($model), $propertyType);
+        $attributes = $model->getAttributes();
+
+        if (! array_key_exists('owner_type', $attributes) || ! array_key_exists('owner_id', $attributes)) {
+            throw new InvalidArgumentException('Trusted signal source requires explicit source ownership.');
+        }
+
+        return $this->resolveForOwnerReference($attributes['owner_type'], $attributes['owner_id'], $propertyType, $integration);
     }
 
     public function resolveForOwner(?Model $owner, ?string $propertyType = null, ?string $integration = null): ?TrackedProperty
     {
-        $configured = $this->resolveConfiguredProperty($owner, $propertyType, $integration);
+        $configuredId = $integration === null ? null : config("signals.integrations.{$integration}.tracked_property.id");
 
-        if ($configured instanceof TrackedProperty) {
-            return $configured;
+        if (is_string($configuredId) && $configuredId !== '') {
+            return $this->resolveConfiguredProperty($owner, $propertyType, $integration);
         }
 
         $query = $this->activeProperties($owner, $propertyType);
@@ -142,16 +149,5 @@ final readonly class ResolveTrackedProperty
 
             return $property->is_active && $property->type === $type ? $property : null;
         });
-    }
-
-    private function resolveOwner(Model $model): ?Model
-    {
-        if (! method_exists($model, 'owner')) {
-            return null;
-        }
-
-        $owner = $model->getRelationValue('owner');
-
-        return $owner instanceof Model ? $owner : null;
     }
 }

@@ -28,6 +28,9 @@ use RuntimeException;
  * @property string $slug
  * @property string|null $description
  * @property string $match_type
+ * @property string $membership_type
+ * @property int $lookback_days
+ * @property int $minimum_events
  * @property array<int, array<string, mixed>>|null $conditions
  * @property bool $is_active
  * @property-read Collection<int, SavedSignalReport> $savedReports
@@ -57,6 +60,9 @@ final class SignalSegment extends Model implements Auditable
         'slug',
         'description',
         'match_type',
+        'membership_type',
+        'lookback_days',
+        'minimum_events',
         'conditions',
         'is_active',
         'owner_type',
@@ -70,6 +76,9 @@ final class SignalSegment extends Model implements Auditable
             'slug',
             'description',
             'match_type',
+            'membership_type',
+            'lookback_days',
+            'minimum_events',
             'conditions',
             'is_active',
             'owner_type',
@@ -80,12 +89,17 @@ final class SignalSegment extends Model implements Auditable
     /** @var array<string, string> */
     protected $casts = [
         'conditions' => 'array',
+        'lookback_days' => 'integer',
+        'minimum_events' => 'integer',
         'is_active' => 'boolean',
     ];
 
     /** @var array<string, mixed> */
     protected $attributes = [
         'match_type' => 'all',
+        'membership_type' => 'event',
+        'lookback_days' => 30,
+        'minimum_events' => 1,
         'is_active' => true,
     ];
 
@@ -137,6 +151,16 @@ final class SignalSegment extends Model implements Auditable
     {
         if (! in_array($segment->match_type, self::SUPPORTED_MATCH_TYPES, true)) {
             throw new InvalidArgumentException("Invalid signal segment match type [{$segment->match_type}].");
+        }
+
+        if (! in_array($segment->membership_type, ['event', 'cohort'], true)
+            || $segment->lookback_days < 1 || $segment->lookback_days > 365
+            || $segment->minimum_events < 1 || $segment->minimum_events > 100000) {
+            throw new InvalidArgumentException('Invalid behavioral cohort definition.');
+        }
+
+        if ($segment->membership_type === 'cohort' && ($segment->conditions === null || $segment->conditions === [])) {
+            throw new InvalidArgumentException('A behavioral cohort requires at least one event condition.');
         }
 
         if ($segment->conditions === null) {

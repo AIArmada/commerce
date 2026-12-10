@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource\Schemas;
 
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
+use AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerFields;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
@@ -41,6 +42,7 @@ final class SavedSignalReportForm
 
                     Forms\Components\Select::make('report_type')
                         ->options(SavedSignalReportDefinition::reportTypeOptions())
+                        ->live()
                         ->required(),
 
                     Forms\Components\Select::make('tracked_property_id')
@@ -89,9 +91,34 @@ final class SavedSignalReportForm
                         ->addActionLabel('Add Filter')
                         ->helperText('Supported filters: From Date and To Date.'),
 
+                    Section::make('Event Explorer Settings')
+                        ->schema(ExplorerFields::schema('settings.'))
+                        ->visible(fn (Get $get): bool => $get('report_type') === 'event_explorer')
+                        ->columnSpanFull(),
+
                     Section::make('Funnel Settings')
                         ->description('Build the journey step by step using an existing goal, a page route, a simple event name, or a detailed event rule.')
                         ->schema([
+                            Forms\Components\Select::make('settings.funnel_breakdown')
+                                ->label('Breakdown')
+                                ->options(SavedSignalReportDefinition::funnelBreakdownOptions())
+                                ->default('none')
+                                ->required(),
+                            Forms\Components\Select::make('settings.funnel_order')
+                                ->label('Step ordering')
+                                ->options(['ordered' => 'Ordered', 'unordered' => 'Any order'])
+                                ->default('ordered')
+                                ->live()
+                                ->required(),
+                            Forms\Components\Select::make('settings.funnel_actor')
+                                ->label('Funnel actor')
+                                ->options(['visitor' => 'Visitor', 'identity' => 'Identified visitor', 'session' => 'Session'])
+                                ->default('visitor')
+                                ->required(),
+                            Forms\Components\TextInput::make('settings.conversion_window_minutes')
+                                ->label('Overall conversion window (minutes)')
+                                ->numeric()
+                                ->minValue(1),
                             Forms\Components\Repeater::make('settings.funnel_steps')
                                 ->label('Funnel steps')
                                 ->schema([
@@ -101,6 +128,9 @@ final class SavedSignalReportForm
                                         ->maxLength(100)
                                         ->placeholder('Example: Viewed the event page')
                                         ->helperText('This is the name people will see in the funnel report.'),
+                                    Forms\Components\Toggle::make('optional')
+                                        ->label('Optional step')
+                                        ->helperText('Only intermediate steps may be optional.'),
                                     Forms\Components\Select::make('step_type')
                                         ->label('How this step should be matched')
                                         ->options([
@@ -234,7 +264,9 @@ final class SavedSignalReportForm
                             Forms\Components\TextInput::make('settings.step_window_minutes')
                                 ->numeric()
                                 ->minValue(1)
-                                ->helperText('Optional: future funnel analysis can use this as the maximum time allowed between steps.'),
+                                ->visible(fn (Get $get): bool => $get('settings.funnel_order') !== 'unordered')
+                                ->dehydrated(fn (Get $get): bool => $get('settings.funnel_order') !== 'unordered')
+                                ->helperText('Maximum time allowed between matched steps.'),
                         ])
                         ->visible(fn (Get $get): bool => $get('report_type') === 'conversion_funnel')
                         ->columnSpanFull(),
@@ -245,6 +277,9 @@ final class SavedSignalReportForm
                                 ->options(SavedSignalReportDefinition::attributionModelOptions())
                                 ->default(SavedSignalReportDefinition::ATTRIBUTION_MODEL_EVENT)
                                 ->required(),
+                            Forms\Components\TextInput::make('settings.lookback_days')
+                                ->label('Attribution lookback (days)')
+                                ->integer()->minValue(1)->maxValue(90)->default(30)->required(),
                             Forms\Components\TextInput::make('settings.conversion_event_name')
                                 ->default(SavedSignalReportDefinition::conversionEventName(null))
                                 ->required()
@@ -263,7 +298,7 @@ final class SavedSignalReportForm
                                 ->default('path_pair')
                                 ->required(),
                         ])
-                        ->visible(fn (Get $get): bool => $get('report_type') === 'journeys')
+                        ->visible(fn (Get $get): bool => $get('report_type') === 'journey')
                         ->columnSpanFull(),
 
                     Section::make('Content Settings')
@@ -279,12 +314,31 @@ final class SavedSignalReportForm
 
                     Section::make('Retention Settings')
                         ->schema([
+                            Forms\Components\Select::make('settings.retention_mode')
+                                ->label('Retention Method')
+                                ->options(SavedSignalReportDefinition::retentionModeOptions())
+                                ->default('rolling')
+                                ->live()
+                                ->required(),
+                            Forms\Components\TextInput::make('settings.retention_interval_days')
+                                ->label('Interval Length (Days)')
+                                ->numeric()
+                                ->minValue(1)
+                                ->maxValue(365)
+                                ->default(7)
+                                ->visible(fn (Get $get): bool => $get('settings.retention_mode') === 'interval')
+                                ->required(),
+                            Forms\Components\TextInput::make('settings.return_event_name')
+                                ->label('Return Event (Optional)')
+                                ->maxLength(255)
+                                ->helperText('Leave empty to measure any recorded return activity.'),
                             Forms\Components\Repeater::make('settings.retention_windows')
                                 ->schema([
                                     Forms\Components\TextInput::make('days')
                                         ->label('Days')
                                         ->numeric()
                                         ->minValue(1)
+                                        ->maxValue(3650)
                                         ->required(),
                                 ])
                                 ->columnSpanFull()

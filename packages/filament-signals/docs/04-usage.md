@@ -12,7 +12,7 @@ title: Usage
 
 Depending on feature flags, it mounts:
 
-- `SignalsStatsWidget` — tracked properties, identities, sessions, events, outcomes, alerts, and monetary totals
+- `SignalsStatsWidget` — tracked properties, observed identities, unique visitors, page views, screen views, sessions, bounced sessions, events, outcomes, alerts, and monetary totals
 - `EventTrendWidget` — event and outcome trend lines
 - `PendingSignalAlertsWidget` — unread alerts table with quick mark-read actions
 
@@ -110,3 +110,13 @@ The `dateFrom`/`dateTo` URL state accepts strict `Y-m-d` values only, is ordered
 ## Scanner bounds
 
 Local source scans stop after 500 files, skip views larger than 256 KiB, and exclude back-office route prefixes (`admin`, `filament`, `livewire`, `horizon`, `telescope`, `pulse`, `_debugbar`, `_ignition`, `sanctum`, `api`, `up`) from the route datalist. Bulk scan actions require the interaction-rule create permission and create rules transactionally.
+
+### Subject-level explorers
+
+Visitor and Session Explorers are opt-in (`filament-signals.features.visitor_explorer` and `session_explorer`). Both require the `signal-report.view` and `signal-subject.view` abilities and an owner-resolved context. Select a property and calendar range, optionally a behavioural segment. Open a pseudonymous record's keyset-paginated timeline or navigate from a visitor to its sessions. No raw identity aliases, account IDs, contact details, traits, IP addresses, precise coordinates or raw property payloads are shown. This is a restricted subject-level reporting surface, not a customer profile or data export permission.
+
+Live Activity's account/session identifiers and anonymized IP columns also require the subject-view ability, not general report access alone.
+
+### Custom dashboards
+
+Use Custom Dashboards to arrange existing saved Event Explorer reports, choose widget widths and comparisons, and apply a shared date/property/segment filter. The dashboard management actions require `signal-dashboard.manage` as well as `signal-report.view`; viewing uses `signal-report.view`. Each widget links to Event Explorer for deeper analysis. All persisted layouts are owner-scoped; source reports remain authoritative.

@@ -60,7 +60,7 @@ final class CartSignalRecorder
      */
     private function recordCart(object $cart, string $eventName, array $properties = []): ?SignalEvent
     {
-        $trackedProperty = $this->support->resolveTrackedPropertyForCart($cart);
+        $trackedProperty = $this->support->resolveTrackedPropertyForCart($cart, 'cart');
 
         if ($trackedProperty === null) {
             return null;

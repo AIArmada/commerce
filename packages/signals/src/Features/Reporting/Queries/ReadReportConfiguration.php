@@ -27,9 +27,9 @@ final readonly class ReadReportConfiguration implements ReportConfiguration, Seg
         }
 
         $report = SavedSignalReport::query()->forOwner()
-            ->where('report_type', $type)->where('is_active', true)->whereKey($id)->first();
+            ->where('report_type', $type)->where('is_active', true)->whereKey($id)->firstOrFail();
 
-        return $report === null ? null : new SavedReportSnapshot(
+        return new SavedReportSnapshot(
             $report->tracked_property_id,
             $report->signal_segment_id,
             $report->normalizedFilters(),
@@ -56,13 +56,15 @@ final readonly class ReadReportConfiguration implements ReportConfiguration, Seg
 
         $segment = SignalSegment::query()->forOwner()->where('is_active', true)->whereKey($id)->first();
 
-        return $segment === null ? null : new SegmentDefinition($segment->conditions, $segment->match_type);
+        return $segment === null ? null : new SegmentDefinition($segment->conditions, $segment->match_type, $segment->membership_type, $segment->lookback_days, $segment->minimum_events);
     }
 
     public function goals(?string $propertyId): array
     {
         return $this->definitions(SignalGoal::query()->where('is_active', true)
-            ->when(filled($propertyId), fn (Builder $query): Builder => $query->where('tracked_property_id', $propertyId))
+            ->when(filled($propertyId), fn (Builder $query): Builder => $query->where(function (Builder $query) use ($propertyId): void {
+                $query->where('tracked_property_id', $propertyId)->orWhereNull('tracked_property_id');
+            }))
             ->orderBy('name')->get());
     }
 

@@ -11,6 +11,7 @@ use AIArmada\Signals\Features\Ingestion\Actions\Recorders\AffiliateNetworkSignal
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\AffiliateSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\CartSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\CheckoutSignalRecorder;
+use AIArmada\Signals\Features\Ingestion\Actions\Recorders\DomainLifecycleSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\FilamentCartSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\LinkSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\OrderSignalRecorder;
@@ -46,6 +47,8 @@ final class CommerceSignalsRecorder
 
     private readonly SignalRecorderSupport $support;
 
+    private readonly DomainLifecycleSignalRecorder $lifecycle;
+
     public function __construct(ResolveTrackedProperty $trackedPropertyResolver, IngestSignalEvent $ingestSignalEvent)
     {
         $this->support = new SignalRecorderSupport($trackedPropertyResolver, $ingestSignalEvent);
@@ -57,6 +60,7 @@ final class CommerceSignalsRecorder
         $this->affiliates = new AffiliateSignalRecorder($this->support);
         $this->affiliateNetwork = new AffiliateNetworkSignalRecorder($this->support);
         $this->links = new LinkSignalRecorder($this->support);
+        $this->lifecycle = new DomainLifecycleSignalRecorder($this->support);
     }
 
     public function recordCheckoutCompleted(Model $session): ?SignalEvent
@@ -191,6 +195,11 @@ final class CommerceSignalsRecorder
         return $this->links->recordClicked($link, $click);
     }
 
+    public function recordDomainLifecycle(object $event): ?SignalEvent
+    {
+        return $this->lifecycle->record($event);
+    }
+
     /**
      * @param  array<string, mixed>  $data
      */
@@ -206,19 +215,27 @@ final class CommerceSignalsRecorder
         }
 
         return $this->support->ingest($trackedProperty, [
+            'consent_token' => $data['consent_token'] ?? null,
             'event_name' => $eventName,
             'event_category' => $data['event_category'] ?? 'commerce',
             'occurred_at' => $this->support->timestampValue($data['occurred_at'] ?? CarbonImmutable::now()),
             'revenue_minor' => $data['revenue_minor'] ?? 0,
-            'currency' => (string) ($data['currency'] ?? config('signals.defaults.currency', 'MYR')),
+            'refunded_minor' => $data['refunded_minor'] ?? 0,
+            'source_event_id' => $data['source_event_id'] ?? null,
+            'idempotency_key' => $data['idempotency_key'] ?? null,
+            'currency' => (string) ($data['currency'] ?? $trackedProperty->currency),
             'external_id' => $data['external_id'] ?? null,
             'anonymous_id' => $data['anonymous_id'] ?? null,
             'properties' => $data['properties'] ?? array_filter(
                 $data,
                 static fn (mixed $value, string | int $key): bool => ! in_array($key, [
+                    'consent_token',
                     'event_category',
                     'occurred_at',
                     'revenue_minor',
+                    'refunded_minor',
+                    'source_event_id',
+                    'idempotency_key',
                     'currency',
                     'external_id',
                     'anonymous_id',
