@@ -256,6 +256,24 @@ class LocalAnalyticsService implements PurchaseAnalytics
         return $purchase->statusBadge();
     }
 
+    public function purchasePaidAt(string $purchaseId): ?CarbonImmutable
+    {
+        $purchase = Purchase::query()
+            ->forOwner()
+            ->find($purchaseId);
+
+        if ($purchase === null) {
+            return null;
+        }
+
+        $paidOn = $purchase->payments()
+            ->whereNotNull('paid_on')
+            ->orderByDesc('paid_on')
+            ->value('paid_on');
+
+        return is_numeric($paidOn) ? CarbonImmutable::createFromTimestampUTC((int) $paidOn) : null;
+    }
+
     /**
      * @return array<string, string>
      */

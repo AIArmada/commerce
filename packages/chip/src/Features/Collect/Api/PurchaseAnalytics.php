@@ -36,6 +36,8 @@ interface PurchaseAnalytics
 
     public function purchaseStatusBadge(?string $status): string;
 
+    public function purchasePaidAt(string $purchaseId): ?CarbonImmutable;
+
     /** @return array<string, string> */
     public function clientCountryOptions(): array;
 
