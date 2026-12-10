@@ -7,12 +7,14 @@ namespace AIArmada\Communications\Features\Delivery;
 use AIArmada\Communications\Contracts\CommunicationManager;
 use AIArmada\Communications\Contracts\CommunicationRecorder;
 use AIArmada\Communications\Contracts\DeliveryFencing;
+use AIArmada\Communications\Contracts\IdempotencyLock;
 use AIArmada\Communications\Contracts\NativeNotificationCapture;
 use AIArmada\Communications\Features\Delivery\Actions\ApplyProviderEventAction;
 use AIArmada\Communications\Features\Delivery\Actions\CaptureNativeNotification;
 use AIArmada\Communications\Features\Delivery\Actions\CleanupDeliveryDependents;
 use AIArmada\Communications\Features\Delivery\Actions\CommunicationManagerService;
 use AIArmada\Communications\Features\Delivery\Actions\DeliveryFencingService;
+use AIArmada\Communications\Features\Delivery\Actions\IdempotencyLockService;
 use AIArmada\Communications\Features\Delivery\Actions\ManageScheduledDeliveries;
 use AIArmada\Communications\Features\Delivery\Actions\PruneDeliveryData;
 use AIArmada\Communications\Features\Delivery\Actions\RecordDeliveryOutcome;
@@ -36,6 +38,19 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
+        $configuredStore = config('communications.cache.idempotency_store', config('cache.default', 'array'));
+        $stores = config('cache.stores', []);
+
+        if (is_array($stores)
+            && ! isset($stores['communications-idempotency'])
+            && is_string($configuredStore)
+            && isset($stores[$configuredStore])
+            && is_array($stores[$configuredStore])) {
+            $stores['communications-idempotency'] = $stores[$configuredStore];
+            config(['cache.stores' => $stores]);
+        }
+
+        $app->singleton(IdempotencyLock::class, IdempotencyLockService::class);
         $app->bind(TrackingDeliveryEvents::class, RecordDeliveryTrackingEvent::class);
         $app->bind(DeliveryDependentsCleaner::class, CleanupDeliveryDependents::class);
         $app->bind(DeliveryRetention::class, PruneDeliveryData::class);

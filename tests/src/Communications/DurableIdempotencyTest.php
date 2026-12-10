@@ -120,8 +120,6 @@ it('rejects blank idempotency keys before writing', function (): void {
 });
 
 it('rejects durable duplicates when the cache lock is unavailable', function (): void {
-    config()->set('communications.cache.idempotency_store', 'array');
-
     $manager = app(CommunicationManagerService::class);
     $context = CommunicationContextData::from([
         'purpose' => 'durable-manager',
@@ -130,7 +128,7 @@ it('rejects durable duplicates when the cache lock is unavailable', function ():
 
     $manager->notify(new DurableIdempotencyNotifiable, new DurableIdempotencyMailNotification, $context);
 
-    Cache::store('array')->flush();
+    Cache::store('communications-idempotency')->flush();
 
     expect(fn (): Communication => $manager->notify(new DurableIdempotencyNotifiable, new DurableIdempotencyMailNotification, $context))
         ->toThrow(DuplicateCommunicationException::class, 'Duplicate communication detected for idempotency key: durable-manager-key')
@@ -208,7 +206,6 @@ it('enforces communication reference uniqueness while allowing distinct roles', 
 
 it('isolates manager idempotency cache locks across owners and avoids mutating duplicate context-aware notifications', function (): void {
     Queue::fake();
-    config()->set('communications.cache.idempotency_store', 'array');
 
     $ownerA = User::query()->create([
         'name' => 'Lock Owner A',

@@ -490,7 +490,6 @@ test('notify rejects objects that are not Laravel notifications', function (): v
 test('managed idempotency keys are isolated by tenant and global scope', function (): void {
     Config::set('communications.owner.enabled', true);
     Config::set('communications.owner.auto_assign_on_create', true);
-    Config::set('communications.cache.idempotency_store', 'array');
 
     $firstOwner = User::create(['name' => 'First owner', 'email' => 'idempotency-first@example.com', 'password' => 'secret']);
     $secondOwner = User::create(['name' => 'Second owner', 'email' => 'idempotency-second@example.com', 'password' => 'secret']);

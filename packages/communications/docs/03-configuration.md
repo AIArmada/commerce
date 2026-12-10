@@ -196,10 +196,10 @@ from provider-specific payload fields. Return a `RecordReference` containing the
 ],
 ```
 
-- `cache.idempotency_store` - cache store used for idempotency locks; defaults to `env('CACHE_STORE', 'array')`
+- `cache.idempotency_store` - cache store configuration aliased to the literal `communications-idempotency` store used for idempotency locks; defaults to `env('CACHE_STORE', 'array')`
 
 > **warning**
-> `Drivers\Cache\IdempotencyLockService` calls `Cache::store(...)`, so the `array` store only lives for the current process. With the default `array` store, idempotency keys do **not** dedupe across HTTP requests or queue workers. Set `COMMUNICATIONS_IDEMPOTENCY_STORE` to a shared store (`redis`, `database`, `memcached`) whenever idempotency matters.
+> `Features\Delivery\Actions\IdempotencyLockService` runs through `Cache::store('communications-idempotency')`, which the Delivery feature module aliases to the `cache.idempotency_store` configuration when undefined, so the `array` store only lives for the current process. With the default `array` store, idempotency keys do **not** dedupe across HTTP requests or queue workers. Set `COMMUNICATIONS_IDEMPOTENCY_STORE` to a shared store (`redis`, `database`, `memcached`) whenever idempotency matters.
 >
 > The lock is a fast-path guard only: `DispatchManagedNotificationAction` and `CommunicationManagerService::notify()` also enforce a durable, owner-scoped unique constraint on `communications.idempotency_key`. Duplicates are still rejected when the cache is flushed, expires, or uses a per-process store; a shared store simply fails faster. `DispatchManagedNotificationAction::handle()` returns the winning communication on a repeat, while `handleUnique()` additionally throws `RuntimeException`.
 

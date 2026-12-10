@@ -14,10 +14,6 @@ use AIArmada\Communications\Enums\TemplateStatus;
 use AIArmada\Communications\Features\Templates\Models\CommunicationTemplate;
 use Illuminate\Notifications\Messages\MailMessage;
 
-beforeEach(function (): void {
-    config()->set('communications.cache.idempotency_store', 'array');
-});
-
 test('null recipient snapshot resolver resolves identifiable object', function (): void {
     $resolver = app(RecipientSnapshotResolver::class);
     $notifiable = new class

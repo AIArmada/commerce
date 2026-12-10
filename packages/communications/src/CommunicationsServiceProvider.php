@@ -8,7 +8,6 @@ use AIArmada\Communications\Contracts\CommunicationAuditRecorder;
 use AIArmada\Communications\Contracts\ConsentResolver;
 use AIArmada\Communications\Contracts\ContentRenderer;
 use AIArmada\Communications\Contracts\DestinationProtector;
-use AIArmada\Communications\Contracts\IdempotencyLock;
 use AIArmada\Communications\Contracts\PayloadRedactor;
 use AIArmada\Communications\Contracts\PreferenceResolver;
 use AIArmada\Communications\Contracts\ProviderEventNormalizer;
@@ -18,7 +17,6 @@ use AIArmada\Communications\Contracts\RateLimiter as RateLimiterContract;
 use AIArmada\Communications\Contracts\RecipientSnapshotResolver;
 use AIArmada\Communications\Contracts\WebhookOwnerResolver;
 use AIArmada\Communications\Drivers\Audit\NullCommunicationAuditRecorder;
-use AIArmada\Communications\Drivers\Cache\IdempotencyLockService;
 use AIArmada\Communications\Drivers\Eligibility\PermissiveEligibilityResolver;
 use AIArmada\Communications\Drivers\Notifications\NullContentRenderer;
 use AIArmada\Communications\Drivers\Notifications\NullRecipientSnapshotResolver;
@@ -80,7 +78,6 @@ final class CommunicationsServiceProvider extends PackageServiceProvider
     {
         $this->app->singleton(DestinationProtector::class, DestinationProtectorService::class);
         $this->app->singleton(PayloadRedactor::class, PayloadRedactorService::class);
-        $this->app->singleton(IdempotencyLock::class, IdempotencyLockService::class);
         $this->app->singleton(CommunicationAuditRecorder::class, NullCommunicationAuditRecorder::class);
         $this->app->scoped(AutoCaptureState::class);
 
