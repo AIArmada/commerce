@@ -27,7 +27,7 @@ use Illuminate\Support\Carbon;
  * @property-read TicketType $parentTicketType
  * @property-read TicketType|null $componentTicketType
  */
-class TicketTypeComponent extends Model
+final class TicketTypeComponent extends Model
 {
     use HasFactory;
     use HasOwner;

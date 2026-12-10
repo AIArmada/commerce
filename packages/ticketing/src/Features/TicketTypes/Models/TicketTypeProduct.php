@@ -35,7 +35,7 @@ use Illuminate\Support\Carbon;
  * @property-read Model|Eloquent|null $product
  * @property-read Model|Eloquent|null $variant
  */
-class TicketTypeProduct extends Model
+final class TicketTypeProduct extends Model
 {
     use HasFactory;
     use HasOwner;

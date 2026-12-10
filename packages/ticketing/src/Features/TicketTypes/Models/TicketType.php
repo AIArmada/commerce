@@ -64,7 +64,7 @@ use InvalidArgumentException;
  * @property-read Collection<int, Model> $inventoryMovements
  * @property-read Collection<int, Model> $inventoryAllocations
  */
-class TicketType extends Model
+final class TicketType extends Model
 {
     use HasFactory;
     use HasOwner;

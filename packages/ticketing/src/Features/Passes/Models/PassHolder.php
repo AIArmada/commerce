@@ -34,7 +34,7 @@ use Illuminate\Support\Carbon;
  * @property-read Pass $pass
  * @property-read Model|Eloquent|null $holder
  */
-class PassHolder extends Model
+final class PassHolder extends Model
 {
     use HasFactory;
     use HasOwner;
