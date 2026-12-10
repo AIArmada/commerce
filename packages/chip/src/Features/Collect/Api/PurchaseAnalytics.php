@@ -25,4 +25,33 @@ interface PurchaseAnalytics
 
     /** @return array<int, array{period: string, count: int, revenue: int}> */
     public function getRevenueTrend(CarbonImmutable $startDate, CarbonImmutable $endDate, string $groupBy = 'day'): array;
+
+    public function purchaseModelClass(): string;
+
+    public function paymentModelClass(): string;
+
+    public function clientModelClass(): string;
+
+    public function purchaseStatusColor(?string $status): string;
+
+    public function purchaseStatusBadge(?string $status): string;
+
+    /** @return array<string, string> */
+    public function clientCountryOptions(): array;
+
+    /** @return array<string, string> */
+    public function paymentCurrencyOptions(): array;
+
+    public function revenueSince(CarbonImmutable $since): int;
+
+    public function purchaseSuccessRate(): float;
+
+    /** @return array{active_tokens: int, token_purchases: int, token_revenue: int} */
+    public function tokenStats(): array;
+
+    /** @return array<string, array{count: int, amount: int}> */
+    public function paymentMethodTotals(): array;
+
+    /** @return array<int, int> */
+    public function revenueByDayOffset(CarbonImmutable $startDate, CarbonImmutable $endDate): array;
 }

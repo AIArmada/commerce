@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $state
  * @property string|null $receipt_url
  * @property string|null $slug
+ * @property-read string $stateLabel
  */
 class SendInstruction extends ChipIntegerModel
 {

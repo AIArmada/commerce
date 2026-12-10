@@ -8,8 +8,11 @@ use AIArmada\Chip\Data\DashboardMetrics;
 use AIArmada\Chip\Data\RevenueMetrics;
 use AIArmada\Chip\Data\TransactionMetrics;
 use AIArmada\Chip\Features\Collect\Api\PurchaseAnalytics;
+use AIArmada\Chip\Features\Collect\Models\Client;
+use AIArmada\Chip\Features\Collect\Models\Payment;
 use AIArmada\Chip\Features\Collect\Models\Purchase;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 class LocalAnalyticsService implements PurchaseAnalytics
 {
@@ -220,6 +223,228 @@ class LocalAnalyticsService implements PurchaseAnalytics
             ])
             ->values()
             ->toArray();
+    }
+
+    public function purchaseModelClass(): string
+    {
+        return Purchase::class;
+    }
+
+    public function paymentModelClass(): string
+    {
+        return Payment::class;
+    }
+
+    public function clientModelClass(): string
+    {
+        return Client::class;
+    }
+
+    public function purchaseStatusColor(?string $status): string
+    {
+        $purchase = new Purchase;
+        $purchase->forceFill(['status' => $status]);
+
+        return $purchase->statusColor();
+    }
+
+    public function purchaseStatusBadge(?string $status): string
+    {
+        $purchase = new Purchase;
+        $purchase->forceFill(['status' => $status]);
+
+        return $purchase->statusBadge();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function clientCountryOptions(): array
+    {
+        return Client::query()
+            ->forOwner()
+            ->select('country')
+            ->distinct()
+            ->whereNotNull('country')
+            ->orderBy('country')
+            ->pluck('country', 'country')
+            ->mapWithKeys(fn (string $country): array => [$country => mb_strtoupper($country)])
+            ->all();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function paymentCurrencyOptions(): array
+    {
+        return Payment::query()
+            ->forOwner()
+            ->select('currency')
+            ->distinct()
+            ->orderBy('currency')
+            ->pluck('currency', 'currency')
+            ->filter()
+            ->all();
+    }
+
+    public function revenueSince(CarbonImmutable $since): int
+    {
+        return (int) Purchase::query()
+            ->forOwner()
+            ->whereIn('status', self::SUCCESSFUL_REVENUE_STATUSES)
+            ->where('is_test', false)
+            ->where('created_on', '>=', $since->getTimestamp())
+            ->sum(DB::raw(self::totalMinorExpression()));
+    }
+
+    public function purchaseSuccessRate(): float
+    {
+        $successful = Purchase::query()
+            ->forOwner()
+            ->whereIn('status', ['paid', 'cleared', 'settled'])
+            ->where('is_test', false)
+            ->count();
+
+        $failed = Purchase::query()
+            ->forOwner()
+            ->whereIn('status', ['error', 'blocked', 'cancelled', 'released', 'expired', 'chargeback'])
+            ->where('is_test', false)
+            ->count();
+
+        $total = $successful + $failed;
+
+        if ($total === 0) {
+            return 100.0;
+        }
+
+        return round(($successful / $total) * 100, 1);
+    }
+
+    /**
+     * @return array{active_tokens: int, token_purchases: int, token_revenue: int}
+     */
+    public function tokenStats(): array
+    {
+        $activeTokens = Purchase::query()
+            ->forOwner()
+            ->whereNotNull('recurring_token')
+            ->whereIn('status', self::SUCCESSFUL_REVENUE_STATUSES)
+            ->distinct('recurring_token')
+            ->count();
+
+        $tokenPurchases = Purchase::query()
+            ->forOwner()
+            ->whereNotNull('recurring_token')
+            ->whereIn('status', self::SUCCESSFUL_REVENUE_STATUSES)
+            ->count();
+
+        $tokenRevenue = (int) Purchase::query()
+            ->forOwner()
+            ->whereNotNull('recurring_token')
+            ->whereIn('status', self::SUCCESSFUL_REVENUE_STATUSES)
+            ->sum(DB::raw(self::totalMinorExpression()));
+
+        return [
+            'active_tokens' => $activeTokens,
+            'token_purchases' => $tokenPurchases,
+            'token_revenue' => $tokenRevenue,
+        ];
+    }
+
+    /**
+     * @return array<string, array{count: int, amount: int}>
+     */
+    public function paymentMethodTotals(): array
+    {
+        $methodSql = self::paymentMethodKeyExpression();
+        $totalSql = self::totalMinorExpression();
+
+        $rows = Purchase::query()
+            ->forOwner()
+            ->whereIn('status', self::SUCCESSFUL_REVENUE_STATUSES)
+            ->where('is_test', false)
+            ->selectRaw("{$methodSql} AS method_key, COUNT(*) AS method_count, SUM({$totalSql}) AS method_amount")
+            ->groupByRaw($methodSql)
+            ->get();
+
+        $breakdown = [];
+
+        foreach ($rows as $row) {
+            $method = $this->normalizePaymentMethod($row->getAttribute('method_key'));
+
+            if (! isset($breakdown[$method])) {
+                $breakdown[$method] = ['count' => 0, 'amount' => 0];
+            }
+
+            $breakdown[$method]['count'] += (int) $row->getAttribute('method_count');
+            $breakdown[$method]['amount'] += (int) $row->getAttribute('method_amount');
+        }
+
+        return $breakdown;
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    public function revenueByDayOffset(CarbonImmutable $startDate, CarbonImmutable $endDate): array
+    {
+        $windowStart = (int) $startDate->getTimestamp();
+        $offsetSql = 'FLOOR((created_on - ?) / 86400)';
+        $totalSql = self::totalMinorExpression();
+
+        $rows = Purchase::query()
+            ->forOwner()
+            ->whereIn('status', self::SUCCESSFUL_REVENUE_STATUSES)
+            ->where('is_test', false)
+            ->whereBetween('created_on', [$startDate->getTimestamp(), $endDate->getTimestamp()])
+            ->selectRaw("{$offsetSql} AS day_offset, SUM({$totalSql}) AS day_revenue", [$windowStart])
+            ->groupByRaw('1')
+            ->get();
+
+        $amountsByOffset = [];
+
+        foreach ($rows as $row) {
+            $offset = (int) $row->getAttribute('day_offset');
+
+            if ($offset < 0 || $offset > 29) {
+                continue;
+            }
+
+            $amountsByOffset[$offset] = (int) $row->getAttribute('day_revenue');
+        }
+
+        return $amountsByOffset;
+    }
+
+    /**
+     * @return literal-string
+     */
+    private static function totalMinorExpression(): string
+    {
+        return "COALESCE(CASE WHEN (purchase->>'total') ~ '^-?[0-9]+$' THEN (purchase->>'total')::bigint ELSE 0 END, 0)";
+    }
+
+    /**
+     * @return literal-string
+     */
+    private static function paymentMethodKeyExpression(): string
+    {
+        return "COALESCE(payment->>'payment_type', transaction_data->>'payment_method', 'unknown')";
+    }
+
+    private function normalizePaymentMethod(mixed $method): string
+    {
+        $methodValue = mb_trim((string) ($method ?? 'unknown'));
+        $methodLower = mb_strtolower($methodValue);
+
+        return match ($methodLower) {
+            'fpx' => 'FPX',
+            'card', 'credit_card', 'debit_card' => 'Card',
+            'ewallet', 'e-wallet' => 'E-Wallet',
+            'bnpl', 'buy_now_pay_later' => 'BNPL',
+            'bank_transfer' => 'Bank Transfer',
+            default => $methodValue !== '' ? ucfirst($methodValue) : 'Unknown',
+        };
     }
 
     private function formatPeriod(mixed $date, string $groupBy): string
