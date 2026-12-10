@@ -47,8 +47,10 @@ interface RoleAdministrationApi
 
     public function deleteScope(string $id): bool;
 
+    /** @return class-string */
     public function roleModelClass(): string;
 
+    /** @return class-string */
     public function permissionModelClass(): string;
 
     public function scopeTable(): string;

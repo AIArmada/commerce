@@ -24,6 +24,7 @@ use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Authz\Features\Authorization\Support\AuthzScopeResolver;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -134,12 +135,12 @@ final readonly class RoleAdministration implements RoleAdministrationApi
 
     public function roleModelClass(): string
     {
-        return (string) config('permission.models.role', Role::class);
+        return ModelClassGuard::assertModelClass((string) config('permission.models.role', Role::class));
     }
 
     public function permissionModelClass(): string
     {
-        return (string) config('permission.models.permission', Permission::class);
+        return ModelClassGuard::assertModelClass((string) config('permission.models.permission', Permission::class));
     }
 
     public function scopeTable(): string
