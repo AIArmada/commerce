@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace AIArmada\CommerceSupport\Features\Webhooks\Actions;
 
 use AIArmada\CommerceSupport\Features\Webhooks\Api\UnlinkWebhookOrder;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookOwnerTuple;
 use AIArmada\CommerceSupport\Features\Webhooks\Models\WebhookRecord;
+use AIArmada\CommerceSupport\Features\Webhooks\Queries\WebhookOwnerResolver;
 use InvalidArgumentException;
 
 final readonly class UnlinkWebhookOrderAction implements UnlinkWebhookOrder
 {
-    public function handle(string $provider, string $orderId, ?string $ownerType, ?string $ownerId): int
+    public function __construct(private WebhookOwnerResolver $owners) {}
+
+    public function handle(string $provider, string $orderId, WebhookOwnerTuple $owner): int
     {
-        if ($provider === '' || $orderId === '' || ($ownerType === null) !== ($ownerId === null)) {
+        if ($provider === '' || $orderId === '') {
             throw new InvalidArgumentException('Webhook unlink requires a provider, order and complete owner identity.');
         }
 
@@ -22,11 +26,11 @@ final readonly class UnlinkWebhookOrderAction implements UnlinkWebhookOrder
             return 0;
         }
 
-        return WebhookRecord::query()
+        $query = WebhookRecord::query()
             ->where('name', $provider)
-            ->where('order_id', $orderId)
-            ->where('owner_type', $ownerType)
-            ->where('owner_id', $ownerId)
+            ->where('order_id', $orderId);
+
+        return $this->owners->resolveExactTuple($provider, $owner)->applyTo($query)
             ->update(['order_id' => null]);
     }
 }

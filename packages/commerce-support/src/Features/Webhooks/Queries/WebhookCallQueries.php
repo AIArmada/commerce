@@ -17,7 +17,7 @@ use Spatie\WebhookClient\Models\WebhookCall;
 
 final readonly class WebhookCallQueries implements ReadWebhookCalls
 {
-    use WebhookOwnerFilter;
+    public function __construct(private WebhookOwnerResolver $owners) {}
 
     private const array CORE_COLUMNS = [
         'id', 'name', 'url', 'headers', 'payload', 'attachments', 'exception',
@@ -31,16 +31,18 @@ final readonly class WebhookCallQueries implements ReadWebhookCalls
         return WebhookRecord::class;
     }
 
-    public function find(string $provider, string $ownerConfigKey, int $id, ?string $ownerType, ?string $ownerId, bool $includeGlobal = false): ?WebhookCallRecord
+    public function find(string $provider, int $id, ?WebhookOwnerTuple $owner = null): ?WebhookCallRecord
     {
-        $this->assertReadSelection($provider, $ownerConfigKey, $ownerType, $ownerId);
+        if ($provider === '') {
+            throw new InvalidArgumentException('A provider name is required to read a webhook call.');
+        }
 
         if ($id <= 0) {
             throw new InvalidArgumentException('A positive webhook call id is required to read a webhook call.');
         }
 
         $query = WebhookRecord::query()->where('name', $provider)->whereKey($id);
-        $query = $this->applyOwnerFilter($query, $ownerConfigKey, $ownerType, $ownerId, $includeGlobal);
+        $query = $this->owners->resolve($provider, $owner)->applyTo($query);
 
         $record = $query->first();
 
@@ -48,9 +50,11 @@ final readonly class WebhookCallQueries implements ReadWebhookCalls
     }
 
     /** @return list<WebhookCallRecord> */
-    public function listByProvider(string $provider, string $ownerConfigKey, ?string $ownerType, ?string $ownerId, bool $includeGlobal, ?string $status, bool $eventOrFailedOnly, ?DateTimeImmutable $since, string $orderBy, string $direction, int $limit): array
+    public function listByProvider(string $provider, ?string $status, bool $eventOrFailedOnly, ?DateTimeImmutable $since, string $orderBy, string $direction, int $limit, ?WebhookOwnerTuple $owner = null): array
     {
-        $this->assertReadSelection($provider, $ownerConfigKey, $ownerType, $ownerId);
+        if ($provider === '') {
+            throw new InvalidArgumentException('A provider name is required to read webhook calls.');
+        }
 
         $direction = mb_strtolower($direction);
 
@@ -72,7 +76,7 @@ final readonly class WebhookCallQueries implements ReadWebhookCalls
             $query->where('created_at', '>=', $since);
         }
 
-        $query = $this->applyOwnerFilter($query, $ownerConfigKey, $ownerType, $ownerId, $includeGlobal);
+        $query = $this->owners->resolve($provider, $owner)->applyTo($query);
 
         return array_values($query->orderBy($orderBy, $direction)->limit($limit)->get()
             ->map(fn (WebhookRecord $record): WebhookCallRecord => self::recordFrom($record))
@@ -80,9 +84,9 @@ final readonly class WebhookCallQueries implements ReadWebhookCalls
     }
 
     /** @param array<int, int> $schedule */
-    public function listRetryable(string $provider, string $ownerConfigKey, ?string $ownerType, ?string $ownerId, array $schedule, int $staleMinutes, int $limit): array
+    public function listRetryable(string $provider, array $schedule, int $staleMinutes, int $limit, ?WebhookOwnerTuple $owner = null): array
     {
-        if ($provider === '' || $ownerConfigKey === '' || ($ownerType === null) !== ($ownerId === null)
+        if ($provider === ''
             || $schedule === [] || array_keys($schedule) !== range(1, count($schedule)) || min($schedule) < 0 || $staleMinutes < 1 || $limit < 0) {
             throw new InvalidArgumentException('Invalid webhook retry selection or policy.');
         }
@@ -98,7 +102,7 @@ final readonly class WebhookCallQueries implements ReadWebhookCalls
             ->whereNull('processed_at')
             ->where('retry_count', '<', $maxAttempts);
 
-        $query = $this->applyOwnerFilter($query, $ownerConfigKey, $ownerType, $ownerId, false);
+        $query = $this->owners->resolve($provider, $owner)->applyTo($query);
 
         $query->where(function (Builder $inner) use ($now, $maxAttempts, $schedule, $staleCutoff): void {
             $inner->where('status', 'failed')
@@ -133,8 +137,10 @@ final readonly class WebhookCallQueries implements ReadWebhookCalls
             throw new InvalidArgumentException('A provider name is required to read webhook owners.');
         }
 
-        return array_values(WebhookRecord::query()
-            ->where('name', $provider)
+        $query = WebhookRecord::query()->where('name', $provider);
+        $query = $this->owners->resolveForBatchEnumeration($provider)->applyTo($query);
+
+        return array_values($query
             ->select(['owner_type', 'owner_id'])
             ->distinct()
             ->orderBy('owner_type')

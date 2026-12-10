@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\CommerceSupport\Features\Webhooks\Actions;
 
+use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookOwnerTuple;
 use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookRetries;
 use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookRetryClaim;
 use AIArmada\CommerceSupport\Features\Webhooks\Models\WebhookRecord;
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Features\Webhooks\Queries\WebhookOwnerResolver;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
@@ -24,27 +25,26 @@ final readonly class RetryWebhookCalls implements WebhookRetries
         'owner_hash', 'created_at', 'updated_at',
     ];
 
+    public function __construct(private WebhookOwnerResolver $owners) {}
+
     /** @param array<int, int> $schedule */
-    public function claim(string $provider, string $ownerConfigKey, int $id, ?string $ownerType, ?string $ownerId, array $schedule, int $staleMinutes): ?WebhookRetryClaim
+    public function claim(string $provider, int $id, ?WebhookOwnerTuple $owner, array $schedule, int $staleMinutes): ?WebhookRetryClaim
     {
-        if ($provider === '' || $ownerConfigKey === '' || $id <= 0 || ($ownerType === null) !== ($ownerId === null)
+        if ($provider === '' || $id <= 0
             || $schedule === [] || array_keys($schedule) !== range(1, count($schedule)) || min($schedule) < 0 || $staleMinutes < 1) {
             throw new InvalidArgumentException('Invalid webhook retry selection or policy.');
         }
 
-        $scope = OwnerScopeConfigFactory::fromConfig($ownerConfigKey);
+        $selection = $this->owners->resolve($provider, $owner);
 
-        return DB::transaction(function () use ($provider, $id, $ownerType, $ownerId, $schedule, $staleMinutes, $scope): ?WebhookRetryClaim {
+        return DB::transaction(function () use ($provider, $id, $schedule, $staleMinutes, $selection): ?WebhookRetryClaim {
             $query = WebhookRecord::query()
                 ->where('name', $provider)
                 ->whereNotNull('event_type')
                 ->where('event_type', '!=', '')
                 ->whereNull('processed_at');
 
-            if ($scope->enabled || $ownerType !== null) {
-                $query->where('owner_type', $ownerType)
-                    ->where('owner_id', $ownerId);
-            }
+            $selection->applyTo($query);
 
             $record = $query->lockForUpdate()->find($id);
             if ($record === null) {

@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\CommerceSupport\Features\Webhooks\Actions;
 
+use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookOwnerTuple;
 use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookRetention;
 use AIArmada\CommerceSupport\Features\Webhooks\Models\WebhookRecord;
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Features\Webhooks\Queries\WebhookOwnerResolver;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,21 +15,23 @@ use InvalidArgumentException;
 
 final readonly class RetainWebhookCalls implements WebhookRetention
 {
-    public function count(string $provider, string $ownerConfigKey, DateTimeImmutable $cutoff, string $status, ?string $ownerType, ?string $ownerId): int
+    public function __construct(private WebhookOwnerResolver $owners) {}
+
+    public function count(string $provider, ?WebhookOwnerTuple $owner, DateTimeImmutable $cutoff, string $status): int
     {
-        return $this->query($provider, $ownerConfigKey, $cutoff, $status, $ownerType, $ownerId)->count();
+        return $this->query($provider, $owner, $cutoff, $status)->count();
     }
 
-    public function delete(string $provider, string $ownerConfigKey, DateTimeImmutable $cutoff, string $status, ?string $ownerType, ?string $ownerId): int
+    public function delete(string $provider, ?WebhookOwnerTuple $owner, DateTimeImmutable $cutoff, string $status): int
     {
-        return $this->query($provider, $ownerConfigKey, $cutoff, $status, $ownerType, $ownerId)->delete();
+        return $this->query($provider, $owner, $cutoff, $status)->delete();
     }
 
     /** @return Builder<WebhookRecord> */
-    private function query(string $provider, string $ownerConfigKey, DateTimeImmutable $cutoff, string $status, ?string $ownerType, ?string $ownerId): Builder
+    private function query(string $provider, ?WebhookOwnerTuple $owner, DateTimeImmutable $cutoff, string $status): Builder
     {
-        if ($provider === '' || $ownerConfigKey === '' || ($ownerType === null) !== ($ownerId === null) || ! in_array($status, ['processed', 'failed', 'superseded', 'all'], true) || $cutoff >= CarbonImmutable::now()) {
-            throw new InvalidArgumentException('A provider, past cutoff date, complete owner identity and valid webhook status are required.');
+        if ($provider === '' || ! in_array($status, ['processed', 'failed', 'superseded', 'all'], true) || $cutoff >= CarbonImmutable::now()) {
+            throw new InvalidArgumentException('A provider, past cutoff date and valid webhook status are required.');
         }
 
         $query = WebhookRecord::query()
@@ -36,11 +39,7 @@ final readonly class RetainWebhookCalls implements WebhookRetention
             ->where('created_at', '<', $cutoff)
             ->where('status', '!=', 'processing');
 
-        $scope = OwnerScopeConfigFactory::fromConfig($ownerConfigKey);
-        if ($scope->enabled || $ownerType !== null) {
-            $query->where('owner_type', $ownerType)
-                ->where('owner_id', $ownerId);
-        }
+        $query = $this->owners->resolve($provider, $owner)->applyTo($query);
 
         if ($status !== 'all') {
             $query->where('status', $status);
