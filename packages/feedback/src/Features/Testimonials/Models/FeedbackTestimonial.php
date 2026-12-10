@@ -5,16 +5,20 @@ declare(strict_types=1);
 namespace AIArmada\Feedback\Features\Testimonials\Models;
 
 use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
-use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
-use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
+use AIArmada\Contacting\Data\ContactMethodData;
+use AIArmada\Contacting\Data\SocialProfileData;
+use AIArmada\Contacting\Features\ContactMethods\Api\ContactMethodsApi;
+use AIArmada\Contacting\Features\SocialProfiles\Api\SocialProfilesApi;
 use AIArmada\Feedback\Enums\FeedbackTestimonialStatus;
 use Carbon\CarbonImmutable;
 use Eloquent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /**
@@ -47,13 +51,19 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 final class FeedbackTestimonial extends Model
 {
     use DeletesAtomically;
-    use HasContactMethods;
     use HasOwner;
     use HasOwnerScopeConfig;
-    use HasSocialProfiles;
     use HasUuids;
 
     protected static string $ownerScopeConfigKey = 'feedback.owner';
+
+    protected static function booted(): void
+    {
+        static::deleting(function (self $testimonial): void {
+            app(ContactMethodsApi::class)->deleteContactMethodsForEntity($testimonial->getMorphClass(), (string) $testimonial->getKey());
+            app(SocialProfilesApi::class)->deleteSocialProfilesForEntity($testimonial->getMorphClass(), (string) $testimonial->getKey());
+        });
+    }
 
     protected $table = 'feedback_testimonials';
 
@@ -105,5 +115,49 @@ final class FeedbackTestimonial extends Model
     public function respondent(): MorphTo
     {
         return $this->morphTo('respondent');
+    }
+
+    /** @return MorphMany<Model, $this> */
+    public function contactMethods(): MorphMany
+    {
+        $modelClass = ModelClassGuard::assertModelClass(app(ContactMethodsApi::class)->contactMethodModelClass());
+
+        return $this->morphMany($modelClass, 'contactable');
+    }
+
+    /** @return MorphMany<Model, $this> */
+    public function socialProfiles(): MorphMany
+    {
+        $modelClass = ModelClassGuard::assertModelClass(app(SocialProfilesApi::class)->socialProfileModelClass());
+
+        return $this->morphMany($modelClass, 'socialable');
+    }
+
+    /** @param ContactMethodData|array<array-key, mixed> $data */
+    public function addContactMethod(ContactMethodData | array $data): Model
+    {
+        $created = app(ContactMethodsApi::class)->createContactMethod(
+            $this->getMorphClass(),
+            (string) $this->getKey(),
+            $data instanceof ContactMethodData ? $data->toArray() : $data,
+        );
+
+        $modelClass = ModelClassGuard::assertModelClass(app(ContactMethodsApi::class)->contactMethodModelClass());
+
+        return $modelClass::query()->findOrFail($created->id);
+    }
+
+    /** @param SocialProfileData|array<array-key, mixed> $data */
+    public function addSocialProfile(SocialProfileData | array $data): Model
+    {
+        $created = app(SocialProfilesApi::class)->createSocialProfile(
+            $this->getMorphClass(),
+            (string) $this->getKey(),
+            $data instanceof SocialProfileData ? $data->toArray() : $data,
+        );
+
+        $modelClass = ModelClassGuard::assertModelClass(app(SocialProfilesApi::class)->socialProfileModelClass());
+
+        return $modelClass::query()->findOrFail($created->id);
     }
 }

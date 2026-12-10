@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace AIArmada\Orders\Models;
 
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
-use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
+use AIArmada\Addressing\Contracts\AddressAttachmentWriter;
+use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\CommerceSupport\Traits\FormatsMoney;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
@@ -26,7 +30,10 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\MorphToMany;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Str;
@@ -72,7 +79,7 @@ use Spatie\ModelStates\HasStates;
  * @property CarbonInterface $created_at
  * @property CarbonInterface $updated_at
  * @property-read Collection<int, OrderItem> $items
- * @property-read Collection<int, Address> $addresses
+ * @property-read Collection<int, Model> $addresses
  * @property-read Collection<int, OrderPayment> $payments
  * @property-read Collection<int, OrderRefund> $refunds
  * @property-read Collection<int, OrderNote> $orderNotes
@@ -80,7 +87,6 @@ use Spatie\ModelStates\HasStates;
 class Order extends Model implements Auditable
 {
     use FormatsMoney;
-    use HasAddresses;
     use HasCommerceAudit {
         getAuditThreshold as protected getAuditThresholdFromTrait;
         readyForAuditing as protected readyForAuditingFromTrait;
@@ -226,6 +232,154 @@ class Order extends Model implements Auditable
     public function customer(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    /** @return MorphMany<Model, $this> */
+    public function addressAttachments(): MorphMany
+    {
+        $addressableClass = ModelClassGuard::assertModelClass(app(AddressAdminApi::class)->addressableModelClass());
+
+        return $this->morphMany($addressableClass, 'addressable')
+            ->whereHas('address');
+    }
+
+    /** @return MorphToMany<Model, $this> */
+    public function addresses(): MorphToMany
+    {
+        $addressAdmin = app(AddressAdminApi::class);
+        $pivotTable = 'addressables';
+        $addressableClass = ModelClassGuard::assertModelClass($addressAdmin->addressableModelClass());
+
+        if (! is_a($addressableClass, Pivot::class, true)) {
+            throw new LogicException('Api addressable model class must be an Eloquent pivot class-string.');
+        }
+
+        $relation = $this->morphToMany(
+            ModelClassGuard::assertModelClass($addressAdmin->addressModelClass()),
+            'addressable',
+            'addressables',
+        )
+            ->using($addressableClass)
+            ->withPivot(['id', 'type', 'label', 'is_primary', 'valid_from', 'valid_until', 'owner_type', 'owner_id'])
+            ->withTimestamps()
+            ->orderBy("{$pivotTable}.is_primary", 'desc')
+            ->orderBy("{$pivotTable}.created_at", 'desc');
+
+        return $this->constrainAddressableOwner($relation);
+    }
+
+    public function primaryAddress(?string $type = null): ?Model
+    {
+        $pivotTable = 'addressables';
+        $query = $this->validAddressQuery(
+            $this->addresses()->where("{$pivotTable}.is_primary", true),
+        );
+
+        if ($type !== null) {
+            $query->where("{$pivotTable}.type", $type);
+        }
+
+        return $query->first();
+    }
+
+    /** @return Collection<int, Model> */
+    public function addressesOfType(string $type): Collection
+    {
+        return $this->validAddressQuery(
+            $this->addresses()->where(
+                'addressables' . '.type',
+                $type,
+            ),
+        )->get();
+    }
+
+    public function attachAddress(Model $address, string $type = 'primary', bool $isPrimary = false, ?string $label = null): Model
+    {
+        $id = app(AddressAttachmentWriter::class)->attach(
+            (string) $address->getKey(),
+            $this->getMorphClass(),
+            (string) $this->getKey(),
+            $type,
+            $isPrimary,
+            $label,
+        );
+
+        $this->unsetRelation('addresses');
+        $this->unsetRelation('addressAttachments');
+
+        $addressableClass = ModelClassGuard::assertModelClass(app(AddressAdminApi::class)->addressableModelClass());
+
+        return $addressableClass::query()->findOrFail($id);
+    }
+
+    public function setPrimaryAddress(Model $address, string $type = 'primary'): Model
+    {
+        $id = app(AddressAttachmentWriter::class)->setPrimary(
+            (string) $address->getKey(),
+            $this->getMorphClass(),
+            (string) $this->getKey(),
+            $type,
+        );
+
+        $this->unsetRelation('addresses');
+        $this->unsetRelation('addressAttachments');
+
+        $addressableClass = ModelClassGuard::assertModelClass(app(AddressAdminApi::class)->addressableModelClass());
+
+        return $addressableClass::query()->findOrFail($id);
+    }
+
+    /** @return MorphToMany<Model, $this> */
+    private function constrainAddressableOwner(MorphToMany $relation): MorphToMany
+    {
+        $addressAdmin = app(AddressAdminApi::class);
+        $config = OwnerScopeConfigFactory::forModelClass(ModelClassGuard::assertModelClass($addressAdmin->addressableModelClass()));
+
+        if (! $config->enabled) {
+            return $relation;
+        }
+
+        $owner = OwnerContext::resolve();
+
+        OwnerContext::assertResolvedOrExplicitGlobal(
+            $owner,
+            sprintf('%s requires an owner context or explicit global context.', $addressAdmin->addressModelClass()),
+        );
+
+        OwnerQuery::applyToQueryBuilder(
+            $relation->getQuery()->getQuery(),
+            $owner,
+            OwnerScopeOverride::suppressIncludeGlobal() ? false : $config->includeGlobal,
+            $relation->getTable() . '.' . $config->ownerTypeColumn,
+            $relation->getTable() . '.' . $config->ownerIdColumn,
+        );
+
+        return $relation;
+    }
+
+    /**
+     * @template TQuery of Builder<Model>|MorphToMany<Model, *>
+     *
+     * @param  TQuery  $query
+     * @return TQuery
+     */
+    private function validAddressQuery(Builder | MorphToMany $query): Builder | MorphToMany
+    {
+        $now = CarbonImmutable::now();
+
+        $query
+            ->where(function (Builder $q) use ($now): void {
+                $pivotTable = 'addressables';
+                $q->whereNull("{$pivotTable}.valid_from")
+                    ->orWhere("{$pivotTable}.valid_from", '<=', $now);
+            })
+            ->where(function (Builder $q) use ($now): void {
+                $pivotTable = 'addressables';
+                $q->whereNull("{$pivotTable}.valid_until")
+                    ->orWhere("{$pivotTable}.valid_until", '>=', $now);
+            });
+
+        return $query;
     }
 
     public function isPaid(): bool
@@ -476,14 +630,14 @@ class Order extends Model implements Auditable
     {
         $address = OwnerContext::withOwner(
             OwnerContext::fromTypeAndId($this->owner_type, $this->owner_id),
-            fn (): ?Address => $this->primaryAddress('billing') ?? $this->primaryAddress('shipping'),
+            fn (): ?Model => $this->primaryAddress('billing') ?? $this->primaryAddress('shipping'),
         );
 
         if ($address === null) {
             return null;
         }
 
-        $metadata = $address->metadata;
+        $metadata = $address->getAttribute('metadata');
         $contact = is_array($metadata)
             && is_array($metadata[static::ADDRESS_CONTACT_METADATA_KEY] ?? null)
             ? $metadata[static::ADDRESS_CONTACT_METADATA_KEY]

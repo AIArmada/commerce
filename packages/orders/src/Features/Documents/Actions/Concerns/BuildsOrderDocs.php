@@ -134,7 +134,7 @@ trait BuildsOrderDocs
             return null;
         }
 
-        $metadata = $address->metadata;
+        $metadata = $address->getAttribute('metadata');
         $contact = is_array($metadata)
             && is_array($metadata[Order::ADDRESS_CONTACT_METADATA_KEY] ?? null)
             ? $metadata[Order::ADDRESS_CONTACT_METADATA_KEY]
@@ -145,12 +145,12 @@ trait BuildsOrderDocs
             $contact['last_name'] ?? null,
         ], $hasText)));
         $locality = implode(', ', array_filter([
-            $address->city,
-            $address->state,
+            $address->getAttribute('city'),
+            $address->getAttribute('state'),
         ], $hasText));
         $location = mb_trim(implode(' ', array_filter([
             $locality,
-            $address->postcode,
+            $address->getAttribute('postcode'),
         ], $hasText)));
 
         return array_filter([
@@ -160,15 +160,15 @@ trait BuildsOrderDocs
             'address' => implode("\n", array_filter([
                 $name,
                 $contact['company'] ?? null,
-                $address->line1,
-                $address->line2,
+                $address->getAttribute('line1'),
+                $address->getAttribute('line2'),
                 $location,
-                $address->country_code ?? $address->country,
+                $address->getAttribute('country_code') ?? $address->getAttribute('country'),
             ], $hasText)),
-            'city' => $address->city,
-            'state' => $address->state,
-            'postcode' => $address->postcode,
-            'country_code' => $address->country_code ?? $address->country,
+            'city' => $address->getAttribute('city'),
+            'state' => $address->getAttribute('state'),
+            'postcode' => $address->getAttribute('postcode'),
+            'country_code' => $address->getAttribute('country_code') ?? $address->getAttribute('country'),
             'company' => is_string($contact['company'] ?? null) ? $contact['company'] : null,
         ], $hasText);
     }
