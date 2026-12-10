@@ -7,7 +7,6 @@ namespace AIArmada\AffiliateNetwork\Features\Sites\Actions;
 use AIArmada\AffiliateNetwork\Contracts\SiteVerificationStrategy;
 use AIArmada\AffiliateNetwork\Data\SiteVerificationTarget;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
-use AIArmada\AffiliateNetwork\Platform\ExtensionRegistry;
 use RuntimeException;
 
 final class VerifySiteByStrategy
@@ -74,9 +73,17 @@ final class VerifySiteByStrategy
      */
     public function strategies(): array
     {
-        $registry = app(ExtensionRegistry::class);
+        $strategies = [];
 
-        return $registry->resolve('site.verification_strategy', SiteVerificationStrategy::class);
+        foreach (app()->tagged(SiteVerificationStrategy::class) as $strategy) {
+            if (! $strategy instanceof SiteVerificationStrategy) {
+                throw new RuntimeException('Invalid site verification strategy.');
+            }
+
+            $strategies[] = $strategy;
+        }
+
+        return $strategies;
     }
 
     public function hasStrategy(string $method): bool
