@@ -27,7 +27,8 @@ final readonly class ProcessSignalInbox
         $counts = ['processed' => 0, 'discarded' => 0, 'retried' => 0, 'quarantined' => 0, 'skipped' => 0];
         $rows = SignalInbox::query()->forOwner()->where('status', 'pending')
             ->where('available_at', '<=', CarbonImmutable::now())
-            ->orderBy('available_at')->orderBy('id')->limit($limit)->get();
+            ->orderBy('available_at')->orderBy('id')->limit($limit)
+            ->get(['id', 'tracked_property_id', 'ingestion_source', 'idempotency_key', 'attempts']);
 
         foreach ($rows as $row) {
             try {

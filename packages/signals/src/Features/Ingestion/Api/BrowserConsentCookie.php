@@ -14,6 +14,7 @@ final readonly class BrowserConsentCookie
         public string $token,
     ) {}
 
+    /** @return non-empty-string */
     public static function nameFor(string $propertyId): string
     {
         return 'signals_consent_' . str_replace('-', '', $propertyId);
