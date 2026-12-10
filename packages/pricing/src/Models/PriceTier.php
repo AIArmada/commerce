@@ -11,6 +11,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\FormatsMoney;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
+use AIArmada\Pricing\Actions\RestorePriceTierFromAudit;
 use AIArmada\Pricing\Queries\OwnerScopedPricingReference;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 use Spatie\Activitylog\Support\LogOptions;
 
 /**
@@ -38,7 +40,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string $currency
  * @property-read PriceList|null $priceList
  */
-class PriceTier extends Model implements Auditable
+final class PriceTier extends Model implements Auditable
 {
     use FormatsMoney;
     use HasCommerceAudit;
@@ -48,6 +50,8 @@ class PriceTier extends Model implements Auditable
     use LogsCommerceActivity;
 
     protected static string $ownerScopeConfigKey = 'pricing.owner';
+
+    protected $table = 'price_tiers';
 
     protected $fillable = [
         'price_list_id',
@@ -81,9 +85,10 @@ class PriceTier extends Model implements Auditable
         'currency' => 'MYR',
     ];
 
-    public function getTable(): string
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
     {
-        return config('pricing.database.tables.price_tiers', 'price_tiers');
+        return app(RestorePriceTierFromAudit::class)->handle($this, $audit, $old);
     }
 
     protected static function booted(): void

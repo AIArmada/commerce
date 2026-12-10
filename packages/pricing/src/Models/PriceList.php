@@ -13,16 +13,20 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Pricing\Actions\ClearOtherDefaultPriceLists;
 use AIArmada\Pricing\Actions\DeletePriceListChildren;
-use AIArmada\Pricing\Persistence\AtomicPriceListPersistence;
+use AIArmada\Pricing\Actions\RestorePriceListFromAudit;
 use AIArmada\Pricing\Queries\OwnerScopedPricingReference;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
+use RuntimeException;
 use Spatie\Activitylog\Support\LogOptions;
 
 /**
@@ -42,7 +46,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property Carbon|null $starts_at
  * @property Carbon|null $ends_at
  */
-class PriceList extends AtomicPriceListPersistence implements Auditable
+final class PriceList extends Model implements Auditable
 {
     private const CUSTOMER_MODEL = 'AIArmada\\Customers\\Models\\Customer';
 
@@ -56,6 +60,8 @@ class PriceList extends AtomicPriceListPersistence implements Auditable
     use LogsCommerceActivity;
 
     protected static string $ownerScopeConfigKey = 'pricing.owner';
+
+    protected $table = 'price_lists';
 
     protected $fillable = [
         'name',
@@ -94,9 +100,45 @@ class PriceList extends AtomicPriceListPersistence implements Auditable
         'is_active' => true,
     ];
 
-    public function getTable(): string
+    /** @param array<string, mixed> $options */
+    public function save(array $options = []): bool
     {
-        return config('pricing.database.tables.price_lists', 'price_lists');
+        return $this->transactionalWrite(fn (): bool => parent::save($options)) === true;
+    }
+
+    public function delete(): ?bool
+    {
+        return $this->transactionalWrite(fn (): ?bool => parent::delete());
+    }
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return app(RestorePriceListFromAudit::class)->handle($this, $audit, $old);
+    }
+
+    /** @param Closure(): (bool|null) $write */
+    private function transactionalWrite(Closure $write): ?bool
+    {
+        $cancelled = new RuntimeException('Price list write was cancelled.');
+
+        try {
+            return $this->getConnection()->transaction(function () use ($write, $cancelled): ?bool {
+                $result = $write();
+
+                if ($result === false) {
+                    throw $cancelled;
+                }
+
+                return $result;
+            });
+        } catch (RuntimeException $exception) {
+            if ($exception !== $cancelled) {
+                throw $exception;
+            }
+
+            return false;
+        }
     }
 
     /**
