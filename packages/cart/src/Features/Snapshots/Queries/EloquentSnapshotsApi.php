@@ -84,7 +84,6 @@ final readonly class EloquentSnapshotsApi implements SnapshotsApi
         $yesterday = CarbonImmutable::now()->subDay();
 
         $counts = (clone $base)
-            ->toBase()
             ->selectRaw(
                 'SUM(CASE WHEN last_activity_at >= ? THEN 1 ELSE 0 END) AS active_carts',
                 [$recentCutoff],
@@ -113,8 +112,6 @@ final readonly class EloquentSnapshotsApi implements SnapshotsApi
                 [$yesterday],
             )
             ->first();
-
-        $counts = (array) ($counts ?? []);
 
         $totalsByCurrency = (clone $base)
             ->where('items_count', '>', 0)
@@ -149,13 +146,13 @@ final readonly class EloquentSnapshotsApi implements SnapshotsApi
         }
 
         return new CartStatsData(
-            activeCarts: (int) ($counts['active_carts'] ?? 0),
-            cartsWithItems: (int) ($counts['carts_with_items'] ?? 0),
-            checkoutsInProgress: (int) ($counts['checkouts_in_progress'] ?? 0),
-            recentAbandonments: (int) ($counts['recent_abandonments'] ?? 0),
-            highValueCarts: (int) ($counts['high_value_carts'] ?? 0),
-            checkoutsStarted24h: (int) ($counts['checkouts_started_24h'] ?? 0),
-            abandoned24h: (int) ($counts['abandoned_24h'] ?? 0),
+            activeCarts: (int) ($counts?->getAttribute('active_carts') ?? 0),
+            cartsWithItems: (int) ($counts?->getAttribute('carts_with_items') ?? 0),
+            checkoutsInProgress: (int) ($counts?->getAttribute('checkouts_in_progress') ?? 0),
+            recentAbandonments: (int) ($counts?->getAttribute('recent_abandonments') ?? 0),
+            highValueCarts: (int) ($counts?->getAttribute('high_value_carts') ?? 0),
+            checkoutsStarted24h: (int) ($counts?->getAttribute('checkouts_started_24h') ?? 0),
+            abandoned24h: (int) ($counts?->getAttribute('abandoned_24h') ?? 0),
             totalsByCurrency: array_values($totalsByCurrency),
             activeChart: $chart,
         );
