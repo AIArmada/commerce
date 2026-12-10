@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Resources\DocTemplateResource\Tables;
 
-use AIArmada\Docs\Contracts\DocumentTemplates;
-use AIArmada\Docs\Features\Templates\Models\DocTemplate;
+use AIArmada\Docs\Features\Templates\Api\TemplatesApi;
 use AIArmada\FilamentDocs\Resources\DocTemplateResource;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -18,6 +17,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
 final class DocTemplatesTable
@@ -56,7 +56,11 @@ final class DocTemplatesTable
 
                 TextColumn::make('layout_blocks_count')
                     ->label('Blocks')
-                    ->getStateUsing(fn (DocTemplate $record): int => count($record->layout ?? []))
+                    ->getStateUsing(static function (Model $record): int {
+                        $layout = $record->getAttribute('layout');
+
+                        return count(is_array($layout) ? $layout : []);
+                    })
                     ->alignCenter(),
 
                 IconColumn::make('is_default')
@@ -103,11 +107,11 @@ final class DocTemplatesTable
                         ->label('Set as Default')
                         ->icon(Heroicon::OutlinedStar)
                         ->color('warning')
-                        ->authorize(fn (DocTemplate $record): bool => DocTemplateResource::canEdit($record))
-                        ->visible(fn (DocTemplate $record): bool => ! $record->is_default)
-                        ->action(function (DocTemplate $record): void {
+                        ->authorize(fn (Model $record): bool => DocTemplateResource::canEdit($record))
+                        ->visible(fn (Model $record): bool => ! (bool) $record->getAttribute('is_default'))
+                        ->action(function (Model $record): void {
                             abort_unless(DocTemplateResource::canEdit($record), 403);
-                            app(DocumentTemplates::class)->setDefault((string) $record->getKey());
+                            app(TemplatesApi::class)->setDefaultTemplate((string) $record->getKey());
                             Notification::make()
                                 ->title('Template set as default')
                                 ->success()
@@ -115,14 +119,14 @@ final class DocTemplatesTable
                         }),
 
                     Action::make('delete')
-                        ->authorize(fn (DocTemplate $record): bool => DocTemplateResource::canDelete($record))
+                        ->authorize(fn (Model $record): bool => DocTemplateResource::canDelete($record))
                         ->label('Delete')
                         ->icon(Heroicon::OutlinedTrash)
                         ->color('danger')
                         ->requiresConfirmation()
-                        ->action(function (DocTemplate $record): void {
+                        ->action(function (Model $record): void {
                             abort_unless(DocTemplateResource::canDelete($record), 403);
-                            app(DocumentTemplates::class)->remove((string) $record->getKey());
+                            app(TemplatesApi::class)->deleteTemplate((string) $record->getKey());
                         }),
                 ])
                     ->icon(Heroicon::OutlinedEllipsisVertical)

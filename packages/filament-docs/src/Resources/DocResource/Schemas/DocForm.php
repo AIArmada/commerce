@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Resources\DocResource\Schemas;
 
-use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
 use AIArmada\Docs\Enums\DocMergeTag;
 use AIArmada\Docs\Enums\DocTemplateBlockType;
+use AIArmada\Docs\Features\Templates\Api\TemplatesApi;
 use AIArmada\Docs\Models\Doc;
-use AIArmada\Docs\Features\Templates\Models\DocTemplate;
 use AIArmada\Docs\States\DocStatus;
 use AIArmada\Docs\States\Draft;
 use AIArmada\Docs\Support\DocRichContentStorage;
@@ -29,7 +27,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Unique;
 
@@ -75,28 +72,17 @@ final class DocForm
 
                                 Select::make('doc_template_id')
                                     ->label('Template')
-                                    ->getSearchResultsUsing(function (string $search, Get $get): array {
-                                        $query = OwnerUiScope::apply(DocTemplate::query(), includeGlobal: false);
-
+                                    ->getSearchResultsUsing(static function (string $search, Get $get): array {
                                         $docType = $get('doc_type');
-                                        if (is_string($docType) && $docType !== '') {
-                                            $query->where('doc_type', $docType);
-                                        }
 
-                                        $pattern = LikeSearch::contains($search);
-
-                                        /** @var array<string, string> $results */
-                                        $results = LikeSearch::whereLike($query, 'name', $pattern)
-                                            ->orderBy('name')
-                                            ->limit(50)
-                                            ->pluck('name', 'id')
-                                            ->all();
-
-                                        return $results;
+                                        return app(TemplatesApi::class)->searchTemplateOptions(
+                                            is_string($docType) && $docType !== '' ? $docType : null,
+                                            $search,
+                                        );
                                     })
                                     ->getOptionLabelUsing(static fn (mixed $value): ?string => $value === null || $value === ''
                                         ? null
-                                        : OwnerUiScope::apply(DocTemplate::query(), includeGlobal: false)->whereKey($value)->value('name'))
+                                        : app(TemplatesApi::class)->templateName((string) $value))
                                     ->live()
                                     ->searchable()
                                     ->helperText('Optional: Select a template'),
@@ -341,46 +327,14 @@ final class DocForm
 
     private static function selectedTemplateUses(Get $get, ?Doc $record, DocTemplateBlockType $blockType): bool
     {
-        $template = self::resolveSelectedTemplate($get, $record);
-
-        if (! $template instanceof DocTemplate) {
-            return TemplateBlockRegistry::hasBlock(TemplateBlockRegistry::defaultLayout(), $blockType);
-        }
-
-        return TemplateBlockRegistry::hasBlock($template->layout, $blockType);
-    }
-
-    private static function resolveSelectedTemplate(Get $get, ?Doc $record): ?DocTemplate
-    {
         $templateId = $get('doc_template_id');
         $docType = $get('doc_type') ?: $record?->doc_type;
 
-        if (is_string($templateId) && $templateId !== '') {
-            /** @var Builder<DocTemplate> $query */
-            $query = OwnerUiScope::apply(DocTemplate::query(), includeGlobal: false);
-
-            if (is_string($docType) && $docType !== '') {
-                $query->where('doc_type', $docType);
-            }
-
-            /** @var DocTemplate|null */
-            return $query->find($templateId);
-        }
-
-        if ($record?->template instanceof DocTemplate) {
-            return $record->template;
-        }
-
-        if (! is_string($docType) || $docType === '') {
-            return null;
-        }
-
-        /** @var Builder<DocTemplate> $query */
-        $query = OwnerUiScope::apply(DocTemplate::query(), includeGlobal: false)
-            ->where('doc_type', $docType)
-            ->where('is_default', true);
-
-        /** @var DocTemplate|null */
-        return $query->first();
+        return app(TemplatesApi::class)->templateUsesBlock(
+            is_string($templateId) && $templateId !== '' ? $templateId : null,
+            $record?->doc_template_id,
+            is_string($docType) && $docType !== '' ? $docType : null,
+            $blockType->value,
+        );
     }
 }

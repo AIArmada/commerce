@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Resources\DocSequenceResource\Pages;
 
-use AIArmada\Docs\Contracts\DocumentSequenceSettings;
-use AIArmada\Docs\Features\Numbering\Models\DocSequence;
+use AIArmada\Docs\Features\Numbering\Api\NumberingApi;
 use AIArmada\FilamentDocs\Resources\DocSequenceResource;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
@@ -19,8 +18,8 @@ final class EditDocSequence extends EditRecord
     {
         return [
             Actions\DeleteAction::make()
-                ->using(function (DocSequence $record): bool {
-                    app(DocumentSequenceSettings::class)->remove([(string) $record->getKey()]);
+                ->using(function (Model $record): bool {
+                    app(NumberingApi::class)->deleteSequences([(string) $record->getKey()]);
 
                     return true;
                 }),
@@ -29,8 +28,9 @@ final class EditDocSequence extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        abort_unless($record instanceof DocSequence, 404);
-        app(DocumentSequenceSettings::class)->update((string) $record->getKey(), $data);
+        $modelClass = static::getResource()::getModel();
+        abort_unless($record instanceof $modelClass, 404);
+        app(NumberingApi::class)->updateSequence((string) $record->getKey(), $data);
 
         return $record->refresh();
     }

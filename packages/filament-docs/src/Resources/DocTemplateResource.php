@@ -6,7 +6,8 @@ namespace AIArmada\FilamentDocs\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
-use AIArmada\Docs\Features\Templates\Models\DocTemplate;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use AIArmada\Docs\Features\Templates\Api\TemplatesApi;
 use AIArmada\FilamentDocs\Resources\DocTemplateResource\Pages\CreateDocTemplate;
 use AIArmada\FilamentDocs\Resources\DocTemplateResource\Pages\EditDocTemplate;
 use AIArmada\FilamentDocs\Resources\DocTemplateResource\Pages\ListDocTemplates;
@@ -26,7 +27,13 @@ use UnitEnum;
 
 final class DocTemplateResource extends Resource
 {
-    protected static ?string $model = DocTemplate::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(TemplatesApi::class)->templateModelClass());
+    }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';
 
@@ -103,7 +110,7 @@ final class DocTemplateResource extends Resource
     public static function getNavigationBadge(): ?string
     {
         $count = (int) OwnerCache::remember(
-            OwnerUiScope::resolveOwner(DocTemplate::class),
+            OwnerUiScope::resolveOwner(static::getModel()),
             'filament-docs.nav-badge.templates-count',
             30,
             static fn (): int => static::getEloquentQuery()->count(),
@@ -127,12 +134,8 @@ final class DocTemplateResource extends Resource
         return config('filament-docs.resources.navigation_sort.doc_templates', 20);
     }
 
-    /**
-     * @return Builder<DocTemplate>
-     */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<DocTemplate> $query */
         $query = parent::getEloquentQuery();
 
         return OwnerUiScope::apply($query, includeGlobal: false);

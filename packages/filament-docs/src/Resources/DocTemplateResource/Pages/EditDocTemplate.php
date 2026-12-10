@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Resources\DocTemplateResource\Pages;
 
-use AIArmada\Docs\Contracts\DocumentTemplates;
-use AIArmada\Docs\Features\Templates\Models\DocTemplate;
+use AIArmada\Docs\Features\Templates\Api\TemplatesApi;
 use AIArmada\FilamentDocs\Resources\DocTemplateResource;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
@@ -23,8 +22,8 @@ final class EditDocTemplate extends EditRecord
                 ->icon(Heroicon::OutlinedEye),
             Actions\DeleteAction::make()
                 ->icon(Heroicon::OutlinedTrash)
-                ->using(function (DocTemplate $record): bool {
-                    app(DocumentTemplates::class)->remove((string) $record->getKey());
+                ->using(function (Model $record): bool {
+                    app(TemplatesApi::class)->deleteTemplate((string) $record->getKey());
 
                     return true;
                 }),
@@ -33,8 +32,9 @@ final class EditDocTemplate extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        abort_unless($record instanceof DocTemplate, 404);
-        app(DocumentTemplates::class)->update((string) $record->getKey(), $data);
+        $modelClass = static::getResource()::getModel();
+        abort_unless($record instanceof $modelClass, 404);
+        app(TemplatesApi::class)->updateTemplate((string) $record->getKey(), $data);
 
         return $record->refresh();
     }

@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\FilamentDocs\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\Docs\Contracts\DocumentSequenceSettings;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Docs\Data\DocType;
 use AIArmada\Docs\Enums\ResetFrequency;
-use AIArmada\Docs\Features\Numbering\Models\DocSequence;
+use AIArmada\Docs\Features\Numbering\Api\NumberingApi;
 use AIArmada\FilamentDocs\Support\DocPermissions;
 use BackedEnum;
 use Filament\Actions\BulkAction;
@@ -35,7 +35,13 @@ use UnitEnum;
 
 final class DocSequenceResource extends Resource
 {
-    protected static ?string $model = DocSequence::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(NumberingApi::class)->sequenceModelClass());
+    }
 
     protected static ?string $tenantOwnershipRelationshipName = 'owner';
 
@@ -151,11 +157,11 @@ final class DocSequenceResource extends Resource
                     ->schema([
                         Text::make('preview')
                             ->content(function ($record): string {
-                                if (! $record) {
+                                if (! $record instanceof Model) {
                                     return 'Save to see preview';
                                 }
 
-                                return 'Next number: ' . $record->previewNextNumber();
+                                return 'Next number: ' . app(NumberingApi::class)->previewNextNumber((string) $record->getKey());
                             }),
                     ]),
             ]);
@@ -217,7 +223,7 @@ final class DocSequenceResource extends Resource
                         ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT_SEQUENCE, 'delete'))
                         ->action(function (Collection $records): void {
                             abort_unless(DocPermissions::allows(DocPermissions::DOCUMENT_SEQUENCE, 'delete'), 403);
-                            app(DocumentSequenceSettings::class)->remove(array_values(array_map('strval', $records->modelKeys())));
+                            app(NumberingApi::class)->deleteSequences(array_values(array_map('strval', $records->modelKeys())));
                         }),
                 ]),
             ]);
@@ -247,12 +253,8 @@ final class DocSequenceResource extends Resource
         return config('filament-docs.resources.navigation_sort.sequences', 90);
     }
 
-    /**
-     * @return Builder<DocSequence>
-     */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<DocSequence> $query */
         $query = parent::getEloquentQuery();
 
         return OwnerUiScope::apply($query, includeGlobal: false);

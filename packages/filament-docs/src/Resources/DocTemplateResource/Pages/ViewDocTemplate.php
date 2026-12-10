@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentDocs\Resources\DocTemplateResource\Pages;
 
-use AIArmada\Docs\Contracts\DocumentTemplates;
-use AIArmada\Docs\Features\Templates\Models\DocTemplate;
+use AIArmada\Docs\Features\Templates\Api\TemplatesApi;
 use AIArmada\FilamentDocs\Resources\DocTemplateResource;
 use Filament\Actions;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 
 final class ViewDocTemplate extends ViewRecord
 {
@@ -26,12 +26,12 @@ final class ViewDocTemplate extends ViewRecord
                 ->label('Set as Default')
                 ->icon(Heroicon::OutlinedStar)
                 ->color('warning')
-                ->authorize(fn (DocTemplate $record): bool => DocTemplateResource::canEdit($record))
-                ->visible(fn (DocTemplate $record): bool => ! $record->is_default)
+                ->authorize(fn (Model $record): bool => DocTemplateResource::canEdit($record))
+                ->visible(fn (Model $record): bool => ! (bool) $record->getAttribute('is_default'))
                 ->requiresConfirmation()
-                ->action(function (DocTemplate $record): void {
+                ->action(function (Model $record): void {
                     abort_unless(DocTemplateResource::canEdit($record), 403);
-                    app(DocumentTemplates::class)->setDefault((string) $record->getKey());
+                    app(TemplatesApi::class)->setDefaultTemplate((string) $record->getKey());
                     Notification::make()
                         ->title('Template set as default')
                         ->success()
@@ -39,14 +39,14 @@ final class ViewDocTemplate extends ViewRecord
                 }),
 
             Actions\Action::make('delete')
-                ->authorize(fn (DocTemplate $record): bool => DocTemplateResource::canDelete($record))
+                ->authorize(fn (Model $record): bool => DocTemplateResource::canDelete($record))
                 ->label('Delete')
                 ->icon(Heroicon::OutlinedTrash)
                 ->color('danger')
                 ->requiresConfirmation()
-                ->action(function (DocTemplate $record): void {
+                ->action(function (Model $record): void {
                     abort_unless(DocTemplateResource::canDelete($record), 403);
-                    app(DocumentTemplates::class)->remove((string) $record->getKey());
+                    app(TemplatesApi::class)->deleteTemplate((string) $record->getKey());
                 }),
         ];
     }
