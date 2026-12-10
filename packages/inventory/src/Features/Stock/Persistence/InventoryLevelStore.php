@@ -37,6 +37,16 @@ final readonly class InventoryLevelStore
         return $level;
     }
 
+    /** @param array<string, mixed> $values */
+    public function getOrCreateForIdentity(string $inventoryableType, string $inventoryableId, string $locationId, array $values = []): InventoryLevel
+    {
+        return InventoryLevel::query()->firstOrCreate([
+            'inventoryable_type' => $inventoryableType,
+            'inventoryable_id' => $inventoryableId,
+            'location_id' => $locationId,
+        ], $values);
+    }
+
     public function saveBalances(InventoryLevel $level, int $onHand, int $reserved): bool
     {
         if ($onHand < $reserved || $reserved < 0) {
