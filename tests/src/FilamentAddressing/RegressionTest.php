@@ -6,6 +6,7 @@ use AIArmada\Addressing\Contracts\CountryAddressProfile;
 use AIArmada\Addressing\Contracts\CountryDatasetSeeder;
 use AIArmada\Addressing\Data\AddressHierarchyDefinition;
 use AIArmada\Addressing\Data\AddressLevelDefinition;
+use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
@@ -51,7 +52,9 @@ beforeEach(function (): void {
 });
 
 it('creates addresses with the configured model override', function (): void {
-    config()->set('filament-addressing.resources.addresses.model', RepairCustomAddress::class);
+    $modelClass = app(AddressAdminApi::class)->addressModelClass();
+    $originalModel = config('filament-addressing.resources.addresses.model');
+    config()->set('filament-addressing.resources.addresses.model', $modelClass);
 
     $owner = User::factory()->create();
     $page = app(CreateAddress::class);
@@ -67,25 +70,34 @@ it('creates addresses with the configured model override', function (): void {
     $method->setAccessible(true);
 
     try {
+        expect(AddressResource::getModel())->toBe($modelClass);
+
         $address = OwnerContext::withOwner(
             $owner,
             fn (): Address => $method->invoke($page, ['line1' => 'Override check', 'country_code' => 'MY']),
         );
 
-        expect($address)->toBeInstanceOf(RepairCustomAddress::class)
+        expect(get_class($address))->toBe($modelClass)
             ->and($address->getAttribute('line1'))->toBe('Override check');
     } finally {
-        config()->set('filament-addressing.resources.addresses.model', Address::class);
+        config()->set('filament-addressing.resources.addresses.model', $originalModel);
     }
 });
 
 it('resolves the address exporter model from config and scopes exports to the owner', function (): void {
-    config()->set('filament-addressing.resources.addresses.model', RepairCustomAddress::class);
+    $modelClass = app(AddressAdminApi::class)->addressModelClass();
+    $originalModel = config('filament-addressing.resources.addresses.model');
 
     try {
-        expect(AddressExporter::getModel())->toBe(RepairCustomAddress::class);
+        config()->set('filament-addressing.resources.addresses.model', null);
+
+        expect(AddressExporter::getModel())->toBe($modelClass);
+
+        config()->set('filament-addressing.resources.addresses.model', $modelClass);
+
+        expect(AddressExporter::getModel())->toBe($modelClass);
     } finally {
-        config()->set('filament-addressing.resources.addresses.model', Address::class);
+        config()->set('filament-addressing.resources.addresses.model', $originalModel);
     }
 
     $ownerA = User::factory()->create();
@@ -329,8 +341,6 @@ it('AUD#B1 offers only active areas on the postcode form', function (): void {
 
     expect($search($get, 'Area'))->toBe([AddressArea::query()->where('name', 'Active Area')->value('id') => 'Active Area']);
 });
-
-class RepairCustomAddress extends Address {}
 
 class RepairWildcardProfile implements CountryAddressProfile
 {
