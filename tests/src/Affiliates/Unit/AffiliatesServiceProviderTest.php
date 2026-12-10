@@ -101,6 +101,15 @@ it('skips cart and voucher integrations when their features are disabled', funct
         ->and($registry->calls)->toBe(0);
 });
 
+it('registers exactly one affiliate link click listener through the application boot lifecycle', function (): void {
+    $listeners = Event::getRawListeners()[LinkClicked::class] ?? [];
+
+    expect(array_values(array_filter(
+        $listeners,
+        static fn (mixed $listener): bool => $listener === IncrementAffiliateLinkClicks::class,
+    )))->toHaveCount(1);
+});
+
 it('registers the commission listener only when commission tracking is enabled', function (): void {
     config()->set('affiliates.features.cart_integration.enabled', false);
     config()->set('affiliates.features.voucher_integration.enabled', false);
@@ -110,7 +119,6 @@ it('registers the commission listener only when commission tracking is enabled',
     Event::shouldReceive('listen')
         ->once()
         ->with(CommissionAttributionRequired::class, RecordCommissionForOrder::class);
-    Event::shouldReceive('listen')->once()->with(LinkClicked::class, IncrementAffiliateLinkClicks::class);
     Event::shouldReceive('listen')
         ->once()
         ->with(AffiliateProgramJoined::class, NotifyProgramJoined::class);
@@ -131,7 +139,6 @@ it('does not register the commission listener when commission tracking is disabl
     config()->set('affiliates.features.commission_tracking.enabled', false);
     config()->set('affiliates.cookies.enabled', false);
 
-    Event::shouldReceive('listen')->once()->with(LinkClicked::class, IncrementAffiliateLinkClicks::class);
     Event::shouldReceive('listen')
         ->once()
         ->with(AffiliateProgramJoined::class, NotifyProgramJoined::class);
