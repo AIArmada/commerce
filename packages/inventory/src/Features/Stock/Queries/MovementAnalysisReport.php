@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Inventory\Features\Stock\Queries;
 
-use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\Inventory\Enums\MovementType;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
@@ -37,7 +36,7 @@ final readonly class MovementAnalysisReport
             InventoryOwnerScope::applyToMovementQuery($query);
         }
 
-        $movements = $query->toBase()->get()->keyBy('type');
+        $movements = $query->get()->keyBy('type');
 
         return [
             'receipts' => (int) ($movements->get(MovementType::Receipt->value)->total ?? 0),
@@ -90,7 +89,7 @@ final readonly class MovementAnalysisReport
         }
 
         /** @var Collection<int, array{movement_type: string, count: int, total_quantity: int, total_value: int}> $summary */
-        $summary = $query->toBase()->get()
+        $summary = $query->get()
             ->map(fn ($row): array => [
                 'movement_type' => (string) $row->type,
                 'count' => (int) $row->count,
@@ -132,7 +131,7 @@ final readonly class MovementAnalysisReport
             InventoryOwnerScope::applyToMovementQuery($movementsQuery);
         }
 
-        $movements = $movementsQuery->toBase()->get()->groupBy('date');
+        $movements = $movementsQuery->get()->groupBy('date');
 
         $dates = collect();
         $current = $startDate->startOfDay();
@@ -193,7 +192,7 @@ final readonly class MovementAnalysisReport
             InventoryOwnerScope::applyToMovementQuery($query);
         }
 
-        return $query->toBase()->get()
+        return $query->get()
             ->map(fn ($row): array => [
                 'inventoryable_type' => (string) $row->inventoryable_type,
                 'inventoryable_id' => (string) $row->inventoryable_id,
@@ -219,7 +218,6 @@ final readonly class MovementAnalysisReport
         int $minDaysSinceMovement = 30,
     ): Collection {
         $cutoffDate = CarbonImmutable::now()->subDays($minDaysSinceMovement);
-        $levelsTable = config('inventory.database.tables.levels', 'inventory_levels');
 
         $lastMovements = InventoryMovement::query()
             ->select([
@@ -235,28 +233,28 @@ final readonly class MovementAnalysisReport
 
         $query = InventoryLevel::query()
             ->select([
-                "{$levelsTable}.inventoryable_type",
-                "{$levelsTable}.inventoryable_id",
-                new IdentifierExpression('SUM(%s) as current_quantity', [$levelsTable . '.quantity_on_hand']),
+                'inventory_levels.inventoryable_type',
+                'inventory_levels.inventoryable_id',
+                DB::raw('SUM(inventory_levels.quantity_on_hand) as current_quantity'),
                 'sku_last_movement.last_occurred_at',
             ])
-            ->where("{$levelsTable}.quantity_on_hand", '>', 0)
-            ->leftJoinSub($lastMovements, 'sku_last_movement', function (JoinClause $join) use ($levelsTable): void {
-                $join->on('sku_last_movement.inventoryable_type', '=', "{$levelsTable}.inventoryable_type")
-                    ->on('sku_last_movement.inventoryable_id', '=', "{$levelsTable}.inventoryable_id");
+            ->where('inventory_levels.quantity_on_hand', '>', 0)
+            ->leftJoinSub($lastMovements, 'sku_last_movement', function (JoinClause $join): void {
+                $join->on('sku_last_movement.inventoryable_type', '=', 'inventory_levels.inventoryable_type')
+                    ->on('sku_last_movement.inventoryable_id', '=', 'inventory_levels.inventoryable_id');
             })
             ->where(function (Builder $query) use ($cutoffDate): void {
                 $query->whereNull('sku_last_movement.last_occurred_at')
                     ->orWhere('sku_last_movement.last_occurred_at', '<', $cutoffDate);
             })
             ->groupBy(
-                "{$levelsTable}.inventoryable_type",
-                "{$levelsTable}.inventoryable_id",
+                'inventory_levels.inventoryable_type',
+                'inventory_levels.inventoryable_id',
                 'sku_last_movement.last_occurred_at'
             )
             ->orderByRaw('sku_last_movement.last_occurred_at ASC NULLS FIRST')
-            ->orderBy("{$levelsTable}.inventoryable_type")
-            ->orderBy("{$levelsTable}.inventoryable_id")
+            ->orderBy('inventory_levels.inventoryable_type')
+            ->orderBy('inventory_levels.inventoryable_id')
             ->limit(max(0, $limit));
 
         $query = InventoryOwnerScope::applyToLocationQuery($query);
@@ -264,7 +262,7 @@ final readonly class MovementAnalysisReport
         $now = CarbonImmutable::now();
 
         /** @var Collection<int, array{inventoryable_type: string, inventoryable_id: string, current_quantity: int, last_movement_at: string|null, days_since_movement: int}> $slowMovers */
-        $slowMovers = $query->toBase()->get()->map(static function ($row) use ($now): array {
+        $slowMovers = $query->get()->map(static function ($row) use ($now): array {
             $lastOccurredAt = $row->last_occurred_at;
 
             return [
@@ -309,7 +307,7 @@ final readonly class MovementAnalysisReport
             InventoryOwnerScope::applyToMovementQuery($movementQuery);
         }
 
-        $totals = $movementQuery->toBase()
+        $totals = $movementQuery
             ->selectRaw('type, SUM(ABS(quantity)) as total')
             ->groupBy('type')
             ->pluck('total', 'type');
@@ -363,7 +361,7 @@ final readonly class MovementAnalysisReport
         $delta = 'COALESCE(quantity_after - quantity_before, quantity)';
 
         /** @var Collection<int, array{reason: string, count: int, total_positive: int, total_negative: int, net_adjustment: int}> $analysis */
-        $analysis = $query->toBase()
+        $analysis = $query
             ->selectRaw("COALESCE(reason, 'unknown') as reason")
             ->selectRaw('COUNT(*) as count')
             ->selectRaw("SUM(CASE WHEN {$delta} > 0 THEN {$delta} ELSE 0 END) as total_positive")

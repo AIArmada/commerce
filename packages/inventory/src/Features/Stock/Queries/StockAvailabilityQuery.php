@@ -57,15 +57,15 @@ final readonly class StockAvailabilityQuery implements StockAvailability
             })
                 ->whereHas('location', fn (Builder $query): Builder => ($exactOwner ? InventoryOwnerScope::forMutation($query) : InventoryOwnerScope::applyToLocationQuery($query))->where('is_active', true))
                 ->select(['inventoryable_type', 'inventoryable_id', 'location_id'])
-                ->selectRaw('SUM(CASE WHEN quantity_on_hand > quantity_reserved THEN quantity_on_hand - quantity_reserved ELSE 0 END) as available')
+                ->selectRaw('SUM(CASE WHEN quantity_on_hand > quantity_reserved THEN quantity_on_hand - quantity_reserved ELSE 0 END) as available_total')
                 ->groupBy('inventoryable_type', 'inventoryable_id', 'location_id');
 
-            foreach ($query->toBase()->cursor() as $row) {
+            foreach ($query->get() as $row) {
                 yield [
                     'type' => (string) $row->inventoryable_type,
                     'id' => (string) $row->inventoryable_id,
                     'location_id' => (string) $row->location_id,
-                    'available' => (int) $row->available,
+                    'available' => (int) $row->available_total,
                 ];
             }
         }

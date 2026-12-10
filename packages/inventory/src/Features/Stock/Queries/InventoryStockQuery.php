@@ -29,9 +29,8 @@ final readonly class InventoryStockQuery
                 ->whereHas('location', fn (Builder $query): Builder => InventoryOwnerScope::applyToLocationQuery($query)->where('is_active', true))
         )
             ->select('location_id')
-            ->selectRaw($this->availableAggregateExpression() . ' as available_total')
+            ->selectRaw('SUM(CASE WHEN quantity_on_hand > quantity_reserved THEN quantity_on_hand - quantity_reserved ELSE 0 END) as available_total')
             ->groupBy('location_id')
-            ->toBase()
             ->get();
 
         $availability = [];
@@ -55,7 +54,7 @@ final readonly class InventoryStockQuery
                 ->where('inventoryable_type', $inventoryableType)
                 ->where('inventoryable_id', $inventoryableId)
                 ->whereHas('location', fn (Builder $query): Builder => InventoryOwnerScope::applyToLocationQuery($query)->where('is_active', true))
-        )->sum(DB::raw($this->availablePerLevelExpression()));
+        )->sum(DB::raw('CASE WHEN quantity_on_hand > quantity_reserved THEN quantity_on_hand - quantity_reserved ELSE 0 END'));
 
         return (int) $total;
     }
@@ -107,9 +106,8 @@ final readonly class InventoryStockQuery
                     ->whereHas('location', fn (Builder $query): Builder => InventoryOwnerScope::applyToLocationQuery($query)->where('is_active', true))
             )
                 ->select('inventoryable_type', 'inventoryable_id')
-                ->selectRaw($this->availableAggregateExpression() . ' as available_total')
+                ->selectRaw('SUM(CASE WHEN quantity_on_hand > quantity_reserved THEN quantity_on_hand - quantity_reserved ELSE 0 END) as available_total')
                 ->groupBy('inventoryable_type', 'inventoryable_id')
-                ->toBase()
                 ->get();
 
             foreach ($rows as $row) {
@@ -122,23 +120,6 @@ final readonly class InventoryStockQuery
         }
 
         return $totals;
-    }
-
-    /**
-     * Per-level available quantity, mirroring InventoryLevel::available
-     * (never negative) in portable SQL.
-     *
-     * @return literal-string
-     */
-    private function availablePerLevelExpression(): string
-    {
-        return 'CASE WHEN quantity_on_hand > quantity_reserved THEN quantity_on_hand - quantity_reserved ELSE 0 END';
-    }
-
-    /** @return literal-string */
-    private function availableAggregateExpression(): string
-    {
-        return 'SUM(' . $this->availablePerLevelExpression() . ')';
     }
 
     public function getTotalOnHand(Model $model): int
@@ -165,7 +146,7 @@ final readonly class InventoryStockQuery
                 ->where('inventoryable_type', $model->getMorphClass())
                 ->where('inventoryable_id', $model->getKey())
                 ->whereHas('location', fn (Builder $location): Builder => InventoryOwnerScope::applyToLocationQuery($location)->where('is_active', true))
-        )->whereRaw($this->availablePerLevelExpression() . ' <= ?', [$threshold])->exists();
+        )->whereRaw('CASE WHEN quantity_on_hand > quantity_reserved THEN quantity_on_hand - quantity_reserved ELSE 0 END <= ?', [$threshold])->exists();
     }
 
     public function getLevel(Model $model, string $locationId): ?InventoryLevel

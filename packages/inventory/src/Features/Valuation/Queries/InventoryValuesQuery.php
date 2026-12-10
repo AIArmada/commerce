@@ -32,7 +32,6 @@ final readonly class InventoryValuesQuery implements InventoryValues
         }
 
         return CostArithmetic::fromDatabase($this->layers($method, $currency)
-            ->toBase()
             ->sum(DB::raw('remaining_quantity * unit_cost_minor')));
     }
 
@@ -52,7 +51,6 @@ final readonly class InventoryValuesQuery implements InventoryValues
 
         return $this->layers($method, $currency)
             ->whereNotNull('location_id')
-            ->toBase()
             ->selectRaw('location_id, SUM(remaining_quantity * unit_cost_minor) AS total_value')
             ->groupBy('location_id')
             ->pluck('total_value', 'location_id')
@@ -73,7 +71,6 @@ final readonly class InventoryValuesQuery implements InventoryValues
         }
 
         return array_values($this->layers($method, $currency)
-            ->toBase()
             ->select('inventoryable_type', 'inventoryable_id')
             ->selectRaw('SUM(remaining_quantity * unit_cost_minor) AS total_value')
             ->selectRaw('SUM(SUM(remaining_quantity * unit_cost_minor)) OVER () AS overall_value')
@@ -118,7 +115,6 @@ final readonly class InventoryValuesQuery implements InventoryValues
                         });
                     }
                 })
-                ->toBase()
                 ->select('inventoryable_type', 'inventoryable_id', 'location_id')
                 ->selectRaw('SUM(remaining_quantity * unit_cost_minor) AS total_value')
                 ->groupBy('inventoryable_type', 'inventoryable_id', 'location_id')

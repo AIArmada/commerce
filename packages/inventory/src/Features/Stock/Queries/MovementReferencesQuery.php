@@ -24,7 +24,6 @@ final readonly class MovementReferencesQuery implements MovementReferences
                 ->whereIn('reference', $chunk)
                 ->select(['reference', 'owner_type', 'owner_id'])
                 ->distinct()
-                ->toBase()
                 ->get();
 
             foreach ($rows as $row) {

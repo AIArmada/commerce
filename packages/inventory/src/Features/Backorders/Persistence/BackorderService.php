@@ -283,7 +283,6 @@ final class BackorderService
         $this->applyOwnerScopeToBackorderQuery($openBackordersQuery);
 
         $aggregate = (clone $openBackordersQuery)
-            ->toBase()
             ->selectRaw('COUNT(*) AS total_open')
             ->selectRaw('COALESCE(SUM(quantity_requested - quantity_fulfilled - quantity_cancelled), 0) AS total_quantity')
             ->selectRaw('SUM(CASE WHEN promised_at IS NOT NULL AND promised_at < ? THEN 1 ELSE 0 END) AS overdue', [CarbonImmutable::now()])
@@ -296,7 +295,6 @@ final class BackorderService
         }
 
         $priorityRows = (clone $openBackordersQuery)
-            ->toBase()
             ->select('priority')
             ->selectRaw('COUNT(*) AS aggregate')
             ->groupBy('priority')

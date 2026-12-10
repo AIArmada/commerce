@@ -16,7 +16,6 @@ final readonly class StockHealthQuery implements StockHealth
     {
         $counts = InventoryOwnerScope::applyToLocationQuery(InventoryLevel::query())
             ->whereHas('location', fn (Builder $query): Builder => InventoryOwnerScope::applyToLocationQuery($query)->where('is_active', true))
-            ->toBase()
             ->selectRaw('COUNT(CASE WHEN quantity_on_hand - quantity_reserved <= 0 THEN 1 END) AS out_of_stock')
             ->selectRaw('COUNT(CASE WHEN quantity_on_hand - quantity_reserved > 0 AND quantity_on_hand - quantity_reserved <= ? THEN 1 END) AS low_stock', [$threshold])
             ->first();

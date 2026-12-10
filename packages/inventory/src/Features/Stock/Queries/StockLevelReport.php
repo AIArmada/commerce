@@ -29,13 +29,11 @@ final readonly class StockLevelReport
         $locationTotals = InventoryOwnerScope::applyToLocationQuery(InventoryLocation::query())
             ->selectRaw('COUNT(*) as total_locations')
             ->selectRaw('SUM(CASE WHEN is_active = ? THEN 1 ELSE 0 END) as active_locations', [true])
-            ->toBase()
             ->first();
 
         $levelTotals = InventoryOwnerScope::applyToLocationQuery(InventoryLevel::query())
             ->selectRaw('COALESCE(SUM(quantity_on_hand), 0) as total_on_hand')
             ->selectRaw('COALESCE(SUM(quantity_reserved), 0) as total_reserved')
-            ->toBase()
             ->first();
 
         $distinctSkus = InventoryOwnerScope::applyToLocationQuery(InventoryLevel::query())
@@ -46,7 +44,7 @@ final readonly class StockLevelReport
             'total_locations' => (int) ($locationTotals->total_locations ?? 0),
             'active_locations' => (int) ($locationTotals->active_locations ?? 0),
             'total_skus' => (int) DB::query()
-                ->fromSub($distinctSkus->toBase(), 'distinct_skus')
+                ->fromSub($distinctSkus, 'distinct_skus')
                 ->count(),
             'total_on_hand' => (int) ($levelTotals->total_on_hand ?? 0),
             'total_reserved' => (int) ($levelTotals->total_reserved ?? 0),
@@ -209,7 +207,7 @@ final readonly class StockLevelReport
         )->select('inventoryable_type', 'inventoryable_id')->distinct();
 
         $belowReorderPoint = DB::query()
-            ->fromSub($belowReorderPointQuery->toBase(), 'reorder_items')
+            ->fromSub($belowReorderPointQuery, 'reorder_items')
             ->count();
 
         $counts = app(ReorderSuggestionCounts::class)->counts((string) config('inventory.defaults.currency', 'MYR'));
@@ -255,7 +253,7 @@ final readonly class StockLevelReport
                 ->limit(max(0, $limit))
         );
 
-        return $query->toBase()->get()
+        return $query->get()
             ->map(fn ($row): array => [
                 'inventoryable_type' => (string) $row->inventoryable_type,
                 'inventoryable_id' => (string) $row->inventoryable_id,
@@ -306,7 +304,7 @@ final readonly class StockLevelReport
                 ->limit($limit)
         );
 
-        $rows = $query->toBase()->get();
+        $rows = $query->get();
 
         if ($rows->isEmpty()) {
             return collect();
@@ -370,7 +368,6 @@ final readonly class StockLevelReport
             ->selectRaw('SUM(ABS(quantity)) as total_variance')
             ->selectRaw('AVG(CASE WHEN quantity_before > 0 THEN ABS(quantity) * 100.0 / quantity_before WHEN quantity_before = 0 AND quantity = 0 THEN 0.0 ELSE NULL END) as avg_variance_percentage')
             ->selectRaw('COUNT(CASE WHEN quantity_before IS NULL OR (quantity_before = 0 AND quantity <> 0) THEN 1 END) as undefined_variance_counts')
-            ->toBase()
             ->first();
 
         $totalCounts = (int) ($aggregate->total_counts ?? 0);

@@ -123,8 +123,11 @@ final readonly class EloquentStockApi implements StockApi
 
     public function searchLocations(string $search, ?string $excludeLocationId = null): array
     {
-        $query = InventoryOwnerScope::forMutation(InventoryLocation::query())
-            ->when($excludeLocationId !== null, fn (Builder $query): Builder => $query->whereNot('id', $excludeLocationId));
+        $query = InventoryOwnerScope::forMutation(InventoryLocation::query());
+
+        if ($excludeLocationId !== null) {
+            $query->whereNot('id', $excludeLocationId);
+        }
         LikeSearch::whereLike($query, 'name', LikeSearch::contains($search));
 
         /** @var array<string, string> $options */
@@ -168,7 +171,7 @@ final readonly class EloquentStockApi implements StockApi
         return $this->levelQuery()
             ->where(function (Builder $query) use ($search): void {
                 $query->whereRaw(
-                    'CAST(inventoryable_id AS TEXT) ILIKE ? ' . LikeSearch::escapeClause(),
+                    'CAST(inventoryable_id AS TEXT) ILIKE ?',
                     [LikeSearch::contains($search)],
                 );
 

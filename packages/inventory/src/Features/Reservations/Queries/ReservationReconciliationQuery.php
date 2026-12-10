@@ -25,7 +25,6 @@ final readonly class ReservationReconciliationQuery implements ReservationReconc
         $operationCounts = (clone $operations)->select('status')
             ->selectRaw('COUNT(*) as total')
             ->groupBy('status')
-            ->toBase()
             ->pluck('total', 'status');
 
         $completedWithoutMovement = 0;
@@ -34,7 +33,6 @@ final readonly class ReservationReconciliationQuery implements ReservationReconc
         (clone $operations)
             ->where('status', InventoryOperation::STATUS_COMPLETED)
             ->select(['id', 'order_id', 'owner_type', 'owner_id'])
-            ->toBase()
             ->chunkById(200, function ($rows) use (&$completedWithoutMovement, $ownerScoped): void {
                 $references = $rows->map(static fn ($row): string => (string) $row->order_id)->values()->all();
                 $matches = [];
@@ -63,7 +61,6 @@ final readonly class ReservationReconciliationQuery implements ReservationReconc
                 InventoryReservation::STATE_RESERVED,
                 now(),
             ])
-            ->toBase()
             ->first();
 
         return [

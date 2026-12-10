@@ -28,7 +28,7 @@ final readonly class StockKpiMetricsQuery implements StockKpiMetrics
             $query->where('inventoryable_type', $type)->where('inventoryable_id', $id);
         }
 
-        $counts = $query->toBase()
+        $counts = $query
             ->selectRaw('COALESCE(SUM(quantity), 0) AS quantity')
             ->selectRaw('COUNT(*) AS total')
             ->selectRaw("COUNT(CASE WHEN reason IS NULL OR reason <> 'partial' THEN 1 END) AS fulfilled")
@@ -57,7 +57,6 @@ final readonly class StockKpiMetricsQuery implements StockKpiMetrics
         $counts = $this->movements($start, $end)
             ->where('type', MovementType::Adjustment->value)
             ->where('reason', 'cycle_count')
-            ->toBase()
             ->selectRaw('COUNT(*) AS total')
             ->selectRaw('COUNT(CASE WHEN quantity = 0 THEN 1 END) AS accurate')
             ->first();
@@ -76,7 +75,7 @@ final readonly class StockKpiMetricsQuery implements StockKpiMetrics
             ->whereHas('location', fn (Builder $query): Builder => InventoryOwnerScope::applyToLocationQuery($query)->where('is_active', true))
             ->groupBy('inventoryable_type', 'inventoryable_id');
 
-        $counts = DB::query()->fromSub($levels->toBase(), 'grouped_skus')
+        $counts = DB::query()->fromSub($levels, 'grouped_skus')
             ->selectRaw('COUNT(*) AS total_skus')
             ->selectRaw('COUNT(CASE WHEN available > 0 AND available <= ? THEN 1 END) AS low_stock', [$threshold])
             ->selectRaw('COUNT(CASE WHEN available = 0 THEN 1 END) AS out_of_stock')
@@ -106,7 +105,7 @@ final readonly class StockKpiMetricsQuery implements StockKpiMetrics
             $query->where('from_location_id', $locationId);
         }
 
-        return (int) ($query->toBase()->selectRaw('COUNT(DISTINCT DATE(occurred_at)) AS days')->first()->days ?? 0);
+        return (int) ($query->selectRaw('COUNT(DISTINCT DATE(occurred_at)) AS days')->first()->days ?? 0);
     }
 
     /** @return Builder<InventoryMovement> */

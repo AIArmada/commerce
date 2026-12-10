@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Inventory\Features\Replenishment\Persistence;
 
-use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\Inventory\Enums\ReorderSuggestionStatus;
 use AIArmada\Inventory\Enums\ReorderUrgency;
 use AIArmada\Inventory\Features\Replenishment\Actions\AdvanceReorderSuggestion;
@@ -284,7 +283,6 @@ final class ReplenishmentService
         $this->applyOwnerScopeToSuggestionQuery($suggestionsQuery);
 
         $counts = (clone $suggestionsQuery)
-            ->toBase()
             ->selectRaw('COUNT(*) AS total')
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS pending', [ReorderSuggestionStatus::Pending->value])
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS approved', [ReorderSuggestionStatus::Approved->value])
@@ -295,15 +293,9 @@ final class ReplenishmentService
             ->where('status', ReorderSuggestionStatus::Ordered);
         $this->applyOwnerScopeToSuggestionQuery($orderedQuery);
 
-        $suggestionTable = (new InventoryReorderSuggestion)->getTable();
-        $leadtimeTable = (new InventorySupplierLeadtime)->getTable();
-
         $totalValue = (clone $suggestionsQuery)
-            ->leftJoin($leadtimeTable, $leadtimeTable . '.id', '=', $suggestionTable . '.supplier_leadtime_id')
-            ->sum(new IdentifierExpression('(%s * COALESCE(%s, 0))', [
-                $suggestionTable . '.suggested_quantity',
-                $leadtimeTable . '.unit_cost_minor',
-            ]));
+            ->leftJoin('inventory_supplier_leadtimes', 'inventory_supplier_leadtimes.id', '=', 'inventory_reorder_suggestions.supplier_leadtime_id')
+            ->sum(DB::raw('(inventory_reorder_suggestions.suggested_quantity * COALESCE(inventory_supplier_leadtimes.unit_cost_minor, 0))'));
 
         return [
             'pending' => (int) ($counts->pending ?? 0),

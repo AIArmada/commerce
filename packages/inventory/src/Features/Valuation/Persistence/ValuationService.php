@@ -274,11 +274,11 @@ final class ValuationService
                 $query->where('location_id', $locationId);
             }
 
-            $rows = $query->toBase()
+            $rows = $query
                 ->select('inventoryable_type', 'inventoryable_id', 'location_id')
                 ->selectRaw('SUM(remaining_quantity) AS quantity, SUM(remaining_quantity * unit_cost_minor) AS total_value')
                 ->groupBy('inventoryable_type', 'inventoryable_id', 'location_id')
-                ->cursor()
+                ->get()
                 ->map(static fn ($row): array => [
                     'inventoryable_type' => (string) $row->inventoryable_type,
                     'inventoryable_id' => (string) $row->inventoryable_id,

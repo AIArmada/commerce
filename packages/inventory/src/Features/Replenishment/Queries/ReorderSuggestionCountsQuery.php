@@ -20,7 +20,7 @@ final readonly class ReorderSuggestionCountsQuery implements ReorderSuggestionCo
             $query->whereNotNull('location_id');
         }
 
-        $counts = (clone $query)->toBase()
+        $counts = (clone $query)
             ->selectRaw('COUNT(CASE WHEN status = ? THEN 1 END) AS pending', [ReorderSuggestionStatus::Pending->value])
             ->selectRaw('COUNT(CASE WHEN status = ? THEN 1 END) AS approved', [ReorderSuggestionStatus::Approved->value])
             ->selectRaw('COUNT(CASE WHEN status = ? AND urgency = ? THEN 1 END) AS urgent', [ReorderSuggestionStatus::Pending->value, ReorderUrgency::Critical->value])
