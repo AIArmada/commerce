@@ -27,7 +27,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonInterface|null $updated_at
  * @property-read Affiliate $affiliate
  */
-class AffiliateOwnershipCapability extends Model
+final class AffiliateOwnershipCapability extends Model
 {
     use HasOwner;
     use HasOwnerScopeConfig;

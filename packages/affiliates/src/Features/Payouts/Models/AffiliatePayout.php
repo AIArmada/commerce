@@ -49,7 +49,7 @@ use Spatie\ModelStates\HasStates;
  * @property-read Model|null $payee
  * @property-read Model|null $owner
  */
-class AffiliatePayout extends Model implements Auditable
+final class AffiliatePayout extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasOwner {
@@ -128,7 +128,7 @@ class AffiliatePayout extends Model implements Auditable
     public function assertSingleAffiliateConversions(
         ?string $candidateAffiliateId = null,
         ?string $existingConversionId = null,
-        Model | string | null $owner = OwnerContext::CURRENT,
+        Model|string|null $owner = OwnerContext::CURRENT,
     ): void {
         $affiliateIds = collect(app(PayoutConversionIntegrity::class)->affiliateIds(
             (string) $this->getKey(),
@@ -143,7 +143,7 @@ class AffiliatePayout extends Model implements Auditable
         $expectedAffiliateId = null;
 
         if ($this->affiliate_payout_operation_id !== null) {
-            $scope = $owner === OwnerContext::CURRENT ? OwnerContext::resolveConfigured(static::ownerScopeConfig()) : $owner;
+            $scope = $owner === OwnerContext::CURRENT ? OwnerContext::resolveConfigured(self::ownerScopeConfig()) : $owner;
             $expectedAffiliateId = app(PayoutReservationReader::class)->affiliateIdForOperation(
                 $this->affiliate_payout_operation_id,
                 $scope instanceof Model ? $scope->getMorphClass() : null,
@@ -202,7 +202,7 @@ class AffiliatePayout extends Model implements Auditable
 
     protected static function booted(): void
     {
-        static::creating(function (self $payout): void {
+        self::creating(function (self $payout): void {
             if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
                 return;
             }
@@ -223,7 +223,7 @@ class AffiliatePayout extends Model implements Auditable
             }
         });
 
-        static::deleting(function (self $payout): void {
+        self::deleting(function (self $payout): void {
             if (! $payout->status->equals(PendingPayout::class)
                 || (int) $payout->total_minor !== 0
                 || (int) $payout->conversion_count !== 0
@@ -236,7 +236,7 @@ class AffiliatePayout extends Model implements Auditable
             }
         });
 
-        static::saving(function (self $payout): void {
+        self::saving(function (self $payout): void {
             if (! $payout->exists || ! $payout->isDirty('currency')) {
                 return;
             }
@@ -255,7 +255,7 @@ class AffiliatePayout extends Model implements Auditable
         return $this->cancelled_at !== null;
     }
 
-    public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
+    public function scopeForOwner(Builder $query, Model|string|null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
         if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return $query;

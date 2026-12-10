@@ -59,7 +59,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
-class AffiliateAttribution extends Model
+final class AffiliateAttribution extends Model
 {
     use HasOwner {
         scopeForOwner as baseScopeForOwner;
@@ -158,7 +158,7 @@ class AffiliateAttribution extends Model
         });
     }
 
-    public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
+    public function scopeForOwner(Builder $query, Model|string|null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
         if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return $query;
@@ -174,7 +174,7 @@ class AffiliateAttribution extends Model
 
     protected static function booted(): void
     {
-        static::creating(function (self $attribution): void {
+        self::creating(function (self $attribution): void {
             if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
                 return;
             }

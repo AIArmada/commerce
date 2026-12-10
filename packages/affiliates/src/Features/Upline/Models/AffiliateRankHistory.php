@@ -26,7 +26,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read AffiliateRank|null $fromRank
  * @property-read AffiliateRank|null $toRank
  */
-class AffiliateRankHistory extends Model implements Auditable
+final class AffiliateRankHistory extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasUuids;

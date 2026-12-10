@@ -30,7 +30,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read AffiliateProgram $program
  * @property-read Collection<int, AffiliateProgramMembership> $memberships
  */
-class AffiliateProgramTier extends Model implements Auditable
+final class AffiliateProgramTier extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasUuids;

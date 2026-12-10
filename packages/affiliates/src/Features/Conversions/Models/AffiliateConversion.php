@@ -74,7 +74,7 @@ use Spatie\ModelStates\HasStates;
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
-class AffiliateConversion extends Model
+final class AffiliateConversion extends Model
 {
     use HasOwner {
         scopeForOwner as baseScopeForOwner;
@@ -188,7 +188,7 @@ class AffiliateConversion extends Model
         ));
     }
 
-    public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
+    public function scopeForOwner(Builder $query, Model|string|null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
         if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return $query;
@@ -204,7 +204,7 @@ class AffiliateConversion extends Model
 
     protected static function booted(): void
     {
-        static::creating(function (self $conversion): void {
+        self::creating(function (self $conversion): void {
             self::stampConversionRate($conversion);
 
             if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
@@ -227,7 +227,7 @@ class AffiliateConversion extends Model
             }
         });
 
-        static::saving(function (self $conversion): void {
+        self::saving(function (self $conversion): void {
             if (! $conversion->isDirty(['affiliate_payout_id', 'affiliate_id', 'commission_currency'])
                 || $conversion->affiliate_payout_id === null) {
                 return;
@@ -243,7 +243,7 @@ class AffiliateConversion extends Model
             );
         });
 
-        static::saving(function (self $conversion): void {
+        self::saving(function (self $conversion): void {
             if (! $conversion->exists && $conversion->conversion_type !== 'adjustment' && config('affiliates.commissions.auto_approve', false)
                 && $conversion->status->equals(PendingConversion::class)) {
                 $conversion->status = new ApprovedConversion($conversion);

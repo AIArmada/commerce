@@ -26,7 +26,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property Carbon|null $updated_at
  * @property-read Collection<int, AffiliateSupportMessage> $messages
  */
-class AffiliateSupportTicket extends Model implements Auditable
+final class AffiliateSupportTicket extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasUuids;

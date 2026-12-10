@@ -23,7 +23,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonInterface|null $updated_at
  * @property-read AffiliatePayout $payout
  */
-class AffiliatePayoutEvent extends Model implements Auditable
+final class AffiliatePayoutEvent extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasUuids;

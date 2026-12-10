@@ -36,7 +36,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property string|null $owner_id
  * @property-read Model|null $owner
  */
-class AffiliateRank extends Model implements Auditable
+final class AffiliateRank extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasOwner {
@@ -125,7 +125,7 @@ class AffiliateRank extends Model implements Auditable
         return true;
     }
 
-    public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
+    public function scopeForOwner(Builder $query, Model|string|null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
         if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return $query;
@@ -141,7 +141,7 @@ class AffiliateRank extends Model implements Auditable
 
     protected static function booted(): void
     {
-        static::creating(function (self $rank): void {
+        self::creating(function (self $rank): void {
             if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
                 return;
             }

@@ -33,7 +33,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
-class AffiliateDailyStat extends Model
+final class AffiliateDailyStat extends Model
 {
     use HasOwner;
     use HasOwnerScopeConfig;
@@ -73,7 +73,7 @@ class AffiliateDailyStat extends Model
         'breakdown' => 'array',
     ];
 
-    public function setDateAttribute(DateTimeInterface | string $value): void
+    public function setDateAttribute(DateTimeInterface|string $value): void
     {
         $this->attributes['date'] = CarbonImmutable::parse($value)->toDateString();
     }

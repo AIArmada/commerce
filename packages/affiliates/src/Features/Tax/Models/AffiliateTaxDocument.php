@@ -29,7 +29,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-class AffiliateTaxDocument extends Model implements Auditable
+final class AffiliateTaxDocument extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasUuids;

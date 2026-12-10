@@ -84,7 +84,7 @@ use Spatie\ModelStates\HasStates;
  * @property-read Collection<int, Affiliate> $children
  * @property-read Model|null $owner
  */
-class Affiliate extends Model implements Auditable
+final class Affiliate extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasOwner {
@@ -228,7 +228,7 @@ class Affiliate extends Model implements Auditable
     }
 
     /** @param ContactMethodData|array<array-key, mixed> $data */
-    public function addContactMethod(ContactMethodData | array $data): Model
+    public function addContactMethod(ContactMethodData|array $data): Model
     {
         $created = app(ContactMethodsApi::class)->createContactMethod(
             $this->getMorphClass(),
@@ -243,7 +243,7 @@ class Affiliate extends Model implements Auditable
     }
 
     /** @param SocialProfileData|array<array-key, mixed> $data */
-    public function addSocialProfile(SocialProfileData | array $data): Model
+    public function addSocialProfile(SocialProfileData|array $data): Model
     {
         $created = app(SocialProfilesApi::class)->createSocialProfile(
             $this->getMorphClass(),
@@ -308,7 +308,7 @@ class Affiliate extends Model implements Auditable
         return $this->paused_at !== null;
     }
 
-    public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
+    public function scopeForOwner(Builder $query, Model|string|null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
         if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return $query;

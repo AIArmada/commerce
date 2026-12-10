@@ -44,7 +44,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonInterface|null $updated_at
  * @property-read AffiliateAttribution $attribution
  */
-class AffiliateTouchpoint extends Model
+final class AffiliateTouchpoint extends Model
 {
     use HasOwner;
     use HasOwnerScopeConfig;

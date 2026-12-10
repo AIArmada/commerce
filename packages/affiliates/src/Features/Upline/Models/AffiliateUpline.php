@@ -22,7 +22,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property string|null $owner_type
  * @property string|null $owner_id
  */
-class AffiliateUpline extends Model implements Auditable
+final class AffiliateUpline extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasOwner;

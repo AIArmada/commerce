@@ -21,7 +21,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read AffiliateSupportTicket $ticket
  */
-class AffiliateSupportMessage extends Model
+final class AffiliateSupportMessage extends Model
 {
     use HasUuids;
     use ScopesByTicketAffiliateOwner;

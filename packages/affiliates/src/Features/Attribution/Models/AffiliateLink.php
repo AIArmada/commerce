@@ -44,7 +44,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-class AffiliateLink extends Model implements Auditable
+final class AffiliateLink extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasUuids;
@@ -142,11 +142,11 @@ class AffiliateLink extends Model implements Auditable
 
     protected static function booted(): void
     {
-        static::creating(function (self $link): void {
+        self::creating(function (self $link): void {
             self::guardProgramReference($link);
         });
 
-        static::updating(function (self $link): void {
+        self::updating(function (self $link): void {
             self::guardProgramReference($link);
         });
     }

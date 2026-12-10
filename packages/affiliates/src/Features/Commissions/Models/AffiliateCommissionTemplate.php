@@ -33,7 +33,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
-class AffiliateCommissionTemplate extends Model implements Auditable
+final class AffiliateCommissionTemplate extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasOwner {
@@ -126,7 +126,7 @@ class AffiliateCommissionTemplate extends Model implements Auditable
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
-    public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
+    public function scopeForOwner(Builder $query, Model|string|null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
         if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
             return $query;
@@ -139,7 +139,7 @@ class AffiliateCommissionTemplate extends Model implements Auditable
 
     protected static function booted(): void
     {
-        static::creating(function (self $template): void {
+        self::creating(function (self $template): void {
             if (empty($template->slug)) {
                 $template->slug = Str::slug($template->name);
             }

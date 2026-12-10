@@ -31,7 +31,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property CarbonInterface|null $updated_at
  * @property-read Affiliate $affiliate
  */
-class AffiliateClaim extends Model
+final class AffiliateClaim extends Model
 {
     use HasOwner;
     use HasOwnerScopeConfig;
@@ -81,7 +81,7 @@ class AffiliateClaim extends Model
         return $this->status === 'active' && $this->revoked_at === null;
     }
 
-    public function belongsToClaimant(string $type, string | int $id): bool
+    public function belongsToClaimant(string $type, string|int $id): bool
     {
         return $this->claimant_type === $type && (string) $this->claimant_id === (string) $id;
     }

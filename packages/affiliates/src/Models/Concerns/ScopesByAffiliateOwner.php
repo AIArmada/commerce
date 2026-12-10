@@ -77,9 +77,10 @@ trait ScopesByAffiliateOwner
         }
 
         $config = OwnerScopeConfigFactory::fromConfig('affiliates.owner');
+        $ownerTable = $reference->table;
 
         return OwnerQuery::applyToQueryBuilder(
-            $connection->table($reference->table)->select($reference->keyColumn),
+            $connection->table($ownerTable)->select($reference->keyColumn),
             $owner,
             $includeGlobal,
             $config->ownerTypeColumn,

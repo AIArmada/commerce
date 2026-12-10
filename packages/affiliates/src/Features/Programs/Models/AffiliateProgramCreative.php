@@ -31,7 +31,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property Carbon|null $updated_at
  * @property-read AffiliateProgram|null $program
  */
-class AffiliateProgramCreative extends Model implements Auditable, HasMedia
+final class AffiliateProgramCreative extends Model implements Auditable, HasMedia
 {
     use HasCommerceAudit;
     use HasUuids;
@@ -84,7 +84,7 @@ class AffiliateProgramCreative extends Model implements Auditable, HasMedia
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
-    public function scopeForProgram(Builder $query, AffiliateProgram | string $program): Builder
+    public function scopeForProgram(Builder $query, AffiliateProgram|string $program): Builder
     {
         $programId = $program instanceof AffiliateProgram ? $program->getKey() : $program;
 
@@ -131,9 +131,9 @@ class AffiliateProgramCreative extends Model implements Auditable, HasMedia
         $parameters = array_filter(explode('&', $query ?? ''), static function (string $pair) use ($param): bool {
             return $pair !== '' && urldecode(explode('=', $pair, 2)[0]) !== $param;
         });
-        $parameters[] = rawurlencode($param) . '=' . rawurlencode($affiliateCode);
+        $parameters[] = rawurlencode($param).'='.rawurlencode($affiliateCode);
 
-        return $base . '?' . implode('&', $parameters) . ($fragment === null ? '' : '#' . $fragment);
+        return $base.'?'.implode('&', $parameters).($fragment === null ? '' : '#'.$fragment);
     }
 
     public function safeDestinationUrl(): ?string

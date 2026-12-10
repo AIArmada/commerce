@@ -26,7 +26,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-class AffiliateBalance extends Model implements Auditable
+final class AffiliateBalance extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasUuids;

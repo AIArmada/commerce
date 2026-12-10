@@ -35,7 +35,7 @@ use Illuminate\Support\Carbon;
  * @property-read AffiliateProgram $program
  * @property-read AffiliateProgramTier|null $tier
  */
-class AffiliateProgramMembership extends Pivot
+final class AffiliateProgramMembership extends Pivot
 {
     use HasUuids;
     use ScopesByAffiliateOwner;
@@ -125,11 +125,11 @@ class AffiliateProgramMembership extends Pivot
 
     protected static function booted(): void
     {
-        static::creating(function (self $membership): void {
+        self::creating(function (self $membership): void {
             self::guardProgramReferences($membership);
         });
 
-        static::updating(function (self $membership): void {
+        self::updating(function (self $membership): void {
             self::guardProgramReferences($membership);
         });
     }
