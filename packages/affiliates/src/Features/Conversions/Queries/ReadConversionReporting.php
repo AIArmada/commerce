@@ -14,17 +14,16 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateReportingReader;
 use AIArmada\Affiliates\States\Active;
-use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Collection;
 use LogicException;
-use stdClass;
 use Throwable;
 
 final readonly class ReadConversionReporting implements ConversionReportingReader
@@ -44,15 +43,15 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
 
     public function money(?DateTimeInterface $start = null, ?DateTimeInterface $end = null, ?string $affiliateId = null): array
     {
-        return $this->project($this->window($start, $end, $affiliateId)->toBase()
-            ->selectRaw($this->moneyExpression())
+        return $this->project($this->window($start, $end, $affiliateId)
+            ->selectRaw('commission_currency AS currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) AS conversions, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor')
             ->groupBy('commission_currency')->get());
     }
 
     public function byAffiliate(DateTimeInterface $start, DateTimeInterface $end): array
     {
-        return $this->project($this->window($start, $end)->toBase()
-            ->selectRaw('affiliate_id, MAX(affiliate_code) AS affiliate_code, ' . $this->moneyExpression())
+        return $this->project($this->window($start, $end)
+            ->selectRaw('affiliate_id, MAX(affiliate_code) AS affiliate_code, commission_currency AS currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) AS conversions, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor')
             ->groupBy('affiliate_id', 'commission_currency')->get());
     }
 
@@ -86,8 +85,8 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
                 "{$affiliatesTable}.id as affiliate_id",
                 "{$affiliatesTable}.name as affiliate_name",
                 "{$conversionsTable}.commission_currency as currency",
-                new IdentifierExpression('SUM(COALESCE(%s, 0)) as revenue_minor', ["{$conversionsTable}.value_minor"]),
-                new IdentifierExpression('COUNT(CASE WHEN %s IS NULL THEN %s END) as conversions', ["{$conversionsTable}.parent_conversion_id", "{$conversionsTable}.id"]),
+                new Expression('SUM(COALESCE(affiliate_conversions.value_minor, 0)) AS revenue_minor'),
+                new Expression('COUNT(CASE WHEN affiliate_conversions.parent_conversion_id IS NULL THEN affiliate_conversions.id END) AS conversions'),
                 $connection->raw('0 AS commission_minor'),
             ])
             ->whereBetween("{$conversionsTable}.occurred_at", [$start, $end])
@@ -130,16 +129,16 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
 
     public function byDay(DateTimeInterface $start, DateTimeInterface $end): array
     {
-        return $this->project($this->window($start, $end)->toBase()
-            ->selectRaw('DATE(occurred_at) AS date, ' . $this->moneyExpression())
+        return $this->project($this->window($start, $end)
+            ->selectRaw('DATE(occurred_at) AS date, commission_currency AS currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) AS conversions, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor')
             ->groupBy('date', 'commission_currency')->orderBy('date')->get());
     }
 
     public function bySubject(DateTimeInterface $start, DateTimeInterface $end): array
     {
         return $this->project($this->window($start, $end)
-            ->whereNotNull('subject_type')->whereNotNull('subject_key')->toBase()
-            ->selectRaw('subject_type, subject_key, MAX(subject_title_snapshot) AS subject_title_snapshot, ' . $this->moneyExpression())
+            ->whereNotNull('subject_type')->whereNotNull('subject_key')
+            ->selectRaw('subject_type, subject_key, MAX(subject_title_snapshot) AS subject_title_snapshot, commission_currency AS currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) AS conversions, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor')
             ->groupBy('subject_type', 'subject_key', 'commission_currency')->get());
     }
 
@@ -164,8 +163,7 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
                     }
                 }
             })
-            ->toBase()
-            ->select(new IdentifierExpression('%s AS source, %s AS campaign, COUNT(CASE WHEN %s IS NULL THEN 1 END) AS conversions', ["{$attributions}.source", "{$attributions}.campaign", "{$conversions}.parent_conversion_id"]))
+            ->selectRaw('source, campaign, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) AS conversions')
             ->groupBy("{$attributions}.source", "{$attributions}.campaign")->get();
 
         $sources = [];
@@ -245,19 +243,13 @@ final readonly class ReadConversionReporting implements ConversionReportingReade
         return $query;
     }
 
-    /** @return literal-string */
-    private function moneyExpression(): string
-    {
-        return 'commission_currency AS currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) AS conversions, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor';
-    }
-
     /**
-     * @param  Collection<int, stdClass>  $rows
+     * @param  Collection<int, object>  $rows
      * @return list<ConversionReportRow>
      */
     private function project(Collection $rows): array
     {
-        return array_values($rows->map(static fn (stdClass $row): ConversionReportRow => new ConversionReportRow(
+        return array_values($rows->map(static fn (object $row): ConversionReportRow => new ConversionReportRow(
             currency: isset($row->currency) ? (string) $row->currency : null,
             conversions: (int) $row->conversions,
             revenueMinor: (int) $row->revenue_minor,

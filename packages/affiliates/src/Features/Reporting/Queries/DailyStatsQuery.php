@@ -36,7 +36,6 @@ final readonly class DailyStatsQuery implements DailyStatsReader
 
         $rows = $query
             ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
-            ->toBase()
             ->selectRaw('currency, COALESCE(SUM(clicks), 0) as clicks, COALESCE(SUM(unique_clicks), 0) as unique_clicks, COALESCE(SUM(attributions), 0) as attributions, COALESCE(SUM(conversions), 0) as conversions, COALESCE(SUM(revenue_cents), 0) as revenue_cents, COALESCE(SUM(commission_cents), 0) as commission_cents')
             ->groupBy('currency')
             ->get();

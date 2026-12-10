@@ -45,7 +45,7 @@ final readonly class SelectPayoutConversions implements PayoutConversionSelectio
             $query->lockForUpdate();
         }
 
-        $rows = $query->toBase()->get();
+        $rows = $query->get();
 
         if ($rows->count() !== count($conversionIds)) {
             throw new InvalidArgumentException('All conversions must be approved and not already linked to a payout.');
@@ -114,7 +114,7 @@ final readonly class SelectPayoutConversions implements PayoutConversionSelectio
         $conversionIds = [];
         $amountMinor = 0;
 
-        foreach ($query->toBase()->lazy(1000) as $conversion) {
+        foreach ($query->lazy(1000) as $conversion) {
             $commissionMinor = (int) $conversion->commission_minor;
 
             if ($commissionMinor > $availableMinor - $amountMinor) {

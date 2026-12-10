@@ -17,7 +17,7 @@ final readonly class ReadRankDirectory implements RankDirectory
         $search = mb_substr(mb_trim($search), 0, 255);
 
         if ($search !== '') {
-            LikeSearch::whereLike($query->getQuery(), 'name', LikeSearch::contains($search));
+            LikeSearch::whereLike($query, 'name', LikeSearch::contains($search));
         }
 
         /** @var array<string, string> $options */

@@ -29,7 +29,7 @@ final readonly class ReadPayoutConversionIntegrity implements PayoutConversionIn
                 ->select(['affiliate_payout_id', 'owner_type', 'owner_id', 'commission_currency'])
                 ->selectRaw('SUM(commission_minor) AS total_minor, COUNT(*) AS conversion_count')
                 ->groupBy('affiliate_payout_id', 'owner_type', 'owner_id', 'commission_currency')
-                ->toBase()->get();
+                ->get();
 
             foreach ($rows as $row) {
                 $id = (string) $row->affiliate_payout_id;
@@ -120,7 +120,6 @@ final readonly class ReadPayoutConversionIntegrity implements PayoutConversionIn
             ->selectRaw('COUNT(CASE WHEN status = ? THEN 1 END) AS approved_count', [ApprovedConversion::value()])
             ->selectRaw('COUNT(CASE WHEN conversion_type = ? THEN 1 END) AS reward_award_count', ['reward_award'])
             ->groupBy('affiliate_id', 'owner_type', 'owner_id')
-            ->toBase()
             ->get();
 
         $affiliateIds = [];

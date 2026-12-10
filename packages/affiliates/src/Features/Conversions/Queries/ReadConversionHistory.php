@@ -8,7 +8,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\ConversionHistoryReader;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Eloquent\Builder;
 use LogicException;
 
 final readonly class ReadConversionHistory implements ConversionHistoryReader
@@ -21,6 +21,7 @@ final readonly class ReadConversionHistory implements ConversionHistoryReader
             ->exists();
     }
 
+    /** @return Builder<AffiliateConversion> */
     public function globalAffiliateHistoryQuery(int $connectionIdentity): Builder
     {
         if (! OwnerContext::isExplicitGlobal()) {
@@ -33,7 +34,7 @@ final readonly class ReadConversionHistory implements ConversionHistoryReader
             throw new LogicException('Conversion history protection requires a shared database connection.');
         }
 
-        return AffiliateConversion::query()->withoutOwnerScope()->select($model->qualifyColumn('affiliate_id'))->toBase();
+        return AffiliateConversion::query()->withoutOwnerScope()->select($model->qualifyColumn('affiliate_id'));
     }
 
     public function hasAffiliateHistory(string $affiliateId, int $connectionIdentity): bool

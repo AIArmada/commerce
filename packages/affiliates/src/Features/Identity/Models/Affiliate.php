@@ -22,7 +22,6 @@ use AIArmada\Affiliates\States\AffiliateStatus;
 use AIArmada\Affiliates\States\Pending;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
-use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\PublicHandle;
@@ -327,7 +326,7 @@ final class Affiliate extends Model implements Auditable
         $column = $query->getModel()->qualifyColumn('purpose');
 
         return $query->where(static function (Builder $nested) use ($column): void {
-            $nested->whereNull($column)->whereRaw(new IdentifierExpression('LOWER(TRIM(%s)) = ?', [$column]), [self::PURPOSE_GENERAL], 'or');
+            $nested->whereNull($column)->whereRaw('LOWER(TRIM(purpose)) = ?', [self::PURPOSE_GENERAL], 'or');
         });
     }
 

@@ -16,7 +16,6 @@ use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use LogicException;
-use stdClass;
 
 final readonly class ReadConversionStatistics implements ConversionStatisticsReader
 {
@@ -37,32 +36,25 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
         $qualifying = [];
 
         foreach (array_chunk($windows, 100) as $chunk) {
-            $cases = [];
-            $bindings = [];
+            foreach (array_values($chunk) as $index => $window) {
+                $query = $this->query($connectionIdentity, $window['from'], $window['until'], $statuses, $includeGlobal, true)
+                    ->whereNull('parent_conversion_id')
+                    ->select('affiliate_id')
+                    ->selectRaw('CAST(? AS INTEGER) AS window_index', [$index])
+                    ->groupBy('affiliate_id', 'window_index')
+                    ->havingRaw('COUNT(*) >= ?', [$minimumCount]);
 
-            foreach ($chunk as $index => $window) {
-                $cases[] = 'WHEN occurred_at >= ? AND occurred_at <= ? THEN CAST(? AS INTEGER)';
-                $bindings[] = $window['from'];
-                $bindings[] = $window['until'];
-                $bindings[] = $index;
-            }
-
-            $rows = $this->query($connectionIdentity, $chunk[0]['from'], $chunk[array_key_last($chunk)]['until'], $statuses, $includeGlobal, true)
-                ->whereNull('parent_conversion_id')
-                ->toBase()
-                ->select('affiliate_id')
-                ->selectRaw('CASE ' . implode(' ', $cases) . ' END AS window_index', $bindings)
-                ->groupBy('affiliate_id', 'window_index')
-                ->havingRaw('COUNT(*) >= ?', [$minimumCount])
-                ->get();
-
-            foreach ($rows as $row) {
-                if ($row->window_index === null) {
-                    continue;
+                foreach (array_slice($chunk, 0, $index) as $prior) {
+                    $query->where(static function (Builder $query) use ($prior): void {
+                        $query->where('occurred_at', '<', $prior['from'])
+                            ->orWhere('occurred_at', '>', $prior['until']);
+                    });
                 }
 
-                $id = (string) $row->affiliate_id;
-                $qualifying[$id] = ($qualifying[$id] ?? 0) + 1;
+                foreach ($query->get() as $row) {
+                    $id = (string) $row->affiliate_id;
+                    $qualifying[$id] = ($qualifying[$id] ?? 0) + 1;
+                }
             }
         }
 
@@ -73,7 +65,6 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
     {
         $rows = $this->query($connectionIdentity, $from, $until, $statuses, $includeGlobal, $inclusiveUntil)
             ->where('affiliate_id', $affiliateId)
-            ->toBase()
             ->selectRaw('commission_currency AS currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) AS conversion_count, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor')
             ->groupBy('commission_currency')
             ->get();
@@ -89,7 +80,6 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
         foreach (array_chunk(array_values(array_unique($affiliateIds)), 500) as $ids) {
             $rows = $this->query($connectionIdentity, $from, $until, null, $includeGlobal, true)
                 ->whereIn('affiliate_id', $ids)
-                ->toBase()
                 ->selectRaw('commission_currency AS currency, COUNT(CASE WHEN parent_conversion_id IS NULL THEN 1 END) AS conversion_count, COALESCE(SUM(value_minor), 0) AS revenue_minor, COALESCE(SUM(commission_minor), 0) AS commission_minor')
                 ->groupBy('commission_currency')
                 ->get();
@@ -112,7 +102,7 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
     }
 
     /**
-     * @param  Collection<int, stdClass>  $rows
+     * @param  Collection<int, object>  $rows
      * @return list<ConversionCurrencyTotals>
      */
     private function foldTotals(Collection $rows, string $fallbackCurrency): array
@@ -141,7 +131,6 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
     {
         $rows = $this->query($connectionIdentity, null, null, null, true, false)
             ->where('affiliate_id', $affiliateId)
-            ->toBase()
             ->selectRaw('commission_currency AS currency, COALESCE(SUM(value_minor), 0) AS lifetime, COALESCE(SUM(CASE WHEN occurred_at >= ? THEN COALESCE(value_minor, 0) ELSE 0 END), 0) AS personal', [$from])
             ->groupBy('commission_currency')
             ->get();
@@ -169,8 +158,7 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
                     ->orWhere(static fn (Builder $query): Builder => $query->where('status', PaidConversion::value())->whereNotNull('affiliate_payout_id'))
                     ->orWhere(static fn (Builder $query): Builder => $query->where('status', ReversedConversion::value())->whereNull('affiliate_payout_id')->whereNotNull('paid_at'));
             })
-            ->toBase()
-            ->selectRaw('status, affiliate_payout_id, COALESCE(SUM(commission_minor), 0) AS total')
+            ->selectRaw('status AS status_value, affiliate_payout_id, COALESCE(SUM(commission_minor), 0) AS total')
             ->groupBy('status', 'affiliate_payout_id')
             ->get();
 
@@ -181,9 +169,9 @@ final readonly class ReadConversionStatistics implements ConversionStatisticsRea
         foreach ($rows as $row) {
             $amount = (int) $row->total;
 
-            if ($row->status === ApprovedConversion::value()) {
+            if ($row->status_value === ApprovedConversion::value()) {
                 $approved += $amount;
-            } elseif ($row->status === ReversedConversion::value()) {
+            } elseif ($row->status_value === ReversedConversion::value()) {
                 $clawbacks += $amount;
             } elseif ($row->affiliate_payout_id !== null) {
                 $paid[(string) $row->affiliate_payout_id] = $amount;

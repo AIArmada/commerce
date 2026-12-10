@@ -40,7 +40,7 @@ final readonly class ReadAffiliateReporting implements AffiliateReportingReader
             $query->whereCommercialPurpose();
         }
 
-        foreach ($query->toBase()->lazyById(100) as $row) {
+        foreach ($query->lazyById(100) as $row) {
             yield (string) $row->id;
         }
     }
@@ -116,7 +116,7 @@ final readonly class ReadAffiliateReporting implements AffiliateReportingReader
     {
         $options = [];
 
-        foreach (Affiliate::query()->forOwner()->orderBy('name')->orderBy('code')->select(['code', 'name'])->toBase()->cursor() as $row) {
+        foreach (Affiliate::query()->forOwner()->orderBy('name')->orderBy('code')->select(['code', 'name'])->cursor() as $row) {
             $code = mb_trim((string) $row->code);
 
             if ($code === '') {

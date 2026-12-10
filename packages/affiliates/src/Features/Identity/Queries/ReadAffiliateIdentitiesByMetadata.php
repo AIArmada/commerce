@@ -22,27 +22,43 @@ final readonly class ReadAffiliateIdentitiesByMetadata implements AffiliateMetad
     public function globalMatchingIdsQuery(array $selections, int $connectionIdentity, ?string $factTable = null): QueryBuilder
     {
         $affiliate = new Affiliate;
+        $connection = $affiliate->getConnection();
 
-        if ($connectionIdentity !== spl_object_id($affiliate->getConnection())) {
+        if ($connectionIdentity !== spl_object_id($connection)) {
             throw new LogicException('Affiliate identity selection requires a shared database connection.');
         }
 
-        $query = $this->globalSelection($selections)->select($affiliate->getQualifiedKeyName());
+        $this->assertGlobalSelection($selections);
+
+        $query = $connection->table('affiliates')
+            ->select($affiliate->getQualifiedKeyName())
+            ->where(static function (QueryBuilder $query): void {
+                $query->where(static function (QueryBuilder $global): void {
+                    $global->whereNull('owner_type')->whereNull('owner_id');
+                })->orWhere(static function (QueryBuilder $owned): void {
+                    $owned->whereNotNull('owner_type')->whereNotNull('owner_id');
+                });
+            })
+            ->where(static function (QueryBuilder $query) use ($selections): void {
+                foreach ($selections as $metadata) {
+                    $query->orWhereJsonContains('metadata', $metadata);
+                }
+            });
 
         if ($factTable !== null) {
             foreach (['owner_type', 'owner_id'] as $column) {
                 $identityColumn = $affiliate->qualifyColumn($column);
-                $factColumn = $factTable . '.' . $column;
-                $query->where(static function (Builder $match) use ($identityColumn, $factColumn): void {
+                $factColumn = $factTable.'.'.$column;
+                $query->where(static function (QueryBuilder $match) use ($identityColumn, $factColumn): void {
                     $match->whereColumn($identityColumn, $factColumn)
-                        ->orWhere(static function (Builder $global) use ($identityColumn, $factColumn): void {
+                        ->orWhere(static function (QueryBuilder $global) use ($identityColumn, $factColumn): void {
                             $global->whereNull($identityColumn)->whereNull($factColumn);
                         });
                 });
             }
         }
 
-        return $query->toBase();
+        return $query;
     }
 
     /** @param  list<array<string, mixed>>  $selections */
@@ -90,7 +106,8 @@ final readonly class ReadAffiliateIdentitiesByMetadata implements AffiliateMetad
      * @param  list<array<string, mixed>>  $selections
      * @return Builder<Affiliate>
      */
-    private function globalSelection(array $selections): Builder
+    /** @param  list<array<string, mixed>>  $selections */
+    private function assertGlobalSelection(array $selections): void
     {
         if (! OwnerContext::isExplicitGlobal()) {
             throw new AuthorizationException('Cross-owner profile reporting requires explicit global context.');
@@ -103,6 +120,15 @@ final readonly class ReadAffiliateIdentitiesByMetadata implements AffiliateMetad
         foreach ($selections as $metadata) {
             $this->assertMetadata($metadata);
         }
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $selections
+     * @return Builder<Affiliate>
+     */
+    private function globalSelection(array $selections): Builder
+    {
+        $this->assertGlobalSelection($selections);
 
         return Affiliate::query()->withoutOwnerScope()
             ->where(static function (Builder $query): void {
@@ -155,8 +181,11 @@ final readonly class ReadAffiliateIdentitiesByMetadata implements AffiliateMetad
             ->all());
     }
 
-    /** @param  array<string, mixed>  $metadata */
-    public function activeGlobalClaimIdsForType(string $claimantType, array $metadata): QueryBuilder
+    /**
+     * @param  array<string, mixed>  $metadata
+     * @return Builder<AffiliateClaim>
+     */
+    public function activeGlobalClaimIdsForType(string $claimantType, array $metadata): Builder
     {
         if (! OwnerContext::isExplicitGlobal()) {
             throw new AuthorizationException('Cross-owner claim reporting requires explicit global context.');
@@ -169,8 +198,7 @@ final readonly class ReadAffiliateIdentitiesByMetadata implements AffiliateMetad
         }
 
         return $this->activeClaims($claimantType, $metadata)
-            ->select((new AffiliateClaim)->getQualifiedKeyName())
-            ->toBase();
+            ->select((new AffiliateClaim)->getQualifiedKeyName());
     }
 
     /**

@@ -6,7 +6,6 @@ namespace AIArmada\Affiliates\Features\Identity\Queries;
 
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionLookup;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
-use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -84,13 +83,9 @@ final readonly class AffiliateLookupQuery
             return null;
         }
 
-        $matches = $query
-            ->whereRaw(
-                new IdentifierExpression('%s ILIKE ? ' . LikeSearch::escapeClause(), [$column]),
-                [LikeSearch::escape($normalized)],
-            )
-            ->limit(2)
-            ->get();
+        LikeSearch::whereLike($query, $column, LikeSearch::escape($normalized));
+
+        $matches = $query->limit(2)->get();
 
         return $matches->count() === 1 ? $matches->first() : null;
     }

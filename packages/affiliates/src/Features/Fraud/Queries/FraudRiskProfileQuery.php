@@ -25,8 +25,7 @@ final class FraudRiskProfileQuery
         $rows = AffiliateFraudSignal::query()
             ->where('affiliate_id', $affiliateId)
             ->where('detected_at', '>=', CarbonImmutable::now()->subDays(30))
-            ->toBase()
-            ->selectRaw('rule_code, status, COUNT(*) as signal_count, SUM(risk_points) as total_points')
+            ->selectRaw('rule_code, status AS status_value, COUNT(*) as signal_count, SUM(risk_points) as total_points')
             ->groupBy('rule_code', 'status')
             ->get();
 
@@ -43,11 +42,11 @@ final class FraudRiskProfileQuery
             $byRule[$rule]['count'] += $count;
             $byRule[$rule]['total_points'] += $points;
 
-            if ($row->status === FraudSignalStatus::Detected->value) {
+            if ($row->status_value === FraudSignalStatus::Detected->value) {
                 $pendingReview += $count;
             }
 
-            if ($row->status === FraudSignalStatus::Confirmed->value) {
+            if ($row->status_value === FraudSignalStatus::Confirmed->value) {
                 $confirmed += $count;
             }
         }

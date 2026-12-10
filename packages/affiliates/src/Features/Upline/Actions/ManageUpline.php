@@ -150,10 +150,10 @@ final readonly class ManageUpline
 
         $members = $this->identity->lockMembers($ids, $connectionIdentity);
         $counts = $this->paths->commercialEndpoint(AffiliateUpline::query()->forOwner()->whereIn('ancestor_id', $ids)->where('depth', '>', 0), 'descendant_id')
-            ->toBase()->selectRaw('ancestor_id, COUNT(*) AS total, SUM(CASE WHEN depth = 1 THEN 1 ELSE 0 END) AS direct')
+            ->selectRaw('ancestor_id, COUNT(*) AS total, SUM(CASE WHEN depth = 1 THEN 1 ELSE 0 END) AS direct')
             ->groupBy('ancestor_id')->get()->keyBy('ancestor_id');
         $depths = $this->paths->commercialEndpoint(AffiliateUpline::query()->forOwner()->whereIn('descendant_id', $ids), 'ancestor_id')
-            ->toBase()->selectRaw('descendant_id, MAX(depth) AS maximum')->groupBy('descendant_id')->pluck('maximum', 'descendant_id');
+            ->selectRaw('descendant_id, MAX(depth) AS maximum')->groupBy('descendant_id')->pluck('maximum', 'descendant_id');
 
         $statistics = [];
 
