@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Promotions\Support;
 
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
-use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Orders\Models\Order;
@@ -137,24 +136,21 @@ final class PromotionPerformanceInsights
 
         /** @var Model $voucherModel */
         $voucherModel = new $voucherModelClass;
-        $voucherTable = $voucherModel->getTable();
         $usageTable = (new VoucherUsage)->getTable();
 
-        /** @var object{issued_vouchers: int|string, redeemed_promotion_vouchers: int|string, active_promotion_vouchers: int|string} $counts */
-        $counts = $voucherModel->newQuery()
-            ->whereIn('promotion_id', (clone $query)->select('id'))
-            ->addSelect(new IdentifierExpression(
-                'COUNT(*) as issued_vouchers, COALESCE(SUM(CASE WHEN EXISTS (SELECT 1 FROM %s WHERE %s = %s) THEN 1 ELSE 0 END), 0) as redeemed_promotion_vouchers, COALESCE(SUM(CASE WHEN %s = ? THEN 1 ELSE 0 END), 0) as active_promotion_vouchers',
-                [$usageTable, $usageTable . '.voucher_id', $voucherTable . '.id', $voucherTable . '.status'],
-                [0],
-            ))
-            ->addBinding([VoucherStatus::normalize(Active::class)], 'select')
-            ->first();
+        $issuedQuery = $voucherModel->newQuery()
+            ->whereIn('promotion_id', (clone $query)->select('id'));
 
         return [
-            'issued_vouchers' => (int) $counts->issued_vouchers,
-            'redeemed_promotion_vouchers' => (int) $counts->redeemed_promotion_vouchers,
-            'active_promotion_vouchers' => (int) $counts->active_promotion_vouchers,
+            'issued_vouchers' => (clone $issuedQuery)->count(),
+            'redeemed_promotion_vouchers' => (clone $issuedQuery)
+                ->whereIn('id', static function ($subquery) use ($usageTable): void {
+                    $subquery->select('voucher_id')->from($usageTable);
+                })
+                ->count(),
+            'active_promotion_vouchers' => (clone $issuedQuery)
+                ->where('status', VoucherStatus::normalize(Active::class))
+                ->count(),
         ];
     }
 
@@ -226,7 +222,6 @@ final class PromotionPerformanceInsights
         $orders = Order::query()->forOwner()
             ->select(['id', 'grand_total', 'currency', 'metadata'])
             ->whereJsonLength('metadata->discount_data->allocations', '>', 0)
-            ->toBase()
             ->lazyById(500);
 
         $influencedOrders = 0;
