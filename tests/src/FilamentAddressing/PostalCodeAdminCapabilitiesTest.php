@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Contracts\CountryDatasetSeeder;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
+use AIArmada\Addressing\Features\PostalCodes\Api\PostalCodeAdminApi;
 use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
 use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
 use AIArmada\Commerce\Tests\Fixtures\FilamentAddressingPanelUser;
@@ -426,18 +427,21 @@ it('uses the configured postcode model for mounted create and update writes', fu
     Gate::define('create', fn (): bool => true);
     Gate::define('update', fn (): bool => true);
     Filament::getCurrentPanel()?->registerResources([PostalCodeResource::class]);
+    $modelClass = app(PostalCodeAdminApi::class)->postalCodeModelClass();
     $originalModel = config('filament-addressing.resources.postal_codes.model');
     $originalReadOnly = config('filament-addressing.resources.postal_codes.read_only');
-    config()->set('filament-addressing.resources.postal_codes.model', AdminConfiguredPostalCode::class);
+    config()->set('filament-addressing.resources.postal_codes.model', $modelClass);
     config()->set('filament-addressing.resources.postal_codes.read_only', false);
 
     try {
+        expect(PostalCodeResource::getModel())->toBe($modelClass);
+
         Livewire::test(CreatePostalCode::class)
             ->fillForm(['country_code' => 'MY', 'code' => '50500'])
             ->call('create')
             ->assertHasNoFormErrors();
 
-        $postcode = AdminConfiguredPostalCode::query()->where('code', '50500')->firstOrFail();
+        $postcode = PostalCode::query()->where('code', '50500')->firstOrFail();
 
         Livewire::test(EditPostalCode::class, ['record' => $postcode->getRouteKey()])
             ->fillForm(['is_active' => false])
@@ -445,15 +449,13 @@ it('uses the configured postcode model for mounted create and update writes', fu
             ->assertHasNoFormErrors();
 
         expect($postcode->fresh())
-            ->toBeInstanceOf(AdminConfiguredPostalCode::class)
-            ->and($postcode->fresh()->is_active)->toBeFalse();
+            ->toBeInstanceOf($modelClass)
+            ->and($postcode->fresh()?->is_active)->toBeFalse();
     } finally {
         config()->set('filament-addressing.resources.postal_codes.model', $originalModel);
         config()->set('filament-addressing.resources.postal_codes.read_only', $originalReadOnly);
     }
 });
-
-class AdminConfiguredPostalCode extends PostalCode {}
 
 class PostalCodeAdminCapabilitiesTestPolicy
 {
