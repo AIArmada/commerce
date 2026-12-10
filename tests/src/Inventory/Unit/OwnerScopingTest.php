@@ -19,7 +19,7 @@ use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
 use AIArmada\Inventory\Features\Valuation\Api\InventoryValues;
 use AIArmada\Inventory\Features\Valuation\Models\InventoryCostLayer;
-use AIArmada\Inventory\Features\Valuation\Persistence\ValuationService;
+use AIArmada\Inventory\Features\Valuation\Actions\ValuationService;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;

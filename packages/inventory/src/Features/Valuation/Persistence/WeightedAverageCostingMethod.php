@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Inventory\Features\Valuation\Persistence;
 
 use AIArmada\Inventory\Enums\CostingMethod;
+use AIArmada\Inventory\Features\Valuation\Actions\WeightedAverageCostService;
 use AIArmada\Inventory\Features\Valuation\Support\CostArithmetic;
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;

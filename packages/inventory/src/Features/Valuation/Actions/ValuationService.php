@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Inventory\Features\Valuation\Persistence;
+namespace AIArmada\Inventory\Features\Valuation\Actions;
 
 use AIArmada\Inventory\Enums\CostingMethod;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Features\Valuation\Models\InventoryCostLayer;
 use AIArmada\Inventory\Features\Valuation\Models\InventoryValuationSnapshot;
+use AIArmada\Inventory\Features\Valuation\Persistence\FifoCostingMethod;
+use AIArmada\Inventory\Features\Valuation\Persistence\StandardCostingMethod;
+use AIArmada\Inventory\Features\Valuation\Persistence\WeightedAverageCostingMethod;
 use AIArmada\Inventory\Features\Valuation\Queries\StandardStockValuesQuery;
 use AIArmada\Inventory\Features\Valuation\Support\CostArithmetic;
 use AIArmada\Inventory\Support\InventoryOwnerScope;

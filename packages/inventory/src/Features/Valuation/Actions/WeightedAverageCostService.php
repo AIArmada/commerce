@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Inventory\Features\Valuation\Persistence;
+namespace AIArmada\Inventory\Features\Valuation\Actions;
 
 use AIArmada\Inventory\Enums\CostingMethod;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Features\Traceability\Api\BatchIdentity;
 use AIArmada\Inventory\Features\Valuation\Models\InventoryCostLayer;
+use AIArmada\Inventory\Features\Valuation\Persistence\CostLayerStore;
 use AIArmada\Inventory\Features\Valuation\Support\CostArithmetic;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;

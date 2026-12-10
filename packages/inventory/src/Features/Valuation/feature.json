@@ -4,14 +4,14 @@
   "owns": {
     "table:inventory_cost_layers": [
       "AIArmada\\Inventory\\Features\\Valuation\\Persistence\\CostLayerStore",
-      "AIArmada\\Inventory\\Features\\Valuation\\Persistence\\FifoCostService",
-      "AIArmada\\Inventory\\Features\\Valuation\\Persistence\\WeightedAverageCostService"
+      "AIArmada\\Inventory\\Features\\Valuation\\Actions\\FifoCostService",
+      "AIArmada\\Inventory\\Features\\Valuation\\Actions\\WeightedAverageCostService"
     ],
     "table:inventory_standard_costs": [
-      "AIArmada\\Inventory\\Features\\Valuation\\Persistence\\StandardCostService"
+      "AIArmada\\Inventory\\Features\\Valuation\\Actions\\StandardCostService"
     ],
     "table:inventory_valuation_snapshots": [
-      "AIArmada\\Inventory\\Features\\Valuation\\Persistence\\ValuationService"
+      "AIArmada\\Inventory\\Features\\Valuation\\Actions\\ValuationService"
     ]
   },
   "extensions": {

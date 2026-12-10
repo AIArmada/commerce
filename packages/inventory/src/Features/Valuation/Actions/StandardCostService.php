@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Inventory\Features\Valuation\Persistence;
+namespace AIArmada\Inventory\Features\Valuation\Actions;
 
 use AIArmada\Inventory\Features\Valuation\Models\InventoryStandardCost;
 use AIArmada\Inventory\Features\Valuation\Support\CostArithmetic;

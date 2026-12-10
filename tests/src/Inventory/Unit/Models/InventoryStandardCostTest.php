@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Inventory\Fixtures\InventoryItem;
 use AIArmada\Inventory\Features\Valuation\Models\InventoryStandardCost;
-use AIArmada\Inventory\Features\Valuation\Persistence\StandardCostService;
+use AIArmada\Inventory\Features\Valuation\Actions\StandardCostService;
 use Carbon\CarbonImmutable;
 
 describe('InventoryStandardCost', function (): void {

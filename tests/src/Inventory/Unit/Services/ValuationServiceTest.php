@@ -10,7 +10,7 @@ use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Valuation\Models\InventoryCostLayer;
 use AIArmada\Inventory\Features\Valuation\Models\InventoryStandardCost;
 use AIArmada\Inventory\Features\Valuation\Models\InventoryValuationSnapshot;
-use AIArmada\Inventory\Features\Valuation\Persistence\ValuationService;
+use AIArmada\Inventory\Features\Valuation\Actions\ValuationService;
 use AIArmada\Inventory\Features\Valuation\Queries\StandardStockValuesQuery;
 use Carbon\CarbonImmutable;
 
