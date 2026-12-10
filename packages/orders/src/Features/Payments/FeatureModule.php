@@ -26,6 +26,17 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(OrderPaymentConfirmation::class, ConfirmOrderPayment::class);
         $app->bind(OrderPaymentRetention::class, RemoveOrderPaymentRecords::class);
         $app->bind(PaymentConfirmationDelivery::class, DeliverPaymentConfirmation::class);
+
+        $defaultStore = config('cache.default');
+        $stores = config('cache.stores', []);
+
+        if (is_array($stores)
+            && ! isset($stores['orders.payment-confirmation'])
+            && is_string($defaultStore)
+            && isset($stores[$defaultStore])
+            && is_array($stores[$defaultStore])) {
+            config(['cache.stores.orders.payment-confirmation' => $stores[$defaultStore]]);
+        }
     }
 
     public function boot(Application $app): void {}
