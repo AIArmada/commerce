@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliateNetwork\Features\Postbacks\EntryPoints\Filament\Resources;
 
 use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAffiliateNetwork\Features\Postbacks\EntryPoints\Filament\Resources\CreatorPostbackResource\Pages\CreateCreatorPostback;
 use AIArmada\FilamentAffiliateNetwork\Features\Postbacks\EntryPoints\Filament\Resources\CreatorPostbackResource\Pages\EditCreatorPostback;
 use AIArmada\FilamentAffiliateNetwork\Features\Postbacks\EntryPoints\Filament\Resources\CreatorPostbackResource\Pages\ListCreatorPostbacks;
@@ -27,7 +28,7 @@ final class CreatorPostbackResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(PostbacksApi::class)->endpointModelClass();
+        return ModelClassGuard::assertModelClass(app(PostbacksApi::class)->endpointModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedBolt;

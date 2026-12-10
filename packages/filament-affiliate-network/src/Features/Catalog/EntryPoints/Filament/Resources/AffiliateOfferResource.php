@@ -6,6 +6,7 @@ namespace AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filamen
 
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\Pages\CreateAffiliateOffer;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\Pages\EditAffiliateOffer;
@@ -35,7 +36,7 @@ final class AffiliateOfferResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(CatalogApi::class)->offerModelClass();
+        return ModelClassGuard::assertModelClass(app(CatalogApi::class)->offerModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedGift;

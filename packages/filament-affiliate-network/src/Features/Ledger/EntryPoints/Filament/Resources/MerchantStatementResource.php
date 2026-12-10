@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliateNetwork\Features\Ledger\EntryPoints\Filament\Resources;
 
 use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\FilamentAffiliateNetwork\Features\Ledger\EntryPoints\Filament\Resources\MerchantStatementResource\Pages\ListMerchantStatements;
 use AIArmada\FilamentAffiliateNetwork\Features\Ledger\EntryPoints\Filament\Resources\MerchantStatementResource\Pages\ViewMerchantStatement;
@@ -27,7 +28,7 @@ final class MerchantStatementResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(LedgerApi::class)->merchantStatementModelClass();
+        return ModelClassGuard::assertModelClass(app(LedgerApi::class)->merchantStatementModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedDocumentCurrencyDollar;

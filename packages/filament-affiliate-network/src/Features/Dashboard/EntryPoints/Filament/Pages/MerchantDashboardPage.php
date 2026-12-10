@@ -10,6 +10,7 @@ use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\RecentApplication;
 use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use BackedEnum;
 use Filament\Pages\Page;
@@ -121,7 +122,7 @@ final class MerchantDashboardPage extends Page
         }
 
         /** @var class-string<Model> $model */
-        $model = app(CatalogApi::class)->offerModelClass();
+        $model = ModelClassGuard::assertModelClass(app(CatalogApi::class)->offerModelClass());
 
         return $this->memoizedTopOffers = $model::query()
             ->with('site')

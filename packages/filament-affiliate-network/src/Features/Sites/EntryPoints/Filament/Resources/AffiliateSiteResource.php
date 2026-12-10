@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Resources;
 
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Resources\AffiliateSiteResource\Pages\CreateAffiliateSite;
 use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Resources\AffiliateSiteResource\Pages\EditAffiliateSite;
@@ -29,7 +30,7 @@ final class AffiliateSiteResource extends Resource
      */
     public static function getModel(): string
     {
-        return app(SitesApi::class)->siteModelClass();
+        return ModelClassGuard::assertModelClass(app(SitesApi::class)->siteModelClass());
     }
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedGlobeAlt;

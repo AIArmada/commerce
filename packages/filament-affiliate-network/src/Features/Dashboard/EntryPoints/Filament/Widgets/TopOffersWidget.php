@@ -9,6 +9,7 @@ use AIArmada\AffiliateNetwork\Data\OfferStatus;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
@@ -47,7 +48,7 @@ final class TopOffersWidget extends BaseWidget
         );
 
         /** @var class-string<Model> $model */
-        $model = app(CatalogApi::class)->offerModelClass();
+        $model = ModelClassGuard::assertModelClass(app(CatalogApi::class)->offerModelClass());
 
         return $table
             ->query(
