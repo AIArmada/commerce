@@ -8,7 +8,6 @@ use AIArmada\Addressing\Contracts\AddressAttachmentWriter;
 use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
-use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
@@ -86,7 +85,6 @@ use Spatie\Tags\HasTags;
  */
 final class Customer extends Model implements Auditable, HasMedia
 {
-    use DeletesAtomically;
     use HasCommerceAudit;
     use HasCustomerLifecycle;
     use HasCustomerSegmentation;

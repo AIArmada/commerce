@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Addressing\Traits;
 
 use AIArmada\Addressing\Support\SpatialLocation;
-use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;
@@ -25,7 +24,7 @@ trait HasSpatialLocation
             throw new InvalidArgumentException('Radius must be a finite, non-negative number of meters.');
         }
 
-        $query->whereRaw(new IdentifierExpression('ST_DWithin(%s, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)', [$query->qualifyColumn('location')]), [
+        $query->whereRaw('ST_DWithin(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)', [
             $longitude,
             $latitude,
             $meters,
@@ -57,6 +56,6 @@ trait HasSpatialLocation
         SpatialLocation::requireEnabled('h3');
         SpatialLocation::validateCoordinates($latitude, $longitude);
 
-        $query->whereRaw(new IdentifierExpression('%s = h3_latlng_to_cell(point(?, ?), 9)', [$query->qualifyColumn('h3_cell')]), [$longitude, $latitude]);
+        $query->whereRaw('h3_cell = h3_latlng_to_cell(point(?, ?), 9)', [$longitude, $latitude]);
     }
 }

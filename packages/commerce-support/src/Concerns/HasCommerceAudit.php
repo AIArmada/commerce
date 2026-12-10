@@ -6,6 +6,7 @@ namespace AIArmada\CommerceSupport\Concerns;
 
 use AIArmada\CommerceSupport\Support\PayloadDiff;
 use AIArmada\CommerceSupport\Support\SensitiveAttributes;
+use LogicException;
 use OwenIt\Auditing\Auditable;
 use OwenIt\Auditing\Events\AuditCustom;
 use OwenIt\Auditing\Models\Audit;
@@ -191,19 +192,10 @@ trait HasCommerceAudit
      */
     public function restoreToAuditState($audit, bool $old = true): bool
     {
-        $values = $old ? $audit->old_values : $audit->new_values;
-
-        if (empty($values)) {
-            return false;
-        }
-
-        foreach ($values as $attribute => $value) {
-            if ($this->isFillable($attribute)) {
-                $this->setAttribute($attribute, $value);
-            }
-        }
-
-        return $this->save();
+        throw new LogicException(sprintf(
+            'Restore audited state for [%s] through its owning feature action.',
+            static::class,
+        ));
     }
 
     /**

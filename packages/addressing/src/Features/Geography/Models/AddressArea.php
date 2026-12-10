@@ -65,10 +65,7 @@ final class AddressArea extends Model
         SpatialLocation::requireEnabled('postgis');
         SpatialLocation::validateCoordinates($latitude, $longitude);
 
-        $query->whereRaw(
-            sprintf('ST_Covers(%s, ST_SetSRID(ST_MakePoint(?, ?), 4326))', SpatialLocation::column($query, 'boundary')),
-            [$longitude, $latitude],
-        );
+        $query->whereRaw('ST_Covers(boundary, ST_SetSRID(ST_MakePoint(?, ?), 4326))', [$longitude, $latitude]);
     }
 
     protected static function booted(): void

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Communications\Models;
 
-use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Communications\Enums\CommunicationCategory;
@@ -70,7 +69,6 @@ use Illuminate\Support\Carbon;
  */
 final class Communication extends Model
 {
-    use DeletesAtomically;
     use HasFactory;
     use HasOwner;
     use HasOwnerScopeConfig;

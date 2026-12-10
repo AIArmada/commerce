@@ -347,6 +347,12 @@ class Order extends Model
 `getActivitylogOptions()`, `getDescriptionForEvent()`, `getLoggableAttributes()`,
 and `getActivityLogName()`.
 
+`restoreToAuditState()` is fail-closed: the shared trait does not write a model
+directly. A model that supports restoring audited state overrides the method and
+delegates to a feature-owned restore action, such as `RestorePriceFromAudit`,
+`RestorePromotionFromAudit` or the inventory restore actions. Models without an
+override throw a `LogicException` instead of performing an unowned durable write.
+
 ### Log Meaningful Events
 
 ```php

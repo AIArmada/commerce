@@ -22,7 +22,7 @@ final readonly class ReadOnlyReferenceSnapshot
         }
 
         return $connection->transaction(static function () use ($connection, $read): mixed {
-            $connection->statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+            $connection->select('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY', [], false);
 
             return $read();
         });
