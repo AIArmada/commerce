@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Events\Integrations\Seating;
+namespace AIArmada\Events\Features\Commerce\Actions;
 
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Contracts\SeatingPort;

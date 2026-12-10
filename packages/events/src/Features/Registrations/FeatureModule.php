@@ -10,6 +10,7 @@ use AIArmada\Events\Contracts\EventRegistrationQuestionResolver;
 use AIArmada\Events\Contracts\EventRegistrationScopeResolver;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Events\EventRegistrationCancelled;
+use AIArmada\Events\Features\Registrations\Actions\AssertEventCanBeDeletedAction;
 use AIArmada\Events\Features\Registrations\Actions\DefaultRegistrationService;
 use AIArmada\Events\Features\Registrations\Api\ParticipantAttendancePass;
 use AIArmada\Events\Features\Registrations\Api\RegistrationDeletionPreflight;
@@ -24,7 +25,6 @@ use AIArmada\Events\Features\Registrations\Queries\DefaultEventRegistrationEligi
 use AIArmada\Events\Features\Registrations\Queries\DefaultEventRegistrationQuestionResolver;
 use AIArmada\Events\Features\Registrations\Queries\DefaultEventRegistrationScopeResolver;
 use AIArmada\Events\Features\Registrations\Queries\EloquentParticipantAttendancePass;
-use AIArmada\Events\Features\Registrations\Queries\EloquentRegistrationDeletionPreflight;
 use AIArmada\Events\Features\Registrations\Queries\EloquentRegistrationsApi;
 use AIArmada\Events\Features\Registrations\Support\RegistrationDeletionBatch;
 use AIArmada\Events\Platform\FeatureModule as FeatureModuleContract;
@@ -50,7 +50,7 @@ final class FeatureModule implements FeatureModuleContract
 
         $app->scoped(RegistrationDeletionBatch::class);
         $app->bind(ParticipantAttendancePass::class, EloquentParticipantAttendancePass::class);
-        $app->bind(RegistrationDeletionPreflight::class, EloquentRegistrationDeletionPreflight::class);
+        $app->bind(RegistrationDeletionPreflight::class, AssertEventCanBeDeletedAction::class);
         $app->bind(RegistrationsApi::class, EloquentRegistrationsApi::class);
     }
 

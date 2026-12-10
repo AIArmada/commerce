@@ -2,14 +2,15 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Events\Features\Registrations\Queries;
+namespace AIArmada\Events\Features\Registrations\Actions;
 
 use AIArmada\Events\Features\Registrations\Api\RegistrationDeletionPreflight;
+use AIArmada\Events\Features\Registrations\Queries\RegistrationDeletionTree;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
 use LogicException;
 
-final readonly class EloquentRegistrationDeletionPreflight implements RegistrationDeletionPreflight
+final readonly class AssertEventCanBeDeletedAction implements RegistrationDeletionPreflight
 {
     public function __construct(private RegistrationDeletionTree $tree) {}
 
