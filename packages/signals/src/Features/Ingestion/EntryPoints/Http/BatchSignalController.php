@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Ingestion\EntryPoints\Http;
 
-use AIArmada\Signals\Exceptions\SignalConsentDenied;
-use AIArmada\Signals\Exceptions\SignalRetentionExpired;
 use AIArmada\Signals\Features\Ingestion\Actions\AcceptSignalInbox;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -45,6 +43,7 @@ final readonly class BatchSignalController
         $this->validator->assertBatchEnvelope($request, $key, count($events), $trusted);
         $property = $trusted ? $this->validator->resolveTrustedProperty($key) : $this->validator->resolveTrackedProperty($request, $key);
         $receipts = [];
+        $payloads = [];
 
         foreach ($events as $index => $event) {
             try {
@@ -54,19 +53,20 @@ final readonly class BatchSignalController
 
                 $event['write_key'] = $key;
                 $this->validator->assertBatchEvent($event, $trusted);
-                $payload = $trusted
+                $payloads[$index] = $trusted
                     ? SignalEventInput::trusted($event)->toEventPayload()
                     : SignalEventInput::browser($event, deferred: true);
-                $receipts[] = ['index' => $index, ...$this->acceptance->accept($property, $payload, $trusted)];
-            } catch (SignalConsentDenied) {
-                $receipts[] = ['index' => $index, 'status' => 'rejected', 'code' => 'consent_denied'];
-            } catch (SignalRetentionExpired) {
-                $receipts[] = ['index' => $index, 'status' => 'rejected', 'code' => 'retention_expired'];
             } catch (ValidationException | InvalidArgumentException) {
-                $receipts[] = ['index' => $index, 'status' => 'rejected', 'code' => 'invalid_event'];
+                $receipts[$index] = ['index' => $index, 'status' => 'rejected', 'code' => 'invalid_event'];
             }
         }
 
+        foreach ($this->acceptance->acceptBatch($property, $payloads, $trusted) as $index => $receipt) {
+            $receipts[$index] = ['index' => $index, ...$receipt];
+        }
+
+        ksort($receipts);
+        $receipts = array_values($receipts);
         $rejected = count(array_filter($receipts, static fn (array $receipt): bool => $receipt['status'] === 'rejected'));
         $duplicates = count(array_filter($receipts, static fn (array $receipt): bool => ($receipt['duplicate'] ?? false) === true));
         Log::info('signals.ingestion.batch', [

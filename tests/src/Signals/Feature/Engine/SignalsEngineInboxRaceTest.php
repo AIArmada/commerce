@@ -193,3 +193,56 @@ it('recovers a committed receipt after the worker is killed before its transacti
         ->and(SignalDailyMetric::query()->sole()->events)->toBe(1)
         ->and(SignalInbox::query()->sole()->status)->toBe('processed');
 });
+
+it('commits concurrent reversed batches in canonical key order with original receipt ordering', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Inbox batch lock order');
+    $id = $property->id;
+    $token = app(ManageSignalConsent::class)->grant($id, 'batch-subject', ['analytics'], CarbonImmutable::now()->addDay());
+    $a = ['event_name' => 'custom.batch', 'idempotency_key' => 'batch-a', 'consent_token' => $token];
+    $b = ['event_name' => 'custom.batch', 'idempotency_key' => 'batch-b', 'consent_token' => $token];
+    $accept = static fn (array $payloads): array => app(AcceptSignalInbox::class)->acceptBatch(TrackedProperty::query()->findOrFail($id), $payloads, false);
+    $receipts = EngineRace::run([
+        'forward' => static fn (): array => $accept([$a, $b]),
+        'reverse' => static fn (): array => $accept([$b, $a]),
+    ]);
+
+    expect($receipts['forward'][0]['receipt_id'])->toBe($receipts['reverse'][1]['receipt_id'])
+        ->and($receipts['forward'][1]['receipt_id'])->toBe($receipts['reverse'][0]['receipt_id'])
+        ->and($receipts['forward'][0]['receipt_id'])->not->toBe($receipts['forward'][1]['receipt_id'])
+        ->and(SignalInbox::query()->count())->toBe(2)
+        ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(2)
+        ->and($property->events()->count())->toBe(2)
+        ->and(app(ProcessSignalProjections::class)->run()['processed'])->toBe(2);
+});
+
+it('does not durably acknowledge a partial batch when an unexpected second insert fails', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Inbox batch atomic commit');
+    $token = app(ManageSignalConsent::class)->grant($property->id, 'batch-subject', ['analytics'], CarbonImmutable::now()->addDay());
+    $payloads = [
+        ['event_name' => 'custom.batch', 'idempotency_key' => 'batch-a', 'consent_token' => $token],
+        ['event_name' => 'custom.batch', 'idempotency_key' => 'batch-b', 'consent_token' => $token],
+    ];
+    $failed = false;
+
+    DB::connection()->beforeExecuting(static function (string $query, array $bindings) use (&$failed): void {
+        if (! $failed && str_starts_with($query, 'insert') && str_contains($query, 'signal_inbox') && in_array('batch-b', $bindings, true)) {
+            $failed = true;
+
+            throw new RuntimeException('Injected batch insert failure.');
+        }
+    });
+
+    $accept = app(AcceptSignalInbox::class);
+    expect(fn () => $accept->acceptBatch($property, $payloads, false))->toThrow(RuntimeException::class, 'Injected batch insert failure.')
+        ->and($failed)->toBeTrue()
+        ->and(SignalInbox::query()->count())->toBe(0);
+
+    $receipts = $accept->acceptBatch($property, $payloads, false);
+    expect($receipts[0]['status'])->toBe('pending')
+        ->and($receipts[1]['status'])->toBe('pending')
+        ->and($receipts[0]['duplicate'])->toBeFalse()
+        ->and($receipts[1]['duplicate'])->toBeFalse()
+        ->and(SignalInbox::query()->count())->toBe(2);
+});

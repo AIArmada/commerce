@@ -6,6 +6,7 @@ namespace AIArmada\Signals\Features\Ingestion\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Exceptions\SignalConsentDenied;
+use AIArmada\Signals\Exceptions\SignalRetentionExpired;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\CrossTenantQuery;
@@ -20,6 +21,48 @@ use InvalidArgumentException;
 final readonly class AcceptSignalInbox
 {
     public function __construct(private PrepareSignalEvent $prepare, private ReadSignalConsent $consent, private SignalPropertyFilter $privacy) {}
+
+    /**
+     * @param  array<int, array<string, mixed>>  $payloads
+     * @return array<int, array{receipt_id: string|null, event_id: string|null, status: string, duplicate: bool}|array{status: 'rejected', code: string}>
+     */
+    public function acceptBatch(TrackedProperty $property, array $payloads, bool $trusted): array
+    {
+        $results = [];
+
+        foreach ($payloads as $index => $payload) {
+            $key = $payload['idempotency_key'] ?? null;
+
+            if (! is_string($key) || SignalIdentifier::normalize($key) !== $key) {
+                $results[$index] = ['status' => 'rejected', 'code' => 'invalid_event'];
+                unset($payloads[$index]);
+            }
+        }
+
+        if ($payloads === []) {
+            return $results;
+        }
+
+        uasort($payloads, static fn (array $left, array $right): int => strcmp((string) $left['idempotency_key'], (string) $right['idempotency_key']));
+
+        return $property->getConnection()->transaction(function () use ($property, $payloads, $trusted, $results): array {
+            foreach ($payloads as $index => $payload) {
+                try {
+                    $results[$index] = $this->accept($property, $payload, $trusted);
+                } catch (SignalConsentDenied) {
+                    $results[$index] = ['status' => 'rejected', 'code' => 'consent_denied'];
+                } catch (SignalRetentionExpired) {
+                    $results[$index] = ['status' => 'rejected', 'code' => 'retention_expired'];
+                } catch (InvalidArgumentException) {
+                    $results[$index] = ['status' => 'rejected', 'code' => 'invalid_event'];
+                }
+            }
+
+            ksort($results);
+
+            return $results;
+        }, 3);
+    }
 
     /**
      * @param  array<string, mixed>  $payload
