@@ -11,7 +11,6 @@ use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\CommerceSupport\Traits\FormatsMoney;
@@ -346,13 +345,27 @@ final class Order extends Model implements Auditable
             sprintf('%s requires an owner context or explicit global context.', $addressAdmin->addressModelClass()),
         );
 
-        OwnerQuery::applyToQueryBuilder(
-            $relation->getQuery()->getQuery(),
-            $owner,
-            OwnerScopeOverride::suppressIncludeGlobal() ? false : $config->includeGlobal,
-            $relation->getTable() . '.' . $config->ownerTypeColumn,
-            $relation->getTable() . '.' . $config->ownerIdColumn,
-        );
+        $ownerTypeColumn = $relation->getTable() . '.' . $config->ownerTypeColumn;
+        $ownerIdColumn = $relation->getTable() . '.' . $config->ownerIdColumn;
+
+        if ($owner === null) {
+            $relation->whereNull($ownerTypeColumn)->whereNull($ownerIdColumn);
+
+            return $relation;
+        }
+
+        $includeGlobal = $config->includeGlobal && ! OwnerScopeOverride::suppressIncludeGlobal();
+
+        $relation->where(function (Builder $query) use ($owner, $includeGlobal, $ownerIdColumn, $ownerTypeColumn): void {
+            $query->where($ownerTypeColumn, $owner->getMorphClass())
+                ->where($ownerIdColumn, $owner->getKey());
+
+            if ($includeGlobal) {
+                $query->orWhere(function (Builder $inner) use ($ownerIdColumn, $ownerTypeColumn): void {
+                    $inner->whereNull($ownerTypeColumn)->whereNull($ownerIdColumn);
+                });
+            }
+        });
 
         return $relation;
     }
