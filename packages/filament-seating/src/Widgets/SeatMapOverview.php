@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSeating\Widgets;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentSeating\Resources\SeatMapResource;
-use AIArmada\Seating\Enums\SeatStatus;
-use AIArmada\Seating\Features\Maps\Models\Seat;
-use AIArmada\Seating\Features\Maps\Models\SeatMap as SeatMapModel;
+use AIArmada\Seating\Features\Maps\Api\MapsApi;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -20,23 +19,17 @@ class SeatMapOverview extends BaseWidget
 
     public static function canView(): bool
     {
-        return SeatMapResource::canViewAny() && OwnerUiScope::canCreate(SeatMapModel::class);
+        return SeatMapResource::canViewAny() && OwnerUiScope::canCreate(ModelClassGuard::assertModelClass(app(MapsApi::class)->seatMapModelClass()));
     }
 
     protected function getStats(): array
     {
-        $mapCount = SeatMapModel::query()->forOwner()->count();
-        $seatCounts = Seat::query()
-            ->forOwner()
-            ->selectRaw('COUNT(*) as total, SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as blocked', [SeatStatus::Blocked->value])
-            ->first();
-        $seatCount = (int) ($seatCounts?->getAttribute('total') ?? 0);
-        $blockedCount = (int) ($seatCounts?->getAttribute('blocked') ?? 0);
+        $counts = app(MapsApi::class)->seatOverviewCounts();
 
         return [
-            Stat::make('Seat Maps', $mapCount),
-            Stat::make('Total Seats', $seatCount),
-            Stat::make('Blocked Seats', $blockedCount),
+            Stat::make('Seat Maps', $counts->seatMapCount),
+            Stat::make('Total Seats', $counts->totalSeatCount),
+            Stat::make('Blocked Seats', $counts->blockedSeatCount),
         ];
     }
 }

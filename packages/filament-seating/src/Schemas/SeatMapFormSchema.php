@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSeating\Schemas;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerUniqueRule;
-use AIArmada\Seating\Features\Maps\Models\SeatMap as SeatMapModel;
+use AIArmada\Seating\Features\Maps\Api\MapsApi;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -30,7 +31,7 @@ final class SeatMapFormSchema
                     TextInput::make('slug')
                         ->required()
                         ->maxLength(255)
-                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, SeatMapModel::class)),
+                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule): Unique => OwnerUniqueRule::scopeToOwner($rule, ModelClassGuard::assertModelClass(app(MapsApi::class)->seatMapModelClass()))),
                     TextInput::make('version')
                         ->numeric()
                         ->integer()

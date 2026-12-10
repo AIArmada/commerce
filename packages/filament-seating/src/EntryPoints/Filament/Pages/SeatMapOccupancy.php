@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSeating\EntryPoints\Filament\Pages;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerScopedIds;
-use AIArmada\Seating\Features\Maps\Models\SeatMap as SeatMapModel;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use AIArmada\Seating\Features\Maps\Api\MapsApi;
 use BackedEnum;
 use Filament\Pages\Page;
 use Livewire\Attributes\Locked;
@@ -28,7 +29,7 @@ class SeatMapOccupancy extends Page
             return;
         }
 
-        $allowed = OwnerScopedIds::allowedIds(SeatMapModel::class, [$seatMapId]);
+        $allowed = OwnerScopedIds::allowedIds(ModelClassGuard::assertModelClass(app(MapsApi::class)->seatMapModelClass()), [$seatMapId]);
 
         abort_if($allowed === [], 404);
 

@@ -6,9 +6,10 @@ namespace AIArmada\FilamentSeating\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentSeating\Schemas\SeatMapFormSchema;
 use AIArmada\FilamentSeating\Tables\SeatMapTable;
-use AIArmada\Seating\Features\Maps\Models\SeatMap as SeatMapModel;
+use AIArmada\Seating\Features\Maps\Api\MapsApi;
 use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
@@ -23,7 +24,13 @@ use UnitEnum;
 
 final class SeatMapResource extends Resource
 {
-    protected static ?string $model = SeatMapModel::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(MapsApi::class)->seatMapModelClass());
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-map';
 
@@ -52,22 +59,28 @@ final class SeatMapResource extends Resource
 
     public static function canView(Model $record): bool
     {
-        return $record instanceof SeatMapModel && FilamentPermission::hasAbility('seat-map.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false);
+        $model = static::getModel();
+
+        return $record instanceof $model && FilamentPermission::hasAbility('seat-map.view') && OwnerUiScope::canAccessRecord($record, includeGlobal: false);
     }
 
     public static function canCreate(): bool
     {
-        return FilamentPermission::hasAbility('seat-map.create') && OwnerUiScope::canCreate(SeatMapModel::class);
+        return FilamentPermission::hasAbility('seat-map.create') && OwnerUiScope::canCreate(static::getModel());
     }
 
     public static function canEdit(Model $record): bool
     {
-        return $record instanceof SeatMapModel && FilamentPermission::hasAbility('seat-map.update') && OwnerUiScope::canMutateRecord($record);
+        $model = static::getModel();
+
+        return $record instanceof $model && FilamentPermission::hasAbility('seat-map.update') && OwnerUiScope::canMutateRecord($record);
     }
 
     public static function canDelete(Model $record): bool
     {
-        return $record instanceof SeatMapModel && FilamentPermission::hasAbility('seat-map.delete') && OwnerUiScope::canMutateRecord($record);
+        $model = static::getModel();
+
+        return $record instanceof $model && FilamentPermission::hasAbility('seat-map.delete') && OwnerUiScope::canMutateRecord($record);
     }
 
     public static function shouldRegisterNavigation(): bool

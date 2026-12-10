@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSeating\RelationManagers;
 
+use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\FilamentSeating\Resources\SeatMapResource;
 use AIArmada\FilamentSeating\Schemas\SeatMapFormSchema;
 use AIArmada\FilamentSeating\Tables\SeatMapTable;
-use AIArmada\Seating\Features\Maps\Actions\DeleteSeatMap;
-use AIArmada\Seating\Features\Maps\Actions\SaveSeatMap;
-use AIArmada\Seating\Features\Maps\Models\SeatMap;
+use AIArmada\Seating\Features\Maps\Api\MapsApi;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -51,24 +50,46 @@ class SeatMapsRelationManager extends RelationManager
                     ->using(function (array $data): Model {
                         abort_unless(SeatMapResource::canCreate(), 403);
 
-                        return app(SaveSeatMap::class)->handle($data, host: $this->getOwnerRecord());
+                        $seatMap = app(MapsApi::class)->createSeatMap($data, $this->hostReference());
+
+                        return $this->relatedRecord($seatMap->id);
                     }),
             ])
             ->actions([
                 EditAction::make()
-                    ->visible(fn (SeatMap $record): bool => SeatMapResource::canEdit($record))
-                    ->using(function (SeatMap $record, array $data): Model {
+                    ->visible(fn (Model $record): bool => SeatMapResource::canEdit($record))
+                    ->using(function (Model $record, array $data): Model {
                         abort_unless(SeatMapResource::canEdit($record), 403);
 
-                        return app(SaveSeatMap::class)->handle($data, $record, $this->getOwnerRecord());
+                        app(MapsApi::class)->updateSeatMap((string) $record->getKey(), $data, $this->hostReference());
+
+                        return $record->refresh();
                     }),
                 DeleteAction::make()
-                    ->visible(fn (SeatMap $record): bool => SeatMapResource::canDelete($record))
-                    ->using(function (SeatMap $record): bool {
+                    ->visible(fn (Model $record): bool => SeatMapResource::canDelete($record))
+                    ->using(function (Model $record): bool {
                         abort_unless(SeatMapResource::canDelete($record), 403);
 
-                        return app(DeleteSeatMap::class)->handle($record, $this->getOwnerRecord());
+                        return app(MapsApi::class)->deleteSeatMap((string) $record->getKey(), $this->hostReference());
                     }),
             ]);
+    }
+
+    private function hostReference(): RecordReference
+    {
+        $owner = $this->getOwnerRecord();
+
+        return new RecordReference($owner->getMorphClass(), (string) $owner->getKey());
+    }
+
+    private function relatedRecord(string $id): Model
+    {
+        $relationship = $this->getRelationship();
+
+        if ($relationship instanceof Relation) {
+            return $relationship->getQuery()->findOrFail($id);
+        }
+
+        return $relationship->findOrFail($id);
     }
 }
