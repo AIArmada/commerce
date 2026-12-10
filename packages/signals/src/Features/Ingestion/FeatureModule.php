@@ -33,6 +33,7 @@ use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\PropertyAdministration;
 use AIArmada\Signals\Features\Ingestion\Api\RetentionReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
+use AIArmada\Signals\Features\Ingestion\Api\TrustedSignalAcceptance;
 use AIArmada\Signals\Features\Ingestion\Api\SubjectExplorerRead;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Extensions\AcquisitionReportService;
@@ -81,6 +82,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(InteractionRuleAdministration::class, AdministerInteractionRule::class);
         $app->bind(PropertyAdministration::class, AdministerTrackedProperty::class);
         $app->bind(SignalIngestion::class, IngestSignal::class);
+        $app->bind(TrustedSignalAcceptance::class, IngestSignal::class);
         $app->singleton(CommerceSignalsRecorder::class);
         $app->bind(BrowserPropertyResolver::class, ResolveBrowserProperty::class);
         $app->singleton(SignalLocationResolverPipeline::class, function ($app): SignalLocationResolverPipeline {

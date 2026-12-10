@@ -8,6 +8,7 @@ use AIArmada\Signals\Features\Ingestion\Actions\AcceptSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
+use AIArmada\Signals\Features\Ingestion\Api\TrustedSignalAcceptance;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
@@ -396,4 +397,30 @@ it('revalidates each receipt proof independently within a locked worker chunk', 
         ->and(SignalInbox::query()->findOrFail($receipts[1]['receipt_id'])->payload)->toBeNull()
         ->and($property->events()->count())->toBe(2)
         ->and(SignalProjectionWork::query()->count())->toBe(2);
+});
+
+it('accepts trusted host events durably inside their source transaction without replaying unconsented facts', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Trusted host acceptance');
+    $token = app(ManageSignalConsent::class)->grant($property->id, 'host-subject', ['analytics'], CarbonImmutable::now()->addDay());
+    $acceptance = app(TrustedSignalAcceptance::class);
+    $payload = ['event_name' => 'custom.host', 'idempotency_key' => 'host-fact', 'source_event_id' => 'host-fact'];
+
+    expect(fn () => $acceptance->acceptTrusted($property->id, $payload))->toThrow(SignalConsentDenied::class)
+        ->and(SignalInbox::query()->count())->toBe(0);
+
+    expect(fn () => DB::transaction(function () use ($acceptance, $property, $payload, $token): void {
+        $acceptance->acceptTrusted($property->id, [...$payload, 'consent_token' => $token]);
+
+        throw new RuntimeException('Source rollback.');
+    }))->toThrow(RuntimeException::class, 'Source rollback.')
+        ->and(SignalInbox::query()->count())->toBe(0);
+
+    $receipt = $acceptance->acceptTrusted($property->id, [...$payload, 'consent_token' => $token]);
+    expect($receipt['status'])->toBe('pending')
+        ->and(SignalInbox::query()->sole()->payload)->not->toHaveKey('consent_token')
+        ->and($property->events()->count())->toBe(0)
+        ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
+        ->and($property->events()->sole()->ingestion_source)->toBe('trusted')
+        ->and($property->events()->sole()->source_event_id)->toBe('host-fact');
 });

@@ -7,17 +7,19 @@ namespace AIArmada\Signals\Features\Ingestion\Actions;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Signals\Features\Ingestion\Api\IngestedSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
+use AIArmada\Signals\Features\Ingestion\Api\TrustedSignalAcceptance;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\BrowserPayloadPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-final readonly class IngestSignal implements SignalIngestion
+final readonly class IngestSignal implements SignalIngestion, TrustedSignalAcceptance
 {
     public function __construct(
         private IngestSignalEvent $ingestSignalEvent,
         private BrowserPayloadPolicy $payloadPolicy,
+        private AcceptSignalInbox $acceptance,
     ) {}
 
     public function handle(string $trackedPropertyId, array $payload, bool $trusted): IngestedSignalEvent
@@ -53,6 +55,13 @@ final readonly class IngestSignal implements SignalIngestion
             revenueMinor: (int) $event->revenue_minor,
             currency: (string) $event->currency,
         );
+    }
+
+    public function acceptTrusted(string $trackedPropertyId, array $payload): array
+    {
+        $property = $this->resolveTrackedProperty($trackedPropertyId);
+
+        return $this->acceptance->accept($property, $payload, true);
     }
 
     private function resolveTrackedProperty(string $trackedPropertyId): TrackedProperty
