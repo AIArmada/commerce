@@ -6,15 +6,14 @@ namespace AIArmada\Inventory\Features\ScopedCapacity;
 
 use AIArmada\Inventory\Contracts\ScopedCapacityReservationServiceInterface;
 use AIArmada\Inventory\Features\ScopedCapacity\Persistence\ScopedCapacityReservations;
-use AIArmada\Inventory\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(ScopedCapacityReservationServiceInterface::class, ScopedCapacityReservations::class);
     }
-
-    public function boot(Application $app): void {}
 }

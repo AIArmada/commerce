@@ -1,14 +1,10 @@
 {
-  "schema": 1,
-  "name": "Backorders",
-  "owns": {
-    "table:inventory_backorders": [
-      "AIArmada\\Inventory\\Features\\Backorders\\Persistence\\BackorderService"
+    "schema": 1,
+    "name": "Backorders",
+    "owns": [
+        "table:inventory_backorders"
+    ],
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  },
-  "extensions": {
-    "stock.location-references": [
-      "AIArmada\\Inventory\\Features\\Backorders\\Extensions\\LocationReferences"
-    ]
-  }
 }

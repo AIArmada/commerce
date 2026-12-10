@@ -30,16 +30,19 @@ use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationServ
 use AIArmada\Inventory\Features\Reservations\Queries\ActiveAllocationCountQuery;
 use AIArmada\Inventory\Features\Reservations\Queries\CartStockValidationQuery;
 use AIArmada\Inventory\Features\Reservations\Queries\ReservationReconciliationQuery;
-use AIArmada\Inventory\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Orders\Events\InventoryDeductionRequired;
 use AIArmada\Orders\Events\InventoryReleaseRequired;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+        $this->app->tag(\AIArmada\Inventory\Features\Reservations\Extensions\LocationReferences::class, \AIArmada\Inventory\Contracts\LocationReferenceCheck::class);
+
         $app->singleton(InventoryAllocationService::class);
         $app->alias(InventoryAllocationService::class, CartStockReservations::class);
         $app->bind(CartStockAllocation::class, AllocateCartInventory::class);
@@ -52,8 +55,10 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(BatchReservationInvalidator::class, InvalidateBatchReservations::class);
     }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
+        $app = $this->app;
+
         $this->registerCartIntegration($app);
         $this->registerPaymentIntegration();
 

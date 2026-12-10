@@ -39,13 +39,14 @@ use AIArmada\Inventory\Features\Stock\Queries\StockIdentityQuery;
 use AIArmada\Inventory\Features\Stock\Queries\StockKpiMetricsQuery;
 use AIArmada\Inventory\Features\Stock\Queries\StockLevelReport;
 use AIArmada\Inventory\Features\Stock\Services\InventoryService;
-use AIArmada\Inventory\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->singleton(InventoryService::class);
         $app->alias(InventoryService::class, 'inventory');
         $app->singleton(InventoryStockQuery::class);
@@ -68,6 +69,4 @@ final class FeatureModule implements FeatureModuleContract
         $app->singleton(StockIdentity::class, StockIdentityQuery::class);
         $app->singleton(StockKpiMetrics::class, StockKpiMetricsQuery::class);
     }
-
-    public function boot(Application $app): void {}
 }

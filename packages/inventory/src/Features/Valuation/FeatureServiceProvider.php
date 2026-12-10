@@ -12,13 +12,15 @@ use AIArmada\Inventory\Features\Valuation\Persistence\ValuationService;
 use AIArmada\Inventory\Features\Valuation\Persistence\WeightedAverageCostService;
 use AIArmada\Inventory\Features\Valuation\Queries\InventoryValuesQuery;
 use AIArmada\Inventory\Features\Valuation\Queries\ValuationExportRowsQuery;
-use AIArmada\Inventory\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+        $this->app->tag(\AIArmada\Inventory\Features\Valuation\Extensions\LocationReferences::class, \AIArmada\Inventory\Contracts\LocationReferenceCheck::class);
+
         $app->singleton(InventoryValues::class, InventoryValuesQuery::class);
         $app->singleton(ValuationExportRows::class, ValuationExportRowsQuery::class);
         $app->singleton(FifoCostService::class);
@@ -26,6 +28,4 @@ final class FeatureModule implements FeatureModuleContract
         $app->singleton(ValuationService::class);
         $app->singleton(WeightedAverageCostService::class);
     }
-
-    public function boot(Application $app): void {}
 }

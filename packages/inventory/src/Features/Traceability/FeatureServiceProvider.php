@@ -15,13 +15,15 @@ use AIArmada\Inventory\Features\Traceability\Queries\BatchAgingQuery;
 use AIArmada\Inventory\Features\Traceability\Queries\BatchExportRowsQuery;
 use AIArmada\Inventory\Features\Traceability\Queries\BatchIdentityQuery;
 use AIArmada\Inventory\Features\Traceability\Queries\SerialLookupService;
-use AIArmada\Inventory\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+        $this->app->tag(\AIArmada\Inventory\Features\Traceability\Extensions\LocationReferences::class, \AIArmada\Inventory\Contracts\LocationReferenceCheck::class);
+
         $app->singleton(BatchService::class);
         $app->singleton(BatchAging::class, BatchAgingQuery::class);
         $app->singleton(BatchExportRows::class, BatchExportRowsQuery::class);
@@ -30,6 +32,4 @@ final class FeatureModule implements FeatureModuleContract
         $app->singleton(SerialService::class);
         $app->singleton(SerialLookupService::class);
     }
-
-    public function boot(Application $app): void {}
 }
