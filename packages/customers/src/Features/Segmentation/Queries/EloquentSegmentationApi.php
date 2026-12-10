@@ -27,7 +27,7 @@ final readonly class EloquentSegmentationApi implements SegmentationApi
         return Segment::class;
     }
 
-    public function groupModelClass(): string
+    public function customerGroupModelClass(): string
     {
         return CustomerGroup::class;
     }

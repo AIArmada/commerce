@@ -35,7 +35,7 @@ trait HasCustomerSegmentation
     public function groups(): BelongsToMany
     {
         return $this->belongsToMany(
-            ModelClassGuard::assertModelClass(app(SegmentationApi::class)->groupModelClass()),
+            ModelClassGuard::assertModelClass(app(SegmentationApi::class)->customerGroupModelClass()),
             'customer_group_members',
             'customer_id',
             'group_id',
