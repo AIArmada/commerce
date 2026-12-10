@@ -19,8 +19,6 @@ final readonly class PrintAwbTableAction
 {
     public static function make(?string $name = null): Action
     {
-        $orders = app(OrdersApi::class);
-
         return Action::make($name ?? 'printAwb')
             ->name('printAwb')
             ->label('Print AWB')
@@ -31,7 +29,7 @@ final readonly class PrintAwbTableAction
             ->modalHeading('Print Air Waybill')
             ->modalDescription('Generate and print the shipping label for this order.')
             ->modalSubmitActionLabel('Print')
-            ->action(static function (Model $record, Component $livewire, PrintableWaybill $waybill) use ($orders): void {
+            ->action(static function (Model $record, Component $livewire, PrintableWaybill $waybill, OrdersApi $orders): void {
                 if (Filament::auth()?->user() === null) {
                     Notification::make()
                         ->title('Authentication Required')

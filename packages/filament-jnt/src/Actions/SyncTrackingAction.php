@@ -19,9 +19,6 @@ final readonly class SyncTrackingAction
 {
     public static function make(): Action
     {
-        $syncTracking = app(SyncStoredTracking::class);
-        $orders = app(OrdersApi::class);
-
         return Action::make('syncTracking')
             ->label('Sync Tracking')
             ->icon(Heroicon::ArrowPath)
@@ -31,7 +28,7 @@ final readonly class SyncTrackingAction
             ->modalHeading('Sync Tracking Information')
             ->modalDescription('This will fetch the latest tracking information from J&T Express. Continue?')
             ->modalSubmitActionLabel('Sync Now')
-            ->action(function (Model $record) use ($syncTracking, $orders): void {
+            ->action(function (Model $record, SyncStoredTracking $syncTracking, OrdersApi $orders): void {
                 if (Filament::auth()?->user() === null) {
                     Notification::make()
                         ->title('Authentication Required')

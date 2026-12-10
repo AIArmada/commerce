@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentJnt\Actions\CancelOrderAction;
 use AIArmada\Jnt\Enums\CancellationReason;
 use AIArmada\Jnt\Features\Orders\Api\CancelStoredOrder;
+use AIArmada\Jnt\Features\Orders\Api\OrdersApi;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use AIArmada\Jnt\Services\JntExpressService;
 use Illuminate\Support\Facades\Gate;
@@ -48,7 +49,7 @@ it('shows an authentication required notification when unauthenticated', functio
     $handler($order, [
         'reason' => CancellationReason::SYSTEM_ERROR->value,
         'custom_reason' => null,
-    ]);
+    ], app(CancelStoredOrder::class), app(OrdersApi::class));
 
     $order->refresh();
     expect($order->status)->not()->toBe('cancelled');
@@ -100,7 +101,7 @@ it('cancels an order and updates the record when authenticated', function (): vo
     $handler($order, [
         'reason' => CancellationReason::OTHER->value,
         'custom_reason' => 'Customer requested cancellation',
-    ]);
+    ], app(CancelStoredOrder::class), app(OrdersApi::class));
 
     $order->refresh();
 
@@ -127,7 +128,7 @@ it('rejects invalid cancellation requests before calling the domain action', fun
         'status' => 'in_transit',
     ]);
 
-    (CancelOrderAction::make()->record($order)->getActionFunction())($order, $data);
+    (CancelOrderAction::make()->record($order)->getActionFunction())($order, $data, $service, app(OrdersApi::class));
 
     expect($order->refresh()->status)->toBe('in_transit')
         ->and(collect(sent_filament_notifications())->last()['title'])->toBe($notification);
@@ -171,7 +172,7 @@ it('handles service exceptions and shows a failure notification', function (): v
     $handler($order, [
         'reason' => CancellationReason::SYSTEM_ERROR->value,
         'custom_reason' => null,
-    ]);
+    ], app(CancelStoredOrder::class), app(OrdersApi::class));
 
     $order->refresh();
     expect($order->status)->not()->toBe('cancelled');
@@ -220,7 +221,7 @@ it('blocks cancelling global rows without explicit global context', function ():
     $handler($order, [
         'reason' => CancellationReason::SYSTEM_ERROR->value,
         'custom_reason' => null,
-    ]);
+    ], app(CancelStoredOrder::class), app(OrdersApi::class));
 
     expect($called)->toBeFalse();
 
@@ -258,7 +259,7 @@ it('denies direct cancellation execution to a panel user without update permissi
 
     (CancelOrderAction::make()->record($order)->getActionFunction())($order, [
         'reason' => CancellationReason::SYSTEM_ERROR->value,
-    ]);
+    ], $service, app(OrdersApi::class));
 
     expect(collect(sent_filament_notifications())->last()['title'])->toBe('Not Authorized');
 });

@@ -7,6 +7,7 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentJnt\Actions\SyncTrackingAction;
 use AIArmada\Jnt\Features\Orders\Actions\SyncOrderTracking;
+use AIArmada\Jnt\Features\Orders\Api\OrdersApi;
 use AIArmada\Jnt\Features\Orders\Api\SyncStoredTracking;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use Illuminate\Support\Facades\Gate;
@@ -53,7 +54,7 @@ it('shows an authentication required notification when unauthenticated', functio
     $action = SyncTrackingAction::make()->record($order);
     $handler = $action->getActionFunction();
 
-    $handler($order);
+    $handler($order, app(SyncStoredTracking::class), app(OrdersApi::class));
 
     $notifications = sent_filament_notifications();
     expect(collect($notifications)->last()['title'])->toBe('Authentication Required');
@@ -83,7 +84,7 @@ it('syncs tracking and shows a success notification when authenticated', functio
     $action = SyncTrackingAction::make()->record($order);
     $handler = $action->getActionFunction();
 
-    $handler($order);
+    $handler($order, app(SyncStoredTracking::class), app(OrdersApi::class));
 
     $notifications = sent_filament_notifications();
     expect(collect($notifications)->last()['title'])->toBe('Tracking Synced');
@@ -117,7 +118,7 @@ it('handles sync failures and shows a failure notification', function (): void {
     $action = SyncTrackingAction::make()->record($order);
     $handler = $action->getActionFunction();
 
-    $handler($order);
+    $handler($order, app(SyncStoredTracking::class), app(OrdersApi::class));
 
     $notifications = sent_filament_notifications();
     expect(collect($notifications)->last()['title'])->toBe('Sync Failed');
@@ -160,7 +161,7 @@ it('blocks syncing global rows without explicit global context', function (): vo
     $action = SyncTrackingAction::make()->record($order);
     $handler = $action->getActionFunction();
 
-    $handler($order);
+    $handler($order, app(SyncStoredTracking::class), app(OrdersApi::class));
 
     expect($called)->toBeFalse();
 
@@ -196,7 +197,7 @@ it('denies direct tracking action execution when the panel user lacks permission
     $service->shouldNotReceive('execute');
     app()->instance(SyncStoredTracking::class, $service);
 
-    (SyncTrackingAction::make()->record($order)->getActionFunction())($order);
+    (SyncTrackingAction::make()->record($order)->getActionFunction())($order, $service, app(OrdersApi::class));
 
     expect(collect(sent_filament_notifications())->last()['title'])->toBe('Not Authorized');
 });

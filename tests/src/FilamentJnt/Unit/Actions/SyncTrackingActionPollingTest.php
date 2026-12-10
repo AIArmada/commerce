@@ -6,6 +6,8 @@ use AIArmada\Commerce\Tests\FilamentJnt\FilamentJntTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\FilamentJnt\Actions\SyncTrackingAction;
 use AIArmada\Jnt\Contracts\CarrierTransportFactory;
+use AIArmada\Jnt\Features\Orders\Api\OrdersApi;
+use AIArmada\Jnt\Features\Orders\Api\SyncStoredTracking;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use AIArmada\Jnt\Features\Tracking\Actions\JntTrackingService;
 use AIArmada\Jnt\Features\Tracking\Support\JntStatusMapper;
@@ -76,8 +78,8 @@ it('debounces repeated SyncTrackingAction carrier polling within the configured 
 
     $handler = SyncTrackingAction::make()->record($order)->getActionFunction();
 
-    $handler($order);
-    $handler($order);
+    $handler($order, app(SyncStoredTracking::class), app(OrdersApi::class));
+    $handler($order, app(SyncStoredTracking::class), app(OrdersApi::class));
 
     Http::assertSentCount(1);
 });

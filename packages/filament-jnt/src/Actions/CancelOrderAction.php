@@ -23,9 +23,6 @@ final readonly class CancelOrderAction
 {
     public static function make(): Action
     {
-        $cancelOrder = app(CancelStoredOrder::class);
-        $orders = app(OrdersApi::class);
-
         return Action::make('cancelOrder')
             ->label('Cancel Order')
             ->icon(Heroicon::XCircle)
@@ -49,7 +46,7 @@ final readonly class CancelOrderAction
                     ->maxLength(255)
                     ->visible(fn (callable $get): bool => $get('reason') === CancellationReason::OTHER->value),
             ])
-            ->action(function (Model $record, array $data) use ($cancelOrder, $orders): void {
+            ->action(function (Model $record, array $data, CancelStoredOrder $cancelOrder, OrdersApi $orders): void {
                 if (Filament::auth()?->user() === null) {
                     Notification::make()
                         ->title('Authentication Required')
@@ -95,7 +92,7 @@ final readonly class CancelOrderAction
                         ->send();
                 }
             })
-            ->visible(fn (Model $record): bool => $orders->isCancellable(RecordAttributes::from($record)));
+            ->visible(fn (Model $record, OrdersApi $orders): bool => $orders->isCancellable(RecordAttributes::from($record)));
     }
 
     private static function authorized(Model $record): bool
