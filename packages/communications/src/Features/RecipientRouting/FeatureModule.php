@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Communications\Features\RecipientRouting;
 
+use AIArmada\Communications\Features\RecipientRouting\Api\RecipientRoutingApi;
+use AIArmada\Communications\Features\RecipientRouting\Queries\EloquentRecipientRoutingApi;
 use AIArmada\Communications\Features\RecipientRouting\Queries\PreferenceAuditModelResolver;
 use AIArmada\Communications\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Communications\Runtime\PreferenceAuditModel;
@@ -14,6 +16,7 @@ final class FeatureModule implements FeatureModuleContract
     public function register(Application $app): void
     {
         $app->bind(PreferenceAuditModel::class, PreferenceAuditModelResolver::class);
+        $app->bind(RecipientRoutingApi::class, EloquentRecipientRoutingApi::class);
     }
 
     public function boot(Application $app): void {}
