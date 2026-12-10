@@ -12,6 +12,7 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Support\ProjectionWindow;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * Helper for cross-tenant queries that intentionally bypass owner scoping.
@@ -31,7 +32,7 @@ final class CrossTenantQuery
 
     public static function lockEventKey(TrackedProperty $property, string $source, string $key, bool $wait = true): bool
     {
-        $identity = json_encode(['signals:event', $property->id, $source, $key], JSON_THROW_ON_ERROR);
+        $identity = self::eventLockIdentity($property, $source, $key);
         $connection = $property->getConnection();
 
         if ($wait) {
@@ -43,21 +44,49 @@ final class CrossTenantQuery
         return (bool) $connection->scalar('SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0))', [$identity]);
     }
 
-    public static function findExistingEvent(
-        TrackedProperty $trackedProperty,
-        string $ingestionSource,
-        string $idempotencyKey,
-    ): ?SignalEvent {
-        /** @var SignalEvent|null */
-        return SignalEvent::query()
-            ->withoutOwnerScope()
-            ->where('tracked_property_id', $trackedProperty->id)
-            ->where('ingestion_source', $ingestionSource)
-            ->where('idempotency_key', $idempotencyKey)
-            ->where(function (Builder $query) use ($trackedProperty): void {
-                self::applyPropertyOwnerTuple($query, $trackedProperty);
-            })
-            ->first();
+    /** @param list<string> $keys */
+    public static function lockEventKeys(TrackedProperty $property, string $source, array $keys): void
+    {
+        $keys = array_values(array_unique($keys));
+        sort($keys, SORT_STRING);
+        $identities = array_map(static fn (string $key): string => self::eventLockIdentity($property, $source, $key), $keys);
+
+        if ($identities !== []) {
+            $property->getConnection()->select(
+                'SELECT pg_advisory_xact_lock(hashtextextended(identity, 0)) FROM jsonb_array_elements_text(CAST(? AS jsonb)) WITH ORDINALITY AS keys(identity, ordinal) ORDER BY ordinal',
+                [json_encode($identities, JSON_THROW_ON_ERROR)],
+            );
+        }
+    }
+
+    private static function eventLockIdentity(TrackedProperty $property, string $source, string $key): string
+    {
+        return json_encode(['signals:event', $property->id, $source, $key], JSON_THROW_ON_ERROR);
+    }
+
+    /** @return Builder<SignalEvent> */
+    private static function eventQuery(TrackedProperty $property, string $source): Builder
+    {
+        return SignalEvent::query()->withoutOwnerScope()
+            ->where('tracked_property_id', $property->id)
+            ->where('ingestion_source', $source)
+            ->where(function (Builder $query) use ($property): void {
+                self::applyPropertyOwnerTuple($query, $property);
+            });
+    }
+
+    public static function findExistingEvent(TrackedProperty $trackedProperty, string $ingestionSource, string $idempotencyKey): ?SignalEvent
+    {
+        return self::eventQuery($trackedProperty, $ingestionSource)->where('idempotency_key', $idempotencyKey)->first();
+    }
+
+    /**
+     * @param list<string> $keys
+     * @return Collection<int, SignalEvent>
+     */
+    public static function findExistingEvents(TrackedProperty $property, string $source, array $keys): Collection
+    {
+        return self::eventQuery($property, $source)->whereIn('idempotency_key', $keys)->get(['id', 'idempotency_key', 'consent_id']);
     }
 
     public static function findSession(TrackedProperty $trackedProperty, string $sessionIdentifier): ?SignalSession

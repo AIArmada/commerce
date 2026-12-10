@@ -14,6 +14,7 @@ use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Tests\Support\EngineRace;
@@ -218,7 +219,7 @@ it('commits concurrent reversed batches in canonical key order with original rec
         ->and(app(ProcessSignalProjections::class)->run()['processed'])->toBe(2);
 });
 
-it('does not durably acknowledge a partial batch when an unexpected second insert fails', function (): void {
+it('does not durably acknowledge a batch when an unexpected failure follows the bulk insert', function (): void {
     $this->useEngine();
     $property = $this->engineProperty('Inbox batch atomic commit');
     $token = app(ManageSignalConsent::class)->grant($property->id, 'batch-subject', ['analytics'], CarbonImmutable::now()->addDay());
@@ -228,8 +229,8 @@ it('does not durably acknowledge a partial batch when an unexpected second inser
     ];
     $failed = false;
 
-    DB::connection()->beforeExecuting(static function (string $query, array $bindings) use (&$failed): void {
-        if (! $failed && str_starts_with($query, 'insert') && str_contains($query, 'signal_inbox') && in_array('batch-b', $bindings, true)) {
+    DB::listen(static function (QueryExecuted $query) use (&$failed): void {
+        if (! $failed && str_starts_with($query->sql, 'insert') && str_contains($query->sql, 'signal_inbox') && in_array('batch-b', $query->bindings, true)) {
             $failed = true;
 
             throw new RuntimeException('Injected batch insert failure.');
