@@ -13,6 +13,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
 use AIArmada\Customers\Database\Factories\SegmentFactory;
 use AIArmada\Customers\Enums\SegmentType;
 use AIArmada\Customers\Features\Segmentation\Actions\DetachDeletedSegmentMemberships;
+use AIArmada\Customers\Features\Segmentation\Actions\RestoreSegmentFromAudit;
 use AIArmada\Customers\Features\Segmentation\Queries\AssertSegmentSlugAvailable;
 use AIArmada\Customers\Features\Segmentation\Queries\SegmentConditionValue;
 use AIArmada\Customers\Models\Customer;
@@ -26,6 +27,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\LazyCollection;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 
 /**
  * @property string $id
@@ -111,6 +113,12 @@ final class Segment extends Model implements Auditable
     protected static function newFactory(): SegmentFactory
     {
         return SegmentFactory::new();
+    }
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return app(RestoreSegmentFromAudit::class)->handle($this, $audit, $old);
     }
 
     /**

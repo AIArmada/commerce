@@ -17,10 +17,12 @@
       "AIArmada\\Customers\\Features\\Segmentation\\Actions\\TransferCustomerGroupMemberships"
     ],
     "table:customer_segments": [
-      "AIArmada\\Customers\\Features\\Segmentation\\Actions\\SaveSegment"
+      "AIArmada\\Customers\\Features\\Segmentation\\Actions\\SaveSegment",
+      "AIArmada\\Customers\\Features\\Segmentation\\Actions\\RestoreSegmentFromAudit"
     ],
     "table:customer_groups": [
-      "AIArmada\\Customers\\Features\\Segmentation\\Actions\\SaveCustomerGroup"
+      "AIArmada\\Customers\\Features\\Segmentation\\Actions\\SaveCustomerGroup",
+      "AIArmada\\Customers\\Features\\Segmentation\\Actions\\RestoreCustomerGroupFromAudit"
     ]
   },
   "extensions": {}

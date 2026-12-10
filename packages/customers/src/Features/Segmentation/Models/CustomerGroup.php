@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Customers\Features\Segmentation\Actions\DetachDeletedCustomerGroupMemberships;
+use AIArmada\Customers\Features\Segmentation\Actions\RestoreCustomerGroupFromAudit;
 use AIArmada\Customers\Models\Customer;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 
 /**
  * @property string $id
@@ -81,6 +83,12 @@ final class CustomerGroup extends Model implements Auditable
         'is_active' => true,
         'requires_approval' => true,
     ];
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return app(RestoreCustomerGroupFromAudit::class)->handle($this, $audit, $old);
+    }
 
     /**
      * Get the group members.
