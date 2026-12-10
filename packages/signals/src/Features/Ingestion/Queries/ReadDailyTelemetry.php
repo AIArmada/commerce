@@ -125,7 +125,7 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
         $base = $query->selectRaw('timezone(?, ' . $timestamp . ')::date AS local_day', [$property->timezone])
             ->selectRaw("date_trunc('hour', timezone('UTC', " . $timestamp . ')) AS utc_hour')->toBase();
 
-        return $base->getConnection()->query()->fromSub($base, 'window_rows');
+        return $base->newQuery()->fromSub($base, 'window_rows');
     }
 
     public function lockProjectionProperty(string $propertyId): array
