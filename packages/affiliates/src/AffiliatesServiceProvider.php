@@ -60,9 +60,6 @@ use AIArmada\Affiliates\Features\Tax\Models\AffiliateTaxDocument;
 use AIArmada\Affiliates\Features\Upline\Models\AffiliateRank;
 use AIArmada\Affiliates\Features\Upline\Models\AffiliateRankHistory;
 use AIArmada\Affiliates\Features\Upline\Models\AffiliateUpline;
-use AIArmada\Affiliates\Platform\ExtensionRegistry;
-use AIArmada\Affiliates\Platform\FeatureCatalog;
-use AIArmada\Affiliates\Platform\FeatureModule;
 use AIArmada\Affiliates\Support\Integrations\CartBridge;
 use AIArmada\Cart\Conditions\ConditionProviderRegistry;
 use AIArmada\Cart\Runtime\CartManagerInterface;
@@ -81,9 +78,6 @@ use Spatie\LaravelPackageTools\PackageServiceProvider;
 
 final class AffiliatesServiceProvider extends PackageServiceProvider
 {
-    /** @var array{features: array<string, string>, owners: array<string, string>, writes: array<string, list<string>>, extensions: array<string, list<string>>}|null */
-    private ?array $catalog = null;
-
     public function configurePackage(Package $package): void
     {
         $package
@@ -105,8 +99,6 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
 
     public function packageRegistered(): void
     {
-        $catalog = $this->catalog();
-
         $this->app->bindIf(CreativeAssetFilesystem::class, SpatieCreativeAssetFilesystem::class);
         $this->app->bindIf(CreativeAssetRemoval::class, SpatieCreativeAssetRemoval::class);
         $this->app->bindIf(CreativeAssetReplacement::class, SpatieCreativeAssetReplacement::class);
@@ -116,15 +108,19 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
         $this->app->bindIf(TaxWorksheetWriter::class, SpatieTaxWorksheetWriter::class);
         $this->app->bindIf(AffiliateWebhookTransport::class, PinnedAffiliateWebhookTransport::class);
 
-        $this->app->singleton(ExtensionRegistry::class, fn (Application $app): ExtensionRegistry => new ExtensionRegistry($app, $catalog['extensions']));
-
-        foreach (array_keys($catalog['features']) as $name) {
-            $module = $this->app->make($this->moduleClass($name));
-
-            if ($module instanceof FeatureModule) {
-                $module->register($this->app);
-            }
-        }
+        $this->app->register(Features\Attribution\FeatureServiceProvider::class);
+        $this->app->register(Features\Commissions\FeatureServiceProvider::class);
+        $this->app->register(Features\Conversions\FeatureServiceProvider::class);
+        $this->app->register(Features\Fraud\FeatureServiceProvider::class);
+        $this->app->register(Features\Identity\FeatureServiceProvider::class);
+        $this->app->register(Features\Merchant\FeatureServiceProvider::class);
+        $this->app->register(Features\Payouts\FeatureServiceProvider::class);
+        $this->app->register(Features\Programs\FeatureServiceProvider::class);
+        $this->app->register(Features\Reporting\FeatureServiceProvider::class);
+        $this->app->register(Features\Support\FeatureServiceProvider::class);
+        $this->app->register(Features\Tax\FeatureServiceProvider::class);
+        $this->app->register(Features\Upline\FeatureServiceProvider::class);
+        $this->app->register(Features\Webhooks\FeatureServiceProvider::class);
 
         $this->app->singleton(PayoutProcessorRegistry::class, PayoutProcessorFactory::class);
         $this->app->singleton(Support\Catalog\PromotableRegistry::class);
@@ -143,14 +139,6 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
-        foreach (array_keys($this->catalog()['features']) as $name) {
-            $module = $this->app->make($this->moduleClass($name));
-
-            if ($module instanceof FeatureModule) {
-                $module->boot($this->app);
-            }
-        }
-
         $this->registerMorphMap();
         $this->loadRoutesFrom(__DIR__ . '/Features/Identity/Routes/api.php');
         $this->loadRoutesFrom(__DIR__ . '/Features/Programs/Routes/api.php');
@@ -320,16 +308,5 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
         return isset($providers['AIArmada\AffiliateNetwork\AffiliateNetworkServiceProvider'])
             && config('affiliate-network.checkout.enabled', false)
             && config('affiliate-network.checkout.listen_for_orders', true);
-    }
-
-    private function moduleClass(string $feature): string
-    {
-        return __NAMESPACE__ . '\\Features\\' . $feature . '\\FeatureModule';
-    }
-
-    /** @return array{features: array<string, string>, owners: array<string, string>, writes: array<string, list<string>>, extensions: array<string, list<string>>} */
-    private function catalog(): array
-    {
-        return $this->catalog ??= FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__);
     }
 }

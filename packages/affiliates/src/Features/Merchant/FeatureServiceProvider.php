@@ -7,20 +7,23 @@ namespace AIArmada\Affiliates\Features\Merchant;
 use AIArmada\Affiliates\Features\Merchant\Api\MerchantReferralReader;
 use AIArmada\Affiliates\Features\Merchant\EntryPoints\Middleware\CaptureNetworkReferral;
 use AIArmada\Affiliates\Features\Merchant\Queries\SessionMerchantReferralReader;
-use AIArmada\Affiliates\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Routing\Router;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(MerchantReferralReader::class, SessionMerchantReferralReader::class);
     }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
+        $app = $this->app;
+
         if (! $app->bound('router')) {
             return;
         }

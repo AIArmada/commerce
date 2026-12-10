@@ -6,13 +6,14 @@ namespace AIArmada\Affiliates\Features\Identity;
 
 use AIArmada\Affiliates\Contracts\MerchantIdentity;
 use AIArmada\Affiliates\Contracts\QualifiesForOpenApproval;
-use AIArmada\Affiliates\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->singleton(MerchantIdentity::class, Queries\MerchantAffiliateQuery::class);
         $app->bind(QualifiesForOpenApproval::class, Queries\OpenApprovalPolicy::class);
         $app->bind(Api\AffiliateLifecycle::class, Actions\TransitionAffiliateStatus::class);
@@ -38,6 +39,4 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(Api\AffiliateNetworkMaintenance::class, Actions\MaintainAffiliateNetwork::class);
         $app->bind(Api\ConversionBeneficiaryReader::class, Queries\ReadConversionBeneficiaries::class);
     }
-
-    public function boot(Application $app): void {}
 }

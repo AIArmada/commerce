@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Upline;
 
-use AIArmada\Affiliates\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(Api\UplineApi::class, Actions\UplineGateway::class);
         $app->bind(Api\RankQualificationApi::class, Actions\QualifyAffiliateRank::class);
         $app->bind(Api\RankAdministration::class, Actions\AdministerRank::class);
@@ -18,6 +19,4 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(Api\RankAssignmentGuard::class, Queries\AssertRankAssignable::class);
         $app->bind(Api\RankHistoryRemovalGuard::class, Queries\AssertNoRankHistory::class);
     }
-
-    public function boot(Application $app): void {}
 }

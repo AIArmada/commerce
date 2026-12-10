@@ -4,17 +4,18 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Attribution;
 
-use AIArmada\Affiliates\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Links\Contracts\LinkGateInterface;
 use AIArmada\Links\Events\LinkClicked;
 use AIArmada\Links\LinksServiceProvider;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(Api\AttributionLookup::class, Queries\ReadAttributions::class);
         $app->bind(Api\TouchpointReader::class, Queries\ReadTouchpoints::class);
         $app->bind(Api\AttributionActivity::class, Actions\TouchAffiliateAttribution::class);
@@ -34,8 +35,10 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(Api\TrackingLinkReader::class, Queries\ReadTrackingLinks::class);
     }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
+        $app = $this->app;
+
         if (class_exists(LinksServiceProvider::class)) {
             $app->tag([Extensions\AffiliateLinkGate::class], LinkGateInterface::class);
             Event::listen(LinkClicked::class, EntryPoints\Listeners\IncrementAffiliateLinkClicks::class);

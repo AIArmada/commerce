@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Programs;
 
 use AIArmada\Affiliates\Contracts\CreativeCleanupQueue;
-use AIArmada\Affiliates\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->scoped(Api\MerchantCatalog::class, Queries\ProgramCatalogQuery::class);
         $app->bind(Api\ProgramAdministration::class, Actions\AdministerProgram::class);
         $app->bind(Api\ProgramReferenceReader::class, Queries\ProgramReferenceQuery::class);
@@ -31,6 +32,4 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(CreativeCleanupQueue::class, Actions\ProcessCreativeAssetCleanup::class);
         $app->bind(Api\MembershipRemovalGuard::class, Queries\AssertNoProgramMembership::class);
     }
-
-    public function boot(Application $app): void {}
 }

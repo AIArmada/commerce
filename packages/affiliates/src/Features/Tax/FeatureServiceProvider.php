@@ -7,16 +7,15 @@ namespace AIArmada\Affiliates\Features\Tax;
 use AIArmada\Affiliates\Contracts\AffiliateRemovalGuard;
 use AIArmada\Affiliates\Features\Tax\Api\TaxDocumentApi;
 use AIArmada\Affiliates\Features\Tax\Queries\TaxDocumentGateway;
-use AIArmada\Affiliates\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(TaxDocumentApi::class, TaxDocumentGateway::class);
         $app->tag([Queries\TaxAffiliateRemovalGuard::class], AffiliateRemovalGuard::class);
     }
-
-    public function boot(Application $app): void {}
 }

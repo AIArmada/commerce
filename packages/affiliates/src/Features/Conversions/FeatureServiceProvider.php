@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Conversions;
 
 use AIArmada\Affiliates\Contracts\MerchantLedger;
-use AIArmada\Affiliates\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(Api\BalanceReader::class, Queries\ReadBalances::class);
         $app->bind(Api\ConversionHistoryReader::class, Queries\ReadConversionHistory::class);
         $app->bind(Api\ConversionInspectionReader::class, Queries\InspectConversion::class);
@@ -35,6 +36,4 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(Api\PayoutConversionSettlement::class, Actions\SettlePayoutConversions::class);
         $app->scoped(MerchantLedger::class, Actions\ExternalConversionLedger::class);
     }
-
-    public function boot(Application $app): void {}
 }

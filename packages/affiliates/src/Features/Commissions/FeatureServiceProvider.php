@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Commissions;
 
-use AIArmada\Affiliates\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(Api\CommissionTemplateAdministration::class, Actions\AdministerCommissionTemplates::class);
         $app->bind(Api\CommissionTemplateReader::class, Queries\CommissionTemplateQuery::class);
         $app->bind(Api\VolumeTierAdministration::class, Actions\AdministerVolumeTier::class);
@@ -24,6 +25,4 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(Api\ProgramCommissionAdministration::class, Actions\AdministerProgramCommissions::class);
         $app->bind(Api\CommissionCatalogReader::class, Queries\CommissionCatalogQuery::class);
     }
-
-    public function boot(Application $app): void {}
 }

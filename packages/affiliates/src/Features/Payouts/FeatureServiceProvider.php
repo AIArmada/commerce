@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Payouts;
 
-use AIArmada\Affiliates\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(Api\AnnualPayoutReader::class, Queries\ReadAnnualPayouts::class);
         $app->bind(Api\PayoutAccountingReader::class, Queries\ReadPayoutAccounting::class);
         $app->bind(Api\PayoutReservationReader::class, Queries\ReadPayoutReservation::class);
@@ -27,6 +28,4 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(Api\PayoutMethodReader::class, Queries\ReadPayoutMethods::class);
         $app->bind(Api\PayoutMethodAdministration::class, Actions\AdministerPayoutMethod::class);
     }
-
-    public function boot(Application $app): void {}
 }
