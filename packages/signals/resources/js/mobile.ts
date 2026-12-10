@@ -81,6 +81,7 @@ async function initializeMobileSignals(options: MobileSignalsOptions, endpoint: 
 
     let active = true;
     let retired = false;
+    let revoking: Promise<void> | null = null;
     let foregrounded = true;
     let lastActivity = now();
     let sessionId = options.sessionId;
@@ -183,10 +184,14 @@ async function initializeMobileSignals(options: MobileSignalsOptions, endpoint: 
 
     async function revoke() {
         if (retired) return;
+        if (revoking !== null) return revoking;
         active = false;
         transport.clear();
-        await persist();
-        release();
+        revoking = persist().then(() => {
+            retired = true;
+            release();
+        }).finally(() => { revoking = null; });
+        return revoking;
     }
 
     try {

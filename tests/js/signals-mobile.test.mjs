@@ -76,5 +76,12 @@ for (const platform of ['ios', 'android']) {
         assert.ok(!requests.flatMap(request => request.events).some(event => event.properties?.screen === 'old-client-after-switch'));
         await next.revoke();
         assert.equal(values.size, 0);
+        online = false;
+        const later = await createMobileSignals(options);
+        await later.screen('after-revoke');
+        await next.revoke();
+        assert.equal(JSON.parse([...values.values()][0]).queue[0].event.properties.screen, 'after-revoke');
+        await later.revoke();
+        assert.equal(values.size, 0);
     });
 }
