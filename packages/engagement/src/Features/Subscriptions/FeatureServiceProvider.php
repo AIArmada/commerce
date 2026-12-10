@@ -8,16 +8,15 @@ use AIArmada\Engagement\Features\Subscriptions\Actions\ManageSubscriptionsAction
 use AIArmada\Engagement\Features\Subscriptions\Api\ReadsSubscriptionState;
 use AIArmada\Engagement\Features\Subscriptions\Api\WritesSubscriptionRecords;
 use AIArmada\Engagement\Features\Subscriptions\Queries\ReadSubscriptionStateQuery;
-use AIArmada\Engagement\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(WritesSubscriptionRecords::class, ManageSubscriptionsAction::class);
         $app->bind(ReadsSubscriptionState::class, ReadSubscriptionStateQuery::class);
     }
-
-    public function boot(Application $app): void {}
 }

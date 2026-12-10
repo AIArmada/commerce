@@ -10,17 +10,16 @@ use AIArmada\Engagement\Features\Interactions\Api\ReadsInteractionState;
 use AIArmada\Engagement\Features\Interactions\Api\WritesInteractionRecords;
 use AIArmada\Engagement\Features\Interactions\Queries\ReadInteractionCountsQuery;
 use AIArmada\Engagement\Features\Interactions\Queries\ReadInteractionStateQuery;
-use AIArmada\Engagement\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(WritesInteractionRecords::class, ManageInteractionsAction::class);
         $app->bind(ReadsInteractionState::class, ReadInteractionStateQuery::class);
         $app->bind(ReadsInteractionCounts::class, ReadInteractionCountsQuery::class);
     }
-
-    public function boot(Application $app): void {}
 }

@@ -11,22 +11,15 @@ use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Reminders\EntryPoints\Commands\SendDueRemindersCommand;
 use AIArmada\Engagement\Features\Subscriptions\EntryPoints\Commands\MatchSubscriptionsCommand;
 use AIArmada\Engagement\Integrations\Events\EngagementEventEngagementManager;
-use AIArmada\Engagement\Platform\ExtensionRegistry;
-use AIArmada\Engagement\Platform\FeatureCatalog;
-use AIArmada\Engagement\Platform\FeatureModule;
 use AIArmada\Engagement\Services\DefaultEngagementPolicyResolver;
 use AIArmada\Engagement\Services\DefaultShareUrlGenerator;
 use AIArmada\Events\Contracts\EventEngagementManager;
 use AIArmada\Events\EventsServiceProvider;
-use InvalidArgumentException;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
 final class EngagementServiceProvider extends PackageServiceProvider
 {
-    /** @var array<string, FeatureModule> */
-    private array $featureModules = [];
-
     public function configurePackage(Package $package): void
     {
         $package
@@ -50,27 +43,10 @@ final class EngagementServiceProvider extends PackageServiceProvider
 
         $this->registerEventsIntegration();
 
-        $catalog = FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__);
-        $this->app->singleton(ExtensionRegistry::class, fn ($app): ExtensionRegistry => new ExtensionRegistry($app, $catalog['extensions']));
-
-        foreach (array_keys($catalog['features']) as $feature) {
-            $class = __NAMESPACE__ . '\\Features\\' . $feature . '\\FeatureModule';
-            $module = $this->app->make($class);
-
-            if (! $module instanceof FeatureModule) {
-                throw new InvalidArgumentException("Invalid engagement feature module [{$class}].");
-            }
-
-            $this->featureModules[$feature] = $module;
-            $module->register($this->app);
-        }
-    }
-
-    public function bootingPackage(): void
-    {
-        foreach ($this->featureModules as $module) {
-            $module->boot($this->app);
-        }
+        $this->app->register(Features\Counters\FeatureServiceProvider::class);
+        $this->app->register(Features\Interactions\FeatureServiceProvider::class);
+        $this->app->register(Features\Reminders\FeatureServiceProvider::class);
+        $this->app->register(Features\Subscriptions\FeatureServiceProvider::class);
     }
 
     private function registerEventsIntegration(): void

@@ -11,14 +11,15 @@ use AIArmada\Engagement\Features\Reminders\Api\ReadsReminderState;
 use AIArmada\Engagement\Features\Reminders\Api\WritesReminderRecords;
 use AIArmada\Engagement\Features\Reminders\EntryPoints\Listeners\DispatchReminderThroughCommunications;
 use AIArmada\Engagement\Features\Reminders\Queries\ReadReminderStateQuery;
-use AIArmada\Engagement\Platform\FeatureModule as FeatureModuleContract;
 use Illuminate\Contracts\Events\Dispatcher;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(WritesReminderRecords::class, ManageRemindersAction::class);
         $app->bind(ReadsReminderState::class, ReadReminderStateQuery::class);
 
@@ -26,6 +27,4 @@ final class FeatureModule implements FeatureModuleContract
             $app->make(Dispatcher::class)->listen(ReminderDue::class, DispatchReminderThroughCommunications::class);
         }
     }
-
-    public function boot(Application $app): void {}
 }
