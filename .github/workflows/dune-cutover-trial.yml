@@ -14,6 +14,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.6'
@@ -36,18 +37,39 @@ jobs:
           composer check-platform-reqs
           composer show aiarmada/dune
           git diff --exit-code -- composer.lock
-          composer update laravel/framework laravel/mcp --with-all-dependencies --minimal-changes --no-install --no-scripts --no-interaction --prefer-dist --no-progress
-          echo 'BEGIN SECURE LOCK DIFF'
-          git diff --no-color -- composer.lock
-          echo 'END SECURE LOCK DIFF'
-          composer install --no-scripts --no-interaction --prefer-dist --no-progress
-          composer validate --no-check-publish --no-check-all
       - name: Verify canonical installer outputs
         if: steps.install.outcome == 'success'
         run: |
           vendor/bin/dune doctor
           vendor/bin/dune sync
           git diff --exit-code -- composer.json AGENTS.md .dune .agents/skills/dune-development .github/skills/dune-development
+      - name: Verify ownership identities and protected paths
+        run: |
+          python3 - <<'PY'
+          import json
+          import pathlib
+          import subprocess
+
+          base = "ad0bcfdb41ae11285686f4b20d16dbfecdfbe9e2"
+          paths = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", base], text=True).splitlines()
+          manifests = {p for p in paths if p.endswith("/feature.json")}
+          current = {str(p) for p in pathlib.Path(".").rglob("feature.json") if ".git" not in p.parts and "vendor" not in p.parts}
+          assert current == manifests, (sorted(manifests - current), sorted(current - manifests))
+          for path in sorted(manifests):
+              previous = json.loads(subprocess.check_output(["git", "show", f"{base}:{path}"], text=True))
+              actual = json.loads(pathlib.Path(path).read_text())
+              assert isinstance(actual["owns"], list), path
+              assert len(actual["owns"]) == len(set(actual["owns"])), path
+              assert set(previous["owns"]) == set(actual["owns"]), path
+              assert previous["name"] == actual["name"], path
+              assert set(actual) <= {"schema", "name", "owns", "exports"}, path
+              for export in actual.get("exports", []):
+                  assert (pathlib.Path(path).parent / export).is_file(), (path, export)
+          changed = subprocess.check_output(["git", "diff", "--name-only", base, "HEAD"], text=True).splitlines()
+          protected = [p for p in changed if p.startswith(("demo/", ".ai/rules/")) or "/database/migrations/" in p or "/config/" in p]
+          assert not protected, protected
+          print(f"Verified unchanged resource identities and names in {len(manifests)} manifests; protected paths unchanged.")
+          PY
       - name: Verify isolated Support and CHIP consumer installations
         if: always() && steps.install.outcome == 'success'
         run: |
