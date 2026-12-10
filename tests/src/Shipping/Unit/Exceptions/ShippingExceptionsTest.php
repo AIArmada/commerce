@@ -14,7 +14,7 @@ use AIArmada\Shipping\Features\Shipments\States\Pending;
 
 describe('InvalidStatusTransitionException', function (): void {
     it('contains from and to statuses', function (): void {
-        $shipment = Mockery::mock(Shipment::class);
+        $shipment = new Shipment;
         $exception = new InvalidStatusTransitionException(
             new Delivered($shipment),
             new InTransit($shipment)
@@ -25,7 +25,7 @@ describe('InvalidStatusTransitionException', function (): void {
     });
 
     it('has descriptive message', function (): void {
-        $shipment = Mockery::mock(Shipment::class);
+        $shipment = new Shipment;
         $exception = new InvalidStatusTransitionException(
             new Cancelled($shipment),
             new Pending($shipment)

@@ -9,10 +9,9 @@ use AIArmada\Shipping\Contracts\ShippingDriverInterface;
 use AIArmada\Shipping\Data\AddressData;
 use AIArmada\Shipping\Data\PackageData;
 use AIArmada\Shipping\Data\RateQuoteData;
+use AIArmada\Shipping\Features\Rates\Persistence\RateCache;
 use AIArmada\Shipping\Features\Rates\Queries\RateShoppingEngine;
 use AIArmada\Shipping\ShippingManager;
-use Illuminate\Cache\TaggableStore;
-use Illuminate\Cache\TaggedCache;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Concurrency;
@@ -175,18 +174,22 @@ describe('RateShoppingEngine', function (): void {
     });
 
     it('can clear cache', function (): void {
+        config(['cache.default' => 'array']);
+
         $shippingManager = Mockery::mock(ShippingManager::class);
-        $engine = new RateShoppingEngine($shippingManager, ['cache_ttl' => 0]);
+        $engine = new RateShoppingEngine($shippingManager, ['cache_ttl' => 300]);
 
-        $taggedCache = Mockery::mock(TaggedCache::class);
-        $taggedCache->shouldReceive('flush')->once();
+        $cache = new RateCache;
+        $tags = ['shipping', 'shipping:rates'];
+        $rates = static fn (int $amount): array => [
+            new RateQuoteData(carrier: 'fedex', service: 'ground', rate: $amount, currency: 'USD', estimatedDays: 3),
+        ];
 
-        $cacheRepository = Mockery::mock(Repository::class);
-        $cacheRepository->shouldReceive('getStore')->andReturn(Mockery::mock(TaggableStore::class));
-        $cacheRepository->shouldReceive('tags')->once()->andReturn($taggedCache);
-        Cache::shouldReceive('store')->andReturn($cacheRepository);
+        expect($cache->remember($tags, 'clear-cache-probe', 300, fn (): array => $rates(500))[0]->rate)->toBe(500);
 
         $engine->clearCache();
+
+        expect($cache->remember($tags, 'clear-cache-probe', 300, fn (): array => $rates(700))[0]->rate)->toBe(700);
     });
 
     it('returns fallback rate when no carriers available', function (): void {
@@ -437,14 +440,11 @@ describe('RateShoppingEngine', function (): void {
         ];
 
         $cacheRepository = Mockery::mock(Repository::class);
-        $cacheRepository->shouldReceive('getStore')
-            ->andReturn(new stdClass);
-
         $cacheRepository->shouldReceive('get')->with('shipping:rates:configuration-generation')->once()->andReturn('configuration-generation');
         $cacheRepository->shouldReceive('get')->with('shipping:rates:generation:' . hash('sha256', 'shipping|shipping:rates'))->once()->andReturn('test-generation');
 
         Cache::shouldReceive('store')
-            ->once()
+            ->with('shipping-rate-cache')
             ->andReturn($cacheRepository);
 
         $cacheRepository->shouldReceive('remember')

@@ -14,7 +14,7 @@ use AIArmada\Shipping\Features\Shipments\States\Pending;
 use AIArmada\Shipping\Features\Shipments\States\Shipped;
 
 it('preserves the shipment reference on lifecycle events', function (): void {
-    $shipment = Mockery::mock(Shipment::class);
+    $shipment = new Shipment;
 
     expect((new ShipmentCreated($shipment))->shipment)->toBe($shipment)
         ->and((new ShipmentShipped($shipment))->shipment)->toBe($shipment)
@@ -23,7 +23,7 @@ it('preserves the shipment reference on lifecycle events', function (): void {
 
 describe('ShipmentCancelled', function (): void {
     it('stores shipment and reason', function (): void {
-        $shipment = Mockery::mock(Shipment::class);
+        $shipment = new Shipment;
 
         $event = new ShipmentCancelled($shipment, 'Customer requested cancellation');
 
@@ -34,7 +34,7 @@ describe('ShipmentCancelled', function (): void {
 
 describe('ShipmentStatusChanged', function (): void {
     it('stores shipment and status transition', function (): void {
-        $shipment = Mockery::mock(Shipment::class);
+        $shipment = new Shipment;
 
         $event = new ShipmentStatusChanged(
             $shipment,
@@ -50,8 +50,8 @@ describe('ShipmentStatusChanged', function (): void {
 
 describe('TrackingUpdated', function (): void {
     it('stores shipment and new events', function (): void {
-        $shipment = Mockery::mock(Shipment::class);
-        $trackingEvent = Mockery::mock(ShipmentEvent::class);
+        $shipment = new Shipment;
+        $trackingEvent = new ShipmentEvent;
         $newEvents = collect([$trackingEvent]);
 
         $event = new TrackingUpdated($shipment, $newEvents);

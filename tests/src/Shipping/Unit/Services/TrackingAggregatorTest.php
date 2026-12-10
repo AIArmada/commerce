@@ -26,7 +26,7 @@ afterEach(function (): void {
 });
 
 it('returns shipment unchanged when no tracking number', function (): void {
-    $shipment = Mockery::mock(Shipment::class)->makePartial();
+    $shipment = new Shipment;
     $shipment->tracking_number = null;
 
     $result = $this->aggregator->syncTracking($shipment);
@@ -35,7 +35,7 @@ it('returns shipment unchanged when no tracking number', function (): void {
 });
 
 it('returns shipment unchanged when driver does not support tracking', function (): void {
-    $shipment = Mockery::mock(Shipment::class)->makePartial();
+    $shipment = new Shipment;
     $shipment->tracking_number = 'TRACK123';
     $shipment->carrier_code = 'test_carrier';
 
@@ -54,11 +54,11 @@ it('returns shipment unchanged when driver does not support tracking', function 
 });
 
 it('syncs batch of shipments', function (): void {
-    $shipment1 = Mockery::mock(Shipment::class)->makePartial();
+    $shipment1 = new Shipment;
     $shipment1->id = 1;
     $shipment1->tracking_number = null;
 
-    $shipment2 = Mockery::mock(Shipment::class)->makePartial();
+    $shipment2 = new Shipment;
     $shipment2->id = 2;
     $shipment2->tracking_number = null;
 
@@ -72,7 +72,7 @@ it('syncs batch of shipments', function (): void {
 });
 
 it('handles errors in batch sync', function (): void {
-    $shipment = Mockery::mock(Shipment::class)->makePartial();
+    $shipment = new Shipment;
     $shipment->id = 1;
     $shipment->tracking_number = 'TRACK123';
     $shipment->carrier_code = 'test_carrier';
