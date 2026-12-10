@@ -51,7 +51,7 @@ final readonly class IssueSignedDownload
             array_merge($routeParameters, [SignedDownloadApi::TOKEN_QUERY_PARAM => $token]),
         );
 
-        if (! Cache::put(
+        if (! Cache::store('signed-downloads')->put(
             $cachePrefix . ':' . $token,
             array_merge($payload, [
                 'owner_type' => $owner?->type,

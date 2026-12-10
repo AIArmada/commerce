@@ -46,7 +46,7 @@ final readonly class SignedDownloadService implements SignedDownloadApi
             return null;
         }
 
-        $payload = Cache::get($this->cacheKey($cachePrefix, $token));
+        $payload = Cache::store('signed-downloads')->get($this->cacheKey($cachePrefix, $token));
 
         return is_array($payload) ? $payload : null;
     }
