@@ -6,7 +6,8 @@
       "AIArmada\\Events\\Features\\Attendance\\Actions\\DefaultEventCheckInService",
       "AIArmada\\Events\\Features\\Attendance\\Actions\\DeleteAttendanceDependents",
       "AIArmada\\Events\\Features\\Attendance\\Actions\\DeleteAttendanceScopeDependents",
-      "AIArmada\\Events\\Features\\Attendance\\Actions\\UpdateParticipantAttendanceAction"
+      "AIArmada\\Events\\Features\\Attendance\\Actions\\UpdateParticipantAttendanceAction",
+      "AIArmada\\Events\\Features\\Attendance\\Models\\EventAttendance"
     ],
     "table:event_attendance_logs": [
       "AIArmada\\Events\\Features\\Attendance\\Actions\\DefaultEventCheckInService",

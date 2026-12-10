@@ -11,7 +11,6 @@ use AIArmada\Events\Features\Catalog\Support\ScheduleLifecycle;
 use AIArmada\Events\Features\Changes\Api\ChangesWriteApi;
 use AIArmada\Events\Platform\EventContentNormalizer;
 use AIArmada\Events\Platform\EventWriteGuard;
-use AIArmada\Events\Platform\ModelResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -101,7 +100,7 @@ final readonly class UpdateEventSessionAction
             if (array_key_exists('slug', $allowed) && ! blank($allowed['slug']) && $allowed['slug'] !== $session->slug) {
                 $event->newQuery()->whereKey($event->getKey())->lockForUpdate()->firstOrFail();
 
-                $duplicate = ModelResolver::sessionClass()::query()
+                $duplicate = EventSession::query()
                     ->withoutGlobalScope(EventWriteGuard::OWNER_SCOPE)
                     ->where('event_id', $session->event_id)
                     ->whereKeyNot($session->getKey())

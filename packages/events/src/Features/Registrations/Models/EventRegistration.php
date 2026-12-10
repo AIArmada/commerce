@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Registrations\Models;
 
-use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Concerns\HasStates;
 use AIArmada\Events\Database\Factories\EventRegistrationFactory;
@@ -33,6 +32,7 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 use LogicException;
+use RuntimeException;
 
 /**
  * @property string $id
@@ -83,10 +83,8 @@ use LogicException;
  * @property-read Collection<int, Model> $passes
  * @property-read Collection<int, Model> $attendances
  */
-class EventRegistration extends Model
+final class EventRegistration extends Model
 {
-    use DeletesAtomically;
-
     /** @use HasFactory<EventRegistrationFactory> */
     use HasFactory;
 
@@ -115,6 +113,29 @@ class EventRegistration extends Model
     ];
 
     protected $table = 'event_registrations';
+
+    public function delete(): ?bool
+    {
+        $rejected = new RuntimeException('Model deletion was rejected.');
+
+        try {
+            return $this->getConnection()->transaction(function () use ($rejected): ?bool {
+                $deleted = parent::delete();
+
+                if ($deleted === false) {
+                    throw $rejected;
+                }
+
+                return $deleted;
+            });
+        } catch (RuntimeException $exception) {
+            if ($exception === $rejected) {
+                return false;
+            }
+
+            throw $exception;
+        }
+    }
 
     protected static function booted(): void
     {
@@ -401,11 +422,11 @@ class EventRegistration extends Model
     }
 
     /**
-     * @return class-string<Model>
+     * @return class-string<EventRegistrationParticipant>
      */
     protected static function participantModelClass(): string
     {
-        return ModelResolver::registrationParticipantClass();
+        return EventRegistrationParticipant::class;
     }
 
     /**

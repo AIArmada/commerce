@@ -27,11 +27,13 @@ the legacy-name mapping.
 
 ## Resolving models
 
-Application code that may run with model overrides resolves classes through
-`ModelResolver`. The event, occurrence, and session bindings must extend the
-Catalog Event, EventOccurrence, and EventSession models. Invalid bindings are
-rejected during resolution rather than allowing different models to be used
-for reads and writes.
+Application code resolves the final Catalog Event, EventOccurrence, and
+EventSession classes directly inside the owning feature, and through
+`ModelResolver` across feature and package boundaries. The ten formerly
+subclassable models (`Event`, `EventOccurrence`, `EventSession`,
+`EventRegistration`, `EventRegistrationQuestion`, `EventAttendance`,
+`EventSubmission`, `EventUpdate`, `Venue`, `VenueSpace`) are final; their
+`events.models.*` keys are removed (see [Configuration](03-configuration.md#model-overrides)).
 
 ```php
 use AIArmada\Events\Platform\ModelResolver;
@@ -45,15 +47,15 @@ $venueClass = ModelResolver::venueClass();
 $event = $eventClass::query()->findOrFail($eventId);
 ```
 
-The 23 keys are: `event`, `occurrence`, `session`, `registration`,
-`registration_participant`, `registration_question`, `attendance`, `walk_in`,
-`headcount_log`, `submission`, `escalation`, `approval_request`,
-`management_assignment`, `change_log`, `update`, `search_document`, `venue`,
-`venue_space`, `location`, `facility`, `classification`, `attribute`,
+`ModelResolver` also resolves the remaining configurable keys:
+`registration_participant`, `walk_in`, `headcount_log`, `escalation`,
+`approval_request`, `management_assignment`, `change_log`,
+`search_document`, `location`, `facility`, `classification`, `attribute`,
 `audience`. See [Configuration](03-configuration.md#model-overrides).
 
-The rest of this guide imports the default concrete classes for brevity; when
-your app overrides `events.models.*`, resolve through `ModelResolver` instead.
+The rest of this guide imports the final concrete classes for brevity; across
+feature boundaries, resolve through `ModelResolver` or the owning feature's
+`Api/` contract instead.
 
 ## Creating Events
 

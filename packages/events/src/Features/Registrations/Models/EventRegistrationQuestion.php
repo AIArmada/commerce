@@ -16,8 +16,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
-use Spatie\EloquentSortable\Sortable;
-use Spatie\EloquentSortable\SortableTrait;
+use RuntimeException;
 
 /**
  * A reusable participant question definition.
@@ -41,12 +40,11 @@ use Spatie\EloquentSortable\SortableTrait;
  * @property int|null $order_column
  * @property array<string, mixed>|null $metadata
  */
-class EventRegistrationQuestion extends Model implements Sortable
+final class EventRegistrationQuestion extends Model
 {
     use HasFactory;
     use HasUuids;
     use ScopesByEventOwner;
-    use SortableTrait;
 
     /** @var array<string, mixed> */
     public array $sortable = [
@@ -125,6 +123,78 @@ class EventRegistrationQuestion extends Model implements Sortable
         $modelClass = ModelResolver::sessionClass();
 
         return $this->belongsTo($modelClass, 'event_session_id');
+    }
+
+    public function delete(): ?bool
+    {
+        $rejected = new RuntimeException('Model deletion was rejected.');
+
+        try {
+            return $this->getConnection()->transaction(function () use ($rejected): ?bool {
+                $deleted = parent::delete();
+
+                if ($deleted === false) {
+                    throw $rejected;
+                }
+
+                return $deleted;
+            });
+        } catch (RuntimeException $exception) {
+            if ($exception === $rejected) {
+                return false;
+            }
+
+            throw $exception;
+        }
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (EventRegistrationQuestion $model): void {
+            if ($model->shouldSortWhenCreating()) {
+                $model->setHighestOrderNumber();
+            }
+        });
+    }
+
+    public function setHighestOrderNumber(): void
+    {
+        $this->order_column = $this->getHighestOrderNumber() + 1;
+    }
+
+    public function getHighestOrderNumber(): int
+    {
+        return (int) $this->buildSortQuery()->max('order_column');
+    }
+
+    public function getLowestOrderNumber(): int
+    {
+        return (int) $this->buildSortQuery()->min('order_column');
+    }
+
+    public function scopeOrdered(Builder $query, string $direction = 'asc'): Builder
+    {
+        return $query->orderBy('order_column', $direction === 'desc' ? 'desc' : 'asc');
+    }
+
+    public function determineOrderColumnName(): string
+    {
+        return $this->sortable['order_column_name'] ?? config('eloquent-sortable.order_column_name', 'order_column');
+    }
+
+    public function shouldSortWhenCreating(): bool
+    {
+        return $this->sortable['sort_when_creating'] ?? config('eloquent-sortable.sort_when_creating', true);
+    }
+
+    public function isLastInOrder(): bool
+    {
+        return (int) $this->order_column === $this->getHighestOrderNumber();
+    }
+
+    public function isFirstInOrder(): bool
+    {
+        return (int) $this->order_column === $this->getLowestOrderNumber();
     }
 
     public function buildSortQuery(): Builder

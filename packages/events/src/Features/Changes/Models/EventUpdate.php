@@ -49,7 +49,7 @@ use Illuminate\Support\Carbon;
  * @property-read EventChangeLog|null $changeLog
  * @property-read Collection<int, EventUpdateItem> $items
  */
-class EventUpdate extends Model
+final class EventUpdate extends Model
 {
     use HasFactory;
     use HasUuids;

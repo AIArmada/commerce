@@ -29,7 +29,7 @@ Use `aiarmada/events` for:
 - Feature `Models`, `Actions`, and `Queries` (Modular Dune layout)
 - Scalar-ID contracts (`EventLifecycleWorkflow`, `EventCloneService`, `EventModerationWorkflow`, `EventCheckInService`, `EventTemplateService`, …)
 - Immutable DTOs under `AIArmada\Events\Data`
-- Config-driven model resolution through `AIArmada\Events\Platform\ModelResolver`
+- Final-model resolution through `AIArmada\Events\Platform\ModelResolver`
 - Owner-scoped domain logic and write guards
 
 Use `aiarmada/filament-ticketing` for:
@@ -60,7 +60,7 @@ Use this package for:
 | `EventTaxonomyResource` | `AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy` | Classification taxonomies |
 | `EventTermResource` | `AIArmada\Events\Features\Taxonomy\Models\EventTerm` | Taxonomy terms |
 
-Venue and venue space resources resolve their model through `AIArmada\Events\Platform\ModelResolver`, so host overrides of `events.models.*` are respected. Taxonomy and term resources use their final models.
+Venue and venue space resources resolve their final models through `AIArmada\Events\Platform\ModelResolver` (their `events.models.*` keys are removed). Taxonomy and term resources use their final models.
 
 Bulk import/export is supported via `Actions\Importer\*` (registrations, sessions, venues) and `Actions\Exporter\*` (events, occurrences, sessions, registrations, attendances, venues).
 

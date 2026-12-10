@@ -35,7 +35,6 @@ use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Postponed as Occurr
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Rescheduled as OccurrenceRescheduledState;
 use AIArmada\Events\Features\Changes\Api\ChangesWriteApi;
 use AIArmada\Events\Platform\EventWriteGuard;
-use AIArmada\Events\Platform\ModelResolver;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
@@ -269,32 +268,21 @@ final readonly class DefaultEventLifecycleWorkflow implements EventLifecycleWork
 
     private function lockEvent(string $eventId): Event
     {
-        $eventClass = ModelResolver::eventClass();
-        $event = $eventClass::query()->whereKey($eventId)->lockForUpdate()->firstOrFail();
+        $event = Event::query()->whereKey($eventId)->lockForUpdate()->firstOrFail();
 
         EventWriteGuard::findOrFail($eventId);
-
-        if (! $event instanceof Event) {
-            throw new InvalidArgumentException('The configured events model must extend the Catalog Event model.');
-        }
 
         return $event;
     }
 
     private function lockTarget(string $targetType, string $targetId): Event | EventOccurrence | EventSession
     {
-        $class = match ($targetType) {
-            'event' => ModelResolver::eventClass(),
-            'occurrence' => ModelResolver::occurrenceClass(),
-            'session' => ModelResolver::sessionClass(),
+        $target = match ($targetType) {
+            'event' => Event::query()->whereKey($targetId)->lockForUpdate()->firstOrFail(),
+            'occurrence' => EventOccurrence::query()->whereKey($targetId)->lockForUpdate()->firstOrFail(),
+            'session' => EventSession::query()->whereKey($targetId)->lockForUpdate()->firstOrFail(),
             default => throw new InvalidArgumentException(sprintf('Unknown lifecycle target type [%s].', $targetType)),
         };
-
-        $target = $class::query()->whereKey($targetId)->lockForUpdate()->firstOrFail();
-
-        if (! $target instanceof Event && ! $target instanceof EventOccurrence && ! $target instanceof EventSession) {
-            throw new InvalidArgumentException('The configured events models must extend the Catalog models.');
-        }
 
         $eventId = $target instanceof Event ? (string) $target->getKey() : (string) $target->getAttribute('event_id');
 

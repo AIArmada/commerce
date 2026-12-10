@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Registrations\Actions;
 
+use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationQuestion;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
@@ -23,10 +24,9 @@ final readonly class DeleteRegistrationsScopeDependents
             default => throw new InvalidArgumentException(sprintf('Unknown event scope type [%s].', $scopeType)),
         };
 
-        $class = ModelResolver::registrationClass();
-        $connection = (new $class)->getConnection();
+        $connection = (new EventRegistration)->getConnection();
 
-        $connection->transaction(function () use ($class, $connection, $scopeType, $scopeId, $column): void {
+        $connection->transaction(function () use ($connection, $scopeType, $scopeId, $column): void {
             $scopeClass = ModelResolver::resolve($scopeType);
             $scope = $scopeClass::query()->whereKey($scopeId)->firstOrFail();
             $eventId = $scopeType === 'event' ? $scopeId : (string) $scope->getAttribute('event_id');
@@ -36,7 +36,7 @@ final readonly class DeleteRegistrationsScopeDependents
                 throw new LogicException('Registration scope deletion requires a shared database connection.');
             }
 
-            $roots = $scopeType === 'event' ? null : array_values($class::query()
+            $roots = $scopeType === 'event' ? null : array_values(EventRegistration::query()
                 ->where($column, $scopeId)
                 ->where('event_id', $eventId)
                 ->pluck('id')

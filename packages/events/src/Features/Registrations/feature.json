@@ -11,7 +11,8 @@
       "AIArmada\\Events\\Features\\Registrations\\Actions\\PromoteInterestedToConfirmedAction",
       "AIArmada\\Events\\Features\\Registrations\\Actions\\RecordRegistrationPaymentStatusAction",
       "AIArmada\\Events\\Features\\Registrations\\Actions\\RegisterForFreeAction",
-      "AIArmada\\Events\\Features\\Registrations\\Actions\\MergeEventRegistrationMetadataAction"
+      "AIArmada\\Events\\Features\\Registrations\\Actions\\MergeEventRegistrationMetadataAction",
+      "AIArmada\\Events\\Features\\Registrations\\Models\\EventRegistration"
     ],
     "table:event_registration_participants": [
       "AIArmada\\Events\\Features\\Registrations\\Actions\\CreateEventComponentRegistrationsAction",
@@ -35,7 +36,8 @@
       "AIArmada\\Events\\Features\\Registrations\\Actions\\CloneRegistrationsScopeAction",
       "AIArmada\\Events\\Features\\Registrations\\Actions\\CreateEventRegistrationQuestionAction",
       "AIArmada\\Events\\Features\\Registrations\\Actions\\DeleteRegistrationsScopeDependents",
-      "AIArmada\\Events\\Features\\Registrations\\Actions\\UpdateEventRegistrationQuestionAction"
+      "AIArmada\\Events\\Features\\Registrations\\Actions\\UpdateEventRegistrationQuestionAction",
+      "AIArmada\\Events\\Features\\Registrations\\Models\\EventRegistrationQuestion"
     ]
   },
   "extensions": {

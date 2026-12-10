@@ -99,10 +99,14 @@ Check:
 
 ### `ModelResolver` throws "not configured"
 
-A `RuntimeException` such as `The events model [event] is not configured`
-means the requested key is `null` in `events.models` and no feature module
-registered a default for it (for example, the owning feature was removed) or
-the configured class does not extend `Illuminate\Database\Eloquent\Model`.
+A `RuntimeException` such as `The events model [registration_participant] is not configured`
+means the requested configurable key is `null` in `events.models` and no
+feature module registered a default for it (for example, the owning feature
+was removed) or the configured class does not extend
+`Illuminate\Database\Eloquent\Model`. The ten final models (`event`,
+`occurrence`, `session`, `registration`, `registration_question`,
+`attendance`, `submission`, `update`, `venue`, `venue_space`) resolve to
+their final classes without config.
 See [Configuration](03-configuration.md#model-overrides).
 
 ### Participant not appearing in occurrence/session queries

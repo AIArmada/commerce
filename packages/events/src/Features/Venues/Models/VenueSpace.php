@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Venues\Models;
 
-use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\Events\Database\Factories\VenueSpaceFactory;
 use AIArmada\Events\Features\Venues\Actions\DeleteVenueSpaceDependents;
 use AIArmada\Events\Features\Venues\Actions\GuardVenueSpaceDeletionAction;
-use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Traits\HasAddresses;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -19,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * @property string $id
@@ -47,9 +46,8 @@ use InvalidArgumentException;
  * @property-read Collection<int, VenueFacility> $facilities
  * @property-read Collection<int, EventLocation> $eventLocations
  */
-class VenueSpace extends Model
+final class VenueSpace extends Model
 {
-    use DeletesAtomically;
     use HasAddresses;
     use HasFactory;
     use HasUuids;
@@ -64,6 +62,29 @@ class VenueSpace extends Model
     ];
 
     protected $table = 'venue_spaces';
+
+    public function delete(): ?bool
+    {
+        $rejected = new RuntimeException('Model deletion was rejected.');
+
+        try {
+            return $this->getConnection()->transaction(function () use ($rejected): ?bool {
+                $deleted = parent::delete();
+
+                if ($deleted === false) {
+                    throw $rejected;
+                }
+
+                return $deleted;
+            });
+        } catch (RuntimeException $exception) {
+            if ($exception === $rejected) {
+                return false;
+            }
+
+            throw $exception;
+        }
+    }
 
     protected static function booted(): void
     {
@@ -88,11 +109,11 @@ class VenueSpace extends Model
     }
 
     /**
-     * @return BelongsTo<Model, $this>
+     * @return BelongsTo<Venue, $this>
      */
     public function venue(): BelongsTo
     {
-        return $this->belongsTo(ModelResolver::venueClass(), 'venue_id');
+        return $this->belongsTo(Venue::class, 'venue_id');
     }
 
     /**
@@ -125,7 +146,7 @@ class VenueSpace extends Model
             throw new InvalidArgumentException('A venue id must be a valid UUID string or null.');
         }
 
-        if ($venueId !== null && ! ModelResolver::venueClass()::query()->whereKey($venueId)->exists()) {
+        if ($venueId !== null && ! Venue::query()->whereKey($venueId)->exists()) {
             throw new InvalidArgumentException("Venue [{$venueId}] does not exist.");
         }
 

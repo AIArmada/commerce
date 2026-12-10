@@ -9,7 +9,6 @@ use AIArmada\Events\Data\ScheduleKind;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Platform\EventWriteGuard;
-use AIArmada\Events\Platform\ModelResolver;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use InvalidArgumentException;
@@ -28,11 +27,9 @@ final readonly class SyncPrimaryEventOccurrenceAction
      */
     public function handle(Event $event, array $attributes = []): ?EventOccurrence
     {
-        $eventClass = ModelResolver::eventClass();
-        $occurrenceClass = ModelResolver::occurrenceClass();
-        $connection = (new $eventClass)->getConnection();
+        $connection = (new Event)->getConnection();
 
-        if ($event->getConnection() !== $connection || (new $occurrenceClass)->getConnection() !== $connection) {
+        if ($event->getConnection() !== $connection || (new EventOccurrence)->getConnection() !== $connection) {
             throw new RuntimeException('Events and occurrences must share a database connection.');
         }
 

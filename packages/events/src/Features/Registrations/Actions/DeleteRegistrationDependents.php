@@ -14,7 +14,6 @@ use AIArmada\Events\Features\Registrations\Queries\RegistrationDeletionTree;
 use AIArmada\Events\Features\Registrations\Support\RegistrationDeletionBatch;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ExtensionRegistry;
-use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
@@ -35,11 +34,10 @@ final readonly class DeleteRegistrationDependents
     public function handle(EventRegistration $registration): void
     {
         $connection = $registration->getConnection();
-        $class = ModelResolver::registrationClass();
         $eventId = $registration->event_id;
         $id = (string) $registration->getKey();
 
-        if ($connection->transactionLevel() === 0 || (new $class)->getConnection() !== $connection) {
+        if ($connection->transactionLevel() === 0 || (new EventRegistration)->getConnection() !== $connection) {
             throw new LogicException('Registration deletion requires a shared database transaction.');
         }
 
@@ -49,7 +47,7 @@ final readonly class DeleteRegistrationDependents
             throw new LogicException('Event and registrations must share a database connection.');
         }
 
-        $locked = $class::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+        $locked = EventRegistration::query()->whereKey($id)->lockForUpdate()->firstOrFail();
 
         if (! $locked instanceof EventRegistration || $locked->event_id !== $eventId) {
             throw new LogicException('Registration event changed before deletion.');
@@ -92,8 +90,7 @@ final readonly class DeleteRegistrationDependents
     /** @param  list<string>|null  $roots */
     public function deleteTree(string $eventId, ?array $roots = null): void
     {
-        $class = ModelResolver::registrationClass();
-        $connection = (new $class)->getConnection();
+        $connection = (new EventRegistration)->getConnection();
 
         $connection->transaction(function () use ($eventId, $roots, $connection): void {
             $event = EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
@@ -109,11 +106,9 @@ final readonly class DeleteRegistrationDependents
     /** @param  list<string>  $ordered */
     private function deleteOrdered(array $ordered): void
     {
-        $class = ModelResolver::registrationClass();
-
-        $this->batch->run($ordered, function () use ($class, $ordered): void {
+        $this->batch->run($ordered, function () use ($ordered): void {
             foreach (array_chunk($ordered, 200) as $ids) {
-                $rows = $class::query()->whereKey($ids)->get()->keyBy(fn (Model $row): string => (string) $row->getKey());
+                $rows = EventRegistration::query()->whereKey($ids)->get()->keyBy(fn (Model $row): string => (string) $row->getKey());
 
                 foreach ($ids as $id) {
                     $registration = $rows->get($id);

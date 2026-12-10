@@ -25,8 +25,8 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
+        $app->instance('events.model-type.update', EventUpdate::class);
         $this->defaultModelConfig('change_log', EventChangeLog::class);
-        $this->defaultModelConfig('update', EventUpdate::class);
 
         $app->singleton(EventChangeNoticeWorkflow::class, DefaultEventChangeNoticeWorkflow::class);
 

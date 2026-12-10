@@ -26,7 +26,6 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
 use Illuminate\Validation\ValidationException;
-use LogicException;
 
 final readonly class ManageEventAction
 {
@@ -58,19 +57,13 @@ final readonly class ManageEventAction
         }
 
         return DB::transaction(function () use ($eventId, $data, $actor): Event {
-            $class = ModelResolver::eventClass();
-
             if ($eventId !== null) {
                 EventWriteGuard::findOrFail($eventId);
             }
 
-            $event = $eventId === null ? new $class : $class::query()->whereKey($eventId)->lockForUpdate()->firstOrFail();
+            $event = $eventId === null ? new Event : Event::query()->whereKey($eventId)->lockForUpdate()->firstOrFail();
 
-            if (! $event instanceof Event) {
-                throw new LogicException('Configured event model must extend Event.');
-            }
-
-            Gate::forUser($actor)->authorize($eventId === null ? 'create' : 'update', $eventId === null ? $class : $event);
+            Gate::forUser($actor)->authorize($eventId === null ? 'create' : 'update', $eventId === null ? Event::class : $event);
 
             $scope = $event::ownerScopeConfig();
             $fillable = array_values(array_diff($event->getFillable(), [
@@ -140,7 +133,7 @@ final readonly class ManageEventAction
 
         return DB::transaction(function () use ($eventId, $actor): bool {
             EventWriteGuard::findOrFail($eventId);
-            $event = ModelResolver::eventClass()::query()->whereKey($eventId)->lockForUpdate()->firstOrFail();
+            $event = Event::query()->whereKey($eventId)->lockForUpdate()->firstOrFail();
             Gate::forUser($actor)->authorize('delete', $event);
 
             return (bool) $event->delete();

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Catalog\Models;
 
 use AIArmada\CommerceSupport\Concerns\ParsesPostgresTimestamps;
-use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
@@ -40,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
+use RuntimeException;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
@@ -102,9 +102,8 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property-read Model|Eloquent $owner
  * @property-read Model|Eloquent $createdBy
  */
-class Event extends Model implements HasMedia, TicketableInterface
+final class Event extends Model implements HasMedia, TicketableInterface
 {
-    use DeletesAtomically;
     use HasContactMethods;
     use HasFactory;
     use HasOwner;
@@ -177,6 +176,29 @@ class Event extends Model implements HasMedia, TicketableInterface
 
     protected $table = 'events';
 
+    public function delete(): ?bool
+    {
+        $rejected = new RuntimeException('Model deletion was rejected.');
+
+        try {
+            return $this->getConnection()->transaction(function () use ($rejected): ?bool {
+                $deleted = parent::delete();
+
+                if ($deleted === false) {
+                    throw $rejected;
+                }
+
+                return $deleted;
+            });
+        } catch (RuntimeException $exception) {
+            if ($exception === $rejected) {
+                return false;
+            }
+
+            throw $exception;
+        }
+    }
+
     protected static function booted(): void
     {
         static::deleting(function (Event $event): void {
@@ -208,10 +230,7 @@ class Event extends Model implements HasMedia, TicketableInterface
      */
     public function occurrences(): HasMany
     {
-        /** @var class-string<EventOccurrence> $model */
-        $model = ModelResolver::occurrenceClass();
-
-        return $this->hasMany($model, 'event_id');
+        return $this->hasMany(EventOccurrence::class, 'event_id');
     }
 
     /**
@@ -219,10 +238,7 @@ class Event extends Model implements HasMedia, TicketableInterface
      */
     public function primaryOccurrence(): HasOne
     {
-        /** @var class-string<EventOccurrence> $model */
-        $model = ModelResolver::occurrenceClass();
-
-        return $this->hasOne($model, 'event_id')
+        return $this->hasOne(EventOccurrence::class, 'event_id')
             ->orderBy('starts_at')
             ->orderBy('created_at')
             ->orderBy('id');
@@ -233,10 +249,7 @@ class Event extends Model implements HasMedia, TicketableInterface
      */
     public function sessions(): HasMany
     {
-        /** @var class-string<EventSession> $model */
-        $model = ModelResolver::sessionClass();
-
-        return $this->hasMany($model, 'event_id');
+        return $this->hasMany(EventSession::class, 'event_id');
     }
 
     /**

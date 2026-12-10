@@ -8,26 +8,35 @@ The `config/events.php` file controls all Events package behavior.
 
 ### Model overrides
 
+> **warning - breaking change**
+>
+> `Event`, `EventOccurrence`, `EventSession`, `EventRegistration`,
+> `EventRegistrationQuestion`, `EventAttendance`, `EventSubmission`,
+> `EventUpdate`, `Venue`, and `VenueSpace` are now final. Their
+> `events.models.*` config keys and subclass bindings are removed: delete any
+> host subclass of these models and any `events.models.event`,
+> `events.models.occurrence`, `events.models.session`,
+> `events.models.registration`, `events.models.registration_question`,
+> `events.models.attendance`, `events.models.submission`,
+> `events.models.update`, `events.models.venue`, or
+> `events.models.venue_space` setting. There is no compatibility shim.
+> Owner-scope variation now comes from `events.owner` config, and custom
+> attributes use metadata or the supported form-extension seams below.
+
+The remaining `models` keys ship as `null` and map to final models.
+Each feature's `FeatureModule` registers its default class only if the key
+is still `null`:
+
 ```php
 'models' => [
-    'event' => null,
-    'occurrence' => null,
-    'session' => null,
-    'registration' => null,
     'registration_participant' => null,
-    'registration_question' => null,
-    'attendance' => null,
     'walk_in' => null,
     'headcount_log' => null,
-    'submission' => null,
     'escalation' => null,
     'approval_request' => null,
     'management_assignment' => null,
     'change_log' => null,
-    'update' => null,
     'search_document' => null,
-    'venue' => null,
-    'venue_space' => null,
     'location' => null,
     'facility' => null,
     'classification' => null,
@@ -36,11 +45,9 @@ The `config/events.php` file controls all Events package behavior.
 ],
 ```
 
-Every key ships as `null`. When the package boots, each feature's `FeatureModule`
-registers its default class only if the key is still `null`, so an application
-override wins. Resolve configured classes at runtime through
-`AIArmada\Events\Platform\ModelResolver` — never import the concrete package
-model when the host may swap it:
+`AIArmada\Events\Platform\ModelResolver` returns the final class for the
+ten models listed in the breaking-change note regardless of config, and resolves the remaining
+keys from `events.models.*`:
 
 ```php
 use AIArmada\Events\Platform\ModelResolver;
@@ -50,41 +57,36 @@ $venueClass = ModelResolver::venueClass();
 $registrationClass = ModelResolver::registrationClass();
 
 // Generic key access (throws for unknown keys):
-$submissionClass = ModelResolver::resolve('submission');
+$participantClass = ModelResolver::resolve('registration_participant');
 ```
 
 > **warning**
 >
-> `ModelResolver` throws a `RuntimeException` when a key is not configured or
-> does not resolve to an Eloquent model. Disabling an optional feature module
-> therefore disables every resolver call for its keys.
+> For the remaining configurable keys, `ModelResolver` throws a
+> `RuntimeException` when a key is not configured or does not resolve to an
+> Eloquent model.
 
 ### Binding rules, modules, and policies
 
-Each feature's `FeatureModule` registers its default model only while the config
-key is `null`. A host override must therefore be a supported subclass of the
-package base model, or the binding is rejected at resolution time. The
-following bases are non-final and support subclass bindings: `Event`,
+Each feature's `FeatureModule` registers its default model only while the
+remaining config key is `null`. All Events models are final: `Event`,
 `EventOccurrence`, `EventSession`, `EventRegistration`,
 `EventRegistrationQuestion`, `EventAttendance`, `EventSubmission`,
-`EventManagementAssignment`, `Venue`, `VenueSpace`, `EventLocation`,
-`EventFacility`, `EventAttribute`, and `EventAudience`.
+`EventUpdate`, `Venue`, `VenueSpace`, `EventTemplate`, `EventTaxonomy`,
+`EventTerm`, `EventClassification`, `EventApprovalRequest`,
+`EventRegistrationParticipant`, `EventChangeLog`, `EventEscalation`,
+`EventSearchDocument`, `EventWalkIn`, `EventHeadcountLog`,
+`EventManagementAssignment`, `EventLocation`, `EventFacility`,
+`EventAttribute`, and `EventAudience`. Use their supported extension seams
+(metadata, form extensions, or feature APIs) instead of replacing the
+class. Feature modules are discovered from `src/Features/<Feature>/feature.json`;
+cross-feature code calls the owning feature's `Api/` contract, never its
+`Models/`, `Actions/`, or `Queries/`.
 
-`EventTemplate`, `EventTaxonomy`, `EventTerm`, `EventClassification`,
-`EventApprovalRequest`, `EventRegistrationParticipant`, `EventChangeLog`,
-`EventUpdate`, `EventEscalation`, `EventSearchDocument`, `EventWalkIn`, and
-`EventHeadcountLog` are final in this release. Use their supported extension
-seams (metadata, form extensions, or feature APIs) instead of replacing the
-class. Feature modules are discovered from `src/Features/<Feature>/feature.json`; cross-feature code calls
-the owning feature's `Api/` contract, never its `Models/`, `Actions/`, or
-`Queries/`.
-
-Laravel resolves policies by concrete model class, so registering a policy only
-for the package base class does not authorize a configured subclass. When you
-override `events.models.*`, register the same policy for the configured class
-(or map it with `Gate::policy(ConfiguredClass::class, Policy::class)`). This is a
-shared migration requirement for admin resources, import/export actions, and
-domain workflows.
+Feature modules register policies against the final model classes.
+Owner-scope behavior varies through `events.owner` (`enabled`,
+`include_global`, `auto_assign_on_create`, and the owner column settings
+where supported), not through model subclasses.
 
 ### Database
 

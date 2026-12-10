@@ -58,9 +58,9 @@ boot.
 
 ## Verify installation
 
-Resolve the configured event model through the platform resolver — never
-import a concrete model class in application code when the app may override
-`events.models.event`:
+Resolve the final event model through the platform resolver across
+feature boundaries (the `events.models.event` override key is removed —
+`Event` is final):
 
 ```php
 use AIArmada\CommerceSupport\Support\OwnerContext;

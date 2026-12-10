@@ -11,7 +11,6 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Support\ScheduleLifecycle;
 use AIArmada\Events\Platform\EventContentNormalizer;
 use AIArmada\Events\Platform\EventWriteGuard;
-use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Ticketing\Data\PricingMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
@@ -91,12 +90,10 @@ final readonly class CreateEventOccurrenceAction
             ? Str::slug($title)
             : (string) $attributes['slug'];
 
-        $class = ModelResolver::occurrenceClass();
-        $fillable = array_values(array_diff((new $class)->getFillable(), self::PROTECTED_ATTRIBUTES));
+        $fillable = array_values(array_diff((new EventOccurrence)->getFillable(), self::PROTECTED_ATTRIBUTES));
         $extensionAttributes = Arr::only($attributes, $fillable);
 
-        /** @var EventOccurrence $occurrence */
-        $occurrence = $class::query()->create([
+        $occurrence = EventOccurrence::query()->create([
             ...$extensionAttributes,
             'event_id' => $event->id,
             'title' => $title,

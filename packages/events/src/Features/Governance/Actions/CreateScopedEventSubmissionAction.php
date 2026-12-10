@@ -7,7 +7,6 @@ namespace AIArmada\Events\Features\Governance\Actions;
 use AIArmada\Events\Features\Governance\Models\EventSubmission;
 use AIArmada\Events\Features\Governance\States\EventModerationStatus\Pending;
 use AIArmada\Events\Platform\EventScopeWriteLock;
-use AIArmada\Events\Platform\ModelResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -20,10 +19,9 @@ final readonly class CreateScopedEventSubmissionAction
     /** @param array<string, mixed> $data */
     public function handle(Model $scope, ?Model $submitter, array $data): EventSubmission
     {
-        $class = ModelResolver::submissionClass();
         $connection = $scope->getConnection();
 
-        if ((new $class)->getConnection() !== $connection || ($submitter !== null && $submitter->getConnection() !== $connection)) {
+        if ((new EventSubmission)->getConnection() !== $connection || ($submitter !== null && $submitter->getConnection() !== $connection)) {
             throw new RuntimeException('Event submission requires a shared database connection.');
         }
 
@@ -31,18 +29,14 @@ final readonly class CreateScopedEventSubmissionAction
             throw new InvalidArgumentException('Event submission requires persisted scope and submitter identities.');
         }
 
-        return $connection->transaction(function () use ($scope, $submitter, $data, $class): EventSubmission {
+        return $connection->transaction(function () use ($scope, $submitter, $data): EventSubmission {
             $resolved = $this->lock->handle($scope);
 
             if ($submitter !== null && ! $submitter->newQuery()->whereKey($submitter->getKey())->exists()) {
                 throw new InvalidArgumentException('The event submitter is unavailable.');
             }
 
-            $submission = new $class;
-
-            if (! $submission instanceof EventSubmission) {
-                throw new RuntimeException('The configured submission model must extend EventSubmission.');
-            }
+            $submission = new EventSubmission;
 
             if (! $submission->fill([
                 'event_id' => $resolved['event_id'],

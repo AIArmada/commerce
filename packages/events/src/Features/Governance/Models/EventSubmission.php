@@ -42,7 +42,7 @@ use Illuminate\Support\Carbon;
  * @property-read Model|null $session
  * @property-read Model|null $target
  */
-class EventSubmission extends Model
+final class EventSubmission extends Model
 {
     use HasFactory;
     use HasStates;

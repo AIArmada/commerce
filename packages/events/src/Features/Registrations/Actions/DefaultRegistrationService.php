@@ -79,15 +79,13 @@ final readonly class DefaultRegistrationService implements RegistrationServiceIn
             $this->validateParticipants($data);
             $this->validateAnswers($data['answers'] ?? null, 'answers');
 
-            $registrationClass = ModelResolver::registrationClass();
             $initialStatus = $data['status'] ?? Pending::class;
 
             if (! is_string($initialStatus) && ! $initialStatus instanceof RegistrationStatusState) {
                 throw new InvalidArgumentException('The registration status must be a state name or state class.');
             }
 
-            /** @var EventRegistration $registration */
-            $registration = new $registrationClass;
+            $registration = new EventRegistration;
             $registration->fill(Arr::except($data, [
                 'id',
                 'created_at',
@@ -463,9 +461,7 @@ final readonly class DefaultRegistrationService implements RegistrationServiceIn
         $this->validateOrderItemRegistration($orderItemData);
 
         $this->connection()->transaction(function () use ($orderItemData): void {
-            $registrationClass = ModelResolver::registrationClass();
-            /** @var EventRegistration $registration */
-            $registration = new $registrationClass;
+            $registration = new EventRegistration;
             $registration->fill([
                 'event_id' => $orderItemData['event_id'],
                 'event_occurrence_id' => $orderItemData['event_occurrence_id'] ?? null,
@@ -519,17 +515,12 @@ final readonly class DefaultRegistrationService implements RegistrationServiceIn
 
     private function connection(): ConnectionInterface
     {
-        $registrationClass = ModelResolver::registrationClass();
-
-        return (new $registrationClass)->getConnection();
+        return (new EventRegistration)->getConnection();
     }
 
     private function lockedRegistration(string $registrationId): EventRegistration
     {
-        $registrationClass = ModelResolver::registrationClass();
-
-        /** @var EventRegistration $registration */
-        $registration = $registrationClass::query()
+        $registration = EventRegistration::query()
             ->whereKey($registrationId)
             ->lockForUpdate()
             ->firstOrFail();
@@ -655,8 +646,7 @@ final readonly class DefaultRegistrationService implements RegistrationServiceIn
         $this->validateMorphPair($data['registrant_type'] ?? null, $data['registrant_id'] ?? null, 'registrant', true);
 
         if (($data['parent_registration_id'] ?? null) !== null) {
-            $registrationClass = ModelResolver::registrationClass();
-            $parent = $registrationClass::query()->whereKey($data['parent_registration_id'])->first();
+            $parent = EventRegistration::query()->whereKey($data['parent_registration_id'])->first();
 
             if (! $parent instanceof Model || (string) $parent->getAttribute('event_id') !== (string) $data['event_id']) {
                 throw new InvalidArgumentException('The parent registration does not belong to the selected event.');

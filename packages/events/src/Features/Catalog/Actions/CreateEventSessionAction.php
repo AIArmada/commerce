@@ -12,7 +12,6 @@ use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\Support\ScheduleLifecycle;
 use AIArmada\Events\Platform\EventContentNormalizer;
 use AIArmada\Events\Platform\EventWriteGuard;
-use AIArmada\Events\Platform\ModelResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -66,7 +65,7 @@ final readonly class CreateEventSessionAction
 
             $event = $this->resolveEventForWrite((string) $occurrence->getAttribute('event_id'));
 
-            $event::query()
+            Event::query()
                 ->whereKey($event->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -74,13 +73,12 @@ final readonly class CreateEventSessionAction
             $slug = $this->uniqueSlugInEvent((string) $event->getKey(), $slugBase);
 
             $sortOrder = blank($attributes['sort_order'] ?? null)
-                ? (int) ModelResolver::sessionClass()::query()
+                ? (int) EventSession::query()
                     ->where('event_occurrence_id', $occurrence->getKey())
                     ->max('sort_order') + 1
                 : (int) $attributes['sort_order'];
 
-            /** @var EventSession $session */
-            $session = ModelResolver::sessionClass()::query()->create([
+            $session = EventSession::query()->create([
                 'event_id' => $event->getKey(),
                 'event_occurrence_id' => $occurrence->getKey(),
                 'title' => $title,
@@ -142,7 +140,7 @@ final readonly class CreateEventSessionAction
     {
         $base = $slug === '' ? 'session' : $slug;
 
-        $query = ModelResolver::sessionClass()::query()
+        $query = EventSession::query()
             ->withoutGlobalScope(EventWriteGuard::OWNER_SCOPE)
             ->where('event_id', $eventId);
 
@@ -165,7 +163,7 @@ final readonly class CreateEventSessionAction
             $suffix++;
         }
 
-        while (ModelResolver::sessionClass()::query()->withoutGlobalScope(EventWriteGuard::OWNER_SCOPE)->where('event_id', $eventId)->where('slug', $candidate)->exists()) {
+        while (EventSession::query()->withoutGlobalScope(EventWriteGuard::OWNER_SCOPE)->where('event_id', $eventId)->where('slug', $candidate)->exists()) {
             $candidate = $base . '-' . $suffix;
             $suffix++;
         }

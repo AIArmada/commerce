@@ -12,6 +12,7 @@ use AIArmada\Events\Data\EventCheckInResult;
 use AIArmada\Events\Events\EventAttendanceCheckedIn;
 use AIArmada\Events\Events\EventAttendanceCheckedOut;
 use AIArmada\Events\Events\RegistrationCheckedIn;
+use AIArmada\Events\Features\Attendance\Models\EventAttendance;
 use AIArmada\Events\Features\Attendance\Models\EventAttendanceLog;
 use AIArmada\Events\Features\Registrations\Api\EventRegistrationParticipantData;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
@@ -143,7 +144,7 @@ final readonly class DefaultEventCheckInService implements EventCheckInService
         $eventClass = ModelResolver::eventClass();
         $connection = (new $eventClass)->getConnection();
 
-        foreach ([ModelResolver::occurrenceClass(), ModelResolver::sessionClass(), ModelResolver::registrationClass(), ModelResolver::registrationParticipantClass(), ModelResolver::attendanceClass(), EventAttendanceLog::class, ModelClassGuard::assertModelClass($this->passesApi->passModelClass())] as $class) {
+        foreach ([ModelResolver::occurrenceClass(), ModelResolver::sessionClass(), ModelResolver::registrationClass(), ModelResolver::registrationParticipantClass(), EventAttendance::class, EventAttendanceLog::class, ModelClassGuard::assertModelClass($this->passesApi->passModelClass())] as $class) {
             if ((new $class)->getConnection() !== $connection) {
                 throw new LogicException('Check-in requires a shared database connection.');
             }
@@ -219,10 +220,7 @@ final readonly class DefaultEventCheckInService implements EventCheckInService
                 return [$existing, false];
             }
 
-            $attendanceClass = ModelResolver::attendanceClass();
-
-            /** @var Model $attendance */
-            $attendance = $attendanceClass::query()->create([
+            $attendance = EventAttendance::query()->create([
                 'event_id' => $eventId,
                 'event_occurrence_id' => $occurrenceId,
                 'event_session_id' => $session !== null ? (string) $session->getKey() : null,
@@ -368,25 +366,23 @@ final readonly class DefaultEventCheckInService implements EventCheckInService
     private function attendanceConnection(): Connection
     {
         $eventClass = ModelResolver::eventClass();
-        $attendanceClass = ModelResolver::attendanceClass();
         $connection = (new $eventClass)->getConnection();
 
-        if ((new $attendanceClass)->getConnection() !== $connection || (new EventAttendanceLog)->getConnection() !== $connection) {
+        if ((new EventAttendance)->getConnection() !== $connection || (new EventAttendanceLog)->getConnection() !== $connection) {
             throw new LogicException('Attendance mutations require a shared database connection.');
         }
 
         return $connection;
     }
 
-    private function lockAttendanceForMutation(string $attendanceId): Model
+    private function lockAttendanceForMutation(string $attendanceId): EventAttendance
     {
-        $attendanceClass = ModelResolver::attendanceClass();
-        $attendance = $attendanceClass::query()->whereKey($attendanceId)->firstOrFail();
+        $attendance = EventAttendance::query()->whereKey($attendanceId)->firstOrFail();
         $eventId = (string) $attendance->getAttribute('event_id');
 
         EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
 
-        return $attendanceClass::query()
+        return EventAttendance::query()
             ->whereKey($attendanceId)
             ->where('event_id', $eventId)
             ->lockForUpdate()
@@ -664,7 +660,7 @@ final readonly class DefaultEventCheckInService implements EventCheckInService
         ?string $passId,
         mixed $attendeeType,
         mixed $attendeeId,
-    ): ?Model {
+    ): ?EventAttendance {
         if ($registrationId === null
             && $participantId === null
             && $passId === null
@@ -673,10 +669,7 @@ final readonly class DefaultEventCheckInService implements EventCheckInService
             return null;
         }
 
-        $attendanceClass = ModelResolver::attendanceClass();
-
-        /** @var Model|null $attendance */
-        $attendance = $attendanceClass::query()
+        $attendance = EventAttendance::query()
             ->where('event_id', $eventId)
             ->where('event_occurrence_id', $occurrenceId)
             ->when($sessionId !== null, fn ($query) => $query->where('event_session_id', $sessionId), fn ($query) => $query->whereNull('event_session_id'))

@@ -232,6 +232,18 @@ final class ModelResolver
             ));
         }
 
+        $binding = 'events.model-type.' . $key;
+
+        if (app()->bound($binding)) {
+            $bound = app()->make($binding);
+
+            if (! is_string($bound) || ! is_a($bound, Model::class, true)) {
+                throw new RuntimeException(sprintf('Invalid model type constraint for events model [%s].', $key));
+            }
+
+            return $bound;
+        }
+
         $model = config('events.models.' . $key);
 
         if (! is_string($model) || $model === '' || ! is_a($model, Model::class, true)) {
@@ -239,22 +251,6 @@ final class ModelResolver
                 'The events model [%s] is not configured. Set events.models.%s to an Eloquent model class.',
                 $key,
                 $key,
-            ));
-        }
-
-        $binding = 'events.model-type.' . $key;
-        $required = app()->bound($binding) ? app()->make($binding) : Model::class;
-
-        if (! is_string($required) || ! is_a($required, Model::class, true)) {
-            throw new RuntimeException(sprintf('Invalid model type constraint for events model [%s].', $key));
-        }
-
-        if (! is_a($model, $required, true)) {
-            throw new RuntimeException(sprintf(
-                'The events model [%s] must be %s or a supported subclass; got %s.',
-                $key,
-                $required,
-                $model,
             ));
         }
 

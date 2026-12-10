@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Attendance\Models;
 
-use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Database\Factories\EventAttendanceFactory;
 use AIArmada\Events\Features\Attendance\Actions\DeleteAttendanceDependents;
@@ -20,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
+use RuntimeException;
 
 /**
  * @property string $id
@@ -44,9 +44,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read Collection<int, EventAttendanceLog> $logs
  */
-class EventAttendance extends Model
+final class EventAttendance extends Model
 {
-    use DeletesAtomically;
     use HasFactory;
     use HasUuids;
     use ScopesByEventOwner;
@@ -65,6 +64,29 @@ class EventAttendance extends Model
     ];
 
     protected $table = 'event_attendances';
+
+    public function delete(): ?bool
+    {
+        $rejected = new RuntimeException('Model deletion was rejected.');
+
+        try {
+            return $this->getConnection()->transaction(function () use ($rejected): ?bool {
+                $deleted = parent::delete();
+
+                if ($deleted === false) {
+                    throw $rejected;
+                }
+
+                return $deleted;
+            });
+        } catch (RuntimeException $exception) {
+            if ($exception === $rejected) {
+                return false;
+            }
+
+            throw $exception;
+        }
+    }
 
     protected static function booted(): void
     {

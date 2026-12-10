@@ -25,10 +25,9 @@ The check-in action is gated on `Pass::isValid()`. The pass status must not be `
 
 ### "Model not found" relation manager
 
-Relation managers use Eloquent relationships defined in the resolved
+Relation managers use Eloquent relationships defined in the final
 `aiarmada/events` models. If a relationship is missing, check that the
-configured model (via `events.models.*` or the package default) defines the
-expected relationship methods.
+model defines the expected relationship methods.
 
 ### Plugin not loading
 
@@ -56,10 +55,8 @@ Or per resource under `resources.navigation_group`.
 ### Lifecycle action fails with "Unknown lifecycle target type"
 
 Record actions pass scalar target types (`'event'`, `'occurrence'`,
-`'session'`) to `EventLifecycleWorkflow`. A failure here usually means a
-custom configuration resolved a model that is not one of the core Catalog
-models — custom `events.models.*` classes must extend the Catalog event,
-occurrence, and session models for lifecycle actions to work.
+`'session'`) to `EventLifecycleWorkflow`. A failure here usually means the
+target type is not one of those three scalar types.
 
 ### Form extension fields missing
 
@@ -71,7 +68,7 @@ the media uploads. Extensions that do not implement the matching contract
 are skipped.
 
 Event and occurrence extension values are saved only for attributes listed in
-the configured model's `$fillable`; owner columns, system IDs, lifecycle
+the final model's `$fillable`; owner columns, system IDs, lifecycle
 states, and lifecycle timestamps are intentionally rejected. A `default_venue_id`
 must reference an existing venue. Term extensions cannot add model columns
 because `EventTerm` is final; bind them to dotted `metadata.*` fields instead.

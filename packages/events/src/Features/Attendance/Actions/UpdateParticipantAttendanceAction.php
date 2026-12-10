@@ -48,16 +48,15 @@ final readonly class UpdateParticipantAttendanceAction
         $eventClass = ModelResolver::eventClass();
         $participantClass = ModelResolver::registrationParticipantClass();
         $registrationClass = ModelResolver::registrationClass();
-        $attendanceClass = ModelResolver::attendanceClass();
         $connection = (new $eventClass)->getConnection();
 
-        foreach ([$participantClass, $registrationClass, $attendanceClass, ModelResolver::occurrenceClass(), ModelResolver::sessionClass(), EventAttendanceLog::class, ModelClassGuard::assertModelClass($this->passesApi->passModelClass())] as $class) {
+        foreach ([$participantClass, $registrationClass, EventAttendance::class, ModelResolver::occurrenceClass(), ModelResolver::sessionClass(), EventAttendanceLog::class, ModelClassGuard::assertModelClass($this->passesApi->passModelClass())] as $class) {
             if ((new $class)->getConnection() !== $connection) {
                 throw new LogicException('Participant attendance requires a shared database connection.');
             }
         }
 
-        return $connection->transaction(function () use ($data, $status, $participantClass, $registrationClass, $attendanceClass): ?ParticipantAttendanceMutation {
+        return $connection->transaction(function () use ($data, $status, $participantClass, $registrationClass): ?ParticipantAttendanceMutation {
             EventWriteGuard::findOrFail($data->eventId, lockForUpdate: true);
             $occurrenceId = $this->resolveOccurrence($data);
             $participant = $participantClass::query()
@@ -94,7 +93,7 @@ final readonly class UpdateParticipantAttendanceAction
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $attendance = $attendanceClass::query()
+            $attendance = EventAttendance::query()
                 ->where('event_id', $data->eventId)
                 ->where('event_registration_participant_id', $data->participantId)
                 ->whereNull('cancelled_at')
@@ -104,10 +103,6 @@ final readonly class UpdateParticipantAttendanceAction
                 ->orderByDesc('id')
                 ->lockForUpdate()
                 ->first();
-
-            if ($attendance !== null && ! $attendance instanceof EventAttendance) {
-                throw new LogicException('The configured attendance model must extend EventAttendance.');
-            }
 
             if ($attendance === null && $status === ParticipantAttendanceStatus::NotRecorded) {
                 return null;
@@ -142,11 +137,7 @@ final readonly class UpdateParticipantAttendanceAction
             }
 
             if ($attendance === null) {
-                $attendance = new $attendanceClass;
-
-                if (! $attendance instanceof EventAttendance) {
-                    throw new LogicException('The configured attendance model must extend EventAttendance.');
-                }
+                $attendance = new EventAttendance;
 
                 $attendance->forceFill([
                     'event_id' => $data->eventId,

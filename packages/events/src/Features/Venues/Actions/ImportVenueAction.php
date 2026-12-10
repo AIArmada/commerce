@@ -9,7 +9,6 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Contacting\Data\ContactMethodData;
 use AIArmada\Contacting\Features\ContactMethods\Api\ContactMethodsApi;
 use AIArmada\Events\Features\Venues\Models\Venue;
-use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -20,7 +19,6 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use LogicException;
 
 final readonly class ImportVenueAction
 {
@@ -61,14 +59,9 @@ final readonly class ImportVenueAction
         ])->validate();
 
         return DB::transaction(function () use ($venueId, $data, $actor): Venue {
-            $class = ModelResolver::venueClass();
-            $venue = $venueId === null ? new $class : $class::query()->whereKey($venueId)->lockForUpdate()->firstOrFail();
+            $venue = $venueId === null ? new Venue : Venue::query()->whereKey($venueId)->lockForUpdate()->firstOrFail();
 
-            if (! $venue instanceof Venue) {
-                throw new LogicException('Configured venue model must extend Venue.');
-            }
-
-            $subject = $venueId === null ? $class : $venue;
+            $subject = $venueId === null ? Venue::class : $venue;
 
             Gate::forUser($actor)->authorize($venueId === null ? 'create' : 'update', $subject);
 

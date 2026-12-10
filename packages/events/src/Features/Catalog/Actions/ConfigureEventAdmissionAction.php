@@ -13,7 +13,6 @@ use AIArmada\Events\Features\Catalog\Models\EventAccessPolicy;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Platform\EventCommercePolicy;
 use AIArmada\Events\Platform\EventWriteGuard;
-use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Seating\Contracts\SeatingMode;
 use AIArmada\Seating\Features\Maps\Api\MapsApi;
 use AIArmada\Ticketing\Data\PricingMode;
@@ -42,10 +41,9 @@ final readonly class ConfigureEventAdmissionAction
         EventCommercePolicy::assertRegistrationMode($registrationMode, $pricingMode);
 
         $this->validateSeatingConfiguration($tickets, $seating);
-        $eventClass = ModelResolver::eventClass();
-        $connection = (new $eventClass)->getConnection();
+        $connection = (new Event)->getConnection();
 
-        foreach ([ModelResolver::occurrenceClass(), EventAccessPolicy::class, ModelClassGuard::assertModelClass($this->seatOptions->ticketTypeModelClass())] as $class) {
+        foreach ([EventOccurrence::class, EventAccessPolicy::class, ModelClassGuard::assertModelClass($this->seatOptions->ticketTypeModelClass())] as $class) {
             if ((new $class)->getConnection() !== $connection) {
                 throw new RuntimeException('Event admission requires a shared database connection.');
             }

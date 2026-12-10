@@ -32,7 +32,6 @@ use AIArmada\Events\Features\Catalog\Queries\EloquentCatalogApi;
 use AIArmada\Events\Features\Catalog\Queries\OwnerScopedEventImportValidator;
 use AIArmada\Events\Features\Catalog\Support\EventDeletionScope;
 use AIArmada\Events\Platform\FeatureModule as FeatureModuleContract;
-use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
 
@@ -40,10 +39,6 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
-        $this->defaultModelConfig('event', Event::class);
-        $this->defaultModelConfig('occurrence', EventOccurrence::class);
-        $this->defaultModelConfig('session', EventSession::class);
-
         $app->instance('events.model-type.event', Event::class);
         $app->instance('events.model-type.occurrence', EventOccurrence::class);
         $app->instance('events.model-type.session', EventSession::class);
@@ -70,9 +65,9 @@ final class FeatureModule implements FeatureModuleContract
 
     public function boot(Application $app): void
     {
-        Gate::policy(ModelResolver::eventClass(), EventPolicy::class);
-        Gate::policy(ModelResolver::occurrenceClass(), EventOccurrencePolicy::class);
-        Gate::policy(ModelResolver::sessionClass(), EventSessionPolicy::class);
+        Gate::policy(Event::class, EventPolicy::class);
+        Gate::policy(EventOccurrence::class, EventOccurrencePolicy::class);
+        Gate::policy(EventSession::class, EventSessionPolicy::class);
 
         if (Gate::getPolicyFor(EventTemplate::class) === null) {
             Gate::policy(EventTemplate::class, EventTemplatePolicy::class);

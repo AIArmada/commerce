@@ -20,7 +20,6 @@ use AIArmada\Events\Features\Governance\Models\EventSubmission;
 use AIArmada\Events\Features\Governance\Policies\EventSubmissionPolicy;
 use AIArmada\Events\Features\Governance\Queries\EloquentGovernanceApi;
 use AIArmada\Events\Platform\FeatureModule as FeatureModuleContract;
-use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
 
@@ -28,7 +27,7 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
-        $this->defaultModelConfig('submission', EventSubmission::class);
+        $app->instance('events.model-type.submission', EventSubmission::class);
         $this->defaultModelConfig('escalation', EventEscalation::class);
         $this->defaultModelConfig('approval_request', EventApprovalRequest::class);
         $this->defaultModelConfig('management_assignment', EventManagementAssignment::class);
@@ -42,7 +41,7 @@ final class FeatureModule implements FeatureModuleContract
 
     public function boot(Application $app): void
     {
-        Gate::policy(ModelResolver::submissionClass(), EventSubmissionPolicy::class);
+        Gate::policy(EventSubmission::class, EventSubmissionPolicy::class);
     }
 
     /**

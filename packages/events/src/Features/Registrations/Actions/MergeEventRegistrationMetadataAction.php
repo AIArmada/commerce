@@ -7,7 +7,6 @@ namespace AIArmada\Events\Features\Registrations\Actions;
 use AIArmada\Events\Features\Registrations\Data\RegistrationCheckoutMetadata;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Platform\EventWriteGuard;
-use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
@@ -27,10 +26,9 @@ final readonly class MergeEventRegistrationMetadataAction
         $ids = array_values(array_unique($registrationIds));
         sort($ids, SORT_STRING);
 
-        $class = ModelResolver::registrationClass();
-        $connection = (new $class)->getConnection();
+        $connection = (new EventRegistration)->getConnection();
 
-        $connection->transaction(function () use ($class, $connection, $eventId, $ids, $data): void {
+        $connection->transaction(function () use ($connection, $eventId, $ids, $data): void {
             $event = EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
 
             if ($event->getConnection() !== $connection) {
@@ -38,7 +36,7 @@ final readonly class MergeEventRegistrationMetadataAction
             }
 
             foreach (array_chunk($ids, 200) as $chunk) {
-                $rows = $class::query()->where('event_id', $eventId)
+                $rows = EventRegistration::query()->where('event_id', $eventId)
                     ->whereKey($chunk)->orderBy('id')->lockForUpdate()->get();
 
                 if ($rows->count() !== count($chunk)) {
@@ -46,10 +44,6 @@ final readonly class MergeEventRegistrationMetadataAction
                 }
 
                 foreach ($rows as $registration) {
-                    if (! $registration instanceof EventRegistration) {
-                        throw new LogicException('Invalid configured registration model.');
-                    }
-
                     $metadata = $registration->metadata ?? [];
                     $metadata['event_checkout'] = $this->mergeEvidence(
                         $metadata['event_checkout'] ?? [],

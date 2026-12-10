@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Venues\Actions;
 
+use AIArmada\Events\Features\Venues\Models\Venue;
 use AIArmada\Events\Features\Venues\Models\VenueSpace;
-use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -36,14 +35,13 @@ final readonly class ManageVenueSpaceAction
             }
 
             $venueId = array_key_exists('venue_id', $attributes) ? $attributes['venue_id'] : $space->venue_id;
-            $venueClass = ModelResolver::venueClass();
 
             if (array_key_exists('venue_id', $attributes) && ! array_key_exists('slug', $attributes) && $spaceId !== null) {
                 $attributes['slug'] = $space->slug;
             }
 
             Validator::make($attributes, [
-                'venue_id' => ['sometimes', 'nullable', 'uuid', Rule::exists((new $venueClass)->getTable(), 'id')],
+                'venue_id' => ['sometimes', 'nullable', 'uuid', Rule::exists((new Venue)->getTable(), 'id')],
                 'name' => [$spaceId === null ? 'required' : 'sometimes', 'required', 'string', 'max:255'],
                 'slug' => [$spaceId === null ? 'required' : 'sometimes', 'required', 'string', 'max:255', $this->slugRule($space, $venueId, $spaceId === null)],
                 'code' => ['sometimes', 'nullable', 'string', 'max:255'],
@@ -91,13 +89,10 @@ final readonly class ManageVenueSpaceAction
         }
 
         return DB::transaction(function () use ($spaceIds, $actor): int {
-            $class = ModelResolver::venueSpaceClass();
-
-            /** @var Collection<int, VenueSpace> $spaces */
-            $spaces = $class::query()->whereKey($spaceIds)->orderBy('id')->lockForUpdate()->get();
+            $spaces = VenueSpace::query()->whereKey($spaceIds)->orderBy('id')->lockForUpdate()->get();
 
             if ($spaces->count() !== count($spaceIds)) {
-                throw (new ModelNotFoundException)->setModel($class, $spaceIds);
+                throw (new ModelNotFoundException)->setModel(VenueSpace::class, $spaceIds);
             }
 
             foreach ($spaces as $space) {
@@ -136,19 +131,11 @@ final readonly class ManageVenueSpaceAction
 
     private function resolve(?string $spaceId): VenueSpace
     {
-        $class = ModelResolver::venueSpaceClass();
-
         if ($spaceId !== null && ! Str::isUuid($spaceId)) {
             throw ValidationException::withMessages(['venue_space_id' => 'A valid venue space ID is required.']);
         }
 
-        $space = $spaceId === null ? new $class : $class::query()->whereKey($spaceId)->lockForUpdate()->firstOrFail();
-
-        if (! $space instanceof VenueSpace) {
-            throw new LogicException('Configured venue space model must extend VenueSpace.');
-        }
-
-        return $space;
+        return $spaceId === null ? new VenueSpace : VenueSpace::query()->whereKey($spaceId)->lockForUpdate()->firstOrFail();
     }
 
     private function slugRule(VenueSpace $space, mixed $venueId, bool $creating): Unique

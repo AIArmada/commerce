@@ -22,7 +22,7 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
-        $this->defaultModelConfig('attendance', EventAttendance::class);
+        $app->instance('events.model-type.attendance', EventAttendance::class);
         $this->defaultModelConfig('walk_in', EventWalkIn::class);
         $this->defaultModelConfig('headcount_log', EventHeadcountLog::class);
 

@@ -14,7 +14,6 @@ use AIArmada\Events\Features\Catalog\Models\EventTemplate;
 use AIArmada\Events\Features\Catalog\Models\EventTemplateItem;
 use AIArmada\Events\Platform\EventContentNormalizer;
 use AIArmada\Events\Platform\EventWriteGuard;
-use AIArmada\Events\Platform\ModelResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -96,7 +95,7 @@ final readonly class DefaultEventTemplateService implements EventTemplateService
             throw new AuthorizationException('An authenticated actor is required.');
         }
 
-        Gate::forUser($actor)->authorize('create', ModelResolver::eventClass());
+        Gate::forUser($actor)->authorize('create', Event::class);
 
         return OwnerScopeOverride::withoutIncludeGlobal(fn (): string => DB::transaction(function () use ($templateId, $actor): string {
             $template = Str::isUuid($templateId)
@@ -150,12 +149,7 @@ final readonly class DefaultEventTemplateService implements EventTemplateService
         $payload = $this->payload($template, $overrides, self::EVENT_OVERRIDES);
 
         return DB::transaction(function () use ($template, $payload): Event {
-            $class = ModelResolver::eventClass();
-            $event = new $class;
-
-            if (! $event instanceof Event) {
-                throw new InvalidArgumentException('The configured events model must extend the Catalog Event model.');
-            }
+            $event = new Event;
 
             $event->forceFill([
                 'owner_type' => $template->owner_type,
@@ -262,10 +256,7 @@ final readonly class DefaultEventTemplateService implements EventTemplateService
             throw new InvalidArgumentException('Cannot create session from template without event_occurrence_id in overrides or default_scope.');
         }
 
-        $occurrenceClass = ModelResolver::occurrenceClass();
-
-        /** @var EventOccurrence $occurrence */
-        $occurrence = $occurrenceClass::query()->whereKey($occurrenceId)->firstOrFail();
+        $occurrence = EventOccurrence::query()->whereKey($occurrenceId)->firstOrFail();
         EventWriteGuard::findOrFail($occurrence->event_id);
 
         $payload = $this->payload($template, $overrides, self::SESSION_OVERRIDES);

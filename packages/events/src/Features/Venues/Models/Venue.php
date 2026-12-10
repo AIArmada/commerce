@@ -7,7 +7,6 @@ namespace AIArmada\Events\Features\Venues\Models;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Database\Factories\VenueFactory;
 use AIArmada\Events\Features\Venues\Actions\DeleteVenueDependents;
-use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Traits\HasAddresses;
 use AIArmada\Events\Traits\HasContactMethods;
 use AIArmada\Events\Traits\HasSocialProfiles;
@@ -59,14 +58,11 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property Carbon|null $updated_at
  * @property-read Model|null $parentVenue
  * @property-read Collection<int, Venue> $childVenues
- *
- * @template TSpace of VenueSpace
- *
- * @property-read Collection<int, TSpace> $spaces
+ * @property-read Collection<int, VenueSpace> $spaces
  * @property-read Collection<int, VenueFacility> $facilities
  * @property-read Collection<int, EventLocation> $eventLocations
  */
-class Venue extends Model implements HasMedia
+final class Venue extends Model implements HasMedia
 {
     use HasAddresses {
         primaryAddress as private primaryAddressRelation;
@@ -150,14 +146,11 @@ class Venue extends Model implements HasMedia
     }
 
     /**
-     * @return HasMany<TSpace, $this>
+     * @return HasMany<VenueSpace, $this>
      */
     public function spaces(): HasMany
     {
-        /** @var class-string<TSpace> $spaceClass */
-        $spaceClass = ModelResolver::venueSpaceClass();
-
-        return $this->hasMany($spaceClass, 'venue_id');
+        return $this->hasMany(VenueSpace::class, 'venue_id');
     }
 
     /**

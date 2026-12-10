@@ -6,7 +6,6 @@ namespace AIArmada\Events\Features\Catalog\Models;
 
 use AIArmada\CommerceSupport\Concerns\ParsesPostgresTimestamps;
 use AIArmada\CommerceSupport\Contracts\InheritsOwnerScope;
-use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Concerns\HasStates;
 use AIArmada\Events\Contracts\EventLifecycleWorkflow;
@@ -35,6 +34,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Carbon;
+use RuntimeException;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
@@ -96,9 +96,8 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property-read EventOccurrence|null $rescheduledFromOccurrence
  * @property-read EventOccurrence|null $rescheduledToOccurrence
  */
-class EventOccurrence extends Model implements HasMedia, InheritsOwnerScope
+final class EventOccurrence extends Model implements HasMedia, InheritsOwnerScope
 {
-    use DeletesAtomically;
     use HasContactMethods;
     use HasFactory;
     use HasSocialProfiles;
@@ -144,6 +143,29 @@ class EventOccurrence extends Model implements HasMedia, InheritsOwnerScope
 
     protected $table = 'event_occurrences';
 
+    public function delete(): ?bool
+    {
+        $rejected = new RuntimeException('Model deletion was rejected.');
+
+        try {
+            return $this->getConnection()->transaction(function () use ($rejected): ?bool {
+                $deleted = parent::delete();
+
+                if ($deleted === false) {
+                    throw $rejected;
+                }
+
+                return $deleted;
+            });
+        } catch (RuntimeException $exception) {
+            if ($exception === $rejected) {
+                return false;
+            }
+
+            throw $exception;
+        }
+    }
+
     protected static function booted(): void
     {
         static::deleting(function (EventOccurrence $occurrence): void {
@@ -179,10 +201,7 @@ class EventOccurrence extends Model implements HasMedia, InheritsOwnerScope
      */
     public function event(): BelongsTo
     {
-        /** @var class-string<Event> $eventClass */
-        $eventClass = ModelResolver::eventClass();
-
-        return $this->belongsTo($eventClass, 'event_id');
+        return $this->belongsTo(Event::class, 'event_id');
     }
 
     /**
@@ -190,10 +209,7 @@ class EventOccurrence extends Model implements HasMedia, InheritsOwnerScope
      */
     public function sessions(): HasMany
     {
-        /** @var class-string<EventSession> $model */
-        $model = ModelResolver::sessionClass();
-
-        return $this->hasMany($model, 'event_occurrence_id');
+        return $this->hasMany(EventSession::class, 'event_occurrence_id');
     }
 
     /**

@@ -30,7 +30,6 @@ use AIArmada\Events\Features\Registrations\Queries\EloquentParticipantAttendance
 use AIArmada\Events\Features\Registrations\Queries\EloquentRegistrationsApi;
 use AIArmada\Events\Features\Registrations\Support\RegistrationDeletionBatch;
 use AIArmada\Events\Platform\FeatureModule as FeatureModuleContract;
-use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
@@ -39,9 +38,8 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
-        $this->defaultModelConfig('registration', EventRegistration::class);
         $app->instance('events.model-type.registration', EventRegistration::class);
-        $this->defaultModelConfig('registration_question', EventRegistrationQuestion::class);
+        $app->instance('events.model-type.registration_question', EventRegistrationQuestion::class);
         $this->defaultModelConfig('registration_participant', EventRegistrationParticipant::class);
 
         $app->bind(RegistrationServiceInterface::class, DefaultRegistrationService::class);
@@ -59,7 +57,7 @@ final class FeatureModule implements FeatureModuleContract
 
     public function boot(Application $app): void
     {
-        Gate::policy(ModelResolver::registrationClass(), EventRegistrationPolicy::class);
+        Gate::policy(EventRegistration::class, EventRegistrationPolicy::class);
 
         $app->make(Dispatcher::class)
             ->listen(EventRegistrationCancelled::class, CancelBundleChildrenOnParentCanceled::class);
