@@ -12,16 +12,12 @@ use AIArmada\CashierChip\Features\Subscriptions\EntryPoints\Commands\RenewSubscr
 use AIArmada\CashierChip\Features\Subscriptions\EntryPoints\Listeners\HandlePurchasePaid;
 use AIArmada\CashierChip\Features\Subscriptions\EntryPoints\Listeners\HandlePurchasePaymentFailure;
 use AIArmada\CashierChip\Invoices\DocsInvoiceRenderer;
-use AIArmada\CashierChip\Platform\ExtensionRegistry;
-use AIArmada\CashierChip\Platform\FeatureCatalog;
-use AIArmada\CashierChip\Platform\FeatureModule;
 use AIArmada\CashierChip\Support\DefaultCustomerOwnerResolver;
 use AIArmada\Chip\Events\PurchasePaid;
 use AIArmada\Chip\Events\PurchasePaymentFailure;
 use AIArmada\Chip\Events\PurchasePreauthorized;
 use AIArmada\Docs\Contracts\DocServiceInterface;
 use Illuminate\Support\Facades\Event;
-use InvalidArgumentException;
 use Laravel\Octane\Events\RequestReceived;
 use RuntimeException;
 use Spatie\LaravelPackageTools\Package;
@@ -29,9 +25,6 @@ use Spatie\LaravelPackageTools\PackageServiceProvider;
 
 final class CashierChipServiceProvider extends PackageServiceProvider
 {
-    /** @var list<FeatureModule> */
-    private array $modules = [];
-
     public function configurePackage(Package $package): void
     {
         $package
@@ -49,7 +42,7 @@ final class CashierChipServiceProvider extends PackageServiceProvider
     {
         $this->bindInvoiceRenderer();
         $this->bindCustomerOwnerResolver();
-        $this->registerFeatureModules();
+        $this->registerFeatures();
     }
 
     public function bootingPackage(): void
@@ -57,30 +50,15 @@ final class CashierChipServiceProvider extends PackageServiceProvider
         $this->registerEventListeners();
         $this->registerOctaneListeners();
 
-        foreach ($this->modules as $module) {
-            $module->boot($this->app);
-        }
-
         $this->app->booted(static function (): void {
             Cashier::rememberOctaneDefaults();
         });
     }
 
-    private function registerFeatureModules(): void
+    private function registerFeatures(): void
     {
-        $catalog = FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__);
-        $this->app->singleton(ExtensionRegistry::class, fn ($app): ExtensionRegistry => new ExtensionRegistry($app, $catalog['extensions']));
-
-        foreach (array_keys($catalog['features']) as $feature) {
-            $module = $this->app->make(__NAMESPACE__ . '\\Features\\' . $feature . '\\FeatureModule');
-
-            if (! $module instanceof FeatureModule) {
-                throw new InvalidArgumentException('Invalid Cashier CHIP feature module: ' . $feature);
-            }
-
-            $module->register($this->app);
-            $this->modules[] = $module;
-        }
+        $this->app->register(Features\PaymentMethods\FeatureServiceProvider::class);
+        $this->app->register(Features\Subscriptions\FeatureServiceProvider::class);
     }
 
     protected function bindInvoiceRenderer(): void

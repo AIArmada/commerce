@@ -12,21 +12,18 @@ use AIArmada\CashierChip\Features\Subscriptions\Actions\SyncChipPurchaseStatus;
 use AIArmada\CashierChip\Features\Subscriptions\Api\CreateSubscription;
 use AIArmada\CashierChip\Features\Subscriptions\Models\Subscription;
 use AIArmada\CashierChip\Features\Subscriptions\Models\SubscriptionItem;
-use AIArmada\CashierChip\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
         Cashier::useSubscriptionModel(Subscription::class);
         Cashier::useSubscriptionItemModel(SubscriptionItem::class);
 
-        $app->bind(CreateSubscription::class, CreateChipSubscription::class);
-        $app->bind(ClaimRenewalAttempt::class);
-        $app->bind(RenewSubscriptions::class);
-        $app->bind(SyncChipPurchaseStatus::class);
+        $this->app->bind(CreateSubscription::class, CreateChipSubscription::class);
+        $this->app->bind(ClaimRenewalAttempt::class);
+        $this->app->bind(RenewSubscriptions::class);
+        $this->app->bind(SyncChipPurchaseStatus::class);
     }
-
-    public function boot(Application $app): void {}
 }

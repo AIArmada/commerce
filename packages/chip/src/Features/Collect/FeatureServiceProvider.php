@@ -18,21 +18,18 @@ use AIArmada\Chip\Features\Collect\Api\PurchaseOperations;
 use AIArmada\Chip\Features\Collect\Api\PurchaseWebhookState;
 use AIArmada\Chip\Features\Collect\Api\RefundStateSynchronizer;
 use AIArmada\Chip\Features\Collect\Queries\LocalAnalyticsService;
-use AIArmada\Chip\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
-        $app->bind(PurchaseOperations::class, PurchasesApi::class);
-        $app->bind(ClientOperations::class, ClientsApi::class);
-        $app->bind(PurchaseMirror::class, StoreChipWebhookPayload::class);
-        $app->bind(RefundStateSynchronizer::class, SyncPurchaseRefundState::class);
-        $app->bind(PurchaseWebhookState::class, ApplyPurchaseWebhookState::class);
-        $app->bind(PurchaseAnalytics::class, LocalAnalyticsService::class);
-        $app->bind(PurchaseInvoiceOperations::class, PurchaseInvoiceActions::class);
+        $this->app->bind(PurchaseOperations::class, PurchasesApi::class);
+        $this->app->bind(ClientOperations::class, ClientsApi::class);
+        $this->app->bind(PurchaseMirror::class, StoreChipWebhookPayload::class);
+        $this->app->bind(RefundStateSynchronizer::class, SyncPurchaseRefundState::class);
+        $this->app->bind(PurchaseWebhookState::class, ApplyPurchaseWebhookState::class);
+        $this->app->bind(PurchaseAnalytics::class, LocalAnalyticsService::class);
+        $this->app->bind(PurchaseInvoiceOperations::class, PurchaseInvoiceActions::class);
     }
-
-    public function boot(Application $app): void {}
 }
