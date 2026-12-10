@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Inventory\Features\ScopedCapacity;
 
 use AIArmada\Inventory\Contracts\ScopedCapacityReservationServiceInterface;
-use AIArmada\Inventory\Features\ScopedCapacity\Persistence\ScopedCapacityReservations;
+use AIArmada\Inventory\Features\ScopedCapacity\Actions\ScopedCapacityReservations;
 use AIArmada\Inventory\Platform\FeatureModule as FeatureModuleContract;
 use Illuminate\Contracts\Foundation\Application;
 
