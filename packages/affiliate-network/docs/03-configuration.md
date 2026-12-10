@@ -137,8 +137,14 @@ return [
 
 | Key | Description | Default |
 |-----|-------------|---------|
-| `table_prefix` | Prefix prepended to every table name | `affiliate_network_` |
-| `tables` | Map of the 13 logical table keys to physical names | see above |
+| `table_prefix` | Prefix prepended to every table name in migrations and `AffiliateSite` | `affiliate_network_` |
+| `tables` | Map of the 13 logical table keys to physical names used by migrations and `AffiliateSite` | see above |
+
+> **Breaking:** the twelve non-site models bind canonical literal `$table`
+> names. Changing `table_prefix` or `tables` no longer remaps those models;
+> the config now only drives table creation in migrations and the
+> `AffiliateSite` model, whose defaults must stay aligned with the literal
+> names below.
 
 The 13 `tables` keys are: `sites`, `offers`, `offer_categories`,
 `offer_creatives`, `offer_applications`, `offer_invitations`, `offer_deals`,

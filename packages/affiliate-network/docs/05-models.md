@@ -5,10 +5,10 @@ title: Models
 # Models Reference
 
 All thirteen models live under `AIArmada\AffiliateNetwork\Features\<Feature>\Models`.
-Every model uses `HasUuids`, `HasCommerceAudit`, `LogsCommerceActivity`, and a
-config-backed `getTable()` override reading
+Every model uses `HasUuids`. Twelve models are `final` with a literal `$table`
+property naming their canonical table; `AffiliateSite` is the exception and
+keeps a config-backed `getTable()` override reading
 `affiliate-network.database.tables.*` (with the configured prefix as fallback).
-There is no literal `$table` property on any model.
 
 ## Morph map aliases
 
@@ -127,8 +127,9 @@ Properties: `id`, `owner_type`, `owner_id`, `parent_id`, `name`, `slug`,
 
 Relations: `owner()` (MorphTo), `parent()`, `children()`, `offers()`.
 
-`getTable()` honors a per-instance alias (`$this->table`) so self-join queries
-bind correctly. Unique per `(owner_type, owner_id, slug)`.
+The literal `$table` property still honors per-instance aliases via
+`setTable()` so self-join queries bind correctly. Unique per
+`(owner_type, owner_id, slug)`.
 
 Deleting cascades through `DeleteCategoryDependents`.
 

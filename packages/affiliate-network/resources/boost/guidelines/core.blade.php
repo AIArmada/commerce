@@ -23,7 +23,7 @@ Rules:
 
 ### Core conventions
 
-- UUID primary keys (`HasUuids`); tables resolve through `getTable()` from `affiliate-network.database.tables`, never a literal `$table`.
+- UUID primary keys (`HasUuids`); twelve models bind literal `$table` names, and `AffiliateSite` alone resolves through `getTable()` from `affiliate-network.database.tables`.
 - Use `CarbonImmutable` for every timestamp.
 - Money is integer minor units plus an explicit ISO currency; format with `AIArmada\CommerceSupport\Support\MoneyFormatter`.
 - Owner scoping uses `Platform\ScopesByBelongsToOwner` (relationship path `site`, `offer.site`, or `affiliate` with `offer.site` fallback) or `HasOwner` for direct rows.
