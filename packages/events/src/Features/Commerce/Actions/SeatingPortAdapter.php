@@ -19,7 +19,7 @@ use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-final class SeatingPortAdapter implements SeatingPort
+final readonly class SeatingPortAdapter implements SeatingPort
 {
     public function __construct(
         private readonly MapsApi $seatMaps,

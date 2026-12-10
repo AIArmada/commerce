@@ -25,7 +25,6 @@ use AIArmada\Events\Contracts\EventTicketingDriver;
 use AIArmada\Events\Contracts\EventTranslationProvider;
 use AIArmada\Events\Contracts\PassPort;
 use AIArmada\Events\Contracts\ResolvesEventTimeExpression;
-use AIArmada\Events\Contracts\SeatingPort;
 use AIArmada\Events\Contracts\TicketStockPort;
 use AIArmada\Events\Contracts\TicketTypePort;
 use AIArmada\Events\Drivers\AuthzDriver;
@@ -39,7 +38,6 @@ use AIArmada\Events\Drivers\NullEventSearchIndexerDriver;
 use AIArmada\Events\Drivers\OrdersDriver;
 use AIArmada\Events\Drivers\SeatingDriver;
 use AIArmada\Events\Drivers\TicketingDriver;
-use AIArmada\Events\Features\Commerce\Actions\SeatingPortAdapter;
 use AIArmada\Events\Integrations\Authz\AuthzPortAdapter;
 use AIArmada\Events\Integrations\Inventory\InventoryTicketStockPort;
 use AIArmada\Events\Integrations\Ticketing\TicketingPassPort;
@@ -54,7 +52,6 @@ use AIArmada\Events\Platform\Queries\OwnerScopedEventAdministrationStats;
 use AIArmada\Inventory\InventoryServiceProvider;
 use AIArmada\Orders\Contracts\OrderItemFulfillmentMarker;
 use AIArmada\Orders\Contracts\OrderRefunds;
-use AIArmada\Seating\SeatingServiceProvider;
 use AIArmada\Ticketing\TicketingServiceProvider;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -189,10 +186,6 @@ final class EventsServiceProvider extends PackageServiceProvider
         if (class_exists(TicketingServiceProvider::class)) {
             $this->app->bind(TicketTypePort::class, TicketingTicketTypePort::class);
             $this->app->bind(PassPort::class, TicketingPassPort::class);
-        }
-
-        if (class_exists(SeatingServiceProvider::class)) {
-            $this->app->bind(SeatingPort::class, SeatingPortAdapter::class);
         }
 
         if (class_exists(InventoryServiceProvider::class)) {

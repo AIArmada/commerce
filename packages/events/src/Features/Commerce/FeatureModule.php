@@ -9,12 +9,14 @@ use AIArmada\CommerceSupport\Events\PaymentRefunded;
 use AIArmada\Events\Contracts\EventCheckoutIntentResolver;
 use AIArmada\Events\Contracts\EventOrderItemFulfillmentResolver;
 use AIArmada\Events\Contracts\EventPassIssuanceService;
+use AIArmada\Events\Contracts\SeatingPort;
 use AIArmada\Events\Events\EventFreeRegistrationConfirmed;
 use AIArmada\Events\Events\EventRegistrationCancelled;
 use AIArmada\Events\Events\EventRegistrationRefunded;
 use AIArmada\Events\Events\RegistrationCheckedIn;
 use AIArmada\Events\Features\Commerce\Actions\IssueEventRegistrationPassesAction;
 use AIArmada\Events\Features\Commerce\Actions\ManageOfflineAdmissionAction;
+use AIArmada\Events\Features\Commerce\Actions\SeatingPortAdapter;
 use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionService;
 use AIArmada\Events\Features\Commerce\EntryPoints\Checkout\EventsStepContributor;
 use AIArmada\Events\Features\Commerce\EntryPoints\Listeners\AllocateEventSeatsOnPassIssued;
@@ -38,6 +40,7 @@ use AIArmada\Orders\Events\OrderCanceled;
 use AIArmada\Orders\Events\OrderFulfillmentRequired;
 use AIArmada\Orders\Events\OrderRefunded;
 use AIArmada\Orders\Events\OrderRefundFailed;
+use AIArmada\Seating\SeatingServiceProvider;
 use AIArmada\Ticketing\Events\PassIssued;
 use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -52,6 +55,10 @@ final class FeatureModule implements FeatureModuleContract
         $this->bindOrderItemFulfillmentResolver($app);
 
         $app->bind(EventPassIssuanceService::class, IssueEventRegistrationPassesAction::class);
+
+        if (class_exists(SeatingServiceProvider::class)) {
+            $app->bind(SeatingPort::class, SeatingPortAdapter::class);
+        }
 
         if (CommerceIntegration::aiArmadaOrderFulfillmentAvailable()) {
             $app->bind(OfflineAdmissionService::class, ManageOfflineAdmissionAction::class);
