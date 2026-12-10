@@ -10,7 +10,7 @@ use AIArmada\Inventory\Features\Reservations\Models\InventoryReservation;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
-use AIArmada\Inventory\Features\Stock\Persistence\ReservationStockStore;
+use AIArmada\Inventory\Features\Stock\Actions\ReservationStockStore;
 use AIArmada\Inventory\Features\Traceability\Events\BatchCreated;
 use AIArmada\Inventory\Features\Traceability\Events\BatchExpired;
 use AIArmada\Inventory\Features\Traceability\Events\BatchRecalled;

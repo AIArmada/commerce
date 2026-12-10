@@ -12,7 +12,7 @@ use AIArmada\Inventory\Features\Stock\Events\SafetyStockBreached;
 use AIArmada\Inventory\Features\Stock\Events\StockRestored;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
-use AIArmada\Inventory\Features\Stock\Persistence\StockThresholdService;
+use AIArmada\Inventory\Features\Stock\Actions\StockThresholdService;
 use Illuminate\Support\Facades\Event;
 
 beforeEach(function (): void {

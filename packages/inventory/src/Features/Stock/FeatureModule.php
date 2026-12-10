@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Inventory\Features\Stock;
 
+use AIArmada\Inventory\Features\Stock\Actions\ReservationStockStore;
 use AIArmada\Inventory\Features\Stock\Actions\RestoreOrderStock as RestoreOrderStockAction;
 use AIArmada\Inventory\Features\Stock\Actions\ShipInventory;
 use AIArmada\Inventory\Features\Stock\Api\AllocationCandidates;
@@ -22,7 +23,6 @@ use AIArmada\Inventory\Features\Stock\Api\StockExportRows;
 use AIArmada\Inventory\Features\Stock\Api\StockHealth;
 use AIArmada\Inventory\Features\Stock\Api\StockIdentity;
 use AIArmada\Inventory\Features\Stock\Api\StockKpiMetrics;
-use AIArmada\Inventory\Features\Stock\Persistence\ReservationStockStore;
 use AIArmada\Inventory\Features\Stock\Queries\AllocationCandidatesQuery;
 use AIArmada\Inventory\Features\Stock\Queries\DeductionCandidatesQuery;
 use AIArmada\Inventory\Features\Stock\Queries\EloquentStockApi;

@@ -4,19 +4,19 @@
   "owns": {
     "table:inventory_locations": [
       "AIArmada\\Inventory\\Features\\Stock\\Actions\\SaveInventoryLocation",
-      "AIArmada\\Inventory\\Features\\Stock\\Persistence\\LocationTreeService"
+      "AIArmada\\Inventory\\Features\\Stock\\Actions\\LocationTreeService"
     ],
     "table:inventory_levels": [
       "AIArmada\\Inventory\\Features\\Stock\\Persistence\\InventoryLevelStore",
       "AIArmada\\Inventory\\Features\\Stock\\Persistence\\AlertDispatchService",
-      "AIArmada\\Inventory\\Features\\Stock\\Persistence\\StockThresholdService"
+      "AIArmada\\Inventory\\Features\\Stock\\Actions\\StockThresholdService"
     ],
     "table:inventory_movements": [
       "AIArmada\\Inventory\\Features\\Stock\\Actions\\ReceiveInventory",
       "AIArmada\\Inventory\\Features\\Stock\\Actions\\ShipInventory",
       "AIArmada\\Inventory\\Features\\Stock\\Actions\\TransferInventory",
       "AIArmada\\Inventory\\Features\\Stock\\Actions\\AdjustInventory",
-      "AIArmada\\Inventory\\Features\\Stock\\Persistence\\ReservationStockStore",
+      "AIArmada\\Inventory\\Features\\Stock\\Actions\\ReservationStockStore",
       "AIArmada\\Inventory\\Features\\Stock\\Actions\\RestoreOrderStock",
       "AIArmada\\Inventory\\Features\\Stock\\Persistence\\InventoryLevelStore"
     ]

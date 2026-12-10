@@ -6,11 +6,12 @@ namespace AIArmada\Inventory\Features\Stock\Persistence;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Inventory\Enums\AlertStatus;
+use AIArmada\Inventory\Features\Stock\Actions\AcknowledgeInventoryAlert;
+use AIArmada\Inventory\Features\Stock\Actions\ClearInventoryAlert;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
 final class AlertDispatchService
@@ -135,25 +136,31 @@ final class AlertDispatchService
 
     public function acknowledgeAlert(InventoryLevel $level, ?string $note = null): void
     {
-        DB::transaction(function () use ($level, $note): void {
-            $record = $this->lockOwnedLevel($level);
-            $metadata = $record->metadata ?? [];
-            $metadata['last_acknowledged_at'] = CarbonImmutable::now()->toIso8601String();
-            $metadata['acknowledged_note'] = $note;
-            $record->update(['metadata' => $metadata]);
-            $level->refresh();
-        });
+        app(AcknowledgeInventoryAlert::class)->handle($level, $note);
+    }
+
+    public function acknowledgeAlertInTransaction(InventoryLevel $level, ?string $note = null): void
+    {
+        $record = $this->lockOwnedLevel($level);
+        $metadata = $record->metadata ?? [];
+        $metadata['last_acknowledged_at'] = CarbonImmutable::now()->toIso8601String();
+        $metadata['acknowledged_note'] = $note;
+        $record->update(['metadata' => $metadata]);
+        $level->refresh();
     }
 
     public function clearAlert(InventoryLevel $level): void
     {
-        DB::transaction(function () use ($level): void {
-            $this->lockOwnedLevel($level)->update([
-                'alert_status' => AlertStatus::None->value,
-                'last_alert_at' => null,
-            ]);
-            $level->refresh();
-        });
+        app(ClearInventoryAlert::class)->handle($level);
+    }
+
+    public function clearAlertInTransaction(InventoryLevel $level): void
+    {
+        $this->lockOwnedLevel($level)->update([
+            'alert_status' => AlertStatus::None->value,
+            'last_alert_at' => null,
+        ]);
+        $level->refresh();
     }
 
     private function lockOwnedLevel(InventoryLevel $level): InventoryLevel
