@@ -115,7 +115,6 @@ final readonly class ReadAttributionReporting implements AttributionReportingRea
     public function subjectCounts(DateTimeInterface $start, DateTimeInterface $end): array
     {
         return array_values($this->window($start, $end)->whereNotNull('subject_type')->whereNotNull('subject_key')
-            ->toBase()
             ->selectRaw('subject_type, subject_key, MAX(subject_title_snapshot) as subject_title_snapshot, COUNT(*) as attributions')
             ->groupBy('subject_type', 'subject_key')->get()
             ->map(static fn (object $row): array => [

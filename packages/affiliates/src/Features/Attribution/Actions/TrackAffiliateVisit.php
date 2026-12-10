@@ -268,11 +268,11 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
 
         $key = sprintf('affiliates:ip-rate:%s:%s', $affiliate->reference->id, IpHasher::hash($ip));
 
-        if (Cache::store()->add($key, 1, CarbonImmutable::now()->addMinutes($decay))) {
+        if (Cache::store('affiliate-tracking-rate-limit')->add($key, 1, CarbonImmutable::now()->addMinutes($decay))) {
             return false;
         }
 
-        return (int) Cache::store()->increment($key) > $max;
+        return (int) Cache::store('affiliate-tracking-rate-limit')->increment($key) > $max;
     }
 
     private function fingerprintMatches(AffiliateAttribution $attribution, ?string $fingerprint): bool
@@ -345,7 +345,7 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
             return null;
         }
 
-        return hash('sha256', ($ua ?? '') . '|' . ($ip ?? ''));
+        return hash('sha256', ($ua ?? '').'|'.($ip ?? ''));
     }
 
     private function normalizeSubjectTitleSnapshot(mixed $value): ?string

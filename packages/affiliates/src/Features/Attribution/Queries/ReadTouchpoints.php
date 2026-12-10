@@ -76,7 +76,6 @@ final readonly class ReadTouchpoints implements TouchpointReader
         $row = AffiliateTouchpoint::query()->forOwner()
             ->where('affiliate_id', $affiliateId)
             ->whereBetween('touched_at', [$start, $end])
-            ->toBase()
             ->selectRaw('COUNT(*) as clicks, COUNT(DISTINCT ip_address) as unique_clicks')
             ->first();
 
@@ -88,7 +87,7 @@ final readonly class ReadTouchpoints implements TouchpointReader
         $rows = AffiliateTouchpoint::query()->forOwner()
             ->where('affiliate_id', $affiliateId)
             ->whereBetween('touched_at', [$start, $end])
-            ->toBase()->selectRaw('source, campaign, COUNT(*) as count')
+            ->selectRaw('source, campaign, COUNT(*) as count')
             ->groupBy('source', 'campaign')->get();
 
         $bySource = [];
@@ -112,7 +111,6 @@ final readonly class ReadTouchpoints implements TouchpointReader
         return array_values(AffiliateTouchpoint::query()->forOwner()
             ->whereBetween('touched_at', [$start, $end])
             ->whereNotNull('subject_type')->whereNotNull('subject_key')
-            ->toBase()
             ->selectRaw('subject_type, subject_key, MAX(subject_title_snapshot) as subject_title_snapshot, COUNT(*) as visits')
             ->groupBy('subject_type', 'subject_key')->get()
             ->map(static fn ($row): array => [

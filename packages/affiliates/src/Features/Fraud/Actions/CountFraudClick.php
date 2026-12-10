@@ -13,8 +13,8 @@ final readonly class CountFraudClick
     {
         $key = "fraud:clicks:{$affiliateId}:{$ipAddress}";
 
-        Cache::add($key, 0, CarbonImmutable::now()->addHour());
+        Cache::store('affiliate-fraud-clicks')->add($key, 0, CarbonImmutable::now()->addHour());
 
-        return max(0, (int) Cache::increment($key) - 1);
+        return max(0, (int) Cache::store('affiliate-fraud-clicks')->increment($key) - 1);
     }
 }

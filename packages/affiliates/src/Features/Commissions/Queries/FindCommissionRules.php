@@ -56,18 +56,20 @@ final class FindCommissionRules implements CommissionRulePreview
     /** @return Collection<int, AffiliateCommissionRule> */
     private function activeForProgram(mixed $programId): Collection
     {
-        return AffiliateCommissionRule::query()
+        $query = AffiliateCommissionRule::query()
             ->active()
             ->ordered()
-            ->orderBy('id')
-            ->when(
-                $programId,
-                fn (Builder $query) => $query->where(function (Builder $inner) use ($programId): void {
-                    $inner->whereNull('program_id')->orWhere('program_id', $programId);
-                }),
-                fn (Builder $query) => $query->whereNull('program_id')
-            )
-            ->get()
+            ->orderBy('id');
+
+        if ($programId) {
+            $query->where(static function (Builder $inner) use ($programId): void {
+                $inner->whereNull('program_id')->orWhere('program_id', $programId);
+            });
+        } else {
+            $query->whereNull('program_id');
+        }
+
+        return $query->get()
             ->filter(static fn (AffiliateCommissionRule $rule): bool => ! $rule->rule_type->isPerformanceBonus());
     }
 }

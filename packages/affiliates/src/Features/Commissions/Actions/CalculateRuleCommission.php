@@ -102,16 +102,17 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
      */
     private function volumeTiersForProgram(mixed $programId): Collection
     {
-        return AffiliateVolumeTier::query()
-            ->when(
-                $programId,
-                fn (Builder $query) => $query->where(function (Builder $inner) use ($programId): void {
-                    $inner->whereNull('program_id')->orWhere('program_id', $programId);
-                }),
-                fn (Builder $query) => $query->whereNull('program_id')
-            )
-            ->orderBy('min_volume_minor')
-            ->get();
+        $query = AffiliateVolumeTier::query();
+
+        if ($programId) {
+            $query->where(static function (Builder $inner) use ($programId): void {
+                $inner->whereNull('program_id')->orWhere('program_id', $programId);
+            });
+        } else {
+            $query->whereNull('program_id');
+        }
+
+        return $query->orderBy('min_volume_minor')->get();
     }
 
     /**
@@ -119,16 +120,17 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
      */
     private function promotionsForProgram(mixed $programId): Collection
     {
-        return AffiliateCommissionPromotion::query()
-            ->active()
-            ->when(
-                $programId,
-                fn (Builder $query) => $query->where(function (Builder $inner) use ($programId): void {
-                    $inner->whereNull('program_id')->orWhere('program_id', $programId);
-                }),
-                fn (Builder $query) => $query->whereNull('program_id')
-            )
-            ->get();
+        $query = AffiliateCommissionPromotion::query()->active();
+
+        if ($programId) {
+            $query->where(static function (Builder $inner) use ($programId): void {
+                $inner->whereNull('program_id')->orWhere('program_id', $programId);
+            });
+        } else {
+            $query->whereNull('program_id');
+        }
+
+        return $query->get();
     }
 
     /**

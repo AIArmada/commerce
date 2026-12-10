@@ -28,6 +28,17 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
+        $defaultStore = config('cache.default');
+        $stores = config('cache.stores', []);
+
+        if (is_array($stores)
+            && ! isset($stores['affiliate-tracking-rate-limit'])
+            && is_string($defaultStore)
+            && isset($stores[$defaultStore])
+            && is_array($stores[$defaultStore])) {
+            config(['cache.stores.affiliate-tracking-rate-limit' => $stores[$defaultStore]]);
+        }
+
         $app->bind(Api\AttributionLookup::class, Queries\ReadAttributions::class);
         $app->bind(Api\TouchpointReader::class, Queries\ReadTouchpoints::class);
         $app->bind(Api\AttributionActivity::class, Actions\TouchAffiliateAttribution::class);

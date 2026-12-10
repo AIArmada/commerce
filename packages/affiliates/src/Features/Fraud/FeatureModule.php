@@ -19,6 +19,17 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
+        $defaultStore = config('cache.default');
+        $stores = config('cache.stores', []);
+
+        if (is_array($stores)
+            && ! isset($stores['affiliate-fraud-clicks'])
+            && is_string($defaultStore)
+            && isset($stores[$defaultStore])
+            && is_array($stores[$defaultStore])) {
+            config(['cache.stores.affiliate-fraud-clicks' => $stores[$defaultStore]]);
+        }
+
         $app->singleton(FraudApi::class, AnalyzeFraud::class);
         $app->bind(FraudReviewApi::class, ReviewFraudSignal::class);
         $app->bind(FraudSignalReader::class, FraudSignalQuery::class);
