@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Orders\Features\Outbox;
 
 use AIArmada\Orders\Contracts\OrderOutboxWriter;
-use AIArmada\Orders\Features\Outbox\Persistence\OrderOutbox;
+use AIArmada\Orders\Features\Outbox\Actions\OrderOutbox;
 use AIArmada\Orders\Platform\FeatureModule as FeatureModuleContract;
 use Illuminate\Contracts\Foundation\Application;
 
