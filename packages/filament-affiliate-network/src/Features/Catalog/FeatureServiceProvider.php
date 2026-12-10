@@ -8,15 +8,17 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Policies\AffiliateOfferCategoryPolicy;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Policies\AffiliateOfferPolicy;
-use AIArmada\FilamentAffiliateNetwork\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void {}
+    public function register(): void
+    {
+        $this->app->tag(\AIArmada\FilamentAffiliateNetwork\Features\Catalog\Extensions\PanelContribution::class, \AIArmada\FilamentAffiliateNetwork\Contracts\PanelContribution::class);
+    }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
         Gate::policy(AffiliateOffer::class, AffiliateOfferPolicy::class);
         Gate::policy(AffiliateOfferCategory::class, AffiliateOfferCategoryPolicy::class);
