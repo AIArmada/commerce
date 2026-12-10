@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Inventory\Features\Traceability\Actions;
 
-use AIArmada\Inventory\Features\Traceability\Persistence\BatchService;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 final readonly class ProcessExpiredBatches

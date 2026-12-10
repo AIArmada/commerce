@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace AIArmada\Inventory\Features\Traceability;
 
 use AIArmada\Inventory\Contracts\BatchReservationBalances;
+use AIArmada\Inventory\Features\Traceability\Actions\BatchAllocationService;
+use AIArmada\Inventory\Features\Traceability\Actions\BatchService;
+use AIArmada\Inventory\Features\Traceability\Actions\SerialService;
 use AIArmada\Inventory\Features\Traceability\Api\BatchAging;
 use AIArmada\Inventory\Features\Traceability\Api\BatchExportRows;
 use AIArmada\Inventory\Features\Traceability\Api\BatchIdentity;
 use AIArmada\Inventory\Features\Traceability\Api\TraceabilityApi;
-use AIArmada\Inventory\Features\Traceability\Persistence\BatchAllocationService;
-use AIArmada\Inventory\Features\Traceability\Persistence\BatchService;
-use AIArmada\Inventory\Features\Traceability\Persistence\SerialService;
 use AIArmada\Inventory\Features\Traceability\Queries\BatchAgingQuery;
 use AIArmada\Inventory\Features\Traceability\Queries\BatchExportRowsQuery;
 use AIArmada\Inventory\Features\Traceability\Queries\BatchIdentityQuery;

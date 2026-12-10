@@ -16,7 +16,7 @@ use AIArmada\Inventory\Features\Traceability\Events\BatchExpired;
 use AIArmada\Inventory\Features\Traceability\Events\BatchRecalled;
 use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
 use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
-use AIArmada\Inventory\Features\Traceability\Persistence\BatchService;
+use AIArmada\Inventory\Features\Traceability\Actions\BatchService;
 use AIArmada\Inventory\Features\Traceability\Queries\BatchLookupService;
 use AIArmada\Inventory\Features\Traceability\Queries\ExpiryMonitorService;
 use Carbon\CarbonImmutable;

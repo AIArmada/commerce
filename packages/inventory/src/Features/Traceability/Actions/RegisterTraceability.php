@@ -8,8 +8,6 @@ use AIArmada\Inventory\Enums\SerialCondition;
 use AIArmada\Inventory\Features\Stock\Api\StockIdentity;
 use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
 use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
-use AIArmada\Inventory\Features\Traceability\Persistence\BatchService;
-use AIArmada\Inventory\Features\Traceability\Persistence\SerialService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;

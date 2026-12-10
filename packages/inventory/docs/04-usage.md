@@ -340,7 +340,7 @@ $available = InventoryAllocation::getTotalAvailable($product);
 ### Creating Batches
 
 ```php
-use AIArmada\Inventory\Features\Traceability\Persistence\BatchService;
+use AIArmada\Inventory\Features\Traceability\Actions\BatchService;
 use Carbon\CarbonImmutable;
 
 $batchService = app(BatchService::class);
@@ -358,7 +358,7 @@ $batch = $batchService->createBatch(
 ### FEFO Allocation
 
 ```php
-use AIArmada\Inventory\Features\Traceability\Persistence\BatchAllocationService;
+use AIArmada\Inventory\Features\Traceability\Actions\BatchAllocationService;
 
 $batchAllocationService = app(BatchAllocationService::class);
 
@@ -399,7 +399,7 @@ $batchService->recallBatches([$batch], 'Product recall notice #123');
 ### Registering Serials
 
 ```php
-use AIArmada\Inventory\Features\Traceability\Persistence\SerialService;
+use AIArmada\Inventory\Features\Traceability\Actions\SerialService;
 
 $serialService = app(SerialService::class);
 

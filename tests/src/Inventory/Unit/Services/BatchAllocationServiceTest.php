@@ -6,8 +6,8 @@ use AIArmada\Commerce\Tests\Inventory\Fixtures\InventoryItem;
 use AIArmada\Inventory\Enums\BatchStatus;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
-use AIArmada\Inventory\Features\Traceability\Persistence\BatchAllocationService;
-use AIArmada\Inventory\Features\Traceability\Persistence\BatchService;
+use AIArmada\Inventory\Features\Traceability\Actions\BatchAllocationService;
+use AIArmada\Inventory\Features\Traceability\Actions\BatchService;
 
 beforeEach(function (): void {
     $this->location = InventoryLocation::factory()->create();

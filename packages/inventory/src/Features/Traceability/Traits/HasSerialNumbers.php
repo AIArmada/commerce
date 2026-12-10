@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Inventory\Features\Traceability\Traits;
 
 use AIArmada\Inventory\Enums\SerialCondition;
+use AIArmada\Inventory\Features\Traceability\Actions\SerialService;
 use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
-use AIArmada\Inventory\Features\Traceability\Persistence\SerialService;
 use AIArmada\Inventory\Features\Traceability\States\Available;
 use AIArmada\Inventory\Features\Traceability\States\SerialStatus;
 use AIArmada\Inventory\Support\InventoryOwnerScope;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Inventory\Features\Traceability\Persistence;
+namespace AIArmada\Inventory\Features\Traceability\Actions;
 
 use AIArmada\Inventory\Contracts\BatchReservationBalances;
 use AIArmada\Inventory\Enums\BatchStatus;
