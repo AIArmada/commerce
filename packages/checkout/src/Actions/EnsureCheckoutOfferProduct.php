@@ -72,7 +72,8 @@ final readonly class EnsureCheckoutOfferProduct
 
             if (($offer->minimumOnHand ?? 0) > 0
                 && config('checkout.integrations.inventory.enabled', false)
-                && interface_exists(StockApi::class)) {
+                && interface_exists(StockApi::class)
+                && app()->bound(StockApi::class)) {
                 app(StockApi::class)->bootstrapStockAtDefault(
                     $product->getMorphClass(),
                     (string) $product->getKey(),
