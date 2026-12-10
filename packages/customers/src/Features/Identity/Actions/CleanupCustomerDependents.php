@@ -9,10 +9,10 @@ use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Contacting\Features\ContactMethods\Api\ContactMethodsApi;
 use AIArmada\Contacting\Features\SocialProfiles\Api\SocialProfilesApi;
 use AIArmada\Customers\Features\Identity\Api\CustomerDependentsCleaner;
+use AIArmada\Customers\Features\Identity\Models\CustomerNote;
 use AIArmada\Customers\Features\Segmentation\Api\CustomerMembershipCleaner;
 use AIArmada\Customers\Models\Customer;
 use RuntimeException;
-use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 final readonly class CleanupCustomerDependents implements CustomerDependentsCleaner
 {
@@ -33,7 +33,7 @@ final readonly class CleanupCustomerDependents implements CustomerDependentsClea
 
         $customer->getConnection()->transaction(function () use ($customer, $customerId): void {
             $this->addresses->detachAll($customer->getMorphClass(), $customerId);
-            $customer->notes()->delete();
+            CustomerNote::query()->where('customer_id', $customerId)->delete();
             $this->memberships->cleanup($customerId);
 
             foreach ($customer->contactMethods()->orderBy('id')->pluck('id')->all() as $contactMethodId) {
@@ -48,11 +48,13 @@ final readonly class CleanupCustomerDependents implements CustomerDependentsClea
                 }
             }
 
-            $customer->media()->eachById(static function (Media $medium): void {
-                if (! $medium->delete()) {
-                    throw new RuntimeException('Customer dependent deletion was cancelled.');
-                }
-            });
+            foreach ($customer->media()->distinct()->pluck('collection_name')->all() as $collection) {
+                $customer->clearMediaCollection((string) $collection);
+            }
+
+            if ($customer->media()->exists()) {
+                throw new RuntimeException('Customer dependent deletion was cancelled.');
+            }
         });
     }
 }

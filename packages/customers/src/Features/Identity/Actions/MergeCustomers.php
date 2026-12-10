@@ -220,7 +220,9 @@ final readonly class MergeCustomers
 
     private function moveNotes(Customer $source, Customer $target): void
     {
-        $source->notes()->update(['customer_id' => $target->id]);
+        CustomerNote::query()
+            ->where('customer_id', $source->getKey())
+            ->update(['customer_id' => $target->getKey()]);
     }
 
     private function noteSharesOwnerWithTarget(Model $note, Customer $target): bool
