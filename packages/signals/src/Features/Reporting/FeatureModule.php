@@ -17,12 +17,15 @@ use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Api\SavedReportAdministration;
 use AIArmada\Signals\Features\Reporting\Api\SegmentAdministration;
 use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
+use AIArmada\Signals\Features\Reporting\EntryPoints\Console\AggregateDailyMetricsCommand;
 use AIArmada\Signals\Features\Reporting\Queries\ReadReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Queries\ReportRegistry;
 use AIArmada\Signals\Features\Reporting\Queries\SignalsDashboardService;
 use AIArmada\Signals\Platform\ExtensionRegistry;
 use AIArmada\Signals\Platform\FeatureModule as FeatureModuleContract;
+use Illuminate\Console\Application as Artisan;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class FeatureModule implements FeatureModuleContract
 {
@@ -49,5 +52,19 @@ final class FeatureModule implements FeatureModuleContract
         });
     }
 
-    public function boot(Application $app): void {}
+    public function boot(Application $app): void
+    {
+        Artisan::starting(static function (Artisan $artisan): void {
+            $artisan->resolveCommands([
+                AggregateDailyMetricsCommand::class,
+            ]);
+        });
+
+        Relation::morphMap([
+            'signal_goal' => Models\SignalGoal::class,
+            'signal_daily_metric' => Models\SignalDailyMetric::class,
+            'signal_segment' => Models\SignalSegment::class,
+            'saved_signal_report' => Models\SavedSignalReport::class,
+        ], true);
+    }
 }
