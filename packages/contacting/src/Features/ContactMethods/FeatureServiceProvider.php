@@ -8,16 +8,15 @@ use AIArmada\Contacting\Contracts\ContactMethodNormalizer;
 use AIArmada\Contacting\Features\ContactMethods\Actions\NormalizeContactMethodAction;
 use AIArmada\Contacting\Features\ContactMethods\Api\ReadsContactMethodSnapshotSources;
 use AIArmada\Contacting\Features\ContactMethods\Queries\ReadContactMethodSnapshotSourcesQuery;
-use AIArmada\Contacting\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(ReadsContactMethodSnapshotSources::class, ReadContactMethodSnapshotSourcesQuery::class);
         $app->bind(ContactMethodNormalizer::class, NormalizeContactMethodAction::class);
     }
-
-    public function boot(Application $app): void {}
 }

@@ -8,16 +8,15 @@ use AIArmada\Contacting\Contracts\SocialProfileNormalizer;
 use AIArmada\Contacting\Features\SocialProfiles\Actions\NormalizeSocialProfileAction;
 use AIArmada\Contacting\Features\SocialProfiles\Api\ReadsSocialProfileSnapshotSources;
 use AIArmada\Contacting\Features\SocialProfiles\Queries\ReadSocialProfileSnapshotSourcesQuery;
-use AIArmada\Contacting\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(ReadsSocialProfileSnapshotSources::class, ReadSocialProfileSnapshotSourcesQuery::class);
         $app->bind(SocialProfileNormalizer::class, NormalizeSocialProfileAction::class);
     }
-
-    public function boot(Application $app): void {}
 }

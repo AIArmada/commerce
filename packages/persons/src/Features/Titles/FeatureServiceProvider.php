@@ -8,19 +8,18 @@ use AIArmada\Persons\Features\Titles\Actions\DeletePersonTitles;
 use AIArmada\Persons\Features\Titles\Api\PersonTitlesCleaner;
 use AIArmada\Persons\Features\Titles\Queries\FormatPersonTitleName;
 use AIArmada\Persons\Features\Titles\Queries\TitleRelationModelResolver;
-use AIArmada\Persons\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Persons\Runtime\PersonTitleFormatting;
 use AIArmada\Persons\Runtime\TitleRelationModel;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(TitleRelationModel::class, TitleRelationModelResolver::class);
         $app->bind(PersonTitlesCleaner::class, DeletePersonTitles::class);
         $app->bind(PersonTitleFormatting::class, FormatPersonTitleName::class);
     }
-
-    public function boot(Application $app): void {}
 }

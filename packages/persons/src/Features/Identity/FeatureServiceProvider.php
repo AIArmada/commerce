@@ -7,17 +7,16 @@ namespace AIArmada\Persons\Features\Identity;
 use AIArmada\Persons\Features\Identity\Actions\CleanupPersonDependents;
 use AIArmada\Persons\Features\Identity\Api\PersonDependentsCleaner;
 use AIArmada\Persons\Features\Identity\Queries\PersonNameRelationModelResolver;
-use AIArmada\Persons\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Persons\Runtime\PersonNameRelationModel;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(PersonNameRelationModel::class, PersonNameRelationModelResolver::class);
         $app->bind(PersonDependentsCleaner::class, CleanupPersonDependents::class);
     }
-
-    public function boot(Application $app): void {}
 }

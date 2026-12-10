@@ -8,18 +8,17 @@ use AIArmada\Persons\Features\Credentials\Actions\AssignCredentialAction;
 use AIArmada\Persons\Features\Credentials\Actions\DeletePersonCredentials;
 use AIArmada\Persons\Features\Credentials\Api\PersonCredentialsCleaner;
 use AIArmada\Persons\Features\Credentials\Queries\CredentialRelationModelResolver;
-use AIArmada\Persons\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Persons\Runtime\CredentialRelationModel;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(CredentialRelationModel::class, CredentialRelationModelResolver::class);
         $app->bind(PersonCredentialsCleaner::class, DeletePersonCredentials::class);
         $app->bind(AssignCredentialAction::class);
     }
-
-    public function boot(Application $app): void {}
 }

@@ -7,17 +7,16 @@ namespace AIArmada\Persons\Features\Affiliations;
 use AIArmada\Persons\Features\Affiliations\Actions\DeletePersonAffiliations;
 use AIArmada\Persons\Features\Affiliations\Api\PersonAffiliationsCleaner;
 use AIArmada\Persons\Features\Affiliations\Queries\AffiliationRelationModelResolver;
-use AIArmada\Persons\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Persons\Runtime\AffiliationRelationModel;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
         $app->bind(AffiliationRelationModel::class, AffiliationRelationModelResolver::class);
         $app->bind(PersonAffiliationsCleaner::class, DeletePersonAffiliations::class);
     }
-
-    public function boot(Application $app): void {}
 }
