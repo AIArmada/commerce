@@ -58,3 +58,20 @@ it('maps each registered lifecycle source to a distinct trusted event definition
 
     expect(array_unique($names))->toHaveCount(count($names));
 });
+
+it('never redirects a configured lifecycle source to a different tracked property', function (): void {
+    $owner = User::query()->firstOrFail();
+    $property = TrackedProperty::query()->create(['name' => 'Allowed property', 'slug' => 'allowed-property']);
+    $event = new FeedbackResponseSubmitted((string) Str::uuid7(), (string) Str::uuid7(), $owner->getMorphClass(), (string) $owner->getKey());
+    $recorder = app(CommerceSignalsRecorder::class);
+    config()->set('signals.integrations.feedback.enabled', true);
+    config()->set('signals.integrations.feedback.tracked_property.id', (string) Str::uuid7());
+
+    expect($recorder->recordDomainLifecycle($event))->toBeNull()
+        ->and($property->events()->count())->toBe(0);
+
+    config()->set('signals.integrations.feedback.tracked_property.id', $property->id);
+
+    expect($recorder->recordDomainLifecycle($event))->not->toBeNull()
+        ->and($property->events()->count())->toBe(1);
+});
