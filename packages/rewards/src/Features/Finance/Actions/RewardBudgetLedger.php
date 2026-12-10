@@ -39,17 +39,19 @@ final class RewardBudgetLedger
         self::connection();
         $currency = self::normalizeCurrency($currency);
 
-        $funded = (int) RewardFundingEntry::query()
+        $funding = RewardFundingEntry::query()
             ->where('program_id', $programId)
             ->where('currency', $currency)
-            ->sum('amount_minor');
+            ->selectRaw("'funded' as kind, COALESCE(SUM(amount_minor), 0) as total");
 
-        $byKind = RewardBudgetMovement::query()
+        $movements = RewardBudgetMovement::query()
             ->where('program_id', $programId)
             ->where('currency', $currency)
             ->selectRaw('kind, COALESCE(SUM(amount_minor), 0) as total')
-            ->groupBy('kind')
-            ->pluck('total', 'kind');
+            ->groupBy('kind');
+
+        $byKind = $funding->unionAll($movements)->pluck('total', 'kind');
+        $funded = (int) ($byKind['funded'] ?? 0);
 
         $reserve = (int) ($byKind[RewardBudgetMovementKind::Reserve->value] ?? 0);
         $release = (int) ($byKind[RewardBudgetMovementKind::Release->value] ?? 0);
