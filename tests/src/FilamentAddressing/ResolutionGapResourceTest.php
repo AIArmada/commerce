@@ -8,6 +8,7 @@ use AIArmada\Addressing\Contracts\ResolutionGapReporter;
 use AIArmada\Addressing\Data\AddressAreaData;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaName;
+use AIArmada\Addressing\Features\ResolutionGaps\Api\ResolutionGapAdminApi;
 use AIArmada\Addressing\Features\ResolutionGaps\Models\ResolutionGap;
 use AIArmada\Addressing\Support\ArrayAddressAreaSource;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
@@ -38,8 +39,6 @@ beforeEach(function (): void {
 
     $this->areas = AddressArea::query()->where('source', 'areas')->get()->keyBy('source_id');
 });
-
-final class CustomResolutionGapResourceModel extends ResolutionGap {}
 
 final class DeniedGapAreaPolicy
 {
@@ -241,11 +240,22 @@ it('scopes cached gap roles per owner with global roles shared', function (): vo
 });
 
 it('uses the Filament configured model when an override is present', function (): void {
-    config()->set('filament-addressing.resources.resolution_gaps.model', CustomResolutionGapResourceModel::class);
+    $modelClass = app(ResolutionGapAdminApi::class)->resolutionGapModelClass();
+    $originalModel = config('filament-addressing.resources.resolution_gaps.model');
 
-    expect(ResolutionGapResource::getModel())->toBe(CustomResolutionGapResourceModel::class);
+    try {
+        config()->set('filament-addressing.resources.resolution_gaps.model', null);
 
-    $id = app(ResolutionGapReporter::class)->report('google-picker', 'MY', 'postal_locality', 'Configured model');
+        expect(ResolutionGapResource::getModel())->toBe($modelClass);
 
-    expect(CustomResolutionGapResourceModel::query()->findOrFail($id))->toBeInstanceOf(CustomResolutionGapResourceModel::class);
+        config()->set('filament-addressing.resources.resolution_gaps.model', $modelClass);
+
+        expect(ResolutionGapResource::getModel())->toBe($modelClass);
+
+        $id = app(ResolutionGapReporter::class)->report('google-picker', 'MY', 'postal_locality', 'Configured model');
+
+        expect(get_class(ResolutionGap::query()->findOrFail($id)))->toBe($modelClass);
+    } finally {
+        config()->set('filament-addressing.resources.resolution_gaps.model', $originalModel);
+    }
 });
