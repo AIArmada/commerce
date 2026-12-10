@@ -6,6 +6,7 @@ use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Actions\CheckoutService;
 use AIArmada\Checkout\Actions\HandleCheckoutPaymentCallback;
 use AIArmada\Checkout\Actions\PaymentAttemptManager;
+use AIArmada\Checkout\Actions\SessionDataTransformerResolver;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
 use AIArmada\Checkout\Data\PaymentAttemptClaim;
 use AIArmada\Checkout\Data\PaymentRequest;
@@ -28,6 +29,7 @@ use AIArmada\Checkout\States\PaymentProcessing;
 use AIArmada\Checkout\States\Processing;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
+use AIArmada\Checkout\Support\CheckoutProcessGuard;
 use AIArmada\Commerce\Tests\Checkout\CheckoutEngineTestCase;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -548,6 +550,10 @@ function chk04EngineService(PaymentProcessorInterface $processor, ?string $gateW
         stepExecutor: new StepExecutor($registry, app(Dispatcher::class)),
         finalizer: new CheckoutFinalizer(app(Dispatcher::class)),
         paymentResolver: $resolver,
+        attemptManager: app(PaymentAttemptManager::class),
+        processGuard: app(CheckoutProcessGuard::class),
+        transformerResolver: new SessionDataTransformerResolver,
+        cartManager: null,
     );
 }
 

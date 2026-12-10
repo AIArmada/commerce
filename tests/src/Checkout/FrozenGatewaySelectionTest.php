@@ -9,7 +9,9 @@ use AIArmada\Cashier\Drivers\ChipGateway;
 use AIArmada\Cashier\GatewayManager;
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Actions\CheckoutService;
+use AIArmada\Checkout\Actions\PaymentAttemptManager;
 use AIArmada\Checkout\Actions\ProcessCheckoutPaymentNotification;
+use AIArmada\Checkout\Actions\SessionDataTransformerResolver;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
@@ -39,6 +41,7 @@ use AIArmada\Checkout\States\Pending;
 use AIArmada\Checkout\States\Processing;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Checkout\Support\CheckoutPaymentReference;
+use AIArmada\Checkout\Support\CheckoutProcessGuard;
 use AIArmada\Checkout\Support\CheckoutResultFactory;
 use AIArmada\Commerce\Tests\FilamentCashier\Fixtures\ChipBillableUser;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -355,6 +358,10 @@ function chk03Service(PaymentGatewayResolver $resolver): CheckoutService
         stepExecutor: new StepExecutor($registry, app(Dispatcher::class)),
         finalizer: new CheckoutFinalizer(app(Dispatcher::class)),
         paymentResolver: $resolver,
+        attemptManager: app(PaymentAttemptManager::class),
+        processGuard: app(CheckoutProcessGuard::class),
+        transformerResolver: new SessionDataTransformerResolver,
+        cartManager: null,
     );
 }
 

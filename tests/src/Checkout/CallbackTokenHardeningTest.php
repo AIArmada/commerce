@@ -5,6 +5,8 @@ declare(strict_types=1);
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Actions\CheckoutService;
 use AIArmada\Checkout\Actions\HandleCheckoutPaymentCallback;
+use AIArmada\Checkout\Actions\PaymentAttemptManager;
+use AIArmada\Checkout\Actions\SessionDataTransformerResolver;
 use AIArmada\Checkout\Data\PaymentResult;
 use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\EntryPoints\Http\Controllers\PaymentCallbackController;
@@ -17,6 +19,7 @@ use AIArmada\Checkout\Services\StepExecutor;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Completed;
 use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
+use AIArmada\Checkout\Support\CheckoutProcessGuard;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Models\Order;
@@ -298,6 +301,10 @@ function bindCheckoutCallbackTokenService(string $paymentId, ?User $owner = null
         stepExecutor: new StepExecutor($registry, $events),
         finalizer: new CheckoutFinalizer($events),
         paymentResolver: $resolver,
+        attemptManager: app(PaymentAttemptManager::class),
+        processGuard: app(CheckoutProcessGuard::class),
+        transformerResolver: new SessionDataTransformerResolver,
+        cartManager: null,
     ));
 }
 

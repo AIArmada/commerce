@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Actions\CheckoutService;
 use AIArmada\Checkout\Actions\PaymentAttemptManager;
+use AIArmada\Checkout\Actions\SessionDataTransformerResolver;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
 use AIArmada\Checkout\Data\PaymentClaimStatus;
 use AIArmada\Checkout\Data\PaymentRequest;
@@ -22,6 +23,7 @@ use AIArmada\Checkout\Services\CheckoutStepRegistry;
 use AIArmada\Checkout\Services\StepExecutor;
 use AIArmada\Checkout\States\PaymentFailed;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
+use AIArmada\Checkout\Support\CheckoutProcessGuard;
 use Illuminate\Contracts\Events\Dispatcher;
 
 use function Pest\Laravel\mock;
@@ -412,5 +414,9 @@ function checkoutCompensationService(CheckoutStepRegistry $registry): CheckoutSe
         stepExecutor: new StepExecutor($registry, app(Dispatcher::class)),
         finalizer: new CheckoutFinalizer(app(Dispatcher::class)),
         paymentResolver: null,
+        attemptManager: app(PaymentAttemptManager::class),
+        processGuard: app(CheckoutProcessGuard::class),
+        transformerResolver: new SessionDataTransformerResolver,
+        cartManager: null,
     );
 }

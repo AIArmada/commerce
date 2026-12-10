@@ -5,6 +5,8 @@ declare(strict_types=1);
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Actions\CheckoutService;
 use AIArmada\Checkout\Actions\HandleCheckoutPaymentCallback;
+use AIArmada\Checkout\Actions\PaymentAttemptManager;
+use AIArmada\Checkout\Actions\SessionDataTransformerResolver;
 use AIArmada\Checkout\Data\PaymentStatus;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Drivers\Payment\CashierProcessor;
@@ -15,6 +17,7 @@ use AIArmada\Checkout\Services\PaymentGatewayResolver;
 use AIArmada\Checkout\Services\StepExecutor;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
+use AIArmada\Checkout\Support\CheckoutProcessGuard;
 use Illuminate\Contracts\Events\Dispatcher;
 
 /**
@@ -95,6 +98,10 @@ it('records mismatched settlement without completing checkout', function (int $a
         stepExecutor: new StepExecutor($registry, app(Dispatcher::class)),
         finalizer: new CheckoutFinalizer(app(Dispatcher::class)),
         paymentResolver: $resolver,
+        attemptManager: app(PaymentAttemptManager::class),
+        processGuard: app(CheckoutProcessGuard::class),
+        transformerResolver: new SessionDataTransformerResolver,
+        cartManager: null,
     );
 
     $session = CheckoutSession::forceCreate([

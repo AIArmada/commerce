@@ -9,6 +9,7 @@ use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Actions\CheckoutService;
 use AIArmada\Checkout\Actions\HandleCheckoutPaymentCallback;
 use AIArmada\Checkout\Actions\PaymentAttemptManager;
+use AIArmada\Checkout\Actions\SessionDataTransformerResolver;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
@@ -41,6 +42,7 @@ use AIArmada\Checkout\Steps\CreateOrderStep;
 use AIArmada\Checkout\Steps\PersistCustomerStep;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Checkout\Support\CheckoutCallbackStatePolicy;
+use AIArmada\Checkout\Support\CheckoutProcessGuard;
 use AIArmada\Checkout\Support\ChipPurchasePayloadBuilder;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -133,6 +135,10 @@ function regressionCheckoutService(CheckoutStepRegistry $registry, ?PaymentGatew
         stepExecutor: new StepExecutor($registry, app(Dispatcher::class)),
         finalizer: new CheckoutFinalizer(app(Dispatcher::class)),
         paymentResolver: $paymentResolver,
+        attemptManager: app(PaymentAttemptManager::class),
+        processGuard: app(CheckoutProcessGuard::class),
+        transformerResolver: new SessionDataTransformerResolver,
+        cartManager: null,
     );
 }
 

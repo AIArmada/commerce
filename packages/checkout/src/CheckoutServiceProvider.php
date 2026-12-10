@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout;
 
+use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Cashier\GatewayManager;
 use AIArmada\CashierChip\Billing\Cashier;
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Actions\CheckoutService;
 use AIArmada\Checkout\Actions\PaymentAttemptManager;
+use AIArmada\Checkout\Actions\SessionDataTransformerResolver;
 use AIArmada\Checkout\Contracts\CheckoutInventory;
 use AIArmada\Checkout\Contracts\CheckoutSessionLookup;
 use AIArmada\Checkout\Contracts\InventoryCompensationInterface;
@@ -226,6 +228,9 @@ final class CheckoutServiceProvider extends PackageServiceProvider
             finalizer: $app->make(CheckoutFinalizer::class),
             paymentResolver: $app->make(PaymentGatewayResolverInterface::class),
             attemptManager: $app->make(PaymentAttemptManager::class),
+            processGuard: $app->make(CheckoutProcessGuard::class),
+            transformerResolver: $app->make(SessionDataTransformerResolver::class),
+            cartManager: $app->bound(CartManagerInterface::class) ? $app->make(CartManagerInterface::class) : null,
         ));
 
         $this->app->alias(CheckoutService::class, CheckoutServiceInterface::class);

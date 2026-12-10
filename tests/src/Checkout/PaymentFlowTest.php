@@ -8,6 +8,7 @@ use AIArmada\Cart\Testing\InMemoryStorage;
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
 use AIArmada\Checkout\Actions\CheckoutService;
 use AIArmada\Checkout\Actions\PaymentAttemptManager;
+use AIArmada\Checkout\Actions\SessionDataTransformerResolver;
 use AIArmada\Checkout\Data\CheckoutResult;
 use AIArmada\Checkout\Data\PaymentResult;
 use AIArmada\Checkout\Data\PaymentStatus;
@@ -34,6 +35,7 @@ use AIArmada\Checkout\Steps\CreateOrderStep;
 use AIArmada\Checkout\Steps\ProcessPaymentStep;
 use AIArmada\Checkout\Steps\ReserveInventoryStep;
 use AIArmada\Checkout\Support\CheckoutPaymentReference;
+use AIArmada\Checkout\Support\CheckoutProcessGuard;
 use AIArmada\Checkout\Support\CheckoutResultFactory;
 use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\Chip\Events\PurchaseCancelled;
@@ -1233,6 +1235,10 @@ describe('CheckoutService', function (): void {
             stepExecutor: new StepExecutor($registry, app(Dispatcher::class)),
             finalizer: new CheckoutFinalizer(app(Dispatcher::class)),
             paymentResolver: null,
+            attemptManager: app(PaymentAttemptManager::class),
+            processGuard: app(CheckoutProcessGuard::class),
+            transformerResolver: new SessionDataTransformerResolver,
+            cartManager: null,
         );
 
         $session = CheckoutSession::forceCreate([
@@ -1371,6 +1377,10 @@ describe('CheckoutService', function (): void {
             stepExecutor: new StepExecutor($registry, app(Dispatcher::class)),
             finalizer: new CheckoutFinalizer(app(Dispatcher::class)),
             paymentResolver: null,
+            attemptManager: app(PaymentAttemptManager::class),
+            processGuard: app(CheckoutProcessGuard::class),
+            transformerResolver: new SessionDataTransformerResolver,
+            cartManager: null,
         );
 
         $session = CheckoutSession::forceCreate([
@@ -1499,6 +1509,10 @@ describe('CheckoutService', function (): void {
             stepExecutor: new StepExecutor($registry, app(Dispatcher::class)),
             finalizer: new CheckoutFinalizer(app(Dispatcher::class)),
             paymentResolver: null,
+            attemptManager: app(PaymentAttemptManager::class),
+            processGuard: app(CheckoutProcessGuard::class),
+            transformerResolver: new SessionDataTransformerResolver,
+            cartManager: null,
         );
 
         $session = CheckoutSession::forceCreate([
@@ -1610,6 +1624,10 @@ describe('CheckoutService', function (): void {
             stepExecutor: new StepExecutor($failRegistry, app(Dispatcher::class)),
             finalizer: new CheckoutFinalizer(app(Dispatcher::class)),
             paymentResolver: null,
+            attemptManager: app(PaymentAttemptManager::class),
+            processGuard: app(CheckoutProcessGuard::class),
+            transformerResolver: new SessionDataTransformerResolver,
+            cartManager: null,
         );
 
         $failResult = $failService->processCheckout($failSession);

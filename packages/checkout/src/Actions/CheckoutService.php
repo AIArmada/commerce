@@ -28,7 +28,6 @@ use AIArmada\Checkout\Runtime\CheckoutStepRegistryInterface;
 use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Runtime\ProviderAwarePaymentProcessorInterface;
-use AIArmada\Checkout\Runtime\SessionDataTransformerInterface;
 use AIArmada\Checkout\Services\StepExecutor;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Cancelled;
@@ -39,7 +38,6 @@ use AIArmada\Checkout\States\Pending;
 use AIArmada\Checkout\States\Processing;
 use AIArmada\Checkout\Support\CheckoutProcessGuard;
 use AIArmada\Checkout\Support\CheckoutResultFactory;
-use AIArmada\Checkout\Transformers\NullSessionDataTransformer;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -47,7 +45,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use RuntimeException;
 use Throwable;
 
 final readonly class CheckoutService implements CheckoutServiceInterface
@@ -57,8 +54,11 @@ final readonly class CheckoutService implements CheckoutServiceInterface
         private Dispatcher $events,
         private StepExecutor $stepExecutor,
         private CheckoutFinalizer $finalizer,
-        private ?PaymentGatewayResolverInterface $paymentResolver = null,
-        private ?PaymentAttemptManager $attemptManager = null,
+        private ?PaymentGatewayResolverInterface $paymentResolver,
+        private PaymentAttemptManager $attemptManager,
+        private CheckoutProcessGuard $processGuard,
+        private SessionDataTransformerResolver $transformerResolver,
+        private ?CartManagerInterface $cartManager = null,
     ) {}
 
     public function startCheckout(string $cartId, ?string $customerId = null): CheckoutSession
@@ -110,20 +110,10 @@ final readonly class CheckoutService implements CheckoutServiceInterface
         return $session;
     }
 
-    private function processGuard(): CheckoutProcessGuard
-    {
-        return app(CheckoutProcessGuard::class);
-    }
-
-    private function attemptManager(): PaymentAttemptManager
-    {
-        return $this->attemptManager ?? app(PaymentAttemptManager::class);
-    }
-
     public function processCheckout(CheckoutSession $session): CheckoutResult
     {
         $sessionId = (string) $session->getKey();
-        $this->processGuard()->mark($sessionId);
+        $this->processGuard->mark($sessionId);
 
         try {
             return $this->withSessionOwnerContext($session, function () use ($session): CheckoutResult {
@@ -138,7 +128,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
                         return 'rejected';
                     }
 
-                    if ($this->attemptManager()->hasPendingCompensation($session)) {
+                    if ($this->attemptManager->hasPendingCompensation($session)) {
                         return 'reconciliation';
                     }
 
@@ -173,7 +163,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
                 }
 
                 try {
-                    $executionOrigin = $this->attemptManager()->captureFailureOrigin($session);
+                    $executionOrigin = $this->attemptManager->captureFailureOrigin($session);
 
                     if ($this->paymentStepWillExecute($session, $executionOrigin)) {
                         return $this->processWithSplitTransactions($session, $executionOrigin);
@@ -208,7 +198,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
                 }
             });
         } finally {
-            $this->processGuard()->unmark($sessionId);
+            $this->processGuard->unmark($sessionId);
         }
     }
 
@@ -219,7 +209,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
 
     public function recoverPayment(CheckoutSession $session): CheckoutResult
     {
-        if ($this->processGuard()->isActive((string) $session->getKey())) {
+        if ($this->processGuard->isActive((string) $session->getKey())) {
             throw InvalidCheckoutStateException::cannotModify($session->id, $session->status->name());
         }
 
@@ -230,7 +220,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
                 $isProcessing = $session->status->is(PaymentProcessing::class);
                 $isPaymentFailed = $session->status->is(PaymentFailed::class);
 
-                $hasPendingCompensation = $this->attemptManager()->hasPendingCompensation($session);
+                $hasPendingCompensation = $this->attemptManager->hasPendingCompensation($session);
 
                 if (! $session->status->canRetryPayment() && ! $isProcessing && ! $isPaymentFailed && ! ($session->status->is(Cancelled::class) && $hasPendingCompensation)) {
                     throw InvalidCheckoutStateException::cannotModify($session->id, $session->status->name());
@@ -240,7 +230,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
                     return null;
                 }
 
-                $classification = $this->attemptManager()->outcomeClassification($session);
+                $classification = $this->attemptManager->outcomeClassification($session);
                 $attempts = (int) $session->payment_attempts;
                 $retryLimit = max(0, (int) config('checkout.payment.retry_limit', 3));
 
@@ -264,11 +254,11 @@ final readonly class CheckoutService implements CheckoutServiceInterface
                     'payment_data' => $paymentData,
                 ], Processing::class);
 
-                return $this->attemptManager()->captureFailureOrigin($session);
+                return $this->attemptManager->captureFailureOrigin($session);
             });
 
             if ($executionOrigin === null) {
-                if ($this->attemptManager()->hasPendingCompensation($session)) {
+                if ($this->attemptManager->hasPendingCompensation($session)) {
                     return $this->reconcilePendingCompensation($session);
                 }
 
@@ -330,7 +320,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
         return DB::transaction(function () use ($session, $paymentId, $result): CheckoutResult {
             $this->lockAndRefreshSession($session);
 
-            if ($this->attemptManager()->hasPendingCompensation($session)
+            if ($this->attemptManager->hasPendingCompensation($session)
                 && $paymentId === ($session->payment_id ?? data_get($session->payment_data ?? [], 'payment_id'))
                 && $result->isCompensated()
             ) {
@@ -394,7 +384,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
                     return CheckoutResultFactory::failed($session, 'Payment attempt changed during verification');
                 }
 
-                if ($this->attemptManager()->hasPendingCompensation($session)) {
+                if ($this->attemptManager->hasPendingCompensation($session)) {
                     return CheckoutResultFactory::reconciliation($session, 'Payment compensation requires reconciliation');
                 }
 
@@ -403,7 +393,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
                         return CheckoutResultFactory::success($session);
                     }
 
-                    $ownership = $this->attemptManager()->classifyCallbackOwnership(
+                    $ownership = $this->attemptManager->classifyCallbackOwnership(
                         $session,
                         $this->callbackAttemptEvidence($payload),
                         $this->callbackGatewayEvidence($payload),
@@ -445,7 +435,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
 
                     $payloadPaymentId = $this->extractPaymentIdFromCallbackPayload($payload);
 
-                    $ownership = $this->attemptManager()->classifyCallbackOwnership(
+                    $ownership = $this->attemptManager->classifyCallbackOwnership(
                         $session,
                         $this->callbackAttemptEvidence($payload),
                         $this->callbackGatewayEvidence($payload),
@@ -458,7 +448,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
                         return CheckoutResultFactory::failed($session, $ownership->reason);
                     }
 
-                    $origin = $this->attemptManager()->recordDefinitiveFailure($session, $payloadPaymentId);
+                    $origin = $this->attemptManager->recordDefinitiveFailure($session, $payloadPaymentId);
 
                     return $this->handleCheckoutFailureResult(
                         $session,
@@ -471,7 +461,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
                 }
 
                 if ($callbackType === 'success') {
-                    if ($this->attemptManager()->hasConfirmedCompensation($session)) {
+                    if ($this->attemptManager->hasConfirmedCompensation($session)) {
                         return CheckoutResultFactory::failed($session, 'Payment has already been compensated');
                     }
 
@@ -489,11 +479,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
 
     private function resolveCart(string $cartId): ?Cart
     {
-        if (! app()->bound(CartManagerInterface::class)) {
-            return null;
-        }
-
-        return app(CartManagerInterface::class)->getById($cartId);
+        return $this->cartManager?->getById($cartId);
     }
 
     private function assertCustomerInScope(?string $customerId): void
@@ -678,7 +664,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
         $classification = DB::transaction(function () use ($session): PaymentAttemptOutcome {
             $this->lockAndRefreshSession($session);
 
-            return $this->attemptManager()->outcomeClassification($session);
+            return $this->attemptManager->outcomeClassification($session);
         });
 
         if ($session->status->is(Completed::class)) {
@@ -789,7 +775,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
                 return;
             }
 
-            $provider = $this->attemptManager()->frozenProvider($session);
+            $provider = $this->attemptManager->frozenProvider($session);
             $reason = 'Orphaned by a concurrent checkout update';
 
             if (
@@ -832,9 +818,9 @@ final readonly class CheckoutService implements CheckoutServiceInterface
     {
         $origin = $e instanceof PaymentAttemptExecutionException
             ? $e->origin
-            : $this->attemptManager()->captureFailureOrigin($session);
+            : $this->attemptManager->captureFailureOrigin($session);
 
-        $operation = $this->attemptManager()->beginFailureOperation($session, $origin);
+        $operation = $this->attemptManager->beginFailureOperation($session, $origin);
 
         if ($operation === null) {
             return $this->resolveObservedPaymentOutcome($session);
@@ -842,7 +828,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
 
         $this->stepExecutor->compensate($session, $operation);
 
-        if (! $this->attemptManager()->finishFailureOperationIfOwned(
+        if (! $this->attemptManager->finishFailureOperationIfOwned(
             $session,
             $operation,
             'An error occurred during checkout. Please try again.',
@@ -874,9 +860,9 @@ final readonly class CheckoutService implements CheckoutServiceInterface
             return $this->resolveObservedPaymentOutcome($session);
         }
 
-        $operation = $this->attemptManager()->beginFailureOperation(
+        $operation = $this->attemptManager->beginFailureOperation(
             $session,
-            $origin ?? $result->failureOrigin ?? $this->attemptManager()->captureFailureOrigin($session),
+            $origin ?? $result->failureOrigin ?? $this->attemptManager->captureFailureOrigin($session),
         );
 
         if ($operation === null) {
@@ -887,7 +873,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
 
         $message = $result->message ?? 'Checkout failed';
 
-        if (! $this->attemptManager()->finishFailureOperationIfOwned($session, $operation, $message)) {
+        if (! $this->attemptManager->finishFailureOperationIfOwned($session, $operation, $message)) {
             return $this->resolveObservedPaymentOutcome($session);
         }
 
@@ -928,7 +914,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
         }
 
         if ($paymentResult !== null) {
-            $ownership = $this->attemptManager()->classifyCallbackOwnership(
+            $ownership = $this->attemptManager->classifyCallbackOwnership(
                 $session,
                 $this->callbackAttemptEvidence($payload),
                 $this->callbackGatewayEvidence($payload),
@@ -941,7 +927,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
                     && $paymentResult->status === PaymentStatus::Completed
                     && is_string($paymentResult->paymentId)
                     && $paymentResult->paymentId !== '') {
-                    $this->attemptManager()->recordObsoleteReceipt($session, [
+                    $this->attemptManager->recordObsoleteReceipt($session, [
                         'attempt' => $ownership->attempt,
                         'payment_id' => $paymentResult->paymentId,
                         'status' => $paymentResult->status->value,
@@ -986,7 +972,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
             }
 
             if ($paymentVerified && $hasPaymentEvidence) {
-                $this->attemptManager()->recordVerifiedOutcome($session, $paymentResult);
+                $this->attemptManager->recordVerifiedOutcome($session, $paymentResult);
             }
 
             $verificationStatus = $paymentVerified && ! $matchesCheckout
@@ -1174,7 +1160,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
     private function matchesCheckoutSettlement(CheckoutSession $session, PaymentResult $paymentResult): bool
     {
         $currency = mb_strtoupper(mb_trim((string) $paymentResult->currency));
-        $frozen = $this->attemptManager()->frozenIdentity($session);
+        $frozen = $this->attemptManager->frozenIdentity($session);
 
         return $paymentResult->amount === (int) $session->grand_total
             && $currency === mb_strtoupper(mb_trim($session->currency))
@@ -1206,7 +1192,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
             data_get($session->payment_data, 'callback_token'),
             $session->payment_id,
             $this->currentAttemptGateway($session),
-            $this->attemptManager()->frozenProvider($session),
+            $this->attemptManager->frozenProvider($session),
         ];
     }
 
@@ -1214,7 +1200,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
         PaymentProcessorInterface $processor,
         CheckoutSession $session,
     ): PaymentResult {
-        $provider = $this->attemptManager()->frozenProvider($session);
+        $provider = $this->attemptManager->frozenProvider($session);
 
         if (
             is_string($provider)
@@ -1230,7 +1216,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
 
     private function currentAttemptGateway(CheckoutSession $session): ?string
     {
-        return $this->attemptManager()->currentAttemptGateway($session);
+        return $this->attemptManager->currentAttemptGateway($session);
     }
 
     private function transformSessionData(CheckoutSession $session): void
@@ -1259,15 +1245,7 @@ final readonly class CheckoutService implements CheckoutServiceInterface
      */
     private function transformData(string $type, array $data, CheckoutSession $session): array
     {
-        $transformerClass = config("checkout.transformers.{$type}", NullSessionDataTransformer::class);
-
-        $transformer = app($transformerClass);
-
-        if (! $transformer instanceof SessionDataTransformerInterface) {
-            throw new RuntimeException("Checkout {$type} transformer must implement " . SessionDataTransformerInterface::class);
-        }
-
-        return $transformer->transform($data, $session);
+        return $this->transformerResolver->resolve($type)->transform($data, $session);
     }
 
     private function dispatchPaymentCompleted(CheckoutSession $session): void
