@@ -6,7 +6,9 @@ namespace AIArmada\Addressing\Features\PlaceLookup\Actions;
 
 use DateTimeInterface;
 use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Support\Facades\Cache;
+use LogicException;
 
 final readonly class OneMapTokenCacheAction
 {
@@ -21,7 +23,13 @@ final readonly class OneMapTokenCacheAction
 
     public function lock(): Lock
     {
-        return Cache::store('addressing-onemap')->lock(self::TOKEN_CACHE_KEY . ':lock', 15);
+        $store = Cache::store('addressing-onemap')->getStore();
+
+        if (! $store instanceof LockProvider) {
+            throw new LogicException('The addressing-onemap cache store does not support locks.');
+        }
+
+        return $store->lock(self::TOKEN_CACHE_KEY . ':lock', 15);
     }
 
     public function put(string $token, DateTimeInterface $ttl): void

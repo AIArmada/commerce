@@ -36,7 +36,7 @@ final readonly class DeleteAddressReferencesAction implements AddressDeletionCle
         });
     }
 
-    /** @param list<mixed> $linkIds */
+    /** @param array<mixed> $linkIds */
     private function deleteLinksById(array $linkIds): int
     {
         $config = Addressable::ownerScopeConfig();

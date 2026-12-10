@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Addressing\Support;
 
+use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -32,6 +33,12 @@ final class SpatialLocation
      */
     public static function column(Builder $query, string $column): string
     {
-        return $query->getConnection()->getQueryGrammar()->wrap($query->qualifyColumn($column));
+        $connection = $query->getConnection();
+
+        if (! $connection instanceof Connection) {
+            throw new LogicException('Spatial column wrapping requires a concrete database connection.');
+        }
+
+        return $connection->getQueryGrammar()->wrap($query->qualifyColumn($column));
     }
 }
