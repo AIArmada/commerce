@@ -57,7 +57,7 @@ return new class extends Migration
         $grammar = DB::connection()->getQueryGrammar();
         $table = $grammar->wrapTable($tableName);
         $suffix = mb_substr(hash('sha256', $tableName), 0, 12);
-        DB::statement('CREATE INDEX ' . $grammar->wrap('signals_event_actor_cover_' . $suffix) . ' ON ' . $table . ' (tracked_property_id, occurred_at) INCLUDE (owner_type, owner_id, signal_identity_id, signal_session_id, event_category) WHERE event_name NOT IN (\'custom.engagement.heatmap_click\', \'custom.engagement.heatmap_scroll\')');
+        DB::statement('CREATE INDEX ' . $grammar->wrap('signals_event_actor_cover_' . $suffix) . ' ON ' . $table . ' (tracked_property_id, occurred_at) INCLUDE (owner_type, owner_id, signal_identity_id, signal_session_id, event_category, active_duration_milliseconds, revenue_minor, refunded_minor, currency) WHERE event_name NOT IN (\'custom.engagement.heatmap_click\', \'custom.engagement.heatmap_scroll\')');
         DB::statement('CREATE INDEX ' . $grammar->wrap('signals_event_received_brin_' . $suffix) . ' ON ' . $table . ' USING BRIN (created_at)');
         DB::statement('CREATE INDEX ' . $grammar->wrap('signals_event_properties_gin_' . $suffix) . ' ON ' . $table . ' USING GIN (properties jsonb_path_ops)');
     }

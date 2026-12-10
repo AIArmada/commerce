@@ -14,6 +14,7 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Support\SignalCurrency;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -51,31 +52,10 @@ final class SignalOwnershipGuard
         self::assertValidIngestionSource($event);
         self::assertTrackedPropertyImmutable($event);
 
-        if (! self::ownerScopingEnabled()) {
-            $property = self::assertEventSamePropertyUnscoped($event);
-
-            self::assertEventCurrency($event, $property);
-
-            return;
-        }
-
-        $owner = self::resolveOwnerOrFail('save signal events');
-        $propertyId = (string) $event->tracked_property_id;
-        $property = self::findPropertyOrFail($propertyId, $owner);
-
-        if ($event->signal_session_id !== null && $event->signal_session_id !== '') {
-            $session = self::findOwnedOrFail(SignalSession::class, (string) $event->signal_session_id, $owner);
-
-            self::assertSameProperty((string) $session->tracked_property_id, $propertyId, 'signal_session_id');
-            self::assertSameConsent($event, $session);
-        }
-
-        if ($event->signal_identity_id !== null && $event->signal_identity_id !== '') {
-            $identity = self::findOwnedOrFail(SignalIdentity::class, (string) $event->signal_identity_id, $owner);
-
-            self::assertSameProperty((string) $identity->tracked_property_id, $propertyId, 'signal_identity_id');
-            self::assertSameConsent($event, $identity);
-        }
+        $property = self::assertReferences($event, 'save signal events', [
+            'signal_session_id' => SignalSession::class,
+            'signal_identity_id' => SignalIdentity::class,
+        ]);
 
         self::assertEventCurrency($event, $property);
     }
@@ -83,24 +63,7 @@ final class SignalOwnershipGuard
     public static function assertSessionWrite(SignalSession $session): void
     {
         self::assertTrackedPropertyImmutable($session);
-
-        if (! self::ownerScopingEnabled()) {
-            self::assertSessionSamePropertyUnscoped($session);
-
-            return;
-        }
-
-        $owner = self::resolveOwnerOrFail('save signal sessions');
-        $propertyId = (string) $session->tracked_property_id;
-
-        self::findPropertyOrFail($propertyId, $owner);
-
-        if ($session->signal_identity_id !== null && $session->signal_identity_id !== '') {
-            $identity = self::findOwnedOrFail(SignalIdentity::class, (string) $session->signal_identity_id, $owner);
-
-            self::assertSameProperty((string) $identity->tracked_property_id, $propertyId, 'signal_identity_id');
-            self::assertSameConsent($session, $identity);
-        }
+        self::assertReferences($session, 'save signal sessions', ['signal_identity_id' => SignalIdentity::class]);
     }
 
     public static function assertIdentityWrite(SignalIdentity $identity): void
@@ -167,53 +130,52 @@ final class SignalOwnershipGuard
         }
     }
 
-    private static function assertEventSamePropertyUnscoped(SignalEvent $event): TrackedProperty
+    /** @param array<string, class-string<SignalIdentity|SignalSession>> $references */
+    private static function assertReferences(Model $model, string $operation, array $references): TrackedProperty
     {
-        $propertyId = (string) $event->tracked_property_id;
+        $scoped = self::ownerScopingEnabled();
+        $owner = $scoped ? self::resolveOwnerOrFail($operation) : null;
+        $propertyId = (string) $model->getAttribute('tracked_property_id');
 
-        $property = self::findPropertyUnscopedOrFail($propertyId);
-
-        if ($event->signal_session_id !== null && $event->signal_session_id !== '') {
-            $session = SignalSession::query()->withoutOwnerScope()->whereKey((string) $event->signal_session_id)->first();
-
-            if (! $session instanceof SignalSession) {
-                throw new AuthorizationException('Invalid signal_session_id: referenced session does not exist.');
-            }
-
-            self::assertSameProperty((string) $session->tracked_property_id, $propertyId, 'signal_session_id');
-            self::assertSameConsent($event, $session);
+        if (! Str::isUuid($propertyId)) {
+            throw new AuthorizationException('Invalid tracked_property_id: referenced property does not exist.');
         }
 
-        if ($event->signal_identity_id !== null && $event->signal_identity_id !== '') {
-            $identity = SignalIdentity::query()->withoutOwnerScope()->whereKey((string) $event->signal_identity_id)->first();
+        $query = TrackedProperty::query()->withoutOwnerScope()->whereKey($propertyId);
 
-            if (! $identity instanceof SignalIdentity) {
-                throw new AuthorizationException('Invalid signal_identity_id: referenced identity does not exist.');
+        if ($scoped) {
+            $query->forOwner($owner, includeGlobal: false);
+        }
+
+        foreach ($references as $attribute => $class) {
+            $id = $model->getAttribute($attribute);
+
+            if ($id === null || $id === '') {
+                continue;
             }
 
-            self::assertSameProperty((string) $identity->tracked_property_id, $propertyId, 'signal_identity_id');
-            self::assertSameConsent($event, $identity);
+            if (! is_string($id) || ! Str::isUuid($id)) {
+                throw new AuthorizationException('Invalid telemetry reference: ' . $attribute);
+            }
+
+            $reference = $class::query()->withoutOwnerScope()->whereKey($id)
+                ->where('tracked_property_id', $propertyId)
+                ->where('consent_id', $model->getAttribute('consent_id'));
+
+            if ($scoped) {
+                $reference->forOwner($owner, includeGlobal: false);
+            }
+
+            $query->whereExists($reference->selectRaw('1')->toBase());
+        }
+
+        $property = $query->first(['id', 'currency']);
+
+        if (! $property instanceof TrackedProperty) {
+            throw new AuthorizationException('Telemetry references must exist in the same property, consent and owner scope.');
         }
 
         return $property;
-    }
-
-    private static function assertSessionSamePropertyUnscoped(SignalSession $session): void
-    {
-        $propertyId = (string) $session->tracked_property_id;
-
-        self::findPropertyUnscopedOrFail($propertyId);
-
-        if ($session->signal_identity_id !== null && $session->signal_identity_id !== '') {
-            $identity = SignalIdentity::query()->withoutOwnerScope()->whereKey((string) $session->signal_identity_id)->first();
-
-            if (! $identity instanceof SignalIdentity) {
-                throw new AuthorizationException('Invalid signal_identity_id: referenced identity does not exist.');
-            }
-
-            self::assertSameProperty((string) $identity->tracked_property_id, $propertyId, 'signal_identity_id');
-            self::assertSameConsent($session, $identity);
-        }
     }
 
     public static function findPropertyUnscopedOrFail(string $propertyId): TrackedProperty
@@ -227,23 +189,6 @@ final class SignalOwnershipGuard
         }
 
         return $property;
-    }
-
-    private static function assertSameConsent(Model $parent, Model $child): void
-    {
-        if ($parent->getAttribute('consent_id') !== $child->getAttribute('consent_id')) {
-            throw new AuthorizationException('Telemetry references must belong to the same consent subject.');
-        }
-    }
-
-    private static function assertSameProperty(string $actualPropertyId, string $expectedPropertyId, string $attribute): void
-    {
-        if ($actualPropertyId !== $expectedPropertyId) {
-            throw new AuthorizationException(sprintf(
-                'Invalid %s: does not belong to the event tracked property.',
-                $attribute,
-            ));
-        }
     }
 
     /**

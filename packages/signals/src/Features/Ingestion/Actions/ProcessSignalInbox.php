@@ -111,7 +111,7 @@ final readonly class ProcessSignalInbox
                     return null;
                 }
 
-                $candidate = $row;
+                $candidate = clone $row;
 
                 if (! CrossTenantQuery::lockEventKey($property, $row->ingestion_source, $row->idempotency_key, wait: false)) {
                     return ['status' => 'skipped', 'receipt_id' => $row->id];

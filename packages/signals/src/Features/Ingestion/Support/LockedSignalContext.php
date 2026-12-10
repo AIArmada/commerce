@@ -11,6 +11,7 @@ use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
 use Carbon\CarbonImmutable;
 use Closure;
 use LogicException;
+use PDO;
 
 final class LockedSignalContext
 {
@@ -20,6 +21,7 @@ final class LockedSignalContext
         private readonly TrackedProperty $property,
         private readonly SignalConsent $grant,
         private readonly int $transactionLevel,
+        private readonly PDO $pdo,
     ) {}
 
     /**
@@ -38,7 +40,7 @@ final class LockedSignalContext
         }
 
         ['property' => $locked, 'grant' => $grant] = $reader->lockEventContext($property, $payload, proof: $proof);
-        $context = new self($locked, $grant, $level);
+        $context = new self($locked, $grant, $level, $property->getConnection()->getPdo());
 
         try {
             return $callback($context);
@@ -46,6 +48,8 @@ final class LockedSignalContext
             $context->active = false;
         }
     }
+
+    private function __clone() {}
 
     public function property(): TrackedProperty
     {
@@ -68,6 +72,8 @@ final class LockedSignalContext
     private function assertActive(TrackedProperty $property): void
     {
         if (! $this->active || $property->getConnection() !== $this->property->getConnection()
+            || $property->getConnection()->getPdo() !== $this->pdo
+            || ! $this->pdo->inTransaction()
             || $property->getConnection()->transactionLevel() < $this->transactionLevel
             || $property->id !== $this->property->id
             || $property->owner_type !== $this->property->owner_type

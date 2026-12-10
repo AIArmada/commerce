@@ -69,6 +69,8 @@ it('rolls back partial worker writes and recovers a quarantined receipt without 
         ->and($failed)->toBeTrue()
         ->and($property->events()->count())->toBe(0)
         ->and(SignalProjectionWork::query()->count())->toBe(0)
+        ->and(SignalInbox::query()->sole()->attempts)->toBe(1)
+        ->and(SignalInbox::query()->sole()->status)->toBe('quarantined')
         ->and(SignalInbox::query()->sole()->payload)->not->toBeNull();
 
     expect($worker->requeue((string) $receipt['receipt_id']))->toBe(1)
