@@ -7,6 +7,7 @@ namespace AIArmada\Authz\Features\Authorization;
 use AIArmada\Authz\Exceptions\ScopeResolutionException;
 use AIArmada\Authz\Exceptions\ScopeRestorationException;
 use AIArmada\Authz\Features\Authorization\Api\AuthorizationApi;
+use AIArmada\Authz\Features\Authorization\Concerns\ScopesAuthzTenancy;
 use AIArmada\Authz\Features\Authorization\Support\AuthzScopeContext;
 use AIArmada\Authz\Features\Authorization\Support\AuthzScopeResolver;
 use AIArmada\Authz\Features\Authorization\Support\AuthzScopeTeamResolver;
@@ -16,6 +17,7 @@ use AIArmada\Authz\Support\UserWildcardPermissions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerContextTeamResolver;
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use InvalidArgumentException;
@@ -24,6 +26,8 @@ use Throwable;
 
 class Authz implements AuthorizationApi
 {
+    use ScopesAuthzTenancy;
+
     protected ?Closure $customPermissionKeyBuilder = null;
 
     public function __construct(
@@ -155,6 +159,19 @@ class Authz implements AuthorizationApi
         UserRoleChecker::flushGlobalRoleCache();
         UserWildcardPermissions::flushCache();
         $this->resetScopeState();
+    }
+
+    public function shouldScopeRecordsToTenant(): bool
+    {
+        return static::shouldScopeToTenant();
+    }
+
+    /**
+     * @return Closure(Builder): Builder
+     */
+    public function tenantRecordScope(): Closure
+    {
+        return static fn (Builder $query): Builder => self::applyTenantScope($query);
     }
 
     protected function runWithAuthzScope(string | int | null $scopeId, callable $callback, ?object $user): mixed

@@ -18,6 +18,7 @@ use AIArmada\Authz\Features\Authorization\Actions\SyncUserPermissions;
 use AIArmada\Authz\Features\Authorization\Actions\SyncUserRoles;
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
 use AIArmada\Authz\Features\Authorization\Api\RoleRecord;
+use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
 use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Authz\Features\Authorization\Support\AuthzScopeResolver;
@@ -137,6 +138,86 @@ final readonly class RoleAdministration implements RoleAdministrationApi
     public function deleteScope(string $id): bool
     {
         return $this->deleteScope->execute($id);
+    }
+
+    public function roleModelClass(): string
+    {
+        return (string) config('permission.models.role', Role::class);
+    }
+
+    public function permissionModelClass(): string
+    {
+        return (string) config('permission.models.permission', Permission::class);
+    }
+
+    public function scopeTable(): string
+    {
+        return (new AuthzScope)->getTable();
+    }
+
+    /**
+     * @param  list<string>  $scopeIds
+     * @return array<string, string>
+     */
+    public function scopeLabels(array $scopeIds): array
+    {
+        if ($scopeIds === []) {
+            return [];
+        }
+
+        return AuthzScope::query()
+            ->whereIn('id', $scopeIds)
+            ->pluck('label', 'id')
+            ->mapWithKeys(static fn (mixed $label, mixed $id): array => [(string) $id => (string) $label])
+            ->all();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function scopeOptions(): array
+    {
+        return AuthzScope::query()
+            ->orderBy('label')
+            ->pluck('label', 'id')
+            ->all();
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    public function permissionsByGuard(): array
+    {
+        $result = [];
+
+        foreach (Permission::query()->orderBy('name')->get() as $permission) {
+            $guard = (string) $permission->getAttribute('guard_name');
+
+            if (! isset($result[$guard])) {
+                $result[$guard] = [];
+            }
+
+            $result[$guard][] = $permission->name;
+        }
+
+        return $result;
+    }
+
+    /**
+     * @return array<string, array{guard: string, permissions: list<string>}>
+     */
+    public function rolesWithPermissions(): array
+    {
+        $result = [];
+
+        foreach (Role::query()->with('permissions')->orderBy('name')->get() as $role) {
+            $result[$role->name] = [
+                'guard' => (string) $role->getAttribute('guard_name'),
+                'permissions' => array_values($role->permissions->pluck('name')->map(static fn (mixed $name): string => (string) $name)->all()),
+            ];
+        }
+
+        return $result;
     }
 
     private function resolveUser(RecordReference $record): Model

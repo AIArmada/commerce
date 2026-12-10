@@ -48,4 +48,25 @@ interface RoleAdministrationApi
     public function deletePermissionDefinition(string $id): bool;
 
     public function deleteScope(string $id): bool;
+
+    public function roleModelClass(): string;
+
+    public function permissionModelClass(): string;
+
+    public function scopeTable(): string;
+
+    /**
+     * @param  list<string>  $scopeIds
+     * @return array<string, string>
+     */
+    public function scopeLabels(array $scopeIds): array;
+
+    /** @return array<string, string> */
+    public function scopeOptions(): array;
+
+    /** @return array<string, list<string>> */
+    public function permissionsByGuard(): array;
+
+    /** @return array<string, array{guard: string, permissions: list<string>}> */
+    public function rolesWithPermissions(): array;
 }

@@ -11,7 +11,9 @@ use AIArmada\Authz\Features\Impersonation\Events\TakeImpersonation;
 use AIArmada\Authz\Features\Impersonation\Queries\ImpersonationScopeGuard;
 use AIArmada\Authz\Features\Impersonation\Support\BackToUrlSanitizer;
 use AIArmada\Authz\Support\UserRoleChecker;
+use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Application;
 use InvalidArgumentException;
 use LogicException;
@@ -281,6 +283,19 @@ final readonly class ImpersonateManager implements ImpersonationApi
         return $target !== null && ImpersonationScopeGuard::canAccessTarget($target);
     }
 
+    public function sanitizeBackToUrl(?string $url): string
+    {
+        return BackToUrlSanitizer::sanitize($url);
+    }
+
+    /**
+     * @return Closure(Builder): Builder
+     */
+    public function userQueryScope(): Closure
+    {
+        return static fn (Builder $query): Builder => ImpersonationScopeGuard::applyScopeToUserQuery($query);
+    }
+
     private function isAuthorized(Authenticatable $from, Authenticatable $to): bool
     {
         if ($from::class === $to::class && (string) $from->getAuthIdentifier() === (string) $to->getAuthIdentifier()) {
@@ -324,11 +339,6 @@ final readonly class ImpersonateManager implements ImpersonationApi
     {
         session()->migrate(true);
         session()->regenerateToken();
-    }
-
-    private function sanitizeBackToUrl(string $url): string
-    {
-        return BackToUrlSanitizer::sanitize($url);
     }
 
     private function getSessionGuard(string $guardName): SessionGuard

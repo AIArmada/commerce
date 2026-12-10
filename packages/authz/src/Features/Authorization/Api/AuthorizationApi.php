@@ -33,4 +33,8 @@ interface AuthorizationApi
     public function userHasPermissionAcrossScopes(object $user, string $ability): bool;
 
     public function clearCache(): void;
+
+    public function shouldScopeRecordsToTenant(): bool;
+
+    public function tenantRecordScope(): Closure;
 }
