@@ -464,6 +464,8 @@ jobs:
         run: vendor/bin/dune architecture
       - name: Run canonical Dune ownership analysis
         if: always() && !cancelled()
+        env:
+          PHPSTAN_TABLE_ERROR_FORMATTER_FORCE_SHOW_ALL_ERRORS: '1'
         run: vendor/bin/dune analyse
       - name: Report outstanding conformance
         if: failure()
