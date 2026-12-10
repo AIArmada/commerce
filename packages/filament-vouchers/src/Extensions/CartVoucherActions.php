@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Extensions;
 
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
@@ -19,6 +18,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
 use Throwable;
@@ -46,7 +46,7 @@ final class CartVoucherActions
                     ->helperText('Enter the voucher code you want to apply.')
                     ->columnSpanFull(),
             ])
-            ->action(function (array $data, Cart $record): void {
+            ->action(function (array $data, Model $record): void {
                 $code = mb_trim($data['voucher_code'] ?? '');
 
                 if (! CartSnapshotAccess::allows($record)) {
@@ -70,8 +70,11 @@ final class CartVoucherActions
                     return;
                 }
 
+                $identifierValue = $record->getAttribute('identifier');
+                $identifier = is_string($identifierValue) ? $identifierValue : '';
+
                 try {
-                    $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot($record->toSnapshotData());
+                    $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot(CartSnapshotAccess::snapshotData($record));
 
                     app(CartVoucherApplicator::class)->handle($cartInstance, $code);
 
@@ -93,8 +96,8 @@ final class CartVoucherActions
 
                     Log::warning('Voucher application failed', [
                         'code' => $code,
-                        'cart_id' => $record->id,
-                        'identifier' => $record->identifier,
+                        'cart_id' => $record->getKey(),
+                        'identifier' => $identifier,
                         'error' => $exception->getMessage(),
                     ]);
                 } catch (Throwable $exception) {
@@ -108,8 +111,8 @@ final class CartVoucherActions
 
                     Log::error('Unexpected voucher application error', [
                         'code' => $code,
-                        'cart_id' => $record->id,
-                        'identifier' => $record->identifier,
+                        'cart_id' => $record->getKey(),
+                        'identifier' => $identifier,
                         'error' => $exception->getMessage(),
                         'trace' => $exception->getTraceAsString(),
                     ]);
@@ -127,7 +130,7 @@ final class CartVoucherActions
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Close')
             ->modalWidth('lg')
-            ->infolist(fn (Cart $record): array => self::getAppliedVouchersInfolist($record));
+            ->infolist(fn (Model $record): array => self::getAppliedVouchersInfolist($record));
     }
 
     public static function removeVoucher(string $voucherCode): Action
@@ -141,7 +144,7 @@ final class CartVoucherActions
             ->modalHeading('Remove Voucher')
             ->modalDescription("Are you sure you want to remove the voucher '{$voucherCode}'?")
             ->authorize(static fn (): bool => FilamentPermission::hasAbility('voucher.update'))
-            ->action(function (Cart $record) use ($voucherCode): void {
+            ->action(function (Model $record) use ($voucherCode): void {
                 if (! CartSnapshotAccess::allows($record)) {
                     Notification::make()
                         ->warning()
@@ -154,7 +157,7 @@ final class CartVoucherActions
                 }
 
                 try {
-                    $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot($record->toSnapshotData());
+                    $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot(CartSnapshotAccess::snapshotData($record));
 
                     app(CartVoucherRemoval::class)->handle($cartInstance, $voucherCode);
 
@@ -173,7 +176,7 @@ final class CartVoucherActions
 
                     Log::error('Failed to remove voucher', [
                         'code' => $voucherCode,
-                        'cart_id' => $record->id,
+                        'cart_id' => $record->getKey(),
                         'error' => $exception->getMessage(),
                     ]);
                 }
@@ -183,7 +186,7 @@ final class CartVoucherActions
     /**
      * @return array<mixed>
      */
-    private static function getAppliedVouchersInfolist(Cart $record): array
+    private static function getAppliedVouchersInfolist(Model $record): array
     {
         if (! CartSnapshotAccess::allows($record)) {
             return [
@@ -193,7 +196,7 @@ final class CartVoucherActions
         }
 
         try {
-            $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot($record->toSnapshotData());
+            $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot(CartSnapshotAccess::snapshotData($record));
 
             $vouchers = [];
 

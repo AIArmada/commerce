@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Widgets;
 
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
@@ -36,8 +35,10 @@ final class VoucherSuggestionsWidget extends Widget
 {
     public static function canView(): bool
     {
-        if (Gate::getPolicyFor(Cart::class) !== null) {
-            return Gate::allows('viewAny', Cart::class);
+        $snapshotClass = CartSnapshotAccess::snapshotModelClass();
+
+        if (Gate::getPolicyFor($snapshotClass) !== null) {
+            return Gate::allows('viewAny', $snapshotClass);
         }
 
         return FilamentPermission::hasAbility('voucher.apply');
@@ -60,17 +61,20 @@ final class VoucherSuggestionsWidget extends Widget
      */
     public function getEligibleVouchers(): Collection
     {
-        if (! $this->record instanceof Cart) {
+        $record = $this->record;
+        $snapshotClass = CartSnapshotAccess::snapshotModelClass();
+
+        if (! $record instanceof $snapshotClass) {
             return collect();
         }
 
-        if (! CartSnapshotAccess::canApply($this->record) || ! CartSnapshotAccess::allows($this->record)) {
+        if (! CartSnapshotAccess::canApply($record) || ! CartSnapshotAccess::allows($record)) {
             return collect();
         }
 
         try {
-            $cartTotal = (int) $this->record->subtotal;
-            $cartCurrency = (string) $this->record->currency;
+            $cartTotal = (int) $record->getAttribute('subtotal');
+            $cartCurrency = (string) $record->getAttribute('currency');
 
             $candidates = app(LifecycleApi::class)->suggestionCandidates($cartCurrency);
             $appliedCodes = $this->appliedVoucherCodes();
@@ -96,7 +100,7 @@ final class VoucherSuggestionsWidget extends Widget
             return $suggestions;
         } catch (Throwable $exception) {
             Log::error('Failed to load voucher suggestions', [
-                'cart_id' => $this->record->id ?? null,
+                'cart_id' => $record->getKey(),
                 'error' => $exception->getMessage(),
             ]);
 
@@ -106,9 +110,12 @@ final class VoucherSuggestionsWidget extends Widget
 
     public function applySuggestion(string $voucherId): void
     {
-        abort_unless($this->record instanceof Cart && CartSnapshotAccess::canApply($this->record), 403);
+        $record = $this->record;
+        $snapshotClass = CartSnapshotAccess::snapshotModelClass();
 
-        if (! CartSnapshotAccess::allows($this->record)) {
+        abort_unless($record instanceof $snapshotClass && CartSnapshotAccess::canApply($record), 403);
+
+        if (! CartSnapshotAccess::allows($record)) {
             Notification::make()
                 ->warning()
                 ->title('Not Authorized')
@@ -132,7 +139,7 @@ final class VoucherSuggestionsWidget extends Widget
                 return;
             }
 
-            $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot($this->record->toSnapshotData());
+            $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot(CartSnapshotAccess::snapshotData($record));
 
             app(CartVoucherApplicator::class)->handle($cartInstance, $voucher->code, expectedVoucherId: $voucher->id);
 
@@ -160,7 +167,7 @@ final class VoucherSuggestionsWidget extends Widget
 
             Log::error('Failed to apply suggested voucher', [
                 'voucher_id' => $voucherId,
-                'cart_id' => $this->record->id,
+                'cart_id' => $record->getKey(),
                 'error' => $exception->getMessage(),
             ]);
         }
@@ -171,10 +178,14 @@ final class VoucherSuggestionsWidget extends Widget
      */
     private function appliedVoucherCodes(): array
     {
+        $record = $this->record;
+
+        if ($record === null) {
+            return [];
+        }
+
         try {
-            /** @var Cart $cartRecord */
-            $cartRecord = $this->record;
-            $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot($cartRecord->toSnapshotData());
+            $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot(CartSnapshotAccess::snapshotData($record));
 
             $codes = [];
 

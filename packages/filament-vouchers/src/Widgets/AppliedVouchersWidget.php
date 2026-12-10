@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Widgets;
 
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
 use AIArmada\FilamentVouchers\Resources\VoucherResource;
@@ -104,16 +103,19 @@ final class AppliedVouchersWidget extends BaseWidget
 
     protected function getAppliedVouchersQuery(): mixed
     {
-        if (! $this->record instanceof Cart) {
+        $record = $this->record;
+        $snapshotClass = CartSnapshotAccess::snapshotModelClass();
+
+        if (! $record instanceof $snapshotClass) {
             return collect([]);
         }
 
-        if (! CartSnapshotAccess::allows($this->record)) {
+        if (! CartSnapshotAccess::allows($record)) {
             return collect([]);
         }
 
         try {
-            $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot($this->record->toSnapshotData());
+            $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot(CartSnapshotAccess::snapshotData($record));
 
             $appliedVouchers = [];
 

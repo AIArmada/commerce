@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Widgets;
 
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
@@ -37,8 +36,10 @@ final class QuickApplyVoucherWidget extends Widget implements HasForms
 {
     public static function canView(): bool
     {
-        if (Gate::getPolicyFor(Cart::class) !== null) {
-            return Gate::allows('viewAny', Cart::class);
+        $snapshotClass = CartSnapshotAccess::snapshotModelClass();
+
+        if (Gate::getPolicyFor($snapshotClass) !== null) {
+            return Gate::allows('viewAny', $snapshotClass);
         }
 
         return FilamentPermission::hasAbility('voucher.apply');
@@ -81,11 +82,14 @@ final class QuickApplyVoucherWidget extends Widget implements HasForms
 
     public function applyVoucher(): void
     {
-        abort_unless($this->record instanceof Cart && CartSnapshotAccess::canApply($this->record), 403);
+        $record = $this->record;
+        $snapshotClass = CartSnapshotAccess::snapshotModelClass();
+
+        abort_unless($record instanceof $snapshotClass && CartSnapshotAccess::canApply($record), 403);
 
         $this->validate();
 
-        if (! CartSnapshotAccess::allows($this->record)) {
+        if (! CartSnapshotAccess::allows($record)) {
             Notification::make()
                 ->warning()
                 ->title('Not Authorized')
@@ -109,7 +113,7 @@ final class QuickApplyVoucherWidget extends Widget implements HasForms
         }
 
         try {
-            $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot($this->record->toSnapshotData());
+            $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot(CartSnapshotAccess::snapshotData($record));
 
             app(CartVoucherApplicator::class)->handle($cartInstance, $code);
 
@@ -137,7 +141,7 @@ final class QuickApplyVoucherWidget extends Widget implements HasForms
 
             Log::warning('Quick apply voucher failed', [
                 'code' => $code,
-                'cart_id' => $this->record->id,
+                'cart_id' => $record->getKey(),
                 'error' => $exception->getMessage(),
             ]);
         } catch (Throwable $exception) {
@@ -150,7 +154,7 @@ final class QuickApplyVoucherWidget extends Widget implements HasForms
 
             Log::error('Quick apply voucher unexpected error', [
                 'code' => $code,
-                'cart_id' => $this->record->id,
+                'cart_id' => $record->getKey(),
                 'error' => $exception->getMessage(),
             ]);
         }

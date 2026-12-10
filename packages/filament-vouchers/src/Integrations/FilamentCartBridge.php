@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentVouchers\Integrations;
 
 use AIArmada\Cart\Cart as LiveCart;
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
+use AIArmada\Cart\Features\Snapshots\Api\SnapshotsApi;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\FilamentCart\Resources\CartResource;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
@@ -36,10 +36,9 @@ final class FilamentCartBridge
 
     public function __construct()
     {
-        $this->available = class_exists(Cart::class) && class_exists(CartResource::class);
+        $this->available = interface_exists(SnapshotsApi::class) && class_exists(CartResource::class);
 
         if ($this->available) {
-            $this->cartModel = Cart::class;
             $this->cartResource = CartResource::class;
         }
     }
@@ -72,6 +71,18 @@ final class FilamentCartBridge
      */
     public function getCartModel(): ?string
     {
+        if (! $this->available) {
+            return null;
+        }
+
+        if ($this->cartModel === null) {
+            try {
+                $this->cartModel = CartSnapshotAccess::snapshotModelClass();
+            } catch (Throwable) {
+                return null;
+            }
+        }
+
         return $this->cartModel;
     }
 
@@ -158,8 +169,7 @@ final class FilamentCartBridge
         }
 
         try {
-            /** @var Cart $cart */
-            return app(CartInstanceManager::class)->resolveForSnapshot($cart->toSnapshotData());
+            return app(CartInstanceManager::class)->resolveForSnapshot(CartSnapshotAccess::snapshotData($cart));
         } catch (Throwable $exception) {
             Log::debug('FilamentCartBridge: Failed to get cart instance', [
                 'cart_id' => $cart->getKey(),

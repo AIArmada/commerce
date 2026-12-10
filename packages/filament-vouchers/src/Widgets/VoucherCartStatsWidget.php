@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Widgets;
 
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
+use AIArmada\Cart\Features\Snapshots\Api\SnapshotsApi;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRecordOwnerContext;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentVouchers\Resources\VoucherResource;
@@ -42,7 +42,7 @@ final class VoucherCartStatsWidget extends BaseWidget
 
         $stats = [];
 
-        if (class_exists(Cart::class)) {
+        if ($this->snapshotModelClass() !== null) {
             $activeCarts = $this->getActiveCartsCount();
 
             $stats[] = Stat::make('Active Carts', $activeCarts)
@@ -77,8 +77,11 @@ final class VoucherCartStatsWidget extends BaseWidget
         }
 
         try {
-            /** @var class-string<Cart> $cartModel */
-            $cartModel = Cart::class;
+            $cartModel = $this->snapshotModelClass();
+
+            if ($cartModel === null) {
+                return 0;
+            }
 
             $cartQuery = VoucherCartConditionQuery::apply(
                 CartSnapshotAccess::scope($cartModel::query()),
@@ -88,6 +91,22 @@ final class VoucherCartStatsWidget extends BaseWidget
             return $cartQuery->count();
         } catch (Throwable) {
             return 0;
+        }
+    }
+
+    /**
+     * @return class-string<Model>|null
+     */
+    private function snapshotModelClass(): ?string
+    {
+        if (! interface_exists(SnapshotsApi::class)) {
+            return null;
+        }
+
+        try {
+            return CartSnapshotAccess::snapshotModelClass();
+        } catch (Throwable) {
+            return null;
         }
     }
 

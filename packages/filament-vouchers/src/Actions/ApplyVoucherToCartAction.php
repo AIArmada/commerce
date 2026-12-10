@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentVouchers\Actions;
 
-use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentVouchers\Support\CartSnapshotAccess;
@@ -14,6 +13,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -39,7 +39,7 @@ final readonly class ApplyVoucherToCartAction
                     ->live(onBlur: true)
                     ->helperText('Enter the voucher code you want to apply to this cart.'),
             ])
-            ->action(function (array $data, Cart $record): void {
+            ->action(function (array $data, Model $record): void {
                 $code = $data['voucher_code'] ?? '';
 
                 if (! CartSnapshotAccess::allows($record)) {
@@ -53,8 +53,11 @@ final readonly class ApplyVoucherToCartAction
                     return;
                 }
 
+                $identifierValue = $record->getAttribute('identifier');
+                $identifier = is_string($identifierValue) ? $identifierValue : '';
+
                 try {
-                    $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot($record->toSnapshotData());
+                    $cartInstance = app(CartInstanceManager::class)->resolveForSnapshot(CartSnapshotAccess::snapshotData($record));
 
                     app(CartVoucherApplicator::class)->handle($cartInstance, $code);
 
@@ -76,7 +79,7 @@ final readonly class ApplyVoucherToCartAction
 
                     Log::warning('Failed to apply voucher to cart', [
                         'code' => $code,
-                        'cart_identifier' => $record->identifier,
+                        'cart_identifier' => $identifier,
                         'error' => $exception->getMessage(),
                     ]);
                 } catch (Throwable $exception) {
@@ -90,7 +93,7 @@ final readonly class ApplyVoucherToCartAction
 
                     Log::error('Unexpected error applying voucher to cart', [
                         'code' => $code,
-                        'cart_identifier' => $record->identifier,
+                        'cart_identifier' => $identifier,
                         'error' => $exception->getMessage(),
                         'trace' => $exception->getTraceAsString(),
                     ]);
