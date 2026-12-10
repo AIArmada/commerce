@@ -20,6 +20,8 @@ final readonly class SendEmailAction
 {
     public static function make(string $name = 'send_email'): Action
     {
+        $make = static fn (): DeliveryApi => app(DeliveryApi::class);
+
         return Action::make($name)
             ->authorize(fn (): bool => DocPermissions::allows(DocPermissions::DOCUMENT, 'update'))
             ->label(__('Send Email'))
@@ -41,7 +43,9 @@ final readonly class SendEmailAction
 
                 Select::make('template_id')
                     ->label(__('Email Template'))
-                    ->options(fn (?Doc $record = null): array => app(DeliveryApi::class)->sendTemplateOptions($record?->doc_type))
+                    ->options(function (?Doc $record = null) use ($make): array {
+                        return $make()->sendTemplateOptions($record?->doc_type);
+                    })
                     ->nullable()
                     ->searchable(),
 
@@ -55,8 +59,8 @@ final readonly class SendEmailAction
                     ->rows(5)
                     ->default(__('Please find the attached document.')),
             ])
-            ->action(function (Doc $record, array $data): void {
-                self::sendEmail($record, $data);
+            ->action(function (Doc $record, array $data) use ($make): void {
+                self::sendEmail($record, $data, $make());
             })
             ->visible(fn (Doc $record): bool => self::getRecipientEmail($record) !== null);
     }
@@ -64,12 +68,12 @@ final readonly class SendEmailAction
     /**
      * @param  array<string, mixed>  $data
      */
-    private static function sendEmail(Doc $record, array $data): void
+    private static function sendEmail(Doc $record, array $data, ?DeliveryApi $deliveryApi = null): void
     {
         DocsOwnerScope::assertCanMutateRecord($record, 'Document not found.');
 
         try {
-            app(DeliveryApi::class)->sendDocumentEmail(
+            ($deliveryApi ?? app(DeliveryApi::class))->sendDocumentEmail(
                 docId: (string) $record->getKey(),
                 recipientEmail: $data['to'],
                 recipientName: self::getRecipientName($record),
