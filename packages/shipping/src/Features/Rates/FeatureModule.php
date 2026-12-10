@@ -84,6 +84,17 @@ final class FeatureModule implements FeatureModuleContract
         if (class_exists(ConditionProviderRegistry::class)) {
             $app->scoped(ShippingConditionProvider::class);
         }
+
+        $defaultStore = config('cache.default');
+        $stores = config('cache.stores', []);
+
+        if (is_array($stores)
+            && ! isset($stores['shipping-rate-cache'])
+            && is_string($defaultStore)
+            && isset($stores[$defaultStore])
+            && is_array($stores[$defaultStore])) {
+            config(['cache.stores.shipping-rate-cache' => $stores[$defaultStore]]);
+        }
     }
 
     public function boot(Application $app): void

@@ -6,9 +6,8 @@ namespace AIArmada\Shipping\Features\Rates\Persistence;
 
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\Shipping\Data\RateQuoteData;
-use BadMethodCallException;
 use Closure;
-use Illuminate\Cache\TaggableStore;
+use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -26,12 +25,11 @@ final class RateCache
      */
     public function remember(array $tags, string $key, int $ttl, Closure $load): array
     {
-        $repository = Cache::store();
-        $configuration = $repository->get(self::CONFIG_GENERATION_KEY);
+        $configuration = Cache::store('shipping-rate-cache')->get(self::CONFIG_GENERATION_KEY);
 
         if (! is_string($configuration)) {
-            $repository->add(self::CONFIG_GENERATION_KEY, (string) Str::uuid(), self::GENERATION_TTL);
-            $configuration = $repository->get(self::CONFIG_GENERATION_KEY);
+            Cache::store('shipping-rate-cache')->add(self::CONFIG_GENERATION_KEY, (string) Str::uuid(), self::GENERATION_TTL);
+            $configuration = Cache::store('shipping-rate-cache')->get(self::CONFIG_GENERATION_KEY);
         }
 
         if (! is_string($configuration)) {
@@ -40,42 +38,30 @@ final class RateCache
 
         $key .= ':' . $configuration;
 
-        if ($repository->getStore() instanceof TaggableStore) {
-            return array_values($repository->tags($tags)->remember($key, $ttl, $load));
-        }
-
         $generationKey = $this->generationKey($tags);
-        $generation = $repository->get($generationKey);
+        $generation = Cache::store('shipping-rate-cache')->get($generationKey);
 
         if (! is_string($generation)) {
-            $repository->add($generationKey, (string) Str::uuid(), self::GENERATION_TTL);
-            $generation = $repository->get($generationKey);
+            Cache::store('shipping-rate-cache')->add($generationKey, (string) Str::uuid(), self::GENERATION_TTL);
+            $generation = Cache::store('shipping-rate-cache')->get($generationKey);
         }
 
         if (! is_string($generation)) {
             return $load();
         }
 
-        return array_values($repository->remember($key . ':' . $generation, $ttl, $load));
+        return array_values(Cache::store('shipping-rate-cache')->remember($key . ':' . $generation, $ttl, $load));
     }
 
     /** @param list<string> $tags */
     public function clear(array $tags): void
     {
-        $repository = Cache::store();
-
-        if ($repository->getStore() instanceof TaggableStore) {
-            $repository->tags($tags)->flush();
-
-            return;
-        }
-
-        $repository->put($this->generationKey($tags), (string) Str::uuid(), self::GENERATION_TTL);
+        Cache::store('shipping-rate-cache')->put($this->generationKey($tags), (string) Str::uuid(), self::GENERATION_TTL);
     }
 
     public function invalidateConfiguration(): void
     {
-        Cache::store()->put(self::CONFIG_GENERATION_KEY, (string) Str::uuid(), self::GENERATION_TTL);
+        Cache::store('shipping-rate-cache')->put(self::CONFIG_GENERATION_KEY, (string) Str::uuid(), self::GENERATION_TTL);
     }
 
     public function invalidateOwner(?string $ownerType, string | int | null $ownerId): void
@@ -98,24 +84,28 @@ final class RateCache
 
     public function forgetFailure(string $key): void
     {
-        Cache::store()->forget($key);
+        Cache::store('shipping-rate-cache')->forget($key);
     }
 
     public function recordFailure(string $key, int $ttl): void
     {
-        $repository = Cache::store();
+        $store = Cache::store('shipping-rate-cache')->getStore();
 
         try {
-            Cache::lock($key . ':lock', 5)->block(2, function () use ($repository, $key, $ttl): void {
-                $repository->put($key, (int) $repository->get($key, 0) + 1, $ttl);
-            });
-        } catch (BadMethodCallException | LockTimeoutException) {
-            $repository->put($key, (int) $repository->get($key, 0) + 1, $ttl);
+            if ($store instanceof LockProvider) {
+                $store->lock($key . ':lock', 5)->block(2, function () use ($key, $ttl): void {
+                    Cache::store('shipping-rate-cache')->put($key, (int) Cache::store('shipping-rate-cache')->get($key, 0) + 1, $ttl);
+                });
+            } else {
+                Cache::store('shipping-rate-cache')->put($key, (int) Cache::store('shipping-rate-cache')->get($key, 0) + 1, $ttl);
+            }
+        } catch (LockTimeoutException) {
+            Cache::store('shipping-rate-cache')->put($key, (int) Cache::store('shipping-rate-cache')->get($key, 0) + 1, $ttl);
         }
     }
 
     public function failures(string $key): int
     {
-        return (int) Cache::store()->get($key, 0);
+        return (int) Cache::store('shipping-rate-cache')->get($key, 0);
     }
 }
