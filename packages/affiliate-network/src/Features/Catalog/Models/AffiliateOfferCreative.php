@@ -34,7 +34,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property int $sort_order
  * @property array<string, mixed>|null $metadata
  */
-class AffiliateOfferCreative extends Model implements Auditable, HasMedia
+final class AffiliateOfferCreative extends Model implements Auditable, HasMedia
 {
     use HasCommerceAudit;
 
@@ -77,13 +77,7 @@ class AffiliateOfferCreative extends Model implements Auditable, HasMedia
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('affiliate-network.database.tables', []);
-        $prefix = config('affiliate-network.database.table_prefix', 'affiliate_network_');
-
-        return $tables['offer_creatives'] ?? $prefix . 'offer_creatives';
-    }
+    protected $table = 'affiliate_network_offer_creatives';
 
     /**
      * @return BelongsTo<AffiliateOffer, $this>

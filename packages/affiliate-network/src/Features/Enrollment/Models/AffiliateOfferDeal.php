@@ -31,7 +31,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property bool $is_active
  * @property string|null $notes
  */
-class AffiliateOfferDeal extends Model implements Auditable
+final class AffiliateOfferDeal extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasFactory;
@@ -68,13 +68,7 @@ class AffiliateOfferDeal extends Model implements Auditable
         'notes',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('affiliate-network.database.tables', []);
-        $prefix = config('affiliate-network.database.table_prefix', 'affiliate_network_');
-
-        return $tables['offer_deals'] ?? $prefix . 'offer_deals';
-    }
+    protected $table = 'affiliate_network_offer_deals';
 
     /**
      * @return BelongsTo<Model, $this>

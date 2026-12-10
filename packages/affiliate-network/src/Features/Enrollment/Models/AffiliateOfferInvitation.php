@@ -29,7 +29,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonImmutable|null $revoked_at
  * @property array<string, mixed>|null $metadata
  */
-class AffiliateOfferInvitation extends Model implements Auditable
+final class AffiliateOfferInvitation extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasFactory;
@@ -64,13 +64,7 @@ class AffiliateOfferInvitation extends Model implements Auditable
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('affiliate-network.database.tables', []);
-        $prefix = config('affiliate-network.database.table_prefix', 'affiliate_network_');
-
-        return $tables['offer_invitations'] ?? $prefix . 'offer_invitations';
-    }
+    protected $table = 'affiliate_network_offer_invitations';
 
     /**
      * @return BelongsTo<Model, $this>

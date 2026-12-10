@@ -35,7 +35,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
-class AffiliateOfferApplication extends Model implements Auditable
+final class AffiliateOfferApplication extends Model implements Auditable
 {
     use HasCommerceAudit;
 
@@ -76,13 +76,7 @@ class AffiliateOfferApplication extends Model implements Auditable
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('affiliate-network.database.tables', []);
-        $prefix = config('affiliate-network.database.table_prefix', 'affiliate_network_');
-
-        return $tables['offer_applications'] ?? $prefix . 'offer_applications';
-    }
+    protected $table = 'affiliate_network_offer_applications';
 
     /**
      * @return BelongsTo<Model, $this>

@@ -25,7 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
-class CreatorPostbackEndpoint extends Model
+final class CreatorPostbackEndpoint extends Model
 {
     use HasFactory;
     use HasUuids;
@@ -47,13 +47,7 @@ class CreatorPostbackEndpoint extends Model
         'is_active',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('affiliate-network.database.tables', []);
-        $prefix = config('affiliate-network.database.table_prefix', 'affiliate_network_');
-
-        return $tables['creator_postbacks'] ?? $prefix . 'creator_postbacks';
-    }
+    protected $table = 'affiliate_network_creator_postbacks';
 
     protected function casts(): array
     {

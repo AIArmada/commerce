@@ -55,7 +55,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read Model|null $offer
  * @property-read Model|null $site
  */
-class NetworkConversionLeg extends Model implements Auditable
+final class NetworkConversionLeg extends Model implements Auditable
 {
     use HasCommerceAudit;
 
@@ -119,13 +119,7 @@ class NetworkConversionLeg extends Model implements Auditable
         'occurred_at',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('affiliate-network.database.tables', []);
-        $prefix = config('affiliate-network.database.table_prefix', 'affiliate_network_');
-
-        return $tables['conversion_legs'] ?? $prefix . 'conversion_legs';
-    }
+    protected $table = 'affiliate_network_conversion_legs';
 
     /**
      * @return BelongsTo<Model, $this>

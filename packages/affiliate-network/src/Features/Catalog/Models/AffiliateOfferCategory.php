@@ -35,7 +35,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read Collection<int, AffiliateOfferCategory> $children
  * @property-read Collection<int, AffiliateOffer> $offers
  */
-class AffiliateOfferCategory extends Model implements Auditable
+final class AffiliateOfferCategory extends Model implements Auditable
 {
     use HasCommerceAudit;
 
@@ -66,13 +66,7 @@ class AffiliateOfferCategory extends Model implements Auditable
         'is_active',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('affiliate-network.database.tables', []);
-        $prefix = config('affiliate-network.database.table_prefix', 'affiliate_network_');
-
-        return $this->table ?? ($tables['offer_categories'] ?? $prefix . 'offer_categories');
-    }
+    protected $table = 'affiliate_network_offer_categories';
 
     /**
      * @return MorphTo<Model, $this>

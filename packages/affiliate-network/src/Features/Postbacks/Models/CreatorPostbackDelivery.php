@@ -29,7 +29,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable $updated_at
  * @property-read CreatorPostbackEndpoint|null $endpoint
  */
-class CreatorPostbackDelivery extends Model
+final class CreatorPostbackDelivery extends Model
 {
     use HasFactory;
     use HasUuids;
@@ -53,13 +53,7 @@ class CreatorPostbackDelivery extends Model
         'delivered_at',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('affiliate-network.database.tables', []);
-        $prefix = config('affiliate-network.database.table_prefix', 'affiliate_network_');
-
-        return $tables['postback_deliveries'] ?? $prefix . 'postback_deliveries';
-    }
+    protected $table = 'affiliate_network_postback_deliveries';
 
     /**
      * @return BelongsTo<CreatorPostbackEndpoint, $this>

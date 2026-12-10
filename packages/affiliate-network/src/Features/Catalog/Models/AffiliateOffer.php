@@ -75,7 +75,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonImmutable $updated_at
  * @property-read Collection<int, AffiliateOfferCreative> $creatives
  */
-class AffiliateOffer extends Model implements Auditable
+final class AffiliateOffer extends Model implements Auditable
 {
     use HasCommerceAudit;
 
@@ -144,13 +144,7 @@ class AffiliateOffer extends Model implements Auditable
         'total_payout_cap_minor',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('affiliate-network.database.tables', []);
-        $prefix = config('affiliate-network.database.table_prefix', 'affiliate_network_');
-
-        return $tables['offers'] ?? $prefix . 'offers';
-    }
+    protected $table = 'affiliate_network_offers';
 
     /**
      * @return BelongsTo<Model, $this>

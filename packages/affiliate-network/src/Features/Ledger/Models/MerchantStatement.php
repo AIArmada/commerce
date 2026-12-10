@@ -43,7 +43,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
-class MerchantStatement extends Model implements Auditable
+final class MerchantStatement extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasFactory;
@@ -80,13 +80,7 @@ class MerchantStatement extends Model implements Auditable
         'metadata',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('affiliate-network.database.tables', []);
-        $prefix = config('affiliate-network.database.table_prefix', 'affiliate_network_');
-
-        return $tables['merchant_statements'] ?? $prefix . 'merchant_statements';
-    }
+    protected $table = 'affiliate_network_merchant_statements';
 
     /**
      * @return BelongsTo<Model, $this>
