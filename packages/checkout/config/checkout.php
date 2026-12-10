@@ -6,13 +6,6 @@ use AIArmada\Customers\Models\Customer;
 use AIArmada\Orders\Models\Order;
 
 return [
-    'database' => [
-        'table_prefix' => env('CHECKOUT_TABLE_PREFIX', env('COMMERCE_TABLE_PREFIX', '')),
-        'tables' => [
-            'checkout_sessions' => 'checkout_sessions',
-        ],
-    ],
-
     'defaults' => [
         'currency' => env('CHECKOUT_CURRENCY', 'MYR'),
         'session_ttl' => 60 * 60 * 24, // 24 hours

@@ -21,14 +21,6 @@ final class TestCapacityCheckoutProvider implements ScopedCapacityCheckoutProvid
     }
 }
 
-final class UnwritableCapacityCheckoutSession extends CheckoutSession
-{
-    public function save(array $options = []): bool
-    {
-        throw new RuntimeException('Session storage unavailable');
-    }
-}
-
 beforeEach(function (): void {
     app()->register(InventoryServiceProvider::class);
     app()->instance(ScopedCapacityCheckoutProviderInterface::class, new TestCapacityCheckoutProvider);
@@ -77,8 +69,9 @@ it('commits selected capacity to the created order and never cancels it as a tem
 
 it('immediately releases a hold when checkout cannot persist its reference', function (): void {
     $capacity = app(ScopedCapacityReservationServiceInterface::class);
-    $session = new UnwritableCapacityCheckoutSession;
+    $session = new CheckoutSession;
     $session->setAttribute('id', (string) Str::uuid());
+    CheckoutSession::saving(static fn (): bool => false);
 
     $result = (new ReserveScopedCapacityStep)->handle($session);
 

@@ -13,18 +13,6 @@ After publishing the config file, you can customize the checkout behavior.
 return [
     /*
     |--------------------------------------------------------------------------
-    | Database Configuration
-    |--------------------------------------------------------------------------
-    */
-    'database' => [
-        'table_prefix' => env('CHECKOUT_TABLE_PREFIX', env('COMMERCE_TABLE_PREFIX', '')),
-        'tables' => [
-            'checkout_sessions' => 'checkout_sessions',
-        ],
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
     | Default Settings
     |--------------------------------------------------------------------------
     */
@@ -286,10 +274,10 @@ Checkout document generation is disabled by default. The `dispatch_documents` st
 
 ### Database Settings
 
-| Key | Type | Default | Description |
-|-----|------|---------|-------------|
-| `database.table_prefix` | string | `''` | Prefix for database tables |
-| `database.tables.checkout_sessions` | string | `checkout_sessions` | Sessions table name |
+The sessions table name is the canonical literal `checkout_sessions`, shared by the model and the migration. There is no `database` config section and no table remapping.
+
+> [!warning]
+> Breaking change: installs that published the old `checkout.database.table_prefix` / `checkout.database.tables.checkout_sessions` keys must rename their tables to `checkout_sessions` before upgrading. The published config keys are ignored and removed.
 
 ### Default Settings
 

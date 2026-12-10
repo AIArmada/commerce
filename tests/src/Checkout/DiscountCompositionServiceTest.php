@@ -8,18 +8,20 @@ use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Runtime\DiscountProvider;
 use AIArmada\Checkout\Services\DiscountCompositionService;
 
-function mockSession(int $subtotal = 10000): CheckoutSession
+function discountSession(int $subtotal = 10000): CheckoutSession
 {
-    $session = Mockery::mock(CheckoutSession::class)->shouldIgnoreMissing();
-    $session->shouldReceive('getAttribute')->with('subtotal')->andReturn($subtotal);
-    $session->shouldReceive('getAttribute')->with('discount_data')->andReturn([]);
-    $session->shouldReceive('getAttribute')->with('cart_snapshot')->andReturn([]);
+    $session = new CheckoutSession;
+    $session->forceFill([
+        'subtotal' => $subtotal,
+        'discount_data' => [],
+        'cart_snapshot' => [],
+    ]);
 
     return $session;
 }
 
 it('allocates proposals within cap and caps total at eligible subtotal', function (): void {
-    $session = mockSession(10000);
+    $session = discountSession(10000);
 
     $provider = new class implements DiscountProvider
     {
@@ -58,7 +60,7 @@ it('allocates proposals within cap and caps total at eligible subtotal', functio
 });
 
 it('deterministic allocation by priority, provider key, candidate key', function (): void {
-    $session = mockSession(5000);
+    $session = discountSession(5000);
 
     $providerA = new class implements DiscountProvider
     {
@@ -109,7 +111,7 @@ it('deterministic allocation by priority, provider key, candidate key', function
 });
 
 it('zero subtotal produces no allocations', function (): void {
-    $session = mockSession(0);
+    $session = discountSession(0);
 
     $provider = new class implements DiscountProvider
     {
@@ -139,7 +141,7 @@ it('zero subtotal produces no allocations', function (): void {
 });
 
 it('no providers returns empty result', function (): void {
-    $session = mockSession();
+    $session = discountSession();
 
     $service = new DiscountCompositionService([]);
     $result = $service->evaluate($session, []);
@@ -149,7 +151,7 @@ it('no providers returns empty result', function (): void {
 });
 
 it('commit delegates to providers by accepted proposals', function (): void {
-    $session = mockSession();
+    $session = discountSession();
 
     $provider = new class implements DiscountProvider
     {
@@ -190,7 +192,7 @@ it('commit delegates to providers by accepted proposals', function (): void {
 });
 
 it('releases earlier provider commitments when a later provider commit fails', function (): void {
-    $session = mockSession();
+    $session = discountSession();
     $released = [];
 
     $firstProvider = new class($released) implements DiscountProvider
@@ -251,7 +253,7 @@ it('releases earlier provider commitments when a later provider commit fails', f
 });
 
 it('release delegates commitments to providers', function (): void {
-    $session = mockSession();
+    $session = discountSession();
 
     $released = [];
     $provider = new class($released) implements DiscountProvider
@@ -293,7 +295,7 @@ it('release delegates commitments to providers', function (): void {
 });
 
 it('allocates promotions first then vouchers when both exceed cap', function (): void {
-    $session = mockSession(10000);
+    $session = discountSession(10000);
 
     $promotionProvider = new class implements DiscountProvider
     {
@@ -347,7 +349,7 @@ it('allocates promotions first then vouchers when both exceed cap', function ():
 });
 
 it('continues allocating nonmonetary free shipping after the monetary cap is exhausted', function (): void {
-    $session = mockSession(10000);
+    $session = discountSession(10000);
 
     $provider = new class implements DiscountProvider
     {

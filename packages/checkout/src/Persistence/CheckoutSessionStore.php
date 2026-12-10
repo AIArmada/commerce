@@ -153,7 +153,7 @@ final readonly class CheckoutSessionStore
 
     public static function incrementAttempt(CheckoutSession $session, string $gateway, int $retryLimit): int
     {
-        return $session->newQuery()
+        return CheckoutSession::query()
             ->whereKey($session->getKey())
             ->where('payment_attempts', '<', $retryLimit)
             ->update([

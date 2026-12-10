@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Models;
 
+use AIArmada\Checkout\Concerns\HasStates;
 use AIArmada\Checkout\Data\StepStatus;
 use AIArmada\Checkout\States\Cancelled;
 use AIArmada\Checkout\States\CheckoutState;
@@ -21,7 +22,6 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
-use Spatie\ModelStates\HasStates;
 
 /**
  * @property string $id
@@ -59,13 +59,15 @@ use Spatie\ModelStates\HasStates;
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
-class CheckoutSession extends Model
+final class CheckoutSession extends Model
 {
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasStates;
     use HasUuids;
     use LogsCommerceActivity;
+
+    protected $table = 'checkout_sessions';
 
     protected static string $ownerScopeConfigKey = 'checkout.owner';
 
@@ -98,14 +100,6 @@ class CheckoutSession extends Model
         'tax_total' => 0,
         'grand_total' => 0,
     ];
-
-    public function getTable(): string
-    {
-        $tables = config('checkout.database.tables', []);
-        $prefix = config('checkout.database.table_prefix', '');
-
-        return $tables['checkout_sessions'] ?? $prefix . 'checkout_sessions';
-    }
 
     /**
      * @return BelongsTo<Customer, $this>

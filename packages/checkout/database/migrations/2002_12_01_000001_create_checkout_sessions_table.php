@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = $this->getTableName();
+        $tableName = 'checkout_sessions';
         Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
 
@@ -66,13 +66,5 @@ return new class extends Migration
         $connection->statement(
             "CREATE INDEX checkout_sessions_event_intent_idx ON {$table} ((payment_data->'event_checkout'->>'idempotency_key'), (payment_data->'checkout_actor'->>'type'), (payment_data->'checkout_actor'->>'id'), owner_type, owner_id) WHERE (payment_data->'event_checkout'->>'idempotency_key') IS NOT NULL",
         );
-    }
-
-    private function getTableName(): string
-    {
-        $tables = config('checkout.database.tables', []);
-        $prefix = config('checkout.database.table_prefix', '');
-
-        return $tables['checkout_sessions'] ?? $prefix . 'checkout_sessions';
     }
 };
