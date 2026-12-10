@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('persons.database.tables.affiliation_roles', 'affiliation_roles'), function (Blueprint $table): void {
+        Schema::create('affiliation_roles', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('affiliation_id')->index();
             $table->string('role_name', 150);

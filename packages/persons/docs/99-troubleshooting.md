@@ -34,14 +34,7 @@ Relation::morphMap(['person' => Person::class]);
 
 ## Table name collisions with other packages
 
-Each table name is configurable via `persons.database.tables.*` or env vars (`PERSONS_TABLE_PERSONS`, etc.). Set a unique prefix:
-
-```php
-// config/persons.php
-'database' => [
-    'table_prefix' => 'myapp_',
-],
-```
+Table names are canonical literals (`persons`, `person_names`, `titles`, and so on) and cannot be remapped through config. To avoid collisions with another package, run persons on a database connection with a table prefix, or rename the tables and point that connection at the renamed schema.
 
 ## Slug and primary uniqueness indexes
 

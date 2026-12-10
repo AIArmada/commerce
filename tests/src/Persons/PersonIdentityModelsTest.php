@@ -492,8 +492,7 @@ describe('person identity models', function (): void {
     });
 
     it('has uuid primary keys in all migrated person tables', function (): void {
-        $tables = config('persons.database.tables');
-        expect($tables)->not->toBeEmpty();
+        $tables = ['persons', 'person_names', 'title_categories', 'titles', 'title_issuers', 'title_assignments', 'credential_definitions', 'credential_assignments', 'affiliations', 'affiliation_roles'];
 
         foreach ($tables as $table) {
             $id = collect(Schema::getColumns($table))->firstWhere('name', 'id');

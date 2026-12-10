@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('persons.database.tables.credential_definitions', 'credential_definitions'), function (Blueprint $table): void {
+        Schema::create('credential_definitions', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('name', 200);
             $table->string('short_form', 50)->nullable();

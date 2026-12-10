@@ -67,6 +67,8 @@ class Person extends Model implements Sortable
     use ParsesPostgresTimestamps;
     use SortableTrait;
 
+    protected $table = 'persons';
+
     /** @var array<string, mixed> */
     public array $sortable = [
         'order_column_name' => 'order_column',
@@ -110,11 +112,6 @@ class Person extends Model implements Sortable
         static::deleting(function (Person $person): void {
             app(PersonDependentsCleaner::class)->cleanup((string) $person->getKey(), $person->getMorphClass());
         });
-    }
-
-    public function getTable(): string
-    {
-        return config('persons.database.tables.persons', 'persons');
     }
 
     protected function casts(): array

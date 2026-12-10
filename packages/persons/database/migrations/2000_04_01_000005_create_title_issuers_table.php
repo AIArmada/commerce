@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('persons.database.tables.title_issuers', 'title_issuers'), function (Blueprint $table): void {
+        Schema::create('title_issuers', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('country_id')->nullable()->index();
             $table->uuid('institution_id')->nullable()->index();

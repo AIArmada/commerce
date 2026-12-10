@@ -12,23 +12,14 @@ php artisan vendor:publish --tag="persons-config"
 
 ## Table names
 
-All table names are configurable. They default to the value of
-`PERSONS_TABLE_PREFIX` (empty by default), and each table can be overridden
-individually:
+Table names are canonical literals shared by the models, relations, and
+migrations (`persons`, `person_names`, `title_categories`, `titles`,
+`title_issuers`, `title_assignments`, `credential_definitions`,
+`credential_assignments`, `affiliations`, `affiliation_roles`). There is no
+`database` config section and no table remapping.
 
-```php
-'database' => [
-    'table_prefix' => '',
-    'tables' => [
-        'persons' => env('PERSONS_TABLE_PERSONS', $tablePrefix . 'persons'),
-        'person_names' => env('PERSONS_TABLE_PERSON_NAMES', $tablePrefix . 'person_names'),
-        // ...
-    ],
-],
-```
-
-The published config uses `PERSONS_TABLE_PREFIX` as the fallback for every table,
-while the per-table variables take precedence.
+> [!warning]
+> Breaking change: installs that published the old `persons.database.table_prefix` / `persons.database.tables.*` keys must rename their tables to the canonical names (or point a connection prefix at them) before upgrading. The published config keys are ignored and removed.
 
 ## JSONB columns
 
@@ -36,7 +27,7 @@ All database JSON columns use PostgreSQL JSONB.
 
 ## Model overrides
 
-The host application may subclass package models. `Person` is resolved through `AIArmada\Persons\Support\ModelResolver`:
+The host application may subclass `Person`, the shared identity root. `Person` is resolved through `AIArmada\Persons\Support\ModelResolver`. The feature models (`PersonName`, `Title`, `TitleCategory`, `TitleIssuer`, `TitleAssignment`, `CredentialDefinition`, `CredentialAssignment`, `Affiliation`, `AffiliationRole`) are final and cannot be subclassed:
 
 ```php
 'models' => [

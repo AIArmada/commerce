@@ -10,8 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('persons.database.tables.persons', 'persons');
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('persons', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('name');
             $table->string('family_name', 100)->nullable();
@@ -45,7 +44,7 @@ return new class extends Migration
         $connection->statement(sprintf(
             'CREATE UNIQUE INDEX %s ON %s (%s) WHERE %s IS NOT NULL',
             $grammar->wrap('persons_slug_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrapTable('persons'),
             $grammar->wrap('slug'),
             $grammar->wrap('slug'),
         ));

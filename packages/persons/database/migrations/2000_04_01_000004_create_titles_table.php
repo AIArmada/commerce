@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('persons.database.tables.titles', 'titles'), function (Blueprint $table): void {
+        Schema::create('titles', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('category_id')->index();
             $table->string('name', 100);

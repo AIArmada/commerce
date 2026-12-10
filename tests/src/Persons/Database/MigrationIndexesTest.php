@@ -58,7 +58,7 @@ it('keeps primary application guards and rejects direct duplicate writes', funct
 });
 
 it('generates affiliation UUIDs directly in PostgreSQL and enforces primary uniqueness', function (): void {
-    $table = (string) config('persons.database.tables.affiliations', 'affiliations');
+    $table = 'affiliations';
     $attributes = [
         'affiliatable_type' => (new Person)->getMorphClass(),
         'affiliatable_id' => (string) Str::uuid(),

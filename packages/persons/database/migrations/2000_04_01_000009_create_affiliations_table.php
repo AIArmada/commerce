@@ -11,12 +11,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = (string) config('persons.database.tables.affiliations', 'affiliations');
         $connection = Schema::getConnection();
         $grammar = $connection->getQueryGrammar();
         $columns = ['affiliatable_type', 'affiliatable_id'];
 
-        Schema::create($tableName, function (Blueprint $table): void {
+        Schema::create('affiliations', function (Blueprint $table): void {
             $table->uuid('id')->default(DB::raw('gen_random_uuid()'))->primary();
             $table->string('affiliatable_type');
             $table->uuid('affiliatable_id');
@@ -35,7 +34,7 @@ return new class extends Migration
         $connection->statement(sprintf(
             'CREATE UNIQUE INDEX %s ON %s (%s) WHERE %s IS TRUE',
             $grammar->wrap('affiliations_primary_unique'),
-            $grammar->wrapTable($tableName),
+            $grammar->wrapTable('affiliations'),
             implode(', ', array_map($grammar->wrap(...), $columns)),
             $grammar->wrap('is_primary'),
         ));
