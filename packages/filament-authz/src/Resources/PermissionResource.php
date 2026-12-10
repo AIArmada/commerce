@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAuthz\Resources;
 
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
-use AIArmada\Authz\Features\Authorization\Concerns\ScopesAuthzTenancy;
-use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
-use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Support\UserRoleChecker;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAuthz\Resources\PermissionResource\Pages;
 use AIArmada\FilamentAuthz\Support\DeleteAuthzDefinitions;
 use Filament\Actions;
@@ -38,8 +36,6 @@ use Spatie\Permission\PermissionRegistrar;
 
 class PermissionResource extends Resource
 {
-    use ScopesAuthzTenancy;
-
     protected static ?string $model = null;
 
     protected static ?string $recordTitleAttribute = 'name';
@@ -51,7 +47,7 @@ class PermissionResource extends Resource
 
     public static function getModel(): string
     {
-        return config('permission.models.permission', Permission::class);
+        return ModelClassGuard::assertModelClass(app(RoleAdministrationApi::class)->permissionModelClass());
     }
 
     public static function canViewAny(): bool
@@ -379,11 +375,7 @@ class PermissionResource extends Resource
             return [];
         }
 
-        return AuthzScope::query()
-            ->whereIn('id', $scopeIds)
-            ->pluck('label', 'id')
-            ->mapWithKeys(static fn (mixed $label, mixed $id): array => [(string) $id => (string) $label])
-            ->all();
+        return app(RoleAdministrationApi::class)->scopeLabels($scopeIds);
     }
 
     /**

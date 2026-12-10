@@ -4,27 +4,101 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAuthz;
 
-use AIArmada\Authz\Features\Authorization\Authz as BaseAuthz;
+use AIArmada\Authz\Features\Authorization\Api\AuthorizationApi;
+use AIArmada\Authz\Services\PermissionKeyBuilder;
 use AIArmada\Authz\Support\UserRoleChecker;
 use AIArmada\Authz\Support\UserWildcardPermissions;
 use AIArmada\FilamentAuthz\Support\PanelExclusions;
+use Closure;
 use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Filament\Panel;
 use Filament\Resources\Resource;
 use Filament\Widgets\Widget;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Spatie\Permission\PermissionRegistrar;
 
-class Authz extends BaseAuthz
+class Authz implements AuthorizationApi
 {
+    protected ?Closure $customPermissionKeyBuilder = null;
+
+    public function __construct(
+        protected PermissionKeyBuilder $keyBuilder,
+        protected AuthorizationApi $core,
+    ) {}
+
     /** @var array<string, Collection<int, mixed>> */
     protected array $discoveryCache = [];
 
     /** @var array<string, array<string, string|null>> */
     protected array $permissionCache = [];
+
+    public function buildPermissionKeyUsing(Closure $callback): static
+    {
+        $this->customPermissionKeyBuilder = $callback;
+
+        return $this;
+    }
+
+    public function buildPermissionKey(string $subject, string $action): string
+    {
+        if ($this->customPermissionKeyBuilder !== null) {
+            return ($this->customPermissionKeyBuilder)($subject, $action);
+        }
+
+        return $this->keyBuilder->build($subject, $action);
+    }
+
+    /** @return array<string, string> */
+    public function getCustomPermissions(): array
+    {
+        return $this->core->getCustomPermissions();
+    }
+
+    public function resolveScopeId(mixed $scope): string | int | null
+    {
+        return $this->core->resolveScopeId($scope);
+    }
+
+    /**
+     * @param  object|null  $user  Authorizable user object whose cached permission state resets around the callback.
+     */
+    public function withScope(mixed $scope, callable $callback, ?object $user = null): mixed
+    {
+        return $this->core->withScope($scope, $callback, $user);
+    }
+
+    /**
+     * @param  object  $user  Authorizable user object checked against the ability.
+     */
+    public function userCanInScope(object $user, string $ability, mixed $scope): bool
+    {
+        return $this->core->userCanInScope($user, $ability, $scope);
+    }
+
+    /**
+     * @param  object  $user  Authorizable user object checked against the ability.
+     */
+    public function userHasPermissionAcrossScopes(object $user, string $ability): bool
+    {
+        return $this->core->userHasPermissionAcrossScopes($user, $ability);
+    }
+
+    public function shouldScopeRecordsToTenant(): bool
+    {
+        return $this->core->shouldScopeRecordsToTenant();
+    }
+
+    /**
+     * @return Closure(Builder): Builder
+     */
+    public function tenantRecordScope(): Closure
+    {
+        return $this->core->tenantRecordScope();
+    }
 
     public function getResources(?Panel $panel = null): Collection
     {
@@ -148,7 +222,7 @@ class Authz extends BaseAuthz
 
     public function clearCache(): void
     {
-        parent::clearCache();
+        $this->core->clearCache();
         $this->discoveryCache = [];
         $this->permissionCache = [];
     }

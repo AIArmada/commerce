@@ -56,7 +56,7 @@ interface RoleAdministrationApi
     public function scopeTable(): string;
 
     /**
-     * @param  list<string>  $scopeIds
+     * @param  array<int, string>  $scopeIds
      * @return array<string, string>
      */
     public function scopeLabels(array $scopeIds): array;

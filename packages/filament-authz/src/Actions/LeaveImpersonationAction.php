@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAuthz\Actions;
 
 use AIArmada\Authz\Features\Impersonation\Api\ImpersonationApi;
-use AIArmada\Authz\Features\Impersonation\Support\BackToUrlSanitizer;
 use Filament\Actions\Action;
 use Filament\Navigation\MenuItem;
 use Filament\Notifications\Notification;
@@ -36,7 +35,7 @@ final readonly class LeaveImpersonationAction
                     return;
                 }
 
-                $action->redirect(BackToUrlSanitizer::sanitize($backTo), navigate: false);
+                $action->redirect($manager->sanitizeBackToUrl($backTo), navigate: false);
             });
     }
 

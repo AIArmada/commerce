@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAuthz\Actions;
 
 use AIArmada\Authz\Features\Impersonation\Api\ImpersonationApi;
-use AIArmada\Authz\Features\Impersonation\Support\BackToUrlSanitizer;
 use AIArmada\Authz\Support\UserRoleChecker;
 use AIArmada\FilamentAuthz\Support\ImpersonationActorAuth;
 use Filament\Actions\Action;
@@ -138,7 +137,7 @@ final readonly class ImpersonateAction
             return false;
         }
 
-        $action->redirect(BackToUrlSanitizer::sanitize($backTo), navigate: false);
+        $action->redirect($manager->sanitizeBackToUrl($backTo), navigate: false);
 
         return true;
     }

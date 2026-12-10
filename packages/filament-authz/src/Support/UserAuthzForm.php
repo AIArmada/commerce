@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAuthz\Support;
 
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
-use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\FilamentAuthz\Resources\RoleResource;
 use Filament\Forms\Components\Select;
@@ -338,11 +337,7 @@ final class UserAuthzForm
             return [];
         }
 
-        return AuthzScope::query()
-            ->whereIn('id', $scopeIds)
-            ->pluck('label', 'id')
-            ->mapWithKeys(static fn (mixed $label, mixed $id): array => [(string) $id => (string) $label])
-            ->all();
+        return app(RoleAdministrationApi::class)->scopeLabels($scopeIds);
     }
 
     /**

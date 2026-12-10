@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAuthz\Resources;
 
 use AIArmada\Authz\Features\Impersonation\Api\ImpersonationApi;
-use AIArmada\Authz\Features\Impersonation\Queries\ImpersonationScopeGuard;
 use AIArmada\Authz\Support\UserRoleChecker;
 use AIArmada\FilamentAuthz\Facades\FilamentAuthz;
 use AIArmada\FilamentAuthz\Resources\UserResource\Pages;
 use AIArmada\FilamentAuthz\Support\UserAuthzForm;
 use AIArmada\FilamentAuthz\Tables\Actions\ImpersonateTableAction;
+use Closure;
 use DateTimeZone;
 use Filament\Actions;
 use Filament\Forms;
@@ -79,7 +79,10 @@ class UserResource extends Resource
             $query->with('roles');
         }
 
-        return ImpersonationScopeGuard::applyScopeToUserQuery($query);
+        /** @var Closure(Builder): Builder $userScope */
+        $userScope = app(ImpersonationApi::class)->userQueryScope();
+
+        return $userScope($query);
     }
 
     public static function canViewAny(): bool

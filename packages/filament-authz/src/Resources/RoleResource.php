@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAuthz\Resources;
 
+use AIArmada\Authz\Features\Authorization\Api\AuthorizationApi;
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
-use AIArmada\Authz\Features\Authorization\Concerns\ScopesAuthzTenancy;
-use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Authz\Support\UserRoleChecker;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentAuthz\FilamentAuthzPlugin;
 use AIArmada\FilamentAuthz\Resources\RoleResource\Concerns\HasAuthzFormComponents;
 use AIArmada\FilamentAuthz\Resources\RoleResource\Pages;
@@ -30,7 +30,6 @@ use Spatie\Permission\PermissionRegistrar;
 class RoleResource extends Resource
 {
     use HasAuthzFormComponents;
-    use ScopesAuthzTenancy;
 
     protected static ?string $model = null;
 
@@ -41,7 +40,9 @@ class RoleResource extends Resource
         $query = parent::getEloquentQuery();
 
         if (! config('filament-authz.central_app', false)) {
-            $query = static::applyTenantScope($query);
+            /** @var Closure(Builder): Builder $tenantScope */
+            $tenantScope = app(AuthorizationApi::class)->tenantRecordScope();
+            $query = $tenantScope($query);
         }
 
         if (config('authz.scopes.enabled', false)
@@ -55,7 +56,7 @@ class RoleResource extends Resource
 
     public static function getModel(): string
     {
-        return config('permission.models.role', Role::class);
+        return ModelClassGuard::assertModelClass(app(RoleAdministrationApi::class)->roleModelClass());
     }
 
     public static function getModelLabel(): string
@@ -102,7 +103,7 @@ class RoleResource extends Resource
             return false;
         }
 
-        if (! config('filament-authz.central_app', false) && static::shouldScopeToTenant()) {
+        if (! config('filament-authz.central_app', false) && app(AuthorizationApi::class)->shouldScopeRecordsToTenant()) {
             $teamsKey = (string) app(PermissionRegistrar::class)->teamsKey;
             $active = getPermissionsTeamId();
             $recordScope = $record->getAttribute($teamsKey);
@@ -178,7 +179,7 @@ class RoleResource extends Resource
         }
 
         $key = $registrar->teamsKey;
-        if (! config('filament-authz.central_app', false) && static::shouldScopeToTenant()) {
+        if (! config('filament-authz.central_app', false) && app(AuthorizationApi::class)->shouldScopeRecordsToTenant()) {
             $active = $registrar->getPermissionsTeamId();
             if (array_key_exists($key, $data) && (string) $data[$key] !== (string) $active) {
                 throw new AuthorizationException('The role scope must match the active tenant.');

@@ -36,5 +36,6 @@ interface AuthorizationApi
 
     public function shouldScopeRecordsToTenant(): bool;
 
+    /** @return Closure(\Illuminate\Database\Eloquent\Builder): \Illuminate\Database\Eloquent\Builder */
     public function tenantRecordScope(): Closure;
 }

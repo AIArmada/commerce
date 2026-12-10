@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAuthz\Resources\RoleResource\Schemas;
 
-use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
+use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
 use AIArmada\FilamentAuthz\FilamentAuthzPlugin;
 use Closure;
 use Filament\Forms;
@@ -73,7 +73,7 @@ final class RoleForm
                 ->searchable()
                 ->preload()
                 ->nullable()
-                ->exists(table: (new AuthzScope)->getTable(), column: 'id')
+                ->exists(table: app(RoleAdministrationApi::class)->scopeTable(), column: 'id')
                 ->in(static fn (): ?array => ($configured = self::getConfiguredScopeOptions()) === null ? null : array_keys($configured))
                 ->helperText(__('filament-authz::filament-authz.form.scope_helper'));
         }
@@ -100,10 +100,7 @@ final class RoleForm
             return $configured;
         }
 
-        return AuthzScope::query()
-            ->orderBy('label')
-            ->pluck('label', 'id')
-            ->all();
+        return app(RoleAdministrationApi::class)->scopeOptions();
     }
 
     /**

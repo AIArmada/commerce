@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAuthz;
 
+use AIArmada\Authz\Features\Authorization\Api\AuthorizationApi;
 use AIArmada\Authz\Services\PermissionKeyBuilder;
 use AIArmada\Authz\Support\CommandProhibitor;
 use AIArmada\CommerceSupport\Support\AuditableModelRegistry;
@@ -48,7 +49,7 @@ class FilamentAuthzServiceProvider extends PackageServiceProvider
         $this->app->scoped(ImpersonationActorAuth::class);
         $this->app->singleton(EntityDiscoveryService::class);
         $this->app->scoped(Authz::class, function ($app): Authz {
-            return new Authz($app->make(PermissionKeyBuilder::class));
+            return new Authz($app->make(PermissionKeyBuilder::class), $app->make(AuthorizationApi::class));
         });
 
         $this->registerOctaneListeners();

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Authz\Features\Authorization\Api\AuthorizationApi;
 use AIArmada\Authz\Services\PermissionKeyBuilder;
 use AIArmada\FilamentAuthz\Authz;
 use AIArmada\FilamentAuthz\Facades\FilamentAuthz;
@@ -13,7 +14,7 @@ require_once dirname(__DIR__, 3) . '/Support/OctaneEventShims.php';
 
 beforeEach(function (): void {
     $this->keyBuilder = new PermissionKeyBuilder;
-    $this->authz = new Authz($this->keyBuilder);
+    $this->authz = new Authz($this->keyBuilder, app(AuthorizationApi::class));
 });
 
 describe('Authz Service', function (): void {

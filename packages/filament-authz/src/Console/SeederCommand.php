@@ -6,13 +6,10 @@ namespace AIArmada\FilamentAuthz\Console;
 
 use AIArmada\Authz\EntryPoints\Console\Concerns\Prohibitable;
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
-use AIArmada\Authz\Features\Authorization\Models\Permission;
-use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\FilamentAuthz\Facades\FilamentAuthz;
 use Filament\Facades\Filament;
 use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
-use Illuminate\Support\Collection;
 
 use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\info;
@@ -49,10 +46,10 @@ class SeederCommand extends Command
             $this->generatePermissions();
         }
 
-        $permissions = $this->getPermissions();
-        $roles = $this->getRoles();
+        $permissions = app(RoleAdministrationApi::class)->permissionsByGuard();
+        $roles = app(RoleAdministrationApi::class)->rolesWithPermissions();
 
-        if ($permissions->isEmpty() && $roles->isEmpty()) {
+        if ($permissions === [] && $roles === []) {
             warning('No roles or permissions found. Run with --generate to create from entities first.');
 
             return self::FAILURE;
@@ -68,7 +65,7 @@ class SeederCommand extends Command
             }
         }
 
-        $content = $this->generateSeederContent($permissions, $roles, $option);
+        $content = $this->generateSeederContent($permissions, $roles, $option, app(RoleAdministrationApi::class));
 
         $this->files->ensureDirectoryExists(dirname($seederPath));
         $this->files->put($seederPath, $content);
@@ -76,8 +73,8 @@ class SeederCommand extends Command
         $this->newLine();
         note('<fg=green;options=bold>Seeder Generated:</>');
         info("Path: {$seederPath}");
-        info("Permissions: {$permissions->count()}");
-        info("Roles: {$roles->count()}");
+        info('Permissions: ' . array_sum(array_map('count', $permissions)));
+        info('Roles: ' . count($roles));
         $this->newLine();
         info('Run: php artisan db:seed --class=AuthzSeeder');
 
@@ -145,35 +142,16 @@ class SeederCommand extends Command
     }
 
     /**
-     * @return Collection<int, Permission>
+     * @param  array<string, list<string>>  $permissions
+     * @param  array<string, array{guard: string, permissions: list<string>}>  $roles
      */
-    protected function getPermissions(): Collection
+    protected function generateSeederContent(array $permissions, array $roles, string $option, RoleAdministrationApi $api): string
     {
-        return Permission::query()->orderBy('name')->get();
-    }
-
-    /**
-     * @return Collection<int, Role>
-     */
-    protected function getRoles(): Collection
-    {
-        return Role::query()->with('permissions')->orderBy('name')->get();
-    }
-
-    /**
-     * @param  Collection<int, Permission>  $permissions
-     * @param  Collection<int, Role>  $roles
-     */
-    protected function generateSeederContent(Collection $permissions, Collection $roles, string $option): string
-    {
-        $permissionArray = $this->formatPermissionsArray($permissions);
-        $rolesArray = $this->formatRolesArray($roles);
-
         $includePermissions = in_array($option, ['all', 'permissions'], true);
         $includeRoles = in_array($option, ['all', 'roles'], true);
 
-        $permissionsCode = $includePermissions ? $this->generatePermissionsCode($permissionArray) : '';
-        $rolesCode = $includeRoles ? $this->generateRolesCode($rolesArray) : '';
+        $permissionsCode = $includePermissions ? $this->generatePermissionsCode($permissions, $api) : '';
+        $rolesCode = $includeRoles ? $this->generateRolesCode($roles, $api) : '';
 
         return <<<PHP
 <?php
@@ -183,8 +161,6 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
-use AIArmada\Authz\Features\Authorization\Models\Permission;
-use AIArmada\Authz\Features\Authorization\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
@@ -205,53 +181,15 @@ PHP;
     }
 
     /**
-     * @param  Collection<int, Permission>  $permissions
-     * @return array<string, list<string>>
-     */
-    protected function formatPermissionsArray(Collection $permissions): array
-    {
-        $result = [];
-
-        foreach ($permissions as $permission) {
-            $guard = (string) $permission->getAttribute('guard_name');
-
-            if (! isset($result[$guard])) {
-                $result[$guard] = [];
-            }
-
-            $result[$guard][] = $permission->name;
-        }
-
-        return $result;
-    }
-
-    /**
-     * @param  Collection<int, Role>  $roles
-     * @return array<string, array{guard: string, permissions: list<string>}>
-     */
-    protected function formatRolesArray(Collection $roles): array
-    {
-        $result = [];
-
-        foreach ($roles as $role) {
-            $result[$role->name] = [
-                'guard' => (string) $role->getAttribute('guard_name'),
-                'permissions' => array_values($role->permissions->pluck('name')->map(static fn (mixed $name): string => (string) $name)->all()),
-            ];
-        }
-
-        return $result;
-    }
-
-    /**
      * @param  array<string, list<string>>  $permissions
      */
-    protected function generatePermissionsCode(array $permissions): string
+    protected function generatePermissionsCode(array $permissions, RoleAdministrationApi $api): string
     {
         if (empty($permissions)) {
             return '';
         }
 
+        $permissionModel = $api->permissionModelClass();
         $code = "        // Create permissions\n";
 
         foreach ($permissions as $guard => $perms) {
@@ -262,7 +200,7 @@ PHP;
             }
             $code .= "        ];\n\n";
             $code .= "        foreach (\$guardPermissions as \$permission) {\n";
-            $code .= "            Permission::findOrCreate(\$permission, {$guardLiteral});\n";
+            $code .= "            {$permissionModel}::findOrCreate(\$permission, {$guardLiteral});\n";
             $code .= "        }\n\n";
         }
 
@@ -272,19 +210,20 @@ PHP;
     /**
      * @param  array<string, array{guard: string, permissions: list<string>}>  $roles
      */
-    protected function generateRolesCode(array $roles): string
+    protected function generateRolesCode(array $roles, RoleAdministrationApi $api): string
     {
         if (empty($roles)) {
             return '';
         }
 
+        $roleModel = $api->roleModelClass();
         $code = "        // Create roles and assign permissions\n";
 
         foreach ($roles as $roleName => $data) {
             $guard = $data['guard'];
             $permissions = $data['permissions'];
 
-            $code .= '        $role = Role::findOrCreate(' . var_export($roleName, true) . ', ' . var_export($guard, true) . ");\n";
+            $code .= "        \$role = {$roleModel}::findOrCreate(" . var_export($roleName, true) . ', ' . var_export($guard, true) . ");\n";
 
             if (! empty($permissions)) {
                 $code .= "        \$role->syncPermissions([\n";

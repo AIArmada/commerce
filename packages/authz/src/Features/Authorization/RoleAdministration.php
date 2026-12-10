@@ -156,7 +156,7 @@ final readonly class RoleAdministration implements RoleAdministrationApi
     }
 
     /**
-     * @param  list<string>  $scopeIds
+     * @param  array<int, string>  $scopeIds
      * @return array<string, string>
      */
     public function scopeLabels(array $scopeIds): array

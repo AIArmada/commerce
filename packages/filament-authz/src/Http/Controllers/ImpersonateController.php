@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAuthz\Http\Controllers;
 
 use AIArmada\Authz\Features\Impersonation\Api\ImpersonationApi;
-use AIArmada\Authz\Features\Impersonation\Queries\ImpersonationScopeGuard;
-use AIArmada\Authz\Features\Impersonation\Support\BackToUrlSanitizer;
 use AIArmada\Authz\Support\UserRoleChecker;
+use Closure;
 use Filament\Facades\Filament;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,10 +37,11 @@ class ImpersonateController
         /** @var class-string<Model&Authenticatable> $userModelClass */
         $userModelClass = self::resolveUserModelClass($guard);
 
+        /** @var Closure(Builder): Builder $userScope */
+        $userScope = app(ImpersonationApi::class)->userQueryScope();
+
         /** @var Authenticatable|null $targetUser */
-        $targetUser = ImpersonationScopeGuard::applyScopeToUserQuery(
-            $userModelClass::query()->whereKey($userId)
-        )->first();
+        $targetUser = $userScope($userModelClass::query()->whereKey($userId))->first();
 
         if ($targetUser === null) {
             abort(404, 'User not found');
@@ -54,8 +55,8 @@ class ImpersonateController
             abort(403, 'This user cannot be impersonated');
         }
 
-        $backTo = BackToUrlSanitizer::sanitize(request()->header('referer') ?? Filament::getUrl());
         $impersonateManager = app(ImpersonationApi::class);
+        $backTo = $impersonateManager->sanitizeBackToUrl(request()->header('referer') ?? Filament::getUrl());
 
         $fromId = $currentUser->getAuthIdentifier();
         $toId = $targetUser->getAuthIdentifier();
