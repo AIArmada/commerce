@@ -40,6 +40,8 @@ final class StoredPaymentMethod extends Model
     use HasOwnerScopeConfig;
     use HasUuids;
 
+    protected $table = 'cashier_chip_payment_methods';
+
     protected $hidden = ['recurring_token'];
 
     protected static string $ownerScopeConfigKey = 'cashier-chip.owner';
@@ -56,14 +58,6 @@ final class StoredPaymentMethod extends Model
         'is_default',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        $tables = config('cashier-chip.database.tables', []);
-        $prefix = config('cashier-chip.database.table_prefix', 'cashier_chip_');
-
-        return $tables['payment_methods'] ?? $prefix . 'payment_methods';
-    }
 
     /**
      * @return MorphTo<Model, $this>

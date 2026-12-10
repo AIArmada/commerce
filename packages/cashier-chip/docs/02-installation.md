@@ -28,17 +28,6 @@ This creates `config/cashier-chip.php`:
 
 ```php
 return [
-    // Database
-    'database' => [
-        'table_prefix' => env('CASHIER_CHIP_TABLE_PREFIX', 'cashier_chip_'),
-        'tables' => [
-            'subscriptions' => 'cashier_chip_subscriptions',
-            'subscription_items' => 'cashier_chip_subscription_items',
-            'payment_methods' => 'cashier_chip_payment_methods',
-            'renewal_attempts' => 'cashier_chip_renewal_attempts',
-        ],
-    ],
-
     // Defaults
     'currency' => env('CASHIER_CHIP_CURRENCY', 'MYR'),
     'currency_locale' => env('CASHIER_CHIP_CURRENCY_LOCALE', 'ms_MY'),

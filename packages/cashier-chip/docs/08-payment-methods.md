@@ -173,8 +173,7 @@ if ($user->hasDefaultPaymentMethod()) {
 
 ## Database Schema
 
-Payment methods are stored in `cashier_chip_payment_methods` (rename via
-`cashier-chip.database.table_prefix`):
+Payment methods are stored in `cashier_chip_payment_methods`:
 
 | Column | Type | Description |
 |--------|------|-------------|

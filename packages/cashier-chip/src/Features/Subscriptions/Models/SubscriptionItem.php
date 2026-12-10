@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\CashierChip\Features\Subscriptions\Models;
 
-use AIArmada\CashierChip\Billing\Cashier;
 use AIArmada\CashierChip\Concerns\InteractsWithPaymentBehavior;
 use AIArmada\CashierChip\Concerns\Prorates;
 use AIArmada\CashierChip\Database\Factories\SubscriptionItemFactory;
@@ -22,7 +21,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
-use Override;
 
 /**
  * @property string $id
@@ -38,7 +36,7 @@ use Override;
  * @property Carbon|null $updated_at
  * @property-read Subscription|null $subscription
  */
-class SubscriptionItem extends Model
+final class SubscriptionItem extends Model
 {
     /** @use HasFactory<SubscriptionItemFactory> */
     use HasFactory;
@@ -50,6 +48,8 @@ class SubscriptionItem extends Model
     use HasUuids;
     use InteractsWithPaymentBehavior;
     use Prorates;
+
+    protected $table = 'cashier_chip_subscription_items';
 
     protected static string $ownerScopeConfigKey = 'cashier-chip.owner';
 
@@ -63,24 +63,12 @@ class SubscriptionItem extends Model
         'quantity',
     ];
 
-    #[Override]
-    public function getTable(): string
-    {
-        $tables = config('cashier-chip.database.tables', []);
-        $prefix = config('cashier-chip.database.table_prefix', 'cashier_chip_');
-
-        return $tables['subscription_items'] ?? $prefix . 'subscription_items';
-    }
-
     /**
      * @return BelongsTo<Subscription, $this>
      */
     public function subscription(): BelongsTo
     {
-        /** @var class-string<Subscription> $model */
-        $model = Cashier::$subscriptionModel;
-
-        return $this->belongsTo($model, 'subscription_id');
+        return $this->belongsTo(Subscription::class, 'subscription_id');
     }
 
     /**
@@ -137,11 +125,8 @@ class SubscriptionItem extends Model
             }
 
             if ($item->subscription_id !== null) {
-                /** @var class-string<Subscription> $subscriptionModel */
-                $subscriptionModel = Cashier::$subscriptionModel;
-
                 /** @var Builder<Subscription> $subscriptionQuery */
-                $subscriptionQuery = $subscriptionModel::query()
+                $subscriptionQuery = Subscription::query()
                     ->forOwner($currentOwner)
                     ->select(['id', 'owner_type', 'owner_id'])
                     ->whereKey($item->subscription_id);

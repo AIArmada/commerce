@@ -10,9 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $tableName = config('cashier-chip.database.tables.renewal_attempts', 'cashier_chip_renewal_attempts');
-
-        Schema::create($tableName, function (Blueprint $table) use ($tableName): void {
+        Schema::create('cashier_chip_renewal_attempts', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->foreignUuid('subscription_id');
@@ -26,10 +24,10 @@ return new class extends Migration
             $table->timestampsTz();
 
             $table->index('subscription_id');
-            $table->index(['subscription_id', 'status'], $tableName . '_subscription_status');
+            $table->index(['subscription_id', 'status'], 'cashier_chip_renewal_attempts_subscription_status');
             $table->index('purchase_id');
             $table->index('lease_expires_at');
-            $table->unique(['subscription_id', 'period_key'], str_replace(['.', '-', ' '], '_', $tableName) . '_subscription_period_unique');
+            $table->unique(['subscription_id', 'period_key'], 'cashier_chip_renewal_attempts_subscription_period_unique');
         });
     }
 };

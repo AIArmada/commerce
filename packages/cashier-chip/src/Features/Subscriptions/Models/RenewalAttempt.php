@@ -32,13 +32,15 @@ use LogicException;
  * @property string|null $owner_id
  * @property-read Subscription $subscription
  */
-class RenewalAttempt extends Model
+final class RenewalAttempt extends Model
 {
     use HasOwner {
         scopeForOwner as private scopeForOwnerUsingTrait;
     }
     use HasOwnerScopeConfig;
     use HasUuids;
+
+    protected $table = 'cashier_chip_renewal_attempts';
 
     protected static string $ownerScopeConfigKey = 'cashier-chip.owner';
 
@@ -91,14 +93,6 @@ class RenewalAttempt extends Model
         'lease_expires_at',
         'completed_at',
     ];
-
-    public function getTable(): string
-    {
-        $tables = config('cashier-chip.database.tables', []);
-        $prefix = config('cashier-chip.database.table_prefix', 'cashier_chip_');
-
-        return $tables['renewal_attempts'] ?? $prefix . 'renewal_attempts';
-    }
 
     /**
      * @param  Builder<static>  $query

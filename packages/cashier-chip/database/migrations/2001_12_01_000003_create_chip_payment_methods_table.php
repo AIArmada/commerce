@@ -10,11 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $databaseConfig = config('cashier-chip.database', []);
-        $tablePrefix = $databaseConfig['table_prefix'] ?? 'cashier_chip_';
-        $tables = $databaseConfig['tables'] ?? [];
-        $tableName = $tables['payment_methods'] ?? $tablePrefix . 'payment_methods';
-        Schema::create($tableName, function (Blueprint $table) use ($tableName): void {
+        Schema::create('cashier_chip_payment_methods', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->uuidMorphs('billable');
@@ -26,7 +22,7 @@ return new class extends Migration
             $table->jsonb('metadata')->nullable();
             $table->timestampsTz();
 
-            $table->index(['billable_type', 'billable_id', 'is_default'], $tableName . '_billable_default_idx');
+            $table->index(['billable_type', 'billable_id', 'is_default'], 'cashier_chip_payment_methods_billable_default_idx');
         });
     }
 };

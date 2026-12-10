@@ -10,13 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $databaseConfig = config('cashier-chip.database', []);
-        $tablePrefix = $databaseConfig['table_prefix'] ?? 'cashier_chip_';
-        $tables = $databaseConfig['tables'] ?? [];
-
-        $subscriptionsTable = $tables['subscriptions'] ?? $tablePrefix . 'subscriptions';
-
-        Schema::create($subscriptionsTable, function (Blueprint $table) use ($subscriptionsTable): void {
+        Schema::create('cashier_chip_subscriptions', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->uuidMorphs('billable');
@@ -48,7 +42,7 @@ return new class extends Migration
             $table->index('next_billing_at');
             $table->index('ends_at');
             $table->index('coupon_id');
-            $table->index(['billable_type', 'billable_id', 'type'], $subscriptionsTable . '_billable_type_idx');
+            $table->index(['billable_type', 'billable_id', 'type'], 'cashier_chip_subscriptions_billable_type_idx');
         });
     }
 };

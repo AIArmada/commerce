@@ -17,15 +17,17 @@ php artisan vendor:publish --tag=cashier-chip-config
 
 ## Database
 
-These keys control package-owned schema naming:
+Package-owned tables use canonical logical names: `cashier_chip_subscriptions`,
+`cashier_chip_subscription_items`, `cashier_chip_payment_methods`, and
+`cashier_chip_renewal_attempts`. Use the Laravel connection prefix for deployment-wide
+naming instead of renaming package tables.
 
-| Key | Purpose |
-| --- | --- |
-| `database.table_prefix` | Prefix used for the package-owned billing tables |
-| `database.tables.subscriptions` | Subscription table name |
-| `database.tables.subscription_items` | Subscription items table name |
-| `database.tables.payment_methods` | Stored payment method table name |
-| `database.tables.renewal_attempts` | Renewal attempts table name |
+> **warning**: Breaking change. The `database.table_prefix` and `database.tables` config
+> keys and the `CASHIER_CHIP_TABLE_PREFIX` environment variable are removed. Remove them
+> from published configs; existing installs keep the default canonical tables.
+> The `Cashier::useSubscriptionModel()` / `useSubscriptionItemModel()` model-override
+> methods no longer change the models used for writes; the shipped final models are
+> always used.
 
 ## Defaults
 
@@ -123,8 +125,6 @@ Signature verification is owned by the `chip` package: use `chip.webhooks.verify
 ## Example environment values
 
 ```env
-CASHIER_CHIP_TABLE_PREFIX=cashier_chip_
-
 CASHIER_CHIP_CURRENCY=MYR
 CASHIER_CHIP_CURRENCY_LOCALE=ms_MY
 

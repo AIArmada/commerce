@@ -89,7 +89,7 @@ use Throwable;
  * @method static \Illuminate\Database\Eloquent\Builder<static> whereNotOnTrial()
  * @method static \Illuminate\Database\Eloquent\Builder<static> whereOnGracePeriod()
  */
-class Subscription extends Model implements SubscriptionRecord
+final class Subscription extends Model implements SubscriptionRecord
 {
     use HandlesPaymentFailures;
 
@@ -103,6 +103,8 @@ class Subscription extends Model implements SubscriptionRecord
     use HasUuids;
     use InteractsWithPaymentBehavior;
     use Prorates;
+
+    protected $table = 'cashier_chip_subscriptions';
 
     protected static string $ownerScopeConfigKey = 'cashier-chip.owner';
 
@@ -138,14 +140,6 @@ class Subscription extends Model implements SubscriptionRecord
         'coupon_applied_at',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('cashier-chip.database.tables', []);
-        $prefix = config('cashier-chip.database.table_prefix', 'cashier_chip_');
-
-        return $tables['subscriptions'] ?? $prefix . 'subscriptions';
-    }
-
     public function user(): MorphTo
     {
         return $this->billable();
@@ -172,10 +166,7 @@ class Subscription extends Model implements SubscriptionRecord
      */
     public function items(): HasMany
     {
-        /** @var class-string<SubscriptionItem> $model */
-        $model = Cashier::$subscriptionItemModel;
-
-        return $this->hasMany($model, 'subscription_id');
+        return $this->hasMany(SubscriptionItem::class, 'subscription_id');
     }
 
     /**
