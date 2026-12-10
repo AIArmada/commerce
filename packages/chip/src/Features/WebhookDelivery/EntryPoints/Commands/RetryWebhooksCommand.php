@@ -49,7 +49,7 @@ final class RetryWebhooksCommand extends Command
             ];
         }
 
-        $this->info('Found '.count($webhooks).' webhook(s) eligible for retry.');
+        $this->info('Found ' . count($webhooks) . ' webhook(s) eligible for retry.');
 
         if ($this->option('dry-run')) {
             $this->warn('Dry run mode - no webhooks will be processed.');

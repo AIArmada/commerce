@@ -70,8 +70,8 @@ final class ChipServiceProvider extends PackageServiceProvider
 
         Route::middleware(config('chip.webhooks.middleware', ['api']))
             ->group(function (): void {
-                $this->loadRoutesFrom(__DIR__.'/../routes/webhooks.php');
-                $this->loadRoutesFrom(__DIR__.'/../routes/send-webhooks.php');
+                $this->loadRoutesFrom(__DIR__ . '/../routes/webhooks.php');
+                $this->loadRoutesFrom(__DIR__ . '/../routes/send-webhooks.php');
             });
     }
 
@@ -94,10 +94,10 @@ final class ChipServiceProvider extends PackageServiceProvider
         $this->app->singleton(ExtensionRegistry::class, fn ($app): ExtensionRegistry => new ExtensionRegistry($app, $catalog['extensions']));
 
         foreach (array_keys($catalog['features']) as $feature) {
-            $module = $this->app->make(__NAMESPACE__.'\\Features\\'.$feature.'\\FeatureModule');
+            $module = $this->app->make(__NAMESPACE__ . '\\Features\\' . $feature . '\\FeatureModule');
 
             if (! $module instanceof FeatureModule) {
-                throw new InvalidArgumentException('Invalid CHIP feature module: '.$feature);
+                throw new InvalidArgumentException('Invalid CHIP feature module: ' . $feature);
             }
 
             $module->register($this->app);

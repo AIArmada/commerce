@@ -160,7 +160,7 @@ describe('RetryWebhooksCommand', function (): void {
         for ($i = 0; $i < 3; $i++) {
             $this->storeChipWebhook([
                 'event_type' => 'purchase.paid',
-                'payload' => ['id' => 'retry-'.$i],
+                'payload' => ['id' => 'retry-' . $i],
                 'status' => 'failed',
                 'retry_count' => 0,
             ]);
@@ -222,7 +222,7 @@ describe('RetryWebhooksCommand', function (): void {
                 for ($i = 0; $i < 2; $i++) {
                     $this->storeChipWebhook([
                         'event_type' => 'purchase.paid',
-                        'payload' => ['id' => 'owner-retry-'.$i],
+                        'payload' => ['id' => 'owner-retry-' . $i],
                         'status' => 'failed',
                         'retry_count' => 0,
                     ]);

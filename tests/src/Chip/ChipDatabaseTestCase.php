@@ -37,7 +37,7 @@ abstract class ChipDatabaseTestCase extends ChipContainerTestCase
     {
         parent::defineEnvironment($app);
 
-        $app['config']->set('app.key', 'base64:'.base64_encode(random_bytes(32)));
+        $app['config']->set('app.key', 'base64:' . base64_encode(random_bytes(32)));
         $app['config']->set('app.env', 'testing');
         $app['config']->set('app.url', 'http://localhost');
         $app['config']->set('database.default', 'testing');
@@ -49,9 +49,9 @@ abstract class ChipDatabaseTestCase extends ChipContainerTestCase
 
     protected function defineDatabaseMigrations(): void
     {
-        $this->loadMigrationsFrom(__DIR__.'/../../../packages/chip/database/migrations');
+        $this->loadMigrationsFrom(__DIR__ . '/../../../packages/chip/database/migrations');
 
-        $this->loadMigrationsFrom(__DIR__.'/../../database/migrations/fixtures/users');
+        $this->loadMigrationsFrom(__DIR__ . '/../../database/migrations/fixtures/users');
     }
 
     protected function setUp(): void

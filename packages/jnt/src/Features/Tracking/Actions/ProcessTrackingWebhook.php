@@ -99,7 +99,7 @@ final readonly class ProcessTrackingWebhook
                 $shipment->ownerType,
                 $shipment->ownerId,
             );
-        } catch (InvalidArgumentException|ModelNotFoundException) {
+        } catch (InvalidArgumentException | ModelNotFoundException) {
             return $this->failureMetadata('The shipment owner cannot be resolved.');
         }
 

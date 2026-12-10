@@ -58,7 +58,7 @@ class ProcessJntWebhook extends CommerceWebhookProcessor
             return null;
         }
 
-        return 'jnt:'.hash('sha256', $canonicalPayload);
+        return 'jnt:' . hash('sha256', $canonicalPayload);
     }
 
     /**

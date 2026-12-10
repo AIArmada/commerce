@@ -92,7 +92,7 @@ function regressionUser(string $name): User
 {
     return User::query()->create([
         'name' => $name,
-        'email' => Str::slug($name).'@example.com',
+        'email' => Str::slug($name) . '@example.com',
         'password' => 'secret',
     ]);
 }
@@ -141,7 +141,7 @@ describe('repeat mutations reach the gateway', function (): void {
                 $posts++;
 
                 return [
-                    'id' => 'payment_refund_'.$posts,
+                    'id' => 'payment_refund_' . $posts,
                     'type' => 'payment',
                     'payment' => [
                         'amount' => 500,
@@ -568,8 +568,8 @@ describe('explicit mass assignment', function (): void {
             new SendWebhook,
             new ChipCustomerLink,
         ] as $model) {
-            expect($model->isFillable('owner_type'))->toBeFalse('owner_type fillable on '.$model::class)
-                ->and($model->isFillable('owner_id'))->toBeFalse('owner_id fillable on '.$model::class);
+            expect($model->isFillable('owner_type'))->toBeFalse('owner_type fillable on ' . $model::class)
+                ->and($model->isFillable('owner_id'))->toBeFalse('owner_id fillable on ' . $model::class);
         }
 
         expect((new SendInstruction)->isFillable('amount'))->toBeTrue()
@@ -600,7 +600,7 @@ describe('wide timestamp and money columns', function (): void {
 
 describe('public key fetch uses the shared pipeline', function (): void {
     it('rate-limits public key fetches like any other API call', function (): void {
-        RateLimiter::clear('chip_api:'.ChipCollectClient::class);
+        RateLimiter::clear('chip_api:' . ChipCollectClient::class);
         config()->set('chip.http.rate_limit.max_attempts', 1);
         config()->set('chip.http.rate_limit.decay_seconds', 60);
 
@@ -613,7 +613,7 @@ describe('public key fetch uses the shared pipeline', function (): void {
 
             expect(fn () => $client->get('public_key/'))->toThrow(ChipRateLimitException::class);
         } finally {
-            RateLimiter::clear('chip_api:'.ChipCollectClient::class);
+            RateLimiter::clear('chip_api:' . ChipCollectClient::class);
             config()->set('chip.http.rate_limit.max_attempts', 60);
         }
     });
