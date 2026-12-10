@@ -13,9 +13,7 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Growth\Queries\ExperimentResolver;
 use AIArmada\Growth\Queries\ScopeSignalQueryToOwner;
-use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
-use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Api\IngestionApi;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -42,8 +40,8 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonImmutable|null $last_seen_at
  * @property-read Experiment $experiment
  * @property-read Variant $variant
- * @property-read SignalIdentity|null $identity
- * @property-read SignalSession|null $session
+ * @property-read Model|null $identity
+ * @property-read Model|null $session
  */
 final class Assignment extends Model implements Auditable
 {
@@ -104,19 +102,19 @@ final class Assignment extends Model implements Auditable
     }
 
     /**
-     * @return BelongsTo<SignalIdentity, $this>
+     * @return BelongsTo<Model, $this>
      */
     public function identity(): BelongsTo
     {
-        return $this->belongsTo(SignalIdentity::class, 'signal_identity_id');
+        return $this->belongsTo(app(IngestionApi::class)->signalIdentityModelClass(), 'signal_identity_id');
     }
 
     /**
-     * @return BelongsTo<SignalSession, $this>
+     * @return BelongsTo<Model, $this>
      */
     public function session(): BelongsTo
     {
-        return $this->belongsTo(SignalSession::class, 'signal_session_id');
+        return $this->belongsTo(app(IngestionApi::class)->signalSessionModelClass(), 'signal_session_id');
     }
 
     protected static function booted(): void
@@ -183,7 +181,7 @@ final class Assignment extends Model implements Auditable
                 'Assignment signal identity is not accessible in the current owner scope.',
             );
 
-            if ($identity->tracked_property_id !== $experiment->tracked_property_id) {
+            if ((string) $identity->getAttribute('tracked_property_id') !== (string) $experiment->tracked_property_id) {
                 throw new InvalidArgumentException('Assignment signal identity must belong to the same tracked property as the experiment.');
             }
 
@@ -197,12 +195,13 @@ final class Assignment extends Model implements Auditable
                 'Assignment signal session is not accessible in the current owner scope.',
             );
 
-            if ($session->tracked_property_id !== $experiment->tracked_property_id) {
+            if ((string) $session->getAttribute('tracked_property_id') !== (string) $experiment->tracked_property_id) {
                 throw new InvalidArgumentException('Assignment signal session must belong to the same tracked property as the experiment.');
             }
 
-            $sessionIdentityId = is_scalar($session->signal_identity_id) && (string) $session->signal_identity_id !== ''
-                ? (string) $session->signal_identity_id
+            $sessionIdentityIdValue = $session->getAttribute('signal_identity_id');
+            $sessionIdentityId = is_scalar($sessionIdentityIdValue) && (string) $sessionIdentityIdValue !== ''
+                ? (string) $sessionIdentityIdValue
                 : null;
 
             if ($resolvedIdentityId !== null && $sessionIdentityId !== null && $sessionIdentityId !== $resolvedIdentityId) {
@@ -215,26 +214,20 @@ final class Assignment extends Model implements Auditable
         }
     }
 
-    private function resolveSignalIdentityForExperiment(Experiment $experiment, string $id, string $message): SignalIdentity
+    private function resolveSignalIdentityForExperiment(Experiment $experiment, string $id, string $message): Model
     {
-        $identity = $this->resolveSignalModelForExperiment(SignalIdentity::class, $experiment, $id, $message);
+        /** @var class-string<Model> $identityModelClass */
+        $identityModelClass = app(IngestionApi::class)->signalIdentityModelClass();
 
-        if (! $identity instanceof SignalIdentity) {
-            throw new InvalidArgumentException($message);
-        }
-
-        return $identity;
+        return $this->resolveSignalModelForExperiment($identityModelClass, $experiment, $id, $message);
     }
 
-    private function resolveSignalSessionForExperiment(Experiment $experiment, string $id, string $message): SignalSession
+    private function resolveSignalSessionForExperiment(Experiment $experiment, string $id, string $message): Model
     {
-        $session = $this->resolveSignalModelForExperiment(SignalSession::class, $experiment, $id, $message);
+        /** @var class-string<Model> $sessionModelClass */
+        $sessionModelClass = app(IngestionApi::class)->signalSessionModelClass();
 
-        if (! $session instanceof SignalSession) {
-            throw new InvalidArgumentException($message);
-        }
-
-        return $session;
+        return $this->resolveSignalModelForExperiment($sessionModelClass, $experiment, $id, $message);
     }
 
     /**
@@ -291,24 +284,36 @@ final class Assignment extends Model implements Auditable
 
         $trackedProperty = $this->trackedPropertyForExperiment($experiment);
 
-        if ($trackedProperty instanceof TrackedProperty) {
-            return OwnerContext::fromTypeAndId($trackedProperty->owner_type, $trackedProperty->owner_id);
+        if ($trackedProperty instanceof Model) {
+            return OwnerContext::fromTypeAndId(
+                $this->nullableStringAttribute($trackedProperty, 'owner_type'),
+                $this->nullableStringAttribute($trackedProperty, 'owner_id'),
+            );
         }
 
         return null;
     }
 
-    private function trackedPropertyForExperiment(Experiment $experiment): ?TrackedProperty
+    private function trackedPropertyForExperiment(Experiment $experiment): ?Model
     {
-        if ($experiment->relationLoaded('trackedProperty') && $experiment->trackedProperty instanceof TrackedProperty) {
+        if ($experiment->relationLoaded('trackedProperty') && $experiment->trackedProperty instanceof Model) {
             return $experiment->trackedProperty;
         }
 
-        $trackedProperty = TrackedProperty::query()
+        /** @var class-string<Model> $trackedPropertyModelClass */
+        $trackedPropertyModelClass = app(IngestionApi::class)->trackedPropertyModelClass();
+        $trackedProperty = $trackedPropertyModelClass::query()
             ->whereKey((string) $experiment->tracked_property_id)
             ->first();
 
-        return $trackedProperty instanceof TrackedProperty ? $trackedProperty : null;
+        return $trackedProperty instanceof Model ? $trackedProperty : null;
+    }
+
+    private function nullableStringAttribute(Model $model, string $attribute): ?string
+    {
+        $value = $model->getAttribute($attribute);
+
+        return is_string($value) || is_int($value) ? (string) $value : null;
     }
 
     /**

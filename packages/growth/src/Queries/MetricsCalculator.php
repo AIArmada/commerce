@@ -7,7 +7,7 @@ namespace AIArmada\Growth\Queries;
 use AIArmada\Growth\Models\Assignment;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Models\Variant;
-use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 
@@ -16,10 +16,10 @@ final class MetricsCalculator
     /**
      * @param  Collection<int, Variant>  $variants
      * @param  Collection<covariant int|string, covariant Collection<int, Assignment>>  $assignments
-     * @param  Collection<int, SignalEvent>  $events
-     *                                                Revenue without currency conversion only sums experiment-currency events;
-     *                                                other-currency (and unstamped) revenue is reported separately as
-     *                                                excluded so totals reconcile instead of silently dropping.
+     * @param  Collection<int, Model>  $events
+     *                                          Revenue without currency conversion only sums experiment-currency events;
+     *                                          other-currency (and unstamped) revenue is reported separately as
+     *                                          excluded so totals reconcile instead of silently dropping.
      * @return array{winner_variant_id: string|null, totals: array{assignments: int, checkout_starts: int, purchases: int, refunds: int, revenue_minor: int, excluded_revenue_minor: int, excluded_events: int}, variants: array<int, array<string, float|int|string|null>>}
      */
     public function calculate(
@@ -81,9 +81,9 @@ final class MetricsCalculator
     }
 
     /**
-     * @param  Collection<int, SignalEvent>  $events
+     * @param  Collection<int, Model>  $events
      * @param  list<string>  $experimentIds
-     * @return array<string, Collection<string, Collection<int, array{event: SignalEvent, context: array{experiment_id: string, variant_id: string, assignment_id?: string}}>>>
+     * @return array<string, Collection<string, Collection<int, array{event: Model, context: array{experiment_id: string, variant_id: string, assignment_id?: string}}>>>
      */
     public function indexEventsByVariantForExperiments(Collection $events, array $experimentIds): array
     {
@@ -116,13 +116,13 @@ final class MetricsCalculator
     }
 
     /**
-     * @param  Collection<int, SignalEvent>  $events
-     * @return Collection<string, Collection<int, array{event: SignalEvent, context: array{experiment_id: string, variant_id: string, assignment_id?: string}}>>
+     * @param  Collection<int, Model>  $events
+     * @return Collection<string, Collection<int, array{event: Model, context: array{experiment_id: string, variant_id: string, assignment_id?: string}}>>
      */
     private function groupEventsByVariant(Collection $events, Experiment $experiment): Collection
     {
         return $events
-            ->map(function (SignalEvent $event) use ($experiment): ?array {
+            ->map(function (Model $event) use ($experiment): ?array {
                 $context = $this->resolveContextForExperiment($event, $experiment);
 
                 return $context === null ? null : ['event' => $event, 'context' => $context];
@@ -134,7 +134,7 @@ final class MetricsCalculator
 
     /**
      * @param  Collection<covariant int|string, covariant Collection<int, Assignment>>  $assignments
-     * @param  Collection<string, Collection<int, array{event: SignalEvent, context: array{experiment_id: string, variant_id: string, assignment_id?: string}}>>  $events
+     * @param  Collection<string, Collection<int, array{event: Model, context: array{experiment_id: string, variant_id: string, assignment_id?: string}}>>  $events
      * @return array<string, float|int|string|null>
      */
     private function variantMetrics(
@@ -148,31 +148,31 @@ final class MetricsCalculator
     ): array {
         /** @var Collection<int, Assignment> $variantAssignments */
         $variantAssignments = $assignments->all()[(string) $variant->getKey()] ?? collect();
-        /** @var Collection<int, array{event: SignalEvent, context: array{experiment_id: string, variant_id: string, assignment_id?: string}}> $variantEvents */
+        /** @var Collection<int, array{event: Model, context: array{experiment_id: string, variant_id: string, assignment_id?: string}}> $variantEvents */
         $variantEvents = $events->get((string) $variant->getKey(), collect());
-        $checkoutStarts = $variantEvents->filter(fn (array $payload): bool => $payload['event']->event_name === $checkoutStartedEventName)->count();
-        /** @var Collection<int, array{event: SignalEvent, context: array{experiment_id: string, variant_id: string, assignment_id?: string}}> $purchaseEvents */
+        $checkoutStarts = $variantEvents->filter(fn (array $payload): bool => (string) $payload['event']->getAttribute('event_name') === $checkoutStartedEventName)->count();
+        /** @var Collection<int, array{event: Model, context: array{experiment_id: string, variant_id: string, assignment_id?: string}}> $purchaseEvents */
         $purchaseEvents = $variantEvents
-            ->filter(fn (array $payload): bool => $payload['event']->event_name === $purchaseEventName)
+            ->filter(fn (array $payload): bool => (string) $payload['event']->getAttribute('event_name') === $purchaseEventName)
             ->values();
-        /** @var Collection<int, array{event: SignalEvent, context: array{experiment_id: string, variant_id: string, assignment_id?: string}}> $refundEvents */
+        /** @var Collection<int, array{event: Model, context: array{experiment_id: string, variant_id: string, assignment_id?: string}}> $refundEvents */
         $refundEvents = $variantEvents
-            ->filter(fn (array $payload): bool => $payload['event']->event_name === $refundEventName)
+            ->filter(fn (array $payload): bool => (string) $payload['event']->getAttribute('event_name') === $refundEventName)
             ->values();
         $purchaseRevenue = (int) $purchaseEvents
             ->filter(fn (array $payload): bool => $this->eventMatchesCurrency($payload['event'], $experimentCurrency))
-            ->sum(fn (array $payload): int => (int) $payload['event']->revenue_minor);
+            ->sum(fn (array $payload): int => (int) $payload['event']->getAttribute('revenue_minor'));
         $refundRevenue = (int) $refundEvents
             ->filter(fn (array $payload): bool => $this->eventMatchesCurrency($payload['event'], $experimentCurrency))
-            ->sum(fn (array $payload): int => (int) $payload['event']->revenue_minor);
+            ->sum(fn (array $payload): int => (int) $payload['event']->getAttribute('revenue_minor'));
         $excludedPurchaseEvents = $purchaseEvents
             ->reject(fn (array $payload): bool => $this->eventMatchesCurrency($payload['event'], $experimentCurrency))
             ->values();
         $excludedRefundEvents = $refundEvents
             ->reject(fn (array $payload): bool => $this->eventMatchesCurrency($payload['event'], $experimentCurrency))
             ->values();
-        $excludedRevenueMinor = (int) $excludedPurchaseEvents->sum(fn (array $payload): int => (int) $payload['event']->revenue_minor)
-            - (int) $excludedRefundEvents->sum(fn (array $payload): int => (int) $payload['event']->revenue_minor);
+        $excludedRevenueMinor = (int) $excludedPurchaseEvents->sum(fn (array $payload): int => (int) $payload['event']->getAttribute('revenue_minor'))
+            - (int) $excludedRefundEvents->sum(fn (array $payload): int => (int) $payload['event']->getAttribute('revenue_minor'));
         $assignmentCount = $variantAssignments->count();
         $convertingAssignments = $purchaseEvents
             ->map(function (array $payload): ?string {
@@ -205,7 +205,7 @@ final class MetricsCalculator
     /**
      * @return array{experiment_id: string, variant_id: string, assignment_id?: string}|null
      */
-    private function resolveContextForExperiment(SignalEvent $event, Experiment $experiment): ?array
+    private function resolveContextForExperiment(Model $event, Experiment $experiment): ?array
     {
         foreach ($this->contextsForEvent($event) as $context) {
             if ($context['experiment_id'] === (string) $experiment->getKey()) {
@@ -219,9 +219,10 @@ final class MetricsCalculator
     /**
      * @return list<array{experiment_id: string, variant_id: string, assignment_id?: string}>
      */
-    private function contextsForEvent(SignalEvent $event): array
+    private function contextsForEvent(Model $event): array
     {
-        $properties = is_array($event->properties) ? $event->properties : [];
+        $eventProperties = $event->getAttribute('properties');
+        $properties = is_array($eventProperties) ? $eventProperties : [];
         $contexts = data_get($properties, 'experiment_contexts');
         $normalized = [];
 
@@ -279,10 +280,12 @@ final class MetricsCalculator
         return collect($variantMetrics)->contains(fn (array $metrics): bool => (float) ($metrics[$winnerMetric] ?? 0) > 0);
     }
 
-    private function eventMatchesCurrency(SignalEvent $event, string $currency): bool
+    private function eventMatchesCurrency(Model $event, string $currency): bool
     {
-        return is_string($event->currency)
-            && $event->currency !== ''
-            && mb_strtoupper($event->currency) === mb_strtoupper($currency);
+        $eventCurrency = $event->getAttribute('currency');
+
+        return is_string($eventCurrency)
+            && $eventCurrency !== ''
+            && mb_strtoupper($eventCurrency) === mb_strtoupper($currency);
     }
 }

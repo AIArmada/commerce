@@ -8,20 +8,22 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Growth\Models\Assignment;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Support\AnonymousSubjectKey;
-use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Api\IngestionApi;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
 final class ExperimentAssignmentResolver
 {
-    public function __construct(private readonly ScopeSignalQueryToOwner $scopeSignalQueryToOwner) {}
+    public function __construct(
+        private readonly ScopeSignalQueryToOwner $scopeSignalQueryToOwner,
+        private readonly IngestionApi $ingestionApi,
+    ) {}
 
     /**
      * @return Collection<int, Assignment>
      */
-    public function resolve(Model $source, TrackedProperty $trackedProperty): Collection
+    public function resolve(Model $source, Model $trackedProperty): Collection
     {
         $identityIds = $this->resolveIdentityIds($source, $trackedProperty);
         $subjectKeys = $this->candidateSubjectKeys($source);
@@ -68,7 +70,7 @@ final class ExperimentAssignmentResolver
     /**
      * @return list<string>
      */
-    private function resolveIdentityIds(Model $source, TrackedProperty $trackedProperty): array
+    private function resolveIdentityIds(Model $source, Model $trackedProperty): array
     {
         $externalIds = $this->candidateExternalIds($source);
         $anonymousIds = $this->candidateAnonymousIds($source);
@@ -77,8 +79,10 @@ final class ExperimentAssignmentResolver
             return [];
         }
 
+        /** @var class-string<Model> $signalIdentityModelClass */
+        $signalIdentityModelClass = $this->ingestionApi->signalIdentityModelClass();
         $identityQuery = $this->scopeQueryToTrackedPropertyOwner(
-            SignalIdentity::query()->where('tracked_property_id', $trackedProperty->getKey()),
+            $signalIdentityModelClass::query()->where('tracked_property_id', $trackedProperty->getKey()),
             $trackedProperty,
         );
 
@@ -176,7 +180,7 @@ final class ExperimentAssignmentResolver
      * @param  Builder<TModel>  $query
      * @return Builder<TModel>
      */
-    private function scopeQueryToTrackedPropertyOwner(Builder $query, TrackedProperty $trackedProperty): Builder
+    private function scopeQueryToTrackedPropertyOwner(Builder $query, Model $trackedProperty): Builder
     {
         /** @var class-string<Model> $modelClass */
         $modelClass = $query->getModel()::class;
@@ -191,7 +195,12 @@ final class ExperimentAssignmentResolver
             return $query;
         }
 
-        $owner = OwnerContext::fromTypeAndId($trackedProperty->owner_type, $trackedProperty->owner_id);
+        $ownerType = $trackedProperty->getAttribute('owner_type');
+        $ownerId = $trackedProperty->getAttribute('owner_id');
+        $owner = OwnerContext::fromTypeAndId(
+            is_string($ownerType) || is_int($ownerType) ? (string) $ownerType : null,
+            is_string($ownerId) || is_int($ownerId) ? (string) $ownerId : null,
+        );
 
         return $this->scopeSignalQueryToOwner->handle($query, $owner);
     }

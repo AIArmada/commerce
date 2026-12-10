@@ -6,8 +6,10 @@ namespace AIArmada\Growth\Models;
 
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
+use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use AIArmada\CommerceSupport\Traits\HasOwner;
@@ -18,7 +20,7 @@ use AIArmada\Growth\Actions\ResolveExperimentPreset;
 use AIArmada\Growth\Enums\ExperimentModuleType;
 use AIArmada\Growth\Enums\ExperimentStatus;
 use AIArmada\Growth\Queries\ScopeSignalQueryToOwner;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Api\IngestionApi;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -54,7 +56,7 @@ use RuntimeException;
  * @property CarbonImmutable|null $paused_at
  * @property CarbonImmutable|null $concluded_at
  * @property CarbonImmutable|null $archived_at
- * @property-read TrackedProperty $trackedProperty
+ * @property-read Model $trackedProperty
  * @property-read Collection<int, Variant> $variants
  * @property-read Collection<int, Assignment> $assignments
  */
@@ -120,11 +122,11 @@ final class Experiment extends Model implements Auditable
     }
 
     /**
-     * @return BelongsTo<TrackedProperty, $this>
+     * @return BelongsTo<Model, $this>
      */
     public function trackedProperty(): BelongsTo
     {
-        return $this->belongsTo(TrackedProperty::class, 'tracked_property_id');
+        return $this->belongsTo(app(IngestionApi::class)->trackedPropertyModelClass(), 'tracked_property_id');
     }
 
     /**
@@ -285,7 +287,7 @@ final class Experiment extends Model implements Auditable
             }
 
             if (! static::trackedPropertyExists($experiment)) {
-                $message = static::resolveOwnerScopeConfig()->enabled || TrackedProperty::ownerScopeConfig()->enabled
+                $message = static::resolveOwnerScopeConfig()->enabled || static::trackedPropertyOwnerScopeConfig()->enabled
                     ? 'Invalid tracked_property_id: does not belong to the current owner scope.'
                     : 'Invalid tracked_property_id: tracked property does not exist.';
 
@@ -375,7 +377,7 @@ final class Experiment extends Model implements Auditable
     protected static function resolveOwnerScopeKey(Model $model): string
     {
         if (! static::resolveOwnerScopeConfig()->enabled
-            && TrackedProperty::ownerScopeConfig()->enabled
+            && static::trackedPropertyOwnerScopeConfig()->enabled
             && $model->getAttribute(static::ownerTypeColumnName()) === null
             && $model->getAttribute(static::ownerIdColumnName()) === null) {
             return OwnerScopeKey::forOwner(OwnerContext::resolve());
@@ -439,25 +441,36 @@ final class Experiment extends Model implements Auditable
         static::applyPresetSettings($experiment, $preset);
     }
 
+    private static function trackedPropertyOwnerScopeConfig(): OwnerScopeConfig
+    {
+        /** @var class-string<Model> $trackedPropertyModelClass */
+        $trackedPropertyModelClass = app(IngestionApi::class)->trackedPropertyModelClass();
+
+        return OwnerScopeConfigFactory::forModelClass($trackedPropertyModelClass);
+    }
+
     private static function trackedPropertyExists(Experiment $experiment): bool
     {
-        if (! static::resolveOwnerScopeConfig()->enabled && ! TrackedProperty::ownerScopeConfig()->enabled) {
-            return TrackedProperty::query()
+        /** @var class-string<Model> $trackedPropertyModelClass */
+        $trackedPropertyModelClass = app(IngestionApi::class)->trackedPropertyModelClass();
+
+        if (! static::resolveOwnerScopeConfig()->enabled && ! static::trackedPropertyOwnerScopeConfig()->enabled) {
+            return $trackedPropertyModelClass::query()
                 ->whereKey($experiment->tracked_property_id)
                 ->exists();
         }
 
         if (static::resolveOwnerScopeConfig()->enabled) {
-            $property = TrackedProperty::query()
+            $property = $trackedPropertyModelClass::query()
                 ->withoutGlobalScope(OwnerScope::class)
                 ->whereKey($experiment->tracked_property_id)
                 ->first();
 
-            if (! $property instanceof TrackedProperty) {
+            if (! $property instanceof Model) {
                 return false;
             }
 
-            $propertyColumns = OwnerTupleColumns::forModelClass(TrackedProperty::class);
+            $propertyColumns = OwnerTupleColumns::forModelClass($trackedPropertyModelClass);
             $ownerType = $experiment->getAttribute(static::ownerTypeColumnName());
             $ownerId = $experiment->getAttribute(static::ownerIdColumnName());
             $propertyType = $property->getAttribute($propertyColumns->ownerTypeColumn);
@@ -506,7 +519,7 @@ final class Experiment extends Model implements Auditable
         );
 
         return app(ScopeSignalQueryToOwner::class)
-            ->handle(TrackedProperty::query(), $owner)
+            ->handle($trackedPropertyModelClass::query(), $owner)
             ->whereKey($experiment->tracked_property_id)
             ->exists();
     }

@@ -8,12 +8,13 @@ use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use AIArmada\Growth\Models\Assignment;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Models\Variant;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Api\IngestionApi;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -28,27 +29,31 @@ final class ExperimentOwnership
     {
         $query = self::scopeOwner($query, $writable);
 
+        /** @var class-string<Model> $trackedPropertyModelClass */
+        $trackedPropertyModelClass = app(IngestionApi::class)->trackedPropertyModelClass();
+        $trackedPropertyConfig = OwnerScopeConfigFactory::forModelClass($trackedPropertyModelClass);
+
         if (! Experiment::ownerScopeConfig()->enabled) {
-            if (! TrackedProperty::ownerScopeConfig()->enabled) {
+            if (! $trackedPropertyConfig->enabled) {
                 return $query;
             }
 
             return $query->whereIn(
                 $query->getModel()->qualifyColumn('tracked_property_id'),
-                self::scopeOwner(TrackedProperty::query(), $writable)->select('id'),
+                self::scopeOwner($trackedPropertyModelClass::query(), $writable)->select('id'),
             );
         }
 
         $experiment = $query->getModel();
-        $property = new TrackedProperty;
+        $property = new $trackedPropertyModelClass;
         $experimentColumns = OwnerTupleColumns::forModelClass(Experiment::class);
-        $propertyColumns = OwnerTupleColumns::forModelClass(TrackedProperty::class);
+        $propertyColumns = OwnerTupleColumns::forModelClass($trackedPropertyModelClass);
         $propertyType = $property->qualifyColumn($propertyColumns->ownerTypeColumn);
         $propertyId = $property->qualifyColumn($propertyColumns->ownerIdColumn);
         $experimentType = $experiment->qualifyColumn($experimentColumns->ownerTypeColumn);
         $experimentId = $experiment->qualifyColumn($experimentColumns->ownerIdColumn);
 
-        $matched = TrackedProperty::query()
+        $matched = $trackedPropertyModelClass::query()
             ->withoutGlobalScope(OwnerScope::class)
             ->selectRaw('1')
             ->whereColumn($property->getQualifiedKeyName(), $experiment->qualifyColumn('tracked_property_id'))

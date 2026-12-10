@@ -4,22 +4,28 @@ declare(strict_types=1);
 
 namespace AIArmada\Growth\Queries;
 
+use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Growth\Enums\ExperimentStatus;
 use AIArmada\Growth\Enums\ResolveStrategy;
 use AIArmada\Growth\Models\Experiment;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Api\IngestionApi;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
 class ExperimentResolver
 {
-    public function __construct(private readonly ScopeSignalQueryToOwner $scopeSignalQueryToOwner) {}
+    public function __construct(
+        private readonly ScopeSignalQueryToOwner $scopeSignalQueryToOwner,
+        private readonly IngestionApi $ingestionApi,
+    ) {}
 
     public function resolve(
         string $id,
@@ -47,7 +53,7 @@ class ExperimentResolver
             return $resolvedExperiment;
         }
 
-        if (! TrackedProperty::ownerScopeConfig()->enabled) {
+        if (! $this->trackedPropertyOwnerScopeConfig()->enabled) {
             $query = Experiment::query()
                 ->whereKey($id);
 
@@ -71,14 +77,17 @@ class ExperimentResolver
 
         $this->applyReadableFilter($query, $strategy);
 
+        /** @var class-string<Model> $trackedPropertyModelClass */
+        $trackedPropertyModelClass = $this->ingestionApi->trackedPropertyModelClass();
+
         $resolvedExperiment = $query
             ->whereIn(
                 'tracked_property_id',
                 $this->scopeSignalQueryToOwner
                     ->handle(
-                        TrackedProperty::query(),
+                        $trackedPropertyModelClass::query(),
                         $owner,
-                        TrackedProperty::ownerScopeConfig()->includeGlobal,
+                        $this->trackedPropertyOwnerScopeConfig()->includeGlobal,
                     )
                     ->select('id'),
             )
@@ -131,7 +140,7 @@ class ExperimentResolver
             return $resolvedExperiment;
         }
 
-        if (! TrackedProperty::ownerScopeConfig()->enabled) {
+        if (! $this->trackedPropertyOwnerScopeConfig()->enabled) {
             $query = Experiment::query()
                 ->where('slug', $normalizedSlug);
 
@@ -155,14 +164,17 @@ class ExperimentResolver
 
         $this->applyReadableFilter($query, $strategy);
 
+        /** @var class-string<Model> $trackedPropertyModelClass */
+        $trackedPropertyModelClass = $this->ingestionApi->trackedPropertyModelClass();
+
         $resolvedExperiment = $query
             ->whereIn(
                 'tracked_property_id',
                 $this->scopeSignalQueryToOwner
                     ->handle(
-                        TrackedProperty::query(),
+                        $trackedPropertyModelClass::query(),
                         $owner,
-                        TrackedProperty::ownerScopeConfig()->includeGlobal,
+                        $this->trackedPropertyOwnerScopeConfig()->includeGlobal,
                     )
                     ->select('id'),
             )
@@ -173,6 +185,14 @@ class ExperimentResolver
         }
 
         return $resolvedExperiment;
+    }
+
+    private function trackedPropertyOwnerScopeConfig(): OwnerScopeConfig
+    {
+        /** @var class-string<Model> $trackedPropertyModelClass */
+        $trackedPropertyModelClass = $this->ingestionApi->trackedPropertyModelClass();
+
+        return OwnerScopeConfigFactory::forModelClass($trackedPropertyModelClass);
     }
 
     private function applyReadableFilter(Builder $query, ResolveStrategy $strategy): Builder
@@ -186,10 +206,12 @@ class ExperimentResolver
 
     private function assertTrackedPropertyMatchesExperimentOwner(Experiment $experiment, string $message): void
     {
-        $ownerColumns = OwnerTupleColumns::forModelClass(TrackedProperty::class);
+        /** @var class-string<Model> $trackedPropertyModelClass */
+        $trackedPropertyModelClass = $this->ingestionApi->trackedPropertyModelClass();
+        $ownerColumns = OwnerTupleColumns::forModelClass($trackedPropertyModelClass);
 
-        /** @var Builder<TrackedProperty> $trackedPropertyQuery */
-        $trackedPropertyQuery = TrackedProperty::query();
+        /** @var Builder<Model> $trackedPropertyQuery */
+        $trackedPropertyQuery = $trackedPropertyModelClass::query();
 
         $trackedPropertyQuery = $trackedPropertyQuery->withoutGlobalScope(OwnerScope::class);
 

@@ -5,33 +5,44 @@ declare(strict_types=1);
 namespace AIArmada\Growth\Queries;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Growth\Models\Experiment;
-use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Api\IngestionApi;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final readonly class SignalEventQuery
 {
-    public function __construct(private ScopeSignalQueryToOwner $scopeSignalQueryToOwner) {}
+    public function __construct(
+        private ScopeSignalQueryToOwner $scopeSignalQueryToOwner,
+        private IngestionApi $ingestionApi,
+    ) {}
 
     /**
-     * @return Builder<SignalEvent>
+     * @return Builder<Model>
      */
     public function forExperiment(Experiment $experiment): Builder
     {
-        $query = SignalEvent::query()->where('tracked_property_id', $experiment->tracked_property_id);
+        /** @var class-string<Model> $signalEventModelClass */
+        $signalEventModelClass = $this->ingestionApi->signalEventModelClass();
+        $query = $signalEventModelClass::query()->where('tracked_property_id', $experiment->tracked_property_id);
 
-        if (! SignalEvent::ownerScopeConfig()->enabled && ! Experiment::ownerScopeConfig()->enabled) {
+        if (! OwnerScopeConfigFactory::forModelClass($signalEventModelClass)->enabled && ! Experiment::ownerScopeConfig()->enabled) {
             return $query;
         }
 
         $trackedProperty = $experiment->trackedProperty;
 
-        if (! $trackedProperty instanceof TrackedProperty) {
+        if (! $trackedProperty instanceof Model) {
             return $query->whereKey([]);
         }
 
-        $owner = OwnerContext::fromTypeAndId($trackedProperty->owner_type, $trackedProperty->owner_id);
+        $ownerType = $trackedProperty->getAttribute('owner_type');
+        $ownerId = $trackedProperty->getAttribute('owner_id');
+        $owner = OwnerContext::fromTypeAndId(
+            is_string($ownerType) || is_int($ownerType) ? (string) $ownerType : null,
+            is_string($ownerId) || is_int($ownerId) ? (string) $ownerId : null,
+        );
 
         return $this->scopeSignalQueryToOwner->handle(
             $query,
