@@ -38,9 +38,16 @@ final readonly class EloquentMapsApi implements MapsApi
         private DeleteSeatMap $deleteSeatMapAction,
     ) {}
 
+    /** @return class-string<Model> */
     public function seatMapModelClass(): string
     {
         return SeatMap::class;
+    }
+
+    /** @return class-string<Model> */
+    public function seatSectionModelClass(): string
+    {
+        return SeatSection::class;
     }
 
     public function createSeatMap(array $attributes, ?RecordReference $host = null): SeatMapRef

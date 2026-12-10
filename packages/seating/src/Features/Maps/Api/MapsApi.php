@@ -14,7 +14,11 @@ use AIArmada\Seating\Data\SeatSnapshot;
 
 interface MapsApi
 {
+    /** @return class-string */
     public function seatMapModelClass(): string;
+
+    /** @return class-string */
+    public function seatSectionModelClass(): string;
 
     /** @param array<string, mixed> $attributes */
     public function createSeatMap(array $attributes, ?RecordReference $host = null): SeatMapRef;

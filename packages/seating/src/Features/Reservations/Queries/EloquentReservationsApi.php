@@ -14,6 +14,7 @@ use AIArmada\Seating\Features\Reservations\Api\ReservationsApi;
 use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
 use AIArmada\Seating\Features\Reservations\Models\SeatHold;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
 
 final readonly class EloquentReservationsApi implements ReservationsApi
 {
@@ -22,6 +23,12 @@ final readonly class EloquentReservationsApi implements ReservationsApi
         private ReleaseAllocationsAction $releaseAllocations,
         private MapsApi $maps,
     ) {}
+
+    /** @return class-string<Model> */
+    public function seatAllocationModelClass(): string
+    {
+        return SeatAllocation::class;
+    }
 
     public function allocateHolds(
         string $mapId,
