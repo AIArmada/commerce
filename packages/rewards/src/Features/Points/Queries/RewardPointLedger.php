@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Rewards\Features\Points\Queries;
 
-use AIArmada\CommerceSupport\Support\IdentifierExpression;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Rewards\Data\RewardPointBuckets;
 use AIArmada\Rewards\Enums\RewardPointLotStatus;
@@ -31,14 +30,6 @@ final class RewardPointLedger
         ?CarbonImmutable $asOf = null,
     ): Collection {
         $asOf ??= CarbonImmutable::now('UTC');
-        $lotTable = (new RewardPointLot)->getTable();
-        $movementTable = (new RewardPointMovement)->getTable();
-
-        $availableSql = new IdentifierExpression(
-            'COALESCE((SELECT SUM(CASE WHEN m.kind IN (?, ?, ?) THEN m.delta WHEN m.kind IN (?, ?) THEN -m.delta ELSE 0 END) FROM %1$s WHERE m.lot_id = %2$s), 0) - COALESCE((SELECT SUM(r.delta) FROM %3$s WHERE r.lot_id = %2$s AND r.kind = ? AND NOT EXISTS (SELECT 1 FROM %4$s WHERE x.linked_movement_id = r.id)), 0) > 0',
-            [$movementTable . ' as m', $lotTable . '.id', $movementTable . ' as r', $movementTable . ' as x'],
-            [0, 2, 3],
-        );
 
         $query = RewardPointLot::query()
             ->where('recipient_type', $recipientType)
@@ -50,7 +41,7 @@ final class RewardPointLedger
             ->where(static fn (Builder $query): Builder => $query
                 ->whereNull('expires_at')
                 ->orWhere('expires_at', '>', $asOf))
-            ->whereRaw($availableSql, [
+            ->whereRaw('COALESCE((SELECT SUM(CASE WHEN m.kind IN (?, ?, ?) THEN m.delta WHEN m.kind IN (?, ?) THEN -m.delta ELSE 0 END) FROM reward_point_movements as m WHERE m.lot_id = reward_point_lots.id), 0) - COALESCE((SELECT SUM(r.delta) FROM reward_point_movements as r WHERE r.lot_id = reward_point_lots.id AND r.kind = ? AND NOT EXISTS (SELECT 1 FROM reward_point_movements as x WHERE x.linked_movement_id = r.id)), 0) > 0', [
                 RewardPointMovementKind::Credit->value,
                 RewardPointMovementKind::Refund->value,
                 RewardPointMovementKind::Adjust->value,
@@ -59,7 +50,7 @@ final class RewardPointLedger
                 RewardPointMovementKind::Reserve->value,
             ]);
 
-        RewardPointLotScope::constrainLedgerQuery($query->getQuery());
+        RewardPointLotScope::constrainLedgerEloquentQuery($query);
 
         $lots = $query->orderBy('id')->lockForUpdate()->get();
 
@@ -227,16 +218,7 @@ final class RewardPointLedger
         string $unit,
         CarbonImmutable $asOf,
     ): RewardPointBuckets {
-        $lotTable = (new RewardPointLot)->getTable();
-        $movementTable = (new RewardPointMovement)->getTable();
-
-        $reservedSql = new IdentifierExpression(
-            '(SELECT COALESCE(SUM(r.delta), 0) FROM %s WHERE r.lot_id = l.id AND r.kind = ? AND NOT EXISTS (SELECT 1 FROM %s WHERE x.linked_movement_id = r.id))',
-            [$movementTable . ' as r', $movementTable . ' as x'],
-            [0, 1],
-        );
-
-        $query = DB::table($lotTable . ' as l')
+        $query = DB::table('reward_point_lots as l')
             ->where('l.recipient_type', $recipientType)
             ->where('l.recipient_id', $recipientId)
             ->where('l.family_key', $familyKey)
@@ -244,16 +226,15 @@ final class RewardPointLedger
 
         RewardPointLotScope::constrainLedgerQuery($query, 'l.');
 
-        $rows = $query->leftJoin($movementTable . ' as m', 'm.lot_id', '=', 'l.id')
+        $rows = $query->leftJoin('reward_point_movements as m', 'm.lot_id', '=', 'l.id')
             ->groupBy('l.id', 'l.available_at', 'l.expires_at', 'l.program_id', 'l.award_id', 'l.owner_scope')
-            ->addSelect(new IdentifierExpression(
+            ->addSelect(DB::raw(
                 'l.id, l.program_id, l.award_id, l.available_at, l.expires_at, l.owner_scope,'
                 . ' COALESCE(SUM(CASE WHEN m.kind IN (?, ?, ?) THEN m.delta'
                 . ' WHEN m.kind IN (?, ?) THEN -m.delta ELSE 0 END), 0) AS residual_excluding_reserve,'
                 . ' COALESCE(SUM(CASE WHEN m.kind = ? THEN m.delta ELSE 0 END), 0) AS spent_sum,'
                 . ' COALESCE(SUM(CASE WHEN m.kind = ? THEN m.delta ELSE 0 END), 0) AS expired_sum,'
-                . ' %s AS reserved',
-                [$reservedSql],
+                . ' (SELECT COALESCE(SUM(r.delta), 0) FROM reward_point_movements as r WHERE r.lot_id = l.id AND r.kind = ? AND NOT EXISTS (SELECT 1 FROM reward_point_movements as x WHERE x.linked_movement_id = r.id)) AS reserved',
             ))
             ->addBinding([
                 RewardPointMovementKind::Credit->value,

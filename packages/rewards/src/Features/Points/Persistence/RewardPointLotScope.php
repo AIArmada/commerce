@@ -12,6 +12,7 @@ use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
 use AIArmada\Rewards\Features\Points\Models\RewardPointMovement;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
 use InvalidArgumentException;
 
@@ -57,6 +58,35 @@ final class RewardPointLotScope
         }
 
         $query->where($ownerColumn, $ownerScope);
+    }
+
+    /** @param EloquentBuilder<RewardPointLot> $query */
+    public static function constrainLedgerEloquentQuery(EloquentBuilder $query): void
+    {
+        if (! OwnerScopeConfigFactory::fromConfig('rewards.owner')->enabled) {
+            return;
+        }
+
+        $ownerScope = self::currentOwnerScope();
+        $programs = app(RewardProgramLockApi::class);
+
+        $foreign = clone $query;
+        $foreign->where(function (EloquentBuilder $scope) use ($programs, $ownerScope): void {
+            $scope->where(function (EloquentBuilder $bound) use ($programs): void {
+                $bound->whereIn('program_id', $programs->allProgramIds())
+                    ->whereNotIn('program_id', $programs->accessibleProgramIds());
+            })->orWhere(function (EloquentBuilder $unbound) use ($programs, $ownerScope): void {
+                $unbound->where(fn (EloquentBuilder $missing): EloquentBuilder => $missing->whereNull('program_id')
+                    ->orWhereNotIn('program_id', $programs->allProgramIds()))
+                    ->where('owner_scope', '!=', $ownerScope);
+            });
+        });
+
+        if ($foreign->exists()) {
+            throw new AuthorizationException('Point lot belongs to a different owner scope.');
+        }
+
+        $query->where('owner_scope', $ownerScope);
     }
 
     /**

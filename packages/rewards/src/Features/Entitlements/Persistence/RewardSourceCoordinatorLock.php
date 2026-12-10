@@ -19,13 +19,19 @@ final readonly class RewardSourceCoordinatorLock
             throw new LogicException('Reward source coordination requires an active transaction.');
         }
 
-        $connection->select(
-            $exclusive
-                ? 'select pg_advisory_xact_lock(hashtextextended(?, 0))'
-                : 'select pg_advisory_xact_lock_shared(hashtextextended(?, 0))',
-            ['rewards:source:' . $source],
-            false,
-        );
+        if ($exclusive) {
+            $connection->select(
+                'select pg_advisory_xact_lock(hashtextextended(?, 0))',
+                ['rewards:source:' . $source],
+                false,
+            );
+        } else {
+            $connection->select(
+                'select pg_advisory_xact_lock_shared(hashtextextended(?, 0))',
+                ['rewards:source:' . $source],
+                false,
+            );
+        }
     }
 
     public static function acquire(string $source, RewardComponent $component, RewardBeneficiaryRole $role): void
