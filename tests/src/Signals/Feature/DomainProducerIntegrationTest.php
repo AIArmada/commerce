@@ -99,7 +99,7 @@ it('records actual catalog, promotion and feedback producers without double coun
         ->and($property->events()->count())->toBe(3);
 });
 
-it('records real stock receipts exactly once with the source transaction and explicit consent', function (): void {
+it('records real committed stock receipts exactly once with explicit consent', function (): void {
     Queue::fake();
     $property = TrackedProperty::query()->create(['name' => 'Inventory producer', 'slug' => 'inventory-producer']);
     $product = app(CreateProduct::class)->execute(['name' => 'Tracked stock', 'price' => 1000]);
@@ -116,7 +116,7 @@ it('records real stock receipts exactly once with the source transaction and exp
 
     expect(fn () => DB::transaction(function () use ($receive, $product, $location, $property): void {
         $receive->handle($product, $location->id, 5);
-        expect($property->events()->where('event_name', 'inventory.received')->count())->toBe(1);
+        expect($property->events()->where('event_name', 'inventory.received')->count())->toBe(0);
 
         throw new RuntimeException('rollback inventory receipt and signal');
     }))->toThrow(RuntimeException::class, 'rollback inventory receipt and signal');
@@ -125,6 +125,7 @@ it('records real stock receipts exactly once with the source transaction and exp
         ->and($property->events()->count())->toBe(0);
 
     $movement = $receive->handle($product, $location->id, 3);
+    expect($property->events()->where('event_name', 'inventory.received')->count())->toBe(1);
     event(new InventoryReceived($product, InventoryLevel::query()->sole(), $movement));
     $signal = $property->events()->where('event_name', 'inventory.received')->sole();
     expect($signal->source_event_id)->toBe(hash('sha256', $movement->id))
