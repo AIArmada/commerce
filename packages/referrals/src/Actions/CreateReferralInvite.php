@@ -173,7 +173,7 @@ final readonly class CreateReferralInvite
             throw new LogicException('Only pending referral invites can rotate their token hash inside a transaction.');
         }
 
-        $updated = $invite->newQuery()
+        $updated = ReferralInvite::query()
             ->whereKey($invite->getKey())
             ->where('status', ReferralInviteStatus::Pending->value)
             ->update(['token_hash' => $hash]);
