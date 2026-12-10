@@ -7,15 +7,19 @@ namespace AIArmada\Cart\Features\LiveCart\Models;
 use AIArmada\Cart\Collections\CartCollection;
 use AIArmada\Cart\Collections\CartConditionCollection;
 use AIArmada\Cart\Conditions\CartCondition;
-use AIArmada\Cart\Features\LiveCart\Models\Concerns\HasCartOwner;
 use AIArmada\Cart\Models\CartItem;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Traits\HasOwner;
+use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
@@ -43,12 +47,73 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read CartCollection<int, CartItem> $cartItems
  * @property-read CartConditionCollection<int, CartCondition> $cartConditions
  */
-class CartModel extends Model implements Auditable
+final class CartModel extends Model implements Auditable
 {
-    use HasCartOwner;
     use HasCommerceAudit;
+    use HasOwner {
+        scopeForOwner as baseScopeForOwner;
+    }
+    use HasOwnerScopeConfig;
     use HasUuids;
     use LogsCommerceActivity;
+
+    protected static string $ownerScopeConfigKey = 'cart.owner';
+
+    public static function ownerScopingEnabled(): bool
+    {
+        return OwnerScopeConfigFactory::fromConfig('cart.owner')->enabled;
+    }
+
+    public static function resolveCurrentOwner(): ?Model
+    {
+        if (! self::ownerScopingEnabled()) {
+            return null;
+        }
+
+        /** @var Model|null $owner */
+        $owner = OwnerContext::resolve();
+
+        return $owner;
+    }
+
+    public static function hasExplicitGlobalOwnerContext(): bool
+    {
+        return self::ownerScopingEnabled() && OwnerContext::isExplicitGlobal();
+    }
+
+    /**
+     * @param  Builder<CartModel>  $query
+     * @return Builder<CartModel>
+     */
+    public function scopeForOwner(Builder $query, Model | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
+    {
+        if (! self::ownerScopingEnabled()) {
+            return $query;
+        }
+
+        if ($owner === OwnerContext::CURRENT) {
+            $owner = self::resolveCurrentOwner();
+
+            OwnerContext::assertResolvedOrExplicitGlobal(
+                $owner,
+                self::class . ' requires an owner context or explicit global context.',
+            );
+        }
+
+        if (is_string($owner)) {
+            throw new InvalidArgumentException('Owner must be an Eloquent model, null, or omitted.');
+        }
+
+        OwnerContext::assertResolvedOrExplicitGlobal(
+            $owner,
+            self::class . ' requires an owner context or explicit global context.',
+        );
+
+        /** @var Builder<CartModel> $scoped */
+        $scoped = $this->baseScopeForOwner($query, $owner, $includeGlobal);
+
+        return $scoped;
+    }
 
     /**
      * The attributes that are mass assignable.

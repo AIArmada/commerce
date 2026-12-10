@@ -48,7 +48,7 @@ use Throwable;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-class CartSnapshot extends Model
+final class CartSnapshot extends Model
 {
     /** @use HasFactory<CartSnapshotFactory> */
     use HasFactory;
@@ -181,8 +181,8 @@ class CartSnapshot extends Model
     }
 
     /**
-     * @param  Builder<static>  $query
-     * @return Builder<static>
+     * @param  Builder<CartSnapshot>  $query
+     * @return Builder<CartSnapshot>
      */
     public function scopeForOwner(Builder $query, EloquentModel | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
@@ -208,7 +208,7 @@ class CartSnapshot extends Model
             self::class . ' requires an owner context or explicit global context.',
         );
 
-        /** @var Builder<static> $scoped */
+        /** @var Builder<CartSnapshot> $scoped */
         $scoped = $this->baseScopeForOwner($query, $owner, $includeGlobal);
 
         return $scoped;

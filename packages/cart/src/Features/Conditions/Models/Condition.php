@@ -62,7 +62,7 @@ use RuntimeException;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-class Condition extends Model implements Auditable
+final class Condition extends Model implements Auditable
 {
     public const array RESERVED_ATTRIBUTE_KEYS = [
         'condition_id',
@@ -443,10 +443,10 @@ class Condition extends Model implements Auditable
      * When null is explicitly passed inside an explicit global context, this
      * returns global-only records (owner_type IS NULL AND owner_id IS NULL).
      *
-     * @param  Builder<static>  $query
+     * @param  Builder<Condition>  $query
      * @param  EloquentModel|string|null  $owner  The owner to scope to; omit to resolve current owner; pass null only in explicit global context
      * @param  bool  $includeGlobal  Whether to include global (ownerless) records
-     * @return Builder<static>
+     * @return Builder<Condition>
      */
     public function scopeForOwner(Builder $query, EloquentModel | string | null $owner = OwnerContext::CURRENT, bool $includeGlobal = false): Builder
     {
@@ -472,7 +472,7 @@ class Condition extends Model implements Auditable
             self::class . ' requires an owner context or explicit global context.',
         );
 
-        /** @var Builder<static> $scoped */
+        /** @var Builder<Condition> $scoped */
         $scoped = $this->baseScopeForOwner($query, $owner, $includeGlobal);
 
         return $scoped;
