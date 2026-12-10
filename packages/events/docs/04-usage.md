@@ -330,7 +330,7 @@ blueprint; an explicit empty list clones no catalog relations. The subset is
 forwarded to nested occurrence and session clones, while authoritative target
 event/occurrence/session IDs always override caller-supplied IDs.
 
-Cloning delegates scope work to the `events.clone-scope` extension slot, so
+Cloning delegates scope work to implementations tagged with `EventScopeCloner::class`, so
 each feature clones exactly the records it owns. Catalog media files are copied
 only after the outer database transaction commits. A rolled-back clone never
 starts copying media. Storage failures after commit are reported through the
@@ -1079,23 +1079,23 @@ Available contracts include `RegistrationServiceInterface`,
 `EventSearchPayloadResolver`, `EventDisplayTimezoneResolver`,
 `EventScheduleResolver`, `EventEngagementManager`, and more.
 
-### ExtensionRegistry slots
+### Native tagged extensions
 
-`Platform\ExtensionRegistry` resolves classes declared in feature manifests:
+Feature service providers register implementations with Laravel container tags.
+Host applications register their own implementations in a service provider:
 
 ```php
 use AIArmada\Events\Contracts\EventScopeCascadeDeleter;
-use AIArmada\Events\Platform\ExtensionRegistry;
+use AIArmada\Events\Contracts\EventScopeCloner;
 
-$deleters = app(ExtensionRegistry::class)->resolve('events.cascade-delete', EventScopeCascadeDeleter::class);
-$cloners = app(ExtensionRegistry::class)->resolve('events.clone-scope');
+$this->app->tag(CustomScopeDeleter::class, EventScopeCascadeDeleter::class);
+$this->app->tag(CustomScopeCloner::class, EventScopeCloner::class);
 ```
 
-- `events.cascade-delete` — invoked when an event/occurrence/session subtree is deleted.
-- `events.clone-scope` — invoked by the clone service when cloning a scope.
+- `EventScopeCascadeDeleter` — invoked when an event/occurrence/session subtree is deleted.
+- `EventScopeCloner` — invoked by the clone service when cloning a scope.
 
-Package features declare their extensions in `feature.json`; applications can
-add their own by binding around the registry in a provider.
+The package injects tagged implementations into the owning actions. Feature manifests contain development-time ownership metadata only.
 
 ## Search Indexing
 
@@ -1217,8 +1217,7 @@ occurrences, sessions, registrations (with participants, answers, items,
 attendances, and passes), locations, media, classifications, updates,
 submissions, and the remaining event-scoped records, plus the event's ticket
 types and seat maps. Deleting an occurrence or session cascades through its
-own scope the same way. The cascade runs through the `events.cascade-delete`
-`ExtensionRegistry` slot, so each feature's extension deletes exactly the
+own scope the same way. The cascade runs through the `EventScopeCascadeDeleter::class` container tag, so each feature's extension deletes exactly the
 tables it owns. Cross-owner deletes are blocked by the owner write guards
 before the cascade runs.
 
