@@ -103,7 +103,7 @@ final readonly class SearchAddressAreasAction implements AddressAreaSearch
                     ->orWhere('slug', 'ilike', $containsPattern)
                     ->orWhereHas('names', fn (Builder $names): Builder => $names->where('name', 'ilike', $containsPattern));
             })
-            ->orderByRaw('CASE WHEN LOWER(name) = ? THEN 0 WHEN LOWER(name) LIKE ? ESCAPE \'\\\' THEN 1 ELSE 2 END', [$needle, $prefixPattern])
+            ->orderByRaw('CASE WHEN LOWER(name) = ? THEN 0 WHEN LOWER(name) LIKE ? THEN 1 ELSE 2 END', [$needle, $prefixPattern])
             ->orderBy('name')
             ->orderBy((new AddressArea)->getQualifiedKeyName())
             ->limit($limit)
