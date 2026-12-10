@@ -315,9 +315,9 @@ final class Voucher extends Model implements Auditable
      * @param  Builder<Voucher>  $query
      * @return Builder<Voucher>
      */
-    public function scopeLive(Builder $query): Builder
+    public function scopeLive(Builder $query, ?CarbonImmutable $now = null): Builder
     {
-        $now = CarbonImmutable::now();
+        $now ??= CarbonImmutable::now();
 
         $usageCount = $query->getConnection()
             ->table('voucher_usage')

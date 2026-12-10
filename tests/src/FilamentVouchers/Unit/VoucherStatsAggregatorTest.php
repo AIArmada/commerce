@@ -6,6 +6,7 @@ use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentVouchers\Support\VoucherStatsAggregator;
 use AIArmada\Vouchers\Data\VoucherType;
+use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use AIArmada\Vouchers\Features\Lifecycle\Models\VoucherUsage;
 use Illuminate\Support\Facades\DB;
@@ -84,6 +85,21 @@ it('aggregates voucher overview metrics in two queries', function (): void {
     expect($stats['expired'])->toBe(1);
     expect($stats['manual_redemptions'])->toBe(1);
     expect($stats['total_discount_minor'])->toBe(3000);
+});
+
+it('excludes an exhausted voucher from the live count without changing the usage totals', function (): void {
+    OwnerContext::withOwner(null, function (): void {
+        Voucher::query()->where('code', 'ACTIVE-10')->sole()->update(['usage_limit' => 2]);
+
+        $stats = app(LifecycleApi::class)->overviewStatistics();
+
+        expect($stats['total'])->toBe(3)
+            ->and($stats['active'])->toBe(0)
+            ->and($stats['upcoming'])->toBe(1)
+            ->and($stats['expired'])->toBe(1)
+            ->and($stats['manual_redemptions'])->toBe(1)
+            ->and($stats['total_discount_minor'])->toBe(3000);
+    });
 });
 
 it('delegates per-voucher statistics to the domain model', function (): void {

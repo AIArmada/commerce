@@ -123,21 +123,18 @@ final class EloquentLifecycleApi implements LifecycleApi
         $expiredStatus = VoucherStatus::normalize(Expired::class);
         $depletedStatus = VoucherStatus::normalize(Depleted::class);
 
-        $total = (clone $voucherQuery)->count();
-        $active = (clone $voucherQuery)->live()->count();
-        $upcoming = (clone $voucherQuery)->where('starts_at', '>', $now)->count();
-        $expired = (clone $voucherQuery)
-            ->where(function (Builder $builder) use ($now, $expiredStatus, $depletedStatus): void {
-                $builder
-                    ->where('status', $expiredStatus)
-                    ->orWhere(function (Builder $builder) use ($now, $expiredStatus, $depletedStatus): void {
-                        $builder
-                            ->whereNotIn('status', [$expiredStatus, $depletedStatus])
-                            ->whereNotNull('expires_at')
-                            ->where('expires_at', '<=', $now);
-                    });
-            })
-            ->count();
+        $activeQuery = (clone $voucherQuery)->live($now)->selectRaw('COUNT(*)');
+
+        /** @var object{total: int|string, active: int|string, upcoming: int|string, expired: int|string} $counts */
+        $counts = $voucherQuery
+            ->selectRaw(
+                'COUNT(*) as total, ' .
+                'COUNT(*) FILTER (WHERE starts_at > ?) as upcoming, ' .
+                'COUNT(*) FILTER (WHERE status = ? OR (status NOT IN (?, ?) AND expires_at IS NOT NULL AND expires_at <= ?)) as expired',
+                [$now, $expiredStatus, $expiredStatus, $depletedStatus, $now],
+            )
+            ->selectSub($activeQuery, 'active')
+            ->firstOrFail();
 
         /** @var object{manual_redemptions: int|string, total_discount_minor: int|string} $usageCounts */
         $usageCounts = $this->statisticsUsages()
@@ -149,10 +146,10 @@ final class EloquentLifecycleApi implements LifecycleApi
             ->first();
 
         return [
-            'total' => $total,
-            'active' => $active,
-            'upcoming' => $upcoming,
-            'expired' => $expired,
+            'total' => (int) $counts->total,
+            'active' => (int) $counts->active,
+            'upcoming' => (int) $counts->upcoming,
+            'expired' => (int) $counts->expired,
             'manual_redemptions' => (int) $usageCounts->manual_redemptions,
             'total_discount_minor' => (int) $usageCounts->total_discount_minor,
         ];
