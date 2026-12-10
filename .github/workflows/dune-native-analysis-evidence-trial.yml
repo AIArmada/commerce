@@ -22,7 +22,7 @@ jobs:
           run-scripts: 'false'
       - name: Trial exact upstream Dune candidate
         env:
-          DUNE_HEAD: eba6b1f6e48ac45e41b90fc5e371ea8aee1b17dbbf71fbfbbea9e81fede6b96c
+          DUNE_HEAD: 04d8b8249f72d02d9150bb9ebd7f05d99993d1c799a837ed5c1e4db08b91c87f
           AUTH_USERNAME: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           AUTH_PASSWORD: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
         run: |
@@ -46,6 +46,27 @@ jobs:
           jq -r '(.findings | group_by([.engine, .classification, .rule]) | sort_by(-length)[] | "\(.[0].engine)\t\(.[0].classification)\t\(.[0].rule)\t\(length)")' "$evidence/dune-diagnostics.json"
           test "$status" -le 1
           jq -e '.blockers == [] and (.checks | index("phpstan") != null) and (.checks | index("architecture") != null)' "$evidence/dune-diagnostics.json"
+      - name: Measure native PHPStan PHPDoc certainty policy without changing the candidate
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/dune-native-evidence"
+          installer=vendor/aiarmada/dune/src/Installer.php
+          php -r '
+          $file = $argv[1];
+          $source = file_get_contents($file);
+          $needle = "level: 8".chr(92)."n    ignoreErrors:";
+          $replacement = "level: 8".chr(92)."n    treatPhpDocTypesAsCertain: false".chr(92)."n    ignoreErrors:";
+          $modified = str_replace($needle, $replacement, $source, $count);
+          if ($count !== 1) { throw new RuntimeException("Unexpected managed profile"); }
+          file_put_contents($file, $modified);
+          ' "$installer"
+          vendor/bin/dune sync
+          vendor/bin/dune doctor
+          status=0
+          vendor/bin/dune diagnose --json > "$evidence/phpdoc-uncertain-diagnostics.json" || status=$?
+          jq '{status, checks, blockers, violations, unknowns, total_findings}' "$evidence/phpdoc-uncertain-diagnostics.json"
+          test "$status" -le 1
+          jq -e '.blockers == [] and (.checks | index("phpstan") != null) and (.checks | index("architecture") != null)' "$evidence/phpdoc-uncertain-diagnostics.json"
       - name: Publish actual candidate diagnostic evidence
         if: always() && !cancelled()
         uses: actions/upload-artifact@v7
