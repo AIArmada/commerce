@@ -18,10 +18,10 @@ final readonly class ResolveTrackedProperty
 
     public function resolveForOwner(?Model $owner, ?string $propertyType = null, ?string $integration = null): ?TrackedProperty
     {
-        $configured = $this->resolveConfiguredProperty($owner, $propertyType, $integration);
+        $configuredId = $integration === null ? null : config("signals.integrations.{$integration}.tracked_property.id");
 
-        if ($configured instanceof TrackedProperty) {
-            return $configured;
+        if (is_string($configuredId) && $configuredId !== '') {
+            return $this->resolveConfiguredProperty($owner, $propertyType, $integration);
         }
 
         $query = $this->activeProperties($owner, $propertyType);
