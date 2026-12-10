@@ -45,10 +45,15 @@ final readonly class InventoryStockQuery
 
     public function getTotalAvailable(Model $model): int
     {
+        return $this->getTotalAvailableFor($model->getMorphClass(), (string) $model->getKey());
+    }
+
+    public function getTotalAvailableFor(string $inventoryableType, string $inventoryableId): int
+    {
         $total = InventoryOwnerScope::applyToLocationQuery(
             InventoryLevel::query()
-                ->where('inventoryable_type', $model->getMorphClass())
-                ->where('inventoryable_id', $model->getKey())
+                ->where('inventoryable_type', $inventoryableType)
+                ->where('inventoryable_id', $inventoryableId)
                 ->whereHas('location', fn (Builder $query): Builder => InventoryOwnerScope::applyToLocationQuery($query)->where('is_active', true))
         )->sum(DB::raw($this->availablePerLevelExpression()));
 

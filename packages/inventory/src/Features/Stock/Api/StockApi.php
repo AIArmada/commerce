@@ -49,6 +49,8 @@ interface StockApi
 
     public function onHandQuantity(string $inventoryableType, string $inventoryableId, string $locationId): int;
 
+    public function totalAvailable(string $inventoryableType, string $inventoryableId): int;
+
     /** @return array<string, string> */
     public function searchLevels(string $search): array;
 

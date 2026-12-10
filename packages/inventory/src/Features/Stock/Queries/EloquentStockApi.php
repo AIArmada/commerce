@@ -37,6 +37,7 @@ final readonly class EloquentStockApi implements StockApi
         private DeleteInventoryLevel $deleteLevelAction,
         private StockLevelReport $stockLevelReport,
         private MovementAnalysisReport $movementAnalysisReport,
+        private InventoryStockQuery $stockQuery,
     ) {}
 
     /** @return class-string<Model> */
@@ -145,6 +146,11 @@ final readonly class EloquentStockApi implements StockApi
             ->first();
 
         return (int) ($level->quantity_on_hand ?? 0);
+    }
+
+    public function totalAvailable(string $inventoryableType, string $inventoryableId): int
+    {
+        return $this->stockQuery->getTotalAvailableFor($inventoryableType, $inventoryableId);
     }
 
     public function searchLevels(string $search): array
