@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\Seating\Features\Reservations\Api;
 
 use AIArmada\Seating\Contracts\SeatingMode;
-use AIArmada\Seating\Data\AllocationResult;
 use Carbon\CarbonImmutable;
 
 interface ReservationsApi
@@ -15,22 +14,6 @@ interface ReservationsApi
 
     /** @return class-string */
     public function seatHoldModelClass(): string;
-
-    /**
-     * @param  array<int, string>  $categoryPreferences
-     * @return list<AllocationResult>
-     */
-    public function allocateHolds(
-        string $mapId,
-        int $quantity,
-        SeatingMode $mode,
-        ?string $heldByType = null,
-        ?string $heldById = null,
-        ?string $reference = null,
-        array $categoryPreferences = [],
-    ): array;
-
-    public function releaseAllocations(string $allocToType, string $allocToId, ?string $reason = null): int;
 
     /**
      * @param  array<int, string>  $seatIds

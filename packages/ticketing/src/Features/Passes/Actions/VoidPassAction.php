@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Ticketing\Features\Passes\Actions;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\Seating\Features\Reservations\Api\ReservationsApi;
+use AIArmada\Seating\Features\Reservations\Api\ReservationsWriteApi;
 use AIArmada\Ticketing\Events\PassVoided;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use AIArmada\Ticketing\Features\Passes\Queries\MapPassData;
@@ -16,7 +16,7 @@ use RuntimeException;
 final readonly class VoidPassAction
 {
     public function __construct(
-        private ReservationsApi $reservations,
+        private ReservationsWriteApi $reservations,
         private MapPassData $mapPassData,
     ) {}
 

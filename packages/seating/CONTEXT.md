@@ -43,7 +43,7 @@ keywords:
 ## Key surfaces
 - Models: `Seat`, `SeatAllocation`, `SeatHold`, `SeatMap`, `SeatSection`
 - Actions/Services: `Features/Reservations/Actions/*`, `Features/Maps/Actions/*`, `Features/Maps/Queries/ResolveSeatMapForHostAction`, `Services/DefaultSeatAllocator`, `Services/NullSeatAllocator`, `Services/SeatLayoutRenderer`
-- Feature APIs: `Features/Maps/Api/MapsApi`, `Features/Reservations/Api/ReservationsApi`
+- Feature APIs: `Features/Maps/Api/MapsApi`, `Features/Reservations/Api/ReservationsApi` (read), `Features/Reservations/Api/ReservationsWriteApi` (write)
 - Config `seating.php`: `holds`, `owner`, `scheduling`
 - Database identity: models own fixed logical tables `seat_maps`, `seat_sections`, `seats`, `seat_holds`, `seat_allocations`; physical prefixes come from the Laravel connection.
 

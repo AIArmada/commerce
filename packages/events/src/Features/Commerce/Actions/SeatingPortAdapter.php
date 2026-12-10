@@ -13,6 +13,7 @@ use AIArmada\Seating\Exceptions\SeatMapNotFoundException;
 use AIArmada\Seating\Exceptions\SeatSectionNotFoundException;
 use AIArmada\Seating\Features\Maps\Api\MapsApi;
 use AIArmada\Seating\Features\Reservations\Api\ReservationsApi;
+use AIArmada\Seating\Features\Reservations\Api\ReservationsWriteApi;
 use AIArmada\Ticketing\Features\Passes\Api\PassesApi;
 use AIArmada\Ticketing\Features\Passes\Api\PassSeatingData;
 use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
@@ -24,6 +25,7 @@ final readonly class SeatingPortAdapter implements SeatingPort
     public function __construct(
         private readonly MapsApi $seatMaps,
         private readonly ReservationsApi $reservations,
+        private readonly ReservationsWriteApi $reservationsWrite,
         private readonly PassesApi $passesApi,
         private readonly TicketTypeApi $ticketTypes,
     ) {}
@@ -135,7 +137,7 @@ final readonly class SeatingPortAdapter implements SeatingPort
 
     public function releaseAllocations(string $allocatedToType, string $allocatedToId): int
     {
-        return $this->reservations->releaseAllocations($allocatedToType, $allocatedToId);
+        return $this->reservationsWrite->releaseAllocations($allocatedToType, $allocatedToId);
     }
 
     public function allocatePassSeats(string $passId): void
@@ -228,7 +230,7 @@ final readonly class SeatingPortAdapter implements SeatingPort
             $registrationClass = ModelResolver::registrationClass();
             $type = $morphClass ?? (new $registrationClass)->getMorphClass();
 
-            $this->reservations->releaseAllocations($type, $scopeId);
+            $this->reservationsWrite->releaseAllocations($type, $scopeId);
 
             return;
         }

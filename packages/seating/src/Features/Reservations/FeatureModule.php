@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\Seating\Features\Reservations;
 
 use AIArmada\Seating\Contracts\SeatAllocatorInterface;
+use AIArmada\Seating\Features\Reservations\Actions\EloquentReservationsWriteApi;
 use AIArmada\Seating\Features\Reservations\Api\ReservationsApi;
+use AIArmada\Seating\Features\Reservations\Api\ReservationsWriteApi;
 use AIArmada\Seating\Features\Reservations\EntryPoints\Console\ReleaseExpiredHoldsCommand;
 use AIArmada\Seating\Features\Reservations\Queries\EloquentReservationsApi;
 use AIArmada\Seating\Platform\FeatureModule as FeatureModuleContract;
@@ -20,6 +22,7 @@ final class FeatureModule implements FeatureModuleContract
     {
         $app->bind(SeatAllocatorInterface::class, DefaultSeatAllocator::class);
         $app->bind(ReservationsApi::class, EloquentReservationsApi::class);
+        $app->bind(ReservationsWriteApi::class, EloquentReservationsWriteApi::class);
     }
 
     public function boot(Application $app): void

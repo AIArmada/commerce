@@ -6,11 +6,11 @@ namespace AIArmada\Seating\Services;
 
 use AIArmada\Seating\Contracts\SeatAllocatorInterface;
 use AIArmada\Seating\Contracts\SeatingMode;
-use AIArmada\Seating\Features\Reservations\Api\ReservationsApi;
+use AIArmada\Seating\Features\Reservations\Api\ReservationsWriteApi;
 
 final readonly class DefaultSeatAllocator implements SeatAllocatorInterface
 {
-    public function __construct(private ReservationsApi $reservations) {}
+    public function __construct(private ReservationsWriteApi $reservations) {}
 
     public function allocate(
         string $mapId,
