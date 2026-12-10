@@ -85,7 +85,6 @@ $pureUnitTests = [
     __DIR__ . '/src/Cart/Unit/Contracts/ContractsTest.php',
     __DIR__ . '/src/Cart/Unit/Exceptions/UnknownModelExceptionTest.php',
     __DIR__ . '/src/Chip/Arch/PackageArchTest.php',
-    __DIR__ . '/src/Chip/Feature/DuneFeatureCatalogTest.php',
     __DIR__ . '/src/CommerceSupport/Architecture/CommerceSupportArchitectureTest.php',
     __DIR__ . '/src/Chip/Unit/ChipPaymentStatusMapperTest.php',
     __DIR__ . '/src/Chip/Unit/Data/BankAccountDataObjectTest.php',
@@ -149,6 +148,7 @@ $containerTests = [
 ];
 
 $chipContainerTests = [
+    __DIR__ . '/src/Chip/Feature/DuneFeatureCatalogTest.php',
     __DIR__ . '/src/Chip/Feature/CollectOperationBindingsTest.php',
     __DIR__ . '/src/Chip/Feature/PackageBootstrapTest.php',
     __DIR__ . '/src/Chip/Unit/Builders/PurchaseBuilderInterfaceTest.php',
