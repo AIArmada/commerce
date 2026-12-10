@@ -61,8 +61,8 @@ it('affiliate portal views and schemas use state helpers instead of enum value p
         ->toContain('{{ $conversion->status->label() }}')
         ->not->toContain('status->value')
         ->and($infolistSource)
-        ->toContain('ConversionStatus::fromString($state)->color()')
-        ->toContain('ConversionStatus::fromString($state)->label()')
+        ->toContain('conversionStatusColor(self::statusString($state))')
+        ->toContain('conversionStatusLabel(self::statusString($state))')
         ->not->toContain('$state?->value ?? $state')
         ->and($tableSource)
         ->toContain('AffiliateStatus::colorFor($state)');
@@ -100,10 +100,10 @@ it('AffiliatePayoutsTable uses canonical payout status values', function (): voi
     $source = file_get_contents($repositoryRoot . '/packages/filament-affiliates/src/Features/Payouts/EntryPoints/Filament/Resources/AffiliatePayoutResource/Tables/AffiliatePayoutsTable.php');
 
     expect($source)
-        ->toContain('PayoutStatus::options()')
-        ->toContain('CompletedPayout::value()')
-        ->toContain('ProcessingPayout::value()')
-        ->toContain('FailedPayout::value()')
+        ->toContain('payoutStatusOptions()')
+        ->toContain('PayoutStatusEnum::Completed->value')
+        ->toContain('PayoutStatusEnum::Processing->value')
+        ->toContain('PayoutStatusEnum::Failed->value')
         ->not->toContain("updateStatus(\$payout, 'paid')")
         ->not->toContain("updateStatus(\$payout, 'queued')");
 });

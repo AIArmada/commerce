@@ -17,6 +17,8 @@ interface ConversionAdministration
 
     public function conversionCanTransitionTo(string $currentStatus, string $targetStatus): bool;
 
+    public function normalizeConversionStatus(string $status): string;
+
     public function transition(string $conversionId, string $status): bool;
 
     public function reverse(string $conversionId, string $reason): void;

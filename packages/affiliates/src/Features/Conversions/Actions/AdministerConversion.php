@@ -44,10 +44,15 @@ final readonly class AdministerConversion implements ConversionAdministration
 
     public function conversionCanTransitionTo(string $currentStatus, string $targetStatus): bool
     {
-        $current = ConversionStatus::fromString($currentStatus, new AffiliateConversion);
-        $target = ConversionStatus::resolveStateClassFor($targetStatus, new AffiliateConversion);
+        $model = new AffiliateConversion;
+        $model->setAttribute('status', $currentStatus);
 
-        return $current->canTransitionTo($target);
+        return $model->status->canTransitionTo(ConversionStatus::resolveStateClassFor($targetStatus, $model));
+    }
+
+    public function normalizeConversionStatus(string $status): string
+    {
+        return ConversionStatus::normalize($status);
     }
 
     public function transition(string $conversionId, string $status): bool

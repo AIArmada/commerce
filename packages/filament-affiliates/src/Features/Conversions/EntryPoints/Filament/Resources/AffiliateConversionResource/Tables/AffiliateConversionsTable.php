@@ -171,7 +171,7 @@ final class AffiliateConversionsTable
 
         return app(ConversionAdministration::class)->transition(
             (string) $record->getKey(),
-            $status,
+            app(ConversionAdministration::class)->normalizeConversionStatus($status),
         );
     }
 

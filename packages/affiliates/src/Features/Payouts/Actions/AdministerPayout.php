@@ -42,10 +42,10 @@ final readonly class AdministerPayout implements PayoutAdministration
 
     public function payoutCanTransitionTo(string $currentStatus, string $targetStatus): bool
     {
-        $current = PayoutStatus::fromString($currentStatus, new AffiliatePayout);
-        $target = PayoutStatus::resolveStateClassFor($targetStatus, new AffiliatePayout);
+        $model = new AffiliatePayout;
+        $model->setAttribute('status', $currentStatus);
 
-        return $current->canTransitionTo($target);
+        return $model->status->canTransitionTo(PayoutStatus::resolveStateClassFor($targetStatus, $model));
     }
 
     public function create(string $affiliateId, array $conversionIds, array $attributes = []): string
