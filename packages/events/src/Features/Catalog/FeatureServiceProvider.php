@@ -41,8 +41,8 @@ final class FeatureServiceProvider extends ServiceProvider
     {
         $app = $this->app;
 
-        $app->when(Actions\CloneEventContentsAction::class)->needs('$cloners')->giveTagged(EventScopeCloner::class);
-        $app->when(Actions\DeleteCatalogScopeDependents::class)->needs('$deleters')->giveTagged(EventScopeCascadeDeleter::class);
+        $app->when(Actions\CloneEventContentsAction::class)->needs('$cloners')->give(static fn (): iterable => $app->tagged(EventScopeCloner::class));
+        $app->when(Actions\DeleteCatalogScopeDependents::class)->needs('$deleters')->give(static fn (): iterable => $app->tagged(EventScopeCascadeDeleter::class));
 
         $this->defaultModelConfig('event', Event::class);
         $this->defaultModelConfig('occurrence', EventOccurrence::class);

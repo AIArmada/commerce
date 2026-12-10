@@ -40,7 +40,7 @@ final class FeatureServiceProvider extends ServiceProvider
     {
         $app = $this->app;
 
-        $app->when(Actions\DeleteRegistrationDependents::class)->needs('$deleters')->giveTagged(EventScopeCascadeDeleter::class);
+        $app->when(Actions\DeleteRegistrationDependents::class)->needs('$deleters')->give(static fn (): iterable => $app->tagged(EventScopeCascadeDeleter::class));
 
         $app->tag(Extensions\RegistrationsDeleteCascadeExtension::class, EventScopeCascadeDeleter::class);
         $app->tag(Extensions\RegistrationsCloneScopeExtension::class, EventScopeCloner::class);
