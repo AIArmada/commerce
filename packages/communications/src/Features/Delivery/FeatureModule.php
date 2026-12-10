@@ -4,10 +4,17 @@ declare(strict_types=1);
 
 namespace AIArmada\Communications\Features\Delivery;
 
+use AIArmada\Communications\Contracts\CommunicationManager;
+use AIArmada\Communications\Contracts\CommunicationRecorder;
+use AIArmada\Communications\Contracts\DeliveryFencing;
+use AIArmada\Communications\Contracts\NativeNotificationCapture;
 use AIArmada\Communications\Features\Delivery\Actions\ApplyProviderEventAction;
+use AIArmada\Communications\Features\Delivery\Actions\CaptureNativeNotification;
 use AIArmada\Communications\Features\Delivery\Actions\CleanupDeliveryDependents;
+use AIArmada\Communications\Features\Delivery\Actions\CommunicationManagerService;
 use AIArmada\Communications\Features\Delivery\Actions\ManageScheduledDeliveries;
 use AIArmada\Communications\Features\Delivery\Actions\PruneDeliveryData;
+use AIArmada\Communications\Features\Delivery\Actions\RecordDeliveryOutcome;
 use AIArmada\Communications\Features\Delivery\Actions\RecordDeliveryTrackingEvent;
 use AIArmada\Communications\Features\Delivery\Actions\ReplayWebhookEvent;
 use AIArmada\Communications\Features\Delivery\Api\DeliveryApi;
@@ -17,11 +24,15 @@ use AIArmada\Communications\Features\Delivery\Api\ProviderEventProcessor;
 use AIArmada\Communications\Features\Delivery\Api\ScheduledDeliveryLifecycle;
 use AIArmada\Communications\Features\Delivery\Api\TrackingDeliveryEvents;
 use AIArmada\Communications\Features\Delivery\Api\WebhookReplay;
+use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
+use AIArmada\Communications\Features\Delivery\Policies\CommunicationDeliveryPolicy;
 use AIArmada\Communications\Features\Delivery\Queries\DeliveryRelationModelsResolver;
 use AIArmada\Communications\Features\Delivery\Queries\EloquentDeliveryApi;
+use AIArmada\Communications\Features\Delivery\Services\DeliveryFencingService;
 use AIArmada\Communications\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Communications\Runtime\DeliveryRelationModels;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\Facades\Gate;
 
 final class FeatureModule implements FeatureModuleContract
 {
@@ -35,7 +46,14 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(ScheduledDeliveryLifecycle::class, ManageScheduledDeliveries::class);
         $app->bind(WebhookReplay::class, ReplayWebhookEvent::class);
         $app->bind(DeliveryApi::class, EloquentDeliveryApi::class);
+        $app->singleton(CommunicationManager::class, CommunicationManagerService::class);
+        $app->bind(NativeNotificationCapture::class, CaptureNativeNotification::class);
+        $app->singleton(CommunicationRecorder::class, RecordDeliveryOutcome::class);
+        $app->singleton(DeliveryFencing::class, DeliveryFencingService::class);
     }
 
-    public function boot(Application $app): void {}
+    public function boot(Application $app): void
+    {
+        Gate::policy(CommunicationDelivery::class, CommunicationDeliveryPolicy::class);
+    }
 }
