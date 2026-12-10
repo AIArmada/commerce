@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -20,48 +21,45 @@ use LogicException;
 final readonly class ReadAffiliateIdentitiesByMetadata implements AffiliateMetadataSelectionReader
 {
     /** @param  list<array<string, mixed>>  $selections */
-    public function restrictToGlobalSelection(Builder $factQuery, string $affiliateIdColumn, array $selections, bool $matchFactOwner = true): Builder
+    public function globalSelectionScope(array $selections, ?string $factTable = null): Closure
     {
-        $affiliate = new Affiliate;
-        $connection = $factQuery->getConnection();
-
-        if ($connection !== $affiliate->getConnection()) {
-            throw new LogicException('Affiliate identity selection requires a shared database connection.');
-        }
-
         $this->assertGlobalSelection($selections);
 
-        $ids = $connection->table('affiliates')
-            ->select($affiliate->getQualifiedKeyName())
-            ->where(static function (QueryBuilder $query): void {
-                $query->where(static function (QueryBuilder $global): void {
-                    $global->whereNull('owner_type')->whereNull('owner_id');
-                })->orWhere(static function (QueryBuilder $owned): void {
-                    $owned->whereNotNull('owner_type')->whereNotNull('owner_id');
-                });
-            })
-            ->where(static function (QueryBuilder $query) use ($selections): void {
-                foreach ($selections as $metadata) {
-                    $query->orWhereJsonContains('metadata', $metadata);
-                }
-            });
+        $affiliate = new Affiliate;
 
-        if ($matchFactOwner) {
-            $factTable = $factQuery->getModel()->getTable();
-
-            foreach (['owner_type', 'owner_id'] as $column) {
-                $identityColumn = $affiliate->qualifyColumn($column);
-                $factColumn = $factTable . '.' . $column;
-                $ids->where(static function (QueryBuilder $match) use ($identityColumn, $factColumn): void {
-                    $match->whereColumn($identityColumn, $factColumn)
-                        ->orWhere(static function (QueryBuilder $global) use ($identityColumn, $factColumn): void {
-                            $global->whereNull($identityColumn)->whereNull($factColumn);
-                        });
-                });
+        return static function (QueryBuilder $query) use ($affiliate, $factTable, $selections): void {
+            if ($query->getConnection() !== $affiliate->getConnection()) {
+                throw new LogicException('Affiliate identity selection requires a shared database connection.');
             }
-        }
 
-        return $factQuery->whereIn($affiliateIdColumn, $ids);
+            $query->from('affiliates')
+                ->select($affiliate->getQualifiedKeyName())
+                ->where(static function (QueryBuilder $query): void {
+                    $query->where(static function (QueryBuilder $global): void {
+                        $global->whereNull('owner_type')->whereNull('owner_id');
+                    })->orWhere(static function (QueryBuilder $owned): void {
+                        $owned->whereNotNull('owner_type')->whereNotNull('owner_id');
+                    });
+                })
+                ->where(static function (QueryBuilder $query) use ($selections): void {
+                    foreach ($selections as $metadata) {
+                        $query->orWhereJsonContains('metadata', $metadata);
+                    }
+                });
+
+            if ($factTable !== null) {
+                foreach (['owner_type', 'owner_id'] as $column) {
+                    $identityColumn = $affiliate->qualifyColumn($column);
+                    $factColumn = $factTable . '.' . $column;
+                    $query->where(static function (QueryBuilder $match) use ($identityColumn, $factColumn): void {
+                        $match->whereColumn($identityColumn, $factColumn)
+                            ->orWhere(static function (QueryBuilder $global) use ($identityColumn, $factColumn): void {
+                                $global->whereNull($identityColumn)->whereNull($factColumn);
+                            });
+                    });
+                }
+            }
+        };
     }
 
     /**

@@ -23,23 +23,23 @@ final readonly class ReadTrackingLinks implements TrackingLinkReader
     /** @param  list<array<string, mixed>>  $selections */
     public function findByGlobalToken(string $token, array $selections): ?AffiliateLink
     {
-        $query = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
-            ->where('custom_slug', $token);
+        $scope = app(AffiliateMetadataSelectionReader::class)->globalSelectionScope($selections);
 
-        app(AffiliateMetadataSelectionReader::class)->restrictToGlobalSelection($query, 'affiliate_id', $selections, false);
-
-        return $token === '' ? null : $query->first();
+        return $token === '' ? null : AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
+            ->where('custom_slug', $token)
+            ->whereIn('affiliate_id', $scope)
+            ->first();
     }
 
     /** @param  list<array<string, mixed>>  $selections */
     public function findByGlobalId(string $id, array $selections): ?AffiliateLink
     {
-        $query = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
-            ->whereKey($id);
+        $scope = app(AffiliateMetadataSelectionReader::class)->globalSelectionScope($selections);
 
-        app(AffiliateMetadataSelectionReader::class)->restrictToGlobalSelection($query, 'affiliate_id', $selections, false);
-
-        return Str::isUuid($id) ? $query->first() : null;
+        return Str::isUuid($id) ? AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
+            ->whereKey($id)
+            ->whereIn('affiliate_id', $scope)
+            ->first() : null;
     }
 
     public function tokenExistsGlobally(string $token): bool

@@ -62,11 +62,12 @@ final readonly class ReadAttributions implements AttributionLookup
     /** @param  list<array<string, mixed>>  $selections */
     private function selectedLanding(string $id, array $selections, ?string $visitorKey, bool $lock): ?AffiliateAttribution
     {
+        $scope = app(AffiliateMetadataSelectionReader::class)->globalSelectionScope($selections, (new AffiliateAttribution)->getTable());
+
         $query = AffiliateAttribution::query()->withoutOwnerScope()->useWritePdo()
             ->whereKey($id)
-            ->where('attribution_type', 'landing');
-
-        app(AffiliateMetadataSelectionReader::class)->restrictToGlobalSelection($query, 'affiliate_id', $selections);
+            ->where('attribution_type', 'landing')
+            ->whereIn('affiliate_id', $scope);
 
         if (! Str::isUuid($id)) {
             return null;

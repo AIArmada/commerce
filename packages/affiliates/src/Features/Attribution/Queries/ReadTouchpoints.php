@@ -23,10 +23,9 @@ final readonly class ReadTouchpoints implements TouchpointReader
     {
         $touchpoint = new AffiliateTouchpoint;
 
-        $query = AffiliateTouchpoint::query()->withoutOwnerScope()->useWritePdo()
-            ->where($touchpoint->qualifyColumn('touchpoint_type'), $type);
-
-        return app(AffiliateMetadataSelectionReader::class)->restrictToGlobalSelection($query, $touchpoint->qualifyColumn('affiliate_id'), $selections);
+        return AffiliateTouchpoint::query()->withoutOwnerScope()->useWritePdo()
+            ->where($touchpoint->qualifyColumn('touchpoint_type'), $type)
+            ->whereIn($touchpoint->qualifyColumn('affiliate_id'), app(AffiliateMetadataSelectionReader::class)->globalSelectionScope($selections, $touchpoint->getTable()));
     }
 
     public function touchpointModelClass(): string
