@@ -28,7 +28,15 @@ jobs:
         run: |
           sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           "$sdk/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'emulator' 'system-images;android-36;google_apis;x86_64'
-          echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force --name signals --package 'system-images;android-36;google_apis;x86_64'
+          export ANDROID_USER_HOME="$RUNNER_TEMP/signals-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_USER_HOME=$ANDROID_USER_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force --name signals --package 'system-images;android-36;google_apis;x86_64' --path "$ANDROID_AVD_HOME/signals.avd"
+          "$sdk/cmdline-tools/latest/bin/avdmanager" list avd
+          test -f "$ANDROID_AVD_HOME/signals.ini"
+          "$sdk/emulator/emulator" -list-avds | grep -Fx signals
       - name: Boot Android emulator
         timeout-minutes: 10
         run: |
