@@ -15,6 +15,7 @@ use AIArmada\Inventory\Database\Factories\InventorySerialFactory;
 use AIArmada\Inventory\Enums\SerialCondition;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Features\Stock\Api\StockApi;
+use AIArmada\Inventory\Features\Traceability\Actions\RestoreInventorySerialFromAudit;
 use AIArmada\Inventory\Features\Traceability\States\Available;
 use AIArmada\Inventory\Features\Traceability\States\Reserved;
 use AIArmada\Inventory\Features\Traceability\States\SerialStatus;
@@ -32,6 +33,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 use RuntimeException;
 
 /**
@@ -113,6 +115,12 @@ final class InventorySerial extends Model implements Auditable
         'notes',
         'metadata',
     ];
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return app(RestoreInventorySerialFromAudit::class)->handle($this, $audit, $old);
+    }
 
     public function getAuditInclude(): array
     {

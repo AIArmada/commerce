@@ -6,10 +6,12 @@
       "AIArmada\\Inventory\\Features\\Replenishment\\Actions\\DemandForecastService"
     ],
     "table:inventory_supplier_leadtimes": [
+      "AIArmada\\Inventory\\Features\\Replenishment\\Actions\\RestoreInventorySupplierLeadtimeFromAudit",
       "AIArmada\\Inventory\\Features\\Replenishment\\Actions\\ReplenishmentService",
       "AIArmada\\Inventory\\Features\\Replenishment\\Actions\\UpdateSupplierLeadtime"
     ],
     "table:inventory_reorder_suggestions": [
+      "AIArmada\\Inventory\\Features\\Replenishment\\Actions\\RestoreInventoryReorderSuggestionFromAudit",
       "AIArmada\\Inventory\\Features\\Replenishment\\Actions\\ReplenishmentService",
       "AIArmada\\Inventory\\Features\\Replenishment\\Actions\\ApproveReorderSuggestion",
       "AIArmada\\Inventory\\Features\\Replenishment\\Actions\\RejectReorderSuggestion",

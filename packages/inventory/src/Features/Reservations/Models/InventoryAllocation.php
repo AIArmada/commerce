@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Database\Factories\InventoryAllocationFactory;
+use AIArmada\Inventory\Features\Reservations\Actions\RestoreInventoryAllocationFromAudit;
 use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Inventory\Features\Stock\Api\StockIdentity;
 use AIArmada\Inventory\Features\Traceability\Api\BatchIdentity;
@@ -24,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 
 /**
  * @property string $id
@@ -76,6 +78,12 @@ final class InventoryAllocation extends Model implements Auditable
         'quantity',
         'expires_at',
     ];
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return app(RestoreInventoryAllocationFromAudit::class)->handle($this, $audit, $old);
+    }
 
     public function inventoryable(): MorphTo
     {

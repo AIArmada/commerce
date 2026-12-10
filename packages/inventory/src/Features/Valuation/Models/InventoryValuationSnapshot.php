@@ -13,6 +13,7 @@ use AIArmada\Inventory\Database\Factories\InventoryValuationSnapshotFactory;
 use AIArmada\Inventory\Enums\CostingMethod;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Features\Stock\Api\StockApi;
+use AIArmada\Inventory\Features\Valuation\Actions\RestoreInventoryValuationSnapshotFromAudit;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use AIArmada\Inventory\Support\InventoryOwnerWriteGuard;
 use Carbon\CarbonImmutable;
@@ -23,6 +24,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 
 /**
  * @property string $id
@@ -67,6 +69,12 @@ final class InventoryValuationSnapshot extends Model implements Auditable
         'breakdown',
         'metadata',
     ];
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return app(RestoreInventoryValuationSnapshotFromAudit::class)->handle($this, $audit, $old);
+    }
 
     public function getAuditInclude(): array
     {

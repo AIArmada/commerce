@@ -12,6 +12,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Concerns\HasStates;
 use AIArmada\Inventory\Database\Factories\InventoryBackorderFactory;
 use AIArmada\Inventory\Enums\BackorderPriority;
+use AIArmada\Inventory\Features\Backorders\Actions\RestoreInventoryBackorderFromAudit;
 use AIArmada\Inventory\Features\Backorders\States\BackorderStatus;
 use AIArmada\Inventory\Features\Backorders\States\PartiallyFulfilled;
 use AIArmada\Inventory\Features\Backorders\States\Pending;
@@ -29,6 +30,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 
 /**
  * @property string $id
@@ -150,6 +152,12 @@ final class InventoryBackorder extends Model implements Auditable
 
             $backorder->assignOwner($owner);
         });
+    }
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return app(RestoreInventoryBackorderFromAudit::class)->handle($this, $audit, $old);
     }
 
     /**

@@ -15,6 +15,7 @@ use AIArmada\Inventory\Database\Factories\InventoryLocationFactory;
 use AIArmada\Inventory\Enums\TemperatureZone;
 use AIArmada\Inventory\Features\Reservations\Api\ReservationsApi;
 use AIArmada\Inventory\Features\Stock\Actions\LocationTreeService;
+use AIArmada\Inventory\Features\Stock\Actions\RestoreInventoryLocationFromAudit;
 use AIArmada\Inventory\Features\Stock\Models\Concerns\HasLocationHierarchy;
 use AIArmada\Inventory\Platform\ExtensionRegistry;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
@@ -29,6 +30,7 @@ use Illuminate\Database\Eloquent\Model as EloquentModel;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 
 /**
  * @property string $id
@@ -122,6 +124,12 @@ final class InventoryLocation extends Model implements Auditable
         'current_utilization',
         'metadata',
     ];
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return app(RestoreInventoryLocationFromAudit::class)->handle($this, $audit, $old);
+    }
 
     /**
      * @return HasMany<InventoryLevel, $this>

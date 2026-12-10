@@ -12,6 +12,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Database\Factories\InventoryReorderSuggestionFactory;
 use AIArmada\Inventory\Enums\ReorderSuggestionStatus;
 use AIArmada\Inventory\Enums\ReorderUrgency;
+use AIArmada\Inventory\Features\Replenishment\Actions\RestoreInventoryReorderSuggestionFromAudit;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
@@ -25,6 +26,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 
 /**
  * @property string $id
@@ -91,6 +93,12 @@ final class InventoryReorderSuggestion extends Model implements Auditable
         'calculation_details',
         'metadata',
     ];
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return app(RestoreInventoryReorderSuggestionFromAudit::class)->handle($this, $audit, $old);
+    }
 
     public function getAuditInclude(): array
     {

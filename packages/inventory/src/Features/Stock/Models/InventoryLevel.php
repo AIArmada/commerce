@@ -12,6 +12,7 @@ use AIArmada\Inventory\Data\AllocationStrategy;
 use AIArmada\Inventory\Database\Factories\InventoryLevelFactory;
 use AIArmada\Inventory\Enums\AlertStatus;
 use AIArmada\Inventory\Features\Reservations\Api\ReservationsApi;
+use AIArmada\Inventory\Features\Stock\Actions\RestoreInventoryLevelFromAudit;
 use AIArmada\Inventory\Features\Stock\Persistence\InventoryLevelWriteGuard;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
@@ -27,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 use InvalidArgumentException;
 use LogicException;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 
 /**
  * @property string $id
@@ -107,6 +109,12 @@ final class InventoryLevel extends Model implements Auditable
         'allocation_strategy',
         'metadata',
     ];
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return app(RestoreInventoryLevelFromAudit::class)->handle($this, $audit, $old);
+    }
 
     /**
      * @return BelongsTo<InventoryLocation, $this>

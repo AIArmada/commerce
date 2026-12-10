@@ -16,6 +16,7 @@ use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Inventory\Features\Traceability\Api\BatchIdentity;
 use AIArmada\Inventory\Features\Traceability\Api\TraceabilityApi;
+use AIArmada\Inventory\Features\Valuation\Actions\RestoreInventoryCostLayerFromAudit;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use AIArmada\Inventory\Support\InventoryOwnerWriteGuard;
 use Carbon\CarbonImmutable;
@@ -27,6 +28,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 
 /**
  * @property string $id
@@ -176,6 +178,12 @@ final class InventoryCostLayer extends Model implements Auditable
             $layer->owner_type = $resolvedOwnerType;
             $layer->owner_id = $resolvedOwnerId;
         });
+    }
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return app(RestoreInventoryCostLayerFromAudit::class)->handle($this, $audit, $old);
     }
 
     /**

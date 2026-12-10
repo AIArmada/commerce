@@ -3,6 +3,7 @@
   "name": "Traceability",
   "owns": {
     "table:inventory_serials": [
+      "AIArmada\\Inventory\\Features\\Traceability\\Actions\\RestoreInventorySerialFromAudit",
       "AIArmada\\Inventory\\Features\\Traceability\\Actions\\SerialService",
       "AIArmada\\Inventory\\Features\\Traceability\\Actions\\UpdateTraceabilityDetails",
       "AIArmada\\Inventory\\Features\\Traceability\\Actions\\DeleteTraceabilityRecord"
@@ -11,6 +12,7 @@
       "AIArmada\\Inventory\\Features\\Traceability\\Actions\\SerialService"
     ],
     "table:inventory_batches": [
+      "AIArmada\\Inventory\\Features\\Traceability\\Actions\\RestoreInventoryBatchFromAudit",
       "AIArmada\\Inventory\\Features\\Traceability\\Actions\\BatchService",
       "AIArmada\\Inventory\\Features\\Traceability\\Actions\\BatchAllocationService",
       "AIArmada\\Inventory\\Features\\Traceability\\Actions\\UpdateTraceabilityDetails",

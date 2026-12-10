@@ -16,6 +16,7 @@ use AIArmada\Inventory\Features\Reservations\Api\ReservationsApi;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Features\Stock\Api\MovementReferences;
 use AIArmada\Inventory\Features\Stock\Api\StockApi;
+use AIArmada\Inventory\Features\Traceability\Actions\RestoreInventoryBatchFromAudit;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -28,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 
 /**
  * @property string $id
@@ -116,6 +118,12 @@ final class InventoryBatch extends Model implements Auditable
         'recalled_at',
         'metadata',
     ];
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return app(RestoreInventoryBatchFromAudit::class)->handle($this, $audit, $old);
+    }
 
     public function inventoryable(): MorphTo
     {

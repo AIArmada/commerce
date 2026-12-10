@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Database\Factories\InventorySupplierLeadtimeFactory;
+use AIArmada\Inventory\Features\Replenishment\Actions\RestoreInventorySupplierLeadtimeFromAudit;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use AIArmada\Inventory\Support\InventoryOwnerWriteGuard;
 use Carbon\CarbonImmutable;
@@ -22,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 use InvalidArgumentException;
 use OverflowException;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 
 /**
  * @property string $id
@@ -76,6 +78,12 @@ final class InventorySupplierLeadtime extends Model implements Auditable
         'last_received_at',
         'metadata',
     ];
+
+    /** @param Audit $audit */
+    public function restoreToAuditState($audit, bool $old = true): bool
+    {
+        return app(RestoreInventorySupplierLeadtimeFromAudit::class)->handle($this, $audit, $old);
+    }
 
     public function getAuditInclude(): array
     {

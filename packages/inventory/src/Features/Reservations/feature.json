@@ -10,6 +10,7 @@
       "AIArmada\\Inventory\\Features\\Reservations\\Actions\\ReleaseOrderInventory"
     ],
     "table:inventory_allocations": [
+      "AIArmada\\Inventory\\Features\\Reservations\\Actions\\RestoreInventoryAllocationFromAudit",
       "AIArmada\\Inventory\\Features\\Reservations\\Actions\\InventoryAllocationService"
     ]
   },

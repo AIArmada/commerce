@@ -3,15 +3,18 @@
   "name": "Stock",
   "owns": {
     "table:inventory_locations": [
+      "AIArmada\\Inventory\\Features\\Stock\\Actions\\RestoreInventoryLocationFromAudit",
       "AIArmada\\Inventory\\Features\\Stock\\Actions\\SaveInventoryLocation",
       "AIArmada\\Inventory\\Features\\Stock\\Actions\\LocationTreeService"
     ],
     "table:inventory_levels": [
+      "AIArmada\\Inventory\\Features\\Stock\\Actions\\RestoreInventoryLevelFromAudit",
       "AIArmada\\Inventory\\Features\\Stock\\Persistence\\InventoryLevelStore",
       "AIArmada\\Inventory\\Features\\Stock\\Persistence\\AlertDispatchService",
       "AIArmada\\Inventory\\Features\\Stock\\Actions\\StockThresholdService"
     ],
     "table:inventory_movements": [
+      "AIArmada\\Inventory\\Features\\Stock\\Actions\\RestoreInventoryMovementFromAudit",
       "AIArmada\\Inventory\\Features\\Stock\\Actions\\ReceiveInventory",
       "AIArmada\\Inventory\\Features\\Stock\\Actions\\ShipInventory",
       "AIArmada\\Inventory\\Features\\Stock\\Actions\\TransferInventory",

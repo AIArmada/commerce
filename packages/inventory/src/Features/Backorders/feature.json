@@ -3,6 +3,7 @@
   "name": "Backorders",
   "owns": {
     "table:inventory_backorders": [
+      "AIArmada\\Inventory\\Features\\Backorders\\Actions\\RestoreInventoryBackorderFromAudit",
       "AIArmada\\Inventory\\Features\\Backorders\\Actions\\BackorderService"
     ]
   },
