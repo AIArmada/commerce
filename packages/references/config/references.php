@@ -2,16 +2,7 @@
 
 declare(strict_types=1);
 
-$tablePrefix = '';
-
 return [
-    'database' => [
-        'table_prefix' => $tablePrefix,
-        'tables' => [
-            'references' => env('REFERENCES_TABLE_REFERENCES', $tablePrefix . 'references'),
-            'reference_contributors' => env('REFERENCES_TABLE_REFERENCE_CONTRIBUTORS', $tablePrefix . 'reference_contributors'),
-        ],
-    ],
     'owner' => [
         'enabled' => env('REFERENCES_OWNER_ENABLED'),
         'include_global' => env('REFERENCES_OWNER_INCLUDE_GLOBAL'),

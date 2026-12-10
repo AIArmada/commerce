@@ -4,24 +4,14 @@ title: Configuration
 
 # Configuration
 
-`config/references.php` controls the references table name, owner boundary, and slug generation defaults.
+`config/references.php` controls the owner boundary and slug generation defaults.
 
 ## Database
 
-```php
-'database' => [
-    'table_prefix' => '',
-    'tables' => [
-        'references' => env('REFERENCES_TABLE_REFERENCES', $tablePrefix . 'references'),
-        'reference_contributors' => env('REFERENCES_TABLE_REFERENCE_CONTRIBUTORS', $tablePrefix . 'reference_contributors'),
-    ],
-],
-```
+Table names are canonical literals shared by the models, relations, and migrations (`references`, `reference_contributors`). There is no `database` config section and no table remapping.
 
-- `database.table_prefix` defaults to an empty string (table name `references` unless overridden)
-- Set a prefix such as `ref_` if you need namespaced table names in a shared database
-- `database.tables.references` can override the table name entirely
-- `database.tables.reference_contributors` can override the contributor link table name entirely
+> [!warning]
+> Breaking change: installs that published the old `references.database.*` keys must rename their tables to the canonical names (or point a connection prefix at them) before upgrading. The published config keys are ignored and removed. The `references_table()` helper now returns its key unchanged.
 
 ## Owner scoping
 

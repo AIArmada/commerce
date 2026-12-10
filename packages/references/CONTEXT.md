@@ -47,7 +47,7 @@ keywords:
 - Actions: `SyncReferenceContributors`, `TransitionReferenceStatus`, `DeleteReference`, `LockReferenceTree`
 - Models: `Reference`, `ReferenceContributor`
 - Persistence: `ReferencePersistence`, `ReferenceContributorPersistence`, `ReferenceContributorLinks`
-- Config `references.php`: `database` (`table_prefix`, `tables.references`), `owner` (`enabled`, `include_global`, `auto_assign_on_create`), `slug` (`source`, `max_length`), `media.disk`
+- Config `references.php`: `owner` (`enabled`, `include_global`, `auto_assign_on_create`), `slug` (`source`, `max_length`), `media.disk`; table names are canonical literals (`references`, `reference_contributors`)
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`
