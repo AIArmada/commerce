@@ -12,6 +12,7 @@ interface ReservationsApi
 {
     /** @return class-string */
     public function seatAllocationModelClass(): string;
+
     /**
      * @param  array<int, string>  $categoryPreferences
      * @return list<AllocationResult>

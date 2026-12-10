@@ -194,6 +194,15 @@ final readonly class EloquentMapsApi implements MapsApi
         );
     }
 
+    public function lockMapForHost(string $mapId, RecordReference $host): void
+    {
+        OwnerUiScope::apply(SeatMap::query(), includeGlobal: false)
+            ->forHost($this->hostModel($host))
+            ->whereKey($mapId)
+            ->lockForUpdate()
+            ->firstOrFail();
+    }
+
     public function lockSeatCandidates(
         string $mapId,
         int $limit,

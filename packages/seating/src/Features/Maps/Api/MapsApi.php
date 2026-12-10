@@ -44,6 +44,8 @@ interface MapsApi
 
     public function lockActiveMap(string $mapId): ?SeatMapSnapshot;
 
+    public function lockMapForHost(string $mapId, RecordReference $host): void;
+
     /**
      * @param  array<int, string>  $categoryPreferences
      * @param  array<int, string>  $excludedSeatIds
