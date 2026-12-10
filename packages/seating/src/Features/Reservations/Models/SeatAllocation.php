@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\Seating\Features\Reservations\Models;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Seating\Database\Factories\SeatAllocationFactory;
-use AIArmada\Seating\Features\Maps\Models\Seat;
-use AIArmada\Seating\Features\Maps\Models\SeatSection;
+use AIArmada\Seating\Features\Maps\Api\MapsApi;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -57,11 +57,15 @@ class SeatAllocation extends Model
                 throw new InvalidArgumentException('Allocated-to type and id must both be present or both be null.');
             }
 
-            if ($allocation->seat_id !== null && ! Seat::query()->whereKey($allocation->seat_id)->exists()) {
+            $maps = app(MapsApi::class);
+            $seatClass = ModelClassGuard::assertModelClass($maps->seatModelClass());
+            $seatSectionClass = ModelClassGuard::assertModelClass($maps->seatSectionModelClass());
+
+            if ($allocation->seat_id !== null && ! $seatClass::query()->whereKey($allocation->seat_id)->exists()) {
                 throw new InvalidArgumentException('The allocation references a seat that does not exist in the current scope.');
             }
 
-            if ($allocation->seat_section_id !== null && ! SeatSection::query()->whereKey($allocation->seat_section_id)->exists()) {
+            if ($allocation->seat_section_id !== null && ! $seatSectionClass::query()->whereKey($allocation->seat_section_id)->exists()) {
                 throw new InvalidArgumentException('The allocation references a section that does not exist in the current scope.');
             }
         });
@@ -107,16 +111,16 @@ class SeatAllocation extends Model
         return $this->status === 'active';
     }
 
-    /** @return BelongsTo<Seat, $this> */
+    /** @return BelongsTo<Model, $this> */
     public function seat(): BelongsTo
     {
-        return $this->belongsTo(Seat::class, 'seat_id');
+        return $this->belongsTo(app(MapsApi::class)->seatModelClass(), 'seat_id');
     }
 
-    /** @return BelongsTo<SeatSection, $this> */
+    /** @return BelongsTo<Model, $this> */
     public function seatSection(): BelongsTo
     {
-        return $this->belongsTo(SeatSection::class, 'seat_section_id');
+        return $this->belongsTo(app(MapsApi::class)->seatSectionModelClass(), 'seat_section_id');
     }
 
     public function allocatedTo(): MorphTo

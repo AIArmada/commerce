@@ -10,8 +10,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Seating\Database\Factories\SeatFactory;
 use AIArmada\Seating\Enums\SeatStatus;
 use AIArmada\Seating\Features\Maps\Actions\GuardSeatDeletion;
-use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
-use AIArmada\Seating\Features\Reservations\Models\SeatHold;
+use AIArmada\Seating\Features\Reservations\Api\ReservationsApi;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -95,22 +94,22 @@ class Seat extends Model
         return $this->belongsTo(SeatSection::class, 'seat_section_id');
     }
 
-    /** @return HasMany<SeatHold, $this> */
+    /** @return HasMany<Model, $this> */
     public function holds(): HasMany
     {
-        return $this->hasMany(SeatHold::class, 'seat_id');
+        return $this->hasMany(app(ReservationsApi::class)->seatHoldModelClass(), 'seat_id');
     }
 
-    /** @return HasMany<SeatAllocation, $this> */
+    /** @return HasMany<Model, $this> */
     public function allocations(): HasMany
     {
-        return $this->hasMany(SeatAllocation::class, 'seat_id');
+        return $this->hasMany(app(ReservationsApi::class)->seatAllocationModelClass(), 'seat_id');
     }
 
-    /** @return HasOne<SeatAllocation, $this> */
+    /** @return HasOne<Model, $this> */
     public function activeAllocation(): HasOne
     {
-        return $this->hasOne(SeatAllocation::class, 'seat_id')
+        return $this->hasOne(app(ReservationsApi::class)->seatAllocationModelClass(), 'seat_id')
             ->where('status', 'active');
     }
 

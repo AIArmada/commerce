@@ -9,7 +9,7 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Seating\Database\Factories\SeatSectionFactory;
 use AIArmada\Seating\Features\Maps\Actions\DeleteSeatSectionDependents;
-use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
+use AIArmada\Seating\Features\Reservations\Api\ReservationsApi;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -89,9 +89,9 @@ class SeatSection extends Model
         return $this->hasMany(Seat::class, 'seat_section_id');
     }
 
-    /** @return HasMany<SeatAllocation, $this> */
+    /** @return HasMany<Model, $this> */
     public function allocations(): HasMany
     {
-        return $this->hasMany(SeatAllocation::class, 'seat_section_id');
+        return $this->hasMany(app(ReservationsApi::class)->seatAllocationModelClass(), 'seat_section_id');
     }
 }
