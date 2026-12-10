@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCommerceSupport\Resources;
 
-use AIArmada\CommerceSupport\Features\ReferenceData\Models\Currency;
+use AIArmada\CommerceSupport\Features\ReferenceData\Api\ReferenceDataApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentCommerceSupport\Resources\CurrencyResource\Pages\ListCurrencies;
 use AIArmada\FilamentCommerceSupport\Resources\CurrencyResource\Pages\ViewCurrency;
 use BackedEnum;
@@ -22,7 +23,13 @@ class CurrencyResource extends Resource
 {
     protected static ?string $slug = 'currencies';
 
-    protected static ?string $model = Currency::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(ReferenceDataApi::class)->currencyModelClass());
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-currency-dollar';
 

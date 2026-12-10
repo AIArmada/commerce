@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCommerceSupport\Resources;
 
-use AIArmada\CommerceSupport\Features\ReferenceData\Models\Language;
+use AIArmada\CommerceSupport\Features\ReferenceData\Api\ReferenceDataApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentCommerceSupport\Resources\LanguageResource\Pages\ListLanguages;
 use AIArmada\FilamentCommerceSupport\Resources\LanguageResource\Pages\ViewLanguage;
 use BackedEnum;
@@ -22,7 +23,13 @@ class LanguageResource extends Resource
 {
     protected static ?string $slug = 'languages';
 
-    protected static ?string $model = Language::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(ReferenceDataApi::class)->languageModelClass());
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-language';
 

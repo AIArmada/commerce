@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCommerceSupport\Resources;
 
-use AIArmada\CommerceSupport\Features\ReferenceData\Models\Timezone;
+use AIArmada\CommerceSupport\Features\ReferenceData\Api\ReferenceDataApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\FilamentCommerceSupport\Resources\TimezoneResource\Pages\ListTimezones;
 use AIArmada\FilamentCommerceSupport\Resources\TimezoneResource\Pages\ViewTimezone;
 use BackedEnum;
@@ -21,7 +22,13 @@ class TimezoneResource extends Resource
 {
     protected static ?string $slug = 'timezones';
 
-    protected static ?string $model = Timezone::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(ReferenceDataApi::class)->timezoneModelClass());
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-globe-alt';
 
