@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Customers\Features\Identity\Traits;
 
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Customers\Features\Identity\Actions\CreateCustomer;
 use AIArmada\Customers\Features\Identity\Support\CustomerProfileNormalizer;
 use AIArmada\Customers\Models\Customer;
@@ -99,7 +98,7 @@ trait HasCustomerProfile
         return $customerProfile->accepts_marketing;
     }
 
-    public function getDefaultShippingAddress(): ?Address
+    public function getDefaultShippingAddress(): ?Model
     {
         $customerProfile = $this->customerProfile()->first();
 
@@ -110,7 +109,7 @@ trait HasCustomerProfile
         return $customerProfile->primaryAddress('shipping');
     }
 
-    public function getDefaultBillingAddress(): ?Address
+    public function getDefaultBillingAddress(): ?Model
     {
         $customerProfile = $this->customerProfile()->first();
 

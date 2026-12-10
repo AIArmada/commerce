@@ -7,9 +7,9 @@ namespace AIArmada\Customers\Features\Identity\Concerns;
 use AIArmada\Addressing\Contracts\AddressAttachmentWriter;
 use AIArmada\Addressing\Contracts\AddressWriter;
 use AIArmada\Addressing\Data\AddressData;
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Customers\Enums\AddressType;
 use AIArmada\Customers\Models\Customer;
+use Illuminate\Database\Eloquent\Model;
 
 trait SynchronizesCustomerAddresses
 {
@@ -43,9 +43,16 @@ trait SynchronizesCustomerAddresses
 
         $matchingAddress = $this->findMatchingAddress($customer, $payload, $type);
 
-        if ($matchingAddress instanceof Address) {
+        if ($matchingAddress !== null) {
             if ($setAsPrimary && $customer->primaryAddress($type->value) === null) {
-                $customer->setPrimaryAddress($matchingAddress, type: $type->value);
+                app(AddressAttachmentWriter::class)->setPrimary(
+                    (string) $matchingAddress->getKey(),
+                    $customer->getMorphClass(),
+                    (string) $customer->getKey(),
+                    $type->value,
+                );
+                $customer->unsetRelation('addresses');
+                $customer->unsetRelation('addressAttachments');
             }
 
             return;
@@ -98,7 +105,7 @@ trait SynchronizesCustomerAddresses
         ]);
     }
 
-    private function findMatchingAddress(Customer $customer, AddressData $payload, AddressType $type): ?Address
+    private function findMatchingAddress(Customer $customer, AddressData $payload, AddressType $type): ?Model
     {
         if ($payload->line1 === null || $payload->city === null || $payload->postcode === null) {
             return null;

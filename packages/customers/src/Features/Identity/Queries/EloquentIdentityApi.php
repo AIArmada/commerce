@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Customers\Features\Identity\Queries;
 
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Customers\Data\CustomerData;
 use AIArmada\Customers\Data\CustomerNoteData;
 use AIArmada\Customers\Features\Identity\Actions\DeleteCustomer;
@@ -26,6 +27,7 @@ final readonly class EloquentIdentityApi implements IdentityApi
         private SetDefaultCustomerAddress $setDefaultAddress,
         private CustomerDataMapper $customerMapper,
         private CustomerNoteDataMapper $noteMapper,
+        private AddressAdminApi $addressAdmin,
     ) {}
 
     public function customerNoteModelClass(): string
@@ -78,9 +80,11 @@ final readonly class EloquentIdentityApi implements IdentityApi
 
     public function setDefaultCustomerAddress(string $customerId, string $addressId, string $kind): void
     {
+        $addressClass = ModelClassGuard::assertModelClass($this->addressAdmin->addressModelClass());
+
         $this->setDefaultAddress->execute(
             $this->customer($customerId),
-            Address::query()->findOrFail($addressId),
+            $addressClass::findOrFail($addressId),
             $kind,
         );
     }

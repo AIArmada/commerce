@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace AIArmada\Customers\Features\Identity\Actions;
 
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\Addressing\Contracts\AddressAttachmentWriter;
 use AIArmada\Customers\Models\Customer;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use LogicException;
 
 final readonly class SetDefaultCustomerAddress
 {
-    public function execute(Customer $customer, Address $address, string $kind): void
+    public function __construct(
+        private AddressAttachmentWriter $addresses,
+    ) {}
+
+    public function execute(Customer $customer, Model $address, string $kind): void
     {
         $type = match ($kind) {
             'billing', 'shipping' => $kind,
@@ -32,26 +37,42 @@ final readonly class SetDefaultCustomerAddress
             ->exists();
 
         if (! $isAttached) {
-            $customer->attachAddress(
-                address: $address,
-                type: $type,
-                isPrimary: true,
-                label: $address->label,
+            $label = $address->getAttribute('label');
+
+            $this->addresses->attach(
+                (string) $address->getKey(),
+                $customer->getMorphClass(),
+                (string) $customer->getKey(),
+                $type,
+                true,
+                is_string($label) ? $label : null,
             );
+            $customer->unsetRelation('addresses');
+            $customer->unsetRelation('addressAttachments');
 
             return;
         }
 
-        $customer->setPrimaryAddress($address, type: $type);
+        $this->addresses->setPrimary(
+            (string) $address->getKey(),
+            $customer->getMorphClass(),
+            (string) $customer->getKey(),
+            $type,
+        );
+        $customer->unsetRelation('addresses');
+        $customer->unsetRelation('addressAttachments');
     }
 
-    private function shareOwner(Customer $customer, Address $address): bool
+    private function shareOwner(Customer $customer, Model $address): bool
     {
+        $addressOwnerType = $address->getAttribute('owner_type');
+        $addressOwnerId = $address->getAttribute('owner_id');
+
         if ($customer->owner_type === null && $customer->owner_id === null) {
-            return $address->owner_type === null && $address->owner_id === null;
+            return $addressOwnerType === null && $addressOwnerId === null;
         }
 
-        return $address->owner_type === $customer->owner_type
-            && (string) $address->owner_id === (string) $customer->owner_id;
+        return $addressOwnerType === $customer->owner_type
+            && (string) $addressOwnerId === (string) $customer->owner_id;
     }
 }

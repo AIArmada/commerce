@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Customers\Features\Identity\Services;
 
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentCustomerData;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentSubjectContext;
 use AIArmada\CommerceSupport\Contracts\Payment\PaymentSubjectDriverInterface;
@@ -14,6 +13,7 @@ use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerModelLookup;
 use AIArmada\Customers\Models\Customer;
+use Illuminate\Database\Eloquent\Model;
 
 final readonly class CustomersPaymentSubjectDriver implements PaymentSubjectDriverInterface
 {
@@ -142,17 +142,24 @@ final readonly class CustomersPaymentSubjectDriver implements PaymentSubjectDriv
      * @param  array<string, mixed>  $payload
      * @return array<string, string|null>
      */
-    private function resolveAddress(array $payload, ?Address $defaultAddress): array
+    private function resolveAddress(array $payload, ?Model $defaultAddress): array
     {
         return [
-            'line1' => $this->cleanString($payload['line1'] ?? null) ?? $defaultAddress?->line1,
-            'city' => $this->cleanString($payload['city'] ?? null) ?? $defaultAddress?->city,
-            'state' => $this->cleanString($payload['state'] ?? null) ?? $defaultAddress?->state,
-            'postcode' => $this->cleanString($payload['postcode'] ?? null) ?? $defaultAddress?->postcode,
+            'line1' => $this->cleanString($payload['line1'] ?? null) ?? $this->stringAttribute($defaultAddress, 'line1'),
+            'city' => $this->cleanString($payload['city'] ?? null) ?? $this->stringAttribute($defaultAddress, 'city'),
+            'state' => $this->cleanString($payload['state'] ?? null) ?? $this->stringAttribute($defaultAddress, 'state'),
+            'postcode' => $this->cleanString($payload['postcode'] ?? null) ?? $this->stringAttribute($defaultAddress, 'postcode'),
             'country_code' => $this->cleanString($payload['country_code'] ?? $payload['country'] ?? null)
-                ?? $defaultAddress->country_code
-                ?? $defaultAddress?->country,
+                ?? $this->stringAttribute($defaultAddress, 'country_code')
+                ?? $this->stringAttribute($defaultAddress, 'country'),
         ];
+    }
+
+    private function stringAttribute(?Model $model, string $key): ?string
+    {
+        $value = $model?->getAttribute($key);
+
+        return is_string($value) ? $value : null;
     }
 
     private function resolveEmail(PaymentSubjectContext $context): ?string
