@@ -132,10 +132,6 @@ JNT_CUSTOMER_CODE=your_customer_code
    ```php
    app(ReadWebhookCalls::class)->listByProvider(
        provider: 'jnt.webhooks.status',
-       ownerConfigKey: 'jnt.owner',
-       ownerType: $ownerType,
-       ownerId: $ownerId,
-       includeGlobal: false,
        status: null,
        eventOrFailedOnly: false,
        since: null,
@@ -350,10 +346,6 @@ try {
 // filtered to the jnt.webhooks.status provider, read through the owning Api)
 $logs = app(ReadWebhookCalls::class)->listByProvider(
     provider: 'jnt.webhooks.status',
-    ownerConfigKey: 'jnt.owner',
-    ownerType: $ownerType,
-    ownerId: $ownerId,
-    includeGlobal: false,
     status: null,
     eventOrFailedOnly: false,
     since: null,

@@ -429,7 +429,7 @@ The Webhooks feature is the sole owner of the `webhook_calls` table. Consumer pa
 - `WebhookStats` — health totals, event distribution, and failure breakdown aggregates.
 - `WebhookRetries`, `WebhookRetention`, and `UnlinkWebhookOrder` — retry claims, retention pruning, and order unlinking.
 
-Owner scoping follows the established pattern: callers resolve the current owner (or explicit global context) against their own `*.owner` config key and pass the owner type/id tuple; the Api applies the tuple only when owner scoping is enabled for that key or a tuple was supplied. `WebhookCallRecord` serialization excludes payloads, headers, attachments, signatures, and public keys.
+Owner scoping is server-side: each provider registers its `*.owner` config key with `WebhookProviderRegistry` when its feature module binds (`chip.webhook` → `chip.owner`, `jnt.webhooks.status` → `jnt.owner`, `checkout.webhook` → `checkout.owner`). Reads, stats, retention, retries, and unlink derive the owner tuple and global inclusion from that registered config plus the current `OwnerContext`; callers never pass a config key. A caller may optionally pass an explicit `WebhookOwnerTuple`, but it must match the context-resolved owner (or explicit global context) or the call fails closed. Unknown provider names throw instead of returning unfiltered rows. `WebhookCallRecord` serialization excludes payloads, headers, attachments, signatures, and public keys.
 
 ## Best Practices
 
