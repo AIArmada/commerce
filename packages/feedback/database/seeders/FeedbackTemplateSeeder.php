@@ -6,6 +6,7 @@ namespace AIArmada\Feedback\Database\Seeders;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Feedback\Enums\FeedbackTemplateStatus;
+use AIArmada\Feedback\Features\Forms\Actions\SaveFeedbackTemplateAction;
 use AIArmada\Feedback\Features\Forms\Models\FeedbackTemplate;
 use Illuminate\Database\Seeder;
 
@@ -16,11 +17,16 @@ final class FeedbackTemplateSeeder extends Seeder
         OwnerContext::withOwner(null, function (): void {
             $templates = $this->defaultTemplates();
 
+            $saveTemplate = app(SaveFeedbackTemplateAction::class);
+
             foreach ($templates as $data) {
-                FeedbackTemplate::firstOrCreate(
-                    ['slug' => $data['slug']],
-                    $data,
-                );
+                $existing = FeedbackTemplate::query()->where('slug', $data['slug'])->first();
+
+                if ($existing !== null) {
+                    continue;
+                }
+
+                $saveTemplate->execute($data);
             }
         });
     }
