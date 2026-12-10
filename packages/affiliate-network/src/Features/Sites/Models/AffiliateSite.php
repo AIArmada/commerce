@@ -45,7 +45,7 @@ use Throwable;
  * @property array<string, mixed>|null $settings
  * @property array<string, mixed>|null $metadata
  */
-class AffiliateSite extends Model implements Auditable
+final class AffiliateSite extends Model implements Auditable
 {
     use HasCommerceAudit;
 
@@ -88,13 +88,7 @@ class AffiliateSite extends Model implements Auditable
         'require_settled_for_payout',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('affiliate-network.database.tables', []);
-        $prefix = config('affiliate-network.database.table_prefix', 'affiliate_network_');
-
-        return $tables['sites'] ?? $prefix . 'sites';
-    }
+    protected $table = 'affiliate_network_sites';
 
     /**
      * @return HasMany<Model, $this>
