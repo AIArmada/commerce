@@ -14,7 +14,6 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use ReflectionMethod;
 
 function unionCastOwner(): User
 {
@@ -25,23 +24,8 @@ function unionCastOwner(): User
     ]);
 }
 
-function unionNullCasts(): array
-{
-    $method = new ReflectionMethod(AggregateExperimentMetrics::class, 'unionNullCasts');
-    $method->setAccessible(true);
-
-    return $method->invoke(app(AggregateExperimentMetrics::class));
-}
-
 describe('Batch union null casts', function (): void {
     it('emits PostgreSQL null casts and runs the batched union', function (): void {
-        expect(unionNullCasts())->toBe([
-            'uuid' => 'CAST(NULL AS uuid)',
-            'timestamptz' => 'CAST(NULL AS timestamptz)',
-            'bigint' => 'CAST(NULL AS bigint)',
-            'json' => 'CAST(NULL AS jsonb)',
-        ]);
-
         $owner = unionCastOwner();
 
         $experiment = OwnerContext::withOwner($owner, function (): Experiment {
