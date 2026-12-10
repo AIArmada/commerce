@@ -277,3 +277,50 @@ it('resolves mixed batch grants independently and never exposes a receipt from a
         ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(2)
         ->and($property->events()->count())->toBe(2);
 });
+
+it('claims the next available receipt while another worker holds the oldest receipt row lock', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Disjoint worker claims');
+    $token = app(ManageSignalConsent::class)->grant($property->id, 'claim-subject', ['analytics'], CarbonImmutable::now()->addDay());
+    $accept = app(AcceptSignalInbox::class);
+    $first = $accept->accept($property, ['event_name' => 'custom.claim', 'idempotency_key' => 'first', 'consent_token' => $token], false);
+    $second = $accept->accept($property, ['event_name' => 'custom.claim', 'idempotency_key' => 'second', 'consent_token' => $token], false);
+    $await = static function (string $path): void {
+        $deadline = microtime(true) + 15;
+
+        while (! is_file($path)) {
+            if (microtime(true) > $deadline) {
+                throw new RuntimeException('Receipt lock barrier timed out.');
+            }
+
+            usleep(1000);
+        }
+    };
+
+    $results = EngineRace::run([
+        'locked' => static function (string $dir) use ($property, $first, $await): bool {
+            return DB::transaction(static function () use ($dir, $property, $first, $await): bool {
+                TrackedProperty::query()->forOwner()->whereKey($property->id)->sharedLock()->firstOrFail();
+                $row = SignalInbox::query()->forOwner()->whereKey($first['receipt_id'])->lockForUpdate()->firstOrFail();
+                file_put_contents($dir . '/receipt-locked', '1');
+                $await($dir . '/receipt-processed');
+
+                return $row->fresh()->status === 'pending';
+            });
+        },
+        'other' => static function (string $dir) use ($await): array {
+            $await($dir . '/receipt-locked');
+            $result = app(ProcessSignalInbox::class)->run(1);
+            file_put_contents($dir . '/receipt-processed', '1');
+
+            return $result;
+        },
+    ]);
+
+    expect($results['locked'])->toBeTrue()
+        ->and($results['other']['processed'])->toBe(1)
+        ->and(SignalInbox::query()->findOrFail($second['receipt_id'])->status)->toBe('processed')
+        ->and(SignalInbox::query()->findOrFail($first['receipt_id'])->status)->toBe('pending')
+        ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
+        ->and($property->events()->count())->toBe(2);
+});

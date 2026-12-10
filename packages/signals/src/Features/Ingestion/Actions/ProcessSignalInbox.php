@@ -28,16 +28,24 @@ final readonly class ProcessSignalInbox
         $rows = SignalInbox::query()->forOwner()->where('status', 'pending')
             ->where('available_at', '<=', CarbonImmutable::now())
             ->orderBy('available_at')->orderBy('id')->limit($limit)
-            ->get(['id', 'tracked_property_id', 'ingestion_source', 'idempotency_key', 'attempts']);
+            ->get(['id', 'tracked_property_id']);
 
-        foreach ($rows as $row) {
-            try {
-                $status = $this->process($row);
-            } catch (Throwable) {
-                $status = $this->retry($row);
+        foreach ($rows->groupBy('tracked_property_id') as $propertyId => $candidates) {
+            $excluded = [];
+
+            for ($i = 0; $i < $candidates->count(); $i++) {
+                $result = $this->processNext((string) $propertyId, $excluded);
+
+                if ($result === null) {
+                    break;
+                }
+
+                $counts[$result['status']]++;
+
+                if ($result['status'] === 'skipped' || $result['status'] === 'retried') {
+                    $excluded[] = $result['receipt_id'];
+                }
             }
-
-            $counts[$status]++;
         }
 
         return $counts;
@@ -73,47 +81,79 @@ final readonly class ProcessSignalInbox
         });
     }
 
-    /** @return 'processed'|'discarded'|'quarantined'|'skipped' */
-    private function process(SignalInbox $candidate): string
+    /**
+     * @param  list<string>  $excluded
+     * @return array{status: 'processed'|'discarded'|'quarantined'|'skipped'|'retried', receipt_id: string}|null
+     */
+    private function processNext(string $propertyId, array $excluded): ?array
     {
-        return $candidate->getConnection()->transaction(function () use ($candidate): string {
-            $property = TrackedProperty::query()->forOwner()->whereKey($candidate->tracked_property_id)->sharedLock()->first();
+        $candidate = null;
 
-            if ($property === null || ! CrossTenantQuery::lockEventKey($property, $candidate->ingestion_source, $candidate->idempotency_key, wait: false)) {
-                return 'skipped';
-            }
+        try {
+            return (new SignalInbox)->getConnection()->transaction(function () use ($propertyId, $excluded, &$candidate): ?array {
+                $candidate = null;
+                $property = TrackedProperty::query()->forOwner()->whereKey($propertyId)->sharedLock()->first();
 
-            $row = SignalInbox::query()->forOwner()->whereKey($candidate->id)->where('status', 'pending')
-                ->where('available_at', '<=', CarbonImmutable::now())->lock('FOR UPDATE SKIP LOCKED')->first();
-
-            if ($row === null) {
-                return 'skipped';
-            }
-
-            try {
-                if ($row->payload === null || $row->owner_type !== $property->owner_type || $row->owner_id !== $property->owner_id) {
-                    throw new SignalConsentDenied;
+                if ($property === null) {
+                    return null;
                 }
 
-                $event = $this->ingest->handle($property, $row->payload, $row->ingestion_source === SignalEvent::INGESTION_SOURCE_TRUSTED, new ConsentProof($row->consent_id, $row->consent_revision));
-            } catch (SignalConsentDenied) {
-                $this->finish($row, 'discarded', null, 'consent_unavailable');
+                $query = SignalInbox::query()->forOwner()->where('tracked_property_id', $propertyId)->where('status', 'pending')
+                    ->where('available_at', '<=', CarbonImmutable::now());
 
-                return 'discarded';
-            } catch (SignalRetentionExpired) {
-                $this->finish($row, 'discarded', null, 'retention_expired');
+                if ($excluded !== []) {
+                    $query->whereNotIn('id', $excluded);
+                }
 
-                return 'discarded';
-            } catch (InvalidArgumentException) {
-                $this->finish($row, 'quarantined', null, 'invalid_event');
+                $row = $query->orderBy('available_at')->orderBy('id')->lock('FOR UPDATE SKIP LOCKED')->first();
 
-                return 'quarantined';
+                if ($row === null) {
+                    return null;
+                }
+
+                $candidate = $row;
+
+                if (! CrossTenantQuery::lockEventKey($property, $row->ingestion_source, $row->idempotency_key, wait: false)) {
+                    return ['status' => 'skipped', 'receipt_id' => $row->id];
+                }
+
+                return ['status' => $this->processLocked($property, $row), 'receipt_id' => $row->id];
+            }, 3);
+        } catch (Throwable $exception) {
+            if (! $candidate instanceof SignalInbox) {
+                throw $exception;
             }
 
-            $this->finish($row, 'processed', $event->id, null);
+            return ['status' => $this->retry($candidate), 'receipt_id' => $candidate->id];
+        }
+    }
 
-            return 'processed';
-        }, 3);
+    /** @return 'processed'|'discarded'|'quarantined' */
+    private function processLocked(TrackedProperty $property, SignalInbox $row): string
+    {
+        try {
+            if ($row->payload === null || $row->owner_type !== $property->owner_type || $row->owner_id !== $property->owner_id) {
+                throw new SignalConsentDenied;
+            }
+
+            $event = $this->ingest->handle($property, $row->payload, $row->ingestion_source === SignalEvent::INGESTION_SOURCE_TRUSTED, new ConsentProof($row->consent_id, $row->consent_revision));
+        } catch (SignalConsentDenied) {
+            $this->finish($row, 'discarded', null, 'consent_unavailable');
+
+            return 'discarded';
+        } catch (SignalRetentionExpired) {
+            $this->finish($row, 'discarded', null, 'retention_expired');
+
+            return 'discarded';
+        } catch (InvalidArgumentException) {
+            $this->finish($row, 'quarantined', null, 'invalid_event');
+
+            return 'quarantined';
+        }
+
+        $this->finish($row, 'processed', $event->id, null);
+
+        return 'processed';
     }
 
     private function finish(SignalInbox $row, string $status, ?string $eventId, ?string $failure): void
