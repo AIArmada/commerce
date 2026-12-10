@@ -33,6 +33,7 @@ use function Illuminate\Support\enum_value;
  */
 final class Role extends SpatieRole
 {
+    use FiresLifecycleEvents;
     use HasUuids;
 
     protected $table = 'roles';

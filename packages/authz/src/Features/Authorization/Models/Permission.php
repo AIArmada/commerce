@@ -28,6 +28,7 @@ use function Illuminate\Support\enum_value;
  */
 final class Permission extends SpatiePermission
 {
+    use FiresLifecycleEvents;
     use HasUuids;
 
     protected $table = 'permissions';

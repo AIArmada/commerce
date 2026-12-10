@@ -6,7 +6,6 @@ namespace AIArmada\Authz\Features\Authorization\Actions;
 
 use AIArmada\Authz\Features\Authorization\Models\Permission;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Str;
 use RuntimeException;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -19,26 +18,44 @@ final readonly class PersistPermission
     {
         $record = new Permission;
         $connection = $record->getConnection();
-        $keyName = $record->getKeyName();
-        $id = $attributes[$keyName] ?? (string) Str::uuid();
-        $now = CarbonImmutable::now();
 
-        $attributes[$keyName] = $id;
-        $attributes['created_at'] ??= $now;
-        $attributes['updated_at'] ??= $now;
+        $record->fill($attributes);
 
-        if ($connection->table('permissions')->insert($attributes) !== true) {
+        if ($record->fireLifecycleEvent('saving') === false) {
             throw new RuntimeException('Authorization definition creation was rejected.');
         }
 
-        $persisted = Permission::query()->whereKey($id)->first();
+        if ($record->usesUniqueIds()) {
+            $record->setUniqueIds();
+        }
 
-        if ($persisted === null) {
+        if ($record->fireLifecycleEvent('creating') === false) {
             throw new RuntimeException('Authorization definition creation was rejected.');
         }
+
+        if ($record->usesTimestamps()) {
+            $now = CarbonImmutable::now();
+
+            if (! $record->isDirty('created_at')) {
+                $record->setAttribute('created_at', $now);
+            }
+
+            if (! $record->isDirty('updated_at')) {
+                $record->setAttribute('updated_at', $now);
+            }
+        }
+
+        if ($connection->table('permissions')->insert($record->getAttributes()) !== true) {
+            throw new RuntimeException('Authorization definition creation was rejected.');
+        }
+
+        $record->exists = true;
+        $record->syncOriginal();
+        $record->fireLifecycleEvent('created', false);
+        $record->fireLifecycleEvent('saved', false);
 
         $this->registrar->forgetCachedPermissions();
 
-        return $persisted;
+        return $record;
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Authz\Features\Authorization\Actions;
 
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Authz\Features\Authorization\Support\ManagedScopeLock;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -11,7 +12,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 use Spatie\Permission\Exceptions\RoleAlreadyExists;
-use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 final readonly class SaveRoleDefinition
@@ -35,24 +35,21 @@ final readonly class SaveRoleDefinition
             throw new AuthorizationException('Invalid role scope identifier.');
         }
 
-        /** @var class-string<Role> $roleClass */
-        $roleClass = $this->registrar->getRoleClass();
-        $model = new $roleClass;
-        $connection = $model->getConnection();
+        $connection = (new Role)->getConnection();
 
-        $role = $connection->transaction(function () use ($id, $name, $guard, $scope, $permissionNames, $model, $connection): Role {
+        $role = $connection->transaction(function () use ($id, $name, $guard, $scope, $permissionNames, $connection): Role {
             if ($this->registrar->teams) {
                 ManagedScopeLock::acquire($connection, [$scope]);
             }
 
-            $role = $id === null ? $model : $model->newQuery()->whereKey($id)->lockForUpdate()->firstOrFail();
+            $role = $id === null ? new Role : Role::query()->whereKey($id)->lockForUpdate()->firstOrFail();
             $attributes = ['name' => $name, 'guard_name' => $guard];
             $teamsKey = $this->registrar->teamsKey;
             if ($this->registrar->teams) {
                 $attributes[$teamsKey] = $scope;
             }
 
-            $duplicate = $model->newQuery()->where($attributes);
+            $duplicate = Role::query()->where($attributes);
             if ($role->exists) {
                 $duplicate->where($role->getKeyName(), '!=', $role->getKey());
             }
@@ -74,31 +71,61 @@ final readonly class SaveRoleDefinition
                 }
             }
 
-            $now = CarbonImmutable::now();
-            $keyValue = $role->exists ? $role->getKey() : (string) Str::uuid();
+            $role->fill($attributes);
 
             if ($role->exists) {
-                $written = $connection->table('roles')
-                    ->where($role->getKeyName(), $keyValue)
-                    ->update($model->usesTimestamps() ? [...$attributes, 'updated_at' => $now] : $attributes);
-
-                if ($written < 1) {
+                if ($role->fireLifecycleEvent('saving') === false || $role->fireLifecycleEvent('updating') === false) {
                     throw new RuntimeException('Authorization definition save was rejected.');
                 }
+
+                if ($role->usesTimestamps() && ! $role->isDirty('updated_at')) {
+                    $role->setAttribute('updated_at', CarbonImmutable::now());
+                }
+
+                $dirty = $role->getDirty();
+
+                if ($dirty !== [] && $connection->table('roles')->where($role->getKeyName(), $role->getKey())->update($dirty) < 1) {
+                    throw new RuntimeException('Authorization definition save was rejected.');
+                }
+
+                $role->syncOriginal();
+                $role->fireLifecycleEvent('updated', false);
+                $role->fireLifecycleEvent('saved', false);
             } else {
-                $row = [$role->getKeyName() => $keyValue, ...$attributes];
-
-                if ($model->usesTimestamps()) {
-                    $row['created_at'] = $now;
-                    $row['updated_at'] = $now;
-                }
-
-                if ($connection->table('roles')->insert($row) !== true) {
+                if ($role->fireLifecycleEvent('saving') === false) {
                     throw new RuntimeException('Authorization definition save was rejected.');
                 }
+
+                if ($role->usesUniqueIds()) {
+                    $role->setUniqueIds();
+                }
+
+                if ($role->fireLifecycleEvent('creating') === false) {
+                    throw new RuntimeException('Authorization definition save was rejected.');
+                }
+
+                if ($role->usesTimestamps()) {
+                    $now = CarbonImmutable::now();
+
+                    if (! $role->isDirty('created_at')) {
+                        $role->setAttribute('created_at', $now);
+                    }
+
+                    if (! $role->isDirty('updated_at')) {
+                        $role->setAttribute('updated_at', $now);
+                    }
+                }
+
+                if ($connection->table('roles')->insert($role->getAttributes()) !== true) {
+                    throw new RuntimeException('Authorization definition save was rejected.');
+                }
+
+                $role->exists = true;
+                $role->syncOriginal();
+                $role->fireLifecycleEvent('created', false);
+                $role->fireLifecycleEvent('saved', false);
             }
 
-            $role = $model->newQuery()->whereKey($keyValue)->lockForUpdate()->firstOrFail();
             $this->permissions->execute($role, $permissionNames);
 
             return $role;

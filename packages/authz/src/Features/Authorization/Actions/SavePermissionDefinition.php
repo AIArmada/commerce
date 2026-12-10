@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Authz\Features\Authorization\Actions;
 
+use AIArmada\Authz\Features\Authorization\Models\Permission;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 use Spatie\Permission\Exceptions\PermissionAlreadyExists;
-use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
 
 final readonly class SavePermissionDefinition
@@ -25,15 +24,12 @@ final readonly class SavePermissionDefinition
             throw new InvalidArgumentException('A valid permission name and configured guard are required.');
         }
 
-        /** @var class-string<Permission> $permissionClass */
-        $permissionClass = $this->registrar->getPermissionClass();
-        $model = new $permissionClass;
-        $connection = $model->getConnection();
+        $connection = (new Permission)->getConnection();
 
-        $permission = $connection->transaction(function () use ($id, $name, $guard, $model, $connection): Permission {
-            $permission = $id === null ? $model : $model->newQuery()->whereKey($id)->lockForUpdate()->firstOrFail();
+        $permission = $connection->transaction(function () use ($id, $name, $guard, $connection): Permission {
+            $permission = $id === null ? new Permission : Permission::query()->whereKey($id)->lockForUpdate()->firstOrFail();
             $attributes = ['name' => $name, 'guard_name' => $guard];
-            $duplicate = $model->newQuery()->where($attributes);
+            $duplicate = Permission::query()->where($attributes);
 
             if ($permission->exists) {
                 $duplicate->where($permission->getKeyName(), '!=', $permission->getKey());
@@ -52,31 +48,62 @@ final readonly class SavePermissionDefinition
                 }
             }
 
-            $now = CarbonImmutable::now();
-            $keyValue = $permission->exists ? $permission->getKey() : (string) Str::uuid();
+            $permission->fill($attributes);
 
             if ($permission->exists) {
-                $written = $connection->table('permissions')
-                    ->where($permission->getKeyName(), $keyValue)
-                    ->update($model->usesTimestamps() ? [...$attributes, 'updated_at' => $now] : $attributes);
-
-                if ($written < 1) {
+                if ($permission->fireLifecycleEvent('saving') === false || $permission->fireLifecycleEvent('updating') === false) {
                     throw new RuntimeException('Authorization definition save was rejected.');
                 }
+
+                if ($permission->usesTimestamps() && ! $permission->isDirty('updated_at')) {
+                    $permission->setAttribute('updated_at', CarbonImmutable::now());
+                }
+
+                $dirty = $permission->getDirty();
+
+                if ($dirty !== [] && $connection->table('permissions')->where($permission->getKeyName(), $permission->getKey())->update($dirty) < 1) {
+                    throw new RuntimeException('Authorization definition save was rejected.');
+                }
+
+                $permission->syncOriginal();
+                $permission->fireLifecycleEvent('updated', false);
+                $permission->fireLifecycleEvent('saved', false);
             } else {
-                $row = [$permission->getKeyName() => $keyValue, ...$attributes];
-
-                if ($model->usesTimestamps()) {
-                    $row['created_at'] = $now;
-                    $row['updated_at'] = $now;
-                }
-
-                if ($connection->table('permissions')->insert($row) !== true) {
+                if ($permission->fireLifecycleEvent('saving') === false) {
                     throw new RuntimeException('Authorization definition save was rejected.');
                 }
+
+                if ($permission->usesUniqueIds()) {
+                    $permission->setUniqueIds();
+                }
+
+                if ($permission->fireLifecycleEvent('creating') === false) {
+                    throw new RuntimeException('Authorization definition save was rejected.');
+                }
+
+                if ($permission->usesTimestamps()) {
+                    $now = CarbonImmutable::now();
+
+                    if (! $permission->isDirty('created_at')) {
+                        $permission->setAttribute('created_at', $now);
+                    }
+
+                    if (! $permission->isDirty('updated_at')) {
+                        $permission->setAttribute('updated_at', $now);
+                    }
+                }
+
+                if ($connection->table('permissions')->insert($permission->getAttributes()) !== true) {
+                    throw new RuntimeException('Authorization definition save was rejected.');
+                }
+
+                $permission->exists = true;
+                $permission->syncOriginal();
+                $permission->fireLifecycleEvent('created', false);
+                $permission->fireLifecycleEvent('saved', false);
             }
 
-            return $model->newQuery()->whereKey($keyValue)->lockForUpdate()->firstOrFail();
+            return $permission;
         });
 
         $this->registrar->forgetCachedPermissions();
