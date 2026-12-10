@@ -50,7 +50,6 @@ use Akaunting\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -152,7 +151,7 @@ describe('repeat mutations reach the gateway', function (): void {
                 ];
             });
 
-        $api = new PurchasesApi(Cache::store('array'), $client);
+        $api = new PurchasesApi($client, true);
 
         $api->refund('purchase_repair_1', 500);
         $api->refund('purchase_repair_1', 500);
@@ -174,7 +173,7 @@ describe('repeat mutations reach the gateway', function (): void {
                 return regressionPurchaseResponse();
             });
 
-        $api = new PurchasesApi(Cache::store('array'), $client);
+        $api = new PurchasesApi($client, true);
 
         $api->capture('purchase_repair_1', 250);
         $api->capture('purchase_repair_1', 250);
@@ -196,7 +195,7 @@ describe('repeat mutations reach the gateway', function (): void {
                 return regressionPurchaseResponse(['status' => 'cancelled']);
             });
 
-        $api = new PurchasesApi(Cache::store('array'), $client);
+        $api = new PurchasesApi($client, true);
 
         $api->cancel('purchase_repair_1');
         $api->cancel('purchase_repair_1');
@@ -652,7 +651,7 @@ describe('robustness nits', function (): void {
     it('rejects outbound resource ids that could escape the endpoint', function (): void {
         $client = Mockery::mock(ChipCollectClient::class);
         $client->shouldReceive('assertConfigured')->zeroOrMoreTimes();
-        $api = new PurchasesApi(null, $client);
+        $api = new PurchasesApi($client, false);
 
         expect(fn () => $api->find('../../admin'))->toThrow(ChipValidationException::class);
 

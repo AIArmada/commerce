@@ -18,7 +18,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use Illuminate\Contracts\Cache\LockProvider;
-use Illuminate\Contracts\Cache\Repository as CacheRepository;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -44,15 +44,12 @@ final readonly class PurchasesApi extends CollectApi implements PurchaseOperatio
 
     private const string IDEMPOTENCY_HEADER = 'Idempotency-Key';
 
-    protected ?CacheRepository $cache;
-
     private PurchaseIdempotencyLedger $purchaseIdempotencyLedger;
 
     public function __construct(
-        ?CacheRepository $cache,
         ChipCollectTransport $client,
+        private bool $useCache = true,
     ) {
-        $this->cache = $cache;
         $this->purchaseIdempotencyLedger = new PurchaseIdempotencyLedger;
         parent::__construct($client);
     }
@@ -120,7 +117,7 @@ final readonly class PurchasesApi extends CollectApi implements PurchaseOperatio
         $cacheKey = $this->idempotencyCacheKey((string) $data['brand_id'], $idempotencyKey);
         $fingerprint = $this->payloadFingerprint($data);
 
-        $cachedPurchase = $this->resolveCachedPurchase($this->cache?->get($cacheKey), $fingerprint);
+        $cachedPurchase = $this->resolveCachedPurchase($this->useCache ? Cache::store('chip-purchase-cache')->get($cacheKey) : null, $fingerprint);
         if ($cachedPurchase !== null) {
             return $cachedPurchase;
         }
@@ -134,12 +131,11 @@ final readonly class PurchasesApi extends CollectApi implements PurchaseOperatio
             return $ledgerPurchase;
         }
 
-        if ($this->cache === null) {
+        if (! $this->useCache) {
             return $this->createAndRecord($data, $idempotencyKey, $fingerprint);
         }
 
-        $cache = $this->cache;
-        $store = $cache->getStore();
+        $store = Cache::store('chip-purchase-cache')->getStore();
         if (! $store instanceof LockProvider) {
             throw new ChipValidationException(
                 'Purchase idempotency requires a lock-capable cache store.'
@@ -153,8 +149,8 @@ final readonly class PurchasesApi extends CollectApi implements PurchaseOperatio
 
         return $lock->block(
             max(1, (int) config('chip.http.timeout', 30)),
-            function () use ($cache, $cacheKey, $data, $fingerprint, $idempotencyKey): PurchaseData {
-                $cachedPurchase = $this->resolveCachedPurchase($cache->get($cacheKey), $fingerprint);
+            function () use ($cacheKey, $data, $fingerprint, $idempotencyKey): PurchaseData {
+                $cachedPurchase = $this->resolveCachedPurchase(Cache::store('chip-purchase-cache')->get($cacheKey), $fingerprint);
                 if ($cachedPurchase !== null) {
                     return $cachedPurchase;
                 }
@@ -174,7 +170,7 @@ final readonly class PurchasesApi extends CollectApi implements PurchaseOperatio
                     $fingerprint,
                 );
 
-                $cache->put($cacheKey, [
+                Cache::store('chip-purchase-cache')->put($cacheKey, [
                     'fingerprint' => $fingerprint,
                     'purchase' => $purchase->toArray(),
                 ], max(1, (int) (config('chip.cache.ttl.purchase_idempotency') ?? config('chip.cache.default_ttl', 3600))));
@@ -297,18 +293,17 @@ final readonly class PurchasesApi extends CollectApi implements PurchaseOperatio
             'payload' => $payload,
         ]);
         $cacheKey = $this->mutationCacheKey($operation, $purchaseId, $payload);
-        $cache = $this->cache;
 
-        if ($cache === null) {
+        if (! $this->useCache) {
             return $this->performMutation($endpoint, $payload, $message, $context, $sendEmptyPayload, $idempotencyKey);
         }
 
-        $cachedResponse = $this->resolveCachedMutation($cache->get($cacheKey), $fingerprint);
+        $cachedResponse = $this->resolveCachedMutation(Cache::store('chip-purchase-cache')->get($cacheKey), $fingerprint);
         if ($cachedResponse !== null) {
             return $cachedResponse;
         }
 
-        $store = $cache->getStore();
+        $store = Cache::store('chip-purchase-cache')->getStore();
         if (! $store instanceof LockProvider) {
             throw new ChipValidationException(
                 'CHIP purchase mutation idempotency requires a lock-capable cache store.'
@@ -322,15 +317,15 @@ final readonly class PurchasesApi extends CollectApi implements PurchaseOperatio
 
         return $lock->block(
             max(1, (int) config('chip.http.timeout', 30)),
-            function () use ($cache, $cacheKey, $fingerprint, $endpoint, $payload, $message, $context, $sendEmptyPayload, $idempotencyKey): array {
-                $cachedResponse = $this->resolveCachedMutation($cache->get($cacheKey), $fingerprint);
+            function () use ($cacheKey, $fingerprint, $endpoint, $payload, $message, $context, $sendEmptyPayload, $idempotencyKey): array {
+                $cachedResponse = $this->resolveCachedMutation(Cache::store('chip-purchase-cache')->get($cacheKey), $fingerprint);
                 if ($cachedResponse !== null) {
                     return $cachedResponse;
                 }
 
                 $response = $this->performMutation($endpoint, $payload, $message, $context, $sendEmptyPayload, $idempotencyKey);
 
-                $cache->put($cacheKey, [
+                Cache::store('chip-purchase-cache')->put($cacheKey, [
                     'fingerprint' => $fingerprint,
                     'response' => $response,
                 ], max(1, (int) (config('chip.cache.ttl.purchase_idempotency') ?? config('chip.cache.default_ttl', 3600))));
@@ -717,7 +712,7 @@ final readonly class PurchasesApi extends CollectApi implements PurchaseOperatio
      */
     public function paymentMethods(array $filters = []): array
     {
-        if ($this->cache === null) {
+        if (! $this->useCache) {
             return $this->fetchPaymentMethods($filters);
         }
 
@@ -725,7 +720,7 @@ final readonly class PurchasesApi extends CollectApi implements PurchaseOperatio
         $ttl = config('chip.cache.ttl.payment_methods')
             ?? config('chip.cache.default_ttl', 3600);
 
-        return $this->cache->remember($cacheKey, $ttl, fn () => $this->fetchPaymentMethods($filters));
+        return Cache::store('chip-purchase-cache')->remember($cacheKey, $ttl, fn () => $this->fetchPaymentMethods($filters));
     }
 
     /**

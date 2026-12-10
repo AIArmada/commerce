@@ -35,7 +35,7 @@ class ChipCollectService
         private ChipCollectTransport $client,
         ?CacheRepository $cache = null,
     ) {
-        $this->purchases = app(PurchaseOperations::class, ['cache' => $cache, 'client' => $client]);
+        $this->purchases = app(PurchaseOperations::class, ['useCache' => $cache !== null, 'client' => $client]);
         $this->clients = app(ClientOperations::class, ['client' => $client]);
         $this->account = app(AccountOperations::class, ['client' => $client]);
         $this->webhooks = app(WebhookRegistrationOperations::class, ['client' => $client]);

@@ -15,12 +15,15 @@ final class CachePublicKey implements PublicKeyCache
     public function remember(string $cacheKey, Closure $fetch): string
     {
         $ttl = config('chip.cache.ttl.public_key', 86400);
-        $store = Cache::getStore();
+        $store = Cache::store('chip-webhook-public-keys')->getStore();
 
         if (! $store instanceof LockProvider) {
-            return Cache::remember($cacheKey, $ttl, $fetch);
+            return Cache::store('chip-webhook-public-keys')->remember($cacheKey, $ttl, $fetch);
         }
 
-        return Cache::lock($cacheKey . ':lock', 10)->block(5, static fn (): string => Cache::remember($cacheKey, $ttl, $fetch));
+        return $store->lock($cacheKey . ':lock', 10)->block(
+            5,
+            static fn (): string => Cache::store('chip-webhook-public-keys')->remember($cacheKey, $ttl, $fetch)
+        );
     }
 }

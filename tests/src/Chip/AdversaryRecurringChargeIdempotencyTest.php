@@ -65,7 +65,7 @@ it('does not re-charge a purchase when a recurring-token charge is retried', fun
             return adversaryChargePurchaseResponse();
         });
 
-    $api = new PurchasesApi(Cache::store('array'), $client);
+    $api = new PurchasesApi($client, true);
 
     $api->charge('purchase_charge_1', 'recurring_token_abc');
     $api->charge('purchase_charge_1', 'recurring_token_abc');

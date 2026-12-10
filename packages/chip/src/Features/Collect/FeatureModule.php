@@ -31,6 +31,18 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
+        $defaultStore = config('cache.default');
+        $stores = config('cache.stores', []);
+
+        if (is_array($stores)
+            && ! isset($stores['chip-purchase-cache'])
+            && is_string($defaultStore)
+            && isset($stores[$defaultStore])
+            && is_array($stores[$defaultStore])) {
+            $stores['chip-purchase-cache'] = $stores[$defaultStore];
+            config(['cache.stores' => $stores]);
+        }
+
         $app->bind(PurchaseOperations::class, PurchasesApi::class);
         $app->bind(ClientOperations::class, ClientsApi::class);
         $app->bind(PurchaseMirror::class, StoreChipWebhookPayload::class);

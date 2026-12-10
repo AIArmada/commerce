@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "WebhookDelivery",
   "owns": {
-    "store:chip.webhook_public_keys": [
+    "store:chip-webhook-public-keys": [
       "AIArmada\\Chip\\Features\\WebhookDelivery\\Persistence\\CachePublicKey"
     ]
   },

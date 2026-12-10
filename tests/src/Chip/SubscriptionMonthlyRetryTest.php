@@ -58,7 +58,7 @@ it('returns the same two purchase ids when a keyed monthly subscription is retri
             return subscriptionRetryResponse($price === 0 ? '018f0000-0000-7000-8000-000000000152' : '018f0000-0000-7000-8000-000000000153', $price);
         });
 
-    $cache = Cache::store('array');
+    $cache = Cache::store('chip-purchase-cache');
     $cache->clear();
     $service = new ChipCollectService($client, $cache);
     $subscriptions = new SubscriptionService($service);

@@ -16,5 +16,5 @@ it('registers feature ownership of payout and mirrored collect resources', funct
     expect($catalog['owners']['table:chip_purchases'])->toBe('Collect')
         ->and($catalog['owners']['table:chip_clients'])->toBe('Collect')
         ->and($catalog['owners']['table:chip_payments'])->toBe('Collect')
-        ->and($catalog['owners']['store:chip.purchase_cache'])->toBe('Collect');
+        ->and($catalog['owners']['store:chip-purchase-cache'])->toBe('Collect');
 });

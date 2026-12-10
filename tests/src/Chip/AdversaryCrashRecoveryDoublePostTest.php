@@ -63,9 +63,9 @@ it('does not re-post a purchase when the idempotency cache is lost after a succe
             return adversaryCrashPurchaseResponse();
         });
 
-    $cache = Cache::store('array');
+    $cache = Cache::store('chip-purchase-cache');
     $cache->clear();
-    $api = new PurchasesApi($cache, $client);
+    $api = new PurchasesApi($client, true);
 
     $requestData = [
         'client' => ['email' => 'buyer@example.com'],

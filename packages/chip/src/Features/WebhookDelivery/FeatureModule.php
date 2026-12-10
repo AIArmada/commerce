@@ -21,6 +21,18 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
+        $defaultStore = config('cache.default');
+        $stores = config('cache.stores', []);
+
+        if (is_array($stores)
+            && ! isset($stores['chip-webhook-public-keys'])
+            && is_string($defaultStore)
+            && isset($stores[$defaultStore])
+            && is_array($stores[$defaultStore])) {
+            $stores['chip-webhook-public-keys'] = $stores[$defaultStore];
+            config(['cache.stores' => $stores]);
+        }
+
         $app->bind(WebhookRegistrationOperations::class, WebhooksApi::class);
         $app->bind(PublicKeyCache::class, CachePublicKey::class);
         $app->singleton(WebhookOwnerBatchRunner::class);

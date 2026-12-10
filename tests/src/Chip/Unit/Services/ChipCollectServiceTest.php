@@ -12,7 +12,6 @@ use AIArmada\Chip\Drivers\ChipCollectClient;
 use AIArmada\Chip\Exceptions\ChipValidationException;
 use AIArmada\Chip\Services\ChipCollectService;
 use AIArmada\Chip\Services\SubscriptionService;
-use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Support\Facades\Cache;
 
 beforeEach(function (): void {
@@ -218,7 +217,7 @@ describe('ChipCollectService Purchase Management', function (): void {
     });
 
     it('dedupes repeat creates on the separate idempotency argument', function (): void {
-        $cache = Cache::store('array');
+        $cache = Cache::store('chip-purchase-cache');
         $cache->clear();
         $service = new ChipCollectService($this->client, $cache);
         $requestData = [
@@ -524,11 +523,11 @@ describe('ChipCollectService Purchase Management', function (): void {
         expect($result)->toBe($paymentMethods);
     });
 
-    it('uses cache repository when available for payment methods', function (): void {
+    it('uses the purchase cache store when available for payment methods', function (): void {
         config(['chip.defaults.currency' => 'MYR']);
 
-        $cache = Mockery::mock(CacheRepository::class);
-        $service = new ChipCollectService($this->client, $cache);
+        Cache::store('chip-purchase-cache')->clear();
+        $service = new ChipCollectService($this->client, Cache::store('chip-purchase-cache'));
 
         $filters = ['brand_id' => 'test_brand', 'currency' => 'MYR'];
         $paymentMethods = ['available_payment_methods' => ['visa']];
@@ -538,24 +537,8 @@ describe('ChipCollectService Purchase Management', function (): void {
             ->with('payment_methods/?brand_id=test_brand&currency=MYR&amount=1000')
             ->andReturn($paymentMethods);
 
-        $cache->shouldReceive('remember')
-            ->once()
-            ->with(
-                Mockery::type('string'),
-                Mockery::on(function ($ttl) {
-                    $expected = config('chip.cache.ttl.payment_methods') ?? config('chip.cache.default_ttl', 3600);
-
-                    return $ttl === $expected;
-                }),
-                Mockery::type('callable')
-            )
-            ->andReturnUsing(function ($key, $ttl, $callback) {
-                return $callback();
-            });
-
-        $result = $service->getPaymentMethods($filters);
-
-        expect($result)->toBe($paymentMethods);
+        expect($service->getPaymentMethods($filters))->toBe($paymentMethods)
+            ->and($service->getPaymentMethods($filters))->toBe($paymentMethods);
     });
 });
 

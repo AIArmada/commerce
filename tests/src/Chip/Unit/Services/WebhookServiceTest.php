@@ -27,7 +27,7 @@ describe('WebhookService', function (): void {
 
         config()->set('chip.webhooks.verify_signature', true);
         config()->set('cache.default', 'array');
-        Cache::store('array')->clear();
+        Cache::store('chip-webhook-public-keys')->clear();
     });
 
     afterEach(function (): void {
@@ -212,7 +212,7 @@ describe('WebhookService', function (): void {
     });
 
     it('retrieves and caches public keys from the collect service', function (): void {
-        Cache::forget(config('chip.cache.prefix') . 'public_key');
+        Cache::store('chip-webhook-public-keys')->forget(config('chip.cache.prefix') . 'public_key');
 
         config(['chip.collect.public_key' => null]);
 

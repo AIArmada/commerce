@@ -9,7 +9,6 @@ use AIArmada\Chip\Data\PurchaseData;
 use AIArmada\Chip\Drivers\ChipCollectClient;
 use AIArmada\Chip\Exceptions\ChipValidationException;
 use AIArmada\Chip\Features\Collect\Actions\PurchasesApi;
-use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -100,9 +99,8 @@ function chipValidCreatePayload(array $overrides = []): array
 beforeEach(function (): void {
     $this->client = Mockery::mock(ChipCollectClient::class);
     $this->client->shouldReceive('assertConfigured')->zeroOrMoreTimes();
-    $this->cache = Mockery::mock(CacheRepository::class);
-    $this->apiWithCache = new PurchasesApi($this->cache, $this->client);
-    $this->apiWithoutCache = new PurchasesApi(null, $this->client);
+    $this->apiWithCache = new PurchasesApi($this->client, true);
+    $this->apiWithoutCache = new PurchasesApi($this->client, false);
 });
 
 it('rejects mixed-currency checkout products in the collect API', function (): void {
@@ -407,9 +405,9 @@ it('rejects purchase.total on the create path', function (): void {
 
 describe('Collect Purchases API', function (): void {
     it('reuses the original purchase for repeated idempotency references', function (): void {
-        $cache = Cache::store('array');
+        $cache = Cache::store('chip-purchase-cache');
         $cache->clear();
-        $api = new PurchasesApi($cache, $this->client);
+        $api = new PurchasesApi($this->client, true);
         $requestData = [
             'client' => ['email' => 'buyer@example.com'],
             'purchase' => [
@@ -435,9 +433,9 @@ describe('Collect Purchases API', function (): void {
     });
 
     it('rejects a reused idempotency key with a different payload', function (): void {
-        $cache = Cache::store('array');
+        $cache = Cache::store('chip-purchase-cache');
         $cache->clear();
-        $api = new PurchasesApi($cache, $this->client);
+        $api = new PurchasesApi($this->client, true);
         $requestData = [
             'client' => ['email' => 'buyer@example.com'],
             'purchase' => [
@@ -566,19 +564,15 @@ describe('Collect Purchases API', function (): void {
         $filters = ['currency' => 'MYR'];
         $paymentMethods = ['available_payment_methods' => ['fpx']];
 
-        $this->cache->shouldReceive('remember')
-            ->once()
-            ->with(Mockery::type('string'), Mockery::type('int'), Mockery::type('callable'))
-            ->andReturnUsing(function ($key, $ttl, $callback) {
-                return $callback();
-            });
+        Cache::store('chip-purchase-cache')->clear();
 
         $this->client->shouldReceive('get')
             ->once()
             ->with('payment_methods/?currency=MYR')
             ->andReturn($paymentMethods);
 
-        expect($this->apiWithCache->paymentMethods($filters))->toBe($paymentMethods);
+        expect($this->apiWithCache->paymentMethods($filters))->toBe($paymentMethods)
+            ->and($this->apiWithCache->paymentMethods($filters))->toBe($paymentMethods);
 
         $this->client->shouldReceive('get')
             ->once()

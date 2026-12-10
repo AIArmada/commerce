@@ -93,14 +93,14 @@ it('does not reserve an idempotency stub until authentication is configured', fu
 
     $payload = idempotencyTestPayload();
     $key = 'missing-credentials';
-    $api = new PurchasesApi(null, new ChipCollectClient('', ''));
+    $api = new PurchasesApi(new ChipCollectClient('', ''), false);
 
     expect(fn () => $api->create($payload, $key))
         ->toThrow(ChipApiException::class, 'CHIP Collect API key is not configured');
     expect(Purchase::query()->count())->toBe(0);
     Http::assertNothingSent();
 
-    $configured = new PurchasesApi(null, new ChipCollectClient('configured-key', ''));
+    $configured = new PurchasesApi(new ChipCollectClient('configured-key', ''), false);
 
     expect($configured->create($payload, $key)->id)->toBe('01920000-0000-7000-8000-000000000807')
         ->and(Purchase::query()->count())->toBe(1)
@@ -117,7 +117,7 @@ it('preserves reconciliation for unresolved reservations even without credential
     $ledger = new PurchaseIdempotencyLedger;
     $ledger->reserve('01920000-0000-7000-8000-000000000806', $key, canonicalTestFingerprint($payload), $payload);
 
-    $api = new PurchasesApi(null, new ChipCollectClient('', ''));
+    $api = new PurchasesApi(new ChipCollectClient('', ''), false);
 
     expect(fn () => $api->create($payload, $key))
         ->toThrow(ChipValidationException::class);
@@ -126,9 +126,9 @@ it('preserves reconciliation for unresolved reservations even without credential
 });
 
 it('replays the canonical cached purchase without another provider request', function (): void {
-    $cache = Cache::store('array');
+    $cache = Cache::store('chip-purchase-cache');
     $cache->clear();
-    $api = new PurchasesApi($cache, $this->client);
+    $api = new PurchasesApi($this->client, true);
     $payload = idempotencyTestPayload();
     $key = 'canonical-cache-1';
     $cacheKey = (new ReflectionMethod($api, 'idempotencyCacheKey'))->invoke($api, '01920000-0000-7000-8000-000000000806', $key);
@@ -142,9 +142,9 @@ it('replays the canonical cached purchase without another provider request', fun
 });
 
 it('replays a canonical durable purchase without another provider request', function (): void {
-    $cache = Cache::store('array');
+    $cache = Cache::store('chip-purchase-cache');
     $cache->clear();
-    $api = new PurchasesApi($cache, $this->client);
+    $api = new PurchasesApi($this->client, true);
     $payload = idempotencyTestPayload();
     $ledger = new PurchaseIdempotencyLedger;
     $stub = $ledger->reserve('01920000-0000-7000-8000-000000000806', 'canonical-ledger-1', canonicalTestFingerprint($payload), $payload);
@@ -155,9 +155,9 @@ it('replays a canonical durable purchase without another provider request', func
 });
 
 it('fails closed on an incompatible stored fingerprint instead of creating another purchase', function (): void {
-    $cache = Cache::store('array');
+    $cache = Cache::store('chip-purchase-cache');
     $cache->clear();
-    $api = new PurchasesApi($cache, $this->client);
+    $api = new PurchasesApi($this->client, true);
     $payload = idempotencyTestPayload();
     $key = 'incompatible-fingerprint';
     $cacheKey = (new ReflectionMethod($api, 'idempotencyCacheKey'))->invoke($api, '01920000-0000-7000-8000-000000000806', $key);
@@ -172,7 +172,7 @@ it('fails closed on an incompatible stored fingerprint instead of creating anoth
 });
 
 it('keeps the checkout key projection deterministic and independent of request serialization', function (): void {
-    $api = new PurchasesApi(null, $this->client);
+    $api = new PurchasesApi($this->client, false);
     $projection = new ReflectionMethod($api, 'checkoutKeyFingerprint');
 
     expect($projection->invoke($api, [
@@ -186,9 +186,9 @@ it('keeps the checkout key projection deterministic and independent of request s
 });
 
 it('still rejects a reused key with a genuinely different payload', function (): void {
-    $cache = Cache::store('array');
+    $cache = Cache::store('chip-purchase-cache');
     $cache->clear();
-    $api = new PurchasesApi($cache, $this->client);
+    $api = new PurchasesApi($this->client, true);
 
     $posts = 0;
     $this->client->shouldReceive('post')

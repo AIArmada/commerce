@@ -70,9 +70,9 @@ it('refuses to create a keyless checkout purchase instead of posting it unprotec
             return adversaryKeylessPurchaseResponse();
         });
 
-    $cache = Cache::store('array');
+    $cache = Cache::store('chip-purchase-cache');
     $cache->clear();
-    $api = new PurchasesApi($cache, $client);
+    $api = new PurchasesApi($client, true);
 
     $products = [ProductData::from(['name' => 'Item', 'price' => 1000, 'currency' => 'MYR'])];
     $customer = ClientDetailsData::from(['email' => 'buyer@example.com']);
