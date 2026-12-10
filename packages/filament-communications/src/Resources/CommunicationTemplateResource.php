@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Filament\Communications\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Communications\Enums\CommunicationCategory;
 use AIArmada\Communications\Enums\TemplateStatus;
-use AIArmada\Communications\Features\Templates\Models\CommunicationTemplate;
+use AIArmada\Communications\Features\Templates\Api\TemplatesApi;
 use AIArmada\Filament\Communications\Resources\CommunicationTemplateResource\Pages;
 use BackedEnum;
 use Filament\Actions\ViewAction;
@@ -18,10 +19,17 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class CommunicationTemplateResource extends Resource
 {
-    protected static ?string $model = CommunicationTemplate::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(TemplatesApi::class)->templateModelClass());
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-document-text';
 
@@ -37,11 +45,11 @@ final class CommunicationTemplateResource extends Resource
     }
 
     /**
-     * @return Builder<CommunicationTemplate>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<CommunicationTemplate> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery();
 
         return OwnerUiScope::apply($query, includeGlobal: false);

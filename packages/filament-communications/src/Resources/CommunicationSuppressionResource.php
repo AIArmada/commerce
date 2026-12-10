@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Filament\Communications\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Communications\Enums\CommunicationCategory;
 use AIArmada\Communications\Enums\SuppressionReason;
-use AIArmada\Communications\Features\Suppressions\Models\CommunicationSuppression;
+use AIArmada\Communications\Features\Suppressions\Api\SuppressionsApi;
 use AIArmada\Filament\Communications\Resources\CommunicationSuppressionResource\Pages;
 use AIArmada\Filament\Communications\Support\CommunicationFilterOptions;
 use BackedEnum;
@@ -19,10 +20,17 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class CommunicationSuppressionResource extends Resource
 {
-    protected static ?string $model = CommunicationSuppression::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(SuppressionsApi::class)->suppressionModelClass());
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-no-symbol';
 
@@ -38,11 +46,11 @@ final class CommunicationSuppressionResource extends Resource
     }
 
     /**
-     * @return Builder<CommunicationSuppression>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<CommunicationSuppression> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery();
 
         return OwnerUiScope::apply($query, includeGlobal: false);

@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\Filament\Communications\Resources;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Communications\Enums\DeliveryStatus;
-use AIArmada\Communications\Features\Delivery\Actions\RetryCommunicationDeliveryAction;
-use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
-use AIArmada\Communications\Models\Communication;
+use AIArmada\Communications\Features\Delivery\Api\DeliveryApi;
 use AIArmada\Filament\Communications\Resources\CommunicationDeliveryResource\Pages;
 use AIArmada\Filament\Communications\Support\CommunicationFilterOptions;
 use BackedEnum;
@@ -25,13 +23,19 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Support\Facades\Gate;
 use RuntimeException;
 
 final class CommunicationDeliveryResource extends Resource
 {
-    protected static ?string $model = CommunicationDelivery::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(DeliveryApi::class)->deliveryModelClass());
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-truck';
 
@@ -47,11 +51,11 @@ final class CommunicationDeliveryResource extends Resource
     }
 
     /**
-     * @return Builder<CommunicationDelivery>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<CommunicationDelivery> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery();
 
         return OwnerUiScope::apply($query, includeGlobal: false);
@@ -92,31 +96,13 @@ final class CommunicationDeliveryResource extends Resource
                     ->icon('heroicon-o-arrow-path')
                     ->color('warning')
                     ->requiresConfirmation()
-                    ->visible(fn (CommunicationDelivery $record): bool => $record->status === DeliveryStatus::Failed)
-                    ->action(function (CommunicationDelivery $record): void {
+                    ->visible(static fn (Model $record): bool => $record->getAttribute('status') === DeliveryStatus::Failed)
+                    ->action(static function (Model $record): void {
                         try {
                             $user = Filament::auth()->user();
                             abort_if($user === null, 403);
 
-                            $delivery = CommunicationDelivery::ownerScopeConfig()->enabled
-                                ? OwnerWriteGuard::findOrFailForOwner(
-                                    CommunicationDelivery::class,
-                                    $record->getKey(),
-                                    includeGlobal: false,
-                                )
-                                : CommunicationDelivery::query()->whereKey($record->getKey())->firstOrFail();
-
-                            $communication = Communication::ownerScopeConfig()->enabled
-                                ? OwnerWriteGuard::findOrFailForOwner(
-                                    Communication::class,
-                                    $delivery->communication_id,
-                                    includeGlobal: false,
-                                )
-                                : Communication::query()->findOrFail($delivery->communication_id);
-
-                            Gate::forUser($user)->authorize('retry', $communication);
-
-                            app(RetryCommunicationDeliveryAction::class)->handle((string) $delivery->getKey());
+                            app(DeliveryApi::class)->retryDelivery((string) $record->getKey(), $user);
                         } catch (AuthorizationException | ModelNotFoundException | RuntimeException $exception) {
                             Notification::make()
                                 ->danger()

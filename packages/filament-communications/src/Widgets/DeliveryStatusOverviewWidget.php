@@ -6,8 +6,8 @@ namespace AIArmada\Filament\Communications\Widgets;
 
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\Communications\Enums\DeliveryStatus;
-use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use AIArmada\Communications\Features\Delivery\Api\DeliveryApi;
 use AIArmada\Filament\Communications\Resources\CommunicationDeliveryResource;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -52,64 +52,21 @@ final class DeliveryStatusOverviewWidget extends StatsOverviewWidget
     }
 
     /**
-     * Every DeliveryStatus case belongs to exactly one bucket so the stats
-     * reconcile with the delivery total.
-     *
      * @return array{pending: int, sent: int, delivered: int, failed: int, suppressed: int}
      */
     private function cachedTotals(): array
     {
-        return OwnerCache::remember(
-            OwnerUiScope::resolveOwner(CommunicationDelivery::class),
+        $modelClass = ModelClassGuard::assertModelClass(app(DeliveryApi::class)->deliveryModelClass());
+
+        /** @var array{pending: int, sent: int, delivered: int, failed: int, suppressed: int} $totals */
+        $totals = OwnerCache::remember(
+            OwnerUiScope::resolveOwner($modelClass),
             'filament-communications.delivery-overview.totals',
             60,
-            function (): array {
-                $model = new CommunicationDelivery;
-                $counts = OwnerUiScope::apply(CommunicationDelivery::query(), includeGlobal: false)
-                    ->select('status', $model->getConnection()->raw('COUNT(*) as aggregate'))
-                    ->groupBy('status')
-                    ->pluck('aggregate', 'status');
-
-                $totals = [
-                    'pending' => 0,
-                    'sent' => 0,
-                    'delivered' => 0,
-                    'failed' => 0,
-                    'suppressed' => 0,
-                ];
-
-                foreach ($counts as $status => $count) {
-                    $bucket = match ($status) {
-                        DeliveryStatus::Pending->value,
-                        DeliveryStatus::Scheduled->value,
-                        DeliveryStatus::Queued->value,
-                        DeliveryStatus::Sending->value => 'pending',
-                        DeliveryStatus::Sent->value,
-                        DeliveryStatus::Accepted->value,
-                        DeliveryStatus::Received->value => 'sent',
-                        DeliveryStatus::Delivered->value,
-                        DeliveryStatus::Opened->value,
-                        DeliveryStatus::Read->value,
-                        DeliveryStatus::Clicked->value,
-                        DeliveryStatus::Replied->value => 'delivered',
-                        DeliveryStatus::Failed->value,
-                        DeliveryStatus::Bounced->value,
-                        DeliveryStatus::Complained->value,
-                        DeliveryStatus::Expired->value => 'failed',
-                        DeliveryStatus::Suppressed->value,
-                        DeliveryStatus::Unsubscribed->value,
-                        DeliveryStatus::Cancelled->value => 'suppressed',
-                        default => null,
-                    };
-
-                    if ($bucket !== null) {
-                        $totals[$bucket] += (int) $count;
-                    }
-                }
-
-                return $totals;
-            }
+            static fn (): array => app(DeliveryApi::class)->deliveryStatusTotals(),
         );
+
+        return $totals;
     }
 
     protected function getColumns(): int

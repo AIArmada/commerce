@@ -49,6 +49,9 @@ final readonly class EloquentDeliveryApi implements DeliveryApi
         return (string) $attempt->getKey();
     }
 
+    /**
+     * @return array{pending: int, sent: int, delivered: int, failed: int, suppressed: int}
+     */
     public function deliveryStatusTotals(): array
     {
         $model = new CommunicationDelivery;
