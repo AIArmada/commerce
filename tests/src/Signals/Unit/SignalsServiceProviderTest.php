@@ -7,7 +7,6 @@ use AIArmada\Signals\Contracts\ReverseGeocoderContract;
 use AIArmada\Signals\Contracts\SignalLocationResolverContract;
 use AIArmada\Signals\Data\SessionLocation;
 use AIArmada\Signals\Drivers\NominatimGeocoder;
-use AIArmada\Signals\Features\Alerts\EntryPoints\Console\ProcessSignalAlertsCommand;
 use AIArmada\Signals\Features\Ingestion\Actions\SignalLocationResolverPipeline;
 use AIArmada\Signals\Features\Ingestion\Api\AcquisitionReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\ContentPerformanceReportRead;
@@ -21,7 +20,6 @@ use AIArmada\Signals\Features\Ingestion\EntryPoints\Http\Middleware\VerifyTruste
 use AIArmada\Signals\Features\Ingestion\EntryPoints\Listeners\RecordCommerceSignal;
 use AIArmada\Signals\Features\Ingestion\Support\CommerceSignalsIntegrationRegistrar;
 use AIArmada\Signals\Features\Ingestion\Support\SignalEventMap;
-use AIArmada\Signals\Features\Reporting\EntryPoints\Console\AggregateDailyMetricsCommand;
 use AIArmada\Signals\Features\Reporting\Queries\ReportRegistry;
 use AIArmada\Signals\SignalsServiceProvider;
 use Illuminate\Support\Facades\Event;
@@ -42,8 +40,7 @@ it('configures the package name, config, and migrations', function (): void {
     $package->shouldReceive('hasConfigFile')->once()->withNoArgs()->andReturnSelf();
     $package->shouldReceive('runsMigrations')->once()->withNoArgs()->andReturnSelf();
     $package->shouldReceive('discoversMigrations')->once()->withNoArgs()->andReturnSelf();
-    $package->shouldReceive('hasCommand')->once()->with(AggregateDailyMetricsCommand::class)->andReturnSelf();
-    $package->shouldReceive('hasCommand')->once()->with(ProcessSignalAlertsCommand::class)->andReturnSelf();
+    $package->shouldNotReceive('hasCommand');
 
     $provider = new SignalsServiceProvider(app());
     $provider->configurePackage($package);

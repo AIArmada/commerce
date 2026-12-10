@@ -10,26 +10,11 @@ use AIArmada\Signals\Contracts\UserAgentParser;
 use AIArmada\Signals\Drivers\DefaultAlertTransport;
 use AIArmada\Signals\Drivers\MatomoUserAgentParser;
 use AIArmada\Signals\Drivers\NominatimGeocoder;
-use AIArmada\Signals\Features\Alerts\EntryPoints\Console\ProcessSignalAlertsCommand;
-use AIArmada\Signals\Features\Alerts\Models\SignalAlertDelivery;
-use AIArmada\Signals\Features\Alerts\Models\SignalAlertLog;
-use AIArmada\Signals\Features\Alerts\Models\SignalAlertRule;
-use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
-use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
-use AIArmada\Signals\Features\Ingestion\Models\SignalInteractionRule;
-use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
-use AIArmada\Signals\Features\Reporting\EntryPoints\Console\AggregateDailyMetricsCommand;
-use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
-use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
-use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
-use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
 use AIArmada\Signals\Platform\ExtensionRegistry;
 use AIArmada\Signals\Platform\FeatureCatalog;
 use AIArmada\Signals\Platform\FeatureModule;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Spatie\LaravelPackageTools\Package;
@@ -43,9 +28,7 @@ final class SignalsServiceProvider extends PackageServiceProvider
             ->name('signals')
             ->hasConfigFile()
             ->runsMigrations()
-            ->discoversMigrations()
-            ->hasCommand(AggregateDailyMetricsCommand::class)
-            ->hasCommand(ProcessSignalAlertsCommand::class);
+            ->discoversMigrations();
     }
 
     public function packageRegistered(): void
@@ -76,7 +59,6 @@ final class SignalsServiceProvider extends PackageServiceProvider
         }
 
         $this->registerIngestionRateLimiter();
-        $this->registerMorphMap();
         $this->loadRoutesFrom(__DIR__ . '/Features/Browser/Routes/api.php');
         $this->loadRoutesFrom(__DIR__ . '/Features/Ingestion/Routes/api.php');
     }
@@ -95,23 +77,5 @@ final class SignalsServiceProvider extends PackageServiceProvider
                 Limit::perMinute($propertyLimit)->by('signals:collect:write-key:' . hash('sha256', $writeKey)),
             ];
         });
-    }
-
-    private function registerMorphMap(): void
-    {
-        Relation::morphMap([
-            'tracked_property' => TrackedProperty::class,
-            'signal_session' => SignalSession::class,
-            'signal_event' => SignalEvent::class,
-            'signal_identity' => SignalIdentity::class,
-            'signal_goal' => SignalGoal::class,
-            'signal_daily_metric' => SignalDailyMetric::class,
-            'signal_interaction_rule' => SignalInteractionRule::class,
-            'signal_alert_rule' => SignalAlertRule::class,
-            'signal_alert_log' => SignalAlertLog::class,
-            'signal_alert_delivery' => SignalAlertDelivery::class,
-            'signal_segment' => SignalSegment::class,
-            'saved_signal_report' => SavedSignalReport::class,
-        ]);
     }
 }
