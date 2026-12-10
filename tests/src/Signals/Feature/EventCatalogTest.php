@@ -5,9 +5,12 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\Signals\Features\Ingestion\Actions\AcceptSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
+use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use Carbon\CarbonImmutable;
 
 uses(SignalsTestCase::class);
 
@@ -70,4 +73,35 @@ it('validates reserved mobile metadata and keeps only the declared lifecycle pro
         ->and(app(AcceptSignalInbox::class)->accept($property, [...$screen, 'idempotency_key' => 'mobile-screen'], false)['status'])->toBe('pending')
         ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
         ->and($property->events()->where('idempotency_key', 'mobile-screen')->sole()->properties)->toEqual([...$metadata, 'screen' => 'catalog']);
+});
+
+it('rejects consent-filtered events that cannot satisfy the catalog before durable acceptance', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Restricted catalog', 'slug' => 'restricted-catalog']);
+    $token = app(ManageSignalConsent::class)->grant($property->id, 'analytics-only', ['analytics'], CarbonImmutable::now()->addDay());
+    $definitions = config('signals.ingestion.event_definitions');
+    $definitions['custom.restricted'] = [
+        'producer' => 'test', 'sources' => ['trusted'],
+        'properties' => [
+            'details' => ['type' => 'object', 'sensitivity' => 'analytics', 'required' => true],
+        ],
+    ];
+    config()->set('signals.ingestion.event_definitions', $definitions);
+    $payload = [
+        'event_name' => 'custom.restricted',
+        'idempotency_key' => 'restricted-invalid',
+        'consent_token' => $token,
+        'properties' => ['details' => ['campaign' => 'spring']],
+    ];
+    $ingest = app(IngestSignalEvent::class);
+    $accept = app(AcceptSignalInbox::class);
+
+    expect(fn () => $ingest->handle($property, $payload, true))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $accept->accept($property, $payload, true))->toThrow(InvalidArgumentException::class)
+        ->and(SignalInbox::query()->count())->toBe(0)
+        ->and($property->events()->count())->toBe(0);
+
+    $valid = [...$payload, 'idempotency_key' => 'restricted-valid', 'properties' => ['details' => ['campaign' => 'spring', 'duration' => 12]]];
+    expect($accept->accept($property, $valid, true)['status'])->toBe('pending')
+        ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
+        ->and($property->events()->sole()->properties)->toBe(['details' => ['duration' => 12]]);
 });

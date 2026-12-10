@@ -81,7 +81,13 @@ final readonly class PrepareSignalEvent
             $properties = [$field => $cell, 'viewport_class' => $viewport, 'page_version' => $version];
         }
 
-        $properties = $this->mobileProperties($name, $this->engagementProperties($name, $properties));
+        $normalized = $this->mobileProperties($name, $this->engagementProperties($name, $properties));
+
+        if ($normalized !== $properties) {
+            $this->catalog->assertPayload($name, $ingestionSource, $normalized ?? []);
+        }
+
+        $properties = $normalized;
 
         $payload['path'] = $this->propertyFilter->safePath($payload['path'] ?? null);
         $payload['url'] = $this->propertyFilter->safeUrl($payload['url'] ?? null);
@@ -104,7 +110,7 @@ final readonly class PrepareSignalEvent
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
-    public static function restrict(array $payload, SignalConsent $grant): array
+    public function restrict(array $payload, SignalConsent $grant, string $source): array
     {
         $now = CarbonImmutable::now();
 
@@ -122,11 +128,17 @@ final readonly class PrepareSignalEvent
             }
 
             if (is_array($payload['properties'] ?? null)) {
-                $payload['properties'] = self::stripMarketing($payload['properties']);
+                $properties = self::stripMarketing($payload['properties']);
 
                 if (is_string($payload['event_name'] ?? null)) {
-                    $payload['properties'] = app(EventCatalog::class)->withoutMarketing($payload['event_name'], $payload['properties']);
+                    $properties = $this->catalog->withoutMarketing($payload['event_name'], $properties);
+
+                    if ($properties !== $payload['properties']) {
+                        $this->catalog->assertPayload($payload['event_name'], $source, $properties);
+                    }
                 }
+
+                $payload['properties'] = $properties;
             }
         }
 

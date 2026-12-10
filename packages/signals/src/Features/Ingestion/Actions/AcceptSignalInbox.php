@@ -72,7 +72,7 @@ final readonly class AcceptSignalInbox
             }
 
             CrossTenantQuery::assertOpenLockedEvent($lockedProperty, $prepared['occurredAt']);
-            $safe = PrepareSignalEvent::restrict($prepared['payload'], $grant);
+            $safe = $this->prepare->restrict($prepared['payload'], $grant, $source);
             $safe = array_intersect_key($safe, array_flip([
                 'event_name', 'event_category', 'external_id', 'anonymous_id', 'email', 'traits',
                 'session_identifier', 'session_started_at', 'occurred_at', 'path', 'url', 'referrer',

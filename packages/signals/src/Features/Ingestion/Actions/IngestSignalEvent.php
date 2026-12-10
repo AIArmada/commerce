@@ -97,7 +97,7 @@ final readonly class IngestSignalEvent
                 }
 
                 CrossTenantQuery::assertOpenLockedEvent($lockedProperty, $occurredAt);
-                $payload = PrepareSignalEvent::restrict($payload, $grant);
+                $payload = $this->prepare->restrict($payload, $grant, $ingestionSource);
                 $properties = is_array($payload['properties'] ?? null) ? $payload['properties'] : null;
                 $properties = $properties === [] ? null : $properties;
                 $propertyTypes = $this->propertyTypeInferrer->infer($properties);
