@@ -8,7 +8,7 @@ use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Customers\Features\Identity\Services\CustomerResolver;
+use AIArmada\Customers\Features\Identity\Api\IdentityApi;
 use AIArmada\Customers\Models\Customer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -41,40 +41,41 @@ final class PersistCustomerStep extends AbstractCheckoutStep
             return $this->success('Billable subject already resolved');
         }
 
-        if (! class_exists(CustomerResolver::class) || ! class_exists(Customer::class)) {
+        if (! interface_exists(IdentityApi::class) || ! class_exists(Customer::class)) {
             return $this->success('Customers package not available');
         }
 
-        /** @var CustomerResolver $customerResolver */
-        $customerResolver = app(CustomerResolver::class);
+        $identity = app(IdentityApi::class);
         $owner = $session->hasOwner() ? $session->owner : null;
 
-        return $this->runWithinSessionOwnerContext($session, function () use ($customerResolver, $owner, $session): StepResult {
-            $sessionCustomer = $session->customer_id !== null ? $session->customer : null;
-            $customer = $customerResolver->resolve(
-                user: $this->resolveActor($session),
-                sessionCustomer: $sessionCustomer,
+        return $this->runWithinSessionOwnerContext($session, function () use ($identity, $owner, $session): StepResult {
+            $actor = $this->resolveActor($session);
+            $customer = $identity->resolvePersistedCustomer(
+                actorType: $actor?->getMorphClass(),
+                actorId: $actor !== null && $actor->getKey() !== null ? (string) $actor->getKey() : null,
+                sessionCustomerId: $session->customer_id !== null ? (string) $session->customer_id : null,
                 billingData: $session->billing_data ?? [],
                 shippingData: $session->shipping_data ?? [],
-                owner: $owner,
+                ownerType: $owner?->getMorphClass(),
+                ownerId: $owner !== null && $owner->getKey() !== null ? (string) $owner->getKey() : null,
             );
 
-            if (! $customer instanceof Customer) {
+            if ($customer === null) {
                 return $this->success('Proceeding without persisted customer');
             }
 
             CheckoutSessionStore::persist($session, [
-                'customer_id' => $customer->id,
-                'billable_type' => $customer->getMorphClass(),
-                'billable_id' => (string) $customer->getKey(),
+                'customer_id' => $customer['id'],
+                'billable_type' => $customer['morph_class'],
+                'billable_id' => $customer['id'],
             ]);
             $session->unsetRelation('customer');
             $session->unsetRelation('billable');
 
             return $this->success('Customer persisted', [
-                'customer_id' => $customer->id,
-                'billable_type' => $customer->getMorphClass(),
-                'billable_id' => (string) $customer->getKey(),
+                'customer_id' => $customer['id'],
+                'billable_type' => $customer['morph_class'],
+                'billable_id' => $customer['id'],
             ]);
         });
     }
