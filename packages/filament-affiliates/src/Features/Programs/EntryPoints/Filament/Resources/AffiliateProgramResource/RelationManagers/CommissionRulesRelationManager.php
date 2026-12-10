@@ -9,12 +9,11 @@ use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Features\Commissions\Api\ProgramCommissionAdministration;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
-use AIArmada\Events\Features\Catalog\Models\Event;
-use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
-use AIArmada\Events\Features\Catalog\Models\EventSession;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Platform\EventTicketScope;
 use AIArmada\Products\Models\Product;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -113,22 +112,25 @@ final class CommissionRulesRelationManager extends RelationManager
                         }
                     }
 
-                    if (class_exists(TicketType::class)) {
-                        $ticketTypes = TicketType::query()
+                    if (interface_exists(TicketTypeApi::class) && interface_exists(CatalogApi::class)) {
+                        $ticketTypeClass = ModelClassGuard::assertModelClass(app(TicketTypeApi::class)->ticketTypeModelClass());
+                        $eventClasses = [
+                            ModelClassGuard::assertModelClass(app(CatalogApi::class)->eventModelClass()),
+                            ModelClassGuard::assertModelClass(app(CatalogApi::class)->occurrenceModelClass()),
+                            ModelClassGuard::assertModelClass(app(CatalogApi::class)->sessionModelClass()),
+                        ];
+                        $ticketTypes = $ticketTypeClass::query()
                             ->where('status', 'active')
-                            ->whereHasMorph('ticketable', [
-                                Event::class,
-                                EventOccurrence::class,
-                                EventSession::class,
-                            ])
+                            ->whereHasMorph('ticketable', $eventClasses)
                             ->with('ticketable')
                             ->get(['id', 'name', 'code', 'ticketable_id', 'ticketable_type']);
 
                         foreach ($ticketTypes as $ticket) {
                             $event = EventTicketScope::event($ticket);
-                            $eventName = $event instanceof Event ? $event->title : 'Unknown Event';
-                            $code = filled($ticket->code) ? " ({$ticket->code})" : '';
-                            $options["ticket:{$ticket->id}"] = "[{$eventName}] {$ticket->name}{$code}";
+                            $eventName = $event !== null ? (string) ($event->getAttribute('title') ?? 'Unknown Event') : 'Unknown Event';
+                            $ticketCode = $ticket->getAttribute('code');
+                            $code = filled($ticketCode) ? " ({$ticketCode})" : '';
+                            $options["ticket:{$ticket->getKey()}"] = "[{$eventName}] {$ticket->getAttribute('name')}{$code}";
                         }
                     }
 
@@ -198,9 +200,9 @@ final class CommissionRulesRelationManager extends RelationManager
 
     private function purchasablePrefix(string $fqcn): ?string
     {
-        return match ($fqcn) {
-            Product::class => 'product',
-            TicketType::class => 'ticket',
+        return match (true) {
+            $fqcn === Product::class => 'product',
+            interface_exists(TicketTypeApi::class) && $fqcn === app(TicketTypeApi::class)->ticketTypeModelClass() => 'ticket',
             default => null,
         };
     }
@@ -209,7 +211,7 @@ final class CommissionRulesRelationManager extends RelationManager
     {
         return match ($prefix) {
             'product' => Product::class,
-            'ticket' => TicketType::class,
+            'ticket' => interface_exists(TicketTypeApi::class) ? app(TicketTypeApi::class)->ticketTypeModelClass() : null,
             default => null,
         };
     }

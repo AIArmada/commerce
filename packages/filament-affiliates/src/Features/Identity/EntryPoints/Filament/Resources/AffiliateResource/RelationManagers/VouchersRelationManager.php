@@ -5,15 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Resources\AffiliateResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentVouchers\Resources\VoucherResource;
 use AIArmada\Vouchers\Data\VoucherType;
-use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
-use AIArmada\Vouchers\Features\Lifecycle\States\Active;
-use AIArmada\Vouchers\Features\Lifecycle\States\Depleted;
-use AIArmada\Vouchers\Features\Lifecycle\States\Expired;
-use AIArmada\Vouchers\Features\Lifecycle\States\Paused;
-use AIArmada\Vouchers\Features\Lifecycle\States\VoucherStatus;
+use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
 use Filament\Actions\Action;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Support\Components\Attributes\Unexposed;
@@ -33,14 +29,15 @@ final class VouchersRelationManager extends RelationManager
 
     protected static ?string $title = 'Vouchers';
 
-    /** @return HasMany<Voucher, Model> */
+    /** @return HasMany<Model, Model> */
     #[Unexposed]
     public function getRelationship(): HasMany
     {
         $owner = $this->getOwnerRecord();
-        $relation = $owner->hasMany(Voucher::class, 'affiliate_id');
+        $voucherClass = ModelClassGuard::assertModelClass(app(LifecycleApi::class)->voucherModelClass());
+        $relation = $owner->hasMany($voucherClass, 'affiliate_id');
 
-        $config = OwnerScopeConfigFactory::forModelClass(Voucher::class);
+        $config = OwnerScopeConfigFactory::forModelClass($voucherClass);
         $ownerConfig = OwnerScopeConfigFactory::forModelClass($owner::class);
 
         if ($config->enabled) {
@@ -54,7 +51,7 @@ final class VouchersRelationManager extends RelationManager
     #[Unexposed]
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        if (! class_exists(Voucher::class) || ! class_exists(VoucherResource::class)) {
+        if (! interface_exists(LifecycleApi::class) || ! class_exists(VoucherResource::class)) {
             return false;
         }
 
@@ -63,7 +60,7 @@ final class VouchersRelationManager extends RelationManager
         }
 
         try {
-            return authorize('viewAny', Voucher::class, static::shouldCheckPolicyExistence())->allowed();
+            return authorize('viewAny', ModelClassGuard::assertModelClass(app(LifecycleApi::class)->voucherModelClass()), static::shouldCheckPolicyExistence())->allowed();
         } catch (AuthorizationException $exception) {
             return $exception->toResponse()->allowed();
         }
@@ -94,26 +91,25 @@ final class VouchersRelationManager extends RelationManager
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->color(static function (VoucherStatus | string $state): string {
-                        $status = $state instanceof VoucherStatus ? $state : VoucherStatus::fromString($state);
+                    ->color(static function (mixed $state): string {
+                        $status = is_string($state) ? $state : (is_object($state) ? $state::class : (string) $state);
 
-                        return match (true) {
-                            $status instanceof Active => 'success',
-                            $status instanceof Paused => 'warning',
-                            $status instanceof Expired => 'danger',
-                            $status instanceof Depleted => 'gray',
+                        return match (app(LifecycleApi::class)->voucherStatusKey($status)) {
+                            'active' => 'success',
+                            'paused' => 'warning',
+                            'expired' => 'danger',
                             default => 'gray',
                         };
                     })
-                    ->formatStateUsing(fn (VoucherStatus | string $state): string => $state instanceof VoucherStatus ? $state->label() : VoucherStatus::fromString($state)->label())
+                    ->formatStateUsing(static fn (mixed $state): string => app(LifecycleApi::class)->voucherStatusLabel(is_string($state) ? $state : (is_object($state) ? $state::class : (string) $state)))
                     ->sortable(),
             ])
             ->actions([
                 Action::make('edit')
                     ->label('Edit')
                     ->icon('heroicon-o-pencil')
-                    ->url(fn (Voucher $record): string => VoucherResource::getUrl('edit', ['record' => $record]))
-                    ->visible(fn (Voucher $record): bool => VoucherResource::canEdit($record))
+                    ->url(fn (Model $record): string => VoucherResource::getUrl('edit', ['record' => $record]))
+                    ->visible(fn (Model $record): bool => VoucherResource::canEdit($record))
                     ->openUrlInNewTab(),
             ])
             ->emptyStateHeading('No vouchers linked to this affiliate');

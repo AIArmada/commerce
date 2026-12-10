@@ -19,6 +19,7 @@ use AIArmada\Authz\Features\Authorization\Actions\SyncUserRoles;
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
 use AIArmada\Authz\Features\Authorization\Api\RoleRecord;
 use AIArmada\Authz\Features\Authorization\Models\Permission;
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Authz\Features\Authorization\Support\AuthzScopeResolver;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
@@ -44,6 +45,14 @@ final readonly class RoleAdministration implements RoleAdministrationApi
         private AssignUserRole $assignUserRole,
         private RevokeUserRole $revokeUserRole,
     ) {}
+
+    public function roleModelClass(): string
+    {
+        /** @var class-string<Role> $roleClass */
+        $roleClass = config('permission.models.role', Role::class);
+
+        return $roleClass;
+    }
 
     public function permissionNames(string $guard): array
     {

@@ -18,7 +18,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentAffiliates\Support\ConversionCountProjection;
 use AIArmada\FilamentAffiliates\Support\RankLabelProjection;
-use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
+use AIArmada\Vouchers\Features\Lifecycle\Api\LifecycleApi;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -218,21 +218,24 @@ trait InteractsWithAffiliate
     /**
      * Get vouchers linked to the affiliate.
      *
-     * @return Collection<int, Voucher>
+     * @return Collection<int, Model>
      */
     public function getVouchers(int $limit = 10): Collection
     {
         $affiliate = $this->getAffiliate();
 
-        if (! $affiliate || ! class_exists(Voucher::class)) {
+        if (! $affiliate || ! interface_exists(LifecycleApi::class)) {
             return new Collection;
         }
 
-        $config = OwnerScopeConfigFactory::forModelClass(Voucher::class);
+        /** @var class-string<Model> $voucherClass */
+        $voucherClass = app(LifecycleApi::class)->voucherModelClass();
+
+        $config = OwnerScopeConfigFactory::forModelClass($voucherClass);
         $affiliateConfig = OwnerScopeConfigFactory::forModelClass($affiliate::class);
 
-        return Voucher::query()
-            ->forAffiliate((string) $affiliate->getKey())
+        return $voucherClass::query()
+            ->where('affiliate_id', (string) $affiliate->getKey())
             ->when($config->enabled, fn (Builder $query): Builder => $query
                 ->where($config->ownerTypeColumn, $affiliate->getAttribute($affiliateConfig->ownerTypeColumn))
                 ->where($config->ownerIdColumn, $affiliate->getAttribute($affiliateConfig->ownerIdColumn)))
