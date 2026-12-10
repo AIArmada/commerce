@@ -44,7 +44,7 @@ final class CrossTenantQuery
         return (bool) $connection->scalar('SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0))', [$identity]);
     }
 
-    /** @param list<string> $keys */
+    /** @param  list<string>  $keys */
     public static function lockEventKeys(TrackedProperty $property, string $source, array $keys): void
     {
         $keys = array_values(array_unique($keys));
@@ -81,7 +81,7 @@ final class CrossTenantQuery
     }
 
     /**
-     * @param list<string> $keys
+     * @param  list<string>  $keys
      * @return Collection<int, SignalEvent>
      */
     public static function findExistingEvents(TrackedProperty $property, string $source, array $keys): Collection

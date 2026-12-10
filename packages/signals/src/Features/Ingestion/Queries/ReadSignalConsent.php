@@ -11,6 +11,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\ConsentProof;
 use AIArmada\Signals\Features\Ingestion\Support\LockedSignalContext;
+use AIArmada\Signals\Features\Ingestion\Support\SignalOwnershipGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -36,7 +37,10 @@ final readonly class ReadSignalConsent implements ConsentRead
 
     private function current(string $propertyId): ?SignalConsent
     {
-        $property = TrackedProperty::query()->forOwner()->whereKey($propertyId)->where('is_active', true)->first();
+        $query = TrackedProperty::query()->whereKey($propertyId)->where('is_active', true);
+        $property = SignalOwnershipGuard::ownerScopingEnabled()
+            ? $query->forOwner()->first()
+            : $query->withoutOwnerScope()->whereNull('owner_type')->whereNull('owner_id')->first();
 
         if ($property === null) {
             return null;

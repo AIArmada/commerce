@@ -161,6 +161,9 @@ final class SignalOwnershipGuard
             $query->forOwner($owner, includeGlobal: false);
         }
 
+        $propertyQuery = clone $query;
+        $referenceQueries = [];
+
         foreach ($references as $attribute => $class) {
             $id = $model->getAttribute($attribute);
 
@@ -180,12 +183,23 @@ final class SignalOwnershipGuard
                 $reference->forOwner($owner, includeGlobal: false);
             }
 
-            $query->whereExists($reference->selectRaw('1')->toBase());
+            $referenceQueries[$attribute] = $reference;
+            $query->whereExists((clone $reference)->selectRaw('1')->toBase());
         }
 
         $property = $query->first(['id', 'currency']);
 
         if (! $property instanceof TrackedProperty) {
+            if (! $propertyQuery->exists()) {
+                throw new AuthorizationException('Invalid tracked_property_id: referenced property does not exist in the requested scope.');
+            }
+
+            foreach ($referenceQueries as $attribute => $referenceQuery) {
+                if (! $referenceQuery->exists()) {
+                    throw new AuthorizationException('Invalid telemetry reference: ' . $attribute);
+                }
+            }
+
             throw new AuthorizationException('Telemetry references must exist in the same property, consent and owner scope.');
         }
 
