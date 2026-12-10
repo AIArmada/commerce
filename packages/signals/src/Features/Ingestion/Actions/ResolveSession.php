@@ -13,6 +13,7 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\CrossTenantQuery;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Support\ConsentProof;
+use AIArmada\Signals\Features\Ingestion\Support\LockedSignalContext;
 use AIArmada\Signals\Features\Ingestion\Support\SignalPropertyFilter;
 use AIArmada\Signals\Support\DuplicateKeyViolation;
 use AIArmada\Signals\Support\RecordingTransaction;
@@ -33,7 +34,7 @@ final readonly class ResolveSession
     /**
      * @param  array<string, mixed>  $payload
      */
-    public function handle(TrackedProperty $trackedProperty, ?SignalIdentity $identity, array $payload, ?ConsentProof $proof = null): ?SignalSession
+    public function handle(TrackedProperty $trackedProperty, ?SignalIdentity $identity, array $payload, ?ConsentProof $proof = null, ?LockedSignalContext $context = null): ?SignalSession
     {
         $sessionIdentifier = SignalIdentifier::normalize($payload['session_identifier'] ?? null);
 
@@ -80,8 +81,9 @@ final readonly class ResolveSession
                 $capturedIp,
                 $isBot,
                 $proof,
+                $context,
             ): SignalSession {
-                $grant = $this->consent->lock($trackedProperty, $payload, proof: $proof);
+                $grant = $context === null ? $this->consent->lock($trackedProperty, $payload, proof: $proof) : $this->consent->grantFromContext($context, $trackedProperty, $payload, $proof);
                 $payload = $this->sanitize($payload, $grant->allows('marketing', CarbonImmutable::now()));
                 $locked = CrossTenantQuery::sessionQuery($trackedProperty, $sessionIdentifier)
                     ->where('consent_id', $grant->id)
@@ -128,8 +130,9 @@ final readonly class ResolveSession
             $capturedIp,
             $isBot,
             $proof,
+            $context,
         ): SignalSession {
-            $grant = $this->consent->lock($trackedProperty, $payload, proof: $proof);
+            $grant = $context === null ? $this->consent->lock($trackedProperty, $payload, proof: $proof) : $this->consent->grantFromContext($context, $trackedProperty, $payload, $proof);
             $payload = $this->sanitize($payload, $grant->allows('marketing', CarbonImmutable::now()));
             $session = CrossTenantQuery::sessionQuery($trackedProperty, $sessionIdentifier)
                 ->where('consent_id', $grant->id)

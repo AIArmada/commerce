@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\Signals\Features\Ingestion\Support;
+
+use AIArmada\Signals\Exceptions\SignalConsentDenied;
+use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
+use Carbon\CarbonImmutable;
+use Closure;
+use LogicException;
+
+final class LockedSignalContext
+{
+    private bool $active = true;
+
+    private function __construct(
+        private readonly TrackedProperty $property,
+        private readonly SignalConsent $grant,
+        private readonly int $transactionLevel,
+    ) {}
+
+    /**
+     * @template TResult
+     * @param  array<string, mixed>  $payload
+     * @param  Closure(self): TResult  $callback
+     * @return TResult
+     */
+    public static function run(ReadSignalConsent $reader, TrackedProperty $property, array $payload, ?ConsentProof $proof, Closure $callback): mixed
+    {
+        $level = $property->getConnection()->transactionLevel();
+
+        if ($level === 0) {
+            throw new LogicException('A locked Signals context requires a transaction.');
+        }
+
+        ['property' => $locked, 'grant' => $grant] = $reader->lockEventContext($property, $payload, proof: $proof);
+        $context = new self($locked, $grant, $level);
+
+        try {
+            return $callback($context);
+        } finally {
+            $context->active = false;
+        }
+    }
+
+    public function property(): TrackedProperty
+    {
+        $this->assertActive($this->property);
+
+        return clone $this->property;
+    }
+
+    public function grantFor(TrackedProperty $property): SignalConsent
+    {
+        $this->assertActive($property);
+
+        if (! $this->grant->allows('analytics', CarbonImmutable::now())) {
+            throw new SignalConsentDenied;
+        }
+
+        return clone $this->grant;
+    }
+
+    private function assertActive(TrackedProperty $property): void
+    {
+        if (! $this->active || $property->getConnection() !== $this->property->getConnection()
+            || $property->getConnection()->transactionLevel() < $this->transactionLevel
+            || $property->id !== $this->property->id
+            || $property->owner_type !== $this->property->owner_type
+            || $property->owner_id !== $this->property->owner_id) {
+            throw new SignalConsentDenied;
+        }
+    }
+}

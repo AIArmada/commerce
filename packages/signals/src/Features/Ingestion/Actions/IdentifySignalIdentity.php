@@ -12,6 +12,7 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\CrossTenantQuery;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Support\ConsentProof;
+use AIArmada\Signals\Features\Ingestion\Support\LockedSignalContext;
 use AIArmada\Signals\Features\Ingestion\Support\PrepareSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Support\SignalPropertyFilter;
 use AIArmada\Signals\Support\DuplicateKeyViolation;
@@ -40,7 +41,7 @@ final readonly class IdentifySignalIdentity
      *
      * @param  array<string, mixed>  $payload
      */
-    public function handle(TrackedProperty $trackedProperty, array $payload, ?CarbonImmutable $observedAt = null, ?ConsentProof $proof = null): SignalIdentity
+    public function handle(TrackedProperty $trackedProperty, array $payload, ?CarbonImmutable $observedAt = null, ?ConsentProof $proof = null, ?LockedSignalContext $context = null): SignalIdentity
     {
         foreach (['anonymous_id', 'external_id'] as $field) {
             if (isset($payload[$field]) && SignalIdentifier::normalize($payload[$field]) !== $payload[$field]) {
@@ -65,9 +66,10 @@ final readonly class IdentifySignalIdentity
                 $seenAt,
                 $authUserType,
                 $authUserId,
-                $proof
+                $proof,
+                $context
             ): SignalIdentity {
-                $grant = $this->requireGrant($trackedProperty, $payload, $proof);
+                $grant = $this->requireGrant($trackedProperty, $payload, $proof, $context);
                 $this->lockAnonymousIdentifier($trackedProperty, $payload, $grant);
                 $identity = $this->resolveIdentity($trackedProperty, $payload, $grant);
 
@@ -99,9 +101,10 @@ final readonly class IdentifySignalIdentity
             $seenAt,
             $authUserType,
             $authUserId,
-            $proof
+            $proof,
+            $context
         ): SignalIdentity {
-            $grant = $this->requireGrant($trackedProperty, $payload, $proof);
+            $grant = $this->requireGrant($trackedProperty, $payload, $proof, $context);
             $this->lockAnonymousIdentifier($trackedProperty, $payload, $grant);
             $winner = $this->resolveIdentity($trackedProperty, $payload, $grant);
 
@@ -227,9 +230,9 @@ final readonly class IdentifySignalIdentity
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function requireGrant(TrackedProperty $property, array $payload, ?ConsentProof $proof): SignalConsent
+    private function requireGrant(TrackedProperty $property, array $payload, ?ConsentProof $proof, ?LockedSignalContext $context): SignalConsent
     {
-        $grant = $this->consent->lock($property, $payload, proof: $proof);
+        $grant = $context === null ? $this->consent->lock($property, $payload, proof: $proof) : $this->consent->grantFromContext($context, $property, $payload, $proof);
 
         if ((isset($payload['external_id']) || isset($payload['email']) || isset($payload['traits']))
             && ! $grant->allows('identity_linkage', CarbonImmutable::now())) {

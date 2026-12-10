@@ -18,7 +18,10 @@ use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Support\LockedSignalContext;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
+use Illuminate\Support\Facades\DB;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -298,4 +301,24 @@ it('scrubs marketing traits independently of identity linkage and prevents reint
     expect($receipt['status'])->toBe('pending');
     expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
         ->and($identity->fresh()->traits)->toEqual($expected);
+});
+
+it('binds a locked ingestion context to the transaction, property and original grant', function (): void {
+    $property = consentProperty('context-property');
+    $other = consentProperty('context-other');
+    $manage = app(ManageSignalConsent::class);
+    $first = $manage->grant($property->id, 'first', ['analytics'], CarbonImmutable::now()->addDay());
+    $second = $manage->grant($property->id, 'second', ['analytics'], CarbonImmutable::now()->addDay());
+    $reader = app(ReadSignalConsent::class);
+    $payload = ['consent_token' => $first];
+
+    $expired = DB::transaction(fn (): LockedSignalContext => LockedSignalContext::run($reader, $property, $payload, null, function (LockedSignalContext $context) use ($reader, $property, $other, $payload, $second): LockedSignalContext {
+        expect($reader->grantFromContext($context, $property, $payload, null)->id)->toBe($context->grantFor($property)->id)
+            ->and(fn () => $reader->grantFromContext($context, $property, ['consent_token' => $second], null))->toThrow(SignalConsentDenied::class)
+            ->and(fn () => $context->grantFor($other))->toThrow(SignalConsentDenied::class);
+
+        return $context;
+    }));
+
+    expect(fn () => $expired->grantFor($property))->toThrow(SignalConsentDenied::class);
 });

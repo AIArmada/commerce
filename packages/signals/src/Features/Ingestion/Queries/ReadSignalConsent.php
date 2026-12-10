@@ -10,6 +10,7 @@ use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\ConsentProof;
+use AIArmada\Signals\Features\Ingestion\Support\LockedSignalContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -114,6 +115,28 @@ final readonly class ReadSignalConsent implements ConsentRead
         }
 
         return ['property' => $current, 'grants' => $grants];
+    }
+
+    /** @param array<string, mixed> $payload */
+    public function grantFromContext(LockedSignalContext $context, TrackedProperty $property, array $payload, ?ConsentProof $proof): SignalConsent
+    {
+        $grant = $context->grantFor($property);
+
+        if ($proof !== null) {
+            $revision = $grant->revision();
+
+            if ($grant->id !== $proof->consentId || $revision === null || ! hash_equals($revision, $proof->revision)) {
+                throw new SignalConsentDenied;
+            }
+        } else {
+            $hash = $this->tokenHash($property, $payload);
+
+            if ($hash === null || $grant->token_hash === null || ! hash_equals($grant->token_hash, $hash)) {
+                throw new SignalConsentDenied;
+            }
+        }
+
+        return $grant;
     }
 
     public function lockById(TrackedProperty $property, string $consentId, string $purpose): SignalConsent
