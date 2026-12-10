@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\CashierChip\Features\PaymentMethods\Persistence;
+namespace AIArmada\CashierChip\Features\PaymentMethods\Actions;
 
 use AIArmada\CashierChip\Billing\CustomerOwnerResolver;
 use AIArmada\CashierChip\Contracts\PaymentMethodStoreInterface;
@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-final class PaymentMethodStore implements PaymentMethodStoreInterface
+final readonly class PaymentMethodStore implements PaymentMethodStoreInterface
 {
     public function __construct(private CustomerOwnerResolver $ownerResolver) {}
 

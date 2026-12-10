@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\CashierChip\Features\PaymentMethods;
 
 use AIArmada\CashierChip\Contracts\PaymentMethodStoreInterface;
+use AIArmada\CashierChip\Features\PaymentMethods\Actions\PaymentMethodStore;
 use AIArmada\CashierChip\Features\PaymentMethods\EntryPoints\Listeners\HandlePurchasePreauthorized;
 use AIArmada\CashierChip\Features\PaymentMethods\Models\StoredPaymentMethod;
-use AIArmada\CashierChip\Features\PaymentMethods\Persistence\PaymentMethodStore;
 use AIArmada\CashierChip\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Chip\Events\PurchasePreauthorized;
 use Illuminate\Contracts\Foundation\Application;
