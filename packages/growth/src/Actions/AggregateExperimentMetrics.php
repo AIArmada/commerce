@@ -26,7 +26,6 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use stdClass;
 
 final readonly class AggregateExperimentMetrics
 {
@@ -353,7 +352,6 @@ final readonly class AggregateExperimentMetrics
         $variantTable = (new Variant)->getTable();
         $assignmentTable = (new Assignment)->getTable();
         $experimentIds = $experiments->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all();
-        $casts = $this->unionNullCasts();
         $variantConfig = Variant::ownerScopeConfig();
         $variantQuery = Variant::query()->withoutGlobalScope(OwnerScope::class);
 
@@ -373,16 +371,16 @@ final readonly class AggregateExperimentMetrics
                 DB::raw("'variant' AS record_type"),
                 $variantTable . '.id AS record_id',
                 $variantTable . '.experiment_id',
-                DB::raw("{$casts['uuid']} AS tracked_property_id"),
+                DB::raw('CAST(NULL AS uuid) AS tracked_property_id'),
                 DB::raw('NULL AS variant_id'),
                 DB::raw('NULL AS subject_key'),
                 DB::raw('NULL AS assigned_at'),
-                DB::raw("{$casts['timestamptz']} AS occurred_at"),
+                DB::raw('CAST(NULL AS timestamptz) AS occurred_at'),
                 DB::raw('NULL AS event_name'),
                 DB::raw('NULL AS event_category'),
-                DB::raw("{$casts['bigint']} AS revenue_minor"),
+                DB::raw('CAST(NULL AS bigint) AS revenue_minor'),
                 DB::raw('NULL AS currency'),
-                DB::raw("{$casts['json']} AS properties"),
+                DB::raw('CAST(NULL AS jsonb) AS properties'),
                 $variantTable . '.code',
                 $variantTable . '.name',
                 $variantTable . '.position',
@@ -406,16 +404,16 @@ final readonly class AggregateExperimentMetrics
                 DB::raw("'assignment' AS record_type"),
                 $assignmentTable . '.id AS record_id',
                 $assignmentTable . '.experiment_id',
-                DB::raw("{$casts['uuid']} AS tracked_property_id"),
+                DB::raw('CAST(NULL AS uuid) AS tracked_property_id'),
                 $assignmentTable . '.variant_id',
                 $assignmentTable . '.subject_key',
                 $assignmentTable . '.assigned_at',
-                DB::raw("{$casts['timestamptz']} AS occurred_at"),
+                DB::raw('CAST(NULL AS timestamptz) AS occurred_at'),
                 DB::raw('NULL AS event_name'),
                 DB::raw('NULL AS event_category'),
-                DB::raw("{$casts['bigint']} AS revenue_minor"),
+                DB::raw('CAST(NULL AS bigint) AS revenue_minor'),
                 DB::raw('NULL AS currency'),
-                DB::raw("{$casts['json']} AS properties"),
+                DB::raw('CAST(NULL AS jsonb) AS properties'),
                 DB::raw('NULL AS code'),
                 DB::raw('NULL AS name'),
                 DB::raw('NULL AS position'),
@@ -423,25 +421,25 @@ final readonly class AggregateExperimentMetrics
             ->orderBy($assignmentTable . '.assigned_at')
             ->orderBy($assignmentTable . '.id')
             ->limit($this->maxAssignmentRows() + 1);
-        $query = $variantQuery->toBase()->unionAll($assignmentQuery->toBase());
+        $query = $variantQuery->unionAll($assignmentQuery);
 
-        $mapRow = static fn (stdClass $row): ExperimentMetricBatchRow => new ExperimentMetricBatchRow(
-            recordType: (string) $row->record_type,
-            recordId: (string) $row->record_id,
-            experimentId: $row->experiment_id === null ? null : (string) $row->experiment_id,
-            trackedPropertyId: $row->tracked_property_id === null ? null : (string) $row->tracked_property_id,
-            variantId: $row->variant_id === null ? null : (string) $row->variant_id,
-            subjectKey: $row->subject_key === null ? null : (string) $row->subject_key,
-            assignedAt: $row->assigned_at,
-            occurredAt: $row->occurred_at,
-            eventName: $row->event_name === null ? null : (string) $row->event_name,
-            eventCategory: $row->event_category === null ? null : (string) $row->event_category,
-            revenueMinor: $row->revenue_minor === null ? null : (int) $row->revenue_minor,
-            currency: $row->currency === null ? null : (string) $row->currency,
-            properties: $row->properties,
-            code: $row->code === null ? null : (string) $row->code,
-            name: $row->name === null ? null : (string) $row->name,
-            position: $row->position === null ? null : (int) $row->position,
+        $mapRow = static fn (Model $row): ExperimentMetricBatchRow => new ExperimentMetricBatchRow(
+            recordType: (string) $row->getAttribute('record_type'),
+            recordId: (string) $row->getAttribute('record_id'),
+            experimentId: $row->getAttribute('experiment_id') === null ? null : (string) $row->getAttribute('experiment_id'),
+            trackedPropertyId: $row->getAttribute('tracked_property_id') === null ? null : (string) $row->getAttribute('tracked_property_id'),
+            variantId: $row->getAttribute('variant_id') === null ? null : (string) $row->getAttribute('variant_id'),
+            subjectKey: $row->getAttribute('subject_key') === null ? null : (string) $row->getAttribute('subject_key'),
+            assignedAt: $row->getAttribute('assigned_at'),
+            occurredAt: $row->getAttribute('occurred_at'),
+            eventName: $row->getAttribute('event_name') === null ? null : (string) $row->getAttribute('event_name'),
+            eventCategory: $row->getAttribute('event_category') === null ? null : (string) $row->getAttribute('event_category'),
+            revenueMinor: $row->getAttribute('revenue_minor') === null ? null : (int) $row->getAttribute('revenue_minor'),
+            currency: $row->getAttribute('currency') === null ? null : (string) $row->getAttribute('currency'),
+            properties: $row->getAttribute('properties'),
+            code: $row->getAttribute('code') === null ? null : (string) $row->getAttribute('code'),
+            name: $row->getAttribute('name') === null ? null : (string) $row->getAttribute('name'),
+            position: $row->getAttribute('position') === null ? null : (int) $row->getAttribute('position'),
         );
 
         if ($experiments->isEmpty()) {
@@ -490,7 +488,7 @@ final readonly class AggregateExperimentMetrics
             ->orderBy($eventTable . '.id')
             ->limit($this->maxEventRows() + 1);
 
-        $query->unionAll($eventQuery->toBase());
+        $query->unionAll($eventQuery);
 
         return $query->get()->map($mapRow);
     }
@@ -751,19 +749,6 @@ final readonly class AggregateExperimentMetrics
         $cache = is_array($cache) ? $cache : [];
         $cache[$cacheKey] = $batch;
         request()->attributes->set(self::BATCH_CACHE_ATTRIBUTE, $cache);
-    }
-
-    /**
-     * @return array{uuid: literal-string, timestamptz: literal-string, bigint: literal-string, json: literal-string}
-     */
-    private function unionNullCasts(): array
-    {
-        return [
-            'uuid' => 'CAST(NULL AS uuid)',
-            'timestamptz' => 'CAST(NULL AS timestamptz)',
-            'bigint' => 'CAST(NULL AS bigint)',
-            'json' => 'CAST(NULL AS jsonb)',
-        ];
     }
 
     private function resolveExperimentForCurrentScope(Experiment $experiment): Experiment
