@@ -93,7 +93,18 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
             ? $events->where('occurred_at', '>=', $date)->where('occurred_at', '<', $date->addHour())
             : ($property === null ? ReportDateRange::apply($events, 'occurred_at', $day, $day) : ReportDateRange::forProperty($events, 'occurred_at', $day, $day, $property));
 
-        $counts = (clone $events)
+        $currencyBindings = [];
+        $currencyCases = [];
+
+        foreach ($properties as $trackedProperty) {
+            $currencyCases[] = 'WHEN CAST(? AS uuid) THEN CAST(? AS text)';
+            $currencyBindings[] = $trackedProperty->id;
+            $currencyBindings[] = SignalCurrency::code($trackedProperty->currency);
+        }
+
+        $currencyMatch = 'UPPER(BTRIM(currency)) = CASE tracked_property_id ' . implode(' ', $currencyCases) . ' END';
+
+        $counts = $events
             ->select('tracked_property_id')
             ->selectRaw('COUNT(*) as events')
             ->selectRaw("COUNT(*) FILTER (WHERE event_category = 'page_view') as page_views")
@@ -103,15 +114,9 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
             ->selectRaw('COUNT(DISTINCT (' . ReportActor::EVENT_KEY . ')) as unique_visitors')
             ->selectRaw(ReportActor::CONVERTED_VISITORS . ' as converted_visitors')
             ->selectRaw('COALESCE(SUM(active_duration_milliseconds), 0) as active_duration_milliseconds')
+            ->selectRaw("COALESCE(SUM(revenue_minor) FILTER (WHERE {$currencyMatch}), 0) as revenue_minor", $currencyBindings)
+            ->selectRaw("COALESCE(SUM(refunded_minor) FILTER (WHERE {$currencyMatch}), 0) as refunded_minor", $currencyBindings)
             ->groupBy('tracked_property_id')->toBase()->get()->keyBy('tracked_property_id');
-
-        $revenue = (clone $events)
-            ->select('tracked_property_id')
-            ->selectRaw('UPPER(currency) as currency')
-            ->selectRaw('COALESCE(SUM(revenue_minor), 0) as revenue_minor')
-            ->selectRaw('COALESCE(SUM(refunded_minor), 0) as refunded_minor')
-            ->groupBy('tracked_property_id')->groupByRaw('UPPER(currency)')
-            ->toBase()->get()->groupBy('tracked_property_id');
 
         $sessionQuery = SignalSession::query()->forOwner()->whereIn('tracked_property_id', $ids);
         $sessionQuery = $hourly
@@ -128,9 +133,6 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
             $currency = SignalCurrency::code($property->currency);
             $count = $counts->get($property->id);
             $session = $sessions->get($property->id);
-            $amount = $revenue->get($property->id)?->first(
-                static fn ($row): bool => SignalCurrency::normalize($row->currency) === $currency,
-            );
 
             $rows[] = new DailyTelemetry(
                 propertyId: $property->id,
@@ -148,8 +150,8 @@ final readonly class ReadDailyTelemetry implements DailyTelemetryRead
                 conversions: (int) ($count->conversions ?? 0),
                 convertedVisitors: (int) ($count->converted_visitors ?? 0),
                 activeDurationMilliseconds: (int) ($count->active_duration_milliseconds ?? 0),
-                revenueMinor: (int) ($amount->revenue_minor ?? 0),
-                refundedMinor: (int) ($amount->refunded_minor ?? 0),
+                revenueMinor: (int) ($count->revenue_minor ?? 0),
+                refundedMinor: (int) ($count->refunded_minor ?? 0),
             );
         }
 
