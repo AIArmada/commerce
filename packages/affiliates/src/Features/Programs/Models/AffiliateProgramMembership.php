@@ -13,8 +13,8 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Carbon;
 
 /**
@@ -35,12 +35,14 @@ use Illuminate\Support\Carbon;
  * @property-read AffiliateProgram $program
  * @property-read AffiliateProgramTier|null $tier
  */
-final class AffiliateProgramMembership extends Pivot
+final class AffiliateProgramMembership extends Model
 {
     use HasUuids;
     use ScopesByAffiliateOwner;
 
     public $incrementing = false;
+
+    protected $guarded = [];
 
     protected $keyType = 'string';
 
