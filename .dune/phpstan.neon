@@ -1,9 +1,9 @@
 parameters:
+    customRulesetUsed: true
     level: 8
-    reportUnmatchedIgnoredErrors: true
     ignoreErrors:
         -
-            identifier: missingType.generics
+            identifier: 'missingType.generics'
             reportUnmatched: false
     configDirectories:
         - "%currentWorkingDirectory%/packages/addressing/config"
@@ -91,13 +91,8 @@ services:
         class: AIArmada\Dune\OwnershipCacheMeta
         arguments:
             projectRoot: %currentWorkingDirectory%
+            contextMembers: [".","packages/addressing","packages/affiliate-network","packages/affiliates","packages/authz","packages/cart","packages/cashier","packages/cashier-chip","packages/checkout","packages/chip","packages/commerce-support","packages/communications","packages/contacting","packages/customers","packages/docs","packages/engagement","packages/events","packages/feedback","packages/filament-addressing","packages/filament-affiliate-network","packages/filament-affiliates","packages/filament-authz","packages/filament-cart","packages/filament-cashier","packages/filament-cashier-chip","packages/filament-chip","packages/filament-commerce-support","packages/filament-communications","packages/filament-contacting","packages/filament-customers","packages/filament-docs","packages/filament-engagement","packages/filament-events","packages/filament-feedback","packages/filament-growth","packages/filament-inventory","packages/filament-jnt","packages/filament-links","packages/filament-membership","packages/filament-orders","packages/filament-organizations","packages/filament-persons","packages/filament-pricing","packages/filament-products","packages/filament-promotions","packages/filament-references","packages/filament-referrals","packages/filament-rewards","packages/filament-seating","packages/filament-shipping","packages/filament-signals","packages/filament-tax","packages/filament-ticketing","packages/filament-vouchers","packages/growth","packages/inventory","packages/jnt","packages/links","packages/membership","packages/moderation","packages/orders","packages/organizations","packages/persons","packages/pricing","packages/products","packages/promotions","packages/references","packages/referrals","packages/rewards","packages/seating","packages/shipping","packages/signals","packages/tax","packages/ticketing","packages/vouchers"]
         tags:
             - phpstan.resultCacheMetaExtension
-    -
-        class: AIArmada\Dune\MethodCallableOwnershipRule
-        tags:
-            - phpstan.rules.rule
-    -
-        class: AIArmada\Dune\StaticCallableOwnershipRule
-        tags:
-            - phpstan.rules.rule
+    errorFormatter.dune:
+        class: AIArmada\Dune\AnalysisErrorFormatter

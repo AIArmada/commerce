@@ -627,8 +627,9 @@ Before relying on a package's API, confirm its installed version:
 
 # Dune
 
-Composer require alone does not publish agent context. Read bundled `references/bootstrap-and-conversion.md` in the Dune skill; classify, normalize, then `vendor/bin/dune install --dry-run && vendor/bin/dune install`. Load published `dune-development`; sync after optional Boost.
-
-Inspect `vendor/bin/dune rules`, inventory, doctor. Dev-only; no suppressions or legacy. Follow full adoption gate: `composer ci`, not just `composer test`.
+Agent-first: minimize architectural ambiguity. One canonical path per responsibility. Laravel owns runtime behavior; Dune provides development-time navigation and proven structural boundaries, not runtime interpretation.
+Composer require alone does not publish agent context. Read `bootstrap-and-conversion.md`; use `vendor/bin/dune install --dry-run`, then install. Use `dune-development`; sync after Boost.
+Run `vendor/bin/dune rules`, inventory, doctor, diagnose. Dev-only; confirmed violations and tool failures block; verify unknown evidence; no suppressions or legacy. `vendor/bin/dune ci` enforces PHPStan Level 8 (only `missingType.generics` ignored), tests and native boundaries; run consumer-owned quality and behavioral checks as applicable.
+Use the `dune-development` no-comments review before handing off source changes.
 
 <!-- dune:guidelines:end -->

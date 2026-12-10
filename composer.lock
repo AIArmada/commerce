@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "78dd8393f0823d1a24439d4db72d221b",
+    "content-hash": "879a0b0052b473da2acfd2e1547c2fc8",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -8735,34 +8735,36 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/AIArmada/dune.git",
-                "reference": "28cb3cbd62cd5688a2fef24eabfc38dbba96d4920ad564251f2ac688da83f9d2"
+                "reference": "d8369f613ebe3efb069403b134768d596ae7b22fc9a335f5ccd41da9c8901899"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/AIArmada/dune/zipball/28cb3cbd62cd5688a2fef24eabfc38dbba96d4920ad564251f2ac688da83f9d2",
-                "reference": "28cb3cbd62cd5688a2fef24eabfc38dbba96d4920ad564251f2ac688da83f9d2",
+                "url": "https://api.github.com/repos/AIArmada/dune/zipball/d8369f613ebe3efb069403b134768d596ae7b22fc9a335f5ccd41da9c8901899",
+                "reference": "d8369f613ebe3efb069403b134768d596ae7b22fc9a335f5ccd41da9c8901899",
                 "shasum": ""
             },
             "require": {
                 "ext-dom": "*",
                 "ext-libxml": "*",
                 "ext-tokenizer": "*",
-                "larastan/larastan": "^3.16.0",
-                "laravel/pint": "^1.32.3",
                 "league/commonmark": "^2.10.11",
                 "nikic/php-parser": "^5.10.0",
-                "pestphp/pest": "^5.4.0",
                 "php": "^8.6",
                 "phpstan/phpstan": "^2.4.0",
-                "rector/rector": "^2.9.3",
                 "symfony/process": "^8.2.0"
             },
             "require-dev": {
-                "laravel/framework": "^13.45.0"
+                "larastan/larastan": "^3.16.0",
+                "laravel/framework": "^13.46.0",
+                "laravel/pint": "^1.32.3",
+                "pestphp/pest": "^5.4.0",
+                "rector/rector": "^2.9.3"
             },
             "suggest": {
+                "larastan/larastan": "Optional Laravel-aware type inference for Dune ownership analysis",
                 "laravel/boost": "Optional Laravel ecosystem context and integration with Dune guidelines and skills",
-                "orchestra/testbench": "Boots a Laravel application for package integration tests"
+                "orchestra/testbench": "Boots a Laravel application for package integration tests",
+                "pestphp/pest": "Required by Dune's optional reconciled Pest test commands"
             },
             "default-branch": true,
             "bin": [
@@ -8775,68 +8777,17 @@
                 }
             },
             "scripts": {
-                "dune:check": [
-                    "@php bin/dune check"
-                ],
                 "test": [
-                    "Composer\\Config::disableProcessTimeout",
-                    "@dune:check",
-                    "@dune:tests"
+                    "@ci"
                 ],
                 "ci": [
                     "Composer\\Config::disableProcessTimeout",
-                    "@dune:ci"
-                ],
-                "dune:ci": [
+                    "@quality",
                     "@php bin/dune ci"
                 ],
-                "dune:architecture": [
-                    "@php bin/dune architecture"
-                ],
-                "dune:analyse": [
-                    "@php bin/dune analyse"
-                ],
-                "dune:lint": [
-                    "@php bin/dune lint"
-                ],
-                "dune:format": [
-                    "@php bin/dune format"
-                ],
-                "dune:refactor": [
-                    "@php bin/dune refactor"
-                ],
-                "dune:doctor": [
-                    "@php bin/dune doctor"
-                ],
-                "dune:sync": [
-                    "@php bin/dune sync"
-                ],
-                "dune:inventory": [
-                    "@php bin/dune inventory"
-                ],
-                "dune:rules": [
-                    "@php bin/dune rules"
-                ],
-                "dune:cache:check": [
-                    "@php bin/dune cache:check"
-                ],
-                "dune:routes:snapshot": [
-                    "@php bin/dune routes:snapshot"
-                ],
-                "dune:routes:compare": [
-                    "@php bin/dune routes:compare"
-                ],
-                "dune:coverage": [
-                    "@php bin/dune coverage"
-                ],
-                "dune:verify:map": [
-                    "@php bin/dune verify:map"
-                ],
-                "dune:tests": [
-                    "@php bin/dune tests"
-                ],
-                "dune:ci:prepare": [
-                    "@php bin/dune ci:prepare"
+                "quality": [
+                    "pint --test -v",
+                    "rector process --dry-run"
                 ]
             },
             "license": [
@@ -8847,7 +8798,7 @@
                 "source": "https://github.com/AIArmada/dune/tree/main",
                 "issues": "https://github.com/AIArmada/dune/issues"
             },
-            "time": "2026-12-09T14:56:48+00:00"
+            "time": "2026-12-10T19:00:45+00:00"
         },
         {
             "name": "aiarmada/filament-membership",
