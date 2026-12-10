@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Seating\Features\Maps\Models;
 
-use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Seating\Database\Factories\SeatFactory;
@@ -18,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use RuntimeException;
 
 /**
  * @property string $id
@@ -30,9 +30,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property SeatStatus $status
  * @property array<string, mixed>|null $metadata
  */
-class Seat extends Model
+final class Seat extends Model
 {
-    use DeletesAtomically;
     use HasFactory;
     use HasOwner;
     use HasOwnerScopeConfig;
@@ -43,6 +42,29 @@ class Seat extends Model
     protected static function newFactory(): SeatFactory
     {
         return SeatFactory::new();
+    }
+
+    public function delete(): ?bool
+    {
+        $rejected = new RuntimeException('Model deletion was rejected.');
+
+        try {
+            return $this->getConnection()->transaction(function () use ($rejected): ?bool {
+                $deleted = parent::delete();
+
+                if ($deleted === false) {
+                    throw $rejected;
+                }
+
+                return $deleted;
+            });
+        } catch (RuntimeException $exception) {
+            if ($exception === $rejected) {
+                return false;
+            }
+
+            throw $exception;
+        }
     }
 
     protected static function booted(): void

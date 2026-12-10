@@ -32,7 +32,7 @@ use InvalidArgumentException;
  * @property string $status
  * @property array<string, mixed>|null $metadata
  */
-class SeatAllocation extends Model
+final class SeatAllocation extends Model
 {
     use HasFactory;
     use HasOwner;

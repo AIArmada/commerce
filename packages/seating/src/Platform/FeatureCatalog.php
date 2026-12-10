@@ -85,8 +85,8 @@ final class FeatureCatalog
                 foreach ($classes as $class) {
                     if (! is_string($class)
                         || ! str_starts_with($class, $prefix)
-                        || ! preg_match('/^(Actions|Persistence)\\\\[A-Za-z_][A-Za-z0-9_\\\\]*$/D', mb_substr($class, mb_strlen($prefix)))) {
-                        throw new RuntimeException("{$manifestPath}: write class '{$class}' must live under {$prefix}Actions\\ or Persistence\\.");
+                        || ! preg_match('/^(Actions|Persistence|Models)\\\\[A-Za-z_][A-Za-z0-9_\\\\]*$/D', mb_substr($class, mb_strlen($prefix)))) {
+                        throw new RuntimeException("{$manifestPath}: write class '{$class}' must live under {$prefix}Actions\\, Persistence\\ or Models\\.");
                     }
 
                     $relClass = str_replace('\\', '/', mb_substr($class, mb_strlen($pkgNs) + 1));

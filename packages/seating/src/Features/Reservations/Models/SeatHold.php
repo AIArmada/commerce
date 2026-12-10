@@ -30,7 +30,7 @@ use InvalidArgumentException;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-class SeatHold extends Model
+final class SeatHold extends Model
 {
     use HasFactory;
     use HasOwner;
