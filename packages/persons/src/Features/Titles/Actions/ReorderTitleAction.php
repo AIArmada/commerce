@@ -7,7 +7,6 @@ namespace AIArmada\Persons\Features\Titles\Actions;
 use AIArmada\Persons\Enums\TitleUsagePosition;
 use AIArmada\Persons\Features\Titles\Models\Title;
 use AIArmada\Persons\Features\Titles\Models\TitleCategory;
-use AIArmada\Persons\Features\Titles\Support\TitleSortOrderExpression;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -227,26 +226,12 @@ final readonly class ReorderTitleAction
         $this->bulkSetOrder($orders);
     }
 
-    /**
-     * Update an entire ordering scope in one statement. Ordering already used
-     * direct query updates (and therefore did not dispatch model events); the
-     * CASE expression preserves that behavior while removing the per-title N+1.
-     *
-     * @param  array<string, int>  $orders
-     */
+    /** @param  array<string, int>  $orders */
     private function bulkSetOrder(array $orders): void
     {
-        if ($orders === []) {
-            return;
+        foreach ($orders as $id => $order) {
+            Title::query()->whereKey($id)->update(['sort_order' => $order]);
         }
-
-        $connection = (new Title)->getConnection();
-
-        Title::query()
-            ->whereIn('id', array_keys($orders))
-            ->update([
-                'sort_order' => new TitleSortOrderExpression($connection->getPdo(), $orders),
-            ]);
     }
 
     /** @param Collection<int, Title> $titles */

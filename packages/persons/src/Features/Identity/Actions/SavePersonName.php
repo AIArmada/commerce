@@ -147,7 +147,8 @@ final readonly class SavePersonName
         }
 
         if ($name->is_primary) {
-            $siblings = $person->names()
+            $siblings = PersonName::query()
+                ->where('person_id', $person->getKey())
                 ->where('name_type', $name->name_type->value)
                 ->where('language_code', $name->language_code)
                 ->where('is_primary', true);
