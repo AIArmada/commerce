@@ -40,7 +40,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read Option $option
  * @property-read Collection<int, Variant> $variants
  */
-class OptionValue extends Model implements Auditable
+final class OptionValue extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasFactory;
@@ -81,13 +81,7 @@ class OptionValue extends Model implements Auditable
         'position' => 0,
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('products.database.tables', []);
-        $prefix = config('products.database.table_prefix', 'product_');
-
-        return $tables['option_values'] ?? $prefix . 'option_values';
-    }
+    protected $table = 'product_option_values';
 
     /**
      * @param  Builder<static>  $query
@@ -132,7 +126,7 @@ class OptionValue extends Model implements Auditable
     {
         return $this->belongsToMany(
             Variant::class,
-            config('products.database.tables.variant_options', 'product_variant_options'),
+            'product_variant_options',
             'option_value_id',
             'variant_id'
         );

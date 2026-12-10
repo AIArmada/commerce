@@ -54,7 +54,7 @@ use Spatie\Sluggable\SlugOptions;
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Category> $children
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Product> $products
  */
-class Category extends Model implements Auditable, HasMedia
+final class Category extends Model implements Auditable, HasMedia
 {
     use EnforcesOwnerUniqueIdentity;
     use HasCommerceAudit;
@@ -129,13 +129,7 @@ class Category extends Model implements Auditable, HasMedia
         'is_featured' => false,
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('products.database.tables', []);
-        $prefix = config('products.database.table_prefix', 'product_');
-
-        return $tables['categories'] ?? $prefix . 'categories';
-    }
+    protected $table = 'product_categories';
 
     /**
      * @param  Builder<static>  $query
@@ -200,7 +194,7 @@ class Category extends Model implements Auditable, HasMedia
     {
         $relation = $this->belongsToMany(
             Product::class,
-            config('products.database.tables.category_product', 'category_product'),
+            'category_product',
             'category_id',
             'product_id'
         )->withTimestamps();

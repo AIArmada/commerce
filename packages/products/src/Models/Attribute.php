@@ -51,7 +51,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read Collection<int, AttributeSet> $attributeSets
  * @property-read Collection<int, AttributeValue> $values
  */
-class Attribute extends Model implements Auditable
+final class Attribute extends Model implements Auditable
 {
     use EnforcesOwnerUniqueIdentity;
     use HasCommerceAudit;
@@ -123,13 +123,7 @@ class Attribute extends Model implements Auditable
         'position' => 0,
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('products.database.tables', []);
-        $prefix = config('products.database.table_prefix', 'product_');
-
-        return $tables['attributes'] ?? $prefix . 'attributes';
-    }
+    protected $table = 'product_attributes';
 
     /**
      * @param  Builder<static>  $query
@@ -164,7 +158,7 @@ class Attribute extends Model implements Auditable
     {
         return $this->belongsToMany(
             AttributeGroup::class,
-            config('products.database.tables.attribute_attribute_group', 'attribute_attribute_group'),
+            'product_attribute_attribute_group',
             'attribute_id',
             'attribute_group_id'
         )->withPivot('position')->orderByPivot('position')->withTimestamps();
@@ -179,7 +173,7 @@ class Attribute extends Model implements Auditable
     {
         return $this->belongsToMany(
             AttributeSet::class,
-            config('products.database.tables.attribute_attribute_set', 'attribute_attribute_set'),
+            'product_attribute_attribute_set',
             'attribute_id',
             'attribute_set_id'
         )->withPivot('position')->orderByPivot('position')->withTimestamps();

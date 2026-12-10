@@ -98,7 +98,7 @@ use Spatie\Tags\HasTags;
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Collection> $collections
  * @property-read \Illuminate\Database\Eloquent\Collection<int, AttributeValue> $attributeValues
  */
-class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryable, Priceable
+final class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryable, Priceable
 {
     use EnforcesOwnerUniqueIdentity;
     use HasAttributes;
@@ -207,13 +207,7 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         'is_taxable' => true,
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('products.database.tables', []);
-        $prefix = config('products.database.table_prefix', 'product_');
-
-        return $tables['products'] ?? $prefix . 'products';
-    }
+    protected $table = 'products';
 
     /**
      * @param  Builder<static>  $query
@@ -268,7 +262,7 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
     {
         return $this->belongsToMany(
             Category::class,
-            config('products.database.tables.category_product', 'category_product'),
+            'category_product',
             'product_id',
             'category_id'
         )->withTimestamps();
@@ -283,7 +277,7 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
     {
         return $this->belongsToMany(
             Collection::class,
-            config('products.database.tables.collection_product', 'collection_product'),
+            'collection_product',
             'product_id',
             'collection_id'
         )->withTimestamps();

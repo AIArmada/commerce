@@ -41,7 +41,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read Product $product
  * @property-read Collection<int, OptionValue> $values
  */
-class Option extends Model implements Auditable
+final class Option extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasFactory;
@@ -83,13 +83,7 @@ class Option extends Model implements Auditable
         'visibility' => 'visible',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('products.database.tables', []);
-        $prefix = config('products.database.table_prefix', 'product_');
-
-        return $tables['options'] ?? $prefix . 'options';
-    }
+    protected $table = 'product_options';
 
     /**
      * @param  Builder<static>  $query

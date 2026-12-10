@@ -17,12 +17,4 @@ trait IsCatalogEntity
     {
         return $query->where('visibility', 'visible');
     }
-
-    protected function resolveProductTable(string $key, string $default): string
-    {
-        $tables = config('products.database.tables', []);
-        $prefix = config('products.database.table_prefix', 'product_');
-
-        return $tables[$key] ?? $prefix . $default;
-    }
 }

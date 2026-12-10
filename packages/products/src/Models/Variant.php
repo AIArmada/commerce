@@ -70,7 +70,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property-read Collection<int, Media> $display_images
  * @property-read \Illuminate\Database\Eloquent\Collection<int, AttributeValue> $attributeValues
  */
-class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryable, Priceable
+final class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryable, Priceable
 {
     use EnforcesOwnerUniqueIdentity;
     use HasAttributes;
@@ -141,13 +141,7 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
         'is_enabled' => true,
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('products.database.tables', []);
-        $prefix = config('products.database.table_prefix', 'product_');
-
-        return $tables['variants'] ?? $prefix . 'variants';
-    }
+    protected $table = 'product_variants';
 
     /**
      * @param  Builder<static>  $query
@@ -192,7 +186,7 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
     {
         return $this->belongsToMany(
             OptionValue::class,
-            config('products.database.tables.variant_options', 'product_variant_options'),
+            'product_variant_options',
             'variant_id',
             'option_value_id'
         );

@@ -37,7 +37,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Attribute> $setAttributes
  * @property-read \Illuminate\Database\Eloquent\Collection<int, AttributeGroup> $groups
  */
-class AttributeSet extends Model implements Auditable
+final class AttributeSet extends Model implements Auditable
 {
     use EnforcesOwnerUniqueIdentity;
     use HasCommerceAudit;
@@ -78,13 +78,7 @@ class AttributeSet extends Model implements Auditable
         ];
     }
 
-    public function getTable(): string
-    {
-        $tables = config('products.database.tables', []);
-        $prefix = config('products.database.table_prefix', 'product_');
-
-        return $tables['attribute_sets'] ?? $prefix . 'attribute_sets';
-    }
+    protected $table = 'product_attribute_sets';
 
     /**
      * @param  Builder<static>  $query
@@ -119,7 +113,7 @@ class AttributeSet extends Model implements Auditable
     {
         return $this->belongsToMany(
             Attribute::class,
-            config('products.database.tables.attribute_attribute_set', 'attribute_attribute_set'),
+            'product_attribute_attribute_set',
             'attribute_set_id',
             'attribute_id'
         )->withPivot('position')->orderByPivot('position')->withTimestamps();
@@ -134,7 +128,7 @@ class AttributeSet extends Model implements Auditable
     {
         return $this->belongsToMany(
             AttributeGroup::class,
-            config('products.database.tables.attribute_group_attribute_set', 'attribute_group_attribute_set'),
+            'product_attribute_group_attribute_set',
             'attribute_set_id',
             'attribute_group_id'
         )->withPivot('position')->orderByPivot('position')->withTimestamps();

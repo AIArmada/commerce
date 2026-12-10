@@ -52,7 +52,7 @@ use Spatie\Sluggable\SlugOptions;
  * @property Carbon|null $updated_at
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Product> $products
  */
-class Collection extends Model implements Auditable, HasMedia
+final class Collection extends Model implements Auditable, HasMedia
 {
     use EnforcesOwnerUniqueIdentity;
     use HasCommerceAudit;
@@ -124,13 +124,7 @@ class Collection extends Model implements Auditable, HasMedia
         'position' => 0,
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('products.database.tables', []);
-        $prefix = config('products.database.table_prefix', 'product_');
-
-        return $tables['collections'] ?? $prefix . 'collections';
-    }
+    protected $table = 'product_collections';
 
     /**
      * @param  Builder<static>  $query
@@ -165,7 +159,7 @@ class Collection extends Model implements Auditable, HasMedia
     {
         $relation = $this->belongsToMany(
             Product::class,
-            config('products.database.tables.collection_product', 'collection_product'),
+            'collection_product',
             'collection_id',
             'product_id'
         )->withTimestamps()->withPivot('position');

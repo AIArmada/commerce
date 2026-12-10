@@ -39,7 +39,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read Model $attributable
  * @property-read mixed $typed_value
  */
-class AttributeValue extends Model implements Auditable
+final class AttributeValue extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasFactory;
@@ -63,13 +63,7 @@ class AttributeValue extends Model implements Auditable
         'locale',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('products.database.tables', []);
-        $prefix = config('products.database.table_prefix', 'product_');
-
-        return $tables['attribute_values'] ?? $prefix . 'attribute_values';
-    }
+    protected $table = 'product_attribute_values';
 
     /**
      * @param  Builder<static>  $query

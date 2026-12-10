@@ -49,7 +49,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read Product $componentProduct
  * @property-read Variant|null $variant
  */
-class ProductComponent extends Model implements Auditable
+final class ProductComponent extends Model implements Auditable
 {
     use HasCommerceAudit;
     use HasFactory;
@@ -94,13 +94,7 @@ class ProductComponent extends Model implements Auditable
         'position' => 0,
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('products.database.tables', []);
-        $prefix = config('products.database.table_prefix', 'product_');
-
-        return $tables['product_components'] ?? $prefix . 'components';
-    }
+    protected $table = 'product_components';
 
     /**
      * @param  Builder<static>  $query

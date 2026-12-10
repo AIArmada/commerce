@@ -39,7 +39,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read Collection<int, Attribute> $groupAttributes
  * @property-read Collection<int, AttributeSet> $attributeSets
  */
-class AttributeGroup extends Model implements Auditable
+final class AttributeGroup extends Model implements Auditable
 {
     use EnforcesOwnerUniqueIdentity;
     use HasCommerceAudit;
@@ -90,13 +90,7 @@ class AttributeGroup extends Model implements Auditable
         'visibility' => 'visible',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('products.database.tables', []);
-        $prefix = config('products.database.table_prefix', 'product_');
-
-        return $tables['attribute_groups'] ?? $prefix . 'attribute_groups';
-    }
+    protected $table = 'product_attribute_groups';
 
     /**
      * @param  Builder<static>  $query
@@ -131,7 +125,7 @@ class AttributeGroup extends Model implements Auditable
     {
         return $this->belongsToMany(
             Attribute::class,
-            config('products.database.tables.attribute_attribute_group', 'attribute_attribute_group'),
+            'product_attribute_attribute_group',
             'attribute_group_id',
             'attribute_id'
         )->withPivot('position')->orderByPivot('position')->withTimestamps();
@@ -146,7 +140,7 @@ class AttributeGroup extends Model implements Auditable
     {
         return $this->belongsToMany(
             AttributeSet::class,
-            config('products.database.tables.attribute_group_attribute_set', 'attribute_group_attribute_set'),
+            'product_attribute_group_attribute_set',
             'attribute_group_id',
             'attribute_set_id'
         )->withPivot('position')->orderByPivot('position')->withTimestamps();
