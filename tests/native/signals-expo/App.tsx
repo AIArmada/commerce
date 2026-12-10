@@ -13,6 +13,10 @@ const assert = (condition: unknown, message: string) => { if (!condition) throw 
 export default function App() {
     const [status, setStatus] = useState('SIGNALS_STARTING');
     useEffect(() => {
+        const fail = (error: unknown) => {
+            console.error('SIGNALS_FAIL', error);
+            setStatus('SIGNALS_FAIL ' + String(error));
+        };
         async function exercise() {
             const storage = await createExpoQueueStorage(writeKey);
             const existing = await storage.getItem(queueKey);
@@ -64,7 +68,7 @@ export default function App() {
             assert(await replacement.screen('new-account'), 'new account event');
             const data = JSON.parse((await storage.getItem(queueKey))!);
             assert(data.queue.length === 1 && data.anonymousId === 'new-anonymous', 'isolated queue');
-            const detach = attachMobileLifecycle(replacement, AppState, error => setStatus('SIGNALS_FAIL ' + String(error)));
+            const detach = attachMobileLifecycle(replacement, AppState, fail);
             setStatus('SIGNALS_PHASE_2');
             const timer = setInterval(async () => {
                 try {
@@ -83,7 +87,7 @@ export default function App() {
                         consentRevision: options.consentRevision, consentToken: options.consentToken,
                         anonymousId: 'wrapper-account', sessionId: 'wrapper-session', sessionStartedAt: options.sessionStartedAt,
                         fetch: (async () => ({ ok: false, status: 503 } as Response)) as typeof fetch,
-                        onError: (error: unknown) => setStatus('SIGNALS_FAIL ' + String(error)),
+                        onError: fail,
                     };
                     const wrapper = await createExpoSignals(wrapperOptions);
                     assert(await wrapper.screen('wrapper-screen'), 'native wrapper accepts screen');
@@ -103,10 +107,10 @@ export default function App() {
                     assert(await wrapperStore.getItem(wrapperQueueKey) === null, 'wrapper withdrawal removes queue');
                     await wrapperStore.close();
                     setStatus('SIGNALS_NATIVE_OK');
-                } catch (error) { clearInterval(timer); detach(); setStatus('SIGNALS_FAIL ' + String(error)); }
+                } catch (error) { clearInterval(timer); detach(); fail(error); }
             }, 1000);
         }
-        void exercise().catch(error => setStatus('SIGNALS_FAIL ' + String(error)));
+        void exercise().catch(fail);
     }, []);
     return <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}><Text>{status}</Text></View>;
 }

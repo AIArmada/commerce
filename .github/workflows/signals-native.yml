@@ -8,6 +8,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  MAESTRO_CLI_NO_ANALYTICS: '1'
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -70,6 +72,20 @@ jobs:
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
       - name: Exercise Android process restart and lifecycle
         run: maestro test tests/native/signals-expo/flow.yaml
+      - name: Collect Android runtime diagnostics
+        if: failure()
+        run: |
+          adb -s emulator-5554 logcat -d -s ReactNativeJS AndroidRuntime > "$RUNNER_TEMP/signals-android-runtime.log" || true
+          cat "$RUNNER_TEMP/signals-android-runtime.log"
+      - name: Upload Android test diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: signals-android-diagnostics
+          path: |
+            ${{ runner.temp }}/signals-android-runtime.log
+            ~/.maestro/tests
+          if-no-files-found: warn
   ios:
     runs-on: macos-26
     timeout-minutes: 90
@@ -104,4 +120,20 @@ jobs:
           curl --fail --silent --show-error --location https://get.maestro.mobile.dev | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
       - name: Exercise iOS process restart and lifecycle
-        run: maestro test tests/native/signals-expo/flow.yaml
+        run: maestro --device "$SIGNALS_SIMULATOR" test tests/native/signals-expo/flow.yaml
+      - name: Collect iOS runtime diagnostics
+        if: failure() && env.SIGNALS_SIMULATOR != ''
+        run: |
+          xcrun simctl io "$SIGNALS_SIMULATOR" screenshot "$RUNNER_TEMP/signals-ios-failure.png" || true
+          xcrun simctl spawn "$SIGNALS_SIMULATOR" log show --last 15m --style compact --predicate 'process == "SignalsNative"' > "$RUNNER_TEMP/signals-ios-runtime.log" || true
+          tail -n 250 "$RUNNER_TEMP/signals-ios-runtime.log"
+      - name: Upload iOS test diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: signals-ios-diagnostics
+          path: |
+            ${{ runner.temp }}/signals-ios-failure.png
+            ${{ runner.temp }}/signals-ios-runtime.log
+            ~/.maestro/tests
+          if-no-files-found: warn
