@@ -89,7 +89,7 @@ final readonly class RecheckRewardSourceAction
                 RewardAwardStatus::PendingReview->value,
                 RewardAwardStatus::Approved->value,
             ])
-            ->when($scoped, fn ($query) => $query->whereIn('program_id', $this->programs->accessibleProgramIds()))
+            ->when($scoped, fn ($query) => $query->whereIn('program_id', $this->programs->accessibleProgramScope()))
             ->lazyById();
 
         foreach ($awards as $award) {
@@ -122,7 +122,7 @@ final readonly class RecheckRewardSourceAction
         $contributions = RewardMilestoneContribution::query()
             ->where('source_business_key', $this->businessKey)
             ->whereNull('revoked_at')
-            ->when($scoped, fn ($query) => $query->whereHas('cycle', fn ($cycle) => $cycle->whereIn('program_id', $this->programs->accessibleProgramIds())))
+            ->when($scoped, fn ($query) => $query->whereHas('cycle', fn ($cycle) => $cycle->whereIn('program_id', $this->programs->accessibleProgramScope())))
             ->with('cycle')
             ->lazyById();
 

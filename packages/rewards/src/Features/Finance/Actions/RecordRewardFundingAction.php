@@ -13,6 +13,7 @@ use AIArmada\Rewards\Persistence\RewardUniqueViolation;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -61,8 +62,9 @@ final readonly class RecordRewardFundingAction
             : CarbonImmutable::parse($decidedAt)->setTimezone('UTC');
 
         $connection = RewardBudgetLedger::connection();
+        $connectionName = $connection instanceof Connection ? (string) ($connection->getName() ?? '') : null;
 
-        if ((new RewardFundingSource)->getConnection() !== $connection || $this->programs->accessibleProgramIds()->getConnection() !== $connection) {
+        if ((new RewardFundingSource)->getConnection() !== $connection || $this->programs->connectionName() !== $connectionName) {
             throw new RuntimeException('Reward funding requires a shared database connection.');
         }
 
