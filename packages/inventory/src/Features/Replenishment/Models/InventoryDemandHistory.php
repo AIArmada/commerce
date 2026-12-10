@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Database\Factories\InventoryDemandHistoryFactory;
 use AIArmada\Inventory\Enums\DemandPeriodType;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use AIArmada\Inventory\Support\InventoryOwnerWriteGuard;
 use Carbon\CarbonImmutable;
@@ -18,11 +19,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /**
- * @phpstan-type RelatedInventoryLocation \AIArmada\Inventory\Features\Stock\Models\InventoryLocation
- *
  * @property string $id
  * @property string $inventoryable_type
  * @property string $inventoryable_id
@@ -39,9 +39,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Model $inventoryable
- * @property-read RelatedInventoryLocation|null $location
- *
- * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLocation, $this> location()
+ * @property-read Model|null $location
  */
 final class InventoryDemandHistory extends Model
 {
@@ -134,6 +132,14 @@ final class InventoryDemandHistory extends Model
     public function inventoryable(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    /**
+     * @return BelongsTo<Model, $this>
+     */
+    public function location(): BelongsTo
+    {
+        return $this->belongsTo(app(StockApi::class)->inventoryLocationModelClass(), 'location_id');
     }
 
     public function scopeForModel(Builder $query, Model $model): Builder

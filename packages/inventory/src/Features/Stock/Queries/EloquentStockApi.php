@@ -39,16 +39,19 @@ final readonly class EloquentStockApi implements StockApi
         private MovementAnalysisReport $movementAnalysisReport,
     ) {}
 
+    /** @return class-string<Model> */
     public function inventoryLocationModelClass(): string
     {
         return InventoryLocation::class;
     }
 
+    /** @return class-string<Model> */
     public function inventoryLevelModelClass(): string
     {
         return InventoryLevel::class;
     }
 
+    /** @return class-string<Model> */
     public function inventoryMovementModelClass(): string
     {
         return InventoryMovement::class;

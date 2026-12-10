@@ -6,6 +6,7 @@ namespace AIArmada\Inventory\Features\Reservations\Api;
 
 interface ReservationsApi
 {
+    /** @return class-string */
     public function inventoryAllocationModelClass(): string;
 
     public function releaseAllocation(string $allocationId): int;

@@ -11,6 +11,7 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Data\AllocationStrategy;
 use AIArmada\Inventory\Database\Factories\InventoryLevelFactory;
 use AIArmada\Inventory\Enums\AlertStatus;
+use AIArmada\Inventory\Features\Reservations\Api\ReservationsApi;
 use AIArmada\Inventory\Features\Stock\Persistence\InventoryLevelWriteGuard;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
@@ -21,14 +22,13 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use InvalidArgumentException;
 use LogicException;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
- * @phpstan-type RelatedInventoryAllocation \AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation
- *
  * @property string $id
  * @property string $inventoryable_type
  * @property string $inventoryable_id
@@ -58,9 +58,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read int $min_quantity
  * @property-read InventoryLocation $location
  * @property-read Model $inventoryable
- * @property-read Collection<int, RelatedInventoryAllocation> $allocations
- *
- * @method \Illuminate\Database\Eloquent\Relations\HasMany<\AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation, $this> allocations()
+ * @property-read Collection<int, Model> $allocations
  */
 final class InventoryLevel extends Model implements Auditable
 {
@@ -124,6 +122,14 @@ final class InventoryLevel extends Model implements Auditable
     public function inventoryable(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    /**
+     * @return HasMany<Model, $this>
+     */
+    public function allocations(): HasMany
+    {
+        return $this->hasMany(app(ReservationsApi::class)->inventoryAllocationModelClass(), 'level_id');
     }
 
     public function getAvailableAttribute(): int

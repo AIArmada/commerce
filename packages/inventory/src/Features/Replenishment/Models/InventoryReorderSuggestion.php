@@ -13,6 +13,7 @@ use AIArmada\Inventory\Database\Factories\InventoryReorderSuggestionFactory;
 use AIArmada\Inventory\Enums\ReorderSuggestionStatus;
 use AIArmada\Inventory\Enums\ReorderUrgency;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use AIArmada\Inventory\Support\InventoryOwnerWriteGuard;
 use Carbon\CarbonImmutable;
@@ -26,8 +27,6 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
- * @phpstan-type RelatedInventoryLocation \AIArmada\Inventory\Features\Stock\Models\InventoryLocation
- *
  * @property string $id
  * @property string $inventoryable_type
  * @property string $inventoryable_id
@@ -54,10 +53,8 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Model $inventoryable
- * @property-read RelatedInventoryLocation|null $location
+ * @property-read Model|null $location
  * @property-read InventorySupplierLeadtime|null $supplierLeadtime
- *
- * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLocation, $this> location()
  */
 final class InventoryReorderSuggestion extends Model implements Auditable
 {
@@ -211,6 +208,14 @@ final class InventoryReorderSuggestion extends Model implements Auditable
     public function inventoryable(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    /**
+     * @return BelongsTo<Model, $this>
+     */
+    public function location(): BelongsTo
+    {
+        return $this->belongsTo(app(StockApi::class)->inventoryLocationModelClass(), 'location_id');
     }
 
     /**

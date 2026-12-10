@@ -10,10 +10,13 @@ use AIArmada\Inventory\Data\InventoryMovementData;
 
 interface StockApi
 {
+    /** @return class-string */
     public function inventoryLocationModelClass(): string;
 
+    /** @return class-string */
     public function inventoryLevelModelClass(): string;
 
+    /** @return class-string */
     public function inventoryMovementModelClass(): string;
 
     /** @return list<string> */

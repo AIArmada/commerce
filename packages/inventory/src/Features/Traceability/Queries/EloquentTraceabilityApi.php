@@ -14,6 +14,7 @@ use AIArmada\Inventory\Features\Traceability\Models\InventoryBatch;
 use AIArmada\Inventory\Features\Traceability\Models\InventorySerial;
 use AIArmada\Inventory\Features\Traceability\States\Available;
 use AIArmada\Inventory\Features\Traceability\States\SerialStatus;
+use Illuminate\Database\Eloquent\Model;
 
 final readonly class EloquentTraceabilityApi implements TraceabilityApi
 {
@@ -23,6 +24,7 @@ final readonly class EloquentTraceabilityApi implements TraceabilityApi
         private DeleteTraceabilityRecord $delete,
     ) {}
 
+    /** @return class-string<Model> */
     public function inventoryBatchModelClass(): string
     {
         return InventoryBatch::class;

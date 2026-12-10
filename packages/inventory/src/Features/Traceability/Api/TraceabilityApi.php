@@ -9,6 +9,7 @@ use AIArmada\Inventory\Data\InventorySerialData;
 
 interface TraceabilityApi
 {
+    /** @return class-string */
     public function inventoryBatchModelClass(): string;
 
     public function inventorySerialModelClass(): string;

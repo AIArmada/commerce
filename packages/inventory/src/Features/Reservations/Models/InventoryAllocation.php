@@ -9,8 +9,10 @@ use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Database\Factories\InventoryAllocationFactory;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Inventory\Features\Stock\Api\StockIdentity;
 use AIArmada\Inventory\Features\Traceability\Api\BatchIdentity;
+use AIArmada\Inventory\Features\Traceability\Api\TraceabilityApi;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -24,9 +26,6 @@ use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
- * @phpstan-type RelatedInventoryLevel \AIArmada\Inventory\Features\Stock\Models\InventoryLevel
- * @phpstan-type RelatedInventoryLocation \AIArmada\Inventory\Features\Stock\Models\InventoryLocation
- *
  * @property string $id
  * @property string $inventoryable_type
  * @property string $inventoryable_id
@@ -41,14 +40,11 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonImmutable $expires_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
- * @property-read RelatedInventoryLocation $location
- * @property-read RelatedInventoryLevel $level
+ * @property-read Model $location
+ * @property-read Model $level
+ * @property-read Model|null $batch
  * @property-read Model $inventoryable
  * @property-read InventoryReservation|null $reservationGroup
- *
- * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLevel, $this> level()
- * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLocation, $this> location()
- * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Traceability\Models\InventoryBatch, $this> batch()
  */
 final class InventoryAllocation extends Model implements Auditable
 {
@@ -87,6 +83,30 @@ final class InventoryAllocation extends Model implements Auditable
     public function inventoryable(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    /**
+     * @return BelongsTo<Model, $this>
+     */
+    public function level(): BelongsTo
+    {
+        return $this->belongsTo(app(StockApi::class)->inventoryLevelModelClass(), 'level_id');
+    }
+
+    /**
+     * @return BelongsTo<Model, $this>
+     */
+    public function location(): BelongsTo
+    {
+        return $this->belongsTo(app(StockApi::class)->inventoryLocationModelClass(), 'location_id');
+    }
+
+    /**
+     * @return BelongsTo<Model, $this>
+     */
+    public function batch(): BelongsTo
+    {
+        return $this->belongsTo(app(TraceabilityApi::class)->inventoryBatchModelClass(), 'batch_id');
     }
 
     /**

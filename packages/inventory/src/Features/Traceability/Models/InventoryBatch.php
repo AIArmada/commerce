@@ -12,8 +12,10 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
 use AIArmada\Inventory\Database\Factories\InventoryBatchFactory;
 use AIArmada\Inventory\Enums\BatchStatus;
 use AIArmada\Inventory\Features\Reservations\Api\ActiveAllocationCount;
+use AIArmada\Inventory\Features\Reservations\Api\ReservationsApi;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
 use AIArmada\Inventory\Features\Stock\Api\MovementReferences;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -22,14 +24,12 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
- * @phpstan-type RelatedInventoryAllocation \AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation
- * @phpstan-type RelatedInventoryLocation \AIArmada\Inventory\Features\Stock\Models\InventoryLocation
- * @phpstan-type RelatedInventoryMovement \AIArmada\Inventory\Features\Stock\Models\InventoryMovement
- *
  * @property string $id
  * @property string $inventoryable_type
  * @property string $inventoryable_id
@@ -62,14 +62,10 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read int $available_quantity
  * @property-read bool $is_expired
  * @property-read int|null $days_until_expiry
- * @property-read RelatedInventoryLocation $location
+ * @property-read Model $location
  * @property-read Model $inventoryable
- * @property-read Collection<int, RelatedInventoryMovement> $movements
- * @property-read Collection<int, RelatedInventoryAllocation> $allocations
- *
- * @method \Illuminate\Database\Eloquent\Relations\HasMany<\AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation, $this> allocations()
- * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLocation, $this> location()
- * @method \Illuminate\Database\Eloquent\Relations\HasMany<\AIArmada\Inventory\Features\Stock\Models\InventoryMovement, $this> movements()
+ * @property-read Collection<int, Model> $movements
+ * @property-read Collection<int, Model> $allocations
  */
 final class InventoryBatch extends Model implements Auditable
 {
@@ -127,6 +123,30 @@ final class InventoryBatch extends Model implements Auditable
     public function inventoryable(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    /**
+     * @return HasMany<Model, $this>
+     */
+    public function allocations(): HasMany
+    {
+        return $this->hasMany(app(ReservationsApi::class)->inventoryAllocationModelClass(), 'batch_id');
+    }
+
+    /**
+     * @return BelongsTo<Model, $this>
+     */
+    public function location(): BelongsTo
+    {
+        return $this->belongsTo(app(StockApi::class)->inventoryLocationModelClass(), 'location_id');
+    }
+
+    /**
+     * @return HasMany<Model, $this>
+     */
+    public function movements(): HasMany
+    {
+        return $this->hasMany(app(StockApi::class)->inventoryMovementModelClass(), 'batch_id');
     }
 
     public function hasTraceabilityReferences(): bool

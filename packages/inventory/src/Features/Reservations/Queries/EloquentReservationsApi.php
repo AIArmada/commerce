@@ -7,6 +7,7 @@ namespace AIArmada\Inventory\Features\Reservations\Queries;
 use AIArmada\Inventory\Features\Reservations\Api\ReservationsApi;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
+use Illuminate\Database\Eloquent\Model;
 
 final readonly class EloquentReservationsApi implements ReservationsApi
 {
@@ -14,6 +15,7 @@ final readonly class EloquentReservationsApi implements ReservationsApi
         private InventoryAllocationService $allocations,
     ) {}
 
+    /** @return class-string<Model> */
     public function inventoryAllocationModelClass(): string
     {
         return InventoryAllocation::class;

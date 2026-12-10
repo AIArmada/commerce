@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Enums\SerialEventType;
 use AIArmada\Inventory\Features\Stock\Api\LocationVisibility;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -18,8 +19,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /**
- * @phpstan-type RelatedInventoryLocation \AIArmada\Inventory\Features\Stock\Models\InventoryLocation
- *
  * @property string $id
  * @property string $serial_id
  * @property string $event_type
@@ -40,12 +39,9 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read InventorySerial $serial
- * @property-read RelatedInventoryLocation|null $fromLocation
- * @property-read RelatedInventoryLocation|null $toLocation
+ * @property-read Model|null $fromLocation
+ * @property-read Model|null $toLocation
  * @property-read Model|null $relatedTo
- *
- * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLocation, $this> fromLocation()
- * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLocation, $this> toLocation()
  */
 final class InventorySerialHistory extends Model
 {
@@ -86,6 +82,22 @@ final class InventorySerialHistory extends Model
     public function serial(): BelongsTo
     {
         return $this->belongsTo(InventorySerial::class, 'serial_id');
+    }
+
+    /**
+     * @return BelongsTo<Model, $this>
+     */
+    public function fromLocation(): BelongsTo
+    {
+        return $this->belongsTo(app(StockApi::class)->inventoryLocationModelClass(), 'from_location_id');
+    }
+
+    /**
+     * @return BelongsTo<Model, $this>
+     */
+    public function toLocation(): BelongsTo
+    {
+        return $this->belongsTo(app(StockApi::class)->inventoryLocationModelClass(), 'to_location_id');
     }
 
     public function relatedTo(): MorphTo
