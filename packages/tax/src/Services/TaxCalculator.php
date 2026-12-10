@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Services;
 
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\CommerceSupport\Support\MoneyNormalizer;
 use AIArmada\Tax\Contracts\CountryTaxSystemInterface;
 use AIArmada\Tax\Contracts\GrossTaxBasisInterface;
@@ -289,7 +290,7 @@ class TaxCalculator implements TaxCalculatorInterface
             new CountryTaxZoneData(
                 $zone->id,
                 $zone->code,
-                $zone->country?->iso2,
+                $zone->country_id === null ? null : app(GeographyAdminApi::class)->countryIso2($zone->country_id),
                 $zone->state_id,
                 array_values(array_map(static fn (mixed $id): string => (string) $id, $zone->areas->pluck('id')->all())),
             ),

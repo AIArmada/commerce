@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Services;
 
-use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Tax\Contracts\CountryTaxSystemInterface;
 use AIArmada\Tax\Countries\DataCountryTaxSystem;
 use AIArmada\Tax\Countries\Systems\EuCountryTaxSystem;
@@ -119,13 +119,14 @@ final class TaxCountryRegistry
     public function geographicCoverage(): array
     {
         $rows = [];
+        $countries = app(GeographyAdminApi::class)->countryCodeOptions();
+        ksort($countries);
 
-        foreach (AddressCountry::query()->orderBy('iso2')->get(['iso2', 'name']) as $country) {
-            $code = $country->iso2;
+        foreach ($countries as $code => $name) {
             $review = $this->bundledReview($code);
             $rows[] = [
                 'code' => $code,
-                'name' => $country->name,
+                'name' => $name,
                 'coverage' => $review['coverage'] ?? ($this->has($code) ? 'custom-system' : 'unreviewed'),
                 'reviewed_on' => $review['reviewed_on'] ?? null,
             ];
