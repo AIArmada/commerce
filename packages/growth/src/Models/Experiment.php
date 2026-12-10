@@ -217,11 +217,8 @@ final class Experiment extends Model implements Auditable
     {
         $experimentTable = $query->getModel()->getTable();
 
-        if ($query->getQuery()->columns === null) {
-            $query->select($experimentTable . '.*');
-        }
-
         return $query
+            ->addSelect($experimentTable . '.*')
             ->selectSub($this->ownerMatchedChildCount(Variant::class, $experimentTable), 'variants_count')
             ->selectSub($this->ownerMatchedChildCount(Assignment::class, $experimentTable), 'assignments_count');
     }
