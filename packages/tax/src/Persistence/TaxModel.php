@@ -9,39 +9,38 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Throwable;
+use RuntimeException;
 
 abstract class TaxModel extends Model
 {
     public function save(array $options = []): bool
     {
-        $connection = $this->getConnection();
-        $connection->beginTransaction();
+        $rejected = new RuntimeException('Tax record save was rejected.');
 
         try {
-            if ($this->exists && $this->locksPersistedRowOnSave() && $this->locksPersistedRowBeforeReferences()) {
-                $this->lockPersistedRow();
-            }
+            return $this->getConnection()->transaction(function () use ($options, $rejected): bool {
+                if ($this->exists && $this->locksPersistedRowOnSave() && $this->locksPersistedRowBeforeReferences()) {
+                    $this->lockPersistedRow();
+                }
 
-            $this->lockTaxReferences();
+                $this->lockTaxReferences();
 
-            if ($this->exists && $this->locksPersistedRowOnSave() && ! $this->locksPersistedRowBeforeReferences()) {
-                $this->lockPersistedRow();
-            }
+                if ($this->exists && $this->locksPersistedRowOnSave() && ! $this->locksPersistedRowBeforeReferences()) {
+                    $this->lockPersistedRow();
+                }
 
-            $saved = parent::save($options);
+                $saved = parent::save($options);
 
-            if ($saved === false) {
-                $connection->rollBack();
+                if ($saved === false) {
+                    throw $rejected;
+                }
 
+                return $saved;
+            });
+        } catch (RuntimeException $exception) {
+            if ($exception === $rejected) {
                 return false;
             }
-
-            $connection->commit();
-
-            return $saved;
-        } catch (Throwable $exception) {
-            $connection->rollBack();
 
             throw $exception;
         }

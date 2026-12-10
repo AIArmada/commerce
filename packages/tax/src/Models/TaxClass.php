@@ -36,7 +36,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property bool $is_active
  * @property int $position
  */
-class TaxClass extends Model implements Auditable
+final class TaxClass extends Model implements Auditable
 {
     use DeletesAtomically;
     use HasCommerceAudit;

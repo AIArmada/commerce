@@ -16,6 +16,7 @@ use AIArmada\Tax\Actions\Exemption\ExpireExemptionAction;
 use AIArmada\Tax\Actions\Exemption\MarkExemptionUnderReviewAction;
 use AIArmada\Tax\Actions\Exemption\RejectExemptionAction;
 use AIArmada\Tax\Actions\Exemption\RevokeExemptionAction;
+use AIArmada\Tax\Concerns\HasStates;
 use AIArmada\Tax\Database\Factories\TaxExemptionFactory;
 use AIArmada\Tax\Persistence\TaxModel;
 use AIArmada\Tax\Queries\TaxReferenceLock;
@@ -36,7 +37,6 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Validation\ValidationException;
 use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\Activitylog\Support\LogOptions;
-use Spatie\ModelStates\HasStates;
 
 /**
  * Represents a tax exemption for a customer or entity.
@@ -59,7 +59,7 @@ use Spatie\ModelStates\HasStates;
  * @property-read TaxZone|null $taxZone
  * @property-read Model|null $exemptable
  */
-class TaxExemption extends TaxModel implements Auditable
+final class TaxExemption extends TaxModel implements Auditable
 {
     use HasCommerceAudit;
 

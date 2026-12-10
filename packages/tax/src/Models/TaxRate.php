@@ -44,7 +44,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property CarbonImmutable|null $effective_from
  * @property CarbonImmutable|null $effective_until
  */
-class TaxRate extends TaxModel implements Auditable
+final class TaxRate extends TaxModel implements Auditable
 {
     use HasCommerceAudit;
 

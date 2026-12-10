@@ -17,9 +17,9 @@ use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Tax\Actions\CascadeTaxZoneDeletionAction;
 use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Database\Factories\TaxZoneFactory;
+use AIArmada\Tax\Persistence\TaxModel;
 use AIArmada\Tax\Persistence\TaxZoneAreaPivot;
 use AIArmada\Tax\Persistence\TaxZoneBuilder;
-use AIArmada\Tax\Persistence\TaxZoneDeletionModel;
 use AIArmada\Tax\Queries\TaxGeographyReferenceLock;
 use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -56,7 +56,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property bool|null $prices_include_tax
  * @property bool|null $shipping_taxable
  */
-class TaxZone extends TaxZoneDeletionModel implements Auditable
+final class TaxZone extends TaxModel implements Auditable
 {
     use DeletesAtomically;
     use HasCommerceAudit;
