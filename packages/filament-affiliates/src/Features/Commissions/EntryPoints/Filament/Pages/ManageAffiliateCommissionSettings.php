@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Commissions\EntryPoints\Filament\Pages;
 
 use AIArmada\CommerceSupport\Support\FilamentPermission;
+use AIArmada\FilamentAffiliates\Features\Commissions\Actions\UpdateAffiliateCommissionSettings;
 use AIArmada\FilamentAffiliates\Features\Commissions\Settings\AffiliateCommissionSettings;
 use BackedEnum;
 use Filament\Notifications\Notification;
@@ -83,13 +84,10 @@ class ManageAffiliateCommissionSettings extends Page
             'multi_level_rates.*.rate' => ['required', 'numeric', 'min:0', 'max:100'],
         ])->validate();
 
-        $settings = app(AffiliateCommissionSettings::class);
-        $settings->multi_level_enabled = (bool) $validated['multi_level_enabled'];
-        $settings->multi_level_rates = array_map(
-            fn (array $row): float => (float) $row['rate'] / 100,
-            array_values($validated['multi_level_rates']),
+        app(UpdateAffiliateCommissionSettings::class)->execute(
+            (bool) $validated['multi_level_enabled'],
+            $validated['multi_level_rates'],
         );
-        $settings->save();
 
         Notification::make()
             ->title(__('Commission settings saved'))
