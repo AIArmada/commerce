@@ -6,6 +6,12 @@ namespace AIArmada\CommerceSupport\Features\ReferenceData\Api;
 
 interface ReferenceDataApi
 {
+    public function currencyModelClass(): string;
+
+    public function languageModelClass(): string;
+
+    public function timezoneModelClass(): string;
+
     /** @return array{created:int, updated:int, skipped:int} */
     public function seedCurrencies(): array;
 

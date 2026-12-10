@@ -21,6 +21,21 @@ final readonly class EloquentReferenceDataApi implements ReferenceDataApi
         private SeedTimezonesAction $timezones,
     ) {}
 
+    public function currencyModelClass(): string
+    {
+        return Currency::class;
+    }
+
+    public function languageModelClass(): string
+    {
+        return Language::class;
+    }
+
+    public function timezoneModelClass(): string
+    {
+        return Timezone::class;
+    }
+
     public function seedCurrencies(): array
     {
         return $this->currencies->execute();
