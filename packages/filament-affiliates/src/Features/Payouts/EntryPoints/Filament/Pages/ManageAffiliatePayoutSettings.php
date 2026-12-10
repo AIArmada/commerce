@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliates\Features\Payouts\EntryPoints\Filament\Pages;
 
+use AIArmada\Affiliates\Features\Payouts\Actions\UpdateAffiliatePayoutSettings;
 use AIArmada\Affiliates\Settings\AffiliatePayoutSettings;
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use BackedEnum;
@@ -99,12 +100,7 @@ class ManageAffiliatePayoutSettings extends Page
         /** @var array<string, mixed> $state */
         $state = $this->getSchema('form')?->getState() ?? $this->data ?? [];
 
-        [$map, $dropped] = $this->normalizeMap($state['minimum_amounts_by_currency'] ?? []);
-
-        $settings = $this->resolveSettings();
-        $settings->minimumAmount = max(0, (int) ($state['minimum_amount'] ?? 0));
-        $settings->minimumAmountsByCurrency = $map;
-        $settings->save();
+        $dropped = app(UpdateAffiliatePayoutSettings::class)->execute($state);
 
         if ($dropped !== []) {
             Notification::make()
@@ -153,28 +149,5 @@ class ManageAffiliatePayoutSettings extends Page
                 'minimumAmountsByCurrency' => $map,
             ]);
         }
-    }
-
-    /**
-     * @return array{0: array<string, int>, 1: list<string>}
-     */
-    private function normalizeMap(mixed $map): array
-    {
-        $clean = [];
-        $dropped = [];
-
-        foreach (is_array($map) ? $map : [] as $code => $value) {
-            $code = mb_strtoupper(mb_trim((string) $code));
-
-            if (preg_match('/^[A-Z]{3}$/', $code) !== 1 || ! is_numeric($value) || (int) $value < 0) {
-                $dropped[] = $code !== '' ? $code : '(blank)';
-
-                continue;
-            }
-
-            $clean[$code] = (int) $value;
-        }
-
-        return [$clean, $dropped];
     }
 }
