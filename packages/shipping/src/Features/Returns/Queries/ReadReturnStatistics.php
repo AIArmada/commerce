@@ -17,7 +17,7 @@ final readonly class ReadReturnStatistics implements ReturnStatistics
     public function pendingActions(): array
     {
         $counts = $this->returnQuery()->whereIn('status', ['pending', 'approved'])
-            ->selectRaw('status, COUNT(*) as aggregate')->groupBy('status')->toBase()->pluck('aggregate', 'status');
+            ->selectRaw('status, COUNT(*) as aggregate')->groupBy('status')->pluck('aggregate', 'status');
 
         return ['pendingReturns' => (int) $counts->get('pending', 0), 'approvedReturns' => (int) $counts->get('approved', 0)];
     }

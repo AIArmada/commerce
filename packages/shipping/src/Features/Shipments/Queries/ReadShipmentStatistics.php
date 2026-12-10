@@ -43,7 +43,6 @@ final readonly class ReadShipmentStatistics implements ShipmentStatistics
             ->whereIn('status', [$pendingStatus, ...$inTransitStatuses, ...$exceptionStatuses])
             ->selectRaw('status, COUNT(*) as aggregate')
             ->groupBy('status')
-            ->toBase()
             ->pluck('aggregate', 'status');
 
         $pending = (int) $counts->get($pendingStatus, 0);
@@ -72,7 +71,6 @@ final readonly class ReadShipmentStatistics implements ShipmentStatistics
             ->whereIn('status', [$pending, ...$exceptions])
             ->selectRaw('status, COUNT(*) as aggregate')
             ->groupBy('status')
-            ->toBase()
             ->pluck('aggregate', 'status');
 
         return [
@@ -117,14 +115,13 @@ final readonly class ReadShipmentStatistics implements ShipmentStatistics
             )
             ->groupBy('carrier_code')
             ->orderBy('carrier_code')
-            ->toBase()
             ->get();
 
-        return array_values($rows->map(static fn (object $row): array => [
+        return array_values($rows->map(static fn (Shipment $row): array => [
             'carrier' => (string) $row->carrier_code,
-            'delivered' => (int) $row->delivered_count,
-            'inTransit' => (int) $row->in_transit_count,
-            'exceptions' => (int) $row->exceptions_count,
+            'delivered' => (int) $row->getAttribute('delivered_count'),
+            'inTransit' => (int) $row->getAttribute('in_transit_count'),
+            'exceptions' => (int) $row->getAttribute('exceptions_count'),
         ])->all());
     }
 
