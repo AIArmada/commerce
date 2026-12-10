@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Ticketing\Features\Passes\EntryPoints\Listeners;
 
-use AIArmada\CommerceSupport\Support\CrossConnectionTransaction;
+use AIArmada\CommerceSupport\Actions\CrossConnectionTransaction;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Events\OrderFulfillmentRequired;
 use AIArmada\Orders\Models\Order;

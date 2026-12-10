@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\CommerceSupport\Support;
+namespace AIArmada\CommerceSupport\Actions;
 
+use AIArmada\CommerceSupport\Support\DeferredDatabaseTransactionsManager;
 use Closure;
 use Illuminate\Database\Connection;
 use Illuminate\Database\ConnectionInterface;

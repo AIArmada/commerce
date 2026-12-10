@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
-use AIArmada\CommerceSupport\Support\CrossConnectionTransaction;
+use AIArmada\CommerceSupport\Actions\CrossConnectionTransaction;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;

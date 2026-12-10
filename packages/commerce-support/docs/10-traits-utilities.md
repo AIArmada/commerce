@@ -619,11 +619,11 @@ Unsaved slug edits on the model are discarded in favor of the stored value first
 
 ## Cross-connection transactions
 
-`AIArmada\CommerceSupport\Support\CrossConnectionTransaction` serializes a
+`AIArmada\CommerceSupport\Actions\CrossConnectionTransaction` serializes a
 child write against a lock row on another connection:
 
 ```php
-use AIArmada\CommerceSupport\Support\CrossConnectionTransaction;
+use AIArmada\CommerceSupport\Actions\CrossConnectionTransaction;
 
 app(CrossConnectionTransaction::class)->run(
     $orderConnection,
