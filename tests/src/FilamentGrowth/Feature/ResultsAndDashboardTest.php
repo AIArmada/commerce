@@ -587,10 +587,11 @@ it('resolves readable global experiment tracked properties on the results page f
 
         $selectedExperiment = $page->selectedExperiment();
         $results = $page->getResults();
+        $viewData = $page->getViewData();
 
         expect($results['currency'])->toBe('USD')
             ->and($selectedExperiment)->toBeInstanceOf(Experiment::class)
-            ->and($selectedExperiment->trackedProperty?->name)->toBe((string) $trackedProperty->name);
+            ->and($viewData['trackedProperty']?->name)->toBe((string) $trackedProperty->name);
     });
 });
 
