@@ -77,13 +77,7 @@ final class Assignment extends Model implements Auditable
         'last_seen_at' => 'immutable_datetime',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('growth.database.tables', []);
-        $prefix = config('growth.database.table_prefix', 'growth_');
-
-        return $tables['assignments'] ?? $prefix . 'assignments';
-    }
+    protected $table = 'growth_assignments';
 
     /**
      * @return BelongsTo<Experiment, $this>

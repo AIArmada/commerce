@@ -113,13 +113,7 @@ final class Experiment extends Model implements Auditable
         'archived_at' => 'immutable_datetime',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('growth.database.tables', []);
-        $prefix = config('growth.database.table_prefix', 'growth_');
-
-        return $tables['experiments'] ?? $prefix . 'experiments';
-    }
+    protected $table = 'growth_experiments';
 
     /**
      * @return BelongsTo<Model, $this>

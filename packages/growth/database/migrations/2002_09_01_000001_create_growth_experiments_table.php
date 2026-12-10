@@ -11,7 +11,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('growth.database.tables.experiments', 'growth_experiments'), function (Blueprint $table): void {
+        Schema::create('growth_experiments', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('tracked_property_id');
             $table->nullableUuidMorphs('owner');

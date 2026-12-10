@@ -10,15 +10,6 @@ All package options live in `config/growth.php`.
 
 ```php
 return [
-    'database' => [
-        'table_prefix' => 'growth_',
-        'tables' => [
-            'experiments' => 'growth_experiments',
-            'variants' => 'growth_variants',
-            'assignments' => 'growth_assignments',
-        ],
-    ],
-
     'defaults' => [
         'module_type' => 'ab_test',
         'winner_metric' => 'revenue_per_visitor',
@@ -78,21 +69,14 @@ return [
 
 ## Database
 
-### `database.table_prefix`
+Table names are canonical literals shared by the models and migrations (`growth_experiments`, `growth_variants`, `growth_assignments`). There is no `database` config section and no table remapping.
 
-The table prefix used when a table name is not overridden in the `tables` map.
+> [!warning]
+> Breaking change: installs that published the old `growth.database.table_prefix` / `growth.database.tables.*` keys must rename their tables to the canonical names (or point a connection prefix at them) before upgrading. The published config keys are ignored and removed.
 
 ### JSONB columns
 
 All database JSON columns use PostgreSQL JSONB.
-
-### `database.tables`
-
-Override individual table names:
-
-- `experiments`
-- `variants`
-- `assignments`
 
 ## Defaults
 
@@ -253,15 +237,6 @@ The built-in resolver does **not** need this key when `session_identifier_source
 <?php
 
 return [
-    'database' => [
-        'table_prefix' => 'growth_',
-        'tables' => [
-            'experiments' => 'growth_experiments',
-            'variants' => 'growth_variants',
-            'assignments' => 'growth_assignments',
-        ],
-    ],
-
     'defaults' => [
         'module_type' => 'sales_page_test',
         'winner_metric' => 'conversion_rate',

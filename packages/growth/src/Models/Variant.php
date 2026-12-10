@@ -86,13 +86,7 @@ final class Variant extends Model implements Auditable
         'settings' => 'array',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('growth.database.tables', []);
-        $prefix = config('growth.database.table_prefix', 'growth_');
-
-        return $tables['variants'] ?? $prefix . 'variants';
-    }
+    protected $table = 'growth_variants';
 
     /**
      * @return BelongsTo<Experiment, $this>

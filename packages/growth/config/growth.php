@@ -2,18 +2,7 @@
 
 declare(strict_types=1);
 
-$tablePrefix = 'growth_';
-
 return [
-    'database' => [
-        'table_prefix' => $tablePrefix,
-        'tables' => [
-            'experiments' => $tablePrefix . 'experiments',
-            'variants' => $tablePrefix . 'variants',
-            'assignments' => $tablePrefix . 'assignments',
-        ],
-    ],
-
     'defaults' => [
         'module_type' => 'ab_test',
         'winner_metric' => 'revenue_per_visitor',

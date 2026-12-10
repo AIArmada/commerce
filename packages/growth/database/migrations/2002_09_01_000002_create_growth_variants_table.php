@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('growth.database.tables.variants', 'growth_variants'), function (Blueprint $table): void {
+        Schema::create('growth_variants', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('experiment_id');
             $table->nullableUuidMorphs('owner');
