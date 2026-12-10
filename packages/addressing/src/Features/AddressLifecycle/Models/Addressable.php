@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphPivot;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use LogicException;
 
 /**
  * @property string $id
@@ -38,6 +39,14 @@ final class Addressable extends MorphPivot
     protected static string $ownerScopeConfigKey = 'addressing.owner';
 
     protected $table = 'addressables';
+
+    public function getTable(): string
+    {
+        return match (config('addressing.database.tables.addressables', 'addressables')) {
+            'addressables' => 'addressables',
+            default => throw new LogicException('Unknown addressing addressables table name.'),
+        };
+    }
 
     protected $fillable = [
         'id',

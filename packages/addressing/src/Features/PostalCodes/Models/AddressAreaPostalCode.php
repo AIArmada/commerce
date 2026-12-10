@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use LogicException;
 
 /**
  * @property string $address_area_id
@@ -28,6 +29,14 @@ final class AddressAreaPostalCode extends Pivot
     protected $keyType = 'string';
 
     protected $table = 'address_area_postal_codes';
+
+    public function getTable(): string
+    {
+        return match (config('addressing.database.tables.address_area_postal_codes', 'address_area_postal_codes')) {
+            'address_area_postal_codes' => 'address_area_postal_codes',
+            default => throw new LogicException('Unknown addressing address_area_postal_codes table name.'),
+        };
+    }
 
     protected $fillable = [
         'address_area_id',

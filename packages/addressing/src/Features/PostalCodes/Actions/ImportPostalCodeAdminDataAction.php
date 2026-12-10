@@ -9,11 +9,8 @@ use AIArmada\Addressing\Features\Geography\Api\GeographyAdminApi;
 use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
 use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
-use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final readonly class ImportPostalCodeAdminDataAction implements PostalCodeAdminImporter
@@ -79,34 +76,28 @@ final readonly class ImportPostalCodeAdminDataAction implements PostalCodeAdminI
             }
 
             if ($validatedCoverage !== []) {
-                $replacedIds = [];
-
                 foreach ($existingLinks as $existingLink) {
                     if (! isset($replacementScopes[self::sourceScopeKey((string) $existingLink->source, $existingLink->source_id)])) {
                         continue;
                     }
 
-                    $replacedIds[] = $existingLink->getKey();
-                }
-
-                if ($replacedIds !== [] && DB::table('address_area_postal_codes')->whereIn('id', $replacedIds)->delete() !== count($replacedIds)) {
-                    throw new DomainException('Existing postcode coverage could not be replaced.');
+                    if (! $existingLink->delete()) {
+                        throw new DomainException('Existing postcode coverage could not be replaced.');
+                    }
                 }
 
                 foreach ($validatedCoverage as $item) {
-                    $now = CarbonImmutable::now()->toDateTimeString();
-
-                    if (! DB::table('address_area_postal_codes')->insert([
-                        'id' => (string) Str::orderedUuid(),
+                    $link = new AddressAreaPostalCode;
+                    $link->fill([
                         'postal_code_id' => $postalCode->getKey(),
                         'address_area_id' => $item['address_area_id'],
                         'source' => $item['source'],
                         'source_id' => $item['source_id'],
                         'relationship_type' => $item['relationship_type'],
                         'is_primary' => $item['is_primary'],
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ])) {
+                    ]);
+
+                    if (! $link->save()) {
                         throw new DomainException('Postcode coverage could not be imported.');
                     }
                 }

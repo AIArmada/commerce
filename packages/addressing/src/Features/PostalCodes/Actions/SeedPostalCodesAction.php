@@ -15,7 +15,6 @@ use AIArmada\Addressing\Support\BundledPostalDatasets;
 use AIArmada\Addressing\Support\CsvPostalCodeSource;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Container\Container;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -286,13 +285,13 @@ final readonly class SeedPostalCodesAction implements PostalCodeSeeder
         }
 
         foreach (array_chunk($stale, self::CHUNK_SIZE) as $chunk) {
-            DB::table('address_area_postal_codes')->whereIn('id', $chunk)->delete();
+            AddressAreaPostalCode::query()->whereIn('id', $chunk)->delete();
         }
 
         $total = count($upserts);
 
         foreach (array_chunk($upserts, self::CHUNK_SIZE) as $index => $chunk) {
-            DB::table('address_area_postal_codes')->upsert(
+            AddressAreaPostalCode::query()->upsert(
                 $chunk,
                 ['address_area_id', 'postal_code_id', 'relationship_type', 'source'],
                 ['source_id', 'is_primary', 'updated_at'],

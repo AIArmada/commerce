@@ -11,9 +11,6 @@ use AIArmada\Addressing\Data\ImportPostalCodesResultData;
 use AIArmada\Addressing\Features\Geography\Api\AreaReferenceReader;
 use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
 use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
-use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 final readonly class ImportPostalCodesAction implements PostalCodeImporter
 {
@@ -95,28 +92,24 @@ final readonly class ImportPostalCodesAction implements PostalCodeImporter
                     ->values()
                     ->all();
 
-                DB::table('address_area_postal_codes')
+                AddressAreaPostalCode::query()
                     ->where('source', $item->source)
                     ->where('source_id', $item->sourceId)
-                    ->whereIn('postal_code_id', PostalCode::query()->where('country_code', $countryCode)->select('id'))
+                    ->whereHas('postalCode', fn ($query) => $query->where('country_code', $countryCode))
                     ->delete();
 
                 if (is_string($area)) {
-                    $now = CarbonImmutable::now()->toDateTimeString();
-                    DB::table('address_area_postal_codes')->upsert(
-                        [[
-                            'id' => (string) Str::orderedUuid(),
+                    AddressAreaPostalCode::query()->updateOrCreate(
+                        [
                             'address_area_id' => $area,
                             'postal_code_id' => $postalCode->getKey(),
                             'relationship_type' => $item->relationshipType,
                             'source' => $item->source,
+                        ],
+                        [
                             'source_id' => $item->sourceId,
                             'is_primary' => $item->isPrimary,
-                            'created_at' => $now,
-                            'updated_at' => $now,
-                        ]],
-                        ['address_area_id', 'postal_code_id', 'relationship_type', 'source'],
-                        ['source_id', 'is_primary', 'updated_at'],
+                        ],
                     );
                 }
 
