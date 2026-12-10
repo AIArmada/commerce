@@ -7,6 +7,7 @@ namespace AIArmada\Ticketing\Features\Passes\Queries;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\Seating\Contracts\SeatingMode;
 use AIArmada\Ticketing\Data\PassIssuanceContext;
 use AIArmada\Ticketing\Features\Passes\Actions\DeletePass;
@@ -222,7 +223,7 @@ final readonly class EloquentPassesApi implements PassesApi
             return null;
         }
 
-        if ($pass->seatAllocations()->withoutOwnerScope()->where('status', 'active')->exists()) {
+        if ($pass->seatAllocations()->withoutGlobalScope(OwnerScope::class)->where('status', 'active')->exists()) {
             return null;
         }
 
