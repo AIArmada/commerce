@@ -9,10 +9,10 @@ use AIArmada\FilamentGrowth\Authorization\ExperimentAccess;
 use AIArmada\FilamentGrowth\Resources\VariantResource\Pages;
 use AIArmada\FilamentGrowth\Resources\VariantResource\Schemas\VariantForm;
 use AIArmada\FilamentGrowth\Resources\VariantResource\Tables\VariantsTable;
+use AIArmada\Growth\Api\TrackedPropertyAccess;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Models\Variant;
 use AIArmada\Growth\Queries\ExperimentOwnership;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -35,7 +35,7 @@ final class VariantResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         $experimentColumns = OwnerTupleColumns::forModelClass(Experiment::class);
-        $propertyColumns = OwnerTupleColumns::forModelClass(TrackedProperty::class);
+        $trackedPropertyAccess = app(TrackedPropertyAccess::class);
 
         return ExperimentOwnership::scopeVariants(Variant::query())
             ->with([
@@ -48,8 +48,8 @@ final class VariantResource extends Resource
                 ]))),
                 'experiment.trackedProperty:' . implode(',', array_values(array_unique([
                     'id',
-                    $propertyColumns->ownerTypeColumn,
-                    $propertyColumns->ownerIdColumn,
+                    $trackedPropertyAccess->trackedPropertyOwnerTypeColumn(),
+                    $trackedPropertyAccess->trackedPropertyOwnerIdColumn(),
                 ]))),
             ]);
     }

@@ -6,8 +6,8 @@ namespace AIArmada\FilamentGrowth\Policies;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentGrowth\Authorization\ExperimentAccess;
+use AIArmada\Growth\Api\TrackedPropertyAccess;
 use AIArmada\Growth\Models\Experiment;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 
 final class ExperimentPolicy
@@ -18,7 +18,7 @@ final class ExperimentPolicy
             return ExperimentAccess::hasReadableExperiment();
         }
 
-        if (! TrackedProperty::ownerScopeConfig()->enabled) {
+        if (! app(TrackedPropertyAccess::class)->trackedPropertyOwnerScopingEnabled()) {
             return true;
         }
 

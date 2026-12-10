@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentGrowth\Pages;
 
-use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Traits\FormatsMoney;
 use AIArmada\FilamentGrowth\Resources\ExperimentResource;
 use AIArmada\Growth\Actions\AggregateExperimentMetrics;
+use AIArmada\Growth\Api\TrackedPropertyAccess;
 use AIArmada\Growth\Enums\ExperimentModuleType;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Queries\ExperimentOwnership;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -156,7 +155,7 @@ final class ExperimentResultsPage extends Page implements HasForms
 
         $experiment->setRelation(
             'trackedProperty',
-            $this->findTrackedPropertyForExperiment($experiment),
+            app(TrackedPropertyAccess::class)->trackedPropertyForExperiment($experiment),
         );
 
         return $experiment;
@@ -433,24 +432,6 @@ final class ExperimentResultsPage extends Page implements HasForms
     private function currentCurrency(): string
     {
         return (string) ($this->getResults()['currency'] ?? $this->selectedExperiment()?->trackedProperty->currency ?? config('signals.defaults.currency', 'MYR'));
-    }
-
-    private function findTrackedPropertyForExperiment(Experiment $experiment): ?TrackedProperty
-    {
-        $query = Experiment::ownerScopeConfig()->enabled
-            ? OwnerUiScope::applyForRecordOwner(
-                TrackedProperty::query(),
-                $experiment,
-                recordConfigKey: 'growth.owner',
-                queryConfigKey: 'signals.owner',
-            )
-            : OwnerUiScope::apply(TrackedProperty::query());
-
-        $trackedProperty = $query
-            ->whereKey($experiment->tracked_property_id)
-            ->first();
-
-        return $trackedProperty instanceof TrackedProperty ? $trackedProperty : null;
     }
 
     /**

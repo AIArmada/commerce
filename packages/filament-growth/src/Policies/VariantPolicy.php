@@ -6,9 +6,9 @@ namespace AIArmada\FilamentGrowth\Policies;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\FilamentGrowth\Authorization\ExperimentAccess;
+use AIArmada\Growth\Api\TrackedPropertyAccess;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Models\Variant;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 
 final class VariantPolicy
@@ -19,7 +19,7 @@ final class VariantPolicy
             return ExperimentAccess::hasReadableVariant();
         }
 
-        if (! Experiment::ownerScopeConfig()->enabled && ! TrackedProperty::ownerScopeConfig()->enabled) {
+        if (! Experiment::ownerScopeConfig()->enabled && ! app(TrackedPropertyAccess::class)->trackedPropertyOwnerScopingEnabled()) {
             return true;
         }
 

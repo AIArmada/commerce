@@ -7,14 +7,15 @@ namespace AIArmada\FilamentGrowth\Authorization;
 use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
+use AIArmada\Growth\Api\TrackedPropertyAccess;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Models\Variant;
 use AIArmada\Growth\Queries\ExperimentOwnership;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
 
@@ -96,7 +97,7 @@ final class ExperimentAccess
         }
 
         $experimentScopingEnabled = Experiment::ownerScopeConfig()->enabled;
-        $propertyScopingEnabled = TrackedProperty::ownerScopeConfig()->enabled;
+        $propertyScopingEnabled = app(TrackedPropertyAccess::class)->trackedPropertyOwnerScopingEnabled();
 
         if (! $experimentScopingEnabled && ! $propertyScopingEnabled) {
             return true;
@@ -105,7 +106,7 @@ final class ExperimentAccess
         if ($experiment->relationLoaded('trackedProperty')) {
             $property = $experiment->getRelation('trackedProperty');
 
-            if ($property instanceof TrackedProperty
+            if ($property instanceof Model
                 && (string) $property->getKey() === (string) $experiment->tracked_property_id) {
                 if (! $experimentScopingEnabled) {
                     return OwnerUiScope::canMutateRecord($property);
@@ -130,7 +131,7 @@ final class ExperimentAccess
             return false;
         }
 
-        if (! Experiment::ownerScopeConfig()->enabled && ! TrackedProperty::ownerScopeConfig()->enabled) {
+        if (! Experiment::ownerScopeConfig()->enabled && ! app(TrackedPropertyAccess::class)->trackedPropertyOwnerScopingEnabled()) {
             return true;
         }
 
@@ -157,11 +158,7 @@ final class ExperimentAccess
     public static function hasWritableTrackedProperty(): bool
     {
         try {
-            if (! TrackedProperty::ownerScopeConfig()->enabled) {
-                return true;
-            }
-
-            return ExperimentOwnership::scopeOwner(TrackedProperty::query(), writable: true)->exists();
+            return app(TrackedPropertyAccess::class)->hasWritableTrackedProperty();
         } catch (NoCurrentOwnerException | InvalidArgumentException | AuthorizationException) {
             return false;
         }
@@ -210,7 +207,7 @@ final class ExperimentAccess
         return $actor instanceof Authenticatable ? $actor : null;
     }
 
-    private static function sameOwnerTuple(Experiment | Variant $experiment, TrackedProperty | Experiment $property): bool
+    private static function sameOwnerTuple(Model $experiment, Model $property): bool
     {
         $experimentColumns = OwnerTupleColumns::forModelClass($experiment::class);
         $propertyColumns = OwnerTupleColumns::forModelClass($property::class);

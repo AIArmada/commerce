@@ -7,11 +7,11 @@ namespace AIArmada\FilamentGrowth\Resources\ExperimentResource\Schemas;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\Growth\Actions\ResolveExperimentPreset;
+use AIArmada\Growth\Api\TrackedPropertyAccess;
 use AIArmada\Growth\Enums\ExperimentModuleType;
 use AIArmada\Growth\Enums\ExperimentStatus;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Queries\ExperimentOwnership;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Filament\Forms;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
@@ -152,7 +152,7 @@ class ExperimentForm
 
     private static function ownerScopeKey(): string
     {
-        if (! Experiment::ownerScopeConfig()->enabled && ! TrackedProperty::ownerScopeConfig()->enabled) {
+        if (! Experiment::ownerScopeConfig()->enabled && ! app(TrackedPropertyAccess::class)->trackedPropertyOwnerScopingEnabled()) {
             return OwnerScopeKey::GLOBAL;
         }
 
