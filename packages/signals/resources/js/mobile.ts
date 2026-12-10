@@ -230,7 +230,7 @@ async function initializeMobileSignals(options: MobileSignalsOptions, endpoint: 
 export type MobileSignals = Awaited<ReturnType<typeof createMobileSignals>>;
 
 export interface MobileLifecycle {
-    currentState: string | null;
+    currentState: string | null | undefined;
     addEventListener(event: 'change', listener: (state: string) => void): { remove(): void };
 }
 
