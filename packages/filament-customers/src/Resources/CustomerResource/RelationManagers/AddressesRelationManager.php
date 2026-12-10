@@ -6,11 +6,12 @@ namespace AIArmada\FilamentCustomers\Resources\CustomerResource\RelationManagers
 
 use AIArmada\Addressing\Contracts\AddressAttachmentWriter;
 use AIArmada\Addressing\Contracts\AddressWriter;
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
-use AIArmada\Customers\Features\Identity\Actions\SetDefaultCustomerAddress;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use AIArmada\Customers\Features\Identity\Api\IdentityApi;
 use AIArmada\Customers\Models\Customer;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -23,6 +24,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 
 class AddressesRelationManager extends RelationManager
@@ -123,8 +125,8 @@ class AddressesRelationManager extends RelationManager
                                     ->orderBy('line1')
                                     ->limit(50)
                                     ->get()
-                                    ->mapWithKeys(fn (Address $address): array => [
-                                        (string) $address->getKey() => $address->formatted_address ?: (string) $address->line1,
+                                    ->mapWithKeys(fn (Model $address): array => [
+                                        (string) $address->getKey() => (string) ($address->getAttribute('formatted_address') ?: $address->getAttribute('line1')),
                                     ])->all();
                             })
                             ->getOptionLabelUsing(function (mixed $value): ?string {
@@ -134,7 +136,7 @@ class AddressesRelationManager extends RelationManager
 
                                 $address = $this->availableAddresses()->whereKey($value)->first();
 
-                                return $address instanceof Address ? ($address->formatted_address ?: (string) $address->line1) : null;
+                                return $address instanceof Model ? (string) ($address->getAttribute('formatted_address') ?: $address->getAttribute('line1')) : null;
                             }),
                     ])
                     ->action(function (array $data): void {
@@ -144,12 +146,16 @@ class AddressesRelationManager extends RelationManager
                         $address = $this->availableAddresses()->whereKey($id)->firstOrFail();
 
                         Gate::forUser(Filament::auth()->user())->authorize('view', $address);
-                        $customer->attachAddress($address);
+                        app(AddressAttachmentWriter::class)->attach(
+                            (string) $address->getKey(),
+                            $customer->getMorphClass(),
+                            (string) $customer->getKey(),
+                        );
                     }),
             ])
             ->actions([
                 EditAction::make()
-                    ->using(function (Address $record, array $data): Address {
+                    ->using(function (Model $record, array $data): Model {
                         $this->authorizedCustomer();
                         Gate::forUser(Filament::auth()->user())->authorize('update', $record);
                         abort_unless(OwnerUiScope::canMutateRecord($record), 403);
@@ -161,7 +167,7 @@ class AddressesRelationManager extends RelationManager
                 Action::make('set_billing')
                     ->label('Set as Billing')
                     ->icon('heroicon-o-credit-card')
-                    ->action(function (Address $record): void {
+                    ->action(function (Model $record): void {
                         $user = Filament::auth()->user();
 
                         if ($user === null) {
@@ -173,13 +179,13 @@ class AddressesRelationManager extends RelationManager
                         $customer = $this->authorizedCustomer();
                         abort_unless(OwnerUiScope::canMutateRecord($record), 403);
 
-                        app(SetDefaultCustomerAddress::class)->execute($customer, $record, 'billing');
+                        app(IdentityApi::class)->setDefaultCustomerAddress((string) $customer->getKey(), (string) $record->getKey(), 'billing');
                     })
-                    ->visible(fn (Address $record): bool => ! self::isPrimaryForType($record, 'billing')),
+                    ->visible(fn (Model $record): bool => ! self::isPrimaryForType($record, 'billing')),
                 Action::make('set_shipping')
                     ->label('Set as Shipping')
                     ->icon('heroicon-o-truck')
-                    ->action(function (Address $record): void {
+                    ->action(function (Model $record): void {
                         $user = Filament::auth()->user();
 
                         if ($user === null) {
@@ -191,18 +197,19 @@ class AddressesRelationManager extends RelationManager
                         $customer = $this->authorizedCustomer();
                         abort_unless(OwnerUiScope::canMutateRecord($record), 403);
 
-                        app(SetDefaultCustomerAddress::class)->execute($customer, $record, 'shipping');
+                        app(IdentityApi::class)->setDefaultCustomerAddress((string) $customer->getKey(), (string) $record->getKey(), 'shipping');
                     })
-                    ->visible(fn (Address $record): bool => ! self::isPrimaryForType($record, 'shipping')),
+                    ->visible(fn (Model $record): bool => ! self::isPrimaryForType($record, 'shipping')),
                 Action::make('detach')
                     ->label('Remove')
                     ->requiresConfirmation()
-                    ->action(function (Address $record): void {
+                    ->action(function (Model $record): void {
                         $this->authorizedCustomer();
                         Gate::forUser(Filament::auth()->user())->authorize('update', $record);
                         abort_unless(OwnerUiScope::canMutateRecord($record), 403);
 
-                        $pivotId = $record->pivot?->getKey();
+                        $pivot = $record->relationLoaded('pivot') ? $record->getRelation('pivot') : null;
+                        $pivotId = $pivot instanceof Model ? $pivot->getKey() : null;
                         abort_unless(is_string($pivotId) && $pivotId !== '', 403);
                         app(AddressAttachmentWriter::class)->detach($pivotId);
                     }),
@@ -221,20 +228,23 @@ class AddressesRelationManager extends RelationManager
         return $customer;
     }
 
-    /** @return Builder<Address> */
+    /** @return Builder<Model> */
     private function availableAddresses(): Builder
     {
         $customer = $this->authorizedCustomer();
 
-        $model = Address::class;
+        $model = ModelClassGuard::assertModelClass(app(AddressAdminApi::class)->addressModelClass());
         Gate::forUser(Filament::auth()->user())->authorize('viewAny', $model);
 
         return OwnerUiScope::applyForRecordOwner($model::query(), $customer);
     }
 
-    private static function isPrimaryForType(Address $address, string $type): bool
+    private static function isPrimaryForType(Model $address, string $type): bool
     {
-        return (string) ($address->pivot->type ?? '') === $type
-            && (bool) ($address->pivot->is_primary ?? false);
+        $pivot = $address->relationLoaded('pivot') ? $address->getRelation('pivot') : null;
+
+        return $pivot instanceof Model
+            && (string) ($pivot->getAttribute('type') ?? '') === $type
+            && (bool) $pivot->getAttribute('is_primary');
     }
 }

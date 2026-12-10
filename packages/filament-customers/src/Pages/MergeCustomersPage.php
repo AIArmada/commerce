@@ -8,7 +8,7 @@ use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
-use AIArmada\Customers\Features\Identity\Actions\MergeCustomers;
+use AIArmada\Customers\Features\Identity\Api\IdentityApi;
 use AIArmada\Customers\Models\Customer;
 use AIArmada\FilamentCustomers\Support\PrimaryEmailResolver;
 use BackedEnum;
@@ -226,7 +226,7 @@ final class MergeCustomersPage extends Page implements HasForms
         $targetLabel = PrimaryEmailResolver::resolve($target) ?? $target->full_name;
 
         try {
-            app(MergeCustomers::class)->execute($target, $source);
+            app(IdentityApi::class)->mergeCustomers((string) $target->getKey(), (string) $source->getKey());
         } catch (InvalidArgumentException $exception) {
             Notification::make()
                 ->danger()

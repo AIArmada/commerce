@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCustomers\Resources\CustomerResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\Customers\Features\Identity\Actions\ManageCustomerNote;
-use AIArmada\Customers\Features\Identity\Models\CustomerNote;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use AIArmada\Customers\Features\Identity\Api\IdentityApi;
 use AIArmada\Customers\Models\Customer;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -20,6 +20,8 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\LazyCollection;
@@ -99,22 +101,25 @@ class NotesRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
-                    ->using(function (array $data): CustomerNote {
+                    ->using(function (array $data): Model {
                         $user = Filament::auth()->user();
                         abort_if($user === null, 403);
-                        Gate::forUser($user)->authorize('create', CustomerNote::class);
+                        $noteModel = ModelClassGuard::assertModelClass(app(IdentityApi::class)->customerNoteModelClass());
+                        Gate::forUser($user)->authorize('create', $noteModel);
 
-                        return app(ManageCustomerNote::class)->create(
-                            $this->customer(),
+                        $note = app(IdentityApi::class)->createCustomerNote(
+                            (string) $this->customer()->getKey(),
                             $data,
                             (string) $user->getAuthIdentifier(),
                         );
+
+                        return $this->relatedRecord($note->id);
                     }),
             ])
             ->actions([
                 Action::make('pin')
                     ->icon('heroicon-o-star')
-                    ->action(function (CustomerNote $record): void {
+                    ->action(function (Model $record): void {
                         $user = Filament::auth()->user();
 
                         if ($user === null) {
@@ -123,13 +128,13 @@ class NotesRelationManager extends RelationManager
 
                         Gate::forUser($user)->authorize('update', $record);
 
-                        app(ManageCustomerNote::class)->update($this->customer(), $record, ['is_pinned' => true]);
+                        app(IdentityApi::class)->updateCustomerNote((string) $this->customer()->getKey(), (string) $record->getKey(), ['is_pinned' => true]);
                     })
-                    ->visible(fn ($record) => ! $record->is_pinned),
+                    ->visible(fn ($record) => ! $record->getAttribute('is_pinned')),
                 Action::make('unpin')
                     ->icon('heroicon-s-star')
                     ->color('warning')
-                    ->action(function (CustomerNote $record): void {
+                    ->action(function (Model $record): void {
                         $user = Filament::auth()->user();
 
                         if ($user === null) {
@@ -138,26 +143,28 @@ class NotesRelationManager extends RelationManager
 
                         Gate::forUser($user)->authorize('update', $record);
 
-                        app(ManageCustomerNote::class)->update($this->customer(), $record, ['is_pinned' => false]);
+                        app(IdentityApi::class)->updateCustomerNote((string) $this->customer()->getKey(), (string) $record->getKey(), ['is_pinned' => false]);
                     })
-                    ->visible(fn ($record) => $record->is_pinned),
+                    ->visible(fn ($record) => $record->getAttribute('is_pinned')),
                 EditAction::make()
-                    ->using(function (CustomerNote $record, array $data): CustomerNote {
+                    ->using(function (Model $record, array $data): Model {
                         $user = Filament::auth()->user();
                         abort_if($user === null, 403);
                         Gate::forUser($user)->authorize('update', $record);
 
-                        return app(ManageCustomerNote::class)->update($this->customer(), $record, $data);
+                        app(IdentityApi::class)->updateCustomerNote((string) $this->customer()->getKey(), (string) $record->getKey(), $data);
+
+                        return $record->refresh();
                     }),
                 DeleteAction::make()
-                    ->using(fn (CustomerNote $record): bool => $this->deleteNote($record)),
+                    ->using(fn (Model $record): bool => $this->deleteNote($record)),
             ])
             ->bulkActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()->using(function (DeleteBulkAction $action, Collection | LazyCollection $records): void {
                         foreach ($records as $record) {
                             try {
-                                if (! $record instanceof CustomerNote || ! $this->deleteNote($record)) {
+                                if (! $record instanceof Model || ! $this->deleteNote($record)) {
                                     $action->reportBulkProcessingFailure();
                                 }
                             } catch (Throwable $exception) {
@@ -170,13 +177,24 @@ class NotesRelationManager extends RelationManager
             ]);
     }
 
-    private function deleteNote(CustomerNote $record): bool
+    private function deleteNote(Model $record): bool
     {
         $user = Filament::auth()->user();
         abort_if($user === null, 403);
         Gate::forUser($user)->authorize('delete', $record);
 
-        return app(ManageCustomerNote::class)->delete($this->customer(), $record);
+        return app(IdentityApi::class)->deleteCustomerNote((string) $this->customer()->getKey(), (string) $record->getKey());
+    }
+
+    private function relatedRecord(string $id): Model
+    {
+        $relationship = $this->getRelationship();
+
+        if ($relationship instanceof Relation) {
+            return $relationship->getQuery()->findOrFail($id);
+        }
+
+        return $relationship->findOrFail($id);
     }
 
     private function customer(): Customer

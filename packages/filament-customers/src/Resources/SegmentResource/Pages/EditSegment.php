@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCustomers\Resources\SegmentResource\Pages;
 
-use AIArmada\Customers\Features\Segmentation\Actions\SaveSegment;
-use AIArmada\Customers\Features\Segmentation\Models\Segment;
+use AIArmada\Customers\Features\Segmentation\Api\SegmentationApi;
 use AIArmada\FilamentCustomers\Resources\SegmentResource;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
@@ -16,13 +15,18 @@ class EditSegment extends EditRecord
 {
     protected static string $resource = SegmentResource::class;
 
+    /** @param array<string, mixed> $data */
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        if (! $record instanceof Segment) {
+        $modelClass = static::getResource()::getModel();
+
+        if (! $record instanceof $modelClass) {
             throw new InvalidArgumentException('Invalid segment record.');
         }
 
-        return app(SaveSegment::class)->update($record, $data);
+        app(SegmentationApi::class)->updateSegment((string) $record->getKey(), $data);
+
+        return $record->refresh();
     }
 
     protected function getHeaderActions(): array
@@ -30,7 +34,7 @@ class EditSegment extends EditRecord
         return [
             Actions\ViewAction::make(),
             Actions\DeleteAction::make()
-                ->using(fn (Segment $record): bool => app(SaveSegment::class)->delete($record)),
+                ->using(fn (Model $record): bool => app(SegmentationApi::class)->deleteSegment((string) $record->getKey())),
         ];
     }
 }

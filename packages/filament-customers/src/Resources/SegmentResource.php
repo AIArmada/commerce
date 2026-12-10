@@ -6,7 +6,8 @@ namespace AIArmada\FilamentCustomers\Resources;
 
 use AIArmada\CommerceSupport\Persistence\OwnerCache;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
-use AIArmada\Customers\Features\Segmentation\Models\Segment;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use AIArmada\Customers\Features\Segmentation\Api\SegmentationApi;
 use AIArmada\FilamentCustomers\Resources\SegmentResource\Pages;
 use AIArmada\FilamentCustomers\Resources\SegmentResource\Schemas\SegmentForm;
 use AIArmada\FilamentCustomers\Resources\SegmentResource\Tables\SegmentsTable;
@@ -16,11 +17,18 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 class SegmentResource extends Resource
 {
-    protected static ?string $model = Segment::class;
+    /**
+     * @return class-string<Model>
+     */
+    public static function getModel(): string
+    {
+        return ModelClassGuard::assertModelClass(app(SegmentationApi::class)->segmentModelClass());
+    }
 
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-user-group';
 
@@ -41,7 +49,7 @@ class SegmentResource extends Resource
     public static function getNavigationBadge(): ?string
     {
         $count = OwnerCache::remember(
-            OwnerUiScope::resolveOwner(Segment::class),
+            OwnerUiScope::resolveOwner(static::getModel()),
             'filament-customers.nav-badge.active-segments',
             CarbonImmutable::now()->addSeconds(30),
             function (): int {
@@ -55,11 +63,11 @@ class SegmentResource extends Resource
     }
 
     /**
-     * @return Builder<Segment>
+     * @return Builder<Model>
      */
     public static function getEloquentQuery(): Builder
     {
-        /** @var Builder<Segment> $query */
+        /** @var Builder<Model> $query */
         $query = parent::getEloquentQuery();
 
         return OwnerUiScope::apply($query, includeGlobal: false);

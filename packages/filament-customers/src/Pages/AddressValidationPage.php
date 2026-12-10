@@ -6,15 +6,16 @@ namespace AIArmada\FilamentCustomers\Pages;
 
 use AIArmada\Addressing\Contracts\AddressValidator;
 use AIArmada\Addressing\Data\AddressData;
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
+use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressAdminApi;
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Customers\Models\Customer;
 use BackedEnum;
 use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use UnitEnum;
 
@@ -52,7 +53,7 @@ class AddressValidationPage extends Page
     {
         $user = Filament::auth()->user();
 
-        return $user !== null && Gate::forUser($user)->allows('viewAny', Address::class);
+        return $user !== null && Gate::forUser($user)->allows('viewAny', self::addressModelClass());
     }
 
     /**
@@ -62,14 +63,14 @@ class AddressValidationPage extends Page
     {
         $user = Filament::auth()->user();
         abort_unless($user !== null, 403);
-        Gate::forUser($user)->authorize('viewAny', Address::class);
+        Gate::forUser($user)->authorize('viewAny', self::addressModelClass());
 
         $validator = app(AddressValidator::class);
 
         return $this->customerAddressesQuery()
             ->limit(100)
             ->get()
-            ->map(function (Address $address) use ($validator): ?array {
+            ->map(function (Model $address) use ($validator): ?array {
                 $violations = $validator->validate(AddressData::from($address->attributesToArray()));
 
                 if ($violations === []) {
@@ -77,11 +78,15 @@ class AddressValidationPage extends Page
                 }
 
                 return [
-                    'id' => $address->id,
+                    'id' => (string) $address->getKey(),
                     'customer_name' => $this->resolveCustomerName($address),
-                    'full_address' => $address->formatted_address
-                        ?? implode(', ', array_filter([$address->line1, $address->city, $address->postcode])),
-                    'country' => $address->country ?? $address->country_code,
+                    'full_address' => $address->getAttribute('formatted_address')
+                        ?? implode(', ', array_filter([
+                            $address->getAttribute('line1'),
+                            $address->getAttribute('city'),
+                            $address->getAttribute('postcode'),
+                        ])),
+                    'country' => $address->getAttribute('country') ?? $address->getAttribute('country_code'),
                     'violations' => $violations,
                 ];
             })
@@ -90,25 +95,35 @@ class AddressValidationPage extends Page
             ->all();
     }
 
-    private function resolveCustomerName(Address $address): string
+    private function resolveCustomerName(Model $address): string
     {
-        foreach ($address->addressableLinks as $link) {
-            if (! $link instanceof Addressable || ! $link->addressable instanceof Customer) {
+        $links = $address->getRelationValue('addressableLinks');
+
+        if (! is_iterable($links)) {
+            return 'Unknown';
+        }
+
+        foreach ($links as $link) {
+            if (! $link instanceof Model) {
                 continue;
             }
 
-            return $link->addressable->full_name;
+            $addressable = $link->getRelationValue('addressable');
+
+            if ($addressable instanceof Customer) {
+                return $addressable->full_name;
+            }
         }
 
         return 'Unknown';
     }
 
     /**
-     * @return Builder<Address>
+     * @return Builder<Model>
      */
     private function customerAddressesQuery(): Builder
     {
-        $query = Address::query()
+        $query = self::addressModelClass()::query()
             ->with(['addressableLinks.addressable'])
             ->whereHas('addressableLinks', function (Builder $query): void {
                 $query->where('addressable_type', (new Customer)->getMorphClass());
@@ -116,5 +131,13 @@ class AddressValidationPage extends Page
             ->orderByDesc('updated_at');
 
         return OwnerUiScope::apply($query, includeGlobal: false);
+    }
+
+    /**
+     * @return class-string<Model>
+     */
+    private static function addressModelClass(): string
+    {
+        return ModelClassGuard::assertModelClass(app(AddressAdminApi::class)->addressModelClass());
     }
 }

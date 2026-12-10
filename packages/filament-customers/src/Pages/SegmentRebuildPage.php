@@ -5,15 +5,17 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCustomers\Pages;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
-use AIArmada\Customers\Features\Segmentation\Models\Segment;
+use AIArmada\Customers\Features\Segmentation\Api\SegmentationApi;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Gate;
 use UnitEnum;
@@ -52,7 +54,7 @@ class SegmentRebuildPage extends Page
     {
         $user = Filament::auth()->user();
 
-        return $user !== null && Gate::forUser($user)->allows('viewAny', Segment::class);
+        return $user !== null && Gate::forUser($user)->allows('viewAny', self::segmentModelClass());
     }
 
     /**
@@ -60,7 +62,7 @@ class SegmentRebuildPage extends Page
      */
     public function getSegments(): array
     {
-        $query = Segment::query();
+        $query = self::segmentModelClass()::query();
 
         if (OwnerScopeConfigFactory::fromConfig('customers.owner')->enabled) {
             $query = OwnerUiScope::apply($query, includeGlobal: false);
@@ -71,11 +73,11 @@ class SegmentRebuildPage extends Page
             ->orderBy('name')
             ->limit(100)
             ->get()
-            ->map(fn (Segment $segment) => [
-                'id' => $segment->id,
-                'name' => $segment->name,
-                'type' => $segment->is_automatic ? 'Automatic' : 'Manual',
-                'customer_count' => (int) $segment->customers_count,
+            ->map(fn (Model $segment) => [
+                'id' => (string) $segment->getKey(),
+                'name' => (string) $segment->getAttribute('name'),
+                'type' => (bool) $segment->getAttribute('is_automatic') ? 'Automatic' : 'Manual',
+                'customer_count' => (int) $segment->getAttribute('customers_count'),
             ])
             ->all();
     }
@@ -84,12 +86,12 @@ class SegmentRebuildPage extends Page
     {
         $user = Filament::auth()->user();
         abort_unless($user !== null, 403);
-        Gate::forUser($user)->authorize('viewAny', Segment::class);
+        Gate::forUser($user)->authorize('viewAny', self::segmentModelClass());
 
-        /** @var Segment|null $segment */
+        $segmentModel = self::segmentModelClass();
         $segment = OwnerScopeConfigFactory::fromConfig('customers.owner')->enabled
-            ? OwnerWriteGuard::findOrFailForOwner(Segment::class, $segmentId, includeGlobal: false)
-            : Segment::find($segmentId);
+            ? OwnerWriteGuard::findOrFailForOwner($segmentModel, $segmentId, includeGlobal: false)
+            : $segmentModel::find($segmentId);
 
         if ($segment === null) {
             Notification::make()
@@ -100,7 +102,7 @@ class SegmentRebuildPage extends Page
             return;
         }
 
-        if (! $segment->is_automatic) {
+        if (! (bool) $segment->getAttribute('is_automatic')) {
             Notification::make()
                 ->title('Manual segments cannot be rebuilt')
                 ->warning()
@@ -117,7 +119,7 @@ class SegmentRebuildPage extends Page
         ]);
 
         Notification::make()
-            ->title("Segment '{$segment->name}' rebuild initiated")
+            ->title("Segment '" . (string) $segment->getAttribute('name') . "' rebuild initiated")
             ->success()
             ->send();
     }
@@ -126,9 +128,9 @@ class SegmentRebuildPage extends Page
     {
         $user = Filament::auth()->user();
         abort_unless($user !== null, 403);
-        Gate::forUser($user)->authorize('viewAny', Segment::class);
+        Gate::forUser($user)->authorize('viewAny', self::segmentModelClass());
 
-        $query = Segment::query()->where('is_automatic', true)->whereNull('deactivated_at');
+        $query = self::segmentModelClass()::query()->where('is_automatic', true)->whereNull('deactivated_at');
 
         if (OwnerScopeConfigFactory::fromConfig('customers.owner')->enabled) {
             $query = OwnerUiScope::apply($query, includeGlobal: false);
@@ -165,7 +167,7 @@ class SegmentRebuildPage extends Page
             return [];
         }
 
-        $owner = OwnerUiScope::resolveOwner(Segment::class);
+        $owner = OwnerUiScope::resolveOwner(self::segmentModelClass());
 
         if ($owner === null) {
             return [];
@@ -175,6 +177,14 @@ class SegmentRebuildPage extends Page
             '--owner-type' => $owner->getMorphClass(),
             '--owner-id' => (string) $owner->getKey(),
         ];
+    }
+
+    /**
+     * @return class-string<Model>
+     */
+    private static function segmentModelClass(): string
+    {
+        return ModelClassGuard::assertModelClass(app(SegmentationApi::class)->segmentModelClass());
     }
 
     protected function getHeaderActions(): array

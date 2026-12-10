@@ -6,7 +6,7 @@ namespace AIArmada\FilamentCustomers\Resources\CustomerResource\Schemas;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Customers\Enums\CustomerStatus;
-use AIArmada\Customers\Features\Segmentation\Actions\SyncManualSegmentMemberships;
+use AIArmada\Customers\Features\Segmentation\Api\SegmentationApi;
 use AIArmada\Customers\Models\Customer;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -108,7 +108,7 @@ final class CustomerForm
         }
 
         try {
-            app(SyncManualSegmentMemberships::class)->forCustomer($record, array_values(array_unique($ids)));
+            app(SegmentationApi::class)->syncManualMembershipsForCustomer((string) $record->getKey(), array_values(array_unique($ids)));
         } catch (AuthorizationException) {
             abort(403);
         }

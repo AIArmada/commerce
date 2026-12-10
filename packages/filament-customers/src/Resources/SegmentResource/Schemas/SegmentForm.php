@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\FilamentCustomers\Resources\SegmentResource\Schemas;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Customers\Enums\CustomerStatus;
 use AIArmada\Customers\Enums\SegmentType;
-use AIArmada\Customers\Features\Segmentation\Actions\SyncManualSegmentMemberships;
-use AIArmada\Customers\Features\Segmentation\Models\Segment;
+use AIArmada\Customers\Features\Segmentation\Api\SegmentationApi;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -50,13 +50,14 @@ final class SegmentForm
                                     ->required()
                                     ->maxLength(100)
                                     ->unique(ignoreRecord: true, modifyRuleUsing: function ($rule) {
-                                        $config = OwnerScopeConfigFactory::forModelClass(Segment::class);
+                                        $segmentClass = ModelClassGuard::assertModelClass(app(SegmentationApi::class)->segmentModelClass());
+                                        $config = OwnerScopeConfigFactory::forModelClass($segmentClass);
 
                                         if (! $config->enabled) {
                                             return $rule;
                                         }
 
-                                        $owner = OwnerUiScope::resolveOwner(Segment::class);
+                                        $owner = OwnerUiScope::resolveOwner($segmentClass);
 
                                         if ($owner !== null) {
                                             return $rule
@@ -157,7 +158,7 @@ final class SegmentForm
                                     ->multiple()
                                     ->searchable()
                                     ->helperText('For manual segments only')
-                                    ->saveRelationshipsUsing(function (Segment $record, ?array $state): void {
+                                    ->saveRelationshipsUsing(function (Model $record, ?array $state): void {
                                         static::syncManualCustomers($record, $state);
                                     }),
                             ])
@@ -171,7 +172,7 @@ final class SegmentForm
     /**
      * @param  array<int, mixed>|null  $state
      */
-    public static function syncManualCustomers(Segment $record, ?array $state): void
+    public static function syncManualCustomers(Model $record, ?array $state): void
     {
         static::ensureRecordOwnerScope($record);
 
@@ -182,13 +183,13 @@ final class SegmentForm
         }
 
         try {
-            app(SyncManualSegmentMemberships::class)->forSegment($record, array_values(array_unique($ids)));
+            app(SegmentationApi::class)->syncManualMembershipsForSegment((string) $record->getKey(), array_values(array_unique($ids)));
         } catch (AuthorizationException) {
             abort(403);
         }
     }
 
-    protected static function ensureRecordOwnerScope(Segment $record): ?Model
+    protected static function ensureRecordOwnerScope(Model $record): ?Model
     {
         $config = OwnerScopeConfigFactory::forModelClass($record::class);
         $owner = OwnerUiScope::resolveOwner($record::class);
@@ -203,7 +204,11 @@ final class SegmentForm
             return null;
         }
 
-        abort_unless($record->belongsToOwner($owner), 403);
+        abort_unless(
+            $record->getAttribute($config->ownerTypeColumn) === $owner->getMorphClass()
+            && (string) $record->getAttribute($config->ownerIdColumn) === (string) $owner->getKey(),
+            403
+        );
 
         return $owner;
     }

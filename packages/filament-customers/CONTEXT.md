@@ -42,7 +42,7 @@ keywords:
 
 ## Key surfaces
 - Resources: `CustomerResource`, `SegmentResource`
-- Actions/Services: `Pages/MergeCustomersPage` (calls `customers.Features.Identity.Actions.MergeCustomers` directly), customer and segment forms call the core `SaveCustomerDetails` and `SaveSegment` actions
+- Actions/Services: `Pages/MergeCustomersPage` (calls `customers.Features.Identity.Api.IdentityApi`), customer and segment forms call the core `IdentityApi` and `SegmentationApi` surfaces
 - Config `filament-customers.php`: `navigation`, `group`, `features`, `merge_customers`, `segment_rebuild`, `address_validation`, `resources`, `navigation_sort`, `customers`, `segments`
 
 ## Docs map

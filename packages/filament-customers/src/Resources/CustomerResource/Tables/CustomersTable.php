@@ -6,10 +6,10 @@ namespace AIArmada\FilamentCustomers\Resources\CustomerResource\Tables;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Customers\Enums\CustomerStatus;
-use AIArmada\Customers\Features\Identity\Actions\DeleteCustomer;
-use AIArmada\Customers\Features\Identity\Actions\SaveCustomerDetails;
-use AIArmada\Customers\Features\Segmentation\Models\Segment;
+use AIArmada\Customers\Features\Identity\Api\IdentityApi;
+use AIArmada\Customers\Features\Segmentation\Api\SegmentationApi;
 use AIArmada\Customers\Models\Customer;
 use AIArmada\FilamentCustomers\Resources\CustomerResource;
 use AIArmada\FilamentCustomers\Support\PrimaryEmailResolver;
@@ -27,6 +27,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\LazyCollection;
@@ -127,7 +128,7 @@ final class CustomersTable
                     DeleteBulkAction::make()->using(static function (DeleteBulkAction $action, Collection | LazyCollection $records): void {
                         foreach ($records as $record) {
                             try {
-                                if (! $record instanceof Customer || ! CustomerResource::canDelete($record) || ! app(DeleteCustomer::class)->execute($record)) {
+                                if (! $record instanceof Customer || ! CustomerResource::canDelete($record) || ! app(IdentityApi::class)->deleteCustomer((string) $record->getKey())) {
                                     $action->reportBulkProcessingFailure();
                                 }
                             } catch (Throwable $exception) {
@@ -145,7 +146,7 @@ final class CustomersTable
 
                             $records->each(function (Customer $record) use ($user): void {
                                 Gate::forUser($user)->authorize('update', $record);
-                                app(SaveCustomerDetails::class)->update($record, ['accepts_marketing' => true]);
+                                app(IdentityApi::class)->updateCustomer((string) $record->getKey(), ['accepts_marketing' => true]);
                             });
                         }),
                     BulkAction::make('opt_out_marketing')
@@ -157,7 +158,7 @@ final class CustomersTable
 
                             $records->each(function (Customer $record) use ($user): void {
                                 Gate::forUser($user)->authorize('update', $record);
-                                app(SaveCustomerDetails::class)->update($record, ['accepts_marketing' => false]);
+                                app(IdentityApi::class)->updateCustomer((string) $record->getKey(), ['accepts_marketing' => false]);
                             });
                         }),
                 ]),
@@ -187,10 +188,12 @@ final class CustomersTable
     }
 
     /**
-     * @return Builder<Segment>
+     * @return Builder<Model>
      */
     private static function segmentOptionsQuery(): Builder
     {
-        return OwnerUiScope::apply(Segment::query(), includeGlobal: false);
+        $segmentModel = ModelClassGuard::assertModelClass(app(SegmentationApi::class)->segmentModelClass());
+
+        return OwnerUiScope::apply($segmentModel::query(), includeGlobal: false);
     }
 }

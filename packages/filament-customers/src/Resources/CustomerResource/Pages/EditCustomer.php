@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCustomers\Resources\CustomerResource\Pages;
 
-use AIArmada\Customers\Features\Identity\Actions\DeleteCustomer;
-use AIArmada\Customers\Features\Identity\Actions\SaveCustomerDetails;
+use AIArmada\Customers\Features\Identity\Api\IdentityApi;
 use AIArmada\Customers\Models\Customer;
 use AIArmada\FilamentCustomers\Resources\CustomerResource;
 use Filament\Actions;
@@ -17,13 +16,16 @@ class EditCustomer extends EditRecord
 {
     protected static string $resource = CustomerResource::class;
 
+    /** @param array<string, mixed> $data */
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         if (! $record instanceof Customer) {
             throw new InvalidArgumentException('Invalid customer record.');
         }
 
-        return app(SaveCustomerDetails::class)->update($record, $data);
+        app(IdentityApi::class)->updateCustomer((string) $record->getKey(), $data);
+
+        return $record->refresh();
     }
 
     protected function getHeaderActions(): array
@@ -31,7 +33,7 @@ class EditCustomer extends EditRecord
         return [
             Actions\ViewAction::make(),
             Actions\DeleteAction::make()
-                ->using(fn (Customer $record): bool => app(DeleteCustomer::class)->execute($record)),
+                ->using(fn (Customer $record): bool => app(IdentityApi::class)->deleteCustomer((string) $record->getKey())),
         ];
     }
 }
