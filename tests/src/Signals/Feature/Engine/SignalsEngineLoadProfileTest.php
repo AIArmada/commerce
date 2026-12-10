@@ -17,6 +17,7 @@ use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalHourlyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\EngineRace;
 
@@ -29,6 +30,9 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
     $token = app(ManageSignalConsent::class)->grant($propertyId, 'load-profile-subject', ['analytics'], CarbonImmutable::now()->addDay());
     $seconds = max(5, min(300, (int) (getenv('SIGNALS_ENGINE_LOAD_SECONDS') ?: 5)));
     $resident = max(0, min(100000000, (int) (getenv('SIGNALS_ENGINE_RESIDENT_EVENTS') ?: 0)));
+    $hotPercent = max(0, min(100, (int) (getenv('SIGNALS_ENGINE_HOT_RESIDENT_PERCENT') ?: 0)));
+    $hotResident = (int) floor($resident * $hotPercent / 100);
+    $batchSize = max(1, min(100, (int) (getenv('SIGNALS_ENGINE_BATCH_SIZE') ?: 1)));
     $fixtureStarted = hrtime(true);
 
     if ($resident > 0) {
@@ -36,18 +40,29 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
         $table = DB::connection()->getQueryGrammar()->wrapTable((new SignalEvent)->getTable());
         $consentId = SignalConsent::query()->forOwner()->where('tracked_property_id', $propertyId)->where('status', 'granted')->where('subject_hash', app(ManageSignalConsent::class)->subjectHash($propertyId, 'load-profile-subject'))->sole()->id;
 
-        for ($offset = 0; $offset < $resident; $offset += 100000) {
-            DB::insert(
-                "INSERT INTO {$table} (id, tracked_property_id, owner_type, owner_id, consent_id, occurred_at, event_name, event_category, ingestion_source, idempotency_key, path, currency, created_at, updated_at)
-                SELECT uuidv7(), ?, ?, ?, ?, CAST(? AS timestamptz), 'page_view', 'page_view', 'browser', 'resident-' || n, '/load-profile', ?, CAST(? AS timestamptz), CAST(? AS timestamptz)
-                FROM generate_series(CAST(? AS bigint), CAST(? AS bigint)) AS n",
-                [$propertyId, $property->owner_type, $property->owner_id, $consentId, $hour->toIso8601String(), $property->currency, $hour->toIso8601String(), $hour->toIso8601String(), $offset + 1, min($resident, $offset + 100000)],
-            );
-        }
-
+        $offset = 0;
         $metrics = app(AggregateDailyMetrics::class);
-        $metrics->aggregateForDate($hour, $propertyId);
-        $metrics->aggregateForHour($hour, $propertyId);
+
+        foreach ([[$hour, $resident - $hotResident], [$hour->addDay(), $hotResident]] as [$fixtureHour, $size]) {
+            if ($size === 0) {
+                continue;
+            }
+
+            $end = $offset + $size;
+
+            for (; $offset < $end; $offset += 100000) {
+                DB::insert(
+                    "INSERT INTO {$table} (id, tracked_property_id, owner_type, owner_id, consent_id, occurred_at, event_name, event_category, ingestion_source, idempotency_key, path, currency, created_at, updated_at)
+                    SELECT uuidv7(), ?, ?, ?, ?, CAST(? AS timestamptz), 'page_view', 'page_view', 'browser', 'resident-' || n, '/load-profile', ?, CAST(? AS timestamptz), CAST(? AS timestamptz)
+                    FROM generate_series(CAST(? AS bigint), CAST(? AS bigint)) AS n",
+                    [$propertyId, $property->owner_type, $property->owner_id, $consentId, $fixtureHour->toIso8601String(), $property->currency, $fixtureHour->toIso8601String(), $fixtureHour->toIso8601String(), $offset + 1, min($end, $offset + 100000)],
+                );
+            }
+
+            $offset = $end;
+            $metrics->aggregateForDate($fixtureHour, $propertyId);
+            $metrics->aggregateForHour($fixtureHour, $propertyId);
+        }
     }
 
     $fixtureElapsed = (hrtime(true) - $fixtureStarted) / 1_000_000_000;
@@ -59,62 +74,111 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
     $done = static fn (string $dir): bool => count(glob($dir . '/producer-*.done') ?: []) === $producers;
     $pending = static fn (): bool => SignalInbox::query()->forOwner()->where('tracked_property_id', $propertyId)->where('status', 'pending')->exists();
     $workers = [];
+    $profileSql = static function (): Closure {
+        $groups = [];
+
+        if (getenv('SIGNALS_ENGINE_PROFILE_SQL') === '1') {
+            DB::listen(static function (QueryExecuted $event) use (&$groups): void {
+                $verb = strtolower((string) strtok(ltrim($event->sql), ' '));
+                preg_match('/\\b(?:from|into|update)\\s+"?([a-zA-Z0-9_]+)"?/i', $event->sql, $match);
+                $key = $verb . ':' . ($match[1] ?? 'other');
+                $groups[$key] ??= ['count' => 0, 'milliseconds' => 0.0];
+                $groups[$key]['count']++;
+                $groups[$key]['milliseconds'] += (float) $event->time;
+            });
+        }
+
+        return static function () use (&$groups): array {
+            uasort($groups, static fn (array $a, array $b): int => $b['milliseconds'] <=> $a['milliseconds']);
+
+            return ['count' => array_sum(array_column($groups, 'count')), 'milliseconds' => round(array_sum(array_column($groups, 'milliseconds')), 3), 'top_groups' => array_slice($groups, 0, 12, true)];
+        };
+    };
 
     for ($producer = 0; $producer < $producers; $producer++) {
-        $workers['producer-' . $producer] = static function (string $dir) use ($propertyId, $token, $producer, $producers, $rate, $perProducer, $burstPerProducer): array {
+        $workers['producer-' . $producer] = static function (string $dir) use ($propertyId, $token, $producer, $producers, $rate, $perProducer, $burstPerProducer, $batchSize, $profileSql): array {
             $property = TrackedProperty::query()->forOwner()->findOrFail($propertyId);
             $accept = app(AcceptSignalInbox::class);
+            $sql = $profileSql();
             $start = hrtime(true);
+            $steadyElapsed = 0.0;
             $latencies = [];
             $arrivalLatencies = [];
             $burstLatencies = [];
 
-            for ($i = 0; $i < $perProducer + $burstPerProducer; $i++) {
-                $scheduled = $start + (int) (min($i, $perProducer) * $producers / $rate * 1_000_000_000);
+            for ($i = 0; $i < $perProducer + $burstPerProducer;) {
+                $size = min($batchSize, $i < $perProducer ? $perProducer - $i : $perProducer + $burstPerProducer - $i);
+                $scheduled = $start + (int) (min($i + $size - 1, $perProducer) * $producers / $rate * 1_000_000_000);
                 $remaining = $scheduled - hrtime(true);
 
                 if ($remaining > 0) {
                     usleep((int) ($remaining / 1000));
                 }
 
-                $before = hrtime(true);
-                $receipt = $accept->accept($property, [
-                    'event_name' => 'page_view',
-                    'event_category' => 'page_view',
-                    'consent_token' => $token,
-                    'idempotency_key' => 'profile-' . $producer . '-' . $i,
-                    'anonymous_id' => 'visitor-' . $producer . '-' . intdiv($i, 20),
-                    'session_identifier' => 'session-' . $producer . '-' . intdiv($i, 20),
-                    'path' => '/load-profile',
-                ], false);
+                $payloads = [];
 
-                if ($receipt['status'] !== 'pending' || $receipt['duplicate'] || $receipt['receipt_id'] === null) {
-                    throw new RuntimeException('The load profile did not durably accept a unique event.');
+                for ($j = $i; $j < $i + $size; $j++) {
+                    $payloads[] = [
+                        'event_name' => 'page_view',
+                        'event_category' => 'page_view',
+                        'consent_token' => $token,
+                        'idempotency_key' => 'profile-' . $producer . '-' . $j,
+                        'anonymous_id' => 'visitor-' . $producer . '-' . intdiv($j, 20),
+                        'session_identifier' => 'session-' . $producer . '-' . intdiv($j, 20),
+                        'path' => '/load-profile',
+                    ];
                 }
 
+                $before = hrtime(true);
+                $receipts = $batchSize === 1
+                    ? [$accept->accept($property, $payloads[0], false)]
+                    : $accept->acceptBatch($property, $payloads, false);
                 $after = hrtime(true);
-                $latencies[] = ($after - $before) / 1_000_000;
-                $arrivalLatencies[] = ($after - $scheduled) / 1_000_000;
 
-                if ($i >= $perProducer) {
-                    $burstLatencies[] = ($after - $scheduled) / 1_000_000;
+                foreach ($receipts as $index => $receipt) {
+                    if ($receipt['status'] !== 'pending' || ($receipt['duplicate'] ?? true) || ($receipt['receipt_id'] ?? null) === null) {
+                        throw new RuntimeException('The load profile did not durably accept a unique event.');
+                    }
+
+                    $arrivalAt = $start + (int) (min($i + $index, $perProducer) * $producers / $rate * 1_000_000_000);
+                    $latencies[] = ($after - $before) / 1_000_000;
+                    $arrivalLatencies[] = ($after - $arrivalAt) / 1_000_000;
+
+                    if ($i >= $perProducer) {
+                        $burstLatencies[] = ($after - $arrivalAt) / 1_000_000;
+                    }
+                }
+
+                if (count($receipts) !== $size) {
+                    throw new RuntimeException('The load profile returned incomplete batch receipts.');
+                }
+
+                $i += $size;
+
+                if ($i === $perProducer) {
+                    $steadyElapsed = ($after - $start) / 1_000_000_000;
                 }
             }
 
             file_put_contents($dir . '/producer-' . $producer . '.done', '1');
 
-            return ['service_ms' => $latencies, 'arrival_ms' => $arrivalLatencies, 'burst_ms' => $burstLatencies, 'elapsed_seconds' => (hrtime(true) - $start) / 1_000_000_000];
+            return ['service_ms' => $latencies, 'arrival_ms' => $arrivalLatencies, 'burst_ms' => $burstLatencies, 'elapsed_seconds' => (hrtime(true) - $start) / 1_000_000_000, 'steady_elapsed_seconds' => $steadyElapsed, 'sql' => $sql()];
         };
     }
 
     for ($worker = 0; $worker < 2; $worker++) {
-        $workers['consumer-' . $worker] = static function (string $dir) use ($done, $pending, $seconds): int {
+        $workers['consumer-' . $worker] = static function (string $dir) use ($done, $pending, $seconds, $profileSql): array {
+            $sql = $profileSql();
             $processed = 0;
+            $skipped = 0;
+            $retried = 0;
             $deadline = microtime(true) + $seconds + 120;
 
             do {
                 $result = app(ProcessSignalInbox::class)->run(64);
                 $processed += $result['processed'];
+                $skipped += $result['skipped'];
+                $retried += $result['retried'];
 
                 if ($result['processed'] === 0) {
                     usleep(10000);
@@ -125,11 +189,12 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
                 }
             } while (! $done($dir) || $pending());
 
-            return $processed;
+            return ['processed' => $processed, 'skipped' => $skipped, 'retried' => $retried, 'finished_at' => hrtime(true), 'sql' => $sql()];
         };
     }
 
-    $workers['projection'] = static function (string $dir) use ($done, $pending, $propertyId, $seconds): int {
+    $workers['projection'] = static function (string $dir) use ($done, $pending, $propertyId, $seconds, $profileSql): array {
+        $sql = $profileSql();
         $processed = 0;
         $deadline = microtime(true) + $seconds + 120;
 
@@ -146,10 +211,11 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
 
         file_put_contents($dir . '/projection.done', '1');
 
-        return $processed;
+        return ['processed' => $processed, 'finished_at' => hrtime(true), 'sql' => $sql()];
     };
 
-    $workers['dashboard'] = static function (string $dir) use ($propertyId, $seconds): array {
+    $workers['dashboard'] = static function (string $dir) use ($propertyId, $seconds, $profileSql): array {
+        $sql = $profileSql();
         $dashboard = app(DashboardRead::class);
         $uncached = [];
         $warm = [];
@@ -171,7 +237,7 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
             usleep(200000);
         } while (is_file($dir . '/projection.done') === false);
 
-        return ['uncached_ms' => $uncached, 'warm_ms' => $warm];
+        return ['uncached_ms' => $uncached, 'warm_ms' => $warm, 'sql' => $sql()];
     };
 
     $profileStarted = hrtime(true);
@@ -186,6 +252,7 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
     $arrival = [];
     $burst = [];
     $elapsed = 0.0;
+    $steadyElapsed = 0.0;
 
     for ($producer = 0; $producer < $producers; $producer++) {
         $result = $results['producer-' . $producer];
@@ -193,6 +260,7 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
         $arrival = [...$arrival, ...$result['arrival_ms']];
         $burst = [...$burst, ...$result['burst_ms']];
         $elapsed = max($elapsed, $result['elapsed_seconds']);
+        $steadyElapsed = max($steadyElapsed, $result['steady_elapsed_seconds']);
     }
 
     $counts = [
@@ -208,10 +276,16 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
         $sizes[$model->getTable()] = (int) (DB::selectOne('SELECT pg_total_relation_size(CAST(? AS regclass)) AS bytes', [$model->getTable()])->bytes ?? 0);
     }
 
+    $steadyRate = ($perProducer * $producers) / $steadyElapsed;
+    $processedRate = $total / $profileElapsed;
     $profile = [
         'daily_rate_model' => $dailyRate,
         'scheduled_events_per_second' => round($rate, 3),
         'steady_seconds' => $seconds,
+        'batch_size' => $batchSize,
+        'steady_acceptance_events_per_second' => round($steadyRate, 3),
+        'effective_processed_events_per_second' => round($processedRate, 3),
+        'arrival_and_drain_rate_met' => $steadyRate >= $rate && $processedRate >= $rate,
         'producers' => $producers,
         'consumers' => 2,
         'projection_workers' => 1,
@@ -219,9 +293,16 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
         'burst_events' => $burstPerProducer * $producers,
         'accepted_events' => $total,
         'resident_fixture_events' => $resident,
+        'hot_resident_fixture_events' => $hotResident,
         'resident_fixture_elapsed_seconds' => round($fixtureElapsed, 3),
         'producer_elapsed_seconds' => round($elapsed, 3),
         'profile_elapsed_seconds' => round($profileElapsed, 3),
+        'inbox_finished_seconds' => round((max($results['consumer-0']['finished_at'], $results['consumer-1']['finished_at']) - $profileStarted) / 1_000_000_000, 3),
+        'projection_finished_seconds' => round(($results['projection']['finished_at'] - $profileStarted) / 1_000_000_000, 3),
+        'post_producer_drain_seconds' => round(max(0, $profileElapsed - $elapsed), 3),
+        'inbox_skipped_claims' => $results['consumer-0']['skipped'] + $results['consumer-1']['skipped'],
+        'inbox_retries' => $results['consumer-0']['retried'] + $results['consumer-1']['retried'],
+        'sql_profiles' => array_map(static fn (array $worker): array => $worker['sql'], $results),
         'acceptance_samples' => count($acceptance),
         'dashboard_samples' => count($results['dashboard']['uncached_ms']),
         'acceptance_p95_ms' => $p95($acceptance),
@@ -242,12 +323,16 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
     fwrite(STDOUT, 'SIGNALS_LOAD_PROFILE ' . json_encode($profile, JSON_THROW_ON_ERROR) . PHP_EOL);
 
     expect($counts)->toBe(['receipts' => $total, 'processed' => $total, 'events' => $total + $resident, 'daily' => $total + $resident, 'hourly' => $total + $resident])
-        ->and($results['consumer-0'] + $results['consumer-1'])->toBe($total)
-        ->and($results['projection'])->toBe($total)
+        ->and($results['consumer-0']['processed'] + $results['consumer-1']['processed'])->toBe($total)
+        ->and($results['projection']['processed'])->toBe($total)
         ->and($pending())->toBeFalse()
         ->and(SignalProjectionWork::query()->forOwner()->where('tracked_property_id', $propertyId)->exists())->toBeFalse()
         ->and(count($acceptance))->toBe($total)
         ->and(count($results['dashboard']['uncached_ms']))->toBeGreaterThan(0)
         ->and($profile['acceptance_p95_ms'])->toBeLessThanOrEqual(100.0)
         ->and($profile['dashboard_uncached_p95_ms'])->toBeLessThanOrEqual(500.0);
+
+    if (getenv('SIGNALS_ENGINE_REQUIRE_RATE') === '1') {
+        expect($profile['arrival_and_drain_rate_met'])->toBeTrue();
+    }
 })->with([1000000, 10000000]);
