@@ -68,12 +68,12 @@ final readonly class SendEmailAction
     /**
      * @param  array<string, mixed>  $data
      */
-    private static function sendEmail(Doc $record, array $data, ?DeliveryApi $deliveryApi = null): void
+    private static function sendEmail(Doc $record, array $data, DeliveryApi $deliveryApi): void
     {
         DocsOwnerScope::assertCanMutateRecord($record, 'Document not found.');
 
         try {
-            ($deliveryApi ?? app(DeliveryApi::class))->sendDocumentEmail(
+            $deliveryApi->sendDocumentEmail(
                 docId: (string) $record->getKey(),
                 recipientEmail: $data['to'],
                 recipientName: self::getRecipientName($record),

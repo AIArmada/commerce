@@ -199,7 +199,9 @@ it('handles email failures and pushes an error notification to the session', fun
         ],
     ]);
 
-    app()->bind(DeliveryApi::class, fn (): DeliveryApi => new class implements DeliveryApi
+    $method = new ReflectionMethod(SendEmailAction::class, 'sendEmail');
+
+    $method->invoke(null, $doc, ['to' => 'to@example.test'], new class implements DeliveryApi
     {
         public function emailTemplateModelClass(): string
         {
@@ -230,10 +232,6 @@ it('handles email failures and pushes an error notification to the session', fun
             throw new Exception('fail');
         }
     });
-
-    $method = new ReflectionMethod(SendEmailAction::class, 'sendEmail');
-
-    $method->invoke(null, $doc, ['to' => 'to@example.test']);
 
     $notifications = sent_filament_notifications();
     expect($notifications)->not()->toBeEmpty();
