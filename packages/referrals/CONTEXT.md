@@ -54,7 +54,7 @@ keywords:
 - Persistence: `DeleteReferralDependents`, `ReferralRewardContextMapper`
 - Support: `ReferralDatabase`, `ReferralProgramGuard`, `ReferralRewardSpecValidator`
 - Fulfilment: manual, vouchers, affiliates cash, rewards points; unavailable drivers fail closed.
-- Config `referrals.php`: `database` (`tables.programs`, `tables.invites`, `tables.rewards`), `defaults` (`currency`, `invite_expiry_days`, `token_length`), `owner`, `fulfillment` (`default_driver`, `drivers.*`)
+- Config `referrals.php`: `defaults` (`currency`, `invite_expiry_days`, `token_length`), `owner`, `fulfillment` (`default_driver`, `drivers.*`); table names are canonical literals (`referral_programs`, `referral_invites`, `referral_rewards`)
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

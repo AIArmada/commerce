@@ -3,14 +3,6 @@
 declare(strict_types=1);
 
 return [
-    'database' => [
-        'tables' => [
-            'programs' => 'referral_programs',
-            'invites' => 'referral_invites',
-            'rewards' => 'referral_rewards',
-        ],
-    ],
-
     'defaults' => [
         'currency' => 'MYR',
         'invite_expiry_days' => 30,

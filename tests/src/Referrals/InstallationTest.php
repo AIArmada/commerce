@@ -21,11 +21,10 @@ test('package config merges and migrations run', function (): void {
     $ranMigrations = $migrator->getRepository()->getRan();
     $missingMigrations = array_diff($migrationNames, $ranMigrations);
 
-    expect(config('referrals.database.tables.programs'))->toBe('referral_programs')
-        ->and($migrationNames)->not->toBeEmpty()
+    expect($migrationNames)->not->toBeEmpty()
         ->and($missingMigrations)->toBeEmpty();
 
-    foreach (config('referrals.database.tables') as $table) {
+    foreach (['referral_programs', 'referral_invites', 'referral_rewards'] as $table) {
         expect(Schema::hasTable($table))->toBeTrue();
     }
 });

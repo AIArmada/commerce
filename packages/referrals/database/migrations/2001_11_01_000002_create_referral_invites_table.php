@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('referrals.database.tables.invites', 'referral_invites'), function (Blueprint $table): void {
+        Schema::create('referral_invites', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('program_id')->index();
             $table->nullableUuidMorphs('referrer');

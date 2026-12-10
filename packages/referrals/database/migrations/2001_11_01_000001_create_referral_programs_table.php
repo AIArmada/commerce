@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create(config('referrals.database.tables.programs', 'referral_programs'), function (Blueprint $table): void {
+        Schema::create('referral_programs', function (Blueprint $table): void {
             $table->uuid('id')->primary();
 
             $ownerTypeColumn = (string) config('referrals.owner.owner_type_column', 'owner_type');

@@ -8,11 +8,10 @@ The complete file is `config/referrals.php`. Every setting below is read by the 
 
 ## Database
 
-| Key | Default | Purpose |
-| --- | --- | --- |
-| `referrals.database.tables.programs` | `referral_programs` | Configurable program table. |
-| `referrals.database.tables.invites` | `referral_invites` | Configurable invite table. |
-| `referrals.database.tables.rewards` | `referral_rewards` | Configurable reward-intent table. |
+Table names are canonical literals shared by the models, relations, and migrations (`referral_programs`, `referral_invites`, `referral_rewards`). There is no `database` config section and no table remapping.
+
+> [!warning]
+> Breaking change: installs that published the old `referrals.database.tables.*` keys must rename their tables to the canonical names (or point a connection prefix at them) before upgrading. The published config keys are ignored and removed.
 
 Programs, invites, and rewards must resolve to the same database connection. Referral actions fail closed before writing when they do not, and the optional voucher, affiliates, and rewards rails also require their local records on that connection so the outer referral transaction remains atomic.
 
