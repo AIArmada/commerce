@@ -7,6 +7,7 @@ namespace AIArmada\Customers\Features\Segmentation\Actions;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Customers\Models\Customer;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
 final readonly class TransferCustomerGroupMemberships
@@ -41,13 +42,15 @@ final readonly class TransferCustomerGroupMemberships
             $attach = [];
 
             foreach ($source->groups()->get() as $group) {
-                if ($group->owner_type !== $target->owner_type || $group->owner_id !== $target->owner_id) {
+                if ($group->getAttribute('owner_type') !== $target->owner_type || $group->getAttribute('owner_id') !== $target->owner_id) {
                     throw new InvalidArgumentException('Cannot transfer a group outside the target owner context.');
                 }
 
+                $pivot = $group->getRelation('pivot');
+
                 $attach[$group->getKey()] = [
-                    'role' => $group->pivot->role ?? 'member',
-                    'joined_at' => $group->pivot->joined_at ?? CarbonImmutable::now(),
+                    'role' => ($pivot instanceof Model ? $pivot->getAttribute('role') : null) ?? 'member',
+                    'joined_at' => ($pivot instanceof Model ? $pivot->getAttribute('joined_at') : null) ?? CarbonImmutable::now(),
                 ];
             }
 

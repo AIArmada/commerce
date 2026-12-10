@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\Customers\Models;
 
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
@@ -25,7 +25,7 @@ use AIArmada\Customers\Enums\CustomerStatus;
 use AIArmada\Customers\Events\CustomerCreated;
 use AIArmada\Customers\Events\CustomerUpdated;
 use AIArmada\Customers\Features\Identity\Api\CustomerDependentsCleaner;
-use AIArmada\Customers\Runtime\CustomerNoteRelationModel;
+use AIArmada\Customers\Features\Identity\Api\IdentityApi;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -70,14 +70,10 @@ use Spatie\Tags\HasTags;
  * @property-read Model|null $user
  * @property-read Model|null $person
  * @property-read Model|null $owner
- * @property-read Collection<int, Address> $addresses
- * @property-read Collection<int, RelatedSegment> $segments
- * @property-read Collection<int, RelatedCustomerNote> $notes
- * @property-read Collection<int, RelatedCustomerGroup> $groups
- *
- * @phpstan-type RelatedCustomerNote \AIArmada\Customers\Features\Identity\Models\CustomerNote
- * @phpstan-type RelatedCustomerGroup \AIArmada\Customers\Features\Segmentation\Models\CustomerGroup
- * @phpstan-type RelatedSegment \AIArmada\Customers\Features\Segmentation\Models\Segment
+ * @property-read Collection<int, Model> $addresses
+ * @property-read Collection<int, Model> $segments
+ * @property-read Collection<int, Model> $notes
+ * @property-read Collection<int, Model> $groups
  */
 class Customer extends Model implements Auditable, HasMedia
 {
@@ -333,11 +329,11 @@ class Customer extends Model implements Auditable, HasMedia
     /**
      * Get the customer's notes.
      *
-     * @return HasMany<RelatedCustomerNote, $this>
+     * @return HasMany<Model, $this>
      */
     public function notes(): HasMany
     {
-        return $this->hasMany(app(CustomerNoteRelationModel::class)->note(), 'customer_id')->latest();
+        return $this->hasMany(ModelClassGuard::assertModelClass(app(IdentityApi::class)->customerNoteModelClass()), 'customer_id')->latest();
     }
 
     public function registerMediaCollections(): void

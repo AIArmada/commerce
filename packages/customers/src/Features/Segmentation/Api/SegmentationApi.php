@@ -8,7 +8,11 @@ use AIArmada\Customers\Data\SegmentData;
 
 interface SegmentationApi
 {
+    /** @return class-string */
     public function segmentModelClass(): string;
+
+    /** @return class-string */
+    public function groupModelClass(): string;
 
     /** @param array<string, mixed> $attributes */
     public function createSegment(array $attributes): SegmentData;

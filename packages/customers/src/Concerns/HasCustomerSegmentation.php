@@ -4,25 +4,23 @@ declare(strict_types=1);
 
 namespace AIArmada\Customers\Concerns;
 
-use AIArmada\Customers\Runtime\SegmentationRelationModels;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use AIArmada\Customers\Features\Segmentation\Api\SegmentationApi;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
-/**
- * @phpstan-type RelatedCustomerGroup \AIArmada\Customers\Features\Segmentation\Models\CustomerGroup
- * @phpstan-type RelatedSegment \AIArmada\Customers\Features\Segmentation\Models\Segment
- */
 trait HasCustomerSegmentation
 {
     /**
      * Get the customer's segments.
      *
-     * @return BelongsToMany<RelatedSegment, $this>
+     * @return BelongsToMany<Model, $this>
      */
     public function segments(): BelongsToMany
     {
         return $this->belongsToMany(
-            app(SegmentationRelationModels::class)->segment(),
+            ModelClassGuard::assertModelClass(app(SegmentationApi::class)->segmentModelClass()),
             'customer_segment_customer',
             'customer_id',
             'segment_id',
@@ -32,12 +30,12 @@ trait HasCustomerSegmentation
     /**
      * Get the customer's group memberships.
      *
-     * @return BelongsToMany<RelatedCustomerGroup, $this>
+     * @return BelongsToMany<Model, $this>
      */
     public function groups(): BelongsToMany
     {
         return $this->belongsToMany(
-            app(SegmentationRelationModels::class)->group(),
+            ModelClassGuard::assertModelClass(app(SegmentationApi::class)->groupModelClass()),
             'customer_group_members',
             'customer_id',
             'group_id',

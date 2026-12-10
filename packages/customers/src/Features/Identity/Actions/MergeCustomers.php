@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Customers\Features\Identity\Actions;
 
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
+use AIArmada\Addressing\Contracts\AddressAttachmentWriter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Contacting\Features\ContactMethods\Actions\MoveContactMethodAction;
@@ -14,6 +13,7 @@ use AIArmada\Customers\Events\CustomerUpdated;
 use AIArmada\Customers\Features\Identity\Models\CustomerNote;
 use AIArmada\Customers\Features\Segmentation\Api\CustomerMembershipTransfer;
 use AIArmada\Customers\Models\Customer;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -23,6 +23,7 @@ final readonly class MergeCustomers
         private MoveContactMethodAction $moveContactMethod,
         private MoveSocialProfileAction $moveSocialProfile,
         private CustomerMembershipTransfer $membershipTransfer,
+        private AddressAttachmentWriter $addresses,
     ) {}
 
     public function execute(Customer $target, Customer $source): Customer
@@ -100,34 +101,45 @@ final readonly class MergeCustomers
         $source->loadMissing('addresses');
 
         foreach ($source->addresses as $address) {
-            $pivot = $address->pivot;
+            $pivot = $address->getRelation('pivot');
 
-            if (! $pivot instanceof Addressable) {
+            if (! $pivot instanceof Model) {
                 continue;
             }
 
-            $type = (string) $pivot->type;
+            $type = (string) $pivot->getAttribute('type');
             $targetHasPrimary[$type] ??= $target->primaryAddress($type) !== null;
 
             $duplicate = $this->findDuplicateAddress($target, $address, $type);
 
-            if ($duplicate instanceof Address) {
-                if ((bool) $pivot->is_primary && ! $targetHasPrimary[$type]) {
-                    $target->setPrimaryAddress($duplicate, type: $type);
+            if ($duplicate !== null) {
+                if ((bool) $pivot->getAttribute('is_primary') && ! $targetHasPrimary[$type]) {
+                    $this->addresses->setPrimary(
+                        (string) $duplicate->getKey(),
+                        $target->getMorphClass(),
+                        (string) $target->getKey(),
+                        $type,
+                    );
+                    $target->unsetRelation('addresses');
+                    $target->unsetRelation('addressAttachments');
                     $targetHasPrimary[$type] = true;
                 }
 
                 continue;
             }
 
-            $isPrimary = (bool) $pivot->is_primary && ! $targetHasPrimary[$type];
+            $isPrimary = (bool) $pivot->getAttribute('is_primary') && ! $targetHasPrimary[$type];
 
-            $target->attachAddress(
-                address: $address,
-                type: $type,
-                isPrimary: $isPrimary,
-                label: $pivot->label ?? $address->label,
+            $this->addresses->attach(
+                (string) $address->getKey(),
+                $target->getMorphClass(),
+                (string) $target->getKey(),
+                $type,
+                $isPrimary,
+                $this->stringAttribute($pivot, 'label') ?? $this->stringAttribute($address, 'label'),
             );
+            $target->unsetRelation('addresses');
+            $target->unsetRelation('addressAttachments');
 
             if ($isPrimary) {
                 $targetHasPrimary[$type] = true;
@@ -135,15 +147,15 @@ final readonly class MergeCustomers
         }
     }
 
-    private function findDuplicateAddress(Customer $customer, Address $address, string $type): ?Address
+    private function findDuplicateAddress(Customer $customer, Model $address, string $type): ?Model
     {
         $countryCode = $this->resolveAddressCountryCode($address);
 
         $query = $customer->addresses()
             ->wherePivot('type', $type)
-            ->where('line1', $address->line1)
-            ->where('city', $address->city)
-            ->where('postcode', $address->postcode);
+            ->where('line1', $address->getAttribute('line1'))
+            ->where('city', $address->getAttribute('city'))
+            ->where('postcode', $address->getAttribute('postcode'));
 
         if ($countryCode === null) {
             $query->whereNull('country_code');
@@ -151,16 +163,16 @@ final readonly class MergeCustomers
             $query->where('country_code', $countryCode);
         }
 
-        if ($address->line2 === null) {
+        if ($this->stringAttribute($address, 'line2') === null) {
             $query->whereNull('line2');
         } else {
-            $query->where('line2', $address->line2);
+            $query->where('line2', $address->getAttribute('line2'));
         }
 
-        if ($address->state === null) {
+        if ($this->stringAttribute($address, 'state') === null) {
             $query->whereNull('state');
         } else {
-            $query->where('state', $address->state);
+            $query->where('state', $address->getAttribute('state'));
         }
 
         return $query->first();
@@ -186,7 +198,10 @@ final readonly class MergeCustomers
 
     private function assertNotesShareOwner(Customer $source, Customer $target): void
     {
-        $notes = $source->notes()->withoutOwnerScope()->cursor();
+        $notes = CustomerNote::query()
+            ->withoutOwnerScope()
+            ->where('customer_id', $source->getKey())
+            ->cursor();
 
         foreach ($notes as $note) {
             if (! $this->noteSharesOwnerWithTarget($note, $target)) {
@@ -200,22 +215,32 @@ final readonly class MergeCustomers
         $source->notes()->update(['customer_id' => $target->id]);
     }
 
-    private function noteSharesOwnerWithTarget(CustomerNote $note, Customer $target): bool
+    private function noteSharesOwnerWithTarget(Model $note, Customer $target): bool
     {
+        $noteOwnerType = $note->getAttribute('owner_type');
+        $noteOwnerId = $note->getAttribute('owner_id');
+
         if ($target->owner_type === null && $target->owner_id === null) {
-            return $note->owner_type === null && $note->owner_id === null;
+            return $noteOwnerType === null && $noteOwnerId === null;
         }
 
-        return $note->owner_type === $target->owner_type
-            && (string) $note->owner_id === (string) $target->owner_id;
+        return $noteOwnerType === $target->owner_type
+            && (string) $noteOwnerId === (string) $target->owner_id;
     }
 
-    private function resolveAddressCountryCode(Address $address): ?string
+    private function resolveAddressCountryCode(Model $address): ?string
     {
-        $countryCode = $this->cleanString($address->country_code ?? null)
-            ?? $this->cleanString($address->country ?? null);
+        $countryCode = $this->cleanString($address->getAttribute('country_code'))
+            ?? $this->cleanString($address->getAttribute('country'));
 
         return $countryCode === null ? null : mb_strtoupper($countryCode);
+    }
+
+    private function stringAttribute(Model $model, string $key): ?string
+    {
+        $value = $model->getAttribute($key);
+
+        return is_string($value) ? $value : null;
     }
 
     private function cleanString(mixed $value): ?string

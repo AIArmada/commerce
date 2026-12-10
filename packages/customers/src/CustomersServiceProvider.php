@@ -4,21 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Customers;
 
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
-use AIArmada\CommerceSupport\Contracts\Payment\PaymentSubjectResolverInterface;
-use AIArmada\Customers\Features\Identity\EntryPoints\Policies\CustomerNotePolicy;
-use AIArmada\Customers\Features\Identity\Models\CustomerNote;
-use AIArmada\Customers\Features\Identity\Services\CustomersPaymentSubjectDriver;
-use AIArmada\Customers\Features\Segmentation\EntryPoints\Commands\RebuildSegmentsCommand;
-use AIArmada\Customers\Features\Segmentation\EntryPoints\Policies\CustomerGroupPolicy;
-use AIArmada\Customers\Features\Segmentation\EntryPoints\Policies\SegmentPolicy;
-use AIArmada\Customers\Features\Segmentation\Models\CustomerGroup;
-use AIArmada\Customers\Features\Segmentation\Models\Segment;
 use AIArmada\Customers\Models\Customer;
 use AIArmada\Customers\Platform\ExtensionRegistry;
 use AIArmada\Customers\Platform\FeatureCatalog;
 use AIArmada\Customers\Platform\FeatureModule;
-use AIArmada\Customers\Policies\AddressPolicy;
 use AIArmada\Customers\Policies\CustomerPolicy;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
@@ -45,11 +34,6 @@ class CustomersServiceProvider extends PackageServiceProvider
             $module->register($this->app);
             $this->modules[] = $module;
         }
-
-        $this->app->booted(function (): void {
-            $this->app->make(PaymentSubjectResolverInterface::class)
-                ->register($this->app->make(CustomersPaymentSubjectDriver::class));
-        });
     }
 
     public function configurePackage(Package $package): void
@@ -59,8 +43,7 @@ class CustomersServiceProvider extends PackageServiceProvider
             ->hasConfigFile('customers')
             ->runsMigrations()
             ->discoversMigrations()
-            ->hasTranslations()
-            ->hasCommand(RebuildSegmentsCommand::class);
+            ->hasTranslations();
     }
 
     public function packageBooted(): void
@@ -70,9 +53,5 @@ class CustomersServiceProvider extends PackageServiceProvider
         }
 
         Gate::policy(Customer::class, CustomerPolicy::class);
-        Gate::policy(Segment::class, SegmentPolicy::class);
-        Gate::policy(Address::class, AddressPolicy::class);
-        Gate::policy(CustomerNote::class, CustomerNotePolicy::class);
-        Gate::policy(CustomerGroup::class, CustomerGroupPolicy::class);
     }
 }

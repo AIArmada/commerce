@@ -9,6 +9,7 @@ use AIArmada\Customers\Features\Segmentation\Actions\RebuildAllSegments;
 use AIArmada\Customers\Features\Segmentation\Actions\SaveSegment;
 use AIArmada\Customers\Features\Segmentation\Actions\SyncManualSegmentMemberships;
 use AIArmada\Customers\Features\Segmentation\Api\SegmentationApi;
+use AIArmada\Customers\Features\Segmentation\Models\CustomerGroup;
 use AIArmada\Customers\Features\Segmentation\Models\Segment;
 use AIArmada\Customers\Models\Customer;
 
@@ -24,6 +25,11 @@ final readonly class EloquentSegmentationApi implements SegmentationApi
     public function segmentModelClass(): string
     {
         return Segment::class;
+    }
+
+    public function groupModelClass(): string
+    {
+        return CustomerGroup::class;
     }
 
     public function createSegment(array $attributes): SegmentData

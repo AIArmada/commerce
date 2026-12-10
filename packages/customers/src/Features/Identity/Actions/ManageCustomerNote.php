@@ -26,7 +26,9 @@ final readonly class ManageCustomerNote
 
             $data['created_by'] = $authorId;
 
-            $note = $locked->notes()->make($data);
+            $note = new CustomerNote;
+            $note->customer_id = $locked->getKey();
+            $note->fill($data);
 
             if (! $note->save()) {
                 throw new RuntimeException('Customer note creation was cancelled.');
@@ -85,7 +87,11 @@ final readonly class ManageCustomerNote
             OwnerWriteGuard::findOrFailForOwner(CustomerNote::class, $note->getKey());
         }
 
-        $locked = $customer->notes()->whereKey($note->getKey())->lockForUpdate()->first();
+        $locked = CustomerNote::query()
+            ->where('customer_id', $customer->getKey())
+            ->whereKey($note->getKey())
+            ->lockForUpdate()
+            ->first();
 
         if ($locked === null || $locked->owner_type !== $customer->owner_type || $locked->owner_id !== $customer->owner_id) {
             throw new AuthorizationException('Note does not belong to this customer and owner.');

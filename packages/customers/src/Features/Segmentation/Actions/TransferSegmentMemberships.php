@@ -40,7 +40,7 @@ final readonly class TransferSegmentMemberships
             $ids = [];
 
             foreach ($source->segments()->get() as $segment) {
-                if ($segment->owner_type !== $target->owner_type || $segment->owner_id !== $target->owner_id) {
+                if ($segment->getAttribute('owner_type') !== $target->owner_type || $segment->getAttribute('owner_id') !== $target->owner_id) {
                     throw new InvalidArgumentException('Cannot transfer a segment outside the target owner context.');
                 }
 

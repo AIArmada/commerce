@@ -9,6 +9,7 @@ use AIArmada\Customers\Data\CustomerNoteData;
 
 interface IdentityApi
 {
+    /** @return class-string */
     public function customerNoteModelClass(): string;
 
     /** @param array<string, mixed> $attributes */
