@@ -6,6 +6,7 @@ namespace AIArmada\Ticketing\Features\Passes\Queries;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Seating\Contracts\SeatingMode;
 use AIArmada\Ticketing\Data\PassIssuanceContext;
 use AIArmada\Ticketing\Features\Passes\Actions\DeletePass;
@@ -18,7 +19,7 @@ use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use AIArmada\Ticketing\Features\Passes\Models\PassHolder;
 use AIArmada\Ticketing\Features\Passes\Models\PassTransfer;
 use AIArmada\Ticketing\Features\Passes\Persistence\PassDetacher;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use AIArmada\Ticketing\States\Activated;
 use AIArmada\Ticketing\States\Issued;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,6 +32,7 @@ final readonly class EloquentPassesApi implements PassesApi
         private IssuePassesAction $issuePasses,
         private RevokePassAction $revokePass,
         private DeletePass $deletePass,
+        private TicketTypeApi $ticketTypes,
     ) {}
 
     /** @return class-string<Model> */
@@ -91,7 +93,8 @@ final readonly class EloquentPassesApi implements PassesApi
 
     public function issuePasses(PassIssuanceContext $context): array
     {
-        $ticketType = TicketType::query()->findOrFail($context->ticketTypeId);
+        $ticketTypeClass = ModelClassGuard::assertModelClass($this->ticketTypes->ticketTypeModelClass());
+        $ticketType = $ticketTypeClass::query()->findOrFail($context->ticketTypeId);
 
         $passes = $this->issuePasses->handle(new PassIssuanceContext(
             ticketTypeId: (string) $ticketType->getKey(),
@@ -224,9 +227,9 @@ final readonly class EloquentPassesApi implements PassesApi
         }
 
         $pass->load('ticketType.ticketable');
-        $ticketType = $pass->ticketType;
+        $ticketType = $pass->getRelationValue('ticketType');
         $ticketable = $pass->ticketable;
-        $seatingMode = $ticketType instanceof TicketType ? $ticketType->seating_mode : null;
+        $seatingMode = $ticketType instanceof Model ? $ticketType->getAttribute('seating_mode') : null;
 
         return new PassSeatingData(
             id: (string) $pass->getKey(),
