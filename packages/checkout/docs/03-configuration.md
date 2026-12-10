@@ -320,7 +320,7 @@ Transform billing/shipping data before checkout steps use it:
 ],
 ```
 
-Each transformer must implement `AIArmada\Checkout\Runtime\SessionDataTransformerInterface`.
+Each transformer must implement `AIArmada\Checkout\Runtime\SessionDataTransformerInterface`. Checkout creates a fresh transformer instance for each transform, so transformer classes must be constructible without required constructor arguments.
 
 ### Checkout Steps
 
