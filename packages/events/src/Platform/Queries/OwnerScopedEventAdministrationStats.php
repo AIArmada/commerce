@@ -28,7 +28,6 @@ final readonly class OwnerScopedEventAdministrationStats implements EventAdminis
         $events = $eventClass::query()
             ->selectRaw('COUNT(*) as total_events')
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as published_events', ['published'])
-            ->toBase()
             ->first();
 
         $ownerScopeAddsEventExistence = OwnerScopeConfigFactory::forModelClass($eventClass)->enabled;

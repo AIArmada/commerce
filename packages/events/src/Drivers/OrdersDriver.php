@@ -486,6 +486,7 @@ final class OrdersDriver implements EventOrderDriver
         return $text === '' ? null : $text;
     }
 
+    /** @param  'resolveEmail'|'resolvePhone'  $method */
     private function customerContact(Model $customer, string $method): ?string
     {
         $callback = [$customer, $method];

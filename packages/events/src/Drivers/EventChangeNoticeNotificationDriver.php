@@ -203,7 +203,7 @@ final class EventChangeNoticeNotificationDriver implements EventChangeNoticeNoti
 
         $query->with([
             'participants' => static function (Relation $participants): void {
-                $participants->getQuery()->orderByDesc('is_primary')->orderBy('created_at');
+                $participants->orderByDesc('is_primary')->orderBy('created_at');
             },
             'participants.contactMethods',
         ]);
