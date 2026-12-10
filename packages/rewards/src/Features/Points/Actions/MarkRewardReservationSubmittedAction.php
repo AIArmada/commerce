@@ -17,31 +17,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Marks a point reservation as handed to external fulfillment.
- *
- * Host flows (benefit redemption, voucher issue, provider calls) MUST call
- * this BEFORE the external call. The action itself takes the production
- * locks: when ledger movements exist for the key it locks the reservation's
- * lots in sorted id order FIRST (lots → registry row, the same relative
- * order as reversal attestation). The INITIAL handoff mark (no registry
- * row yet) additionally requires at least one pending (unresolved) reserve
- * piece — a reversal that committed first voids the pieces, so a late
- * initial mark observes the void instead of reviving a submitted shadow.
- * Later forward transitions on an existing row (sending → submitted →
- * delivered, e.g. after capture) were attested at handoff time and
- * proceed. Keys with no ledger movements are non-point handoffs and
- * proceed without lot locks.
- *
- * The row is the reversal attestation authority: once a
- * `sending`/`submitted`/`unknown`/`delivered` row exists, award reversal
- * refuses to void the reservation. Only a confirmed `failed` handoff
- * (remote proved non-delivery and the operator resolved it) releases the
- * reservation back to voidable.
- *
- * Idempotent per reservation key: replays return the stored row when the
- * status transition is legal, and throw on conflicting-terminal replay.
- */
 final readonly class MarkRewardReservationSubmittedAction
 {
     use AsAction;
@@ -127,11 +102,6 @@ final readonly class MarkRewardReservationSubmittedAction
         });
     }
 
-    /**
-     * Authorize immutable lot provenance for every status, including failure.
-     * Non-failure transitions also lock lots in sorted order before the registry.
-     * A non-point handoff has no ledger pieces to authorize or lock.
-     */
     private function authorizeReservationLots(string $reservationKey, bool $lock): bool
     {
         $lotIds = RewardPointMovement::query()
@@ -161,11 +131,6 @@ final readonly class MarkRewardReservationSubmittedAction
         return true;
     }
 
-    /**
-     * Initial-handoff attestation: under the held lot locks, the key must
-     * still own at least one pending (unlinked) reserve piece. Resolved
-     * (released/captured/voided) reservations refuse a late first mark.
-     */
     private function assertPendingPieces(string $reservationKey): void
     {
         $locked = RewardPointMovement::query()

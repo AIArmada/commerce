@@ -16,14 +16,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Appeal opening inside the appeal window.
- *
- * Opened by the recipient (member) or by staff on their behalf, within
- * windowDays of the award's latest decision. Only one open/in-review appeal
- * runs per award at a time; the opening freezes reason/evidence/window and
- * appends the first decision row. The original award history is untouched.
- */
 final readonly class OpenRewardAppealAction
 {
     use AsAction;

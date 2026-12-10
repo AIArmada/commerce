@@ -16,15 +16,6 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-/**
- * Record one confirmed funding source (operator setup input).
- *
- * The source is the global overallocation ceiling: programs draw bounded
- * allocations from it, and the allocations can never exceed the
- * confirmed total across every program and currency bucket. Sources are
- * immutable; a correction is a new source, never a rewrite. This action
- * never moves live money and never activates a program.
- */
 final readonly class RecordRewardFundingSourceAction
 {
     use AsAction;
@@ -88,8 +79,6 @@ final readonly class RecordRewardFundingSourceAction
             }
 
             try {
-                // Nested transaction: the savepoint contains a unique
-                // violation so the outer transaction survives to replay.
                 return $connection->transaction(static function () use ($sourceRef, $currency, $amountMinor, $evidence, $actorType, $actorId, $actorRole, $decided): RewardFundingSource {
                     $record = new RewardFundingSource([
                         'source_ref' => $sourceRef,

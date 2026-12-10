@@ -7,18 +7,6 @@ namespace AIArmada\Rewards\Support;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
-/**
- * Deterministic cap-counter keys for the validated cap scopes.
- *
- * Counter rows are unique (cap_key, window_key); all counter locks are taken
- * in sorted cap_key order. Cross-program counters use the literal '*'
- * family marker so one source/component cannot overspend across families.
- *
- * recipient_source_component is deliberately program-independent: the default
- * preset (limit 1) allows one award per recipient/source/component across
- * ALL families. Families that stack compatibly must relax or drop that cap
- * in their own frozen rules — the stacking allowlist never overrides caps.
- */
 final class RewardCapWindows
 {
     /**

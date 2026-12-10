@@ -15,11 +15,6 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-/**
- * Staff rejection of a pending payee registration, with reason evidence.
- * Only Pending rows reject; the recipient keeps any live Verified
- * destination and may register again.
- */
 final readonly class RejectRewardPayeeAction
 {
     use AsAction;

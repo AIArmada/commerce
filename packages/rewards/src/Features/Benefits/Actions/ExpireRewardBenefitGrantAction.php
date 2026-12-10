@@ -19,15 +19,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Expire a reserved grant whose catalog item expired: restore once.
- *
- * Only grants reserved against an item whose expiry has passed expire
- * here — the points release, the stock releases, the handoff resolves as
- * confirmed failed (expired undelivered), and the grant closes as
- * expired. Issued grants never expire through this path; their use or
- * revocation follows the live grant lifecycle.
- */
 final readonly class ExpireRewardBenefitGrantAction
 {
     public function __construct(

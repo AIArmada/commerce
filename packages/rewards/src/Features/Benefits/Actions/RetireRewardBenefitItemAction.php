@@ -14,10 +14,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Retire a benefit catalog item. Outstanding grants keep reconciling
- * against frozen terms; only new redemptions and new direct grants stop.
- */
 final readonly class RetireRewardBenefitItemAction
 {
     use AsAction;

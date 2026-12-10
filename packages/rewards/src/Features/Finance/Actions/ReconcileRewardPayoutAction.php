@@ -23,17 +23,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Reconcile an unknown, submitted, or stuck in-flight payout.
- *
- * The action first commits a durable Reconciling claim, then queries the
- * provider outside every transaction. A Submitting or Confirming row may be
- * claimed only after its durable REAL-TIME operation lease expires; the
- * lease permits the query, never a finding that the send was absent. The
- * claim blocks cancel/confirm/reversal while the provider result is recorded.
- * A non-definitive provider string restores the claimed operation state, so
- * a later outcome reuses the same operation identity and reservation.
- */
 final readonly class ReconcileRewardPayoutAction
 {
     public function __construct(
@@ -123,10 +112,6 @@ final readonly class ReconcileRewardPayoutAction
         }
     }
 
-    /**
-     * Commits the durable settle claim. A stuck Submitting/Confirming row is
-     * claimable only after the original operation lease expires.
-     */
     private function claimReconciliation(string $requestId, CarbonImmutable $decided): RewardPayoutRequest
     {
         return DB::transaction(function () use ($requestId, $decided): RewardPayoutRequest {
@@ -322,11 +307,6 @@ final readonly class ReconcileRewardPayoutAction
         });
     }
 
-    /**
-     * A lease only permits asking the provider; it never proves the original
-     * send is absent. Non-definitive provider strings therefore restore the
-     * durable operation state instead of demoting every unknown string.
-     */
     private function unresolvedStatus(RewardPayoutRequest $row, string $status): RewardPayoutRequestStatus
     {
         if (in_array($status, ['submitted', 'pending', 'processing', 'in_progress'], true)) {
@@ -348,13 +328,6 @@ final readonly class ReconcileRewardPayoutAction
         ], true) ? $restored : $row->status;
     }
 
-    /**
-     * Settles the provider ledger through the bound executor: completing
-     * records provider completion, failing records provider failure. The
-     * executor records the outcome core passes in; core only stamps what
-     * the provider outcome proves. The stable request/operation identity
-     * makes a resumed settlement safe.
-     */
     private function settlePackage(RewardPayoutRequest $row, string $externalStatus): void
     {
         $this->payoutExecutor->settle(
@@ -364,10 +337,6 @@ final readonly class ReconcileRewardPayoutAction
         );
     }
 
-    /**
-     * Locks the award, request, and funding rows in the shared
-     * cross-domain order and returns the locked request.
-     */
     private function lockedRequest(string $requestId): RewardPayoutRequest
     {
         $pre = RewardPayoutRequest::query()->whereKey($requestId)->firstOrFail();

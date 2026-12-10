@@ -7,15 +7,6 @@ namespace AIArmada\Rewards\Drivers;
 use AIArmada\Rewards\Contracts\RewardPayoutMethodCatalog;
 use InvalidArgumentException;
 
-/**
- * Manual payout method catalog: the package default.
- *
- * Serves the configured `rewards.payouts.methods` with zero fees and
- * operator destinations. Every configured method is supported: manual
- * rails require operator handling, never credentials. Hosts with
- * automated rails bind a catalog that reports installed fee schedules
- * and credential prerequisites.
- */
 final class ManualRewardPayoutMethodCatalog implements RewardPayoutMethodCatalog
 {
     /**

@@ -13,37 +13,6 @@ use AIArmada\Rewards\Data\RewardPreviewResult;
 use AIArmada\Rewards\Data\RewardProgramStatus;
 use AIArmada\Rewards\Data\RewardVerificationLevel;
 
-/**
- * Pure deterministic qualification preview.
- *
- * Clock/version/applicability plan:
- * - Decision time (first legitimate entitlement decision) selects the
- *   applicable policy version: the latest published version with
- *   effective_from <= decision. Occurrence never selects the policy.
- * - Occurrence (evidence) time determines factual evidence, attribution, and
- *   lookback eligibility. Evidence after the decision never qualifies.
- * - A permitted pre-claim source (occurred before the relevant active period
- *   join or before the applicable version's effective_from) qualifies only
- *   inside the version's published preclaim_lookback_days AND only when the
- *   source was already attributed — a claim never converts unattributed
- *   evidence into attributed credit, and there is no bulk historical replay.
- * - Material terms changes block new qualification until a matching-hash
- *   reacceptance; frozen acceptance references on accrued obligations are
- *   untouched (prospective). Advance consent for a future version never
- *   invalidates still-valid current consent.
- * - Product invariants are unconditional: no reward for self, bot, invalid,
- *   or cancelled evidence, or for unclaimed guests. Validated rules always
- *   carry these protections as true; the engine enforces them even if a
- *   stored snapshot somehow omits them. The unattributed gate is the one
- *   scoped invariant: it binds through the fixture's beneficiary role
- *   (RewardBeneficiaryRole::requiresAttribution()) — sharer-bound roles
- *   (Recipient, Sharer) stay refused on unattributed evidence, while
- *   actor-bound roles (Participant, Purchaser, Staff) may earn from the
- *   actor's own unattributed act.
- *
- * No database, clock, or request access. Gates run in fixed order; identical
- * inputs always yield identical outputs.
- */
 final readonly class RewardPreviewEngine implements RewardPreviewEvaluator
 {
     /**

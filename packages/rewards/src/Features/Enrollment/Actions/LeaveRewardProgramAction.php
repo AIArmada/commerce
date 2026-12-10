@@ -15,12 +15,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Member leave. Closes the open period (the single allowed period mutation)
- * and marks the enrollment left. Nothing is deleted: acceptance history,
- * periods, and frozen references stay intact so accrued obligations remain
- * payable under their frozen terms.
- */
 final readonly class LeaveRewardProgramAction
 {
     use AsAction;

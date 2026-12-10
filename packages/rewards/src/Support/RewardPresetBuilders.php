@@ -6,15 +6,6 @@ namespace AIArmada\Rewards\Support;
 
 use AIArmada\Rewards\Enums\RewardProgramMode;
 
-/**
- * Disabled draft preset builders for every program mode.
- *
- * Presets produce draft-only definitions (enabled=false, status=draft) that
- * require explicit staff setup before anything can activate. They never claim
- * activation capability: money/benefit presets truthfully list the missing
- * finance adapters instead of a fake capability registry, and every amount is
- * an editable draft default — administrators supply the real commitments.
- */
 final class RewardPresetBuilders
 {
     /**

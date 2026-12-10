@@ -19,17 +19,6 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-/**
- * Allocate confirmed funding from a global source to one program +
- * currency (operator setup input).
- *
- * The source row carries the confirmed total; this action draws a bounded
- * allocation from it. Concurrent allocations serialize on the source
- * row, so one deposit split across programs can never overallocate, and
- * no currency is ever summed or converted. Entries are immutable; a
- * correction is a new entry, never a rewrite. This action never moves
- * live money and never activates a program.
- */
 final readonly class RecordRewardFundingAction
 {
     public function __construct(
@@ -130,9 +119,6 @@ final readonly class RecordRewardFundingAction
             $bucket = RewardBudgetBucketLedger::lock($programId, $currency);
 
             try {
-                // Savepoint-scoped: a unique violation rolls back to the
-                // savepoint so the replay re-read below still runs on
-                // PostgreSQL (a bare failed insert would abort the txn).
                 $entry = $connection->transaction(static function () use ($programId, $currency, $amountMinor, $sourceRef, $source, $evidence, $actorType, $actorId, $actorRole, $decided): RewardFundingEntry {
                     $record = new RewardFundingEntry([
                         'program_id' => $programId,

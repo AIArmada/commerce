@@ -6,13 +6,6 @@ namespace AIArmada\Rewards\Support;
 
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 
-/**
- * Canonical material-terms hashing. The version fingerprint covers the full
- * authoritative policy rules plus the declared material clauses; cosmetic
- * body/label/version_label edits do not change the hash, while any policy or
- * material clause change does — driving prospective reacceptance. Callers
- * cannot mask a rule change by leaving the material map unchanged.
- */
 final class RewardMaterialTerms
 {
     /**

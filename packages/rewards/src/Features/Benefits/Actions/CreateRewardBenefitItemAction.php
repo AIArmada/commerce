@@ -15,14 +15,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Create a benefit catalog item (operator setup input).
- *
- * Terms freeze at creation: either a point cost (cost_points + cost_unit)
- * or a direct entitlement (granted by benefit awards without points),
- * never both and never neither. Capacity is the fixed total unit count;
- * a revision is a new item row. Expiry is an absolute UTC instant.
- */
 final readonly class CreateRewardBenefitItemAction
 {
     public function __construct(

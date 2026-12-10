@@ -132,14 +132,6 @@ final readonly class ClawBackAwardPointsAction
                 ->map(fn (RewardPointMovement $movement): string => (string) $movement->getKey())
                 ->all();
 
-            // Locking re-read (lots-before-movements, sorted): concurrent
-            // refunds serialize on the lot locks held above, and the lock makes
-            // this read observe the latest committed rows on every isolation —
-            // a plain read would miss a just-committed refund under
-            // REPEATABLE READ and over-dispute. The sum runs in PHP because
-            // PostgreSQL forbids aggregates under lock. A refund committed
-            // first offsets consumption here; a later refund observes the
-            // reversed award and refuses to resurrect corrected credit.
             $linkedRefunded = $debitIds === []
                 ? 0
                 : (int) RewardPointMovement::query()

@@ -17,11 +17,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Private badge revocation. The latest active grant row flips to revoked
- * with actor/reason/timestamp; history is retained and a later re-grant
- * appends a fresh row. Revoking an already-revoked badge is a no-op.
- */
 final readonly class RevokeRewardBadgeAction
 {
     public function __construct(

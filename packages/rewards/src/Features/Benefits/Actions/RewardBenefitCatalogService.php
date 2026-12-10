@@ -18,17 +18,6 @@ use AIArmada\Rewards\Features\Benefits\Persistence\RewardBenefitStockLedger;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
-/**
- * Catalog-backed benefit readiness and direct-entitlement fulfillment.
- *
- * coversProgram: every benefit_key configured on the program's current
- * version resolves to an active, unexpired catalog item with remaining
- * capacity. assess: per-award approval needs the same for the award's
- * frozen benefit_key; fulfillment additionally needs the direct grant at
- * a submittable gate. fulfill (invoked inside the award transition):
- * reserves one stock unit and issues the direct grant — no points move,
- * because direct entitlements are granted, not bought.
- */
 final readonly class RewardBenefitCatalogService implements RewardBenefitCatalog
 {
     public function coversProgram(string $programId, ?RewardVersionSnapshot $version): bool

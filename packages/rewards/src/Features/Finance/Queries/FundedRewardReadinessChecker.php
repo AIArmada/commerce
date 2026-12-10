@@ -12,18 +12,6 @@ use AIArmada\Rewards\Data\RewardReadinessAssessment;
 use AIArmada\Rewards\Data\RewardVersionSnapshot;
 use AIArmada\Rewards\Features\Finance\Models\RewardFundingEntry;
 
-/**
- * Real program-lifecycle readiness backed by funded finance adapters.
- *
- * canMarkReady stays structural (a published version with valid rules/
- * terms). canActivate additionally requires the fulfillment dependencies
- * of the configured components: cash needs confirmed funding in every
- * configured currency plus at least one supported payout processor;
- * benefit needs catalog availability (checked when the benefit scope is
- * bound, otherwise an explicit blocker). Recognition/points/badge need no
- * payee and activate on structure alone. Nothing reports funded or payee
- * readiness it cannot prove from immutable rows.
- */
 final class FundedRewardReadinessChecker implements RewardReadinessChecker
 {
     public function __construct(

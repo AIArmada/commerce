@@ -25,22 +25,6 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-/**
- * Independent operator confirmation of a submitted payout.
- *
- * The confirmer must be a staff/admin user who is neither the recipient
- * nor the original requester, and must present the bank/provider transfer
- * evidence (reference + transfer date). Confirmation settles BOTH
- * ledgers through the bound executor (provider completed) plus the
- * budget spend; the budget invariant is asserted before the stamp.
- *
- * The per-request send mutex serializes confirmation against in-flight
- * submits, cancels, and reconciles for the same request. The confirmation
- * attempt, frozen payout instruction, actor, bank reference, and transfer
- * evidence are persisted with the durable token before the provider call.
- * A recovery retry must present that exact attempt and settles the frozen
- * instruction, never mutable current terms.
- */
 final readonly class ConfirmRewardPayoutAction
 {
     public function __construct(

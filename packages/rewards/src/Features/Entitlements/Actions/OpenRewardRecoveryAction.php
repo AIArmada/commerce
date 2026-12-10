@@ -18,16 +18,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Open a post-fulfillment recovery case.
- *
- * The original fulfillment stays immutable; the recovery tracks the
- * receivable/adjustment/dispute with its frozen value snapshot until an
- * authorized settlement or writeoff closes it. Cash recoveries snapshot
- * minor units + currency; point/benefit recoveries snapshot points + unit.
- * Identity is stable per award + source, so replays return the stored
- * case instead of duplicating liability.
- */
 final readonly class OpenRewardRecoveryAction
 {
     public function __construct(

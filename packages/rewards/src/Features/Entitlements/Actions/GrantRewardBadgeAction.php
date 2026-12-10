@@ -21,12 +21,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Private badge grant. Idempotent while a grant row is active; a revoked
- * badge keeps its history and a later re-grant appends a new seq row.
- * Grants are per-recipient and never public. Concurrent first-grants
- * collapse onto the winner instead of minting duplicate rows.
- */
 final readonly class GrantRewardBadgeAction
 {
     public function __construct(
@@ -104,9 +98,6 @@ final readonly class GrantRewardBadgeAction
                     $at,
                 ));
             } catch (QueryException $exception) {
-                // A concurrent grant won this seq, or a deadlock victim lost
-                // the insert race; retry so the attempt collapses onto the
-                // active row (catch outside the transaction, PostgreSQL-safe).
                 if ($attempt >= 3 || (! RewardUniqueViolation::matches($exception) && ! RewardDeadlock::matches($exception))) {
                     throw $exception;
                 }

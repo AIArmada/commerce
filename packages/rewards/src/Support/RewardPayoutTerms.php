@@ -7,21 +7,6 @@ namespace AIArmada\Rewards\Support;
 use AIArmada\Rewards\Contracts\RewardPayoutMethodCatalog;
 use InvalidArgumentException;
 
-/**
- * Frozen per-operation payout terms: exact net/gross math and the
- * validated provider destination, both derived from the BOUND method
- * catalog — never reimplemented fee schedules or invented credential keys.
- *
- * Program-pays-fees means the member receives the awarded amount to the
- * minor unit: the backing is grossed up so gross minus the installed
- * fee schedule equals the promised net exactly. When no exact gross
- * exists the request is refused instead of silently underpaying.
- *
- * The payee account_ref is the single destination handle (provider account
- * id/email, operator handle for manual rails). Its SHAPE is always
- * validated by the bound catalog's own validation contract; this class
- * only maps the ref onto the installed details keys.
- */
 final class RewardPayoutTerms
 {
     /**

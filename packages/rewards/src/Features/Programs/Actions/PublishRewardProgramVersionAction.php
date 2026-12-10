@@ -18,15 +18,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Staff-driven immutable version publication.
- *
- * Lock order (global convention, later scopes extend it): programs, then
- * versions, then publications. Single-program scope here; a bulk publisher
- * must lock programs in sorted family_key order first. Concurrent same-family
- * publishers serialize on the program row; the unique (program_id, version)
- * and (program_id, effective_from) constraints are the final arbiters.
- */
 final readonly class PublishRewardProgramVersionAction
 {
     use AsAction;

@@ -11,15 +11,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Serialization for one recipient + family + unit point bucket.
- *
- * Every lot writer locks this row before allocating sequences or touching
- * lots, so a concurrent first credit cannot mint duplicate seq 1, overflow
- * checks are O(1), and balances no longer need full-history row locks. The
- * counters are reconciled from immutable lots when the bucket is first
- * created and advanced in the same transaction as each new lot.
- */
 final class RewardPointBucketLock
 {
     public static function lock(

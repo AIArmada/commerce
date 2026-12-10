@@ -75,9 +75,6 @@ final readonly class ExpireRewardPointsAction
                     $lotId,
                 ));
             } catch (QueryException $exception) {
-                // Deadlock victims and lost expiry-key racers retry; the
-                // retry observes the winner's expired lots and returns []
-                // (every catch sits outside the transaction, PostgreSQL-safe).
                 if ($attempt >= 3 || (! RewardDeadlock::matches($exception) && ! RewardUniqueViolation::matches($exception))) {
                     throw $exception;
                 }

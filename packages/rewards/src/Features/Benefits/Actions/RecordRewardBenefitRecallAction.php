@@ -14,16 +14,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Record a manual handoff recall on an issued manual grant.
- *
- * Revocation of a manual grant requires proof the handed-over benefit
- * was actually taken back (a recall reference: return receipt, desk
- * ticket, courier tracking). This action records that proof on the
- * grant evidence exactly once; revocation then verifies it. Coupon
- * grants never take this path — their unused proof is the absence of a
- * canonical voucher usage row.
- */
 final readonly class RecordRewardBenefitRecallAction
 {
     use AsAction;

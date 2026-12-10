@@ -10,14 +10,6 @@ use AIArmada\Rewards\Data\RewardVerificationLevel;
 use AIArmada\Rewards\Enums\RewardProgramMode;
 use InvalidArgumentException;
 
-/**
- * Component-scoped structured validation for reward rules (schema rewards-core/v1).
- *
- * Strict allowlists everywhere: unknown top-level/section/component keys are
- * rejected, outcomes must be allowlisted, amounts are strict integers with
- * explicit bounds. Rules are pure data — there is no expression field and no
- * evaluation, so expression injection is impossible by construction.
- */
 final class RewardRuleValidator
 {
     public const string SCHEMA = 'rewards-core/v1';

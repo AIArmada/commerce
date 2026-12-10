@@ -24,30 +24,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Point-funded benefit redemption: one atomic lot + stock reservation.
- *
- * The member (or staff on their behalf) spends frozen point terms for a
- * catalog unit. One transaction locks the catalog item, verifies live
- * availability from locked stock rows, reserves the points (lots in
- * sorted order inside Reserve), creates the grant, reserves stock, and
- * marks the reservation sending — so a racing award reversal either
- * voids first (redemption then refuses on insufficient available value)
- * or observes the sending handoff and refuses itself. Exactly one wins;
- * nothing half-reserves.
- *
- * Identity is the caller-supplied redemption key (`redeem:{key}` grant,
- * `rsv:redeem:{key}` point reservation), BOUND to the full terms:
- * recipient, item, quantity, adapter, family, unit, and frozen point
- * total. Replays with identical terms return the stored grant; any term
- * mismatch is refused without returning the stored grant's data and
- * without side effects. A concurrent same-key winner is resolved
- * PostgreSQL-safely outside the rolled-back transaction, collapsing onto
- * the winner only when every bound term matches.
- *
- * Pending/reserved points are never spendable — reservation draws from
- * available value only — and expired lots never fund redemption.
- */
 final readonly class RedeemRewardBenefitAction
 {
     public function __construct(
@@ -140,9 +116,6 @@ final readonly class RedeemRewardBenefitAction
                     continue;
                 }
 
-                // A concurrent same-key redemption won the grant insert;
-                // collapse onto it only when its bound terms match. Every
-                // catch sits outside the transaction, PostgreSQL-safe.
                 if (! RewardUniqueViolation::matches($exception)) {
                     throw $exception;
                 }
@@ -291,11 +264,6 @@ final readonly class RedeemRewardBenefitAction
         return $grant->refresh();
     }
 
-    /**
-     * Term-bound replay: every caller-visible term plus the frozen
-     * point-reservation terms must match. Refusals name no stored data,
-     * so a foreign caller learns nothing about the bound grant.
-     */
     private function assertReplayBinds(
         RewardBenefitGrant $winner,
         string $recipientType,

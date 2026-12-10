@@ -15,15 +15,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Staff-driven program creation (server/domain authorized; no member endpoint
- * in this slice). Programs are born as disabled drafts; activation is a
- * separate explicit transition.
- *
- * Ownership is a morph tuple: null/null creates a global (platform) program
- * visible to every owner scope, while an explicit tuple scopes the program
- * to that owner. Persisted owner tuples are immutable after creation.
- */
 final readonly class CreateRewardProgramAction
 {
     use AsAction;

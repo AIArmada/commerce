@@ -16,17 +16,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Settle a recovery case on confirmed recovery evidence.
- *
- * Settlement requires proof that value actually returned (bank receipt,
- * returned goods, signed writeoff-equivalent acceptance — recorded in
- * evidence, never assumed). A settled cash recovery appends the budget
- * recover movement: the ONLY path that reduces net spent and replenishes
- * available budget. Settling never debits a bank, restores spent points
- * silently, or invents negative balances; point recoveries close the
- * case and leave ledger restoration to explicit linked refunds.
- */
 final readonly class SettleRewardRecoveryAction
 {
     public function __construct(

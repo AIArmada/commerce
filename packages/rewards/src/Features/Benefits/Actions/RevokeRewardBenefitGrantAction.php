@@ -21,20 +21,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Revoke an issued-but-unused grant: restore once, never resurrect.
- *
- * Coupon grants revoke only when no canonical usage row exists for the
- * issued code; the voucher is expired so the wallet entry dies with the
- * grant. The external revocation runs outside every database transaction:
- * a durable Revoking transition commits first, the coupon contract runs
- * second, and a short final transaction restocks, refunds the captured
- * points, and closes as Revoked. A definitive coupon rejection (already used
- * or missing) releases a Revoking claim back to Issued so the grant can be
- * consumed or recovered instead of stranding; transient/adapter failures
- * leave Revoking for an exact retry. Manual grants require recorded recall
- * evidence and never leave the database.
- */
 final readonly class RevokeRewardBenefitGrantAction
 {
     public function __construct(

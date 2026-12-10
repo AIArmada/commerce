@@ -189,12 +189,6 @@ final readonly class RefundRewardPointsAction
             return $existing;
         }
 
-        // Awards before lots (global order): lock the original lots' awards so
-        // the reversal-status partition below observes the latest committed
-        // status on every isolation — a plain read would miss a
-        // just-committed reversal under REPEATABLE READ and resurrect
-        // corrected credit as spendable lots. Lots are immutable and debits
-        // append-only, so the preview-derived award set is exact.
         $previewAwardIds = array_values(array_unique($previewLots
             ->map(static fn (RewardPointLot $lot): ?string => $lot->award_id === null ? null : (string) $lot->award_id)
             ->filter()

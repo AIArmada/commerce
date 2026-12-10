@@ -68,11 +68,6 @@ final class RewardLedgerEntries
         }
     }
 
-    /**
-     * External adapters must run outside every caller transaction. A nested
-     * caller rolls back its durable in-flight claim while the provider call
-     * has already happened, so the action refuses before touching state.
-     */
     public static function assertOutsideTransaction(string $operation): void
     {
         $baseline = app()->runningUnitTests() ? 1 : 0;

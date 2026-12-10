@@ -7,14 +7,6 @@ namespace AIArmada\Rewards\Features\Entitlements\Actions;
 use AIArmada\Rewards\Enums\RewardEvaluationOutcome;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 
-/**
- * Deterministic entitlement-evaluation result.
- *
- * Reasons are stable snake_case codes mirroring the preview vocabulary plus
- * live-only codes (unknown_source, fraud_confirmed, source_withdrawn,
- * cap_exceeded, stacking_conflict, duplicate_evaluation, ...). A duplicate
- * evaluation returns the frozen first award instead of minting a second one.
- */
 final readonly class RewardEvaluationResult
 {
     /**

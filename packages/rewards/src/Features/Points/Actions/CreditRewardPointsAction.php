@@ -27,13 +27,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Source-linked point credit: creates one lot plus its credit movement.
- *
- * Idempotent by operation key — retries return the existing credit movement
- * instead of minting a second lot. Amounts are bounded integers; expiry must
- * be after availability; cumulative overflow is refused.
- */
 final readonly class CreditRewardPointsAction
 {
     public function __construct(
@@ -129,10 +122,6 @@ final readonly class CreditRewardPointsAction
                     $occurred,
                 ));
             } catch (QueryException $exception) {
-                // Deadlock victims retry; every catch sits outside the
-                // transaction (PostgreSQL-safe). A concurrent same-key
-                // credit that won the insert collapses the replay onto the
-                // winner only when its bound terms match.
                 if (RewardDeadlock::matches($exception) && $attempt < 3) {
                     continue;
                 }

@@ -19,15 +19,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Cancel a reserved (unfulfilled) grant: restore once.
- *
- * Held points release, held stock releases, and the handoff resolves as
- * confirmed failed (remote proved non-delivery: nothing was ever handed
- * over). The member may cancel their own pending redemption; staff may
- * cancel any reserved grant. Fulfilled grants never cancel here — revoke
- * unused ones, or open recovery for consumed value.
- */
 final readonly class CancelRewardBenefitGrantAction
 {
     public function __construct(

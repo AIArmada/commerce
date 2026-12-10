@@ -6,10 +6,6 @@ namespace AIArmada\Rewards\Drivers;
 
 use AIArmada\Rewards\Contracts\RewardCorrectionKeySource;
 
-/**
- * Empty correction-key source: the sweep no-ops. Hosts bind an
- * implementation that reads their own correction/fraud stores.
- */
 final class NullRewardCorrectionKeySource implements RewardCorrectionKeySource
 {
     public function taintedKeys(int $limit): array

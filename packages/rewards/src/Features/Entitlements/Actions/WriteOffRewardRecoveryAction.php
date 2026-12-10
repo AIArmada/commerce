@@ -14,12 +14,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Write off an unrecoverable case with authorized evidence. A writeoff
- * closes the receivable without pretending value returned: no budget
- * movement, no silent balance invention. The reason and authorizer stay
- * on the immutable record.
- */
 final readonly class WriteOffRewardRecoveryAction
 {
     use AsAction;

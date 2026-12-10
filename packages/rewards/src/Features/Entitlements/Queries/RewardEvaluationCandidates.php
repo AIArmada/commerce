@@ -14,20 +14,6 @@ use AIArmada\Rewards\Features\Programs\Api\RewardProgramSnapshot;
 use AIArmada\Rewards\Queries\RewardModerationPolicyQuery;
 use Carbon\CarbonImmutable;
 
-/**
- * Automation candidate resolution for single-fact evaluation.
- *
- * For one committed source fact, resolves every (active program, enabled
- * component, bound role, recipient) tuple the evaluate job must attempt.
- * Binding follows the kernel exactly: sharer-side roles bind the fact's
- * sharer id, actor-side roles bind the fact's actor id. Invalid and
- * cancelled facts yield no candidates — automation stays silent instead
- * of freezing rejection rows for facts that could never qualify;
- * policy-merit rejections still freeze through explicit calls.
- * Unattributed facts drop only the sharer side: sharer-bound roles need
- * attributed evidence, while actor-bound roles may earn the actor's own
- * unattributed act.
- */
 final class RewardEvaluationCandidates
 {
     /**

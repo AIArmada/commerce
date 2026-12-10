@@ -16,12 +16,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Staff fraud dismissal: returns a held/pending award to held with a
- * fraud_cleared entry. Dismissal is never approval — a separate human
- * approval with reason/evidence is still required, and re-evaluation
- * rechecks fraud, source, terms, and budget under lock.
- */
 final readonly class DismissRewardFraudAction
 {
     use AsAction;

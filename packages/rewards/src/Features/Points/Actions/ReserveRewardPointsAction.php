@@ -107,10 +107,6 @@ final readonly class ReserveRewardPointsAction
                     );
                 });
             } catch (QueryException $exception) {
-                // Deadlock victims retry the whole attempt with the same
-                // reservation key: the claim is idempotent, so the retry
-                // preserves a single immutable operation (every catch sits
-                // outside the transaction, PostgreSQL-safe).
                 if (RewardDeadlock::matches($exception) && $attempt < 3) {
                     continue;
                 }

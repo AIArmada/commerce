@@ -16,20 +16,6 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-/**
- * Register and verify a recipient payout destination.
- *
- * Registration stores an operator handle plus a masked display value; full
- * credentials stay with the operator/provider. Verification is an
- * independent staff act: the verifier must be a staff/admin user who is
- * not the recipient. Only methods the bound catalog serves can be
- * verified; an unconfigured method is refused. For served methods the
- * destination SHAPE is validated by the bound catalog's own
- * validateDetails contract, so a payee that can never be paid is refused
- * instead of stranded. A new registration for the same recipient + method
- * supersedes prior rows; frozen per-operation snapshots keep reconciling
- * against the original terms.
- */
 final readonly class VerifyRewardPayeeAction
 {
     public function __construct(

@@ -14,10 +14,6 @@ enum RewardAwardStatus: string
     case Reversed = 'reversed';
     case Corrected = 'corrected';
 
-    /**
-     * Canonical transition timestamp column. Each terminal transition stamps
-     * its own dedicated column exactly once; columns are never rewritten.
-     */
     public function transitionColumn(): string
     {
         return match ($this) {

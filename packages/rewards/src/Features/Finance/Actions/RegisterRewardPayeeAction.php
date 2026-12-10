@@ -16,15 +16,6 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-/**
- * Member payee registration: the recipient submits a payout destination
- * for staff verification. Only methods the bound catalog serves can be
- * registered; an unconfigured method is refused instead of stranding an
- * unpayable row. The row lands Pending and never activates itself; any
- * prior Pending registration for the same recipient + method is
- * superseded, while a live Verified destination stays in force until
- * staff verify the replacement.
- */
 final readonly class RegisterRewardPayeeAction
 {
     public function __construct(

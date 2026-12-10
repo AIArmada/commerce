@@ -9,10 +9,6 @@ use InvalidArgumentException;
 
 final class RewardRecoveryGuard
 {
-    /**
-     * Resolve the recovery and prove its award's program is in the
-     * current owner scope.
-     */
     public static function findOrFail(RewardRecovery | string $recovery): RewardRecovery
     {
         $id = $recovery instanceof RewardRecovery ? (string) $recovery->getKey() : $recovery;

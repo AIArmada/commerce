@@ -13,15 +13,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Serialization and O(1) balance owner for program + currency budgets.
- *
- * The bucket row is the single writer lock for a budget. It is created
- * idempotently from the current immutable history the first time a writer
- * needs it, then advanced in the same transaction as each append. Because
- * every writer takes this lock first, balance reads never need to lock or
- * hydrate the movement history.
- */
 final class RewardBudgetBucketLedger
 {
     public static function lock(string $programId, string $currency): RewardBudgetBucket

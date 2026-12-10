@@ -323,11 +323,6 @@ final readonly class RecordRewardMilestoneContributionAction
         return $this->canonicalizeSnapshot($frozen) === $this->canonicalizeSnapshot($reward);
     }
 
-    /**
-     * JSON object key order is not semantic, and JSONB storage normalizes
-     * it. Canonicalize associative maps recursively before strict
-     * comparison, while preserving list order and scalar types.
-     */
     private function canonicalizeSnapshot(mixed $value): mixed
     {
         if (! is_array($value)) {

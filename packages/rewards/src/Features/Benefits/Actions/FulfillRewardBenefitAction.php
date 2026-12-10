@@ -23,21 +23,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Fulfill a reserved grant: capture the held points, consume the held
- * stock, and issue exactly once.
- *
- * Manual adapter: the operator presents handoff evidence (who received
- * what, which reference) and the grant issues; the reservation closes as
- * delivered. Coupon adapter: the item's frozen fixed-value voucher terms
- * issue a recipient-bound single-use voucher into the recipient's wallet.
- * The external issuance runs outside every database transaction: a DURABLE
- * Issuing transition commits first, the idempotent coupon contract runs
- * second, and a short final transaction records stock, the captured
- * points, and Issued. A database failure after issuance leaves the grant
- * Issuing so a retry re-issues the same grant key and completes exactly
- * once; reversal/cancel flows refuse while issuance is in flight.
- */
 final readonly class FulfillRewardBenefitAction
 {
     public function __construct(

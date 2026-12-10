@@ -6,14 +6,6 @@ namespace AIArmada\Rewards\Support;
 
 use InvalidArgumentException;
 
-/**
- * Stable semantic operation keys for point movements and adjustments.
- *
- * Every key is rooted in a canonical business source (award, reservation,
- * lot-expiry, linked operation) plus the movement kind, so retries and
- * replays collapse onto the same rows instead of minting duplicates.
- * Keys are bounded to 191 characters for indexed storage.
- */
 final class RewardOperationKeys
 {
     public const int MAX_LENGTH = 191;

@@ -24,21 +24,6 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use Throwable;
 
-/**
- * Cancel a payout request.
- *
- * A provider-backed operation is never cancelled on a guess. The action
- * commits a durable Cancelling claim BEFORE asking the provider, then records
- * the provider-confirmed phase (CancelConfirmed) before releasing the
- * reservation and closing as Cancelled. A denied or uncertain provider
- * cancel restores the prior status with the reservation intact, so an
- * ambiguous operation is never stranded or silently released.
- *
- * Direct cancellation is only for requested/approved rows that never held a
- * provider operation. Unknown rows are always ambiguous — even without a
- * provider id — because the original send may have reached the rail. They
- * cancel only through the provider-confirmed path.
- */
 final readonly class CancelRewardPayoutAction
 {
     public function __construct(
@@ -383,10 +368,6 @@ final readonly class CancelRewardPayoutAction
         );
     }
 
-    /**
-     * Locks the award, request, and funding rows in the shared
-     * cross-domain order and returns the locked request.
-     */
     private function lockedRequest(string $requestId): RewardPayoutRequest
     {
         $pre = RewardPayoutRequest::query()->whereKey($requestId)->firstOrFail();

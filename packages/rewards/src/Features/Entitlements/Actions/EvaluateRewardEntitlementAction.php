@@ -42,29 +42,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Live single-fact entitlement evaluation.
- *
- * System/job-driven (no member endpoint): reads the current source fact
- * through the reader boundary, resolves the applicable policy version at the
- * server decision time, and reuses the accepted pure preview engine for
- * policy gates over locked enrollment/acceptance/period snapshots. Live-only
- * checks — source validity/fraud/correction, beneficiary binding, bilateral
- * stacking, cap counters, canonical uniqueness — run under the global ledger
- * lock order (source coordinator -> claims -> programs -> enrollments ->
- * awards -> caps).
- *
- * Outcome contract:
- * - Awarded/held/rejected-on-merits freeze an award row: retries, version
- *   switches, and concurrent duplicates return the first award (duplicate
- *   flag) instead of minting a second one. Policy version is evidence only.
- * - Not-yet-authorized attempts (paused program, missing version/component,
- *   missing/left enrollment, stale consent, unclaimed guest, exhausted cap,
- *   unknown source, evidence after the decision) throw WITHOUT writing a
- *   row, so a later legitimate decision is never blocked by an early freeze.
- * - Cash/benefit components record held-prerequisite candidates only; actual
- *   financial fulfillment is WP6 scope and is never marked here.
- */
 final readonly class EvaluateRewardEntitlementAction
 {
     use AsAction;
@@ -573,11 +550,6 @@ final readonly class EvaluateRewardEntitlementAction
         return ['reject' => null, 'hold' => null];
     }
 
-    /**
-     * Binding follows the enum's single split: sharer-bound roles bind the
-     * fact's sharer id, actor-bound roles bind its actor id, and Staff
-     * additionally requires the fact's actor role to be Staff.
-     */
     private function beneficiaryBinds(RewardSourceFact $fact, RewardBeneficiaryRole $role, string $recipientId): bool
     {
         return $role->binds($fact->actorId, $fact->actorRole, $fact->sharerId, $recipientId);
@@ -652,9 +624,6 @@ final readonly class EvaluateRewardEntitlementAction
                 ->first();
 
             if (! $counter instanceof RewardCapCounter) {
-                // A concurrent counter creation surfaces as a unique violation;
-                // it bubbles to the outer retry loop (PostgreSQL-safe: the
-                // catch sits outside the transaction, never inside it).
                 $counter = RewardCapCounter::query()->create([
                     'cap_key' => $target['cap_key'],
                     'window_key' => $target['window_key'],

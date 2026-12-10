@@ -24,15 +24,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Append-only override/adjustment/dispute evidence.
- *
- * Idempotent by operation key. Every adjustment attaches to an award, an
- * appeal, or a prior adjustment — free-floating adjustments are refused.
- * Resolution records the resolver and reason without rewriting the opening
- * evidence; the resolver must differ from the opener wherever both
- * identities are supplied.
- */
 final readonly class AppendRewardAdjustmentAction
 {
     public function __construct(
@@ -116,9 +107,6 @@ final readonly class AppendRewardAdjustmentAction
                     $at,
                 ));
             } catch (QueryException $exception) {
-                // Deadlock victims retry; every catch sits outside the
-                // transaction (PostgreSQL-safe). A concurrent same-key
-                // adjustment that won collapses the replay onto the winner.
                 if (RewardDeadlock::matches($exception) && $attempt < 3) {
                     continue;
                 }
@@ -208,10 +196,6 @@ final readonly class AppendRewardAdjustmentAction
         }
     }
 
-    /**
-     * Check every existing attachment in a chain, not just its first row.
-     * Missing historical references remain permitted; cycles fail closed.
-     */
     private function assertAdjustmentChainInScope(string $adjustmentId): void
     {
         $visited = [];

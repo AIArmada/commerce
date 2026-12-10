@@ -15,14 +15,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Recipient acknowledgment of a recognition award.
- *
- * Recognition is private: only the recipient acknowledges, only once, and
- * only for recognition-component awards in an approved-or-fulfilled state.
- * The acknowledgment stamps acknowledged_at immutably; it is not a second
- * approval and changes no other state.
- */
 final readonly class AcknowledgeRewardRecognitionAction
 {
     use AsAction;

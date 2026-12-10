@@ -18,21 +18,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Canonical member enrollment.
- *
- * New member: creates the enrollment row plus acceptance seq 1 and period
- * seq 1 atomically. Active member with the same frozen policy: idempotent
- * no-op. Active member under changed material terms: appends a new
- * acceptance (prospective; frozen references on accrued obligations are
- * untouched). Left member: rejoin appends a fresh acceptance row (always,
- * even for identical terms) plus a new period.
- *
- * Lock order: programs, then enrollments, then acceptances, then periods.
- * Bulk callers must process (program_id, member_type, member_id) in sorted
- * order. The program lock serializes enrollment creation; the unique
- * identity constraint rejects conflicting writes.
- */
 final readonly class EnrollRewardMemberAction
 {
     public function __construct(

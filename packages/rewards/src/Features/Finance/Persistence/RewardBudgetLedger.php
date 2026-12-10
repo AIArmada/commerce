@@ -17,32 +17,6 @@ use Illuminate\Database\QueryException;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Per-program, per-currency budget ledger.
- *
- * Balances derive from immutable rows only: confirmed funding entries plus
- * the append-only movement stream. No currency is ever summed with or
- * converted into another; no funding entry is shared across programs.
- *
- * Invariant (per program + currency):
- *   funded == available + reserved + net_spent
- * where reserved = reserve - release, net_spent = spend - recover, and
- * recover rows exist only for confirmed recoveries. Uncertain provider
- * operations stay reserved; nothing releases money while an old operation
- * may still succeed.
- *
- * Lock order: callers hold the award lock first, then funding-entry rows in
- * sorted id order, then append exactly one movement. Movement keys are
- * stable semantic keys (`{kind}:{award_id}:{n}`), so a racing duplicate
- * replays the committed row instead of double-moving.
- *
- * Cross-domain order (payout lifecycle): package payout/operation rows,
- * then the recipient affiliate, then award, then the payout request,
- * then funding, then append. The accepted backing policy locks in the
- * same relative order (affiliate before award before funding inside its
- * own transaction), so concurrent submits, cancels, reconciles, and
- * confirmations serialize instead of deadlocking across engines.
- */
 final class RewardBudgetLedger
 {
     public static function connection(): ConnectionInterface
@@ -107,13 +81,6 @@ final class RewardBudgetLedger
         }
     }
 
-    /**
-     * Terminal release key bound to the reservation attempt it releases.
-     * Each requeue reserves under a fresh `reserve:{award}:attempt:{n}`
-     * key, so each terminal release must carry the same attempt — a
-     * shared key would replay the first attempt's release and leak every
-     * later attempt's reservation.
-     */
     public static function releaseKeyForAttempt(string $awardId, int $attempt, string $reason): string
     {
         return "release:{$awardId}:attempt:" . max(1, $attempt) . ":{$reason}";
@@ -130,19 +97,11 @@ final class RewardBudgetLedger
         return max(1, (int) ($evidence['attempt'] ?? 1));
     }
 
-    /**
-     * Held-obligation reserve key for one award + obligation epoch. The
-     * epoch rotates on overturn-after-release so a re-obligation never
-     * replays (and silently skips) under a retired key.
-     */
     public static function obligateKey(string $awardId, int $epoch): string
     {
         return "obligate:{$awardId}:e" . max(0, $epoch);
     }
 
-    /**
-     * Release key retiring one held-obligation epoch.
-     */
     public static function releaseObligateKey(string $awardId, int $epoch): string
     {
         return 'release:' . self::obligateKey($awardId, $epoch);
@@ -163,12 +122,6 @@ final class RewardBudgetLedger
         return $currency;
     }
 
-    /**
-     * Lock the program's budget bucket for this currency and return the
-     * confirmed funded total. Must be called inside the caller's transaction
-     * while holding the award lock. The bucket is the single serialization
-     * point, so no historical funding row is locked or hydrated.
-     */
     public static function lockFunding(string $programId, string $currency): int
     {
         $bucket = RewardBudgetBucketLedger::lock($programId, $currency);

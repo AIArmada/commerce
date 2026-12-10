@@ -18,23 +18,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Appeal review and decision.
- *
- * Reviewers are staff/admin identities distinct from both the opener and the
- * award recipient — caller own-approval is prohibited wherever identities
- * are supplied. Upheld leaves the award standing; overturned appends override
- * evidence and reopens a rejected award to approved through the same
- * qualifying authority as live evaluation (current source validity, claim
- * uniqueness, caps, beneficiary identity, fraud/correction, finance) — the
- * original entries stand, the override is appended, never rewritten.
- *
- * Lock order is awards before appeals, matching appeal opening: the award
- * row is locked first, then the appeal row. Overturns additionally take the
- * shared approval chain (coordinator -> program -> claims) BEFORE the award,
- * exactly like a direct approval, so the nested overturn transition can never
- * invert the protocol against a concurrent direct approval.
- */
 final readonly class AdvanceRewardAppealAction
 {
     use AsAction;

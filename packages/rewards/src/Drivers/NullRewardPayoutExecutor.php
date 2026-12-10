@@ -9,11 +9,6 @@ use AIArmada\Rewards\Contracts\RewardPayoutExecutor;
 use AIArmada\Rewards\Data\RewardPayoutInstruction;
 use InvalidArgumentException;
 
-/**
- * Fail-closed payout executor: every operation throws. Bound only when a
- * host explicitly wants payout execution disabled; the package default is
- * the manual operator executor.
- */
 final class NullRewardPayoutExecutor implements RewardPayoutExecutor
 {
     public function submit(RewardPayoutInstruction $request): RewardPayoutExecution

@@ -19,17 +19,6 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-/**
- * Record actual benefit use: issued → consumed, exactly once.
- *
- * Manual grants consume on recipient/staff use evidence. Coupon grants
- * consume ONLY on canonical coupon usage proven through the bound
- * coupon contract: the evidence may cite the recorded usage, or omit
- * it to auto-resolve the recipient's single canonical usage for the
- * issued code. The usage is verified to belong to the coupon AND the
- * grant recipient — no matching usage, no consumption. Issuance is
- * never confused with use.
- */
 final readonly class ConsumeRewardBenefitAction
 {
     public function __construct(

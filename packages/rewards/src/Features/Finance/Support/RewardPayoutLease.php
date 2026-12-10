@@ -7,11 +7,6 @@ namespace AIArmada\Rewards\Features\Finance\Support;
 use Carbon\CarbonImmutable;
 use Throwable;
 
-/**
- * Durable lease window for a provider call that runs outside a database
- * transaction. Callers persist the deadline before the adapter call; a
- * recovering action may claim the same row only after the lease expires.
- */
 final readonly class RewardPayoutLease
 {
     public const int DEFAULT_SECONDS = 300;

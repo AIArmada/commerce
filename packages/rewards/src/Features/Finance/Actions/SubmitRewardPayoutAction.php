@@ -27,20 +27,6 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-/**
- * Submit an approved payout through the bound payout rail.
- *
- * Pipeline: verify the frozen fee still matches the live bound schedule,
- * then drive the bound `RewardPayoutExecutor` OUTSIDE any transaction
- * under a per-request send mutex. The executor serves the FROZEN terms
- * (amount, fee, currency, destination) exactly; a later payee change
- * affects future work only. Outcomes map honestly: completed →
- * confirmed (+spend), pending → submitted (manual rails await
- * independent confirmation), unknown → unknown (reservation kept,
- * reconcile later), confirmed failure → failed (+release). Every step
- * resumes from durable rows, so a crash replays without duplicating
- * money.
- */
 final readonly class SubmitRewardPayoutAction
 {
     public function __construct(
@@ -290,11 +276,6 @@ final readonly class SubmitRewardPayoutAction
         });
     }
 
-    /**
-     * Stores the executor's external operation identity on first sight.
-     * Later executions for the same request must agree with the stored
-     * identity; a stranger is refused, never rebound.
-     */
     private function storeExternalRefs(RewardPayoutRequest $row, RewardPayoutExecution $outcome): void
     {
         $fill = [];
@@ -326,13 +307,6 @@ final readonly class SubmitRewardPayoutAction
         }
     }
 
-    /**
-     * Stable payout reference for this reservation attempt. The frozen
-     * first reference is never regenerated; retries after a confirmed
-     * failure are distinct provider operations, so attempts past the
-     * first derive a distinct reference instead of colliding on the
-     * unique payout reference.
-     */
     public static function payoutReferenceFor(RewardPayoutRequest $request): string
     {
         $attempt = RewardBudgetLedger::attemptOf($request->evidence);
@@ -342,11 +316,6 @@ final readonly class SubmitRewardPayoutAction
             : (string) $request->first_reference . '-A' . $attempt;
     }
 
-    /**
-     * The frozen fee must still match the live bound schedule for the
-     * frozen backing: a drifted schedule refuses loudly instead of
-     * silently underpaying the promised net. Pure read, no HTTP.
-     */
     private function assertLiveFeeMatchesFrozen(RewardPayoutRequest $request, int $gross): void
     {
         $live = $this->payoutMethods

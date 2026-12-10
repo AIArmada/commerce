@@ -8,10 +8,6 @@ use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgramVersion;
 use Carbon\CarbonImmutable;
 
-/**
- * Pure effective-timeline resolution. Version windows derive from the next
- * version's effective_from; there is no mutable effective_to anywhere.
- */
 final class RewardVersionResolver
 {
     public static function resolveCurrentForProgram(RewardProgram $program, ?CarbonImmutable $at = null): ?RewardProgramVersion

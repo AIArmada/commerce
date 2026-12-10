@@ -8,16 +8,6 @@ use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardSourceComponentClaim;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 
-/**
- * Shared approval-chain acquisition for direct approvals and appeal
- * overturns.
- *
- * Both paths take source coordinator -> program -> claims BEFORE the award
- * row, so concurrent direct and overturn approvals for overlapping sources
- * can never form a lock cycle. The chain uses only the award's frozen
- * identity (source/component/role/program), which never changes between the
- * caller's unlocked pre-read and these acquisitions.
- */
 final class RewardApprovalLocks
 {
     public static function lockCoordinatorChain(RewardAward $pre): void

@@ -16,11 +16,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Prospective terms reacceptance. Always appends a new acceptance row (next
- * seq, even for identical terms) and advances the current pointer. Prior
- * rows are never rewritten, so frozen references stay stable.
- */
 final readonly class ReacceptRewardTermsAction
 {
     public function __construct(

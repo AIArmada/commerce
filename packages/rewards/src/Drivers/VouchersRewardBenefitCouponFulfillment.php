@@ -18,16 +18,6 @@ use Illuminate\Database\QueryException;
 use InvalidArgumentException;
 use Throwable;
 
-/**
- * Optional aiarmada/vouchers coupon fulfillment adapter for benefit grants.
- *
- * Issuance is replay-safe: the voucher code is derived from the grant key,
- * an existing matching voucher is reused, and the wallet claim is idempotent.
- * A partial issue (voucher created, wallet write failed) therefore completes
- * on retry without creating a second code. Revocation delegates to the
- * voucher-owned atomic revoke, which serializes against usage on the voucher
- * row instead of taking a lock outside a transaction.
- */
 final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCouponFulfillment
 {
     public function issue(RewardCouponGrant $grant, RewardCouponTerms $item, CarbonImmutable $decided): string

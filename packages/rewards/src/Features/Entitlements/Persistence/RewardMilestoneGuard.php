@@ -10,12 +10,6 @@ use InvalidArgumentException;
 
 final class RewardMilestoneGuard
 {
-    /**
-     * Resolve the contribution and prove its cycle's program is in the
-     * current owner scope. A cycle without a program throws — a
-     * program-less contribution must fail closed, never resolve against
-     * whatever ambient scope happens to exist.
-     */
     public static function findOrFail(RewardMilestoneContribution | string $contribution): RewardMilestoneContribution
     {
         $id = $contribution instanceof RewardMilestoneContribution ? (string) $contribution->getKey() : $contribution;

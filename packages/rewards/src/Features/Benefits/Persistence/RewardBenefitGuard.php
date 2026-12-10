@@ -11,10 +11,6 @@ use InvalidArgumentException;
 
 final class RewardBenefitGuard
 {
-    /**
-     * Resolve the benefit grant and prove its catalog item's program is in
-     * the current owner scope.
-     */
     public static function findGrantOrFail(RewardBenefitGrant | string $grant): RewardBenefitGrant
     {
         $id = $grant instanceof RewardBenefitGrant ? (string) $grant->getKey() : $grant;
@@ -30,10 +26,6 @@ final class RewardBenefitGuard
         return $resolved;
     }
 
-    /**
-     * Resolve the catalog item and prove its program is in the current
-     * owner scope.
-     */
     public static function findItemOrFail(RewardBenefitItem | string $item): RewardBenefitItem
     {
         $id = $item instanceof RewardBenefitItem ? (string) $item->getKey() : $item;

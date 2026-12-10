@@ -55,48 +55,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Staff/system-driven award lifecycle transitions.
- *
- * Every transition appends an entry with actor/reason/evidence and stamps the
- * target's dedicated timestamp column once. Policy approval (held ->
- * approved) is recorded separately from actual component fulfillment:
- * recognition/points/badge fulfill through their dedicated actions in the
- * same transaction. Cash fulfillment stamps only when a CONFIRMED (paid)
- * payout request with a recorded operation and confirmation timestamp
- * exists — submitted-but-unpaid is
- * never presented as received. The payout pipeline (with provider calls
- * outside every transaction) runs before this transition, and no
- * monetary backing is ever fabricated here.
- * Benefit fulfillment delegates to the bound benefit catalog adapter and
- * refuses until one is bound.
- *
- * Guards: approval/fulfillment require a staff/admin user identity that is
- * not the recipient (caller own-approval is prohibited wherever identities
- * are supplied); rejection/reversal/correction additionally allow system
- * actors for job-driven corrections. Reversal of consumed point value opens
- * a dispute obligation instead of magically restoring value. Reversal with
- * active point reservations voids only host-attested unsubmitted holds and
- * blocks on any unknown reservation; the default null resolver attests
- * nothing, so unattested reversals refuse until the holds resolve through
- * ordinary release/capture.
- *
- * Qualifying authority: approval and fulfillment recheck current source
- * validity (unknown/cancelled/fraud-confirmed/corrected-withdrawn sources
- * refuse) through the reader boundary — the null reader truthfully refuses
- * every approval — plus the frozen source-qualification gates (outcomes,
- * categories, verification minimum, identity, attribution) evaluated by the
- * pure policy authority against the award's frozen rules at the original
- * decision time. Milestone aggregates recheck every frozen contributor's
- * current canonical evidence and cycle validity under lock; nothing is
- * skipped. Rejected awards carry no claim or cap consumption, so a
- * rejected-to-approved overturn must present explicit appeal override
- * evidence with targeted merit gates and acquire the same claim/cap
- * obligations as live evaluation; held/pending approvals verify the
- * obligations they already hold and never double-consume. Cash/benefit
- * approvals require financial readiness; unready candidates stay held and
- * are never falsely marked approved.
- */
 final readonly class TransitionRewardAwardAction
 {
     use AsAction;
@@ -849,12 +807,6 @@ final readonly class TransitionRewardAwardAction
         ];
     }
 
-    /**
-     * Held/pending approvals confirm the obligations evaluation already
-     * recorded — the family's source claim plus every frozen cap counter —
-     * without consuming anything twice. Claims and counters are never
-     * deleted, so absence means incoherence, never a retry.
-     */
     private function verifyHeldObligations(RewardAward $award, CarbonImmutable $decided): void
     {
         $claim = RewardSourceComponentClaim::query()
@@ -935,13 +887,6 @@ final readonly class TransitionRewardAwardAction
         return $role->binds($fact->actorId, $fact->actorRole, $fact->sharerId, $recipientId);
     }
 
-    /**
-     * Rejection retires the held cash obligation: the award is no longer
-     * a debt, so its reserve returns under the same authority (same key
-     * the request path retires), and idempotent replay makes a second
-     * release — or a release after a payout request already retired it —
-     * a silent no-op instead of a double credit.
-     */
     private function releaseRejectedCashObligation(
         RewardAward $award,
         string $actorType,
@@ -982,13 +927,6 @@ final readonly class TransitionRewardAwardAction
         );
     }
 
-    /**
-     * A rejected-to-approved overturn resurrects the debt under a fresh
-     * obligation epoch: the rejection retired epoch N, so the revived
-     * award reserves under epoch N+1 and can never replay under the
-     * retired key. Runs after authority checks and before the status
-     * stamp (same transaction), so a refused overturn leaves no debt.
-     */
     private function obligateOverturnedCash(
         RewardAward $award,
         string $actorType,
@@ -1369,12 +1307,6 @@ final readonly class TransitionRewardAwardAction
         );
     }
 
-    /**
-     * Cash fulfillment records an already confirmed payout with its operation
-     * and confirmation timestamp. Manual payouts require independent operator
-     * confirmation; reconciliation alone does not confirm them. External
-     * backing references are optional rail-owned evidence.
-     */
     private function fulfillCash(RewardAward $award, CarbonImmutable $decided): void
     {
         $request = $this->payoutQueries->forAward((string) $award->getKey(), lock: true);
@@ -1397,11 +1329,6 @@ final readonly class TransitionRewardAwardAction
         }
     }
 
-    /**
-     * Benefit fulfillment delegates to the bound benefit catalog adapter
-     * (P6 scope). Until an adapter is bound, benefit fulfillment refuses
-     * with explicit blockers — the award stays approved.
-     */
     private function fulfillBenefit(RewardAward $award, CarbonImmutable $decided): void
     {
         $benefitCatalog = $this->benefitCatalog;

@@ -17,18 +17,6 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-/**
- * Independent finance approval of a payout request.
- *
- * The approver must be a staff/admin user who is neither the recipient nor
- * the requester: no own recipient/payee-owned payout authorization. The
- * frozen payee/provider/method/value/fee snapshot is re-verified, never
- * edited; approval only stamps the independent decision.
- *
- * Re-approval after a requeue keeps the FIRST approved_at immutable and
- * appends the new decision to evidence[reapprovals]: the retry proceeds
- * under a fresh independent approval without rewriting history.
- */
 final readonly class ApproveRewardPayoutAction
 {
     public function __construct(

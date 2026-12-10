@@ -7,14 +7,6 @@ namespace AIArmada\Rewards\Support;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
-/**
- * Deterministic milestone-cycle identity.
- *
- * A cycle is (recipient, family, milestone_key, window_start) where
- * window_start is the fixed UTC window containing the contribution's
- * occurrence time. Fixed windows make the identity computable from any
- * single contribution without reading prior state.
- */
 final class RewardMilestoneCycleIdentity
 {
     public static function windowStart(CarbonImmutable $occurredAt, int $windowDays): CarbonImmutable

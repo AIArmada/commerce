@@ -9,14 +9,6 @@ use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardReadinessAssessment;
 use AIArmada\Rewards\Data\RewardVersionSnapshot;
 
-/**
- * Truthful null readiness implementation for the core slice.
- *
- * Structural checks only. Money/benefit activation is always rejected: no
- * funding, payee, retention, or reversal adapters exist yet, and this checker
- * never reports funded or payee readiness. Real adapters arrive with the
- * later finance scope and replace this checker for those components.
- */
 final class NullRewardReadinessChecker implements RewardReadinessChecker
 {
     public function canMarkReady(string $programId, ?RewardVersionSnapshot $version): RewardReadinessAssessment

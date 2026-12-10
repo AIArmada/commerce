@@ -22,14 +22,6 @@ use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use Throwable;
 
-/**
- * Point-in-time qualification preview over explicit snapshots.
- *
- * Read-only: loads the program, its effective timeline, and the enrollment
- * snapshot, then runs the pure engine. Supplied fixture evidence is labeled
- * fixture-only and never treated as source integration. Live evaluation must
- * re-resolve under locks and enforce award uniqueness plus cap counters.
- */
 final readonly class PreviewRewardQualificationAction
 {
     use AsAction;

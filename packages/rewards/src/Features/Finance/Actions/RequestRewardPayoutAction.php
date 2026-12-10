@@ -24,24 +24,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Request a cash payout for an approved award.
- *
- * Freezes the payee/provider/method/value/fee snapshot, mints the stable
- * operation identity (`reward-payout:{award_id}` + first reference), and
- * reserves the gross backing from confirmed funding. Fee responsibility
- * is explicit (program|recipient). Program-paid means the member receives
- * the awarded amount to the minor unit: the backing is grossed up
- * against the LIVE bound fee schedule so gross minus provider fee
- * equals the promised net exactly, and the gross is what gets reserved,
- * backed, and spent. Recipient-paid means the bound fee is deducted
- * from the award, and the request is refused when the resulting net is
- * not positive. The payee's destination ref is frozen into the snapshot
- * after validation by the bound catalog's own validateDetails
- * contract. A re-request after confirmed provider failure reuses the
- * SAME operation identity with a fresh reservation attempt — ambiguity
- * never becomes a new operation.
- */
 final readonly class RequestRewardPayoutAction
 {
     public function __construct(
@@ -278,14 +260,6 @@ final readonly class RequestRewardPayoutAction
         });
     }
 
-    /**
-     * Releases the award's held obligation into the attempt-1 payout
-     * reserve. Returns the minor units freed by THIS call (0 when the
-     * award carries no obligation, or a rejection already retired it —
-     * the caller then prices the full gross against current available).
-     * The award and funding rows are already locked by the caller, so
-     * the existence check and the append cannot interleave.
-     */
     private function retireHeldObligation(
         RewardPayoutAwardSnapshot $locked,
         string $programId,

@@ -18,13 +18,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Shared point-lot reader and deterministic allocator.
- *
- * All balance math reconciles from persisted movements — lots carry no cached
- * counters. Callers lock candidate lots (sorted by id) before allocating;
- * allocation order itself is oldest-expiring-first for determinism.
- */
 final class RewardPointLedger
 {
     /**

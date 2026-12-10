@@ -16,21 +16,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-/**
- * Benefit stock ledger: available units derive from immutable rows only.
- *
- * available = capacity + restock - reserved - consume, where
- * reserved = reserve - release - consume (consuming converts the hold,
- * so consumed units leave the reserved bucket). Writers hold the
- * item row lock before appending, and every availability DECISION reads
- * through lockedBalances(): the movement rows are locked, so the decision
- * is current on every isolation — a locking read of the item row alone
- * does not refresh a plain aggregate of movement rows under REPEATABLE
- * READ. Lock order: grant → item → stock movements → lots (sorted) →
- * point movements (sorted) → submission → leaf inserts. Redemption takes
- * item → stock → lots; fulfillment/cancel/expire/revoke take the grant
- * first and converge through the same suffix, so no path ever inverts.
- */
 final class RewardBenefitStockLedger
 {
     /**

@@ -19,15 +19,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Milestone contributor correction: revokes one contribution (history is
- * retained, never deleted) and recomputes the cycle. If the cycle had
- * achieved and now falls below target, the milestone grant is reversed
- * consistently — award reversal plus badge revocation for badge grants —
- * through the same transition actions as any other reversal. Points-grant
- * reversals void only host-attested unsubmitted reservations and block on any
- * unknown hold, exactly like a direct reversal.
- */
 final readonly class InvalidateRewardMilestoneContributionAction
 {
     use AsAction;
@@ -88,9 +79,6 @@ final readonly class InvalidateRewardMilestoneContributionAction
                 ])->save();
             }
 
-            // Plain query count: the cycle row lock held above already serializes
-            // all contributions for this cycle, and PostgreSQL forbids FOR UPDATE
-            // with aggregate functions.
             $count = RewardMilestoneContribution::query()
                 ->where('cycle_id', $cycle->getKey())
                 ->whereNull('revoked_at')

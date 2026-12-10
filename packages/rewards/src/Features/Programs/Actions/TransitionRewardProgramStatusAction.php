@@ -15,11 +15,6 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Staff-driven lifecycle transitions. Every entry to ready/active is gated by
- * the readiness checker; the null checker truthfully rejects money/benefit
- * activation. Transition timestamps record first entry immutably.
- */
 final readonly class TransitionRewardProgramStatusAction
 {
     use AsAction;

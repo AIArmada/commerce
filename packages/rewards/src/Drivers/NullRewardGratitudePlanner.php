@@ -7,10 +7,6 @@ namespace AIArmada\Rewards\Drivers;
 use AIArmada\Rewards\Contracts\RewardGratitudePlanner;
 use Carbon\CarbonImmutable;
 
-/**
- * No-op gratitude planner: core commits achievements without host
- * follow-ups. Hosts bind an implementation for digest planning.
- */
 final class NullRewardGratitudePlanner implements RewardGratitudePlanner
 {
     public function planFor(

@@ -18,21 +18,6 @@ use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetLedger;
 use InvalidArgumentException;
 
-/**
- * Real per-award financial readiness: funded budget, verified payee,
- * working fulfillment adapter — each proven from immutable rows.
- *
- * canApproveFinancial: cash needs available budget covering the award
- * value plus program-paid fees, a verified payee for the recipient, and
- * a supported processor. canFulfillFinancial needs the payout request
- * CONFIRMED (paid) with a coherent frozen snapshot: fulfillment stamps
- * only actual receipt, never a submitted-but-unpaid promise, and it
- * never re-checks current funding (already consumed by the operation's
- * own spend) or the CURRENT payee (a later change must not strand the
- * frozen valid operation). Benefit awards consult the benefit catalog
- * adapter when bound; until then they report an explicit blocker
- * instead of silent approval.
- */
 final class FundedRewardFinancialReadinessChecker implements RewardFinancialReadinessChecker
 {
     public function __construct(

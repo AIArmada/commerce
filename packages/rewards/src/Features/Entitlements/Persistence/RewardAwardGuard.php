@@ -11,10 +11,6 @@ use InvalidArgumentException;
 
 final class RewardAwardGuard
 {
-    /**
-     * Resolve the award and the program it belongs to, proving both the
-     * award exists and its program is in the current owner scope.
-     */
     public static function findAwardOrFail(RewardAward | string $award): RewardAward
     {
         $id = $award instanceof RewardAward ? (string) $award->getKey() : $award;
@@ -30,10 +26,6 @@ final class RewardAwardGuard
         return $resolved;
     }
 
-    /**
-     * Scope-check an award attach reference only when the row exists.
-     * Dangling references stay allowed for append-only annotations.
-     */
     public static function assertAwardInScopeWhenExists(string $awardId): void
     {
         if (RewardAward::query()->whereKey($awardId)->exists()) {
@@ -41,10 +33,6 @@ final class RewardAwardGuard
         }
     }
 
-    /**
-     * Scope-check an appeal attach reference only when the row exists.
-     * Dangling references stay allowed for append-only annotations.
-     */
     public static function assertAppealInScopeWhenExists(string $appealId): void
     {
         if (RewardAppeal::query()->whereKey($appealId)->exists()) {
@@ -52,10 +40,6 @@ final class RewardAwardGuard
         }
     }
 
-    /**
-     * Resolve the appeal and prove its award's program is in the current
-     * owner scope.
-     */
     public static function findAppealOrFail(RewardAppeal | string $appeal): RewardAppeal
     {
         $id = $appeal instanceof RewardAppeal ? (string) $appeal->getKey() : $appeal;

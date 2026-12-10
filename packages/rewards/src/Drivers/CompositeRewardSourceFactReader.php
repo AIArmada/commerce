@@ -9,9 +9,6 @@ use AIArmada\Rewards\Data\RewardSourceFact;
 use Closure;
 use InvalidArgumentException;
 
-/**
- * Routes canonical source keys by prefix to the registered reader or lazy resolver.
- */
 final class CompositeRewardSourceFactReader implements RewardSourceFactReader
 {
     /**

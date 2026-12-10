@@ -8,15 +8,6 @@ use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Enums\RewardProgramMode;
 use InvalidArgumentException;
 
-/**
- * Assemble publish rules/terms from structured operator input.
- *
- * Staff never hand-write rules JSON: the publish form collects typed
- * fields per enabled component plus eligibility/windows/caps/holds
- * controls and plain terms fields, and this assembler builds the exact
- * rules/terms maps the validator accepts. Unknown component toggles or
- * empty component sets are refused here, before the publish action.
- */
 final class RewardPublishAssembler
 {
     /**
@@ -326,8 +317,6 @@ final class RewardPublishAssembler
             return $value;
         }
 
-        // Livewire dehydrates numeric inputs as floats; whole floats are
-        // the same integer the operator typed.
         if (is_float($value) && floor($value) === $value) {
             return (int) $value;
         }

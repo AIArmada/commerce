@@ -8,14 +8,6 @@ use AIArmada\Rewards\Contracts\RewardRecipientResolver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
-/**
- * Morph-map recipient resolver: the package default.
- *
- * Resolves existence through Laravel's morph map without querying a
- * concrete host model class and creates no external account. Hosts with
- * automated rails bind a resolver that also provisions external
- * recipient references.
- */
 final class MorphRewardRecipientResolver implements RewardRecipientResolver
 {
     public function exists(string $recipientType, string $recipientId): bool

@@ -8,16 +8,6 @@ use AIArmada\Rewards\Contracts\RewardPayoutExecution;
 use AIArmada\Rewards\Contracts\RewardPayoutExecutor;
 use AIArmada\Rewards\Data\RewardPayoutInstruction;
 
-/**
- * Manual operator payout executor: the package default.
- *
- * Submits mark the request submitted with a stable manual operation id and
- * await independent operator confirmation with transfer evidence — no
- * external call is ever made. Manual operations never reach a provider, so
- * cancellation always confirms and reconciliation reports the operation
- * as still submitted (operators confirm through the confirmation action,
- * never through reconcile).
- */
 final class ManualRewardPayoutExecutor implements RewardPayoutExecutor
 {
     public function submit(RewardPayoutInstruction $request): RewardPayoutExecution
