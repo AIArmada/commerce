@@ -113,14 +113,6 @@ final class SignalAlertRule extends Model implements Auditable
         ];
     }
 
-    public function getTable(): string
-    {
-        $tables = config('signals.database.tables', []);
-        $prefix = config('signals.database.table_prefix', 'signal_');
-
-        return $tables['alert_rules'] ?? $prefix . 'alert_rules';
-    }
-
     /**
      * @return HasMany<SignalAlertLog, $this>
      */

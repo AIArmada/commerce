@@ -97,14 +97,6 @@ final class SignalInteractionRule extends Model implements Auditable
         'is_active' => 'boolean',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('signals.database.tables', []);
-        $prefix = config('signals.database.table_prefix', 'signal_');
-
-        return $tables['interaction_rules'] ?? $prefix . 'interaction_rules';
-    }
-
     /**
      * @return BelongsTo<TrackedProperty, $this>
      */

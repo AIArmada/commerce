@@ -54,11 +54,6 @@ final class SignalAlertDelivery extends Model
 
     protected $hidden = ['destination'];
 
-    public function getTable(): string
-    {
-        return config('signals.database.tables.alert_deliveries', 'signal_alert_deliveries');
-    }
-
     /** @return BelongsTo<SignalAlertLog, $this> */
     public function alertLog(): BelongsTo
     {

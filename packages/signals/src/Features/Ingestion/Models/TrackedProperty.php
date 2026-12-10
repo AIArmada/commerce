@@ -93,14 +93,6 @@ final class TrackedProperty extends Model implements Auditable
         'settings' => 'array',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('signals.database.tables', []);
-        $prefix = config('signals.database.table_prefix', 'signal_');
-
-        return $tables['tracked_properties'] ?? $prefix . 'tracked_properties';
-    }
-
     /**
      * @return HasMany<SignalIdentity, $this>
      */

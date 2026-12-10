@@ -65,14 +65,6 @@ final class SignalDailyMetric extends Model
         'date' => 'date:Y-m-d',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('signals.database.tables', []);
-        $prefix = config('signals.database.table_prefix', 'signal_');
-
-        return $tables['daily_metrics'] ?? $prefix . 'daily_metrics';
-    }
-
     protected static function booted(): void
     {
         static::saving(function (SignalDailyMetric $metric): void {

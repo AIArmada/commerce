@@ -88,14 +88,6 @@ final class SignalGoal extends Model implements Auditable
         return static::resolveOwnerScopeConfig()->enabled;
     }
 
-    public function getTable(): string
-    {
-        $tables = config('signals.database.tables', []);
-        $prefix = config('signals.database.table_prefix', 'signal_');
-
-        return $tables['goals'] ?? $prefix . 'goals';
-    }
-
     protected static function booted(): void
     {
         static::saving(function (SignalGoal $goal): void {

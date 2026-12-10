@@ -199,14 +199,6 @@ final class SignalSession extends Model
         return app(JourneyReportService::class)->getTableQuery($trackedPropertyId, $from, $until, $signalSegmentId, $savedReportId);
     }
 
-    public function getTable(): string
-    {
-        $tables = config('signals.database.tables', []);
-        $prefix = config('signals.database.table_prefix', 'signal_');
-
-        return $tables['sessions'] ?? $prefix . 'sessions';
-    }
-
     /**
      * @return BelongsTo<TrackedProperty, $this>
      */

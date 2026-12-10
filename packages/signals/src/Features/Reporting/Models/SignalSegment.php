@@ -89,14 +89,6 @@ final class SignalSegment extends Model implements Auditable
         'is_active' => true,
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('signals.database.tables', []);
-        $prefix = config('signals.database.table_prefix', 'signal_');
-
-        return $tables['segments'] ?? $prefix . 'segments';
-    }
-
     /**
      * @return HasMany<SavedSignalReport, $this>
      */

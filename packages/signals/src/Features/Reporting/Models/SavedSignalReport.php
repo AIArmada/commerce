@@ -95,14 +95,6 @@ final class SavedSignalReport extends Model implements Auditable
         return static::resolveOwnerScopeConfig()->enabled;
     }
 
-    public function getTable(): string
-    {
-        $tables = config('signals.database.tables', []);
-        $prefix = config('signals.database.table_prefix', 'signal_');
-
-        return $tables['saved_reports'] ?? $prefix . 'saved_reports';
-    }
-
     /**
      * @return BelongsTo<SignalSegment, $this>
      */

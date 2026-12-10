@@ -64,14 +64,6 @@ final class SignalIdentity extends Model
         'last_seen_at' => 'immutable_datetime',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('signals.database.tables', []);
-        $prefix = config('signals.database.table_prefix', 'signal_');
-
-        return $tables['identities'] ?? $prefix . 'identities';
-    }
-
     /**
      * @return BelongsTo<TrackedProperty, $this>
      */

@@ -150,14 +150,6 @@ final class SignalEvent extends Model
         return app(SignalSegmentReportFilter::class)->applyToEventQuery($query, $segmentId);
     }
 
-    public function getTable(): string
-    {
-        $tables = config('signals.database.tables', []);
-        $prefix = config('signals.database.table_prefix', 'signal_');
-
-        return $tables['events'] ?? $prefix . 'events';
-    }
-
     /**
      * @return BelongsTo<TrackedProperty, $this>
      */

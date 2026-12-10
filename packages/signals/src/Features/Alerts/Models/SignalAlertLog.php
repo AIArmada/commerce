@@ -63,14 +63,6 @@ final class SignalAlertLog extends Model
         'owner_id',
     ];
 
-    public function getTable(): string
-    {
-        $tables = config('signals.database.tables', []);
-        $prefix = config('signals.database.table_prefix', 'signal_');
-
-        return $tables['alert_logs'] ?? $prefix . 'alert_logs';
-    }
-
     /**
      * @return BelongsTo<SignalAlertRule, $this>
      */
