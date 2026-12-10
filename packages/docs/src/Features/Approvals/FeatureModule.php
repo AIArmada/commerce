@@ -11,10 +11,8 @@ use AIArmada\Docs\Features\Approvals\Actions\DecideDocApproval;
 use AIArmada\Docs\Features\Approvals\Actions\ManageDocApprovalRequests;
 use AIArmada\Docs\Features\Approvals\Actions\ManageDocWorkflows;
 use AIArmada\Docs\Features\Approvals\Api\ApprovalsApi;
-use AIArmada\Docs\Features\Approvals\Queries\ApprovalRelationModelResolver;
 use AIArmada\Docs\Features\Approvals\Queries\EloquentApprovalsApi;
 use AIArmada\Docs\Platform\FeatureModule as FeatureModuleContract;
-use AIArmada\Docs\Runtime\ApprovalRelationModel;
 use Illuminate\Contracts\Foundation\Application;
 
 final class FeatureModule implements FeatureModuleContract
@@ -24,7 +22,6 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(DocumentApprovals::class, DecideDocApproval::class);
         $app->bind(DocumentApprovalRequests::class, ManageDocApprovalRequests::class);
         $app->bind(DocumentWorkflows::class, ManageDocWorkflows::class);
-        $app->bind(ApprovalRelationModel::class, ApprovalRelationModelResolver::class);
         $app->bind(ApprovalsApi::class, EloquentApprovalsApi::class);
     }
 

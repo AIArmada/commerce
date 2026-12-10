@@ -104,7 +104,8 @@ final readonly class RecordDocPayment implements DocumentPaymentRecorder
                     throw new InvalidArgumentException('Document is not payable in its current status.');
                 }
 
-                $paidPayments = $lockedDoc->payments()
+                $paidPayments = DocPayment::query()
+                    ->where('doc_id', $lockedDoc->getKey())
                     ->where('status', DocPaymentStatus::Paid->value);
 
                 if ((clone $paidPayments)->where(function (Builder $query) use ($paymentCurrency): void {
@@ -131,6 +132,7 @@ final readonly class RecordDocPayment implements DocumentPaymentRecorder
                 }
 
                 $paymentAttributes = [
+                    'doc_id' => $lockedDoc->getKey(),
                     'amount_minor' => $paymentData['amount_minor'],
                     'currency' => $paymentCurrency,
                     'payment_method' => $paymentMethod,
@@ -140,7 +142,7 @@ final readonly class RecordDocPayment implements DocumentPaymentRecorder
 
                 $paymentAttributes = array_merge($paymentAttributes, $details);
 
-                $payment = $lockedDoc->payments()->make($paymentAttributes);
+                $payment = DocPayment::query()->make($paymentAttributes);
                 $payment->save();
 
                 $totalPaid = $totalPaidBefore + $payment->amount_minor;
@@ -199,7 +201,7 @@ final readonly class RecordDocPayment implements DocumentPaymentRecorder
 
     private function assertPaymentOwners(Doc $doc): void
     {
-        $mismatched = $doc->payments()->withoutOwnerScope()
+        $mismatched = DocPayment::query()->withoutOwnerScope()->where('doc_id', $doc->getKey())
             ->where(function (Builder $query) use ($doc): void {
                 foreach (['owner_type' => $doc->owner_type, 'owner_id' => $doc->owner_id] as $column => $value) {
                     if ($value === null) {

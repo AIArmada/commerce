@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Docs\Features\Lifecycle\Actions;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
@@ -14,15 +17,13 @@ use AIArmada\Docs\Contracts\DocumentSequence;
 use AIArmada\Docs\Contracts\DocumentVersions;
 use AIArmada\Docs\Data\DocData;
 use AIArmada\Docs\Data\DocType;
+use AIArmada\Docs\Features\Templates\Api\TemplatesApi;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Numbering\DocumentNumberRegistry;
 use AIArmada\Docs\Runtime\DocumentRecords;
 use AIArmada\Docs\Runtime\DocumentRendering;
-use AIArmada\Docs\Runtime\TemplateRelationModel;
-use AIArmada\Docs\States\Cancelled;
 use AIArmada\Docs\States\DocStatus;
 use AIArmada\Docs\States\Draft;
-use AIArmada\Docs\States\Sent;
 use AIArmada\Docs\Support\DocPdfPath;
 use AIArmada\Docs\Support\DocTypeKey;
 use Carbon\CarbonImmutable;
@@ -35,8 +36,6 @@ use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 /**
- * @phpstan-type RelatedDocTemplate \AIArmada\Docs\Features\Templates\Models\DocTemplate
- *
  * Owns document record creation, editing, and copying.
  *
  * Delegates PDF publication, version capture, and status transitions to their owning contracts.
@@ -122,7 +121,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
             $docData = [
                 'doc_number' => $docNumber,
                 'doc_type' => $docType,
-                'doc_template_id' => $template?->id,
+                'doc_template_id' => $template?->getKey(),
                 'docable_type' => $data->docableType,
                 'docable_id' => $data->docableId,
                 'status' => $statusClass,
@@ -257,7 +256,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
                 );
 
                 if ($template !== null) {
-                    $docData['doc_template_id'] = $template->id;
+                    $docData['doc_template_id'] = $template->getKey();
                     app(DocumentRendering::class)->validateDocPayload(
                         $template,
                         isset($docData['body']) && is_array($docData['body']) ? $docData['body'] : null,
@@ -339,7 +338,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
             unset($attributes['template_slug']);
 
             if ($slugProvided && $template !== null) {
-                $attributes['doc_template_id'] = $template->id;
+                $attributes['doc_template_id'] = $template->getKey();
             }
 
             if ($template !== null) {
@@ -820,7 +819,6 @@ final readonly class ManageDocumentRecords implements DocumentRecords
         return config("docs.defaults.{$key}", $fallback);
     }
 
-    /** @return RelatedDocTemplate|null */
     private function resolveTemplateSelection(string $docType, ?string $templateId = null, ?string $templateSlug = null): ?Model
     {
         $query = $this->getTemplateQuery()->where('doc_type', $docType);
@@ -828,7 +826,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
         if ($templateId !== null && $templateId !== '') {
             $template = OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled
                 ? OwnerWriteGuard::findOrFailForOwner(
-                    app(TemplateRelationModel::class)->template(),
+                    ModelClassGuard::assertModelClass(app(TemplatesApi::class)->templateModelClass()),
                     $templateId,
                     owner: $this->resolveOwner(),
                     includeGlobal: OwnerScopeConfigFactory::fromConfig('docs.owner')->includeGlobal,
@@ -836,7 +834,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
                 )
                 : $query->find($templateId);
 
-            if ($template === null || $template->doc_type !== $docType) {
+            if ($template === null || $template->getAttribute('doc_type') !== $docType) {
                 throw ValidationException::withMessages([
                     'doc_template_id' => __('Invalid template selection for this document type.'),
                 ]);
@@ -874,11 +872,12 @@ final readonly class ManageDocumentRecords implements DocumentRecords
     /**
      * Get template query builder with owner scoping applied.
      *
-     * @return Builder<RelatedDocTemplate>
+     * @return Builder<Model>
      */
     private function getTemplateQuery(): Builder
     {
-        $query = app(TemplateRelationModel::class)->template()::query();
+        $templateModel = ModelClassGuard::assertModelClass(app(TemplatesApi::class)->templateModelClass());
+        $query = $templateModel::query();
 
         if (! OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             return $query;
@@ -886,7 +885,14 @@ final readonly class ManageDocumentRecords implements DocumentRecords
 
         $owner = $this->resolveOwner();
         $includeGlobal = OwnerScopeConfigFactory::fromConfig('docs.owner')->includeGlobal;
+        $ownerConfig = OwnerScopeConfigFactory::forModelClass($templateModel);
 
-        return $query->forOwner($owner, $includeGlobal);
+        return OwnerQuery::applyToEloquentBuilder(
+            $query->withoutGlobalScope(OwnerScope::class),
+            $owner,
+            $includeGlobal,
+            $ownerConfig->ownerTypeColumn,
+            $ownerConfig->ownerIdColumn,
+        );
     }
 }

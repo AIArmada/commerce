@@ -160,7 +160,8 @@ final readonly class DocEmailService implements DocumentEmailSender
             throw new InvalidArgumentException('Document email subject must be nonempty, at most 255 characters, and contain no control characters.');
         }
 
-        return OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), fn (): DocEmail => $doc->emails()->create([
+        return OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), fn (): DocEmail => DocEmail::query()->create([
+            'doc_id' => $doc->getKey(),
             'doc_email_template_id' => $template?->id,
             'recipient_email' => $recipientEmail,
             'recipient_name' => $recipientName,

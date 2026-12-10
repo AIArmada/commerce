@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace AIArmada\Docs\Features\Lifecycle\Queries;
 
+use AIArmada\Docs\Features\Lifecycle\Api\LifecycleApi;
 use AIArmada\Docs\Features\Lifecycle\Models\DocEInvoiceSubmission;
 use AIArmada\Docs\Features\Lifecycle\Models\DocStatusHistory;
-use AIArmada\Docs\Runtime\LifecycleRelationModels;
 
-final readonly class LifecycleRelationModelsResolver implements LifecycleRelationModels
+final readonly class EloquentLifecycleApi implements LifecycleApi
 {
-    public function statusHistory(): string
+    public function statusHistoryModelClass(): string
     {
         return DocStatusHistory::class;
     }
 
-    public function eInvoiceSubmission(): string
+    public function eInvoiceSubmissionModelClass(): string
     {
         return DocEInvoiceSubmission::class;
     }

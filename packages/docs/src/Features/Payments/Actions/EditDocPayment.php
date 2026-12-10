@@ -7,6 +7,7 @@ namespace AIArmada\Docs\Features\Payments\Actions;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocumentPaymentEditor;
+use AIArmada\Docs\Features\Payments\Models\DocPayment;
 use AIArmada\Docs\Models\Doc;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -23,7 +24,7 @@ final readonly class EditDocPayment implements DocumentPaymentEditor
             }
 
             $doc = Doc::query()->forOwner()->lockForUpdate()->findOrFail($docId);
-            $payment = $doc->payments()->lockForUpdate()->findOrFail($paymentId);
+            $payment = DocPayment::query()->where('doc_id', $doc->getKey())->lockForUpdate()->findOrFail($paymentId);
 
             if ($payment->owner_type !== $doc->owner_type || (string) $payment->owner_id !== (string) $doc->owner_id) {
                 throw ValidationException::withMessages(['doc_id' => 'Invalid payment record.']);

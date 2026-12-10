@@ -6,17 +6,19 @@ namespace AIArmada\Docs\Models;
 
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
 use AIArmada\Docs\Contracts\DocumentPdfCleanup;
-use AIArmada\Docs\Runtime\ApprovalRelationModel;
-use AIArmada\Docs\Runtime\DeliveryRelationModels;
+use AIArmada\Docs\Features\Approvals\Api\ApprovalsApi;
+use AIArmada\Docs\Features\Delivery\Api\DeliveryApi;
+use AIArmada\Docs\Features\Lifecycle\Api\LifecycleApi;
+use AIArmada\Docs\Features\Payments\Api\PaymentsApi;
+use AIArmada\Docs\Features\Templates\Api\TemplatesApi;
+use AIArmada\Docs\Features\Versioning\Api\VersioningApi;
 use AIArmada\Docs\Runtime\DocumentDeletion;
-use AIArmada\Docs\Runtime\LifecycleRelationModels;
-use AIArmada\Docs\Runtime\PaymentRelationModel;
-use AIArmada\Docs\Runtime\TemplateRelationModel;
-use AIArmada\Docs\Runtime\VersionRelationModel;
 use AIArmada\Docs\States\Cancelled;
 use AIArmada\Docs\States\DocStatus;
 use AIArmada\Docs\States\Paid;
@@ -69,38 +71,14 @@ use Spatie\ModelStates\HasStates;
  * @property string|null $pdf_fingerprint
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
- * @property-read RelatedDocTemplate|null $template
- *
- * @phpstan-type RelatedDocTemplate \AIArmada\Docs\Features\Templates\Models\DocTemplate
- *
- * @property-read Collection<int, RelatedDocStatusHistory> $statusHistories
- *
- * @phpstan-type RelatedDocStatusHistory \AIArmada\Docs\Features\Lifecycle\Models\DocStatusHistory
- *
- * @property-read Collection<int, RelatedDocPayment> $payments
- *
- * @phpstan-type RelatedDocPayment \AIArmada\Docs\Features\Payments\Models\DocPayment
- *
- * @property-read Collection<int, RelatedDocVersion> $versions
- *
- * @phpstan-type RelatedDocVersion \AIArmada\Docs\Features\Versioning\Models\DocVersion
- *
- * @property-read Collection<int, RelatedDocEmail> $emails
- *
- * @phpstan-type RelatedDocEmail \AIArmada\Docs\Features\Delivery\Models\DocEmail
- *
- * @property-read Collection<int, RelatedDocApproval> $approvals
- *
- * @phpstan-type RelatedDocApproval \AIArmada\Docs\Features\Approvals\Models\DocApproval
- *
- * @property-read Collection<int, RelatedDocShareLink> $shareLinks
- *
- * @phpstan-type RelatedDocShareLink \AIArmada\Docs\Features\Delivery\Models\DocShareLink
- *
- * @property-read RelatedDocEInvoiceSubmission|null $eInvoiceSubmission
- *
- * @phpstan-type RelatedDocEInvoiceSubmission \AIArmada\Docs\Features\Lifecycle\Models\DocEInvoiceSubmission
- *
+ * @property-read Model|null $template
+ * @property-read Collection<int, Model> $statusHistories
+ * @property-read Collection<int, Model> $payments
+ * @property-read Collection<int, Model> $versions
+ * @property-read Collection<int, Model> $emails
+ * @property-read Collection<int, Model> $approvals
+ * @property-read Collection<int, Model> $shareLinks
+ * @property-read Model|null $eInvoiceSubmission
  * @property-read Model|null $docable
  */
 final class Doc extends Model implements Auditable
@@ -158,67 +136,67 @@ final class Doc extends Model implements Auditable
     }
 
     /**
-     * @return BelongsTo<RelatedDocTemplate, $this>
+     * @return BelongsTo<Model, $this>
      */
     public function template(): BelongsTo
     {
-        return $this->belongsTo(app(TemplateRelationModel::class)->template(), 'doc_template_id');
+        return $this->belongsTo(ModelClassGuard::assertModelClass(app(TemplatesApi::class)->templateModelClass()), 'doc_template_id');
     }
 
     /**
-     * @return HasMany<RelatedDocStatusHistory, $this>
+     * @return HasMany<Model, $this>
      */
     public function statusHistories(): HasMany
     {
-        return $this->hasMany(app(LifecycleRelationModels::class)->statusHistory(), 'doc_id');
+        return $this->hasMany(ModelClassGuard::assertModelClass(app(LifecycleApi::class)->statusHistoryModelClass()), 'doc_id');
     }
 
     /**
-     * @return HasMany<RelatedDocPayment, $this>
+     * @return HasMany<Model, $this>
      */
     public function payments(): HasMany
     {
-        return $this->hasMany(app(PaymentRelationModel::class)->payment(), 'doc_id');
+        return $this->hasMany(ModelClassGuard::assertModelClass(app(PaymentsApi::class)->paymentModelClass()), 'doc_id');
     }
 
     /**
-     * @return HasMany<RelatedDocVersion, $this>
+     * @return HasMany<Model, $this>
      */
     public function versions(): HasMany
     {
-        return $this->hasMany(app(VersionRelationModel::class)->version(), 'doc_id');
+        return $this->hasMany(ModelClassGuard::assertModelClass(app(VersioningApi::class)->versionModelClass()), 'doc_id');
     }
 
     /**
-     * @return HasMany<RelatedDocEmail, $this>
+     * @return HasMany<Model, $this>
      */
     public function emails(): HasMany
     {
-        return $this->hasMany(app(DeliveryRelationModels::class)->email(), 'doc_id');
+        return $this->hasMany(ModelClassGuard::assertModelClass(app(DeliveryApi::class)->emailModelClass()), 'doc_id');
     }
 
     /**
-     * @return HasMany<RelatedDocApproval, $this>
+     * @return HasMany<Model, $this>
      */
     public function approvals(): HasMany
     {
-        return $this->hasMany(app(ApprovalRelationModel::class)->approval(), 'doc_id');
+        return $this->hasMany(ModelClassGuard::assertModelClass(app(ApprovalsApi::class)->approvalModelClass()), 'doc_id');
     }
 
     /**
-     * @return HasMany<RelatedDocShareLink, $this>
+     * @return HasMany<Model, $this>
      */
     public function shareLinks(): HasMany
     {
-        return $this->hasMany(app(DeliveryRelationModels::class)->shareLink(), 'doc_id');
+        return $this->hasMany(ModelClassGuard::assertModelClass(app(DeliveryApi::class)->shareLinkModelClass()), 'doc_id');
     }
 
     /**
-     * @return HasOne<RelatedDocEInvoiceSubmission, $this>
+     * @return HasOne<Model, $this>
      */
     public function eInvoiceSubmission(): HasOne
     {
-        return $this->hasOne(app(LifecycleRelationModels::class)->eInvoiceSubmission(), 'doc_id');
+        return $this->hasOne(ModelClassGuard::assertModelClass(app(LifecycleApi::class)->eInvoiceSubmissionModelClass()), 'doc_id');
     }
 
     public function isOverdue(): bool
@@ -246,8 +224,8 @@ final class Doc extends Model implements Auditable
             || $this->status->equals(PartiallyPaid::class)
             || $this->status->equals(Refunded::class)
             || $this->paid_at !== null
-            || $this->payments()->withoutOwnerScope()->exists()
-            || $this->eInvoiceSubmission()->withoutOwnerScope()->exists();
+            || $this->payments()->withoutGlobalScope(OwnerScope::class)->exists()
+            || $this->eInvoiceSubmission()->withoutGlobalScope(OwnerScope::class)->exists();
     }
 
     public function delete(): ?bool

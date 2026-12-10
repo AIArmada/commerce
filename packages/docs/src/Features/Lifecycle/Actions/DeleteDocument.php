@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocumentApprovalRequests;
 use AIArmada\Docs\Contracts\DocumentDeliveryRecords;
 use AIArmada\Docs\Contracts\DocumentVersions;
+use AIArmada\Docs\Features\Lifecycle\Models\DocStatusHistory;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Runtime\DocumentDeletion;
 use Closure;
@@ -41,7 +42,7 @@ final readonly class DeleteDocument implements DocumentDeletion
             $this->deliveryRecords->deleteForDocument($id);
             $this->approvals->deleteForDocument($id);
 
-            $document->statusHistories()->withoutOwnerScope()->delete();
+            DocStatusHistory::query()->withoutOwnerScope()->where('doc_id', $document->getKey())->delete();
 
             return $delete();
         });

@@ -21,12 +21,12 @@ use AIArmada\Docs\Features\Lifecycle\Actions\ManageDocuments;
 use AIArmada\Docs\Features\Lifecycle\Actions\RenderDocument;
 use AIArmada\Docs\Features\Lifecycle\Actions\ResolveStoredDocumentPdf;
 use AIArmada\Docs\Features\Lifecycle\Actions\StoreDocumentPdf;
-use AIArmada\Docs\Features\Lifecycle\Queries\LifecycleRelationModelsResolver;
+use AIArmada\Docs\Features\Lifecycle\Api\LifecycleApi;
+use AIArmada\Docs\Features\Lifecycle\Queries\EloquentLifecycleApi;
 use AIArmada\Docs\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Docs\Runtime\DocumentDeletion;
 use AIArmada\Docs\Runtime\DocumentRecords;
 use AIArmada\Docs\Runtime\DocumentRendering;
-use AIArmada\Docs\Runtime\LifecycleRelationModels;
 use Illuminate\Contracts\Foundation\Application;
 
 final class FeatureModule implements FeatureModuleContract
@@ -43,7 +43,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(DocumentTemplateReferences::class, DetachDocumentTemplate::class);
         $app->bind(DocumentPdfCleanup::class, DeleteStoredDocumentPdf::class);
         $app->bind(DocServiceInterface::class, DocumentOperations::class);
-        $app->bind(LifecycleRelationModels::class, LifecycleRelationModelsResolver::class);
+        $app->bind(LifecycleApi::class, EloquentLifecycleApi::class);
     }
 
     public function boot(Application $app): void {}

@@ -6,6 +6,7 @@ namespace AIArmada\Docs\Features\Versioning\Api;
 
 interface VersioningApi
 {
+    /** @return class-string */
     public function versionModelClass(): string;
 
     public function restoreVersion(string $versionId, ?string $summary = null): void;

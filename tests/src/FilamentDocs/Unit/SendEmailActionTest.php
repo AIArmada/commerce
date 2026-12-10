@@ -5,7 +5,9 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Docs\Features\Delivery\Api\DeliveryApi;
 use AIArmada\Docs\Features\Delivery\Mail\DocMail;
+use AIArmada\Docs\Features\Delivery\Models\DocEmail;
 use AIArmada\Docs\Features\Delivery\Models\DocEmailTemplate;
+use AIArmada\Docs\Features\Delivery\Models\DocShareLink;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\FilamentDocs\Actions\SendEmailAction;
 use Filament\Actions\Action;
@@ -203,6 +205,16 @@ it('handles email failures and pushes an error notification to the session', fun
 
     $method->invoke(null, $doc, ['to' => 'to@example.test'], new class implements DeliveryApi
     {
+        public function emailModelClass(): string
+        {
+            return DocEmail::class;
+        }
+
+        public function shareLinkModelClass(): string
+        {
+            return DocShareLink::class;
+        }
+
         public function emailTemplateModelClass(): string
         {
             return DocEmailTemplate::class;

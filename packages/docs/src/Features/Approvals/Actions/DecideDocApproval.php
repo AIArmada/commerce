@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocumentApprovals;
 use AIArmada\Docs\Enums\DocApprovalStatus;
+use AIArmada\Docs\Features\Approvals\Models\DocApproval;
 use AIArmada\Docs\Models\Doc;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
@@ -35,7 +36,7 @@ final readonly class DecideDocApproval implements DocumentApprovals
             $doc = Doc::query()->forOwner()->lockForUpdate()->findOrFail($docId);
 
             OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), function () use ($doc, $approvalId, $actorId, $approve, $comments, $canDecideUnassigned): void {
-                $approval = $doc->approvals()->lockForUpdate()->findOrFail($approvalId);
+                $approval = DocApproval::query()->where('doc_id', $doc->getKey())->lockForUpdate()->findOrFail($approvalId);
 
                 if ($approval->owner_type !== $doc->owner_type || (string) $approval->owner_id !== (string) $doc->owner_id) {
                     throw new NotFoundHttpException('Approval not found.');

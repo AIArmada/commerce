@@ -6,6 +6,7 @@ namespace AIArmada\Docs\Features\Templates\Api;
 
 interface TemplatesApi
 {
+    /** @return class-string */
     public function templateModelClass(): string;
 
     /** @param array<string, mixed> $data */

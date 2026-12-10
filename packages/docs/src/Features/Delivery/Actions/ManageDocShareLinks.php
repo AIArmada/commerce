@@ -91,8 +91,9 @@ final readonly class ManageDocShareLinks implements DocumentSharing
         (new Doc)->getConnection()->transaction(function () use ($docId): void {
             $doc = $this->lockDocument($docId);
             OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), function () use ($doc): void {
-                $doc->shareLinks()
+                DocShareLink::query()
                     ->forOwner(includeGlobal: false)
+                    ->where('doc_id', $doc->getKey())
                     ->where('owner_type', $doc->owner_type)
                     ->where('owner_id', $doc->owner_id)
                     ->whereNull('revoked_at')

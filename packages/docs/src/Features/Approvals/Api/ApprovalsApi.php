@@ -6,6 +6,7 @@ namespace AIArmada\Docs\Features\Approvals\Api;
 
 interface ApprovalsApi
 {
+    /** @return class-string */
     public function approvalModelClass(): string;
 
     public function pendingCountForAssignee(string $userId): int;

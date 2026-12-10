@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\Docs\Features\Lifecycle\Actions;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerQuery;
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Docs\Contracts\PdfRenderer;
 use AIArmada\Docs\Contracts\RichContentRendererInterface;
@@ -13,9 +16,9 @@ use AIArmada\Docs\Data\PdfRenderOptions;
 use AIArmada\Docs\Enums\DocMergeTag;
 use AIArmada\Docs\Enums\DocTemplateBlockType;
 use AIArmada\Docs\Enums\RenderAudience;
+use AIArmada\Docs\Features\Templates\Api\TemplatesApi;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Runtime\DocumentRendering;
-use AIArmada\Docs\Runtime\TemplateRelationModel;
 use AIArmada\Docs\Support\TemplateBlockRegistry;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -23,7 +26,6 @@ use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-/** @phpstan-type RelatedDocTemplate \AIArmada\Docs\Features\Templates\Models\DocTemplate */
 final readonly class RenderDocument implements DocumentRendering
 {
     public function __construct(
@@ -36,10 +38,10 @@ final readonly class RenderDocument implements DocumentRendering
         return $this->renderWithTemplate($doc, $audience, $this->resolveTemplate($doc));
     }
 
-    /** @param RelatedDocTemplate|null $template */
     private function renderWithTemplate(Doc $doc, RenderAudience $audience, ?Model $template): HtmlString
     {
-        $layout = $template?->layout ?: TemplateBlockRegistry::defaultLayout();
+        $layout = $template?->getAttribute('layout');
+        $layout = is_array($layout) && $layout !== [] ? $layout : TemplateBlockRegistry::defaultLayout();
 
         TemplateBlockRegistry::assertValid($layout);
 
@@ -74,10 +76,10 @@ final readonly class RenderDocument implements DocumentRendering
         return [$html, $options, $fingerprint];
     }
 
-    /** @param RelatedDocTemplate $template */
     public function validateDocPayload(Model $template, ?array $body, array $items): void
     {
-        $layout = $template->layout ?? [];
+        $templateLayout = $template->getAttribute('layout');
+        $layout = is_array($templateLayout) ? $templateLayout : [];
         $usesBody = TemplateBlockRegistry::hasBlock($layout, DocTemplateBlockType::RichBody);
         $usesItems = TemplateBlockRegistry::hasBlock($layout, DocTemplateBlockType::LineItems);
 
@@ -94,7 +96,6 @@ final readonly class RenderDocument implements DocumentRendering
         }
     }
 
-    /** @param RelatedDocTemplate|null $template */
     private function resolvePdfOptions(Doc $doc, ?Model $template): PdfRenderOptions
     {
         $defaults = [
@@ -110,7 +111,8 @@ final readonly class RenderDocument implements DocumentRendering
             'print_background' => (bool) config('docs.pdf.print_background', true),
         ];
 
-        $templatePdf = (array) ($template?->settings['pdf'] ?? []);
+        $templateSettings = $template?->getAttribute('settings');
+        $templatePdf = is_array($templateSettings) ? (array) ($templateSettings['pdf'] ?? []) : [];
         $perDoc = (array) ($doc->metadata['pdf'] ?? []);
 
         $options = array_replace_recursive($defaults, $templatePdf, $perDoc);
@@ -368,7 +370,6 @@ final readonly class RenderDocument implements DocumentRendering
         return "<footer class=\"doc-footer\">{$text}</footer>";
     }
 
-    /** @return RelatedDocTemplate|null */
     private function resolveTemplate(Doc $doc): ?Model
     {
         if ($doc->doc_template_id !== null) {
@@ -387,18 +388,26 @@ final readonly class RenderDocument implements DocumentRendering
     }
 
     /**
-     * @return Builder<RelatedDocTemplate>
+     * @return Builder<Model>
      */
     private function templateQueryForDoc(Doc $doc): Builder
     {
-        $query = app(TemplateRelationModel::class)->template()::query();
+        $templateModel = ModelClassGuard::assertModelClass(app(TemplatesApi::class)->templateModelClass());
+        $query = $templateModel::query();
 
         if (! OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
             return $query;
         }
 
         $owner = OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id);
+        $ownerConfig = OwnerScopeConfigFactory::forModelClass($templateModel);
 
-        return $query->forOwner($owner, OwnerScopeConfigFactory::fromConfig('docs.owner')->includeGlobal);
+        return OwnerQuery::applyToEloquentBuilder(
+            $query->withoutGlobalScope(OwnerScope::class),
+            $owner,
+            OwnerScopeConfigFactory::fromConfig('docs.owner')->includeGlobal,
+            $ownerConfig->ownerTypeColumn,
+            $ownerConfig->ownerIdColumn,
+        );
     }
 }

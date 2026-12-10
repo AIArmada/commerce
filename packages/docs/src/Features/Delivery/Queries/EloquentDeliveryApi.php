@@ -8,7 +8,9 @@ use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\Docs\Features\Delivery\Actions\DocEmailService;
 use AIArmada\Docs\Features\Delivery\Actions\ManageDocEmailTemplates;
 use AIArmada\Docs\Features\Delivery\Api\DeliveryApi;
+use AIArmada\Docs\Features\Delivery\Models\DocEmail;
 use AIArmada\Docs\Features\Delivery\Models\DocEmailTemplate;
+use AIArmada\Docs\Features\Delivery\Models\DocShareLink;
 
 final readonly class EloquentDeliveryApi implements DeliveryApi
 {
@@ -16,6 +18,16 @@ final readonly class EloquentDeliveryApi implements DeliveryApi
         private ManageDocEmailTemplates $emailTemplates,
         private DocEmailService $emailService,
     ) {}
+
+    public function emailModelClass(): string
+    {
+        return DocEmail::class;
+    }
+
+    public function shareLinkModelClass(): string
+    {
+        return DocShareLink::class;
+    }
 
     public function emailTemplateModelClass(): string
     {

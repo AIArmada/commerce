@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Docs\Contracts\DocumentApprovalRequests;
 use AIArmada\Docs\Enums\DocApprovalStatus;
+use AIArmada\Docs\Features\Approvals\Models\DocApproval;
 use AIArmada\Docs\Models\Doc;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -74,7 +75,7 @@ final readonly class ManageDocApprovalRequests implements DocumentApprovalReques
 
             OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), function () use ($doc, $approvalIds): void {
                 foreach ($approvalIds as $approvalId) {
-                    $approval = $doc->approvals()->lockForUpdate()->findOrFail($approvalId);
+                    $approval = DocApproval::query()->where('doc_id', $doc->getKey())->lockForUpdate()->findOrFail($approvalId);
 
                     if ($approval->owner_type !== $doc->owner_type || (string) $approval->owner_id !== (string) $doc->owner_id) {
                         throw new NotFoundHttpException('Approval not found.');
@@ -96,7 +97,7 @@ final readonly class ManageDocApprovalRequests implements DocumentApprovalReques
             $doc = $this->lockDocument($docId);
 
             OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), function () use ($doc): void {
-                $doc->approvals()->withoutOwnerScope()->delete();
+                DocApproval::query()->withoutOwnerScope()->where('doc_id', $doc->getKey())->delete();
             });
         });
     }

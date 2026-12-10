@@ -6,6 +6,7 @@ namespace AIArmada\Docs\Features\Payments\Api;
 
 interface PaymentsApi
 {
+    /** @return class-string */
     public function paymentModelClass(): string;
 
     /** @param array<string, mixed> $data */

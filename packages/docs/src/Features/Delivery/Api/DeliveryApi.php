@@ -6,6 +6,12 @@ namespace AIArmada\Docs\Features\Delivery\Api;
 
 interface DeliveryApi
 {
+    /** @return class-string */
+    public function emailModelClass(): string;
+
+    /** @return class-string */
+    public function shareLinkModelClass(): string;
+
     public function emailTemplateModelClass(): string;
 
     /** @param array<string, mixed> $data */
