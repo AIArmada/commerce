@@ -6,12 +6,13 @@ namespace AIArmada\Ticketing\Features\TicketTypes\Queries;
 
 use AIArmada\Ticketing\Data\TicketTypeData;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Support\Integration\TicketingIntegration;
 
 final readonly class MapTicketTypeData
 {
     public function handle(TicketType $ticketType): TicketTypeData
     {
-        $quota = class_exists('AIArmada\\Inventory\\Features\\Stock\\Models\\InventoryLevel')
+        $quota = TicketingIntegration::inventoryLevelModelClass() !== null
             ? $ticketType->inventoryLevels()->selectRaw('SUM(quantity_on_hand) as quota')->value('quota')
             : null;
         $quota = $quota === null ? null : (int) $quota;

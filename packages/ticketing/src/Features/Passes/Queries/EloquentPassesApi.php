@@ -12,21 +12,25 @@ use AIArmada\Ticketing\Features\Passes\Models\PassHolder;
 use AIArmada\Ticketing\Features\Passes\Models\PassTransfer;
 use AIArmada\Ticketing\Features\Passes\Persistence\PassDetacher;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final readonly class EloquentPassesApi implements PassesApi
 {
     public function __construct(private PassDetacher $detacher) {}
 
+    /** @return class-string<Model> */
     public function passModelClass(): string
     {
         return Pass::class;
     }
 
+    /** @return class-string<Model> */
     public function passHolderModelClass(): string
     {
         return PassHolder::class;
     }
 
+    /** @return class-string<Model> */
     public function passTransferModelClass(): string
     {
         return PassTransfer::class;

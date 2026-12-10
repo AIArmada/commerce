@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\Ticketing\Features\Passes\Models;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
-use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
+use AIArmada\Seating\Features\Reservations\Api\ReservationsApi;
 use AIArmada\Ticketing\Database\Factories\PassFactory;
 use AIArmada\Ticketing\Features\Passes\Actions\DeletePassDependents;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use AIArmada\Ticketing\States\PassState;
 use AIArmada\Ticketing\Support\TicketingOwnerGuard;
 use Carbon\CarbonImmutable;
@@ -158,11 +159,11 @@ class Pass extends Model
     }
 
     /**
-     * @return BelongsTo<TicketType, $this>
+     * @return BelongsTo<Model, $this>
      */
     public function ticketType(): BelongsTo
     {
-        return $this->belongsTo(TicketType::class);
+        return $this->belongsTo(ModelClassGuard::assertModelClass(app(TicketTypeApi::class)->ticketTypeModelClass()));
     }
 
     /**
@@ -190,11 +191,11 @@ class Pass extends Model
     }
 
     /**
-     * @return MorphMany<SeatAllocation, $this>
+     * @return MorphMany<Model, $this>
      */
     public function seatAllocations(): MorphMany
     {
-        return $this->morphMany(SeatAllocation::class, 'allocated_to');
+        return $this->morphMany(app(ReservationsApi::class)->seatAllocationModelClass(), 'allocated_to');
     }
 
     public function requireState(): PassState

@@ -7,11 +7,9 @@ namespace AIArmada\Ticketing;
 use AIArmada\Ticketing\Contracts\PassDeliveryServiceInterface;
 use AIArmada\Ticketing\Contracts\PassIssuerInterface;
 use AIArmada\Ticketing\Contracts\PassTransferServiceInterface;
-use AIArmada\Ticketing\Features\Passes\Services\DefaultPassDeliveryService;
 use AIArmada\Ticketing\Platform\ExtensionRegistry;
 use AIArmada\Ticketing\Platform\FeatureCatalog;
 use AIArmada\Ticketing\Platform\FeatureModule;
-use AIArmada\Ticketing\Services\NullPassDeliveryService;
 use AIArmada\Ticketing\Support\TicketableTypeRegistry;
 use RuntimeException;
 use Spatie\LaravelPackageTools\Package;
@@ -33,11 +31,6 @@ final class TicketingServiceProvider extends PackageServiceProvider
 
     public function packageRegistered(): void
     {
-        $this->app->singleton(PassDeliveryServiceInterface::class, function ($app) {
-            return config('ticketing.notifications.ticket.enabled', true)
-                ? $app->make(DefaultPassDeliveryService::class)
-                : $app->make(NullPassDeliveryService::class);
-        });
         $catalog = FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__);
         $this->app->singleton(ExtensionRegistry::class, fn ($app): ExtensionRegistry => new ExtensionRegistry($app, $catalog['extensions']));
 

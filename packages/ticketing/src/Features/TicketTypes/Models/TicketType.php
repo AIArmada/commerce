@@ -6,9 +6,8 @@ namespace AIArmada\Ticketing\Features\TicketTypes\Models;
 
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
-use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
-use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
+use AIArmada\Inventory\Features\Reservations\Api\ReservationsApi;
+use AIArmada\Inventory\Features\Stock\Api\StockApi;
 use AIArmada\Seating\Contracts\SeatingMode;
 use AIArmada\Ticketing\Data\PricingMode;
 use AIArmada\Ticketing\Database\Factories\TicketTypeFactory;
@@ -61,9 +60,9 @@ use InvalidArgumentException;
  * @property-read Collection<int, TicketTypeProduct> $requiredBundleProducts
  * @property-read Collection<int, TicketTypeProduct> $optionalBundleProducts
  * @property-read Collection<int, TicketTypeSeatingOption> $seatingOptions
- * @property-read Collection<int, InventoryLevel> $inventoryLevels
- * @property-read Collection<int, InventoryMovement> $inventoryMovements
- * @property-read Collection<int, InventoryAllocation> $inventoryAllocations
+ * @property-read Collection<int, Model> $inventoryLevels
+ * @property-read Collection<int, Model> $inventoryMovements
+ * @property-read Collection<int, Model> $inventoryAllocations
  */
 class TicketType extends Model
 {
@@ -227,14 +226,12 @@ class TicketType extends Model
     }
 
     /**
-     * @return MorphMany<InventoryLevel, $this>
+     * @return MorphMany<Model, $this>
      */
     public function inventoryLevels(): MorphMany
     {
-        $class = 'AIArmada\Inventory\Features\Stock\Models\InventoryLevel';
-
-        if (! class_exists($class)) {
-            /** @var MorphMany<InventoryLevel, $this> */
+        if (! interface_exists(StockApi::class) || ! app()->bound(StockApi::class)) {
+            /** @var MorphMany<Model, $this> */
             return $this->newMorphMany(
                 $this->newRelatedInstance(Model::class)->newQuery(),
                 $this,
@@ -244,18 +241,16 @@ class TicketType extends Model
             );
         }
 
-        return $this->morphMany($class, 'inventoryable');
+        return $this->morphMany(app(StockApi::class)->inventoryLevelModelClass(), 'inventoryable');
     }
 
     /**
-     * @return MorphMany<InventoryMovement, $this>
+     * @return MorphMany<Model, $this>
      */
     public function inventoryMovements(): MorphMany
     {
-        $class = 'AIArmada\Inventory\Features\Stock\Models\InventoryMovement';
-
-        if (! class_exists($class)) {
-            /** @var MorphMany<InventoryMovement, $this> */
+        if (! interface_exists(StockApi::class) || ! app()->bound(StockApi::class)) {
+            /** @var MorphMany<Model, $this> */
             return $this->newMorphMany(
                 $this->newRelatedInstance(Model::class)->newQuery(),
                 $this,
@@ -265,18 +260,16 @@ class TicketType extends Model
             );
         }
 
-        return $this->morphMany($class, 'inventoryable');
+        return $this->morphMany(app(StockApi::class)->inventoryMovementModelClass(), 'inventoryable');
     }
 
     /**
-     * @return MorphMany<InventoryAllocation, $this>
+     * @return MorphMany<Model, $this>
      */
     public function inventoryAllocations(): MorphMany
     {
-        $class = 'AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation';
-
-        if (! class_exists($class)) {
-            /** @var MorphMany<InventoryAllocation, $this> */
+        if (! interface_exists(ReservationsApi::class) || ! app()->bound(ReservationsApi::class)) {
+            /** @var MorphMany<Model, $this> */
             return $this->newMorphMany(
                 $this->newRelatedInstance(Model::class)->newQuery(),
                 $this,
@@ -286,12 +279,12 @@ class TicketType extends Model
             );
         }
 
-        return $this->morphMany($class, 'inventoryable');
+        return $this->morphMany(app(ReservationsApi::class)->inventoryAllocationModelClass(), 'inventoryable');
     }
 
     public function getTotalOnHand(): int
     {
-        if (! class_exists('AIArmada\Inventory\Features\Stock\Models\InventoryLevel')) {
+        if (! interface_exists(StockApi::class) || ! app()->bound(StockApi::class) || ! class_exists(app(StockApi::class)->inventoryLevelModelClass())) {
             return 0;
         }
 
@@ -300,7 +293,7 @@ class TicketType extends Model
 
     public function getTotalAvailable(): int
     {
-        if (! class_exists('AIArmada\Inventory\Features\Stock\Models\InventoryLevel')) {
+        if (! interface_exists(StockApi::class) || ! app()->bound(StockApi::class) || ! class_exists(app(StockApi::class)->inventoryLevelModelClass())) {
             return 0;
         }
 

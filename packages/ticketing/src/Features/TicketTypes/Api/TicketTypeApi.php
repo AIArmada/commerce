@@ -8,6 +8,7 @@ use AIArmada\Ticketing\Data\TicketTypeData;
 
 interface TicketTypeApi
 {
+    /** @return class-string */
     public function ticketTypeModelClass(): string;
 
     /** @param array<string, mixed> $attributes */

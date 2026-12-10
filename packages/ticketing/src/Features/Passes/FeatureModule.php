@@ -8,6 +8,7 @@ use AIArmada\Orders\Events\OrderCanceled;
 use AIArmada\Orders\Events\OrderFlaggedAsFraud;
 use AIArmada\Orders\Events\OrderFulfillmentRequired;
 use AIArmada\Orders\Events\OrderRefunded;
+use AIArmada\Ticketing\Contracts\PassDeliveryServiceInterface;
 use AIArmada\Ticketing\Contracts\PassIssuerInterface;
 use AIArmada\Ticketing\Contracts\PassTransferServiceInterface;
 use AIArmada\Ticketing\Events\PassTransferred;
@@ -20,7 +21,9 @@ use AIArmada\Ticketing\Features\Passes\Persistence\PassIssuer;
 use AIArmada\Ticketing\Features\Passes\Persistence\PassTransferWriter;
 use AIArmada\Ticketing\Features\Passes\Policies\PassTransferPolicy;
 use AIArmada\Ticketing\Features\Passes\Queries\EloquentPassesApi;
+use AIArmada\Ticketing\Features\Passes\Services\DefaultPassDeliveryService;
 use AIArmada\Ticketing\Platform\FeatureModule as FeatureModuleContract;
+use AIArmada\Ticketing\Services\NullPassDeliveryService;
 use AIArmada\Ticketing\Support\Integration\TicketingIntegration;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Event;
@@ -33,6 +36,11 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(PassesApi::class, EloquentPassesApi::class);
         $app->bind(PassTransferServiceInterface::class, PassTransferWriter::class);
         $app->bind(PassIssuerInterface::class, PassIssuer::class);
+        $app->singleton(PassDeliveryServiceInterface::class, function ($app) {
+            return config('ticketing.notifications.ticket.enabled', true)
+                ? $app->make(DefaultPassDeliveryService::class)
+                : $app->make(NullPassDeliveryService::class);
+        });
     }
 
     public function boot(Application $app): void

@@ -6,10 +6,13 @@ namespace AIArmada\Ticketing\Features\Passes\Api;
 
 interface PassesApi
 {
+    /** @return class-string */
     public function passModelClass(): string;
 
+    /** @return class-string */
     public function passHolderModelClass(): string;
 
+    /** @return class-string */
     public function passTransferModelClass(): string;
 
     /** @return list<string> */

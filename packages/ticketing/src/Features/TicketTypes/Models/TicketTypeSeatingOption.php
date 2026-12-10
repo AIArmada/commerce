@@ -7,7 +7,7 @@ namespace AIArmada\Ticketing\Features\TicketTypes\Models;
 use AIArmada\CommerceSupport\Persistence\SavesAtomically;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
-use AIArmada\Seating\Features\Maps\Models\SeatSection;
+use AIArmada\Seating\Features\Maps\Api\MapsApi;
 use AIArmada\Ticketing\Database\Factories\TicketTypeSeatingOptionFactory;
 use AIArmada\Ticketing\Features\TicketTypes\Actions\GuardTicketSectionReferenceAction;
 use AIArmada\Ticketing\Support\TicketingOwnerGuard;
@@ -30,7 +30,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read TicketType $ticketType
- * @property-read SeatSection|null $section
+ * @property-read Model|null $section
  */
 class TicketTypeSeatingOption extends Model
 {
@@ -95,10 +95,10 @@ class TicketTypeSeatingOption extends Model
     }
 
     /**
-     * @return BelongsTo<SeatSection, $this>
+     * @return BelongsTo<Model, $this>
      */
     public function section(): BelongsTo
     {
-        return $this->belongsTo(SeatSection::class, 'seat_section_id');
+        return $this->belongsTo(app(MapsApi::class)->seatSectionModelClass(), 'seat_section_id');
     }
 }

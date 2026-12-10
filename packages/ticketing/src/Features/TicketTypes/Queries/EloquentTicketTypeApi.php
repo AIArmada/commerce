@@ -23,6 +23,7 @@ final readonly class EloquentTicketTypeApi implements TicketTypeApi
         private MapTicketTypeData $mapper,
     ) {}
 
+    /** @return class-string<Model> */
     public function ticketTypeModelClass(): string
     {
         return TicketType::class;
