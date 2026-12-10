@@ -12,6 +12,7 @@ use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Api\TrustedSignalAcceptance;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Queries\CrossTenantQuery;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
@@ -460,4 +461,52 @@ it('isolates a recoverable host acceptance failure without discarding the surrou
     expect($failed)->toBeTrue()
         ->and($property->fresh()->name)->toBe('Host committed independently')
         ->and(SignalInbox::query()->count())->toBe(0);
+});
+
+it('processes an unrelated actor without waiting on a locked anonymous identity', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Nonblocking worker identity');
+    $token = app(ManageSignalConsent::class)->grant($property->id, 'identity-lock-subject', ['analytics'], CarbonImmutable::now()->addDay());
+    $receipts = app(AcceptSignalInbox::class)->acceptBatch($property, [
+        ['event_name' => 'custom.lock', 'idempotency_key' => 'held', 'anonymous_id' => 'held-actor', 'consent_token' => $token],
+        ['event_name' => 'custom.lock', 'idempotency_key' => 'free', 'anonymous_id' => 'free-actor', 'consent_token' => $token],
+    ], false);
+    $consentId = SignalInbox::query()->findOrFail($receipts[0]['receipt_id'])->consent_id;
+    $await = static function (string $path): void {
+        $deadline = microtime(true) + 15;
+
+        while (! is_file($path)) {
+            if (microtime(true) > $deadline) {
+                throw new RuntimeException('Identity lock barrier timed out.');
+            }
+
+            usleep(1000);
+        }
+    };
+
+    $results = EngineRace::run([
+        'locked' => static function (string $dir) use ($property, $consentId, $await): bool {
+            return DB::transaction(static function () use ($dir, $property, $consentId, $await): bool {
+                CrossTenantQuery::lockAnonymousIdentity($property, $consentId, 'held-actor');
+                file_put_contents($dir . '/identity-locked', '1');
+                $await($dir . '/free-processed');
+
+                return true;
+            });
+        },
+        'other' => static function (string $dir) use ($await): array {
+            $await($dir . '/identity-locked');
+            $result = app(ProcessSignalInbox::class)->run(2);
+            file_put_contents($dir . '/free-processed', '1');
+
+            return $result;
+        },
+    ]);
+
+    expect($results['other']['processed'])->toBe(1)
+        ->and($results['other']['skipped'])->toBe(1)
+        ->and(SignalInbox::query()->findOrFail($receipts[0]['receipt_id'])->attempts)->toBe(0)
+        ->and(SignalInbox::query()->findOrFail($receipts[0]['receipt_id'])->status)->toBe('pending')
+        ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
+        ->and($property->events()->count())->toBe(2);
 });

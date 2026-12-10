@@ -131,7 +131,16 @@ final readonly class ProcessSignalInbox
                             continue;
                         }
 
-                        $results[] = ['status' => $this->processLocked($property, $row, $contexts[$row->id] ?? null), 'receipt_id' => $row->id];
+                        $context = $contexts[$row->id] ?? null;
+                        $anonymousId = $row->payload['anonymous_id'] ?? null;
+
+                        if ($context !== null && is_string($anonymousId) && ! CrossTenantQuery::lockAnonymousIdentity($property, $row->consent_id, $anonymousId, wait: false)) {
+                            $results[] = ['status' => 'skipped', 'receipt_id' => $row->id];
+
+                            continue;
+                        }
+
+                        $results[] = ['status' => $this->processLocked($property, $row, $context), 'receipt_id' => $row->id];
                     }
 
                     return $results;

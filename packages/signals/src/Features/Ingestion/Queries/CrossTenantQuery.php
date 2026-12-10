@@ -59,6 +59,19 @@ final class CrossTenantQuery
         }
     }
 
+    public static function lockAnonymousIdentity(TrackedProperty $property, string $consentId, string $anonymousId, bool $wait = true): bool
+    {
+        $key = json_encode(['signals:anonymous', $property->id, $consentId, $anonymousId], JSON_THROW_ON_ERROR);
+
+        if ($wait) {
+            $property->getConnection()->selectOne('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$key]);
+
+            return true;
+        }
+
+        return (bool) $property->getConnection()->scalar('SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0))', [$key]);
+    }
+
     private static function eventLockIdentity(TrackedProperty $property, string $source, string $key): string
     {
         return json_encode(['signals:event', $property->id, $source, $key], JSON_THROW_ON_ERROR);

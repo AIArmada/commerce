@@ -222,8 +222,7 @@ final readonly class IdentifySignalIdentity
         $anonymousId = $payload['anonymous_id'] ?? null;
 
         if (is_string($anonymousId)) {
-            $key = json_encode(['signals:anonymous', $property->id, $grant->id, $anonymousId], JSON_THROW_ON_ERROR);
-            $property->getConnection()->selectOne('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$key]);
+            CrossTenantQuery::lockAnonymousIdentity($property, $grant->id, $anonymousId);
         }
     }
 
