@@ -109,12 +109,9 @@ class Authz implements AuthorizationApi
         return $this->core->shouldScopeRecordsToTenant();
     }
 
-    /**
-     * @return Closure(Builder): Builder
-     */
-    public function tenantRecordScope(): Closure
+    public function applyTenantRecordScope(Builder $query): Builder
     {
-        return $this->core->tenantRecordScope();
+        return $this->core->applyTenantRecordScope($query);
     }
 
     public function getResources(?Panel $panel = null): Collection

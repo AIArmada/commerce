@@ -6,10 +6,8 @@ namespace AIArmada\FilamentAuthz\Http\Controllers;
 
 use AIArmada\Authz\Features\Impersonation\Api\ImpersonationApi;
 use AIArmada\Authz\Support\UserRoleChecker;
-use Closure;
 use Filament\Facades\Filament;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,11 +35,8 @@ class ImpersonateController
         /** @var class-string<Model&Authenticatable> $userModelClass */
         $userModelClass = self::resolveUserModelClass($guard);
 
-        /** @var Closure(Builder): Builder $userScope */
-        $userScope = app(ImpersonationApi::class)->userQueryScope();
-
         /** @var Authenticatable|null $targetUser */
-        $targetUser = $userScope($userModelClass::query()->whereKey($userId))->first();
+        $targetUser = app(ImpersonationApi::class)->applyUserQueryScope($userModelClass::query()->whereKey($userId))->first();
 
         if ($targetUser === null) {
             abort(404, 'User not found');

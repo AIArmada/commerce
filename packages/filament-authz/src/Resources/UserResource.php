@@ -10,7 +10,6 @@ use AIArmada\FilamentAuthz\Facades\FilamentAuthz;
 use AIArmada\FilamentAuthz\Resources\UserResource\Pages;
 use AIArmada\FilamentAuthz\Support\UserAuthzForm;
 use AIArmada\FilamentAuthz\Tables\Actions\ImpersonateTableAction;
-use Closure;
 use DateTimeZone;
 use Filament\Actions;
 use Filament\Forms;
@@ -79,10 +78,7 @@ class UserResource extends Resource
             $query->with('roles');
         }
 
-        /** @var Closure(Builder): Builder $userScope */
-        $userScope = app(ImpersonationApi::class)->userQueryScope();
-
-        return $userScope($query);
+        return app(ImpersonationApi::class)->applyUserQueryScope($query);
     }
 
     public static function canViewAny(): bool

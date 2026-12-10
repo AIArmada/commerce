@@ -11,7 +11,6 @@ use AIArmada\Authz\Features\Impersonation\Events\TakeImpersonation;
 use AIArmada\Authz\Features\Impersonation\Queries\ImpersonationScopeGuard;
 use AIArmada\Authz\Features\Impersonation\Support\BackToUrlSanitizer;
 use AIArmada\Authz\Support\UserRoleChecker;
-use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Application;
@@ -288,12 +287,9 @@ final readonly class ImpersonateManager implements ImpersonationApi
         return BackToUrlSanitizer::sanitize($url);
     }
 
-    /**
-     * @return Closure(Builder): Builder
-     */
-    public function userQueryScope(): Closure
+    public function applyUserQueryScope(Builder $query): Builder
     {
-        return static fn (Builder $query): Builder => ImpersonationScopeGuard::applyScopeToUserQuery($query);
+        return ImpersonationScopeGuard::applyScopeToUserQuery($query);
     }
 
     private function isAuthorized(Authenticatable $from, Authenticatable $to): bool

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Authz\Features\Impersonation\Api;
 
-use Closure;
+use Illuminate\Database\Eloquent\Builder;
 
 interface ImpersonationApi
 {
@@ -32,5 +32,5 @@ interface ImpersonationApi
 
     public function sanitizeBackToUrl(?string $url): string;
 
-    public function userQueryScope(): Closure;
+    public function applyUserQueryScope(Builder $query): Builder;
 }

@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\Facade;
  * @method static bool userHasPermissionAcrossScopes(object $user, string $ability)
  * @method static array<string, string> getCustomPermissions()
  * @method static void clearCache()
+ * @method static bool shouldScopeRecordsToTenant()
+ * @method static \Illuminate\Database\Eloquent\Builder applyTenantRecordScope(\Illuminate\Database\Eloquent\Builder $query)
  *
  * @see AuthorizationApi
  */

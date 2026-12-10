@@ -40,9 +40,7 @@ class RoleResource extends Resource
         $query = parent::getEloquentQuery();
 
         if (! config('filament-authz.central_app', false)) {
-            /** @var Closure(Builder): Builder $tenantScope */
-            $tenantScope = app(AuthorizationApi::class)->tenantRecordScope();
-            $query = $tenantScope($query);
+            $query = app(AuthorizationApi::class)->applyTenantRecordScope($query);
         }
 
         if (config('authz.scopes.enabled', false)
