@@ -55,6 +55,18 @@ final class FeatureModule implements FeatureModuleContract
 {
     public function register(Application $app): void
     {
+        $limiterStore = config('cache.limiter');
+        $sourceStore = is_string($limiterStore) && mb_trim($limiterStore) !== '' ? $limiterStore : config('cache.default');
+        $stores = config('cache.stores', []);
+
+        if (is_array($stores)
+            && is_string($sourceStore)
+            && ! isset($stores['signals:trusted:signature'])
+            && isset($stores[$sourceStore])
+            && is_array($stores[$sourceStore])) {
+            config(['cache.stores.signals:trusted:signature' => $stores[$sourceStore]]);
+        }
+
         $app->bind(GoalsReportRead::class, GoalsReportService::class);
         $app->bind(RetentionReportRead::class, RetentionReportService::class);
         $app->bind(ConversionFunnelReportRead::class, ConversionFunnelReportService::class);
