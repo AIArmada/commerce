@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Rewards\Features\Programs\Api;
 
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
 interface RewardProgramLockApi
@@ -16,6 +17,22 @@ interface RewardProgramLockApi
 
     /** @return Builder<RewardProgram> */
     public function allProgramIds(): Builder;
+
+    /** Subquery scope selecting ids of programs accessible to the current owner (global programs included). */
+    public function accessibleProgramScope(): Closure;
+
+    /** Subquery scope selecting ids of every program, regardless of owner. */
+    public function allProgramScope(): Closure;
+
+    /**
+     * Whether no existing program among the given ids is outside accessible scope.
+     * Unknown program ids are ignored.
+     *
+     * @param  string|iterable<string>  $programIds
+     */
+    public function isProgramAccessible(string | iterable $programIds): bool;
+
+    public function connectionName(): string;
 
     public function assertProgramInScopeWhenExists(string $programId): void;
 

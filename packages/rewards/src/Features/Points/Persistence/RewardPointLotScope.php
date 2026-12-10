@@ -44,11 +44,11 @@ final class RewardPointLotScope
         $foreign = clone $query;
         $foreign->where(function (Builder $scope) use ($programs, $programColumn, $ownerColumn, $ownerScope): void {
             $scope->where(function (Builder $bound) use ($programs, $programColumn): void {
-                $bound->whereIn($programColumn, $programs->allProgramIds())
-                    ->whereNotIn($programColumn, $programs->accessibleProgramIds());
+                $bound->whereIn($programColumn, $programs->allProgramScope())
+                    ->whereNotIn($programColumn, $programs->accessibleProgramScope());
             })->orWhere(function (Builder $unbound) use ($programs, $programColumn, $ownerColumn, $ownerScope): void {
                 $unbound->where(fn (Builder $missing) => $missing->whereNull($programColumn)
-                    ->orWhereNotIn($programColumn, $programs->allProgramIds()))
+                    ->orWhereNotIn($programColumn, $programs->allProgramScope()))
                     ->where($ownerColumn, '!=', $ownerScope);
             });
         });
@@ -73,11 +73,11 @@ final class RewardPointLotScope
         $foreign = clone $query;
         $foreign->where(function (EloquentBuilder $scope) use ($programs, $ownerScope): void {
             $scope->where(function (EloquentBuilder $bound) use ($programs): void {
-                $bound->whereIn('program_id', $programs->allProgramIds())
-                    ->whereNotIn('program_id', $programs->accessibleProgramIds());
+                $bound->whereIn('program_id', $programs->allProgramScope())
+                    ->whereNotIn('program_id', $programs->accessibleProgramScope());
             })->orWhere(function (EloquentBuilder $unbound) use ($programs, $ownerScope): void {
                 $unbound->where(fn (EloquentBuilder $missing): EloquentBuilder => $missing->whereNull('program_id')
-                    ->orWhereNotIn('program_id', $programs->allProgramIds()))
+                    ->orWhereNotIn('program_id', $programs->allProgramScope()))
                     ->where('owner_scope', '!=', $ownerScope);
             });
         });
@@ -136,7 +136,7 @@ final class RewardPointLotScope
         }
 
         if (OwnerScopeConfigFactory::fromConfig('rewards.owner')->enabled
-            && $programs->allProgramIds()->whereIn('id', $pending)->whereNotIn('id', $programs->accessibleProgramIds())->exists()) {
+            && ! $programs->isProgramAccessible($pending)) {
             throw new AuthorizationException('Point lot program belongs to a different owner scope.');
         }
 

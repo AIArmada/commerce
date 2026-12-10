@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Rewards\Features\Programs\Queries;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Rewards\Data\RewardProgramStatus;
 use AIArmada\Rewards\Features\Programs\Api\RewardPolicySnapshot;
@@ -14,7 +15,10 @@ use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgramVersion;
 use AIArmada\Rewards\Features\Programs\Persistence\RewardProgramGuard;
 use Carbon\CarbonImmutable;
+use Closure;
+use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use InvalidArgumentException;
 
 final readonly class RewardProgramLockQuery implements RewardProgramLockApi
@@ -34,6 +38,68 @@ final readonly class RewardProgramLockQuery implements RewardProgramLockApi
     public function allProgramIds(): Builder
     {
         return RewardProgram::query()->withoutGlobalScopes()->select('id');
+    }
+
+    public function accessibleProgramScope(): Closure
+    {
+        $program = new RewardProgram;
+        $table = $program->getTable();
+        $config = OwnerScopeConfigFactory::forModelClass(RewardProgram::class);
+
+        if (! $config->enabled) {
+            return static function (QueryBuilder $query) use ($table): void {
+                $query->from($table)->select('id');
+            };
+        }
+
+        $owner = OwnerContext::resolveConfigured($config);
+
+        OwnerContext::assertResolvedOrExplicitGlobal(
+            $owner,
+            sprintf('%s requires an owner context or explicit global context.', RewardProgram::class),
+        );
+
+        $ownerTypeColumn = $program->qualifyColumn($config->ownerTypeColumn);
+        $ownerIdColumn = $program->qualifyColumn($config->ownerIdColumn);
+
+        return static function (QueryBuilder $query) use ($table, $owner, $ownerTypeColumn, $ownerIdColumn): void {
+            $query->from($table)->select('id');
+            OwnerQuery::applyToQueryBuilder($query, $owner, true, $ownerTypeColumn, $ownerIdColumn);
+        };
+    }
+
+    public function allProgramScope(): Closure
+    {
+        $table = (new RewardProgram)->getTable();
+
+        return static function (QueryBuilder $query) use ($table): void {
+            $query->from($table)->select('id');
+        };
+    }
+
+    public function isProgramAccessible(string | iterable $programIds): bool
+    {
+        $ids = [];
+
+        foreach (is_string($programIds) ? [$programIds] : $programIds as $programId) {
+            $ids[] = (string) $programId;
+        }
+
+        if ($ids === []) {
+            return true;
+        }
+
+        return ! RewardProgram::query()->withoutGlobalScopes()
+            ->whereIn('id', $ids)
+            ->whereNotIn('id', RewardProgram::query()->forOwner(includeGlobal: true)->select('id'))
+            ->exists();
+    }
+
+    public function connectionName(): string
+    {
+        $connection = (new RewardProgram)->getConnection();
+
+        return $connection instanceof Connection ? (string) ($connection->getName() ?? '') : '';
     }
 
     public function assertProgramInScopeWhenExists(string $programId): void
