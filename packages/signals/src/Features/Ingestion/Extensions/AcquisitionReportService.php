@@ -209,7 +209,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
         $history = SignalEvent::query()
             ->when(filled($trackedPropertyId), fn (Builder $history): Builder => $history->where('tracked_property_id', $trackedPropertyId))
             ->when(filled($until), fn (Builder $history): Builder => $history->whereDate('occurred_at', '<=', (string) $until))
-            ->select(['id', 'tracked_property_id', 'owner_type', 'owner_id', 'signal_identity_id', 'signal_session_id', 'occurred_at'])
+            ->select(['id', 'tracked_property_id', 'owner_type', 'owner_id', 'signal_identity_id', 'signal_session_id', 'occurred_at', 'source', 'medium', 'campaign', 'content', 'term', 'referrer'])
             ->selectRaw('COUNT(source) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id) ORDER BY occurred_at RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) as touch_group_source')
             ->selectRaw('COUNT(medium) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id) ORDER BY occurred_at RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) as touch_group_medium')
             ->selectRaw('COUNT(campaign) OVER (PARTITION BY tracked_property_id, owner_type, owner_id, COALESCE(signal_identity_id, signal_session_id, id) ORDER BY occurred_at RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) as touch_group_campaign')
