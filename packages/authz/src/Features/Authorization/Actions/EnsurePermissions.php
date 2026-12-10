@@ -31,12 +31,11 @@ final readonly class EnsurePermissions
         }
 
         $connection = $permissionModel->getConnection();
-        $table = $permissionModel->getTable();
         $keyName = $permissionModel->getKeyName();
         $usesUuids = in_array(HasUuids::class, class_uses_recursive($permissionModel), true);
         $usesTimestamps = $permissionModel->usesTimestamps();
 
-        $missing = $connection->transaction(function () use ($connection, $table, $permissionModel, $guard, $permissions, $keyName, $usesUuids, $usesTimestamps): array {
+        $missing = $connection->transaction(function () use ($connection, $permissionModel, $guard, $permissions, $keyName, $usesUuids, $usesTimestamps): array {
             $existing = $permissionModel->newQuery()
                 ->where('guard_name', $guard)
                 ->whereIn('name', $permissions)
@@ -67,7 +66,7 @@ final readonly class EnsurePermissions
                     return $row;
                 }, $chunk);
 
-                $connection->table($table)->insertOrIgnore($rows);
+                $connection->table('permissions')->insertOrIgnore($rows);
             }
 
             return $missing;

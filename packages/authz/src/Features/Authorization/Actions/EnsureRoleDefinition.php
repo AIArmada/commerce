@@ -7,6 +7,8 @@ namespace AIArmada\Authz\Features\Authorization\Actions;
 use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Authz\Features\Authorization\Support\ManagedScopeLock;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 use Spatie\Permission\Exceptions\PermissionDoesNotExist;
@@ -26,8 +28,9 @@ final readonly class EnsureRoleDefinition
         }
 
         $connection = (new Role)->getConnection();
+        $created = false;
 
-        return $connection->transaction(function () use ($name, $guard, $scope, $uniquePermissions, $prune, $connection): Role {
+        $role = $connection->transaction(function () use ($name, $guard, $scope, $uniquePermissions, $prune, $connection, &$created): Role {
             if ($this->registrar->teams) {
                 ManagedScopeLock::acquire($connection, [$scope]);
             }
@@ -38,13 +41,25 @@ final readonly class EnsureRoleDefinition
                 $attributes[$this->registrar->teamsKey] = $scope;
             }
 
-            $role = Role::query()->firstOrCreate($attributes);
+            $role = Role::query()->where($attributes)->lockForUpdate()->first();
 
-            if (! $role->exists) {
-                throw new RuntimeException('Authorization definition creation was rejected.');
+            if ($role === null) {
+                $now = CarbonImmutable::now();
+
+                $inserted = $connection->table('roles')->insertOrIgnore([
+                    (new Role)->getKeyName() => (string) Str::uuid(),
+                    ...$attributes,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+
+                $created = $inserted > 0;
+                $role = Role::query()->where($attributes)->lockForUpdate()->first();
+
+                if ($role === null) {
+                    throw new RuntimeException('Authorization definition creation was rejected.');
+                }
             }
-
-            $role = Role::query()->where($attributes)->whereKey($role->getKey())->lockForUpdate()->firstOrFail();
 
             $this->ensurePermissions->execute($guard, $uniquePermissions);
 
@@ -69,5 +84,11 @@ final readonly class EnsureRoleDefinition
 
             return $role;
         });
+
+        if ($created) {
+            $this->registrar->forgetCachedPermissions();
+        }
+
+        return $role;
     }
 }
