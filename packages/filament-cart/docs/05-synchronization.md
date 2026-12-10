@@ -107,7 +107,7 @@ Handles cleanup when guest carts merge with authenticated user carts.
 Core service that transforms cart state into normalized database records.
 
 ```php
-use AIArmada\Cart\Features\Snapshots\Persistence\NormalizedCartSynchronizer;
+use AIArmada\Cart\Features\Snapshots\Actions\NormalizedCartSynchronizer;
 use AIArmada\Cart\Runtime\CartOwnerIdentity;
 
 $synchronizer = app(NormalizedCartSynchronizer::class);

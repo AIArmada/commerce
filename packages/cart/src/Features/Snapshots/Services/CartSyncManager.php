@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Cart\Features\Snapshots\Services;
 
 use AIArmada\Cart\Cart as BaseCart;
+use AIArmada\Cart\Features\Snapshots\Actions\NormalizedCartSynchronizer;
 use AIArmada\Cart\Features\Snapshots\EntryPoints\Jobs\SyncNormalizedCartJob;
-use AIArmada\Cart\Features\Snapshots\Persistence\NormalizedCartSynchronizer;
 use AIArmada\Cart\Runtime\CartInstanceManager;
 use AIArmada\Cart\Runtime\CartOwnerIdentity;
 use AIArmada\Cart\Runtime\CartSnapshotSyncInterface;
