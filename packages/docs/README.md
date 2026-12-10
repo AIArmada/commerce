@@ -89,7 +89,6 @@ The default config ships these types:
 
 Important keys in `config/docs.php`:
 
-- `database`
 - `defaults`
 - `payment_methods`
 - `owner`

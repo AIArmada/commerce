@@ -11,6 +11,7 @@ use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeKey;
+use AIArmada\Docs\Concerns\HasStates;
 use AIArmada\Docs\Contracts\DocumentPdfCleanup;
 use AIArmada\Docs\Features\Approvals\Api\ApprovalsApi;
 use AIArmada\Docs\Features\Delivery\Api\DeliveryApi;
@@ -35,7 +36,6 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use LogicException;
 use OwenIt\Auditing\Contracts\Auditable;
-use Spatie\ModelStates\HasStates;
 
 /**
  * @property string $id
@@ -92,6 +92,8 @@ final class Doc extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
+    protected $table = 'docs_docs';
+
     protected static string $ownerScopeConfigKey = 'docs.owner';
 
     protected $fillable = [
@@ -121,11 +123,6 @@ final class Doc extends Model implements Auditable
         'items',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('docs.database.tables.docs', 'docs');
-    }
 
     /**
      * @return MorphTo<Model, $this>

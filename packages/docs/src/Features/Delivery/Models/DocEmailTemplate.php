@@ -43,6 +43,8 @@ final class DocEmailTemplate extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
+    protected $table = 'docs_email_templates';
+
     protected static string $ownerScopeConfigKey = 'docs.owner';
 
     protected $fillable = [
@@ -54,11 +56,6 @@ final class DocEmailTemplate extends Model implements Auditable
         'body',
         'is_active',
     ];
-
-    public function getTable(): string
-    {
-        return config('docs.database.tables.doc_email_templates', 'docs_email_templates');
-    }
 
     protected static function booted(): void
     {

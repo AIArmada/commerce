@@ -41,6 +41,8 @@ final class DocShareLink extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
+    protected $table = 'docs_doc_share_links';
+
     protected static string $ownerScopeConfigKey = 'docs.owner';
 
     protected $fillable = [
@@ -52,11 +54,6 @@ final class DocShareLink extends Model implements Auditable
         'access_count',
         'last_accessed_at',
     ];
-
-    public function getTable(): string
-    {
-        return config('docs.database.tables.doc_share_links', 'doc_share_links');
-    }
 
     /**
      * @return BelongsTo<Doc, $this>

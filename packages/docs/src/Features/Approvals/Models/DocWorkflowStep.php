@@ -44,6 +44,8 @@ final class DocWorkflowStep extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
+    protected $table = 'docs_workflow_steps';
+
     protected static string $ownerScopeConfigKey = 'docs.owner';
 
     public const ACTION_APPROVAL = 'approval';
@@ -64,14 +66,6 @@ final class DocWorkflowStep extends Model implements Auditable
         'is_required',
         'timeout_hours',
     ];
-
-    public function getTable(): string
-    {
-        $tables = config('docs.database.tables', []);
-        $prefix = config('docs.database.table_prefix', 'docs_');
-
-        return $tables['workflow_steps'] ?? $prefix . 'workflow_steps';
-    }
 
     /**
      * @return BelongsTo<DocWorkflow, $this>

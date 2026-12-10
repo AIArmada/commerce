@@ -52,7 +52,8 @@ keywords:
 - Numbering feature: `Features/Numbering` owns sequence configuration and counters; document creation uses `Contracts/DocumentSequence`.
 - Models: `Doc`, `Features/Approvals/Models/DocApproval`, `Features/Lifecycle/Models/DocEInvoiceSubmission`, `Features/Delivery/Models/DocEmail`, `Features/Delivery/Models/DocEmailTemplate`, `Features/Payments/Models/DocPayment`, `DocSequence`, `Features/Delivery/Models/DocShareLink`, `Features/Lifecycle/Models/DocStatusHistory`, `Features/Templates/Models/DocTemplate`, `Features/Versioning/Models/DocVersion`, `Features/Approvals/Models/DocWorkflow`, `Features/Approvals/Models/DocWorkflowStep`, `SequenceNumber`
 - Actions/Services: `Features/Delivery/Actions/DocEmailService`, `Features/Payments/Actions/RecordDocPayment`, `Runtime/DocumentRendering`, `Runtime/DocumentRecords`, `Features/Lifecycle/Actions/CalculateDocumentTotals`, `Features/Delivery/Queries/DueDocReminders`, `Features/Numbering/Actions/SequenceManager`, `Numbering/DocumentNumberRegistry`, `Support/DocRichContentStorage`, `Support/TemplateBlockRegistry`
-- Config `docs.php`: `database`, `table_prefix`, `tables`, `docs`, `doc_templates`, `doc_share_links`, `doc_status_histories`, `doc_payments`, `doc_email_templates`
+- Config `docs.php`: `defaults`, `payment_methods`, `owner`, `email`, `einvoice`, `types`, `numbering`, `storage`, `sharing`, `pdf`, `company` (no `database` section; table names are canonical literals on models, migrations, and manifests)
+- Canonical tables: `docs_docs`, `docs_doc_templates`, `docs_doc_share_links`, `docs_doc_status_histories`, `docs_payments`, `docs_email_templates`, `docs_emails`, `docs_versions`, `docs_approvals`, `docs_einvoice_submissions`, `docs_sequences`, `docs_sequence_numbers`, `docs_workflows`, `docs_workflow_steps`
 
 ## Docs map
 - Start: `01-overview` → `03-configuration` → `04-usage` → `99-troubleshooting`

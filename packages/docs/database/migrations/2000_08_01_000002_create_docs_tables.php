@@ -10,14 +10,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $database = config('docs.database', []);
-        $tablePrefix = $database['table_prefix'] ?? 'docs_';
-        $tables = $database['tables'] ?? [];
 
-        $templatesTable = $tables['doc_templates'] ?? $tablePrefix . 'doc_templates';
-        $docsTable = $tables['docs'] ?? $tablePrefix . 'docs';
-        $shareLinksTable = $tables['doc_share_links'] ?? $tablePrefix . 'doc_share_links';
-        $statusTable = $tables['doc_status_histories'] ?? $tablePrefix . 'doc_status_histories';
+        $templatesTable = 'docs_doc_templates';
+        $docsTable = 'docs_docs';
+        $shareLinksTable = 'docs_doc_share_links';
+        $statusTable = 'docs_doc_status_histories';
 
         Schema::create($templatesTable, function (Blueprint $table) use ($templatesTable): void {
             $table->uuid('id')->primary();

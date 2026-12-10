@@ -2,14 +2,14 @@
   "schema": 1,
   "name": "Lifecycle",
   "owns": {
-    "table:docs": [
+    "table:docs_docs": [
       "AIArmada\\Docs\\Features\\Lifecycle\\Actions\\ManageDocuments",
       "AIArmada\\Docs\\Features\\Lifecycle\\Actions\\StoreDocumentPdf",
       "AIArmada\\Docs\\Features\\Lifecycle\\Actions\\ManageDocumentRecords",
       "AIArmada\\Docs\\Features\\Lifecycle\\Actions\\DeleteDocument",
       "AIArmada\\Docs\\Features\\Lifecycle\\Actions\\DetachDocumentTemplate"
     ],
-    "table:docs_status_histories": [
+    "table:docs_doc_status_histories": [
       "AIArmada\\Docs\\Features\\Lifecycle\\Actions\\ManageDocuments",
       "AIArmada\\Docs\\Features\\Lifecycle\\Actions\\DeleteDocument"
     ],

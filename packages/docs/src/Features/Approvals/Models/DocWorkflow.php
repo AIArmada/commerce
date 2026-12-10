@@ -43,6 +43,8 @@ final class DocWorkflow extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
+    protected $table = 'docs_workflows';
+
     protected static string $ownerScopeConfigKey = 'docs.owner';
 
     protected $fillable = [
@@ -52,14 +54,6 @@ final class DocWorkflow extends Model implements Auditable
         'rules',
         'priority',
     ];
-
-    public function getTable(): string
-    {
-        $tables = config('docs.database.tables', []);
-        $prefix = config('docs.database.table_prefix', 'docs_');
-
-        return $tables['workflows'] ?? $prefix . 'workflows';
-    }
 
     /**
      * @return HasMany<DocWorkflowStep, $this>

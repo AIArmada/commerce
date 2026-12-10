@@ -49,6 +49,8 @@ final class DocSequence extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
+    protected $table = 'docs_sequences';
+
     protected static string $ownerScopeConfigKey = 'docs.owner';
 
     protected $fillable = [
@@ -62,11 +64,6 @@ final class DocSequence extends Model implements Auditable
         'padding',
         'is_active',
     ];
-
-    public function getTable(): string
-    {
-        return config('docs.database.tables.doc_sequences', 'docs_sequences');
-    }
 
     /**
      * @return HasMany<SequenceNumber, $this>

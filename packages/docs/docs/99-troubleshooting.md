@@ -286,14 +286,7 @@ php artisan cache:clear
 
 **Symptom:** Queries fail with "table not found".
 
-**Solution:** Verify migration prefix matches config:
-
-```php
-// config/docs.php
-'database' => [
-    'table_prefix' => 'docs_', // Must match migration
-],
-```
+**Solution:** Table names are canonical and cannot be remapped through config. Run the package migrations so the canonical tables (`docs_docs`, `docs_doc_templates`, and the rest listed in [Configuration](03-configuration.md)) exist, and rename any previously remapped tables to those names.
 
 ---
 

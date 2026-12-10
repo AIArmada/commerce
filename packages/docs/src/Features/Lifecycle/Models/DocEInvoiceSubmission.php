@@ -44,8 +44,12 @@ use OwenIt\Auditing\Contracts\Auditable;
 final class DocEInvoiceSubmission extends Model implements Auditable
 {
     use HasCommerceAudit;
+
+    protected $table = 'docs_einvoice_submissions';
+
     /** @use HasFactory<DocEInvoiceSubmissionFactory> */
     use HasFactory;
+
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasUuids;
@@ -73,11 +77,6 @@ final class DocEInvoiceSubmission extends Model implements Auditable
     protected static function newFactory(): DocEInvoiceSubmissionFactory
     {
         return DocEInvoiceSubmissionFactory::new();
-    }
-
-    public function getTable(): string
-    {
-        return config('docs.database.tables.doc_einvoice_submissions', 'docs_einvoice_submissions');
     }
 
     /**

@@ -43,6 +43,8 @@ final class DocTemplate extends Model implements Auditable
 {
     use HasCommerceAudit;
 
+    protected $table = 'docs_doc_templates';
+
     /** @use HasFactory<DocTemplateFactory> */
     use HasFactory;
 
@@ -67,11 +69,6 @@ final class DocTemplate extends Model implements Auditable
     protected static function newFactory(): DocTemplateFactory
     {
         return DocTemplateFactory::new();
-    }
-
-    public function getTable(): string
-    {
-        return config('docs.database.tables.doc_templates', 'doc_templates');
     }
 
     /**

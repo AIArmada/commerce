@@ -51,6 +51,8 @@ final class DocEmail extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
+    protected $table = 'docs_emails';
+
     protected static string $ownerScopeConfigKey = 'docs.owner';
 
     protected $fillable = [
@@ -71,11 +73,6 @@ final class DocEmail extends Model implements Auditable
         'failure_reason',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('docs.database.tables.doc_emails', 'docs_emails');
-    }
 
     /**
      * @return BelongsTo<Doc, $this>

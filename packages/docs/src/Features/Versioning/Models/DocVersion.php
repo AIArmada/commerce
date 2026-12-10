@@ -32,8 +32,12 @@ use OwenIt\Auditing\Contracts\Auditable;
 final class DocVersion extends Model implements Auditable
 {
     use HasCommerceAudit;
+
+    protected $table = 'docs_versions';
+
     /** @use HasFactory<DocVersionFactory> */
     use HasFactory;
+
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasUuids;
@@ -64,11 +68,6 @@ final class DocVersion extends Model implements Auditable
     protected static function newFactory(): DocVersionFactory
     {
         return DocVersionFactory::new();
-    }
-
-    public function getTable(): string
-    {
-        return config('docs.database.tables.doc_versions', 'docs_versions');
     }
 
     /**

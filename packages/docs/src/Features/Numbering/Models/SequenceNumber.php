@@ -35,6 +35,8 @@ final class SequenceNumber extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
+    protected $table = 'docs_sequence_numbers';
+
     protected static string $ownerScopeConfigKey = 'docs.owner';
 
     protected $fillable = [
@@ -42,11 +44,6 @@ final class SequenceNumber extends Model implements Auditable
         'period_key',
         'last_number',
     ];
-
-    public function getTable(): string
-    {
-        return config('docs.database.tables.sequence_numbers', 'docs_sequence_numbers');
-    }
 
     protected static function booted(): void
     {

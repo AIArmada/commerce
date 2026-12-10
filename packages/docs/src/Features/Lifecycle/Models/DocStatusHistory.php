@@ -8,8 +8,8 @@ use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
-use AIArmada\Docs\States\DocStatus;
 use AIArmada\Docs\Models\Doc;
+use AIArmada\Docs\States\DocStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -36,6 +36,8 @@ final class DocStatusHistory extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
+    protected $table = 'docs_doc_status_histories';
+
     public const UPDATED_AT = null;
 
     protected static string $ownerScopeConfigKey = 'docs.owner';
@@ -58,11 +60,6 @@ final class DocStatusHistory extends Model implements Auditable
                 $history->created_at = CarbonImmutable::now();
             }
         });
-    }
-
-    public function getTable(): string
-    {
-        return config('docs.database.tables.doc_status_histories', 'doc_status_histories');
     }
 
     /**

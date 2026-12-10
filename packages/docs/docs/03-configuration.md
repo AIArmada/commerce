@@ -8,29 +8,11 @@ Configuration lives in `config/docs.php`.
 
 ## Database
 
-```php
-'database' => [
-    'table_prefix' => env('DOCS_TABLE_PREFIX', 'docs_'),
-    'tables' => [
-        'docs' => 'docs_docs',
-        'doc_templates' => 'docs_doc_templates',
-        'doc_share_links' => 'docs_doc_share_links',
-        'doc_status_histories' => 'docs_doc_status_histories',
-        'doc_payments' => 'docs_payments',
-        'doc_email_templates' => 'docs_email_templates',
-        'doc_emails' => 'docs_emails',
-        'doc_versions' => 'docs_versions',
-        'doc_approvals' => 'docs_approvals',
-        'doc_einvoice_submissions' => 'docs_einvoice_submissions',
-        'doc_sequences' => 'docs_sequences',
-        'sequence_numbers' => 'docs_sequence_numbers',
-        'workflows' => 'docs_workflows',
-        'workflow_steps' => 'docs_workflow_steps',
-    ],
-],
-```
+Table names are canonical. Models, migrations, and feature manifests all use the same literal names, and there is no `database` config section for remapping them:
 
-The package uses a dedicated `docs_` prefix by default. Table names can still be overridden individually when integrating into an existing schema.
+`docs_docs`, `docs_doc_templates`, `docs_doc_share_links`, `docs_doc_status_histories`, `docs_payments`, `docs_email_templates`, `docs_emails`, `docs_versions`, `docs_approvals`, `docs_einvoice_submissions`, `docs_sequences`, `docs_sequence_numbers`, `docs_workflows`, `docs_workflow_steps`.
+
+> **Breaking change:** the `docs.database` config section and the `DOCS_TABLE_PREFIX`, `DOCS_TABLE`, `DOC_TEMPLATES_TABLE`, `DOC_SHARE_LINKS_TABLE`, `DOC_STATUS_HISTORIES_TABLE`, `DOC_PAYMENTS_TABLE`, `DOC_EMAIL_TEMPLATES_TABLE`, `DOC_EMAILS_TABLE`, `DOC_VERSIONS_TABLE`, `DOC_APPROVALS_TABLE`, `DOC_EINVOICE_SUBMISSIONS_TABLE`, `DOC_SEQUENCES_TABLE`, `DOC_SEQUENCE_NUMBERS_TABLE`, `DOC_WORKFLOWS_TABLE`, and `DOC_WORKFLOW_STEPS_TABLE` environment variables are removed. Hosts that remapped table names through them must rename their tables to the canonical names above before upgrading. Hosts that used the shipped defaults are unaffected.
 
 All database JSON columns use PostgreSQL JSONB.
 

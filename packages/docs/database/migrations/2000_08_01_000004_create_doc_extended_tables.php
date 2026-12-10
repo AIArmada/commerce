@@ -10,10 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $database = config('docs.database', []);
-        $tablePrefix = $database['table_prefix'] ?? 'docs_';
-        $tables = $database['tables'] ?? [];
-        $paymentsTable = $tables['doc_payments'] ?? $tablePrefix . 'payments';
+        $paymentsTable = 'docs_payments';
         Schema::create($paymentsTable, function (Blueprint $table) use ($paymentsTable): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
@@ -36,7 +33,7 @@ return new class extends Migration
             $table->index(['doc_id', 'status', 'currency'], $paymentsTable . '_doc_status_currency_index');
         });
 
-        $emailTemplatesTable = $tables['doc_email_templates'] ?? $tablePrefix . 'email_templates';
+        $emailTemplatesTable = 'docs_email_templates';
         Schema::create($emailTemplatesTable, function (Blueprint $table) use ($emailTemplatesTable): void {
             $table->uuid('id')->primary();
             $table->string('name');
@@ -54,7 +51,7 @@ return new class extends Migration
             $table->unique(['owner_scope', 'slug'], $emailTemplatesTable . '_owner_slug_unique');
         });
 
-        $emailsTable = $tables['doc_emails'] ?? $tablePrefix . 'emails';
+        $emailsTable = 'docs_emails';
         Schema::create($emailsTable, function (Blueprint $table) use ($emailsTable): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
@@ -81,7 +78,7 @@ return new class extends Migration
             $table->index('sent_at', $emailsTable . '_sent_at_index');
         });
 
-        $versionsTable = $tables['doc_versions'] ?? $tablePrefix . 'versions';
+        $versionsTable = 'docs_versions';
         Schema::create($versionsTable, function (Blueprint $table) use ($versionsTable): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
@@ -99,7 +96,7 @@ return new class extends Migration
             $table->index('doc_id', $versionsTable . '_doc_id_index');
         });
 
-        $approvalsTable = $tables['doc_approvals'] ?? $tablePrefix . 'approvals';
+        $approvalsTable = 'docs_approvals';
         Schema::create($approvalsTable, function (Blueprint $table) use ($approvalsTable): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
@@ -120,7 +117,7 @@ return new class extends Migration
             $table->index(['owner_type', 'owner_id', 'assigned_to', 'status'], $approvalsTable . '_owner_assignee_status_index');
         });
 
-        $einvoiceTable = $tables['doc_einvoice_submissions'] ?? $tablePrefix . 'einvoice_submissions';
+        $einvoiceTable = 'docs_einvoice_submissions';
         Schema::create($einvoiceTable, function (Blueprint $table) use ($einvoiceTable): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');

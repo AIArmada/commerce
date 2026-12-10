@@ -27,10 +27,10 @@ test('doc uses uuid as primary key', function (): void {
         ->and(mb_strlen($doc->id))->toBe(36);
 });
 
-test('doc has correct table name from config', function (): void {
+test('doc uses the canonical table name', function (): void {
     $doc = new Doc;
 
-    expect($doc->getTable())->toBe(config('docs.database.tables.docs', 'docs'));
+    expect($doc->getTable())->toBe('docs_docs');
 });
 
 test('doc belongs to template', function (): void {

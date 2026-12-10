@@ -41,8 +41,12 @@ use OwenIt\Auditing\Contracts\Auditable;
 final class DocApproval extends Model implements Auditable
 {
     use HasCommerceAudit;
+
+    protected $table = 'docs_approvals';
+
     /** @use HasFactory<DocApprovalFactory> */
     use HasFactory;
+
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasUuids;
@@ -65,11 +69,6 @@ final class DocApproval extends Model implements Auditable
     protected static function newFactory(): DocApprovalFactory
     {
         return DocApprovalFactory::new();
-    }
-
-    public function getTable(): string
-    {
-        return config('docs.database.tables.doc_approvals', 'docs_approvals');
     }
 
     protected static function booted(): void

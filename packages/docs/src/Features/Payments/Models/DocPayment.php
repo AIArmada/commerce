@@ -45,6 +45,8 @@ final class DocPayment extends Model implements Auditable
     use HasUuids;
     use LogsCommerceActivity;
 
+    protected $table = 'docs_payments';
+
     protected static string $ownerScopeConfigKey = 'docs.owner';
 
     protected $fillable = [
@@ -60,11 +62,6 @@ final class DocPayment extends Model implements Auditable
         'notes',
         'metadata',
     ];
-
-    public function getTable(): string
-    {
-        return config('docs.database.tables.doc_payments', 'docs_payments');
-    }
 
     protected static function booted(): void
     {

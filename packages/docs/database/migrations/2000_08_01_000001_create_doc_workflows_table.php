@@ -10,11 +10,8 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $database = config('docs.database', []);
-        $prefix = $database['table_prefix'] ?? 'docs_';
-        $tables = $database['tables'] ?? [];
-        $workflowsTable = $tables['workflows'] ?? $prefix . 'workflows';
-        $workflowStepsTable = $tables['workflow_steps'] ?? $prefix . 'workflow_steps';
+        $workflowsTable = 'docs_workflows';
+        $workflowStepsTable = 'docs_workflow_steps';
 
         Schema::create($workflowsTable, function (Blueprint $table): void {
             $table->uuid('id')->primary();

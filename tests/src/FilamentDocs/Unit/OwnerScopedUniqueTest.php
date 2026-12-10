@@ -14,7 +14,7 @@ uses(FilamentTestCase::class);
 
 function filamentDocs_scopedDocNumberRule(): Unique
 {
-    $table = (string) config('docs.database.tables.docs', 'docs');
+    $table = 'docs_docs';
 
     return OwnerUniqueRule::scopeToOwner(new Unique($table, 'doc_number'), Doc::class);
 }

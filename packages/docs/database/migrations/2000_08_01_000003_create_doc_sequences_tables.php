@@ -10,12 +10,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $database = config('docs.database', []);
-        $tablePrefix = $database['table_prefix'] ?? 'docs_';
-        $tables = $database['tables'] ?? [];
 
-        $sequencesTable = $tables['doc_sequences'] ?? $tablePrefix . 'sequences';
-        $numbersTable = $tables['sequence_numbers'] ?? $tablePrefix . 'sequence_numbers';
+        $sequencesTable = 'docs_sequences';
+        $numbersTable = 'docs_sequence_numbers';
 
         Schema::create($sequencesTable, function (Blueprint $table) use ($sequencesTable): void {
             $table->uuid('id')->primary();

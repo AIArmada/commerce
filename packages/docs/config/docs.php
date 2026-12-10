@@ -4,29 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Docs\Numbering\Strategies\DefaultNumberStrategy;
 
-$tablePrefix = env('DOCS_TABLE_PREFIX', 'docs_');
-
 return [
-    'database' => [
-        'table_prefix' => $tablePrefix,
-        'tables' => [
-            'docs' => env('DOCS_TABLE', $tablePrefix . 'docs'),
-            'doc_templates' => env('DOC_TEMPLATES_TABLE', $tablePrefix . 'doc_templates'),
-            'doc_share_links' => env('DOC_SHARE_LINKS_TABLE', $tablePrefix . 'doc_share_links'),
-            'doc_status_histories' => env('DOC_STATUS_HISTORIES_TABLE', $tablePrefix . 'doc_status_histories'),
-            'doc_payments' => env('DOC_PAYMENTS_TABLE', $tablePrefix . 'payments'),
-            'doc_email_templates' => env('DOC_EMAIL_TEMPLATES_TABLE', $tablePrefix . 'email_templates'),
-            'doc_emails' => env('DOC_EMAILS_TABLE', $tablePrefix . 'emails'),
-            'doc_versions' => env('DOC_VERSIONS_TABLE', $tablePrefix . 'versions'),
-            'doc_approvals' => env('DOC_APPROVALS_TABLE', $tablePrefix . 'approvals'),
-            'doc_einvoice_submissions' => env('DOC_EINVOICE_SUBMISSIONS_TABLE', $tablePrefix . 'einvoice_submissions'),
-            'doc_sequences' => env('DOC_SEQUENCES_TABLE', $tablePrefix . 'sequences'),
-            'sequence_numbers' => env('DOC_SEQUENCE_NUMBERS_TABLE', $tablePrefix . 'sequence_numbers'),
-            'workflows' => env('DOC_WORKFLOWS_TABLE', $tablePrefix . 'workflows'),
-            'workflow_steps' => env('DOC_WORKFLOW_STEPS_TABLE', $tablePrefix . 'workflow_steps'),
-        ],
-    ],
-
     'defaults' => [
         'currency' => env('DOCS_CURRENCY', 'MYR'),
         'tax_rate' => env('DOCS_TAX_RATE', 0),
