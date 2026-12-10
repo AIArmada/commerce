@@ -80,7 +80,7 @@ final class TaxExemptionForm
                                                 ->toArray();
                                         }
 
-                                        if (interface_exists(SegmentationApi::class) && app()->bound(SegmentationApi::class) && $class === app(SegmentationApi::class)->segmentModelClass()) {
+                                        if (interface_exists(SegmentationApi::class) && app()->bound(SegmentationApi::class) && $class === app(SegmentationApi::class)->customerGroupModelClass()) {
                                             LikeSearch::whereLike($query, 'name', $pattern);
 
                                             return $query
