@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\Orders\Models\Order;
@@ -24,6 +23,11 @@ it('order and financial child models are auditable and activity loggable', funct
     expect(class_uses_recursive(OrderNote::class))->toContain(LogsCommerceActivity::class);
 });
 
-it('order model uses the canonical address attachment contract', function (): void {
-    expect(class_uses_recursive(Order::class))->toContain(HasAddresses::class);
+it('order model exposes the canonical address attachment surface', function (): void {
+    expect(method_exists(Order::class, 'addressAttachments'))->toBeTrue()
+        ->and(method_exists(Order::class, 'addresses'))->toBeTrue()
+        ->and(method_exists(Order::class, 'primaryAddress'))->toBeTrue()
+        ->and(method_exists(Order::class, 'addressesOfType'))->toBeTrue()
+        ->and(method_exists(Order::class, 'attachAddress'))->toBeTrue()
+        ->and(method_exists(Order::class, 'setPrimaryAddress'))->toBeTrue();
 });
