@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Feedback\Features\Responses\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\Feedback\Features\Responses\Models\FeedbackAnswer;
 use AIArmada\Feedback\Features\Responses\Models\FeedbackResponse;
 use AIArmada\Feedback\Features\Testimonials\Api\ManagesTestimonialDependencies;
 
@@ -23,7 +24,7 @@ final readonly class DeleteFeedbackResponseDependentsAction
 
             $this->testimonials->deleteForResponses([$response->id], $answerIds);
 
-            $response->answers()->delete();
+            FeedbackAnswer::on($response->getConnectionName())->where('feedback_response_id', $response->id)->delete();
         });
     }
 }

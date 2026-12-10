@@ -7,7 +7,9 @@ namespace AIArmada\Feedback\Features\Forms\Actions;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Feedback\Features\Analytics\Api\DeletesFormAnalytics;
 use AIArmada\Feedback\Features\Forms\Models\FeedbackForm;
+use AIArmada\Feedback\Features\Forms\Models\FeedbackQuestion;
 use AIArmada\Feedback\Features\Forms\Models\FeedbackQuestionOption;
+use AIArmada\Feedback\Features\Forms\Models\FeedbackSection;
 use AIArmada\Feedback\Features\Invitations\Api\ManagesInvitationLifecycle;
 use AIArmada\Feedback\Features\Responses\Api\DeletesResponseDependencies;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,8 +38,8 @@ final readonly class DeleteFeedbackFormDependentsAction
                 ->whereHas('question', fn (Builder $query) => $query->where('feedback_form_id', $formId))
                 ->delete();
 
-            $form->questions()->delete();
-            $form->sections()->delete();
+            FeedbackQuestion::on($form->getConnectionName())->where('feedback_form_id', $formId)->delete();
+            FeedbackSection::on($form->getConnectionName())->where('feedback_form_id', $formId)->delete();
             $this->deleteAnalytics->execute($formId);
         });
     }

@@ -6,6 +6,7 @@ namespace AIArmada\Feedback\Features\Forms\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use AIArmada\Feedback\Features\Forms\Models\FeedbackQuestion;
+use AIArmada\Feedback\Features\Forms\Models\FeedbackQuestionOption;
 use AIArmada\Feedback\Features\Responses\Api\DeletesResponseDependencies;
 
 final readonly class DeleteFeedbackQuestionDependentsAction
@@ -21,7 +22,7 @@ final readonly class DeleteFeedbackQuestionDependentsAction
         }
 
         $question->getConnection()->transaction(function () use ($question): void {
-            $question->options()->delete();
+            FeedbackQuestionOption::on($question->getConnectionName())->where('feedback_question_id', $question->id)->delete();
             $this->responses->deleteAnswersForQuestion($question->id);
         });
     }

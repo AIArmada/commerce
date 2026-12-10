@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Feedback\Features\Forms\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\Feedback\Features\Forms\Models\FeedbackQuestion;
 use AIArmada\Feedback\Features\Forms\Models\FeedbackSection;
 
 final readonly class DeleteFeedbackSectionDependentsAction
@@ -16,7 +17,7 @@ final readonly class DeleteFeedbackSectionDependentsAction
         }
 
         $section->getConnection()->transaction(function () use ($section): void {
-            $section->questions()->update(['feedback_section_id' => null]);
+            FeedbackQuestion::on($section->getConnectionName())->where('feedback_section_id', $section->id)->update(['feedback_section_id' => null]);
         });
     }
 }

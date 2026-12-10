@@ -11,6 +11,7 @@ use AIArmada\Feedback\Exceptions\FeedbackInvitationExpiredException;
 use AIArmada\Feedback\Features\Forms\Api\ReadsSubmissionForm;
 use AIArmada\Feedback\Features\Forms\Api\SubmissionFormDefinition;
 use AIArmada\Feedback\Features\Invitations\Api\ManagesInvitationLifecycle;
+use AIArmada\Feedback\Features\Responses\Models\FeedbackAnswer;
 use AIArmada\Feedback\Features\Responses\Models\FeedbackResponse;
 use AIArmada\Feedback\Features\Testimonials\Api\ExtractsTestimonials;
 use AIArmada\Feedback\Support\FeedbackModelReferenceGuard;
@@ -112,7 +113,8 @@ final readonly class SubmitFeedbackResponseAction
                             'score' => $score,
                         ]);
 
-                        $answer = $response->answers()->make($answerData);
+                        $answer = new FeedbackAnswer($answerData);
+                        $answer->setConnection($response->getConnectionName());
 
                         if (! $answer->save()) {
                             throw new RuntimeException('Feedback answer creation was cancelled.');
