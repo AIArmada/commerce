@@ -2,14 +2,36 @@
 
 declare(strict_types=1);
 
+use AIArmada\Cashier\Contracts\PaymentContract;
+use AIArmada\Cashier\Events\PaymentFailed;
+use AIArmada\Cashier\Events\PaymentSucceeded;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\Communications\Events\DeliveryDelivered;
+use AIArmada\Engagement\Events\BookmarkCreated;
+use AIArmada\Events\Events\EventRegistrationCreated;
 use AIArmada\Feedback\Events\FeedbackResponseSubmitted;
+use AIArmada\Growth\Events\ExperimentCreated;
+use AIArmada\Inventory\Features\Stock\Events\InventoryReceived;
+use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
+use AIArmada\Inventory\Features\Stock\Models\InventoryMovement;
+use AIArmada\Products\Events\ProductCreated;
+use AIArmada\Products\Models\Product;
+use AIArmada\Promotions\Events\PromotionCreated;
+use AIArmada\Promotions\Models\Promotion;
+use AIArmada\Referrals\Events\ReferralQualified;
+use AIArmada\Referrals\Models\ReferralInvite;
+use AIArmada\Referrals\Models\ReferralProgram;
+use AIArmada\Rewards\Events\RewardProgramVersionPublished;
+use AIArmada\Shipping\Features\Shipments\Events\ShipmentDelivered;
+use AIArmada\Shipping\Features\Shipments\Models\Shipment;
 use AIArmada\Signals\Features\Ingestion\Actions\CommerceSignalsRecorder;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\CommerceSignalsIntegrationRegistrar;
 use AIArmada\Signals\Features\Ingestion\Support\SignalEventMap;
+use AIArmada\Ticketing\Data\PassData;
+use AIArmada\Ticketing\Events\PassIssued;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -74,4 +96,75 @@ it('never redirects a configured lifecycle source to a different tracked propert
 
     expect($recorder->recordDomainLifecycle($event))->not->toBeNull()
         ->and($property->events()->count())->toBe(1);
+});
+
+it('records each canonical lifecycle adapter with owner isolation, stable idempotency and no monetary contribution', function (): void {
+    $owner = User::query()->firstOrFail();
+    $property = TrackedProperty::query()->create(['name' => 'All lifecycle adapters', 'slug' => 'all-lifecycle-adapters']);
+    $ownerType = $owner->getMorphClass();
+    $ownerId = (string) $owner->getKey();
+    $at = CarbonImmutable::now()->startOfSecond();
+    $id = (string) Str::uuid7();
+    $attributes = ['id' => $id, 'owner_type' => $ownerType, 'owner_id' => $ownerId];
+    $product = (new Product)->setRawAttributes([...$attributes, 'created_at' => $at->toDateTimeString()]);
+    $promotion = (new Promotion)->setRawAttributes([...$attributes, 'created_at' => $at->toDateTimeString()]);
+    $movement = (new InventoryMovement)->setRawAttributes([...$attributes, 'occurred_at' => $at->toDateTimeString()]);
+    $shipment = (new Shipment)->setRawAttributes([...$attributes, 'delivered_at' => $at->toDateTimeString()]);
+    $program = (new ReferralProgram)->setRawAttributes($attributes);
+    $invite = (new ReferralInvite)->setRawAttributes(['id' => $id, 'qualified_at' => $at->toDateTimeString()])->setRelation('program', $program);
+    $payment = Mockery::mock(PaymentContract::class);
+    $payment->shouldReceive('id')->andReturn($id);
+    $sources = [
+        [new ProductCreated($product), $id],
+        [new PromotionCreated($promotion), $id],
+        [new InventoryReceived($product, new InventoryLevel, $movement), $id],
+        [new ShipmentDelivered($shipment), $id],
+        [new ReferralQualified($invite, []), $id],
+        [new DeliveryDelivered($id, $id, $ownerType, $ownerId), $id],
+        [new BookmarkCreated($id, $ownerType, $ownerId, Product::class, $id, $ownerType, $ownerId), $id],
+        [new FeedbackResponseSubmitted($id, $id, $ownerType, $ownerId), $id],
+        [new EventRegistrationCreated($id, $id, null, null, $ownerType, $ownerId, $at), $id],
+        [new PassIssued(new PassData('test-pass', id: $id), $at, $ownerType, $ownerId), $id],
+        [new PaymentSucceeded($payment, 'test-gateway', $product), 'test-gateway:' . $id],
+        [new PaymentFailed($payment, 'test-gateway', $product), 'test-gateway:' . $id],
+        [new RewardProgramVersionPublished($id, $ownerType, $ownerId, $at), $id],
+        [new ExperimentCreated($id, $property->id, $ownerType, $ownerId, $at), $id],
+    ];
+    $recorder = app(CommerceSignalsRecorder::class);
+    $definitions = SignalEventMap::lifecycle();
+    expect($sources)->toHaveCount(count($definitions));
+
+    foreach ($sources as [$event, $sourceId]) {
+        $definition = $definitions[$event::class];
+        config()->set('signals.integrations.' . $definition['integration'] . '.enabled', false);
+        expect($recorder->recordDomainLifecycle($event))->toBeNull();
+        config()->set('signals.integrations.' . $definition['integration'] . '.enabled', true);
+
+        expect(fn () => DB::transaction(function () use ($recorder, $event): void {
+            expect($recorder->recordDomainLifecycle($event))->not->toBeNull();
+
+            throw new RuntimeException('rollback lifecycle observation');
+        }))->toThrow(RuntimeException::class, 'rollback lifecycle observation');
+        expect($property->events()->where('event_name', $definition['name'])->count())->toBe(0);
+
+        $first = $recorder->recordDomainLifecycle($event);
+        $second = $recorder->recordDomainLifecycle($event);
+        expect($first)->not->toBeNull()
+            ->and($second?->id)->toBe($first?->id)
+            ->and($first?->source_event_id)->toBe(hash('sha256', $sourceId))
+            ->and($first?->tracked_property_id)->toBe($property->id)
+            ->and($first?->owner_type)->toBe($ownerType)
+            ->and($first?->owner_id)->toBe($ownerId)
+            ->and($first?->ingestion_source)->toBe('trusted')
+            ->and($first?->revenue_minor)->toBe(0)
+            ->and($first?->refunded_minor)->toBe(0)
+            ->and($first?->properties)->toBeNull();
+    }
+
+    expect($property->events()->count())->toBe(count($definitions));
+
+    $other = User::query()->create(['name' => 'Other lifecycle owner', 'email' => 'other-lifecycle@example.com', 'password' => 'secret']);
+    $foreign = new ExperimentCreated((string) Str::uuid7(), $property->id, $other->getMorphClass(), (string) $other->getKey(), $at);
+    expect($recorder->recordDomainLifecycle($foreign))->toBeNull()
+        ->and($property->events()->count())->toBe(count($definitions));
 });
