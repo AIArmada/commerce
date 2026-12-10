@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use AIArmada\Communications\Features\Aggregate\Persistence\CommunicationThreadIdentityIndexes;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -31,6 +30,23 @@ return new class extends Migration
             $table->index(['subject_type', 'subject_id']);
         });
 
-        CommunicationThreadIdentityIndexes::install();
+        $connection = Schema::getConnection();
+        $grammar = $connection->getQueryGrammar();
+
+        if (Schema::hasTable('communication_threads') && ! Schema::hasIndex('communication_threads', 'communication_threads_thread_owner_unique')) {
+            $connection->statement(sprintf(
+                'CREATE UNIQUE INDEX IF NOT EXISTS %s ON %s (owner_type, owner_id, channel, external_thread_id) WHERE owner_type IS NOT NULL AND owner_id IS NOT NULL AND channel IS NOT NULL AND external_thread_id IS NOT NULL',
+                $grammar->wrap('communication_threads_thread_owner_unique'),
+                $grammar->wrapTable('communication_threads'),
+            ));
+        }
+
+        if (Schema::hasTable('communication_threads') && ! Schema::hasIndex('communication_threads', 'communication_threads_thread_global_unique')) {
+            $connection->statement(sprintf(
+                'CREATE UNIQUE INDEX IF NOT EXISTS %s ON %s (channel, external_thread_id) WHERE owner_type IS NULL AND owner_id IS NULL AND channel IS NOT NULL AND external_thread_id IS NOT NULL',
+                $grammar->wrap('communication_threads_thread_global_unique'),
+                $grammar->wrapTable('communication_threads'),
+            ));
+        }
     }
 };

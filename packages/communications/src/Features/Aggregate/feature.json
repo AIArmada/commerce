@@ -33,8 +33,7 @@
     "table:communication_threads": [
       "AIArmada\\Communications\\Features\\Aggregate\\Models\\CommunicationThread",
       "AIArmada\\Communications\\Features\\Aggregate\\Actions\\ResolveCommunicationThreadAction",
-      "AIArmada\\Communications\\Features\\Aggregate\\Actions\\DeleteCommunicationThreadAction",
-      "AIArmada\\Communications\\Features\\Aggregate\\Persistence\\CommunicationThreadIdentityIndexes"
+      "AIArmada\\Communications\\Features\\Aggregate\\Actions\\DeleteCommunicationThreadAction"
     ],
     "table:communication_contents": [
       "AIArmada\\Communications\\Features\\Aggregate\\Actions\\RenderCommunicationContentAction",
