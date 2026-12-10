@@ -87,9 +87,40 @@ final readonly class DeleteAbandonedCarts implements AbandonedCartCleanup
 
             $lastId = (string) $ids->last();
 
-            $deleted = $this->query($useExpired, $days, $now, $ownerType, $ownerId, $deleteMode)
-                ->whereIn('id', $ids->all())
-                ->delete();
+            $conditions = static function (Builder $query) use ($useExpired, $days, $now, $deleteMode): void {
+                if ($deleteMode) {
+                    $query->whereNotNull('abandoned_at');
+
+                    return;
+                }
+
+                if ($useExpired) {
+                    $query->whereNull('expired_at')
+                        ->whereNotNull('expires_at')
+                        ->where('expires_at', '<', $now);
+
+                    return;
+                }
+
+                $query->whereNull('abandoned_at')
+                    ->where('updated_at', '<', $now->copy()->subDays($days));
+            };
+
+            if (CartModel::ownerScopingEnabled()) {
+                $columns = OwnerTupleColumns::forModelClass(CartModel::class);
+
+                $deleted = DB::table('carts')
+                    ->where($columns->ownerTypeColumn, $ownerType)
+                    ->where($columns->ownerIdColumn, $ownerId)
+                    ->where($conditions)
+                    ->whereIn('id', $ids->all())
+                    ->delete();
+            } else {
+                $deleted = DB::table('carts')
+                    ->where($conditions)
+                    ->whereIn('id', $ids->all())
+                    ->delete();
+            }
 
             $processed += $deleted;
         }
