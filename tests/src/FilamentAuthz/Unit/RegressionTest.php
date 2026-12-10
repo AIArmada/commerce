@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
 use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
 use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
@@ -389,18 +390,15 @@ describe('seeder escaping', function (): void {
 
         $evil = "o'brien\\x'); Role::query()->delete(); //";
 
-        $permission = new Permission;
-        $permission->name = $evil;
-        $permission->guard_name = 'web';
-
-        $role = new Role;
-        $role->name = $evil;
-        $role->guard_name = 'web';
-        $role->setRelation('permissions', collect([$permission]));
-
         $method = new ReflectionMethod($command, 'generateSeederContent');
         $method->setAccessible(true);
-        $content = $method->invoke($command, collect([$permission]), collect([$role]), 'all');
+        $content = $method->invoke(
+            $command,
+            ['web' => [$evil]],
+            [$evil => ['guard' => 'web', 'permissions' => [$evil]]],
+            'all',
+            app(RoleAdministrationApi::class),
+        );
 
         expect($content)->toContain(var_export($evil, true));
 

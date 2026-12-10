@@ -65,31 +65,22 @@ describe('SeederCommand', function (): void {
     });
 
     it('formats permissions by guard name', function (): void {
-        $permission = new Permission;
-        $permission->name = 'docs.view';
-        $permission->guard_name = 'api';
+        Permission::query()->create(['name' => 'docs.view', 'guard_name' => 'api']);
 
-        $command = app(SeederCommand::class);
-        $method = new ReflectionMethod($command, 'formatPermissionsArray');
+        $api = app(RoleAdministrationApi::class);
 
-        expect($method->invoke($command, collect([$permission])))
+        expect($api->permissionsByGuard())
             ->toBe(['api' => ['docs.view']]);
     });
 
     it('formats roles by guard name', function (): void {
-        $permission = new Permission;
-        $permission->name = 'docs.view';
-        $permission->guard_name = 'api';
+        $permission = Permission::query()->create(['name' => 'docs.view', 'guard_name' => 'api']);
+        $role = Role::query()->create(['name' => 'manager', 'guard_name' => 'api']);
+        $role->givePermissionTo($permission);
 
-        $role = new Role;
-        $role->name = 'manager';
-        $role->guard_name = 'api';
-        $role->setRelation('permissions', collect([$permission]));
+        $api = app(RoleAdministrationApi::class);
 
-        $command = app(SeederCommand::class);
-        $method = new ReflectionMethod($command, 'formatRolesArray');
-
-        expect($method->invoke($command, collect([$role])))
+        expect($api->rolesWithPermissions())
             ->toBe([
                 'manager' => [
                     'guard' => 'api',
@@ -102,11 +93,11 @@ describe('SeederCommand', function (): void {
         $command = app(SeederCommand::class);
         $method = new ReflectionMethod($command, 'generateSeederContent');
 
-        $content = $method->invoke($command, collect(), collect(), 'all');
+        $content = $method->invoke($command, ['api' => ['docs.view']], ['manager' => ['guard' => 'api', 'permissions' => ['docs.view']]], 'all', app(RoleAdministrationApi::class));
 
         expect($content)
-            ->toContain('use AIArmada\\Authz\\Features\\Authorization\\Models\\Permission;')
-            ->toContain('use AIArmada\\Authz\\Features\\Authorization\\Models\\Role;')
+            ->toContain('AIArmada\\Authz\\Features\\Authorization\\Models\\Permission::findOrCreate')
+            ->toContain('AIArmada\\Authz\\Features\\Authorization\\Models\\Role::findOrCreate')
             ->not->toContain('use Spatie\\Permission\\Models\\Permission;')
             ->not->toContain('use Spatie\\Permission\\Models\\Role;');
     });
