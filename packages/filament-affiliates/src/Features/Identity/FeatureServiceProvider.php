@@ -6,19 +6,22 @@ namespace AIArmada\FilamentAffiliates\Features\Identity;
 
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Policies\AffiliatePolicy;
-use AIArmada\FilamentAffiliates\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+        $this->app->tag(\AIArmada\FilamentAffiliates\Features\Identity\Extensions\AdminPanelContribution::class, \AIArmada\FilamentAffiliates\Contracts\AdminPanelContribution::class);
+        $this->app->tag(\AIArmada\FilamentAffiliates\Features\Identity\Extensions\AffiliateRelations::class, \AIArmada\FilamentAffiliates\Contracts\AffiliateRelationContribution::class);
+
         $app->bind(Api\AffiliateResourceAccess::class, Queries\AffiliateResourceAuthorization::class);
         $app->bind(Api\AffiliateAdminLinks::class, Queries\AffiliateResourceLinks::class);
     }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
         Gate::policy(Affiliate::class, AffiliatePolicy::class);
     }

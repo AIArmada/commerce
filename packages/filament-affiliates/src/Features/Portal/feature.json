@@ -1,6 +1,8 @@
 {
-  "schema": 1,
-  "name": "Portal",
-  "owns": {},
-  "extensions": {}
+    "schema": 1,
+    "name": "Portal",
+    "owns": [],
+    "exports": [
+        "FeatureServiceProvider.php"
+    ]
 }

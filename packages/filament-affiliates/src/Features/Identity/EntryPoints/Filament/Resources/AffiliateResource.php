@@ -17,7 +17,6 @@ use AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Resources
 use AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Resources\AffiliateResource\Schemas\AffiliateForm;
 use AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Resources\AffiliateResource\Schemas\AffiliateInfolist;
 use AIArmada\FilamentAffiliates\Features\Identity\EntryPoints\Filament\Resources\AffiliateResource\Tables\AffiliatesTable;
-use AIArmada\FilamentAffiliates\Platform\ExtensionRegistry;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -99,7 +98,7 @@ final class AffiliateResource extends Resource
     public static function getRelations(): array
     {
         $relations = [];
-        foreach (app(ExtensionRegistry::class)->resolve('identity.relations', AffiliateRelationContribution::class) as $contribution) {
+        foreach (app()->tagged(AffiliateRelationContribution::class) as $contribution) {
             if ($contribution instanceof AffiliateRelationContribution) {
                 foreach ($contribution->relations() as $priority => $relation) {
                     if (isset($relations[$priority])) {

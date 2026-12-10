@@ -10,15 +10,18 @@ use AIArmada\Affiliates\Features\Upline\Models\AffiliateUpline;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Policies\AffiliateRankHistoryPolicy;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Policies\AffiliateRankPolicy;
 use AIArmada\FilamentAffiliates\Features\Upline\EntryPoints\Filament\Policies\AffiliateUplinePolicy;
-use AIArmada\FilamentAffiliates\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void {}
+    public function register(): void
+    {
+        $this->app->tag(\AIArmada\FilamentAffiliates\Features\Upline\Extensions\AdminPanelContribution::class, \AIArmada\FilamentAffiliates\Contracts\AdminPanelContribution::class);
+        $this->app->tag(\AIArmada\FilamentAffiliates\Features\Upline\Extensions\AffiliateRelations::class, \AIArmada\FilamentAffiliates\Contracts\AffiliateRelationContribution::class);
+    }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
         Gate::policy(AffiliateRank::class, AffiliateRankPolicy::class);
         Gate::policy(AffiliateRankHistory::class, AffiliateRankHistoryPolicy::class);
