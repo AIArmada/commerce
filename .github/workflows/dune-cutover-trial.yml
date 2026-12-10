@@ -36,6 +36,12 @@ jobs:
           composer check-platform-reqs
           composer show aiarmada/dune
           git diff --exit-code -- composer.lock
+          composer update laravel/framework laravel/mcp --with-all-dependencies --minimal-changes --no-install --no-scripts --no-interaction --prefer-dist --no-progress
+          echo 'BEGIN SECURE LOCK DIFF'
+          git diff --no-color -- composer.lock
+          echo 'END SECURE LOCK DIFF'
+          composer install --no-scripts --no-interaction --prefer-dist --no-progress
+          composer validate --no-check-publish --no-check-all
       - name: Verify canonical installer outputs
         if: steps.install.outcome == 'success'
         run: |
@@ -156,7 +162,10 @@ jobs:
           PHP
               php artisan list --raw > artisan-commands.txt
               grep -q '^commerce:install ' artisan-commands.txt
-              php -r 'require "vendor/autoload.php"; $mode = getenv("CONSUMER_MODE"); if (!class_exists(AIArmada\CommerceSupport\SupportServiceProvider::class) || Composer\InstalledVersions::isInstalled("aiarmada/dune") !== in_array($mode, ["dune", "both"], true) || Composer\InstalledVersions::isInstalled("laravel/boost") !== in_array($mode, ["boost", "both"], true)) { exit(1); }'
+              php <<'PHP'
+          <?php
+          require "vendor/autoload.php"; $mode = getenv("CONSUMER_MODE"); if (!class_exists(AIArmada\CommerceSupport\SupportServiceProvider::class) || Composer\InstalledVersions::isInstalled("aiarmada/dune") !== in_array($mode, ["dune", "both"], true) || Composer\InstalledVersions::isInstalled("laravel/boost") !== in_array($mode, ["boost", "both"], true)) { exit(1); }
+          PHP
               test -z "$(find vendor/aiarmada/commerce-support/resources/boost -iname 'laravel-dune*' -o -iname 'dune-development')"
               if [[ "$mode" == dune || "$mode" == both ]]; then
                 vendor/bin/dune install --dry-run
@@ -181,7 +190,10 @@ jobs:
                 php artisan package:discover --ansi
                 php artisan list --raw > artisan-production-commands.txt
                 grep -q '^commerce:install ' artisan-production-commands.txt
-                php -r 'require "vendor/autoload.php"; if (!class_exists(AIArmada\CommerceSupport\SupportServiceProvider::class) || Composer\InstalledVersions::isInstalled("aiarmada/dune") || Composer\InstalledVersions::isInstalled("laravel/boost")) { exit(1); }'
+                php <<'PHP'
+          <?php
+          require "vendor/autoload.php"; if (!class_exists(AIArmada\CommerceSupport\SupportServiceProvider::class) || Composer\InstalledVersions::isInstalled("aiarmada/dune") || Composer\InstalledVersions::isInstalled("laravel/boost")) { exit(1); }
+          PHP
                 php artisan config:cache
                 php artisan config:clear
               fi
