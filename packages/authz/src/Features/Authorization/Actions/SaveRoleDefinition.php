@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Authz\Features\Authorization\Actions;
 
 use AIArmada\Authz\Features\Authorization\Support\ManagedScopeLock;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -73,10 +74,31 @@ final readonly class SaveRoleDefinition
                 }
             }
 
-            $role->fill($attributes);
-            if (! $role->saveOrFail()) {
-                throw new RuntimeException('Authorization definition save was rejected.');
+            $now = CarbonImmutable::now();
+            $keyValue = $role->exists ? $role->getKey() : (string) Str::uuid();
+
+            if ($role->exists) {
+                $written = $connection->table('roles')
+                    ->where($role->getKeyName(), $keyValue)
+                    ->update($model->usesTimestamps() ? [...$attributes, 'updated_at' => $now] : $attributes);
+
+                if ($written < 1) {
+                    throw new RuntimeException('Authorization definition save was rejected.');
+                }
+            } else {
+                $row = [$role->getKeyName() => $keyValue, ...$attributes];
+
+                if ($model->usesTimestamps()) {
+                    $row['created_at'] = $now;
+                    $row['updated_at'] = $now;
+                }
+
+                if ($connection->table('roles')->insert($row) !== true) {
+                    throw new RuntimeException('Authorization definition save was rejected.');
+                }
             }
+
+            $role = $model->newQuery()->whereKey($keyValue)->lockForUpdate()->firstOrFail();
             $this->permissions->execute($role, $permissionNames);
 
             return $role;

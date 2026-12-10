@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\Authz\Features\Authorization\Actions;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 use Spatie\Permission\Exceptions\PermissionAlreadyExists;
@@ -50,12 +52,31 @@ final readonly class SavePermissionDefinition
                 }
             }
 
-            $permission->fill($attributes);
-            if (! $permission->saveOrFail()) {
-                throw new RuntimeException('Authorization definition save was rejected.');
+            $now = CarbonImmutable::now();
+            $keyValue = $permission->exists ? $permission->getKey() : (string) Str::uuid();
+
+            if ($permission->exists) {
+                $written = $connection->table('permissions')
+                    ->where($permission->getKeyName(), $keyValue)
+                    ->update($model->usesTimestamps() ? [...$attributes, 'updated_at' => $now] : $attributes);
+
+                if ($written < 1) {
+                    throw new RuntimeException('Authorization definition save was rejected.');
+                }
+            } else {
+                $row = [$permission->getKeyName() => $keyValue, ...$attributes];
+
+                if ($model->usesTimestamps()) {
+                    $row['created_at'] = $now;
+                    $row['updated_at'] = $now;
+                }
+
+                if ($connection->table('permissions')->insert($row) !== true) {
+                    throw new RuntimeException('Authorization definition save was rejected.');
+                }
             }
 
-            return $permission;
+            return $model->newQuery()->whereKey($keyValue)->lockForUpdate()->firstOrFail();
         });
 
         $this->registrar->forgetCachedPermissions();

@@ -22,16 +22,13 @@ final readonly class DeletePermissionDefinition
         $connection->transaction(function () use ($id, $model, $connection): void {
             $record = $model->newQuery()->whereKey($id)->lockForUpdate()->firstOrFail();
 
-            if (! $record->delete()) {
+            if ($connection->table('permissions')->where($record->getKeyName(), $id)->delete() < 1) {
                 throw new RuntimeException('Authorization definition deletion was rejected.');
             }
 
             $pivot = $this->registrar->pivotPermission;
-            foreach (['model_has_permissions', 'role_has_permissions'] as $table) {
-                $connection->table((string) config("permission.table_names.{$table}", $table))
-                    ->where($pivot, $id)
-                    ->delete();
-            }
+            $connection->table('model_has_permissions')->where($pivot, $id)->delete();
+            $connection->table('role_has_permissions')->where($pivot, $id)->delete();
         });
 
         $this->registrar->forgetCachedPermissions();
