@@ -439,6 +439,7 @@ jobs:
           vendor/bin/dune doctor
           vendor/bin/dune sync
           git diff --exit-code -- composer.json AGENTS.md .dune .agents/skills/dune-development .github/skills/dune-development
+          vendor/bin/dune inventory > /dev/null
       - name: Verify standalone responsibility
         run: vendor/bin/pest --no-tia tests/src/CommerceSupport/Architecture/CommerceSupportArchitectureTest.php --filter='development architecture tooling'
 
@@ -460,11 +461,19 @@ jobs:
           composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
           composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
           run-scripts: 'false'
-      - name: Run canonical Dune architecture
-        run: vendor/bin/dune architecture
-      - name: Run canonical Dune ownership analysis
+      - name: Run canonical Dune diagnostics
+        run: |
+          status=0
+          vendor/bin/dune diagnose --json > dune-diagnostics.json || status=$?
+          jq '{status, scope, checks, blockers, violations, unknowns, total_findings}' dune-diagnostics.json
+          exit "$status"
+      - name: Upload Dune diagnostic evidence
         if: always() && !cancelled()
-        run: vendor/bin/dune analyse
+        uses: actions/upload-artifact@v7
+        with:
+          name: dune-diagnostics
+          path: dune-diagnostics.json
+          if-no-files-found: error
       - name: Report outstanding conformance
         if: failure()
         run: |
