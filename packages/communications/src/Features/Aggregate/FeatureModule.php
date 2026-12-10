@@ -17,7 +17,9 @@ use AIArmada\Communications\Features\Aggregate\Actions\CreateCommunicationAction
 use AIArmada\Communications\Features\Aggregate\Actions\CreateInboxCommunication;
 use AIArmada\Communications\Features\Aggregate\Actions\ManageScheduledCommunications;
 use AIArmada\Communications\Features\Aggregate\Actions\RecalculateCommunicationStatusAction;
+use AIArmada\Communications\Features\Aggregate\Actions\RestoreCancelledCommunicationStatus;
 use AIArmada\Communications\Features\Aggregate\Api\AggregateApi;
+use AIArmada\Communications\Features\Aggregate\Api\CancelledCommunicationStatusRestorer;
 use AIArmada\Communications\Features\Aggregate\Api\CommunicationCancellation;
 use AIArmada\Communications\Features\Aggregate\Api\CommunicationDependentsCleaner;
 use AIArmada\Communications\Features\Aggregate\Api\DeliveryReferenceValidator;
@@ -48,6 +50,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(CommunicationCreator::class, CreateCommunicationAction::class);
         $app->bind(NotificationContentCapture::class, CaptureRecipientContent::class);
         $app->bind(CommunicationStatusRecalculator::class, RecalculateCommunicationStatusAction::class);
+        $app->bind(CancelledCommunicationStatusRestorer::class, RestoreCancelledCommunicationStatus::class);
     }
 
     public function boot(Application $app): void

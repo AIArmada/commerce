@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Communications\Features\Delivery\Actions;
 
 use AIArmada\Communications\Contracts\CommunicationRecorder;
-use AIArmada\Communications\Enums\CommunicationStatus;
 use AIArmada\Communications\Enums\DeliveryStatus;
+use AIArmada\Communications\Features\Aggregate\Api\CancelledCommunicationStatusRestorer;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationAttempt;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Models\Communication;
@@ -15,7 +15,10 @@ use RuntimeException;
 
 final readonly class PersistDeliveryFencingAction
 {
-    public function __construct(private CommunicationRecorder $recorder) {}
+    public function __construct(
+        private CommunicationRecorder $recorder,
+        private CancelledCommunicationStatusRestorer $cancelledStatus,
+    ) {}
 
     /** @param array<string, mixed> $frozen */
     public function recordFrozenAttempt(CommunicationAttempt $attempt, array $frozen): void
@@ -65,10 +68,7 @@ final readonly class PersistDeliveryFencingAction
             $delivery->save();
         }
 
-        if ($communication->status !== CommunicationStatus::Cancelled) {
-            $communication->status = CommunicationStatus::Cancelled;
-            $communication->save();
-        }
+        $this->cancelledStatus->restoreCancelled($communication);
     }
 
     public function restoreSettledDelivery(CommunicationDelivery $delivery, DeliveryStatus $status): void

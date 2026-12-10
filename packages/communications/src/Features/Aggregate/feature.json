@@ -12,7 +12,8 @@
       "AIArmada\\Communications\\Features\\Aggregate\\Actions\\ManageScheduledCommunications",
       "AIArmada\\Communications\\Features\\Aggregate\\Actions\\CleanupCommunicationDependents",
       "AIArmada\\Communications\\Features\\Aggregate\\Actions\\DeleteCommunicationBatchAction",
-      "AIArmada\\Communications\\Features\\Aggregate\\Actions\\DeleteCommunicationThreadAction"
+      "AIArmada\\Communications\\Features\\Aggregate\\Actions\\DeleteCommunicationThreadAction",
+      "AIArmada\\Communications\\Features\\Aggregate\\Actions\\RestoreCancelledCommunicationStatus"
     ],
     "table:communication_recipients": [
       "AIArmada\\Communications\\Features\\Aggregate\\Actions\\AddCommunicationRecipientAction",
