@@ -241,8 +241,7 @@ final readonly class EloquentMapsApi implements MapsApi
             ->when($excludedSeatIds !== [], fn (Builder $query): Builder => $query->whereNotIn('id', $excludedSeatIds));
 
         if ($categoryPreferences !== []) {
-            $placeholders = implode(',', array_fill(0, count($categoryPreferences), '?'));
-            $query->orderByRaw("CASE WHEN category IN ({$placeholders}) THEN 0 ELSE 1 END", array_values($categoryPreferences));
+            $query->orderByRaw('CASE WHEN category IN (SELECT jsonb_array_elements_text(?::jsonb)) THEN 0 ELSE 1 END', [json_encode(array_values($categoryPreferences))]);
         }
 
         $seats = $query
