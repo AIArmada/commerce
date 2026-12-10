@@ -8,7 +8,6 @@ use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Rewards\Features\Finance\Models\RewardFundingEntry;
 use AIArmada\Rewards\Features\Finance\Models\RewardFundingSource;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetBucketLedger;
-use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetLedger;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
 use AIArmada\Rewards\Support\RewardLedgerEntries;

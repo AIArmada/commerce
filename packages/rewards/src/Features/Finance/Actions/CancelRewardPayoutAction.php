@@ -9,7 +9,6 @@ use AIArmada\Rewards\Enums\RewardBudgetMovementKind;
 use AIArmada\Rewards\Enums\RewardPayoutRequestStatus;
 use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardLockApi;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
-use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetLedger;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardPayoutGuard;
 use AIArmada\Rewards\Features\Finance\Queries\RewardPayoutInstructionMapper;
 use AIArmada\Rewards\Features\Finance\Support\RewardPayoutLease;

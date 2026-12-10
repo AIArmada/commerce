@@ -6,7 +6,6 @@ namespace AIArmada\Rewards\Features\Finance\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Rewards\Features\Finance\Models\RewardFundingSource;
-use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetLedger;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use Carbon\CarbonImmutable;

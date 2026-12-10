@@ -25,7 +25,7 @@
       "AIArmada\\Rewards\\Features\\Finance\\Actions\\SubmitRewardPayoutAction"
     ],
     "table:reward_budget_movements": [
-      "AIArmada\\Rewards\\Features\\Finance\\Persistence\\RewardBudgetLedger"
+      "AIArmada\\Rewards\\Features\\Finance\\Actions\\RewardBudgetLedger"
     ]
   },
   "extensions": {}

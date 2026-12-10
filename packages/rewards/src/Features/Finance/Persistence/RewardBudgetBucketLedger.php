@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Rewards\Features\Finance\Persistence;
 
 use AIArmada\Rewards\Enums\RewardBudgetMovementKind;
+use AIArmada\Rewards\Features\Finance\Actions\RewardBudgetLedger;
 use AIArmada\Rewards\Features\Finance\Models\RewardBudgetBucket;
 use AIArmada\Rewards\Features\Finance\Models\RewardBudgetMovement;
 use AIArmada\Rewards\Features\Finance\Models\RewardFundingEntry;

@@ -25,7 +25,7 @@ use AIArmada\Rewards\Features\Benefits\Actions\RecordRewardBenefitRecallAction;
 use AIArmada\Rewards\Features\Benefits\Actions\RedeemRewardBenefitAction;
 use AIArmada\Rewards\Features\Benefits\Actions\RetireRewardBenefitItemAction;
 use AIArmada\Rewards\Features\Benefits\Actions\RevokeRewardBenefitGrantAction;
-use AIArmada\Rewards\Features\Benefits\Persistence\RewardBenefitStockLedger;
+use AIArmada\Rewards\Features\Benefits\Actions\RewardBenefitStockLedger;
 use AIArmada\Rewards\Features\Enrollment\Actions\EnrollRewardMemberAction;
 use AIArmada\Rewards\Features\Enrollment\Api\RewardEnrollmentConsentApi;
 use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;

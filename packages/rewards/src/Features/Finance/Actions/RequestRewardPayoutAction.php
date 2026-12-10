@@ -15,7 +15,6 @@ use AIArmada\Rewards\Features\Entitlements\Api\RewardPayoutAwardSnapshot;
 use AIArmada\Rewards\Features\Finance\Models\RewardBudgetMovement;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayee;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
-use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetLedger;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use AIArmada\Rewards\Support\RewardPayoutTerms;
 use Carbon\CarbonImmutable;

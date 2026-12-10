@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Rewards\Features\Finance\Persistence;
+namespace AIArmada\Rewards\Features\Finance\Actions;
 
 use AIArmada\Rewards\Enums\RewardBudgetMovementKind;
 use AIArmada\Rewards\Features\Finance\Models\RewardBudgetBucket;
 use AIArmada\Rewards\Features\Finance\Models\RewardBudgetMovement;
 use AIArmada\Rewards\Features\Finance\Models\RewardFundingEntry;
+use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetBucketLedger;
 use AIArmada\Rewards\Persistence\RewardUniqueViolation;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use AIArmada\Rewards\Support\RewardRuleValidator;
