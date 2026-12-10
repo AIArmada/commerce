@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Steps;
 
+use AIArmada\Checkout\Actions\PaymentAttemptManager;
 use AIArmada\Checkout\Contracts\CurrencyAwarePaymentRefund;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
 use AIArmada\Checkout\Data\PaymentAttemptClaim;
@@ -22,7 +23,6 @@ use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 use AIArmada\Checkout\Runtime\ProviderAwarePaymentProcessorInterface;
-use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\Checkout\States\Completed;
 use AIArmada\Checkout\States\Processing;

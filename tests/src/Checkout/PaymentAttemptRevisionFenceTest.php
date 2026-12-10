@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Checkout\Actions\PaymentAttemptManager;
 use AIArmada\Checkout\Data\PaymentFailureOrigin;
 use AIArmada\Checkout\Data\PaymentRequest;
 use AIArmada\Checkout\Data\PaymentResult;
@@ -15,7 +16,6 @@ use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
 use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Services\CheckoutStepRegistry;
-use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\Services\PaymentGatewayResolver;
 use AIArmada\Checkout\Services\StepExecutor;
 use AIArmada\Checkout\States\Cancelled;

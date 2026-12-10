@@ -7,6 +7,7 @@ namespace AIArmada\Checkout\Services;
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Checkout\Actions\CheckoutFinalizer;
+use AIArmada\Checkout\Actions\PaymentAttemptManager;
 use AIArmada\Checkout\Contracts\PaymentCompensationInterface;
 use AIArmada\Checkout\Data\CheckoutResult;
 use AIArmada\Checkout\Data\PaymentFailureOrigin;

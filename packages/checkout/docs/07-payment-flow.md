@@ -157,7 +157,7 @@ use AIArmada\Checkout\Data\PaymentAttemptClaim;
 use AIArmada\Checkout\Data\PaymentResult;
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
-use AIArmada\Checkout\Services\PaymentAttemptManager;
+use AIArmada\Checkout\Actions\PaymentAttemptManager;
 
 public function __construct(private readonly PaymentAttemptManager $attempts) {}
 

@@ -6,9 +6,9 @@ namespace AIArmada\Checkout\EntryPoints\Http\Controllers;
 
 use AIArmada\Checkout\Actions\BuildCheckoutSessionViewData;
 use AIArmada\Checkout\Actions\HandleCheckoutPaymentCallback;
+use AIArmada\Checkout\Actions\PaymentAttemptManager;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
-use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\Support\CheckoutCallbackTokenPolicy;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Contracts\View\Factory as ViewFactory;

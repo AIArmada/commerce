@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Checkout\Services;
 
+use AIArmada\Checkout\Actions\PaymentAttemptManager;
 use AIArmada\Checkout\Data\CheckoutResult;
 use AIArmada\Checkout\Data\CheckoutStatus;
 use AIArmada\Checkout\Data\PaymentFailureOperation;

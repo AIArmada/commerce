@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use AIArmada\Checkout\Actions\PaymentAttemptManager;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
-use AIArmada\Checkout\Services\PaymentAttemptManager;
 use AIArmada\Checkout\States\AwaitingPayment;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Illuminate\Http\RedirectResponse;

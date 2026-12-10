@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Checkout\Services;
+namespace AIArmada\Checkout\Actions;
 
 use AIArmada\Checkout\Data\PaymentAttemptClaim;
 use AIArmada\Checkout\Data\PaymentCallbackOwnership;
@@ -29,10 +29,10 @@ use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Str;
 
-final class PaymentAttemptManager
+final readonly class PaymentAttemptManager
 {
     public function __construct(
-        private readonly ?PaymentRequestBuilder $requestBuilder = null,
+        private PaymentRequestBuilder $requestBuilder,
     ) {}
 
     public function claim(CheckoutSession $session, string $gateway, ?string $provider = null): PaymentAttemptClaim
@@ -1002,7 +1002,7 @@ final class PaymentAttemptManager
 
     private function requestBuilder(): PaymentRequestBuilder
     {
-        return $this->requestBuilder ?? app(PaymentRequestBuilder::class);
+        return $this->requestBuilder;
     }
 
     private function transitionToPaymentProcessing(CheckoutSession $session): void
