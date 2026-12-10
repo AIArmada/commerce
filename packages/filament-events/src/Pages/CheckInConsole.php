@@ -6,10 +6,11 @@ namespace AIArmada\FilamentEvents\Pages;
 
 use AIArmada\CommerceSupport\Support\Filament\OwnerUiScope;
 use AIArmada\CommerceSupport\Support\LikeSearch;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Contracts\EventAdministrativeCheckIn;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Platform\ModelResolver;
-use AIArmada\Ticketing\Features\Passes\Models\Pass;
+use AIArmada\Ticketing\Features\Passes\Api\PassesApi;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -89,32 +90,19 @@ final class CheckInConsole extends Page implements HasTable
 
     private function getFilteredQuery(): Builder
     {
-        $query = Pass::query()
-            ->with(['registration.event.owner'])
-            ->where('registration_type', (new (ModelResolver::registrationClass()))->getMorphClass())
-            ->whereHasMorph(
-                'registration',
-                [ModelResolver::registrationClass()],
-                fn (Builder $registrationQuery): Builder => $registrationQuery
-                    ->whereHas('event', fn (Builder $eventQuery): Builder => OwnerUiScope::apply($eventQuery, includeGlobal: false))
-            );
-
+        $registrationClass = ModelResolver::registrationClass();
+        $registrationType = (new $registrationClass)->getMorphClass();
         $search = mb_trim($this->passOrRegistration ?? '');
 
-        if ($search !== '') {
-            $pattern = LikeSearch::contains($search);
+        $passIds = app(PassesApi::class)->checkInPassIds($registrationType, $registrationClass, $search);
+        $passClass = ModelClassGuard::assertModelClass(app(PassesApi::class)->passModelClass());
 
-            $query->where(function (Builder $q) use ($pattern): void {
-                LikeSearch::whereLike($q, 'pass_no', $pattern);
-                $q->orWhereHasMorph(
-                    'registration',
-                    [ModelResolver::registrationClass()],
-                    fn (Builder $r) => LikeSearch::whereLike($r, 'registration_no', $pattern),
-                );
-            });
-        }
+        $query = $passClass::query();
 
-        return $query->latest();
+        return $query
+            ->with(['registration.event.owner'])
+            ->whereIn($query->getModel()->getKeyName(), $passIds)
+            ->latest();
     }
 
     protected function getHeaderActions(): array
