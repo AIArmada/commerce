@@ -9,18 +9,24 @@ use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Growth\Models\Assignment;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Queries\ExperimentOwnership;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Api\IngestionApi;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 final readonly class RecomputeExperimentAssignments
 {
-    public function __construct(private RepairExperimentAssignment $repair) {}
+    public function __construct(
+        private RepairExperimentAssignment $repair,
+        private IngestionApi $ingestionApi,
+    ) {}
 
     /** @return array{changed: int, quarantined: int, unchanged: int} */
     public function handle(bool $dryRun): array
     {
+        /** @var class-string<Model> $trackedPropertyModelClass */
+        $trackedPropertyModelClass = $this->ingestionApi->trackedPropertyModelClass();
         $runner = new OwnerBatchRunner(
-            Assignment::ownerScopeConfig()->enabled ? Assignment::class : TrackedProperty::class,
+            Assignment::ownerScopeConfig()->enabled ? Assignment::class : $trackedPropertyModelClass,
         );
 
         /** @var Collection<int, array{changed: int, quarantined: int, unchanged: int}> $results */

@@ -6,6 +6,7 @@ namespace AIArmada\Growth\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\Growth\Data\ExperimentMetricBatchRow;
 use AIArmada\Growth\Enums\ResolveStrategy;
@@ -18,8 +19,7 @@ use AIArmada\Growth\Queries\MetricsCalculator;
 use AIArmada\Growth\Queries\ScopeSignalQueryToOwner;
 use AIArmada\Growth\Queries\SignalEventQuery;
 use AIArmada\Growth\Queries\VariantQuery;
-use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Api\IngestionApi;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -39,6 +39,7 @@ final readonly class AggregateExperimentMetrics
         private SignalEventQuery $signalEventQuery,
         private MetricsCalculator $metricsCalculator,
         private ScopeSignalQueryToOwner $scopeSignalQueryToOwner,
+        private IngestionApi $ingestionApi,
     ) {}
 
     /**
@@ -116,7 +117,7 @@ final readonly class AggregateExperimentMetrics
     }
 
     /**
-     * @return array{0: Collection<int, SignalEvent>, 1: bool}
+     * @return array{0: Collection<int, Model>, 1: bool}
      */
     private function boundedEvents(
         Experiment $experiment,
@@ -199,6 +200,9 @@ final readonly class AggregateExperimentMetrics
         $assignments = collect();
         $events = collect();
 
+        /** @var class-string<Model> $signalEventModelClass */
+        $signalEventModelClass = $this->ingestionApi->signalEventModelClass();
+
         foreach ($rows as $row) {
             if ($row->recordType === 'variant') {
                 $variants->push((new Variant)->newFromBuilder([
@@ -242,7 +246,7 @@ final readonly class AggregateExperimentMetrics
                 }
             }
 
-            $events->push((new SignalEvent)->newFromBuilder([
+            $events->push((new $signalEventModelClass)->newFromBuilder([
                 'id' => $row->recordId,
                 'tracked_property_id' => $row->trackedPropertyId,
                 'occurred_at' => $row->occurredAt,
@@ -264,9 +268,9 @@ final readonly class AggregateExperimentMetrics
             ->map(static fn (Collection $experimentAssignments): Collection => $experimentAssignments->groupBy(
                 static fn (Assignment $assignment): string => (string) $assignment->variant_id,
             ));
-        /** @var Collection<string, Collection<int, SignalEvent>> $eventsByTrackedProperty */
+        /** @var Collection<string, Collection<int, Model>> $eventsByTrackedProperty */
         $eventsByTrackedProperty = $events->groupBy(
-            static fn (SignalEvent $event): string => (string) $event->tracked_property_id,
+            static fn (Model $event): string => (string) $event->getAttribute('tracked_property_id'),
         );
 
         $experimentIdsByTrackedProperty = $experiments->groupBy(
@@ -276,7 +280,7 @@ final readonly class AggregateExperimentMetrics
             ->values()
             ->all());
 
-        /** @var array<string, array<string, Collection<string, Collection<int, array{event: SignalEvent, context: array{experiment_id: string, variant_id: string, assignment_id?: string}}>>>> $groupedEventsByTrackedProperty */
+        /** @var array<string, array<string, Collection<string, Collection<int, array{event: Model, context: array{experiment_id: string, variant_id: string, assignment_id?: string}}>>>> $groupedEventsByTrackedProperty */
         $groupedEventsByTrackedProperty = [];
 
         /** @var array<string, array<string, mixed>> $results */
@@ -286,7 +290,7 @@ final readonly class AggregateExperimentMetrics
             $experimentId = (string) $experiment->getKey();
             $trackedProperty = $experiment->trackedProperty;
 
-            if (! $trackedProperty instanceof TrackedProperty) {
+            if (! $trackedProperty instanceof Model) {
                 continue;
             }
 
@@ -298,7 +302,7 @@ final readonly class AggregateExperimentMetrics
             $trackedPropertyId = (string) $experiment->tracked_property_id;
 
             if (! isset($groupedEventsByTrackedProperty[$trackedPropertyId])) {
-                /** @var Collection<int, SignalEvent> $propertyEvents */
+                /** @var Collection<int, Model> $propertyEvents */
                 $propertyEvents = $eventsByTrackedProperty->get($trackedPropertyId, collect());
                 $groupedEventsByTrackedProperty[$trackedPropertyId] = $this->metricsCalculator->indexEventsByVariantForExperiments(
                     $propertyEvents,
@@ -313,7 +317,7 @@ final readonly class AggregateExperimentMetrics
                 variants: $experimentVariants,
                 assignments: $experimentAssignments,
                 events: collect(),
-                experimentCurrency: (string) ($trackedProperty->currency ?? config('signals.defaults.currency', 'MYR')),
+                experimentCurrency: (string) ($trackedProperty->getAttribute('currency') ?? config('signals.defaults.currency', 'MYR')),
                 checkoutStartedEventName: $checkoutStartedEventName,
                 purchaseEventName: $purchaseEventName,
                 refundEventName: $refundEventName,
@@ -321,7 +325,7 @@ final readonly class AggregateExperimentMetrics
             );
             $results[$experimentId] = [
                 'experiment_id' => $experimentId,
-                'currency' => (string) ($trackedProperty->currency ?? config('signals.defaults.currency', 'MYR')),
+                'currency' => (string) ($trackedProperty->getAttribute('currency') ?? config('signals.defaults.currency', 'MYR')),
                 'winner_metric' => (string) $experiment->winner_metric,
                 'truncated' => $batchTruncated,
                 ...$calculated,
@@ -444,10 +448,12 @@ final readonly class AggregateExperimentMetrics
             return $query->get()->map($mapRow);
         }
 
-        $eventTable = (new SignalEvent)->getTable();
+        /** @var class-string<Model> $signalEventModelClass */
+        $signalEventModelClass = $this->ingestionApi->signalEventModelClass();
+        $eventTable = (new $signalEventModelClass)->getTable();
         $trackedPropertyIds = $experiments->pluck('tracked_property_id')->filter()->unique()->values()->all();
-        $eventConfig = SignalEvent::ownerScopeConfig();
-        $eventQuery = SignalEvent::query()->withoutGlobalScope(OwnerScope::class);
+        $eventConfig = OwnerScopeConfigFactory::forModelClass($signalEventModelClass);
+        $eventQuery = $signalEventModelClass::query()->withoutGlobalScope(OwnerScope::class);
 
         if (Experiment::ownerScopeConfig()->enabled || $eventConfig->enabled) {
             $this->applyEventOwnerScope(
@@ -531,8 +537,11 @@ final readonly class AggregateExperimentMetrics
         foreach ($experiments as $experiment) {
             $trackedProperty = $experiment->trackedProperty;
 
-            if ($trackedProperty instanceof TrackedProperty) {
-                $properties[(string) $trackedProperty->getKey()] = [$trackedProperty->owner_type, $trackedProperty->owner_id];
+            if ($trackedProperty instanceof Model) {
+                $properties[(string) $trackedProperty->getKey()] = [
+                    $this->nullableStringAttribute($trackedProperty, 'owner_type'),
+                    $this->nullableStringAttribute($trackedProperty, 'owner_id'),
+                ];
             }
         }
 
@@ -586,7 +595,7 @@ final readonly class AggregateExperimentMetrics
                 ? $experiment->getRelation('trackedProperty')
                 : null;
 
-            if (! $trackedProperty instanceof TrackedProperty
+            if (! $trackedProperty instanceof Model
                 || (string) $trackedProperty->getKey() !== (string) $experiment->tracked_property_id) {
                 $missingIds[] = (string) $experiment->tracked_property_id;
             }
@@ -596,25 +605,27 @@ final readonly class AggregateExperimentMetrics
             return;
         }
 
-        $trackedProperties = TrackedProperty::query()
+        /** @var class-string<Model> $trackedPropertyModelClass */
+        $trackedPropertyModelClass = $this->ingestionApi->trackedPropertyModelClass();
+        $trackedProperties = $trackedPropertyModelClass::query()
             ->withoutGlobalScope(OwnerScope::class)
             ->whereKey(array_values(array_unique($missingIds)))
             ->get()
-            ->keyBy(static fn (TrackedProperty $trackedProperty): string => (string) $trackedProperty->getKey());
+            ->keyBy(static fn (Model $trackedProperty): string => (string) $trackedProperty->getKey());
 
         foreach ($experiments as $experiment) {
             $trackedProperty = $experiment->relationLoaded('trackedProperty')
                 ? $experiment->getRelation('trackedProperty')
                 : null;
 
-            if ($trackedProperty instanceof TrackedProperty
+            if ($trackedProperty instanceof Model
                 && (string) $trackedProperty->getKey() === (string) $experiment->tracked_property_id) {
                 continue;
             }
 
             $trackedProperty = $trackedProperties->get((string) $experiment->tracked_property_id);
 
-            $experiment->setRelation('trackedProperty', $trackedProperty instanceof TrackedProperty ? $trackedProperty : null);
+            $experiment->setRelation('trackedProperty', $trackedProperty instanceof Model ? $trackedProperty : null);
         }
     }
 
@@ -625,7 +636,9 @@ final readonly class AggregateExperimentMetrics
     {
         $message = 'Growth experiment is not accessible in the current owner scope.';
         $experimentConfig = Experiment::ownerScopeConfig();
-        $propertyConfig = TrackedProperty::ownerScopeConfig();
+        /** @var class-string<Model> $trackedPropertyModelClass */
+        $trackedPropertyModelClass = $this->ingestionApi->trackedPropertyModelClass();
+        $propertyConfig = OwnerScopeConfigFactory::forModelClass($trackedPropertyModelClass);
 
         if ($experimentConfig->enabled) {
             $owner = OwnerContext::resolveConfigured($experimentConfig);
@@ -638,8 +651,8 @@ final readonly class AggregateExperimentMetrics
 
                 $trackedProperty = $experiment->trackedProperty;
 
-                if (! $trackedProperty instanceof TrackedProperty
-                    || ! $this->ownerTuplesMatch($trackedProperty->owner_type, $trackedProperty->owner_id, $experiment->owner_type, $experiment->owner_id)) {
+                if (! $trackedProperty instanceof Model
+                    || ! $this->ownerTuplesMatch($this->nullableStringAttribute($trackedProperty, 'owner_type'), $this->nullableStringAttribute($trackedProperty, 'owner_id'), $experiment->owner_type, $experiment->owner_id)) {
                     throw new AuthorizationException($message);
                 }
             }
@@ -657,8 +670,8 @@ final readonly class AggregateExperimentMetrics
         foreach ($experiments as $experiment) {
             $trackedProperty = $experiment->trackedProperty;
 
-            if (! $trackedProperty instanceof TrackedProperty
-                || ! $this->ownerTupleVisible($trackedProperty->owner_type, $trackedProperty->owner_id, $owner, $propertyConfig->includeGlobal)) {
+            if (! $trackedProperty instanceof Model
+                || ! $this->ownerTupleVisible($this->nullableStringAttribute($trackedProperty, 'owner_type'), $this->nullableStringAttribute($trackedProperty, 'owner_id'), $owner, $propertyConfig->includeGlobal)) {
                 throw new AuthorizationException($message);
             }
         }
@@ -762,7 +775,7 @@ final readonly class AggregateExperimentMetrics
         );
         $trackedProperty = $this->resolveTrackedPropertyForExperiment($resolvedExperiment);
 
-        if (! $trackedProperty instanceof TrackedProperty) {
+        if (! $trackedProperty instanceof Model) {
             throw new AuthorizationException('Tracked property is not accessible in the current owner scope.');
         }
 
@@ -771,14 +784,17 @@ final readonly class AggregateExperimentMetrics
         return $resolvedExperiment;
     }
 
-    private function resolveTrackedPropertyForExperiment(Experiment $experiment): ?TrackedProperty
+    private function resolveTrackedPropertyForExperiment(Experiment $experiment): ?Model
     {
         $trackedPropertyId = (string) $experiment->tracked_property_id;
+        /** @var class-string<Model> $trackedPropertyModelClass */
+        $trackedPropertyModelClass = $this->ingestionApi->trackedPropertyModelClass();
+        $trackedPropertyConfig = OwnerScopeConfigFactory::forModelClass($trackedPropertyModelClass);
 
-        if (! Experiment::ownerScopeConfig()->enabled && ! TrackedProperty::ownerScopeConfig()->enabled) {
-            $trackedProperty = TrackedProperty::query()->whereKey($trackedPropertyId)->first();
+        if (! Experiment::ownerScopeConfig()->enabled && ! $trackedPropertyConfig->enabled) {
+            $trackedProperty = $trackedPropertyModelClass::query()->whereKey($trackedPropertyId)->first();
 
-            return $trackedProperty instanceof TrackedProperty ? $trackedProperty : null;
+            return $trackedProperty instanceof Model ? $trackedProperty : null;
         }
 
         $owner = Experiment::ownerScopeConfig()->enabled
@@ -793,16 +809,23 @@ final readonly class AggregateExperimentMetrics
         }
 
         $trackedProperty = $this->scopeSignalQueryToOwner
-            ->handle(TrackedProperty::query(), $owner, TrackedProperty::ownerScopeConfig()->includeGlobal)
+            ->handle($trackedPropertyModelClass::query(), $owner, $trackedPropertyConfig->includeGlobal)
             ->whereKey($trackedPropertyId)
             ->first();
 
-        return $trackedProperty instanceof TrackedProperty ? $trackedProperty : null;
+        return $trackedProperty instanceof Model ? $trackedProperty : null;
+    }
+
+    private function nullableStringAttribute(Model $model, string $attribute): ?string
+    {
+        $value = $model->getAttribute($attribute);
+
+        return is_string($value) || is_int($value) ? (string) $value : null;
     }
 
     private function experimentCurrency(Experiment $experiment): string
     {
-        return (string) ($experiment->trackedProperty->currency ?? config('signals.defaults.currency', 'MYR'));
+        return (string) ($experiment->trackedProperty->getAttribute('currency') ?? config('signals.defaults.currency', 'MYR'));
     }
 
     private function resultsCacheKey(Experiment $experiment): string

@@ -15,9 +15,7 @@ use AIArmada\Growth\Queries\AssignmentResolutionCache;
 use AIArmada\Growth\Queries\ExperimentResolver;
 use AIArmada\Growth\Queries\ScopeSignalQueryToOwner;
 use AIArmada\Growth\Support\AnonymousSubjectKey;
-use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
-use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Api\IngestionApi;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -34,12 +32,13 @@ final readonly class ResolveExperimentAssignment
         private AssignmentQuery $assignmentQuery,
         private AssignmentResolutionCache $resolutionCache,
         private ScopeSignalQueryToOwner $scopeSignalQueryToOwner,
+        private IngestionApi $ingestionApi,
     ) {}
 
     public function handle(
         Experiment $experiment,
-        ?SignalIdentity $identity = null,
-        ?SignalSession $session = null,
+        ?Model $identity = null,
+        ?Model $session = null,
         ?string $anonymousId = null,
     ): Assignment {
         $experiment = $this->resolveExperimentForCurrentOwner($experiment);
@@ -74,13 +73,13 @@ final readonly class ResolveExperimentAssignment
      * @return list<string>
      */
     private function candidateSubjectKeys(
-        ?SignalIdentity $identity,
-        ?SignalSession $session,
+        ?Model $identity,
+        ?Model $session,
         ?string $anonymousId,
     ): array {
         $candidateKeys = [];
 
-        if ($identity instanceof SignalIdentity) {
+        if ($identity instanceof Model) {
             $candidateKeys[] = 'identity:' . (string) $identity->getKey();
         }
 
@@ -92,7 +91,7 @@ final readonly class ResolveExperimentAssignment
             }
         }
 
-        if ($session instanceof SignalSession) {
+        if ($session instanceof Model) {
             $candidateKeys[] = 'session:' . (string) $session->getKey();
         }
 
@@ -110,18 +109,18 @@ final readonly class ResolveExperimentAssignment
      */
     private function matchingAssignments(
         Experiment $experiment,
-        ?SignalIdentity $identity,
-        ?SignalSession $session,
+        ?Model $identity,
+        ?Model $session,
         array $candidateKeys,
     ): EloquentCollection {
         /** @var EloquentCollection<int, Assignment> $assignments */
         $assignments = $this->assignmentsForExperiment($experiment)
             ->where(function (Builder $query) use ($candidateKeys, $identity, $session): void {
-                if ($identity instanceof SignalIdentity) {
+                if ($identity instanceof Model) {
                     $query->orWhere('signal_identity_id', $identity->getKey());
                 }
 
-                if ($session instanceof SignalSession) {
+                if ($session instanceof Model) {
                     $query->orWhere('signal_session_id', $session->getKey());
                 }
 
@@ -144,8 +143,8 @@ final readonly class ResolveExperimentAssignment
     private function touchExistingAssignment(
         Experiment $experiment,
         EloquentCollection $matchingAssignments,
-        ?SignalIdentity $identity,
-        ?SignalSession $session,
+        ?Model $identity,
+        ?Model $session,
         array $candidateKeys,
         bool $retryOnConflict = true,
     ): Assignment {
@@ -197,8 +196,8 @@ final readonly class ResolveExperimentAssignment
      */
     private function createAssignment(
         Experiment $experiment,
-        ?SignalIdentity $identity,
-        ?SignalSession $session,
+        ?Model $identity,
+        ?Model $session,
         array $candidateKeys,
     ): Assignment {
         $subjectKey = $candidateKeys[0];
@@ -383,40 +382,41 @@ final readonly class ResolveExperimentAssignment
     }
 
     /**
-     * @return array{0: SignalIdentity|null, 1: SignalSession|null}
+     * @return array{0: Model|null, 1: Model|null}
      */
     private function validateSignalReferences(
         Experiment $experiment,
-        ?SignalIdentity $identity,
-        ?SignalSession $session,
+        ?Model $identity,
+        ?Model $session,
     ): array {
-        if ($identity instanceof SignalIdentity) {
+        if ($identity instanceof Model) {
             $identity = $this->resolveSignalIdentityForExperiment(
                 $experiment,
                 (string) $identity->getKey(),
                 'Signal identity is not accessible in the current owner scope.',
             );
 
-            if ($identity->tracked_property_id !== $experiment->tracked_property_id) {
+            if ((string) $identity->getAttribute('tracked_property_id') !== (string) $experiment->tracked_property_id) {
                 throw new InvalidArgumentException('Signal identity must belong to the same tracked property as the experiment.');
             }
         }
 
-        if ($session instanceof SignalSession) {
+        if ($session instanceof Model) {
             $session = $this->resolveSignalSessionForExperiment(
                 $experiment,
                 (string) $session->getKey(),
                 'Signal session is not accessible in the current owner scope.',
             );
 
-            if ($session->tracked_property_id !== $experiment->tracked_property_id) {
+            if ((string) $session->getAttribute('tracked_property_id') !== (string) $experiment->tracked_property_id) {
                 throw new InvalidArgumentException('Signal session must belong to the same tracked property as the experiment.');
             }
         }
 
-        if ($identity instanceof SignalIdentity && $session instanceof SignalSession) {
-            $sessionIdentityId = is_scalar($session->signal_identity_id) && (string) $session->signal_identity_id !== ''
-                ? (string) $session->signal_identity_id
+        if ($identity instanceof Model && $session instanceof Model) {
+            $sessionIdentityIdValue = $session->getAttribute('signal_identity_id');
+            $sessionIdentityId = is_scalar($sessionIdentityIdValue) && (string) $sessionIdentityIdValue !== ''
+                ? (string) $sessionIdentityIdValue
                 : null;
 
             if ($sessionIdentityId !== null && $sessionIdentityId !== (string) $identity->getKey()) {
@@ -460,36 +460,30 @@ final readonly class ResolveExperimentAssignment
         return $this->assignmentQuery->forExperiment($experiment);
     }
 
-    private function resolveSignalIdentityForExperiment(Experiment $experiment, string $id, string $message): SignalIdentity
+    private function resolveSignalIdentityForExperiment(Experiment $experiment, string $id, string $message): Model
     {
-        $identity = $this->resolveSignalModelForExperiment(
-            SignalIdentity::class,
+        /** @var class-string<Model> $identityModelClass */
+        $identityModelClass = $this->ingestionApi->signalIdentityModelClass();
+
+        return $this->resolveSignalModelForExperiment(
+            $identityModelClass,
             $experiment,
             $id,
             $message,
         );
-
-        if (! $identity instanceof SignalIdentity) {
-            throw new InvalidArgumentException($message);
-        }
-
-        return $identity;
     }
 
-    private function resolveSignalSessionForExperiment(Experiment $experiment, string $id, string $message): SignalSession
+    private function resolveSignalSessionForExperiment(Experiment $experiment, string $id, string $message): Model
     {
-        $session = $this->resolveSignalModelForExperiment(
-            SignalSession::class,
+        /** @var class-string<Model> $sessionModelClass */
+        $sessionModelClass = $this->ingestionApi->signalSessionModelClass();
+
+        return $this->resolveSignalModelForExperiment(
+            $sessionModelClass,
             $experiment,
             $id,
             $message,
         );
-
-        if (! $session instanceof SignalSession) {
-            throw new InvalidArgumentException($message);
-        }
-
-        return $session;
     }
 
     /**
@@ -546,23 +540,35 @@ final readonly class ResolveExperimentAssignment
 
         $trackedProperty = $this->trackedPropertyForExperiment($experiment);
 
-        if ($trackedProperty instanceof TrackedProperty) {
-            return OwnerContext::fromTypeAndId($trackedProperty->owner_type, $trackedProperty->owner_id);
+        if ($trackedProperty instanceof Model) {
+            return OwnerContext::fromTypeAndId(
+                $this->nullableStringAttribute($trackedProperty, 'owner_type'),
+                $this->nullableStringAttribute($trackedProperty, 'owner_id'),
+            );
         }
 
         return null;
     }
 
-    private function trackedPropertyForExperiment(Experiment $experiment): ?TrackedProperty
+    private function trackedPropertyForExperiment(Experiment $experiment): ?Model
     {
-        if ($experiment->relationLoaded('trackedProperty') && $experiment->trackedProperty instanceof TrackedProperty) {
+        if ($experiment->relationLoaded('trackedProperty') && $experiment->trackedProperty instanceof Model) {
             return $experiment->trackedProperty;
         }
 
-        $trackedProperty = TrackedProperty::query()
+        /** @var class-string<Model> $trackedPropertyModelClass */
+        $trackedPropertyModelClass = $this->ingestionApi->trackedPropertyModelClass();
+        $trackedProperty = $trackedPropertyModelClass::query()
             ->whereKey((string) $experiment->tracked_property_id)
             ->first();
 
-        return $trackedProperty instanceof TrackedProperty ? $trackedProperty : null;
+        return $trackedProperty instanceof Model ? $trackedProperty : null;
+    }
+
+    private function nullableStringAttribute(Model $model, string $attribute): ?string
+    {
+        $value = $model->getAttribute($attribute);
+
+        return is_string($value) || is_int($value) ? (string) $value : null;
     }
 }

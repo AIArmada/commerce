@@ -8,8 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Queries\ScopeSignalQueryToOwner;
 use AIArmada\Signals\Data\SignalsBrowserContext;
-use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
-use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
+use AIArmada\Signals\Features\Ingestion\Api\IngestionApi;
 use AIArmada\Signals\Support\Http\SignalsBrowserContextManager;
 use AIArmada\Signals\Support\SignalIdentifier;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -24,6 +23,7 @@ final class DefaultRequestExperimentSubjectResolver implements RequestExperiment
     public function __construct(
         private readonly ScopeSignalQueryToOwner $scopeSignalQueryToOwner,
         private readonly SignalsBrowserContextManager $browserContextManager,
+        private readonly IngestionApi $ingestionApi,
     ) {}
 
     public function resolve(Request $request, Experiment $experiment): RequestExperimentSubjects
@@ -38,7 +38,7 @@ final class DefaultRequestExperimentSubjectResolver implements RequestExperiment
         );
     }
 
-    private function resolveIdentity(Request $request, Experiment $experiment, ?Model $owner): ?SignalIdentity
+    private function resolveIdentity(Request $request, Experiment $experiment, ?Model $owner): ?Model
     {
         $user = $this->resolveUser($request);
 
@@ -57,7 +57,7 @@ final class DefaultRequestExperimentSubjectResolver implements RequestExperiment
             ->where('auth_user_id', $userIdentifier)
             ->first();
 
-        return $identity instanceof SignalIdentity ? $identity : null;
+        return $identity instanceof Model ? $identity : null;
     }
 
     private function resolveSession(
@@ -65,23 +65,25 @@ final class DefaultRequestExperimentSubjectResolver implements RequestExperiment
         Experiment $experiment,
         ?Model $owner,
         ?SignalsBrowserContext $browserContext,
-    ): ?SignalSession {
+    ): ?Model {
         $sessionIdentifier = $this->resolveSessionIdentifier($request, $browserContext);
 
         if ($sessionIdentifier === null) {
             return null;
         }
 
+        /** @var class-string<Model> $signalSessionModelClass */
+        $signalSessionModelClass = $this->ingestionApi->signalSessionModelClass();
         $session = $this->scopeSignalQueryToOwner
             ->handle(
-                SignalSession::query()
+                $signalSessionModelClass::query()
                     ->where('tracked_property_id', $experiment->tracked_property_id),
                 $owner,
             )
             ->where('session_identifier', $sessionIdentifier)
             ->first();
 
-        return $session instanceof SignalSession ? $session : null;
+        return $session instanceof Model ? $session : null;
     }
 
     private function resolveAnonymousId(Request $request, ?SignalsBrowserContext $browserContext): ?string
@@ -116,12 +118,15 @@ final class DefaultRequestExperimentSubjectResolver implements RequestExperiment
     }
 
     /**
-     * @return Builder<SignalIdentity>
+     * @return Builder<Model>
      */
     private function identityQuery(Experiment $experiment, ?Model $owner): Builder
     {
+        /** @var class-string<Model> $signalIdentityModelClass */
+        $signalIdentityModelClass = $this->ingestionApi->signalIdentityModelClass();
+
         return $this->scopeSignalQueryToOwner->handle(
-            SignalIdentity::query()
+            $signalIdentityModelClass::query()
                 ->where('tracked_property_id', $experiment->tracked_property_id),
             $owner,
         );

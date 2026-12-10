@@ -9,16 +9,21 @@ use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\Growth\Enums\ExperimentStatus;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Queries\ExperimentOwnership;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Api\IngestionApi;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 final readonly class ArchiveExperiments
 {
+    public function __construct(private IngestionApi $ingestionApi) {}
+
     public function handle(CarbonImmutable $threshold, bool $dryRun): int
     {
+        /** @var class-string<Model> $trackedPropertyModelClass */
+        $trackedPropertyModelClass = $this->ingestionApi->trackedPropertyModelClass();
         $runner = new OwnerBatchRunner(
-            Experiment::ownerScopeConfig()->enabled ? Experiment::class : TrackedProperty::class,
+            Experiment::ownerScopeConfig()->enabled ? Experiment::class : $trackedPropertyModelClass,
         );
 
         /** @var Collection<int, array{archived: int}> $results */

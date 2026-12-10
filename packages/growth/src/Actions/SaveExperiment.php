@@ -7,8 +7,9 @@ namespace AIArmada\Growth\Actions;
 use AIArmada\Growth\Enums\ExperimentStatus;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Queries\ExperimentOwnership;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Api\IngestionApi;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -18,19 +19,23 @@ use ValueError;
 
 final readonly class SaveExperiment
 {
+    public function __construct(private IngestionApi $ingestionApi) {}
+
     /** @param array<string, mixed> $data */
     public function create(array $data): Experiment
     {
         return (new Experiment)->getConnection()->transaction(function () use ($data): Experiment {
             $propertyId = $data['tracked_property_id'] ?? null;
+            /** @var class-string<Model> $trackedPropertyModelClass */
+            $trackedPropertyModelClass = $this->ingestionApi->trackedPropertyModelClass();
             $property = is_string($propertyId)
-                ? ExperimentOwnership::scopeOwner(TrackedProperty::query(), writable: true)
+                ? ExperimentOwnership::scopeOwner($trackedPropertyModelClass::query(), writable: true)
                     ->whereKey($propertyId)
                     ->lockForUpdate()
                     ->first()
                 : null;
 
-            if (! $property instanceof TrackedProperty) {
+            if (! $property instanceof Model) {
                 throw new AuthorizationException('Tracked property is not writable in the current owner scope.');
             }
 
@@ -38,8 +43,8 @@ final readonly class SaveExperiment
             $record->tracked_property_id = (string) $property->getKey();
 
             if (Experiment::ownerScopeConfig()->enabled) {
-                $record->owner_type = $property->owner_type;
-                $record->owner_id = $property->owner_id !== null ? (string) $property->owner_id : null;
+                $record->owner_type = $this->nullableStringAttribute($property, 'owner_type');
+                $record->owner_id = $this->nullableStringAttribute($property, 'owner_id');
             }
 
             if (! is_string($record->slug) || $record->slug === '') {
@@ -154,6 +159,13 @@ final readonly class SaveExperiment
         } catch (ValueError) {
             throw ValidationException::withMessages(['status' => 'The experiment status is invalid.']);
         }
+    }
+
+    private function nullableStringAttribute(Model $model, string $attribute): ?string
+    {
+        $value = $model->getAttribute($attribute);
+
+        return is_string($value) || is_int($value) ? (string) $value : null;
     }
 
     /** @param array<string, mixed> $data

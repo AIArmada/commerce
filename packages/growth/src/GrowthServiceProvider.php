@@ -17,7 +17,6 @@ use AIArmada\Growth\EntryPoints\Http\RequestExperimentSubjectResolver;
 use AIArmada\Growth\Queries\EloquentTrackedPropertyAccess;
 use AIArmada\Growth\Support\Context\ExperimentContextManager;
 use AIArmada\Signals\Features\Browser\Api\BrowserPageProperties;
-use AIArmada\Signals\Features\Browser\Queries\BrowserPagePropertyRegistry;
 use AIArmada\Signals\Features\Ingestion\Api\TrackedPropertyDeleting;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Blade;
@@ -51,7 +50,7 @@ final class GrowthServiceProvider extends PackageServiceProvider
         $this->app->singleton(ProjectExperimentContextIntoSignalProperties::class);
         $this->app->singleton(ExperimentContextManager::class);
         $this->app->afterResolving(BrowserPageProperties::class, function (mixed $properties): void {
-            if ($properties instanceof BrowserPagePropertyRegistry) {
+            if ($properties instanceof BrowserPageProperties) {
                 $properties->add($this->app->make(ExperimentContextManager::class));
             }
         });
