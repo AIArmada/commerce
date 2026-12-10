@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Feedback\Features\Forms\Models;
 
-use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Feedback\Features\Forms\Actions\DeleteFeedbackQuestionDependentsAction;
@@ -15,6 +14,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use RuntimeException;
 
 /**
  * @property string $id
@@ -44,7 +44,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 final class FeedbackQuestion extends Model
 {
-    use DeletesAtomically;
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasUuids;
@@ -60,6 +59,29 @@ final class FeedbackQuestion extends Model
         'validation_rules', 'visibility_rules', 'scoring_rules',
         'settings', 'metadata',
     ];
+
+    public function delete(): ?bool
+    {
+        $rejected = new RuntimeException('Model deletion was rejected.');
+
+        try {
+            return $this->getConnection()->transaction(function () use ($rejected): ?bool {
+                $deleted = parent::delete();
+
+                if ($deleted === false) {
+                    throw $rejected;
+                }
+
+                return $deleted;
+            });
+        } catch (RuntimeException $exception) {
+            if ($exception === $rejected) {
+                return false;
+            }
+
+            throw $exception;
+        }
+    }
 
     protected static function booted(): void
     {

@@ -25,6 +25,7 @@
             "AIArmada\\Engagement\\Features\\Interactions\\Actions\\DeleteSubjectEngagementAction"
         ],
         "table:engagement_bookmark_collections": [
+            "AIArmada\\Engagement\\Features\\Interactions\\Models\\BookmarkCollection",
             "AIArmada\\Engagement\\Features\\Interactions\\Actions\\CreateBookmarkCollectionAction",
             "AIArmada\\Engagement\\Features\\Interactions\\Actions\\UpdateBookmarkCollectionAction"
         ]

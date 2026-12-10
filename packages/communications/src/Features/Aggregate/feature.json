@@ -25,10 +25,12 @@
       "AIArmada\\Communications\\Features\\Aggregate\\Actions\\CleanupCommunicationDependents"
     ],
     "table:communication_batches": [
+      "AIArmada\\Communications\\Features\\Aggregate\\Models\\CommunicationBatch",
       "AIArmada\\Communications\\Features\\Aggregate\\Actions\\CreateCommunicationBatchAction",
       "AIArmada\\Communications\\Features\\Aggregate\\Actions\\DeleteCommunicationBatchAction"
     ],
     "table:communication_threads": [
+      "AIArmada\\Communications\\Features\\Aggregate\\Models\\CommunicationThread",
       "AIArmada\\Communications\\Features\\Aggregate\\Actions\\ResolveCommunicationThreadAction",
       "AIArmada\\Communications\\Features\\Aggregate\\Actions\\DeleteCommunicationThreadAction",
       "AIArmada\\Communications\\Features\\Aggregate\\Persistence\\CommunicationThreadIdentityIndexes"

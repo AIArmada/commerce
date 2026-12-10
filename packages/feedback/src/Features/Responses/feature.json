@@ -3,6 +3,7 @@
     "name": "Responses",
     "owns": {
         "table:feedback_answers": [
+            "AIArmada\\Feedback\\Features\\Responses\\Models\\FeedbackAnswer",
             "AIArmada\\Feedback\\Features\\Responses\\Actions\\CalculateFeedbackAnswerScoreAction",
             "AIArmada\\Feedback\\Features\\Responses\\Actions\\DeleteFeedbackAnswerDependentsAction",
             "AIArmada\\Feedback\\Features\\Responses\\Actions\\DeleteFeedbackResponseDependentsAction",
@@ -12,6 +13,7 @@
             "AIArmada\\Feedback\\Features\\Responses\\Actions\\DeleteResponseDependenciesAction"
         ],
         "table:feedback_responses": [
+            "AIArmada\\Feedback\\Features\\Responses\\Models\\FeedbackResponse",
             "AIArmada\\Feedback\\Features\\Responses\\Actions\\CalculateFeedbackResponseScoreAction",
             "AIArmada\\Feedback\\Features\\Responses\\Actions\\DeleteFeedbackAnswerDependentsAction",
             "AIArmada\\Feedback\\Features\\Responses\\Actions\\DeleteFeedbackResponseDependentsAction",

@@ -3,6 +3,7 @@
   "name": "Delivery",
   "owns": {
     "table:communication_deliveries": [
+      "AIArmada\\Communications\\Features\\Delivery\\Models\\CommunicationDelivery",
       "AIArmada\\Communications\\Features\\Delivery\\Actions\\StartDeliveryAttemptAction",
       "AIArmada\\Communications\\Features\\Delivery\\Actions\\CancelCommunicationDeliveryAction",
       "AIArmada\\Communications\\Features\\Delivery\\Actions\\RetryCommunicationDeliveryAction",

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Feedback\Features\Responses\Models;
 
-use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
@@ -22,6 +21,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use RuntimeException;
 
 /**
  * @property string $id
@@ -55,12 +55,34 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  */
 final class FeedbackResponse extends Model
 {
-    use DeletesAtomically;
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasUuids;
 
     protected static string $ownerScopeConfigKey = 'feedback.owner';
+
+    public function delete(): ?bool
+    {
+        $rejected = new RuntimeException('Model deletion was rejected.');
+
+        try {
+            return $this->getConnection()->transaction(function () use ($rejected): ?bool {
+                $deleted = parent::delete();
+
+                if ($deleted === false) {
+                    throw $rejected;
+                }
+
+                return $deleted;
+            });
+        } catch (RuntimeException $exception) {
+            if ($exception === $rejected) {
+                return false;
+            }
+
+            throw $exception;
+        }
+    }
 
     protected static function booted(): void
     {
