@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ReadWebhookCalls;
+use AIArmada\CommerceSupport\Features\Webhooks\Models\WebhookRecord;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use AIArmada\Jnt\Features\Orders\Models\JntOrderItem;
 use AIArmada\Jnt\Features\Orders\Models\JntOrderParcel;
+use AIArmada\Jnt\Features\Tracking\Actions\StoreJntWebhookLog;
 use AIArmada\Jnt\Features\Tracking\Models\JntTrackingEvent;
-use AIArmada\Jnt\Features\Tracking\Models\JntWebhookLog;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -277,28 +279,38 @@ describe('JntTrackingEvent model', function (): void {
 
 });
 
-describe('JntWebhookLog model', function (): void {
+describe('JNT webhook log storage', function (): void {
     it('uses the canonical logical table name', function (): void {
-        $log = new JntWebhookLog;
+        $modelClass = app(ReadWebhookCalls::class)->modelClass();
+        $log = new $modelClass;
+
         expect($log->getTable())->toBe('webhook_calls');
     });
 
-    it('has correct fillable attributes', function (): void {
-        $log = new JntWebhookLog;
-        $fillable = $log->getFillable();
+    it('stores webhook attributes through the JNT store action', function (): void {
+        config(['jnt.owner.enabled' => false]);
 
-        expect($fillable)->toContain('order_id');
-        expect($fillable)->toContain('tracking_number');
-        expect($fillable)->toContain('digest');
-        expect($fillable)->toContain('headers');
-        expect($fillable)->toContain('payload');
-        expect($fillable)->toContain('processing_status');
-        expect($fillable)->toContain('processing_error');
-        expect($fillable)->toContain('processed_at');
+        $record = app(StoreJntWebhookLog::class)->handle([
+            'tracking_number' => 'TRK-1',
+            'digest' => 'abc',
+            'headers' => ['digest' => ['x']],
+            'payload' => ['provider' => 'jnt'],
+            'processing_status' => StoreJntWebhookLog::STATUS_PENDING,
+            'processing_error' => 'boom',
+            'processed_at' => '2026-01-01 00:00:00',
+        ]);
+
+        expect($record->extension('tracking_number'))->toBe('TRK-1')
+            ->and($record->extension('digest'))->toBe('abc')
+            ->and($record->headers)->toBe(['digest' => ['x']])
+            ->and($record->payload)->toBe(['provider' => 'jnt'])
+            ->and($record->extension('processing_status'))->toBe('pending')
+            ->and($record->extension('processing_error'))->toBe('boom')
+            ->and($record->processedAt)->not->toBeNull();
     });
 
     it('casts attributes correctly', function (): void {
-        $log = new JntWebhookLog;
+        $log = new WebhookRecord;
         $casts = $log->getCasts();
 
         expect($casts['headers'])->toBe('array');
@@ -306,37 +318,23 @@ describe('JntWebhookLog model', function (): void {
         expect($casts['processed_at'])->toBe('immutable_datetime');
     });
 
-    it('checks if webhook is processed', function (): void {
-        $log = new JntWebhookLog;
-        $log->processing_status = JntWebhookLog::STATUS_PROCESSED;
-        expect($log->isProcessed())->toBeTrue();
+    it('records processed, failed and pending processing statuses', function (): void {
+        config(['jnt.owner.enabled' => false]);
 
-        $log->processing_status = JntWebhookLog::STATUS_PENDING;
-        expect($log->isProcessed())->toBeFalse();
-    });
+        foreach ([StoreJntWebhookLog::STATUS_PROCESSED, StoreJntWebhookLog::STATUS_FAILED, StoreJntWebhookLog::STATUS_PENDING] as $status) {
+            $record = app(StoreJntWebhookLog::class)->handle([
+                'tracking_number' => 'TRK-'.$status,
+                'processing_status' => $status,
+            ]);
 
-    it('checks if webhook failed', function (): void {
-        $log = new JntWebhookLog;
-        $log->processing_status = JntWebhookLog::STATUS_FAILED;
-        expect($log->isFailed())->toBeTrue();
-
-        $log->processing_status = JntWebhookLog::STATUS_PROCESSED;
-        expect($log->isFailed())->toBeFalse();
-    });
-
-    it('checks if webhook is pending', function (): void {
-        $log = new JntWebhookLog;
-        $log->processing_status = JntWebhookLog::STATUS_PENDING;
-        expect($log->isPending())->toBeTrue();
-
-        $log->processing_status = JntWebhookLog::STATUS_PROCESSED;
-        expect($log->isPending())->toBeFalse();
+            expect($record->extension('processing_status'))->toBe($status);
+        }
     });
 
     it('has correct status constants', function (): void {
-        expect(JntWebhookLog::STATUS_PENDING)->toBe('pending');
-        expect(JntWebhookLog::STATUS_PROCESSED)->toBe('processed');
-        expect(JntWebhookLog::STATUS_FAILED)->toBe('failed');
+        expect(StoreJntWebhookLog::STATUS_PENDING)->toBe('pending');
+        expect(StoreJntWebhookLog::STATUS_PROCESSED)->toBe('processed');
+        expect(StoreJntWebhookLog::STATUS_FAILED)->toBe('failed');
     });
 
 });

@@ -12,8 +12,8 @@ use AIArmada\FilamentJnt\Resources\JntOrderResource;
 use AIArmada\FilamentJnt\Resources\JntTrackingEventResource;
 use AIArmada\FilamentJnt\Resources\JntWebhookLogResource;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
+use AIArmada\Jnt\Features\Tracking\Actions\StoreJntWebhookLog;
 use AIArmada\Jnt\Features\Tracking\Models\JntTrackingEvent;
-use AIArmada\Jnt\Features\Tracking\Models\JntWebhookLog;
 
 uses(FilamentJntTestCase::class);
 
@@ -39,10 +39,10 @@ it('scopes Filament JNT resources to the resolved owner (including global)', fun
             'customer_code' => 'CUST',
         ]);
 
-        $globalLog = JntWebhookLog::query()->create([
+        $globalLog = app(StoreJntWebhookLog::class)->handle([
             'order_id' => $globalOrder->id,
             'tracking_number' => 'TRK-G',
-            'processing_status' => JntWebhookLog::STATUS_PENDING,
+            'processing_status' => StoreJntWebhookLog::STATUS_PENDING,
         ]);
 
         $globalEvent = JntTrackingEvent::query()->create([
@@ -58,10 +58,10 @@ it('scopes Filament JNT resources to the resolved owner (including global)', fun
             'customer_code' => 'CUST',
         ]);
 
-        $ownerALog = JntWebhookLog::query()->create([
+        $ownerALog = app(StoreJntWebhookLog::class)->handle([
             'order_id' => $ownerAOrder->id,
             'tracking_number' => 'TRK-A',
-            'processing_status' => JntWebhookLog::STATUS_PENDING,
+            'processing_status' => StoreJntWebhookLog::STATUS_PENDING,
         ]);
 
         $ownerAEvent = JntTrackingEvent::query()->create([
@@ -77,10 +77,10 @@ it('scopes Filament JNT resources to the resolved owner (including global)', fun
             'customer_code' => 'CUST',
         ]);
 
-        $ownerBLog = JntWebhookLog::query()->create([
+        $ownerBLog = app(StoreJntWebhookLog::class)->handle([
             'order_id' => $ownerBOrder->id,
             'tracking_number' => 'TRK-B',
-            'processing_status' => JntWebhookLog::STATUS_PENDING,
+            'processing_status' => StoreJntWebhookLog::STATUS_PENDING,
         ]);
 
         $ownerBEvent = JntTrackingEvent::query()->create([
@@ -128,10 +128,10 @@ it('includes owner-scoped orphan webhook logs and tracking events', function ():
     ]);
 
     OwnerContext::withOwner(null, function () use (&$globalLog, &$globalEvent): void {
-        $globalLog = JntWebhookLog::query()->create([
+        $globalLog = app(StoreJntWebhookLog::class)->handle([
             'order_id' => null,
             'tracking_number' => 'TRK-G-ORPHAN',
-            'processing_status' => JntWebhookLog::STATUS_PENDING,
+            'processing_status' => StoreJntWebhookLog::STATUS_PENDING,
         ]);
 
         $globalEvent = JntTrackingEvent::query()->create([
@@ -142,10 +142,10 @@ it('includes owner-scoped orphan webhook logs and tracking events', function ():
     });
 
     OwnerContext::withOwner($ownerA, function () use (&$ownerALog, &$ownerAEvent): void {
-        $ownerALog = JntWebhookLog::query()->create([
+        $ownerALog = app(StoreJntWebhookLog::class)->handle([
             'order_id' => null,
             'tracking_number' => 'TRK-A-ORPHAN',
-            'processing_status' => JntWebhookLog::STATUS_PENDING,
+            'processing_status' => StoreJntWebhookLog::STATUS_PENDING,
         ]);
 
         $ownerAEvent = JntTrackingEvent::query()->create([
@@ -156,10 +156,10 @@ it('includes owner-scoped orphan webhook logs and tracking events', function ():
     });
 
     OwnerContext::withOwner($ownerB, function () use (&$ownerBLog, &$ownerBEvent): void {
-        $ownerBLog = JntWebhookLog::query()->create([
+        $ownerBLog = app(StoreJntWebhookLog::class)->handle([
             'order_id' => null,
             'tracking_number' => 'TRK-B-ORPHAN',
-            'processing_status' => JntWebhookLog::STATUS_PENDING,
+            'processing_status' => StoreJntWebhookLog::STATUS_PENDING,
         ]);
 
         $ownerBEvent = JntTrackingEvent::query()->create([

@@ -7,13 +7,13 @@ namespace AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Schemas;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\FilamentJnt\Resources\JntOrderResource;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
-use AIArmada\Jnt\Features\Tracking\Models\JntWebhookLog;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 
 final class JntWebhookLogInfolist
 {
@@ -67,7 +67,7 @@ final class JntWebhookLogInfolist
                         ->color('danger'),
                 ])
                 ->collapsible()
-                ->visible(fn (JntWebhookLog $record): bool => filled($record->processing_error)),
+                ->visible(fn (Model $record): bool => filled($record->getAttribute('processing_error'))),
 
             Section::make('Request Details')
                 ->schema([
@@ -78,33 +78,33 @@ final class JntWebhookLogInfolist
                     TextEntry::make('headers')
                         ->label('Headers')
                         ->formatStateUsing(fn ($state) => json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) ?: '')
-                        ->visible(fn (JntWebhookLog $record): bool => filled($record->headers))
+                        ->visible(fn (Model $record): bool => filled($record->getAttribute('headers')))
                         ->columnSpanFull(),
                 ])
                 ->collapsible()
                 ->collapsed()
-                ->visible(fn (JntWebhookLog $record): bool => (bool) config('filament-jnt.features.show_raw_payloads', false)
-                    && (filled($record->digest) || filled($record->headers))),
+                ->visible(fn (Model $record): bool => (bool) config('filament-jnt.features.show_raw_payloads', false)
+                    && (filled($record->getAttribute('digest')) || filled($record->getAttribute('headers')))),
 
             Section::make('Payload')
                 ->schema([
                     TextEntry::make('payload')
                         ->label('Payload JSON')
                         ->formatStateUsing(fn ($state) => json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) ?: '')
-                        ->visible(fn (JntWebhookLog $record): bool => filled($record->payload))
+                        ->visible(fn (Model $record): bool => filled($record->getAttribute('payload')))
                         ->columnSpanFull(),
                 ])
                 ->collapsible()
                 ->collapsed()
-                ->visible(fn (JntWebhookLog $record): bool => (bool) config('filament-jnt.features.show_raw_payloads', false) && filled($record->payload)),
+                ->visible(fn (Model $record): bool => (bool) config('filament-jnt.features.show_raw_payloads', false) && filled($record->getAttribute('payload'))),
 
             Section::make('Related Order')
                 ->schema([
                     TextEntry::make('related_order_reference')
-                        ->state(function (JntWebhookLog $record): ?string {
+                        ->state(function (Model $record): ?string {
                             $config = OwnerScopeConfigFactory::forModelClass(JntOrder::class);
-                            $recordConfig = OwnerScopeConfigFactory::forModelClass($record::class);
-                            $query = JntOrder::query()->whereKey($record->order_id);
+                            $recordConfig = OwnerScopeConfigFactory::fromConfig('jnt.owner');
+                            $query = JntOrder::query()->whereKey($record->getAttribute('order_id'));
 
                             if ($config->enabled) {
                                 $query->where($config->ownerTypeColumn, $record->getAttribute($recordConfig->ownerTypeColumn))
@@ -115,13 +115,17 @@ final class JntWebhookLogInfolist
                         })
                         ->label('Order ID')
                         ->icon(Heroicon::OutlinedShoppingBag)
-                        ->url(fn (JntWebhookLog $record): ?string => $record->order_id
-                            ? JntOrderResource::getUrl('view', ['record' => $record->order_id])
-                            : null)
+                        ->url(function (Model $record): ?string {
+                            $orderId = $record->getAttribute('order_id');
+
+                            return $orderId !== null && $orderId !== ''
+                                ? JntOrderResource::getUrl('view', ['record' => $orderId])
+                                : null;
+                        })
                         ->placeholder('Not linked'),
                 ])
                 ->collapsible()
-                ->visible(fn (JntWebhookLog $record): bool => filled($record->order_id)),
+                ->visible(fn (Model $record): bool => filled($record->getAttribute('order_id'))),
         ]);
     }
 }

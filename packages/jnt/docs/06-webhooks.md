@@ -64,7 +64,7 @@ webhook replays and API syncs never double-store the same event.
 
 ## Webhook log records
 
-`JntWebhookLog` reads only rows named `jnt.webhooks.status` from the shared table. It records the tracking number, order reference, matched order ID, digest, processing status, processing error, and processed timestamp. Its `order_id` write path validates the order against the current owner context.
+J&T webhook log rows live in the shared `webhook_calls` table owned by commerce-support and are read by provider name `jnt.webhooks.status` (the Filament webhook log resource applies that filter explicitly). `StoreJntWebhookLog` records the tracking number, order reference, matched order ID, digest, processing status, processing error, and processed timestamp; its `order_id` write path validates the order against the current owner context and inherits the order owner when none is preset.
 
 Unknown orders remain valid webhook records; they receive the typed tracking event but cannot resolve a cross-owner local order.
 

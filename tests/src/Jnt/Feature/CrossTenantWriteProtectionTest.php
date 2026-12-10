@@ -5,13 +5,14 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Data\RecordReference;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\WebhookCallRecord;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use AIArmada\Jnt\Features\Orders\Models\JntOrderItem;
 use AIArmada\Jnt\Features\Orders\Models\JntOrderParcel;
+use AIArmada\Jnt\Features\Tracking\Actions\StoreJntWebhookLog;
 use AIArmada\Jnt\Features\Tracking\Models\JntTrackingEvent;
-use AIArmada\Jnt\Features\Tracking\Models\JntWebhookLog;
 use Illuminate\Database\Eloquent\Model;
 
 beforeEach(function (): void {
@@ -74,7 +75,7 @@ it('prevents cross-tenant writes via order_id on child models', function (): voi
         'scan_type_code' => '100',
     ]))->toThrow(InvalidArgumentException::class);
 
-    expect(fn (): JntWebhookLog => JntWebhookLog::query()->create([
+    expect(fn (): WebhookCallRecord => app(StoreJntWebhookLog::class)->handle([
         'order_id' => $orderB->id,
         'tracking_number' => 'TRK-B-CT-3',
     ]))->toThrow(InvalidArgumentException::class);
@@ -109,11 +110,11 @@ it('prevents cross-tenant writes via order_id on child models', function (): voi
     expect($eventForOrderA->owner_type)->toBe($ownerA->getMorphClass())
         ->and($eventForOrderA->owner_id)->toBe($ownerA->getKey());
 
-    $logForOrderA = JntWebhookLog::query()->create([
+    $logForOrderA = app(StoreJntWebhookLog::class)->handle([
         'order_id' => $orderA->id,
         'tracking_number' => 'TRK-A-CT-3',
     ]);
 
-    expect($logForOrderA->owner_type)->toBe($ownerA->getMorphClass())
-        ->and($logForOrderA->owner_id)->toBe($ownerA->getKey());
+    expect($logForOrderA->ownerType)->toBe($ownerA->getMorphClass())
+        ->and($logForOrderA->ownerId)->toBe((string) $ownerA->getKey());
 });

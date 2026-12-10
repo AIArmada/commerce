@@ -25,7 +25,7 @@ All JNT models use the `HasOwner` trait, which provides:
 | `JntOrderItem` | Via order | `JntOrder` |
 | `JntOrderParcel` | Via order | `JntOrder` |
 | `JntTrackingEvent` | Via order | `JntOrder` |
-| `JntWebhookLog` | Standalone | - |
+| Webhook log rows (`jnt.webhooks.status` in shared `webhook_calls`) | Via order (`StoreJntWebhookLog`) | `JntOrder` |
 
 ---
 

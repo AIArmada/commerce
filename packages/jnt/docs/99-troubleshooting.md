@@ -130,7 +130,19 @@ JNT_CUSTOMER_CODE=your_customer_code
 
 4. Check webhook logs:
    ```php
-   JntWebhookLog::latest()->take(10)->get();
+   app(ReadWebhookCalls::class)->listByProvider(
+       provider: 'jnt.webhooks.status',
+       ownerConfigKey: 'jnt.owner',
+       ownerType: $ownerType,
+       ownerId: $ownerId,
+       includeGlobal: false,
+       status: null,
+       eventOrFailedOnly: false,
+       since: null,
+       orderBy: 'created_at',
+       direction: 'desc',
+       limit: 10,
+   );
    ```
 
 5. Ensure queue worker is running:
@@ -334,15 +346,24 @@ try {
 ### Webhook Debugging
 
 ```php
-// Check recent webhooks (JntWebhookLog reads the shared webhook_calls table,
-// filtered to the jnt.webhooks.status webhook)
-$logs = JntWebhookLog::query()
-    ->latest()
-    ->take(10)
-    ->get(['id', 'tracking_number', 'processing_status', 'processed_at', 'processing_error']);
+// Check recent webhooks (rows in the shared webhook_calls table,
+// filtered to the jnt.webhooks.status provider, read through the owning Api)
+$logs = app(ReadWebhookCalls::class)->listByProvider(
+    provider: 'jnt.webhooks.status',
+    ownerConfigKey: 'jnt.owner',
+    ownerType: $ownerType,
+    ownerId: $ownerId,
+    includeGlobal: false,
+    status: null,
+    eventOrFailedOnly: false,
+    since: null,
+    orderBy: 'created_at',
+    direction: 'desc',
+    limit: 10,
+);
 
 foreach ($logs as $log) {
-    echo "{$log->tracking_number}: " . ($log->processing_error ?? $log->processing_status) . "\n";
+    echo $log->extension('tracking_number') . ': ' . ($log->extension('processing_error') ?? $log->extension('processing_status')) . "\n";
 }
 ```
 

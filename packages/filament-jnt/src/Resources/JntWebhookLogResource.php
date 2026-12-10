@@ -4,28 +4,48 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentJnt\Resources;
 
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ReadWebhookCalls;
 use AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Pages\ListJntWebhookLogs;
 use AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Pages\ViewJntWebhookLog;
 use AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Schemas\JntWebhookLogInfolist;
 use AIArmada\FilamentJnt\Resources\JntWebhookLogResource\Tables\JntWebhookLogTable;
-use AIArmada\Jnt\Features\Tracking\Models\JntWebhookLog;
 use BackedEnum;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Override;
 
 final class JntWebhookLogResource extends BaseJntResource
 {
-    protected static ?string $model = JntWebhookLog::class;
-
-    protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedBolt;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBolt;
 
     protected static ?string $modelLabel = 'Webhook Log';
 
     protected static ?string $pluralModelLabel = 'Webhook Logs';
 
     protected static ?string $recordTitleAttribute = 'tracking_number';
+
+    #[Override]
+    public static function getModel(): string
+    {
+        return app(ReadWebhookCalls::class)->modelClass();
+    }
+
+    protected static function ownerScopeConfigKey(): string
+    {
+        return 'jnt.owner';
+    }
+
+    /**
+     * @return Builder<Model>
+     */
+    #[Override]
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->where('name', 'jnt.webhooks.status');
+    }
 
     #[Override]
     public static function table(Table $table): Table

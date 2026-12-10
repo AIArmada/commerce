@@ -2,26 +2,40 @@
 
 declare(strict_types=1);
 
-use AIArmada\Jnt\Features\Tracking\Models\JntWebhookLog;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ReadWebhookCalls;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\StoreWebhookCall;
+use AIArmada\Jnt\Features\Tracking\Actions\StoreJntWebhookLog;
 use Illuminate\Support\Facades\DB;
 
-it('limits the JNT webhook model to JNT rows in the shared webhook table', function (): void {
+it('limits stored JNT webhook reads to JNT rows in the shared webhook table', function (): void {
     config(['jnt.owner.enabled' => false]);
 
-    JntWebhookLog::query()->create([
-        'name' => 'other.webhooks.status',
+    app(StoreWebhookCall::class)->store('other.webhooks.status', [
         'url' => '/webhooks/other/status',
         'payload' => ['provider' => 'other'],
-        'processing_status' => JntWebhookLog::STATUS_PENDING,
+        'processing_status' => StoreJntWebhookLog::STATUS_PENDING,
     ]);
 
-    $jnt = JntWebhookLog::query()->create([
-        'name' => JntWebhookLog::WEBHOOK_NAME,
+    $jnt = app(StoreJntWebhookLog::class)->handle([
         'url' => '/webhooks/jnt/status',
         'payload' => ['provider' => 'jnt'],
-        'processing_status' => JntWebhookLog::STATUS_PENDING,
+        'processing_status' => StoreJntWebhookLog::STATUS_PENDING,
     ]);
 
-    expect(JntWebhookLog::query()->pluck('id')->all())->toBe([$jnt->id])
+    $reads = app(ReadWebhookCalls::class)->listByProvider(
+        provider: StoreJntWebhookLog::WEBHOOK_NAME,
+        ownerConfigKey: 'jnt.owner',
+        ownerType: null,
+        ownerId: null,
+        includeGlobal: false,
+        status: null,
+        eventOrFailedOnly: false,
+        since: null,
+        orderBy: 'id',
+        direction: 'asc',
+        limit: 100,
+    );
+
+    expect(array_column($reads, 'id'))->toBe([$jnt->id])
         ->and(DB::table('webhook_calls')->where('name', 'other.webhooks.status')->count())->toBe(1);
 });

@@ -9,9 +9,9 @@ use AIArmada\Jnt\Data\TrackingStatus;
 use AIArmada\Jnt\Events\TrackingUpdatedEvent;
 use AIArmada\Jnt\Features\Orders\Models\JntOrder;
 use AIArmada\Jnt\Features\Tracking\Actions\ProcessTrackingWebhook;
+use AIArmada\Jnt\Features\Tracking\Actions\StoreJntWebhookLog;
 use AIArmada\Jnt\Features\Tracking\EntryPoints\Jobs\ProcessJntWebhook;
 use AIArmada\Jnt\Features\Tracking\Models\JntTrackingEvent;
-use AIArmada\Jnt\Features\Tracking\Models\JntWebhookLog;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -330,23 +330,22 @@ it('persists sparse webhook details and marks the webhook processed', function (
         ], JSON_THROW_ON_ERROR),
     ];
     $call = WebhookCall::query()->create([
-        'name' => JntWebhookLog::WEBHOOK_NAME,
+        'name' => StoreJntWebhookLog::WEBHOOK_NAME,
         'url' => '/webhooks/jnt/status',
         'payload' => $payload,
     ]);
 
     (new ProcessJntWebhook($call))->handle();
 
-    $log = JntWebhookLog::query()->findOrFail($call->getKey());
+    $log = DB::table('webhook_calls')->where('id', $call->getKey())->first();
     $order->refresh();
-    $log->refresh();
 
     expect($order->status)->toBe(TrackingStatus::Delivered->value)
         ->and($order->delivered_at?->format('Y-m-d H:i:s'))->toBe('2024-01-16 12:34:56')
         ->and($order->problem_at)->toBeNull()
-        ->and($log->processing_status)->toBe(JntWebhookLog::STATUS_PROCESSED)
+        ->and($log?->processing_status)->toBe(StoreJntWebhookLog::STATUS_PROCESSED)
         ->and($call->fresh()?->status)->toBe('processed')
-        ->and($log->processed_at)->not->toBeNull()
+        ->and($log?->processed_at)->not->toBeNull()
         ->and(JntTrackingEvent::query()->where('order_id', $order->id)->count())->toBe(1);
 
     Event::assertDispatched(TrackingUpdatedEvent::class);
@@ -406,7 +405,7 @@ it('transitions into exception and resolves blank problem details', function ():
 it('does not let stale J&T workers overwrite delivery metadata after losing a claim', function (): void {
     config(['jnt.owner.enabled' => false]);
     $call = WebhookCall::query()->create([
-        'name' => JntWebhookLog::WEBHOOK_NAME,
+        'name' => StoreJntWebhookLog::WEBHOOK_NAME,
         'url' => '/webhooks/jnt/status',
         'payload' => [
             'bizContent' => json_encode([
@@ -420,7 +419,7 @@ it('does not let stale J&T workers overwrite delivery metadata after losing a cl
         DB::table('webhook_calls')->where('id', $call->getKey())->update([
             'status' => 'superseded',
             'claim_token' => null,
-            'processing_status' => JntWebhookLog::STATUS_FAILED,
+            'processing_status' => StoreJntWebhookLog::STATUS_FAILED,
             'processing_error' => 'Newer worker outcome',
         ]);
     });
@@ -429,7 +428,7 @@ it('does not let stale J&T workers overwrite delivery metadata after losing a cl
 
     $row = $call->fresh();
     expect($row?->status)->toBe('superseded')
-        ->and($row?->getAttribute('processing_status'))->toBe(JntWebhookLog::STATUS_FAILED)
+        ->and($row?->getAttribute('processing_status'))->toBe(StoreJntWebhookLog::STATUS_FAILED)
         ->and($row?->getAttribute('processing_error'))->toBe('Newer worker outcome')
         ->and($row?->processed_at)->toBeNull()
         ->and($row?->getAttribute('tracking_number'))->toBeNull();

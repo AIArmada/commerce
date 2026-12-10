@@ -6,7 +6,7 @@ namespace AIArmada\Jnt\Features\Tracking\EntryPoints\Jobs;
 
 use AIArmada\CommerceSupport\Features\Webhooks\EntryPoints\CommerceWebhookProcessor;
 use AIArmada\Jnt\Features\Tracking\Actions\ProcessTrackingWebhook;
-use AIArmada\Jnt\Features\Tracking\Models\JntWebhookLog;
+use AIArmada\Jnt\Features\Tracking\Actions\StoreJntWebhookLog;
 use Illuminate\Support\Str;
 use Spatie\WebhookClient\Models\WebhookCall;
 use Throwable;
@@ -58,7 +58,7 @@ class ProcessJntWebhook extends CommerceWebhookProcessor
             return null;
         }
 
-        return 'jnt:' . hash('sha256', $canonicalPayload);
+        return 'jnt:'.hash('sha256', $canonicalPayload);
     }
 
     /**
@@ -155,7 +155,7 @@ class ProcessJntWebhook extends CommerceWebhookProcessor
     {
         if ($error !== null) {
             return [
-                'processing_status' => JntWebhookLog::STATUS_FAILED,
+                'processing_status' => StoreJntWebhookLog::STATUS_FAILED,
                 'processing_error' => Str::limit($error->getMessage(), 2000),
             ];
         }

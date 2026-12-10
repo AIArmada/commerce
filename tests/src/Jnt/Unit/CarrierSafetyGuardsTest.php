@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Features\Webhooks\Api\ReadWebhookCalls;
 use AIArmada\CommerceSupport\Support\NullOwnerResolver;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Jnt\Contracts\CarrierTransportFactory;
@@ -28,7 +29,6 @@ use AIArmada\Jnt\Features\Tracking\EntryPoints\Webhooks\JntSpatieSignatureValida
 use AIArmada\Jnt\Features\Tracking\EntryPoints\Webhooks\JntWebhookProfile;
 use AIArmada\Jnt\Features\Tracking\EntryPoints\Webhooks\JntWebhookResponse;
 use AIArmada\Jnt\Features\Tracking\Models\JntTrackingEvent;
-use AIArmada\Jnt\Features\Tracking\Models\JntWebhookLog;
 use AIArmada\Jnt\Features\Tracking\Support\JntStatusMapper;
 use AIArmada\Jnt\Features\Tracking\Support\WebhookService;
 use AIArmada\Jnt\Features\Waybills\EntryPoints\Http\AwbController;
@@ -169,7 +169,9 @@ describe('carrier safety guards', function (): void {
     });
 
     it('uses the shared webhook table', function (): void {
-        expect((new JntWebhookLog)->getTable())->toBe('webhook_calls')
+        $modelClass = app(ReadWebhookCalls::class)->modelClass();
+
+        expect((new $modelClass)->getTable())->toBe('webhook_calls')
             ->and(config('jnt.database.tables'))->toBeNull();
     });
 

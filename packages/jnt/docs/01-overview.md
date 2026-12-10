@@ -30,7 +30,7 @@ The `aiarmada/jnt` package is the J&T Express Malaysia carrier adapter for the C
 
 ## Main models services or surfaces
 
-- **Models** — `JntOrder`, `JntOrderItem`, `JntOrderParcel`, `JntTrackingEvent`, `JntWebhookLog`
+- **Models** — `JntOrder`, `JntOrderItem`, `JntOrderParcel`, `JntTrackingEvent` (webhook log rows live in the shared `webhook_calls` table owned by commerce-support)
 - **Core surfaces** — J&T service, builders, HTTP client, shipping driver, commands, webhook handlers, and notifications
 - **Events** — order created/cancelled, typed tracking updates, waybill generation, and status changes
 
@@ -108,9 +108,9 @@ The package provides five Eloquent models:
 | `JntOrderItem` | Individual items in a shipment |
 | `JntOrderParcel` | Multi-parcel tracking (for split shipments) |
 | `JntTrackingEvent` | Individual tracking events/scans |
-| `JntWebhookLog` | Webhook request logging |
+| Shared webhook calls | J&T rows in commerce-support `webhook_calls`, written via `StoreJntWebhookLog` |
 
-All models support multi-tenancy via `HasOwner` trait from `commerce-support`.
+All JNT-owned models support multi-tenancy via `HasOwner` trait from `commerce-support`; webhook log rows are owner-scoped through `StoreJntWebhookLog` against the shared table.
 
 ## Enums
 

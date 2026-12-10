@@ -12,7 +12,6 @@ use AIArmada\Jnt\Events\TrackingUpdatedEvent;
 use AIArmada\Jnt\Features\Orders\Api\ReadWebhookOrder;
 use AIArmada\Jnt\Features\Orders\Api\UpdateTrackingSnapshot;
 use AIArmada\Jnt\Features\Orders\Api\WebhookOrder;
-use AIArmada\Jnt\Features\Tracking\Models\JntWebhookLog;
 use AIArmada\Jnt\Features\Tracking\Persistence\TrackingEventWriter;
 use AIArmada\Jnt\Features\Tracking\Support\JntStatusMapper;
 use AIArmada\Jnt\Support\TrackingEventHash;
@@ -100,7 +99,7 @@ final readonly class ProcessTrackingWebhook
                 $shipment->ownerType,
                 $shipment->ownerId,
             );
-        } catch (InvalidArgumentException | ModelNotFoundException) {
+        } catch (InvalidArgumentException|ModelNotFoundException) {
             return $this->failureMetadata('The shipment owner cannot be resolved.');
         }
 
@@ -240,7 +239,7 @@ final readonly class ProcessTrackingWebhook
             'order_reference' => $shipment->orderReference ?? $this->extractOrderReference($biz),
             'order_id' => $shipment?->id,
             'digest' => $this->extractDigest(),
-            'processing_status' => JntWebhookLog::STATUS_PROCESSED,
+            'processing_status' => StoreJntWebhookLog::STATUS_PROCESSED,
             'processing_error' => null,
         ];
 
@@ -257,7 +256,7 @@ final readonly class ProcessTrackingWebhook
     {
         return [
             'digest' => $this->extractDigest(),
-            'processing_status' => JntWebhookLog::STATUS_FAILED,
+            'processing_status' => StoreJntWebhookLog::STATUS_FAILED,
             'processing_error' => $error,
         ];
     }
