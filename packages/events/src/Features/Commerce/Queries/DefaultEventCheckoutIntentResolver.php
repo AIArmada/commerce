@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Commerce\Queries;
 
 use AIArmada\Cart\Runtime\CartManagerInterface;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Contracts\EventCartDriver;
 use AIArmada\Events\Contracts\EventCheckoutIntentResolver;
 use AIArmada\Events\Features\Commerce\Actions\AddEventTicketTypeToCartAction;
 use AIArmada\Events\Features\Registrations\Api\EventRegistrationParticipantData;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
+use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
 final class DefaultEventCheckoutIntentResolver implements EventCheckoutIntentResolver
@@ -20,6 +22,7 @@ final class DefaultEventCheckoutIntentResolver implements EventCheckoutIntentRes
         private readonly EventCartDriver $cart,
         private readonly RegistrationsApi $registrations,
         private readonly AddEventTicketTypeToCartAction $addToCart,
+        private readonly TicketTypeApi $ticketTypes,
     ) {}
 
     public function resolve(string $targetType, string $targetId, string $registrationId): mixed
@@ -44,10 +47,10 @@ final class DefaultEventCheckoutIntentResolver implements EventCheckoutIntentRes
                 continue;
             }
 
-            /** @var TicketType|null $ticketType */
-            $ticketType = TicketType::query()->find($ticketTypeId);
+            $ticketTypeClass = ModelClassGuard::assertModelClass($this->ticketTypes->ticketTypeModelClass());
+            $ticketType = $ticketTypeClass::query()->find($ticketTypeId);
 
-            if (! $ticketType instanceof TicketType) {
+            if (! $ticketType instanceof Model) {
                 continue;
             }
 

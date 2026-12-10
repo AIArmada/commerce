@@ -12,6 +12,7 @@ use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Features\Commerce\Actions\CreateRegistrationsFromOrderAction;
 use AIArmada\Events\Features\Commerce\Actions\IssueEventRegistrationPassesAction;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use Closure;
 
 final readonly class EventsStepContributor implements StepContributor
@@ -26,6 +27,7 @@ final readonly class EventsStepContributor implements StepContributor
             registrationService: app(RegistrationServiceInterface::class),
             registrations: app(RegistrationsApi::class),
             orders: app(EventOrderDriver::class),
+            ticketTypes: app(TicketTypeApi::class),
         );
 
         if ((bool) config('events.features.auto_issue_passes', false)) {
@@ -34,6 +36,7 @@ final readonly class EventsStepContributor implements StepContributor
                 ticketing: app(EventTicketingDriver::class),
                 registrations: app(RegistrationsApi::class),
                 orders: app(EventOrderDriver::class),
+                ticketTypes: app(TicketTypeApi::class),
             );
         }
 

@@ -5,15 +5,19 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Commerce\Actions;
 
 use AIArmada\Affiliates\Data\AffiliateConversionData;
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
+use AIArmada\Affiliates\Features\Attribution\Api\AttributionLookup;
 use AIArmada\Affiliates\Features\Conversions\Api\CartConversionRecording;
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateAdministration;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
+use AIArmada\Affiliates\Features\Programs\Api\MembershipAdministration;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramAdministration;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
@@ -34,6 +38,14 @@ final readonly class RecordTicketAffiliateCommissionsAction
         private CartConversionRecording $recordAffiliateConversion,
         private RegistrationsApi $registrations,
         private CatalogApi $catalog,
+        private AttributionLookup $attributionLookup,
+        private AffiliateProfileReader $affiliateProfiles,
+        private ProgramReferenceReader $programReferences,
+        private ProgramMembershipReader $memberships,
+        private AffiliateAdministration $affiliateAdministration,
+        private ProgramAdministration $programAdministration,
+        private MembershipAdministration $membershipAdministration,
+        private ConversionAdministration $conversionAdministration,
     ) {}
 
     /**
@@ -68,7 +80,7 @@ final readonly class RecordTicketAffiliateCommissionsAction
 
         $connection = $session->getConnection();
 
-        foreach ([Order::class, OrderItem::class, AffiliateAttribution::class, Affiliate::class, AffiliateProgram::class, AffiliateProgramMembership::class, AffiliateConversion::class] as $class) {
+        foreach ([Order::class, OrderItem::class, ModelClassGuard::assertModelClass($this->attributionLookup->attributionModelClass()), ModelClassGuard::assertModelClass($this->affiliateAdministration->affiliateModelClass()), ModelClassGuard::assertModelClass($this->programAdministration->programModelClass()), ModelClassGuard::assertModelClass($this->membershipAdministration->membershipModelClass()), ModelClassGuard::assertModelClass($this->conversionAdministration->conversionModelClass())] as $class) {
             if ((new $class)->getConnection() !== $connection) {
                 throw new RuntimeException('Ticket commission recording requires a shared database connection.');
             }
@@ -140,29 +152,25 @@ final readonly class RecordTicketAffiliateCommissionsAction
             return [];
         }
 
-        $attribution = AffiliateAttribution::query()
-            ->whereKey($attributionId)
-            ->where('affiliate_id', $affiliateId)
-            ->where('affiliate_program_id', $programId)
-            ->where('owner_type', $frozen['owner_type'] ?? null)
-            ->where('owner_id', $frozen['owner_id'] ?? null)
-            ->first();
+        $frozenOwnerType = $frozen['owner_type'] ?? null;
+        $frozenOwnerId = $frozen['owner_id'] ?? null;
 
-        if (! $attribution instanceof AffiliateAttribution) {
+        if (! $this->attributionLookup->attributionExistsForAffiliateProgram(
+            $attributionId,
+            $affiliateId,
+            $programId,
+            is_scalar($frozenOwnerType) ? (string) $frozenOwnerType : null,
+            is_scalar($frozenOwnerId) ? (string) $frozenOwnerId : null,
+        )) {
             return [];
         }
 
-        $affiliate = Affiliate::query()->whereKey($affiliateId)->first();
-        $program = AffiliateProgram::query()->whereKey($programId)->first();
-        $membership = AffiliateProgramMembership::query()
-            ->where('affiliate_id', $affiliateId)
-            ->where('program_id', $programId)
-            ->first();
+        $eligibility = $this->affiliateProfiles->commissionEligibility($affiliateId);
+        $membership = $this->memberships->find($affiliateId, $programId);
 
-        if ($affiliate === null || ! $affiliate->isCommercialPurpose()
-            || ! $affiliate->isActive() || $affiliate->isPaused() || $affiliate->isDeactivated()
-            || ! $program instanceof AffiliateProgram || ! $program->isActive()
-            || ! $membership instanceof AffiliateProgramMembership || ! $membership->isActive()) {
+        if ($eligibility === null || ! $eligibility->eligible
+            || ! $this->programReferences->isActiveProgram($programId)
+            || $membership === null || ! $membership->active) {
             return [];
         }
 
@@ -175,8 +183,8 @@ final readonly class RecordTicketAffiliateCommissionsAction
             return [];
         }
 
-        if ($actor['type'] === $affiliate->owner_type
-            && $actor['id'] === (string) $affiliate->owner_id) {
+        if ($actor['type'] === $eligibility->ownerType
+            && $actor['id'] === $eligibility->ownerId) {
             return [];
         }
 
@@ -300,7 +308,7 @@ final readonly class RecordTicketAffiliateCommissionsAction
                 $externalReference = sprintf('ticket:%s:registration:%s', $order->getKey(), $registrationId);
                 $conversion = $this->recordAffiliateConversion->recordFrozen(
                     $cart,
-                    (string) $attribution->getKey(),
+                    $attributionId,
                     [
                         'idempotency_key' => hash('sha256', $externalReference),
                         'affiliate_id' => $affiliateId,

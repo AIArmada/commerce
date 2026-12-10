@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Commerce\Actions;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Contracts\EventPassIssuanceService;
 use AIArmada\Events\Contracts\EventRegistrationEligibility;
 use AIArmada\Events\Contracts\EventRegistrationScopeResolver;
@@ -13,7 +14,8 @@ use AIArmada\Events\Data\EventRegistrationScopeData;
 use AIArmada\Events\Exceptions\EventCapacityExceededException;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\Events\Platform\EventTicketScope;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Enums\TicketTypeStatus;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -27,6 +29,7 @@ final readonly class RecordAgentTicketSaleAction
         private EventRegistrationEligibility $eligibility,
         private EventTicketingDriver $ticketing,
         private EventPassIssuanceService $passes,
+        private TicketTypeApi $ticketTypes,
     ) {}
 
     /**
@@ -43,17 +46,20 @@ final readonly class RecordAgentTicketSaleAction
             throw new InvalidArgumentException('Quantity must be at least 1.');
         }
 
-        /** @var TicketType|null $ticketType */
-        $ticketType = TicketType::query()->with('ticketable')->find($ticketTypeId);
+        $ticketTypeClass = ModelClassGuard::assertModelClass($this->ticketTypes->ticketTypeModelClass());
+        $ticketType = $ticketTypeClass::query()->with('ticketable')->find($ticketTypeId);
 
-        if (! $ticketType instanceof TicketType) {
+        if (! $ticketType instanceof Model) {
             throw new InvalidArgumentException('The selected ticket type does not exist.');
         }
 
-        if ($ticketType->status !== 'active') {
+        $ticketStatus = $ticketType->getAttribute('status');
+        $ticketStatusValue = $ticketStatus instanceof TicketTypeStatus ? $ticketStatus->value : (string) $ticketStatus;
+
+        if ($ticketStatusValue !== TicketTypeStatus::Active->value) {
             throw new InvalidArgumentException(sprintf(
                 'Ticket type "%s" is not available for sale.',
-                $ticketType->name,
+                $ticketType->getAttribute('name'),
             ));
         }
 
@@ -81,14 +87,14 @@ final readonly class RecordAgentTicketSaleAction
                     'status' => 'confirmed',
                     'source' => 'agent_sale',
                     'total_participants' => 1,
-                    'total_amount' => $ticketType->price,
-                    'currency' => $ticketType->currency,
+                    'total_amount' => $ticketType->getAttribute('price'),
+                    'currency' => $ticketType->getAttribute('currency'),
                     'items' => [[
                         'ticket_type_id' => $ticketType->getKey(),
                         'quantity' => 1,
-                        'unit_price' => $ticketType->price,
-                        'total_price' => $ticketType->price,
-                        'currency' => $ticketType->currency,
+                        'unit_price' => $ticketType->getAttribute('price'),
+                        'total_price' => $ticketType->getAttribute('price'),
+                        'currency' => $ticketType->getAttribute('currency'),
                         'status' => 'confirmed',
                     ]],
                     'participants' => [$this->buildParticipantData($customerData, $index)],
@@ -171,7 +177,7 @@ final readonly class RecordAgentTicketSaleAction
     /**
      * @return array{type: string, id: string}|null
      */
-    private function scopeRef(TicketType $ticketType): ?array
+    private function scopeRef(Model $ticketType): ?array
     {
         $session = EventTicketScope::session($ticketType);
 

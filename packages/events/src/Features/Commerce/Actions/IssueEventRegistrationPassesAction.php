@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Commerce\Actions;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Contracts\EventPassIssuanceService;
 use AIArmada\Events\Contracts\EventRegistrationScopeResolver;
 use AIArmada\Events\Contracts\EventTicketingDriver;
@@ -16,7 +17,8 @@ use AIArmada\Events\Features\Registrations\Api\RegistrationSummary;
 use AIArmada\Events\Platform\EventTicketScope;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\LifecyclePolicy;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -28,6 +30,7 @@ final readonly class IssueEventRegistrationPassesAction implements EventPassIssu
         private CatalogApi $catalog,
         private EventRegistrationScopeResolver $scopeResolver,
         private LifecyclePolicy $lifecycle,
+        private TicketTypeApi $ticketTypes,
     ) {}
 
     /**
@@ -105,9 +108,10 @@ final readonly class IssueEventRegistrationPassesAction implements EventPassIssu
                     throw new InvalidArgumentException('Registration items must reference a TicketType.');
                 }
 
-                $ticketType = TicketType::query()->with('ticketable')->find($ticketTypeId);
+                $ticketTypeClass = ModelClassGuard::assertModelClass($this->ticketTypes->ticketTypeModelClass());
+                $ticketType = $ticketTypeClass::query()->with('ticketable')->find($ticketTypeId);
 
-                if (! $ticketType instanceof TicketType) {
+                if (! $ticketType instanceof Model) {
                     throw new InvalidArgumentException('Registration items must reference an existing TicketType.');
                 }
 
@@ -115,7 +119,7 @@ final readonly class IssueEventRegistrationPassesAction implements EventPassIssu
                     throw new InvalidArgumentException('Registration items must reference a ticket type that belongs to the same event scope.');
                 }
 
-                $admits = max(1, (int) $ticketType->admits_quantity);
+                $admits = max(1, (int) $ticketType->getAttribute('admits_quantity'));
                 $quantities[$ticketTypeId] = ($quantities[$ticketTypeId] ?? 0) + max(1, $item->quantity) * $admits;
                 $itemIds[$ticketTypeId][] = $item->id;
             }

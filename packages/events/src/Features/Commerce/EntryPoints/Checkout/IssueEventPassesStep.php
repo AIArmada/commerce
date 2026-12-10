@@ -8,12 +8,14 @@ use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Steps\AbstractCheckoutStep;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Contracts\EventOrderDriver;
 use AIArmada\Events\Contracts\EventTicketingDriver;
 use AIArmada\Events\Features\Commerce\Actions\IssueEventRegistrationPassesAction;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\Events\Platform\EventTicketScope;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
+use Illuminate\Database\Eloquent\Model;
 
 final class IssueEventPassesStep extends AbstractCheckoutStep
 {
@@ -22,6 +24,7 @@ final class IssueEventPassesStep extends AbstractCheckoutStep
         private readonly EventTicketingDriver $ticketing,
         private readonly RegistrationsApi $registrations,
         private readonly EventOrderDriver $orders,
+        private readonly TicketTypeApi $ticketTypes,
     ) {}
 
     public function getIdentifier(): string
@@ -67,9 +70,10 @@ final class IssueEventPassesStep extends AbstractCheckoutStep
                 continue;
             }
 
-            $ticketType = TicketType::query()->with('ticketable')->find($orderItem->ticketTypeId);
+            $ticketTypeClass = ModelClassGuard::assertModelClass($this->ticketTypes->ticketTypeModelClass());
+            $ticketType = $ticketTypeClass::query()->with('ticketable')->find($orderItem->ticketTypeId);
 
-            if (! $ticketType instanceof TicketType || EventTicketScope::target($ticketType) === null) {
+            if (! $ticketType instanceof Model || EventTicketScope::target($ticketType) === null) {
                 continue;
             }
 

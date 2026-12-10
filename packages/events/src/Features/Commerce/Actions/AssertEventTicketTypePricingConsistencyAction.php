@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Commerce\Actions;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Exceptions\InconsistentTicketTypePricingException;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Ticketing\Data\PricingMode;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
@@ -16,14 +17,15 @@ final readonly class AssertEventTicketTypePricingConsistencyAction
 {
     public function __construct(
         private CatalogApi $catalog,
+        private TicketTypeApi $ticketTypes,
     ) {}
 
     public function handle(string $ticketTypeId): void
     {
-        /** @var TicketType|null $ticketType */
-        $ticketType = TicketType::query()->whereKey($ticketTypeId)->first();
+        $ticketTypeClass = ModelClassGuard::assertModelClass($this->ticketTypes->ticketTypeModelClass());
+        $ticketType = $ticketTypeClass::query()->whereKey($ticketTypeId)->first();
 
-        if (! $ticketType instanceof TicketType) {
+        if (! $ticketType instanceof Model) {
             return;
         }
 
@@ -33,7 +35,7 @@ final readonly class AssertEventTicketTypePricingConsistencyAction
             return;
         }
 
-        $ticketable = $ticketType->ticketable;
+        $ticketable = $ticketType->getRelationValue('ticketable');
 
         if (! $ticketable instanceof Model) {
             return;
@@ -51,18 +53,18 @@ final readonly class AssertEventTicketTypePricingConsistencyAction
             return;
         }
 
-        $isPaid = (int) $ticketType->price > 0;
-        $isFree = (int) $ticketType->price === 0;
+        $isPaid = (int) $ticketType->getAttribute('price') > 0;
+        $isFree = (int) $ticketType->getAttribute('price') === 0;
 
         if ($pricingMode === PricingMode::Free->value && $isPaid) {
             throw new InconsistentTicketTypePricingException(
-                "Ticket type {$ticketType->id} cannot have a non-zero price in a free pricing scope.",
+                'Ticket type ' . $ticketType->getKey() . ' cannot have a non-zero price in a free pricing scope.',
             );
         }
 
         if ($pricingMode === PricingMode::Paid->value && $isFree) {
             throw new InconsistentTicketTypePricingException(
-                "Ticket type {$ticketType->id} cannot have a zero price in a paid pricing scope.",
+                'Ticket type ' . $ticketType->getKey() . ' cannot have a zero price in a paid pricing scope.',
             );
         }
     }

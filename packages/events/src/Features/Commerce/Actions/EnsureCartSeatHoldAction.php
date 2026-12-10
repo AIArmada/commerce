@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Commerce\Actions;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Contracts\EventSeatingDriver;
 use AIArmada\Seating\Contracts\SeatingMode;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
+use Illuminate\Database\Eloquent\Model;
 
 final readonly class EnsureCartSeatHoldAction
 {
     public function __construct(
         private EventSeatingDriver $seating,
+        private TicketTypeApi $ticketTypes,
     ) {}
 
     /**
@@ -25,16 +28,16 @@ final readonly class EnsureCartSeatHoldAction
         ?string $heldByType = null,
         ?string $heldById = null,
     ): array {
-        /** @var TicketType|null $ticketType */
-        $ticketType = TicketType::query()->find($ticketTypeId);
+        $ticketTypeClass = ModelClassGuard::assertModelClass($this->ticketTypes->ticketTypeModelClass());
+        $ticketType = $ticketTypeClass::query()->find($ticketTypeId);
 
-        if (! $ticketType instanceof TicketType) {
+        if (! $ticketType instanceof Model) {
             return [];
         }
 
-        $seatingMode = $ticketType->seating_mode;
+        $seatingMode = $ticketType->getAttribute('seating_mode');
 
-        if ($seatingMode === null
+        if (! $seatingMode instanceof SeatingMode
             || ! $seatingMode->requiresAllocation()
             || $seatingMode === SeatingMode::GeneralAdmission) {
             return [];

@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Commerce\Actions;
 
 use AIArmada\Affiliates\Exceptions\OpenPayoutReservationException;
-use AIArmada\Affiliates\Features\Conversions\Actions\ReverseAffiliateConversion;
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\Api\ConversionAdministration;
+use AIArmada\Affiliates\Features\Conversions\Api\TicketCommissionConversionCriteria;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Commerce\Api\TicketCommissionReversalResult;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
@@ -20,7 +21,7 @@ use RuntimeException;
 final readonly class ReverseTicketAffiliateCommissionAction
 {
     public function __construct(
-        private ReverseAffiliateConversion $reverseAffiliateConversion,
+        private ConversionAdministration $conversions,
         private AffiliateProfileReader $affiliates,
         private RegistrationsApi $registrations,
     ) {}
@@ -56,7 +57,7 @@ final readonly class ReverseTicketAffiliateCommissionAction
         $class = ModelResolver::registrationClass();
         $connection = (new $class)->getConnection();
 
-        foreach ([Order::class, OrderItem::class, AffiliateConversion::class] as $relatedClass) {
+        foreach ([Order::class, OrderItem::class, ModelClassGuard::assertModelClass($this->conversions->conversionModelClass())] as $relatedClass) {
             if ((new $relatedClass)->getConnection() !== $connection) {
                 throw new RuntimeException('Ticket commission reversal requires a shared database connection.');
             }
@@ -124,41 +125,31 @@ final readonly class ReverseTicketAffiliateCommissionAction
             $externalReference = sprintf('ticket:%s:registration:%s', $orderId, $registrationId);
 
             return OwnerContext::withOwner($owner, function () use ($profile, $affiliateId, $attributionId, $programId, $orderId, $registrationId, $lineIds, $externalReference, $expectedConversionId, $reason, $class): TicketCommissionReversalResult {
-                $matches = AffiliateConversion::query()
-                    ->where('owner_type', $profile->reference->ownerType)
-                    ->where('owner_id', $profile->reference->ownerId)
-                    ->where('affiliate_id', $affiliateId)
-                    ->where('affiliate_attribution_id', $attributionId)
-                    ->where('affiliate_program_id', $programId)
-                    ->where('external_reference', $externalReference)
-                    ->where('conversion_type', 'purchase')
-                    ->where('origin', 'event_ticket_checkout')
-                    ->where('subject_type', $class)
-                    ->where('subject_key', $registrationId)
-                    ->where('subject_id', $registrationId)
-                    ->where('source_ref', $externalReference)
-                    ->where('metadata->order_id', $orderId)
-                    ->where('metadata->registration_id', $registrationId)
-                    ->where('metadata->order_item_id', $lineIds[0])
-                    ->orderBy('id')->limit(2)->lockForUpdate()->get();
+                $conversionId = $this->conversions->findTicketCommissionConversionId(new TicketCommissionConversionCriteria(
+                    ownerType: $profile->reference->ownerType,
+                    ownerId: $profile->reference->ownerId,
+                    affiliateId: $affiliateId,
+                    attributionId: $attributionId,
+                    programId: $programId,
+                    externalReference: $externalReference,
+                    subjectType: $class,
+                    subjectKey: $registrationId,
+                    orderId: $orderId,
+                    registrationId: $registrationId,
+                    orderItemId: $lineIds[0],
+                ));
 
-                if ($matches->count() !== 1) {
-                    return new TicketCommissionReversalResult;
-                }
-
-                $conversion = $matches->first();
-
-                if (! $conversion instanceof AffiliateConversion || ($expectedConversionId !== null && $expectedConversionId !== (string) $conversion->getKey())) {
+                if ($conversionId === null || ($expectedConversionId !== null && $expectedConversionId !== $conversionId)) {
                     return new TicketCommissionReversalResult;
                 }
 
                 try {
-                    $reversal = $this->reverseAffiliateConversion->handle($conversion, $reason);
+                    $reversalId = $this->conversions->reverseTicketCommission($conversionId, $reason);
 
-                    return new TicketCommissionReversalResult(reversalId: (string) $reversal->getKey());
+                    return new TicketCommissionReversalResult(reversalId: $reversalId);
                 } catch (OpenPayoutReservationException) {
                     return new TicketCommissionReversalResult(
-                        deferredConversionId: (string) $conversion->getKey(),
+                        deferredConversionId: $conversionId,
                         orderId: $orderId,
                     );
                 }

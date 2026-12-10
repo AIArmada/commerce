@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Commerce\Actions;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Contracts\EventOrderDriver;
 use AIArmada\Events\Contracts\EventRegistrationEligibility;
 use AIArmada\Events\Contracts\EventRegistrationScopeResolver;
@@ -15,7 +16,7 @@ use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\Events\Platform\EventTicketScope;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Ticketing\Data\PricingMode;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -28,6 +29,7 @@ final readonly class CreateRegistrationsFromOrderAction
         private EventRegistrationEligibility $eligibility,
         private RegistrationsApi $registrationsApi,
         private EventOrderDriver $orders,
+        private TicketTypeApi $ticketTypes,
     ) {}
 
     /**
@@ -84,11 +86,12 @@ final readonly class CreateRegistrationsFromOrderAction
                 throw new InvalidArgumentException('The selected order item changed while it was being fulfilled. Please retry.');
             }
 
+            $ticketTypeClass = ModelClassGuard::assertModelClass($this->ticketTypes->ticketTypeModelClass());
             $ticketType = $fresh->ticketTypeId !== null
-                ? TicketType::query()->find($fresh->ticketTypeId)
+                ? $ticketTypeClass::query()->find($fresh->ticketTypeId)
                 : null;
 
-            if (! $ticketType instanceof TicketType) {
+            if (! $ticketType instanceof Model) {
                 throw new InvalidArgumentException('The selected order item must reference a TicketType.');
             }
 
@@ -138,7 +141,7 @@ final readonly class CreateRegistrationsFromOrderAction
 
             $lineTotal = $this->resolveOrderItemLineTotal($fresh, $expectedCount);
             $currency = (string) ($fresh->currency
-                ?? $ticketType->currency
+                ?? $ticketType->getAttribute('currency')
                 ?? config('events.defaults.currency', 'MYR'));
 
             $ids = [];
@@ -207,13 +210,13 @@ final readonly class CreateRegistrationsFromOrderAction
         string $scopeType,
         string $scopeId,
         EventOrderItemData $orderItem,
-        TicketType $ticketType,
+        Model $ticketType,
         array $participants,
         ?Model $purchaser,
         array $options,
     ): array {
         $currency = (string) ($orderItem->currency
-            ?? $ticketType->currency
+            ?? $ticketType->getAttribute('currency')
             ?? config('events.defaults.currency', 'MYR'));
         $total = $orderItem->total;
         $source = $this->source($options);
@@ -266,10 +269,12 @@ final readonly class CreateRegistrationsFromOrderAction
         return $ids;
     }
 
-    private function isMixedScopeFreeTicket(EventRegistrationScopeData $scope, TicketType $ticketType): bool
+    private function isMixedScopeFreeTicket(EventRegistrationScopeData $scope, Model $ticketType): bool
     {
+        $price = $ticketType->getAttribute('price');
+
         return $scope->pricingMode === PricingMode::Mixed
-            && $ticketType->effectivePricingMode() === PricingMode::Free;
+            && ($price === null || (int) $price === 0);
     }
 
     /**

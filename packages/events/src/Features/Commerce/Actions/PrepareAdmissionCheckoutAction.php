@@ -6,6 +6,7 @@ namespace AIArmada\Events\Features\Commerce\Actions;
 
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Features\Commerce\Api\AdmissionCheckoutRequest;
 use AIArmada\Events\Features\Commerce\Api\PreparedAdmissionCheckout;
@@ -13,8 +14,8 @@ use AIArmada\Events\Platform\EventTicketScope;
 use AIArmada\Events\Platform\LifecyclePolicy;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Ticketing\Enums\TicketTypeStatus;
-use AIArmada\Ticketing\Features\TicketTypes\Actions\AddTicketTypeToCartAction;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Enums\TicketTypeVisibility;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
@@ -23,7 +24,7 @@ final readonly class PrepareAdmissionCheckoutAction
 {
     public function __construct(
         private CartManagerInterface $carts,
-        private AddTicketTypeToCartAction $addTicket,
+        private TicketTypeApi $addTicket,
         private CatalogApi $catalog,
         private LifecyclePolicy $lifecycle,
     ) {}
@@ -31,7 +32,7 @@ final readonly class PrepareAdmissionCheckoutAction
     /** @param list<string> $supportedCurrencies */
     public function handle(
         string $eventId,
-        TicketType $ticketType,
+        Model $ticketType,
         Model $buyer,
         AdmissionCheckoutRequest $request,
         string $cartInstance,
@@ -49,16 +50,19 @@ final readonly class PrepareAdmissionCheckoutAction
 
         $this->catalog->lockEvent($eventId);
         $buyer->newQuery()->whereKey($buyer->getKey())->lockForUpdate()->firstOrFail();
-        $ticketType = TicketType::query()->whereKey($ticketType->getKey())->lockForUpdate()->firstOrFail();
+        $ticketTypeClass = ModelClassGuard::assertModelClass($this->addTicket->ticketTypeModelClass());
+        $ticketType = $ticketTypeClass::query()->whereKey($ticketType->getKey())->lockForUpdate()->firstOrFail();
         $scopeIds = EventTicketScope::ids($ticketType);
 
         if ($scopeIds['event_id'] !== $eventId) {
             throw new InvalidArgumentException('The selected ticket does not belong to this event.');
         }
 
-        $status = $ticketType->status instanceof TicketTypeStatus ? $ticketType->status->value : $ticketType->status;
+        $statusAttribute = $ticketType->getAttribute('status');
+        $status = $statusAttribute instanceof TicketTypeStatus ? $statusAttribute->value : $statusAttribute;
+        $visibility = $ticketType->getAttribute('visibility');
 
-        if ($status !== TicketTypeStatus::Active->value || ! $ticketType->isPubliclyVisible()) {
+        if ($status !== TicketTypeStatus::Active->value || $visibility !== TicketTypeVisibility::Public) {
             throw new InvalidArgumentException('The selected ticket is not available.');
         }
 
@@ -66,11 +70,11 @@ final readonly class PrepareAdmissionCheckoutAction
             throw new InvalidArgumentException(sprintf('You can register at most %d participants at a time.', $maxParticipants));
         }
 
-        if ((int) $ticketType->price > 0 && ! $paidEnabled) {
+        if ((int) $ticketType->getAttribute('price') > 0 && ! $paidEnabled) {
             throw new InvalidArgumentException('Online ticket payment is not available for this event yet.');
         }
 
-        $currency = mb_strtoupper(mb_trim((string) ($ticketType->currency ?: $defaultCurrency)));
+        $currency = mb_strtoupper(mb_trim((string) ($ticketType->getAttribute('currency') ?: $defaultCurrency)));
 
         if (! in_array($currency, $supportedCurrencies, true)) {
             throw new InvalidArgumentException(sprintf('The ticket currency [%s] is not supported.', $currency));
@@ -135,9 +139,9 @@ final readonly class PrepareAdmissionCheckoutAction
             'idempotency_key' => $request->idempotencyKey,
         ];
 
-        $this->addTicket->handle(
+        $this->addTicket->addTicketTypeToCart(
             cart: $cart,
-            ticketType: $ticketType,
+            ticketTypeId: (string) $ticketType->getKey(),
             quantity: $request->quantity,
             participants: $request->participants,
             extraAttributes: [

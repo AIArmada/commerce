@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Commerce\Actions;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionParticipantInput;
 use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionPaymentMethod;
@@ -32,7 +33,8 @@ use AIArmada\Orders\States\PendingPayment;
 use AIArmada\Orders\States\Processing;
 use AIArmada\Orders\States\Refunded;
 use AIArmada\Orders\States\Returned;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Enums\TicketTypeStatus;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
@@ -54,6 +56,7 @@ final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionSer
         private CreateRegistrationsFromOrderAction $registrations,
         private IssueEventRegistrationPassesAction $issuePasses,
         private SyncEventOrderRegistrationsAction $sync,
+        private TicketTypeApi $ticketTypes,
         private ?OfflineAdmissionRecorder $recorder = null,
     ) {}
 
@@ -112,16 +115,19 @@ final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionSer
                 return $this->receipt($existing, $registration->id, $this->registrationsApi->passIdsForRegistration($registration->id));
             }
 
-            $ticket = TicketType::query()->with('ticketable')->whereKey($ticketTypeId)->lockForUpdate()->firstOrFail();
+            $ticketTypeClass = ModelClassGuard::assertModelClass($this->ticketTypes->ticketTypeModelClass());
+            $ticket = $ticketTypeClass::query()->with('ticketable')->whereKey($ticketTypeId)->lockForUpdate()->firstOrFail();
             $scope = EventTicketScope::ids($ticket);
+            $ticketStatus = $ticket->getAttribute('status');
+            $ticketStatusValue = $ticketStatus instanceof TicketTypeStatus ? $ticketStatus->value : (string) $ticketStatus;
 
-            if ($scope['event_id'] !== $eventId || (string) $ticket->status !== 'active') {
+            if ($scope['event_id'] !== $eventId || $ticketStatusValue !== TicketTypeStatus::Active->value) {
                 throw new InvalidArgumentException('The selected ticket does not belong to this event or is not active.');
             }
 
             $scopeType = $scope['event_session_id'] !== null ? 'session' : ($scope['event_occurrence_id'] !== null ? 'occurrence' : 'event');
             $scopeId = $scope['event_session_id'] ?? $scope['event_occurrence_id'] ?? $eventId;
-            $basePrice = max(0, (int) ($ticket->price ?? 0));
+            $basePrice = max(0, (int) ($ticket->getAttribute('price') ?? 0));
 
             if ($basePrice === 0 && $paymentState === OfflineAdmissionPaymentState::Pending) {
                 throw new InvalidArgumentException('A free admission does not need a pending payment.');
@@ -133,7 +139,7 @@ final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionSer
 
             $discount = $method === OfflineAdmissionPaymentMethod::Complimentary ? $basePrice : 0;
             $amount = $basePrice - $discount;
-            $currency = mb_strtoupper((string) ($ticket->currency ?: config('events.defaults.currency', 'MYR')));
+            $currency = mb_strtoupper((string) ($ticket->getAttribute('currency') ?: config('events.defaults.currency', 'MYR')));
             $reference = $this->normalizeReference($paymentReference);
             $offline = [
                 'event_id' => $eventId,
@@ -166,8 +172,8 @@ final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionSer
                 items: [[
                     'purchasable_id' => $ticketTypeId,
                     'purchasable_type' => $ticket->getMorphClass(),
-                    'name' => $ticket->name,
-                    'sku' => $ticket->code,
+                    'name' => $ticket->getAttribute('name'),
+                    'sku' => $ticket->getAttribute('code'),
                     'quantity' => 1,
                     'unit_price' => $basePrice,
                     'discount_amount' => $discount,
@@ -277,13 +283,16 @@ final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionSer
             $item = $order->items()->with('purchasable')->sole();
             $ticket = $item->purchasable;
 
-            if (! $ticket instanceof TicketType) {
+            if (! $ticket instanceof Model) {
                 throw new InvalidArgumentException('The pending order does not reference a valid ticket.');
             }
 
-            $ticket = TicketType::query()->with('ticketable')->whereKey($ticket->getKey())->lockForUpdate()->firstOrFail();
+            $ticketTypeClass = ModelClassGuard::assertModelClass($this->ticketTypes->ticketTypeModelClass());
+            $ticket = $ticketTypeClass::query()->with('ticketable')->whereKey($ticket->getKey())->lockForUpdate()->firstOrFail();
+            $ticketStatus = $ticket->getAttribute('status');
+            $ticketStatusValue = $ticketStatus instanceof TicketTypeStatus ? $ticketStatus->value : (string) $ticketStatus;
 
-            if ((string) $ticket->getKey() !== ($offline['ticket_type_id'] ?? null) || EventTicketScope::ids($ticket)['event_id'] !== $eventId || (string) $ticket->status !== 'active') {
+            if ((string) $ticket->getKey() !== ($offline['ticket_type_id'] ?? null) || EventTicketScope::ids($ticket)['event_id'] !== $eventId || $ticketStatusValue !== TicketTypeStatus::Active->value) {
                 throw new InvalidArgumentException('The pending order ticket does not belong to this event or is no longer active.');
             }
 
@@ -450,7 +459,7 @@ final readonly class ManageOfflineAdmissionAction implements OfflineAdmissionSer
     {
         $connection = DB::connection();
 
-        foreach ([ModelResolver::eventClass(), ModelResolver::occurrenceClass(), ModelResolver::sessionClass(), ModelResolver::registrationClass(), TicketType::class, Order::class, OrderItem::class, OrderPayment::class] as $class) {
+        foreach ([ModelResolver::eventClass(), ModelResolver::occurrenceClass(), ModelResolver::sessionClass(), ModelResolver::registrationClass(), ModelClassGuard::assertModelClass($this->ticketTypes->ticketTypeModelClass()), Order::class, OrderItem::class, OrderPayment::class] as $class) {
             if ((new $class)->getConnection() !== $connection) {
                 throw new LogicException('Offline admission requires a shared database connection.');
             }

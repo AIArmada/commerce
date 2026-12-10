@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Commerce\Actions;
 
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Contracts\EventSeatingDriver;
 use AIArmada\Events\Exceptions\InconsistentSeatingModeException;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Seating\Contracts\SeatingMode;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
+use Illuminate\Database\Eloquent\Model;
 
 final readonly class EnsureEventScopeSeatingAction
 {
     public function __construct(
         private EventSeatingDriver $seating,
+        private TicketTypeApi $ticketTypes,
     ) {}
 
     /**
@@ -23,12 +27,17 @@ final readonly class EnsureEventScopeSeatingAction
             return;
         }
 
-        $requiresSeating = TicketType::query()
+        $ticketTypeClass = ModelClassGuard::assertModelClass($this->ticketTypes->ticketTypeModelClass());
+        $requiresSeating = $ticketTypeClass::query()
             ->whereKey($ticketTypeIds)
             ->get()
-            ->first(static fn (TicketType $ticketType): bool => $ticketType->seating_mode?->requiresAllocation() ?? false);
+            ->first(static function (Model $ticketType): bool {
+                $seatingMode = $ticketType->getAttribute('seating_mode');
 
-        if (! $requiresSeating instanceof TicketType) {
+                return $seatingMode instanceof SeatingMode && $seatingMode->requiresAllocation();
+            });
+
+        if (! $requiresSeating instanceof Model) {
             return;
         }
 

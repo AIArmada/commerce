@@ -8,6 +8,7 @@ use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Steps\AbstractCheckoutStep;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Contracts\EventOrderDriver;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Data\EventOrderData;
@@ -15,7 +16,7 @@ use AIArmada\Events\Data\EventOrderItemData;
 use AIArmada\Events\Features\Commerce\Actions\CreateRegistrationsFromOrderAction;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
 use AIArmada\Events\Platform\EventTicketScope;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Throwable;
@@ -27,6 +28,7 @@ final class CreateEventRegistrationsStep extends AbstractCheckoutStep
         private readonly RegistrationServiceInterface $registrationService,
         private readonly RegistrationsApi $registrations,
         private readonly EventOrderDriver $orders,
+        private readonly TicketTypeApi $ticketTypes,
     ) {}
 
     public function getIdentifier(): string
@@ -76,7 +78,7 @@ final class CreateEventRegistrationsStep extends AbstractCheckoutStep
         foreach ($order->items as $orderItem) {
             $ticketType = $this->resolveTicketType($orderItem);
 
-            if (! $ticketType instanceof TicketType) {
+            if (! $ticketType instanceof Model) {
                 continue;
             }
 
@@ -277,15 +279,16 @@ final class CreateEventRegistrationsStep extends AbstractCheckoutStep
         return $customer instanceof Model ? $customer : null;
     }
 
-    private function resolveTicketType(EventOrderItemData $orderItem): ?TicketType
+    private function resolveTicketType(EventOrderItemData $orderItem): ?Model
     {
         if ($orderItem->ticketTypeId === null) {
             return null;
         }
 
-        $ticketType = TicketType::query()->with('ticketable')->find($orderItem->ticketTypeId);
+        $ticketTypeClass = ModelClassGuard::assertModelClass($this->ticketTypes->ticketTypeModelClass());
+        $ticketType = $ticketTypeClass::query()->with('ticketable')->find($orderItem->ticketTypeId);
 
-        if (! $ticketType instanceof TicketType || EventTicketScope::target($ticketType) === null) {
+        if (! $ticketType instanceof Model || EventTicketScope::target($ticketType) === null) {
             return null;
         }
 
@@ -295,7 +298,7 @@ final class CreateEventRegistrationsStep extends AbstractCheckoutStep
     /**
      * @return array{type: string, id: string, eventId: string, occurrenceId: ?string, sessionId: ?string}|null
      */
-    private function scopeRef(TicketType $ticketType): ?array
+    private function scopeRef(Model $ticketType): ?array
     {
         $session = EventTicketScope::session($ticketType);
 

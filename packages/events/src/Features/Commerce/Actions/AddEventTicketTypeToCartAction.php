@@ -6,18 +6,21 @@ namespace AIArmada\Events\Features\Commerce\Actions;
 
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Models\CartItem;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Contracts\EventCartDriver;
 use AIArmada\Events\Data\EventCartLineData;
 use AIArmada\Events\Platform\EventTicketScope;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLevel;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Enums\TicketTypeStatus;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
 final readonly class AddEventTicketTypeToCartAction
 {
     public function __construct(
         private EventCartDriver $cartDriver,
+        private TicketTypeApi $ticketTypes,
     ) {}
 
     /**
@@ -26,7 +29,7 @@ final readonly class AddEventTicketTypeToCartAction
      */
     public function handle(
         Cart $cart,
-        TicketType $ticketType,
+        Model $ticketType,
         int $quantity = 1,
         array $participants = [],
         array $extraAttributes = [],
@@ -36,10 +39,13 @@ final readonly class AddEventTicketTypeToCartAction
             throw new InvalidArgumentException('Quantity must be at least 1.');
         }
 
-        if ($ticketType->status !== 'active' || $ticketType->isHidden()) {
+        $status = $ticketType->getAttribute('status');
+        $statusValue = $status instanceof TicketTypeStatus ? $status->value : (string) $status;
+
+        if ($statusValue !== TicketTypeStatus::Active->value || $this->ticketTypes->ticketTypeIsHidden((string) $ticketType->getKey())) {
             throw new InvalidArgumentException(sprintf(
                 'Ticket type "%s" is not available for purchase.',
-                $ticketType->name,
+                $ticketType->getAttribute('name'),
             ));
         }
 
@@ -50,11 +56,11 @@ final readonly class AddEventTicketTypeToCartAction
         $existingQuantity = $existingItem instanceof CartItem ? $existingItem->quantity : 0;
         $totalQuantity = $existingQuantity + $quantity;
 
-        if ($ticketType->min_quantity !== null && $totalQuantity < $ticketType->min_quantity) {
+        if ($ticketType->getAttribute('min_quantity') !== null && $totalQuantity < (int) $ticketType->getAttribute('min_quantity')) {
             throw new InvalidArgumentException(sprintf(
                 'Minimum quantity for "%s" is %d.',
-                $ticketType->name,
-                $ticketType->min_quantity,
+                $ticketType->getAttribute('name'),
+                $ticketType->getAttribute('min_quantity'),
             ));
         }
 
@@ -67,45 +73,49 @@ final readonly class AddEventTicketTypeToCartAction
             $inventoryConfigured,
         );
 
-        if ($ticketType->max_quantity !== null && $totalQuantity > $ticketType->max_quantity) {
+        if ($ticketType->getAttribute('max_quantity') !== null && $totalQuantity > (int) $ticketType->getAttribute('max_quantity')) {
             throw new InvalidArgumentException(sprintf(
                 'Maximum quantity for "%s" is %d (you have %d in cart).',
-                $ticketType->name,
-                $ticketType->max_quantity,
+                $ticketType->getAttribute('name'),
+                $ticketType->getAttribute('max_quantity'),
                 $existingQuantity,
             ));
         }
 
-        if ($ticketType->sales_starts_at !== null && CarbonImmutable::now()->isBefore($ticketType->sales_starts_at)) {
+        $salesStartsAt = $ticketType->getAttribute('sales_starts_at');
+
+        if ($salesStartsAt instanceof CarbonImmutable && CarbonImmutable::now()->isBefore($salesStartsAt)) {
             throw new InvalidArgumentException(sprintf(
                 'Sales for "%s" have not started yet.',
-                $ticketType->name,
+                $ticketType->getAttribute('name'),
             ));
         }
 
-        if ($ticketType->sales_ends_at !== null && CarbonImmutable::now()->isAfter($ticketType->sales_ends_at)) {
+        $salesEndsAt = $ticketType->getAttribute('sales_ends_at');
+
+        if ($salesEndsAt instanceof CarbonImmutable && CarbonImmutable::now()->isAfter($salesEndsAt)) {
             throw new InvalidArgumentException(sprintf(
                 'Sales for "%s" have ended.',
-                $ticketType->name,
+                $ticketType->getAttribute('name'),
             ));
         }
 
         if (! $skipQuotaValidation && $inventoryConfigured) {
-            if (! $ticketType->hasInventory($totalQuantity)) {
+            if (! $this->ticketTypes->ticketTypeHasInventory((string) $ticketType->getKey(), $totalQuantity)) {
                 throw new InvalidArgumentException(sprintf(
                     '"%s" is sold out or has insufficient stock.',
-                    $ticketType->name,
+                    $ticketType->getAttribute('name'),
                 ));
             }
         }
 
         $this->cartDriver->addLine($cart, new EventCartLineData(
             ticketTypeId: (string) $ticketType->getKey(),
-            name: (string) $ticketType->name,
-            price: (int) $ticketType->price,
+            name: (string) $ticketType->getAttribute('name'),
+            price: (int) $ticketType->getAttribute('price'),
             quantity: $totalQuantity,
             attributes: $mergedAttributes,
-            associatedClass: TicketType::class,
+            associatedClass: ModelClassGuard::assertModelClass($this->ticketTypes->ticketTypeModelClass()),
             associatedId: (string) $ticketType->getKey(),
         ));
 
@@ -118,7 +128,7 @@ final readonly class AddEventTicketTypeToCartAction
      * @return array<string, mixed>
      */
     private function buildAttributes(
-        TicketType $ticketType,
+        Model $ticketType,
         array $participants,
         array $extraAttributes,
         ?CartItem $existingItem,
@@ -137,13 +147,13 @@ final readonly class AddEventTicketTypeToCartAction
         $scopeIds = EventTicketScope::ids($ticketType);
 
         $attributes = [
-            'purchasable_type' => TicketType::class,
+            'purchasable_type' => ModelClassGuard::assertModelClass($this->ticketTypes->ticketTypeModelClass()),
             'purchasable_id' => $ticketType->getKey(),
             'ticket_type_id' => $ticketType->getKey(),
             'event_id' => $scopeIds['event_id'],
             'event_occurrence_id' => $scopeIds['event_occurrence_id'],
             'event_session_id' => $scopeIds['event_session_id'],
-            'code' => $ticketType->code,
+            'code' => $ticketType->getAttribute('code'),
             'participants' => $mergedParticipants,
         ];
 
@@ -155,8 +165,8 @@ final readonly class AddEventTicketTypeToCartAction
         return array_merge($extraAttributes, $attributes);
     }
 
-    private function inventoryConfigured(TicketType $ticketType): bool
+    private function inventoryConfigured(Model $ticketType): bool
     {
-        return class_exists(InventoryLevel::class) && $ticketType->inventoryLevels()->exists();
+        return $this->ticketTypes->ticketTypeHasInventoryLevels((string) $ticketType->getKey());
     }
 }

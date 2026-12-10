@@ -6,8 +6,10 @@ namespace AIArmada\Events\Features\Commerce\Actions;
 
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Runtime\CartManagerInterface;
+use AIArmada\CommerceSupport\Support\ModelClassGuard;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
-use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Api\TicketTypeApi;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -16,6 +18,7 @@ final readonly class CreateOccurrenceCartLineAction
     public function __construct(
         private CatalogApi $catalog,
         private AddEventTicketTypeToCartAction $addToCart,
+        private TicketTypeApi $ticketTypes,
     ) {}
 
     /**
@@ -35,14 +38,14 @@ final readonly class CreateOccurrenceCartLineAction
             throw new InvalidArgumentException(sprintf('Unknown event scope [%s:%s].', $scopeType, $scopeId));
         }
 
-        /** @var TicketType|null $ticketType */
-        $ticketType = TicketType::query()
+        $ticketTypeClass = ModelClassGuard::assertModelClass($this->ticketTypes->ticketTypeModelClass());
+        $ticketType = $ticketTypeClass::query()
             ->where('ticketable_type', $scope->morphClass)
             ->where('ticketable_id', $scopeId)
             ->whereKey($ticketTypeId)
             ->first();
 
-        if (! $ticketType instanceof TicketType) {
+        if (! $ticketType instanceof Model) {
             throw new InvalidArgumentException(sprintf(
                 'Ticket type %s not found for the selected event scope %s.',
                 $ticketTypeId,
