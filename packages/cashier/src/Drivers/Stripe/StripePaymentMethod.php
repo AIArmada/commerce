@@ -140,7 +140,7 @@ class StripePaymentMethod implements PaymentMethodContract
         $stripeMethod = $this->paymentMethod->asStripePaymentMethod();
         $attachedCustomer = $stripeMethod->customer;
         $attachedCustomerId = is_string($attachedCustomer) ? $attachedCustomer : data_get($attachedCustomer, 'id');
-        $methodId = is_string($stripeMethod->id) ? mb_trim($stripeMethod->id) : '';
+        $methodId = mb_trim($stripeMethod->id);
 
         if ($methodId === '' || ! is_string($attachedCustomerId) || mb_trim($attachedCustomerId) !== $customerId) {
             throw new AuthorizationException('Payment method is not accessible for the current owner context.');
