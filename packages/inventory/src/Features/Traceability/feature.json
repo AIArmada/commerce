@@ -9,6 +9,7 @@
     "exports": [
         "FeatureServiceProvider.php",
         "Models/InventoryBatch.php",
-        "Models/InventorySerial.php"
+        "Models/InventorySerial.php",
+        "Models/InventorySerialHistory.php"
     ]
 }
