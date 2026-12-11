@@ -10,6 +10,7 @@
     "exports": [
         "FeatureServiceProvider.php",
         "Models/Address.php",
-        "Traits/HasAddresses.php"
+        "Traits/HasAddresses.php",
+        "Models/Addressable.php"
     ]
 }

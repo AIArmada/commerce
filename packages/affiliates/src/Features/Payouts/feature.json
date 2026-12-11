@@ -10,6 +10,7 @@
   ],
   "exports": [
     "FeatureServiceProvider.php",
-    "Models/AffiliatePayout.php"
+    "Models/AffiliatePayout.php",
+    "Models/AffiliatePayoutMethod.php"
   ]
 }
