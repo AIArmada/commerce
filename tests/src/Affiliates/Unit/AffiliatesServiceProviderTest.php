@@ -6,18 +6,42 @@ use AIArmada\AffiliateNetwork\AffiliateNetworkServiceProvider;
 use AIArmada\Affiliates\AffiliatesServiceProvider;
 use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
 use AIArmada\Affiliates\Events\AffiliateProgramJoined;
-use AIArmada\Affiliates\Features;
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Listeners\IncrementAffiliateLinkClicks;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Listeners\VoucherIntegrationRegistrar;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\CaptureAffiliateReferralFromPath;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\HydratePublicAffiliateReferralContext;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\TrackAffiliateCookie;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
+use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionPromotion;
+use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
+use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionTemplate;
+use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
 use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RecordCommissionForOrder;
+use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\AutoApproveOpenAffiliate;
 use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\NotifyConversionRecorded;
 use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\NotifyProgramJoined;
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
+use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutEvent;
+use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutHold;
+use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutMethod;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramCreative;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramTier;
+use AIArmada\Affiliates\Features\Reporting\Models\AffiliateDailyStat;
+use AIArmada\Affiliates\Features\Support\Models\AffiliateSupportMessage;
+use AIArmada\Affiliates\Features\Support\Models\AffiliateSupportTicket;
+use AIArmada\Affiliates\Features\Tax\Models\AffiliateTaxDocument;
+use AIArmada\Affiliates\Features\Upline\Models\AffiliateRank;
+use AIArmada\Affiliates\Features\Upline\Models\AffiliateRankHistory;
+use AIArmada\Affiliates\Features\Upline\Models\AffiliateUpline;
 use AIArmada\Cart\Cart;
 use AIArmada\Cart\Conditions\ConditionProviderRegistry;
 use AIArmada\Cart\Runtime\CartManagerInterface;
@@ -37,32 +61,32 @@ afterEach(function (): void {
 
 it('registers every canonical affiliate morph alias during application boot', function (): void {
     $expected = [
-        'affiliate' => Features\Identity\Models\Affiliate::class,
-        'affiliate_attribution' => Features\Attribution\Models\AffiliateAttribution::class,
-        'affiliate_balance' => Features\Conversions\Models\AffiliateBalance::class,
-        'affiliate_commission_promotion' => Features\Commissions\Models\AffiliateCommissionPromotion::class,
-        'affiliate_commission_rule' => Features\Commissions\Models\AffiliateCommissionRule::class,
-        'affiliate_commission_template' => Features\Commissions\Models\AffiliateCommissionTemplate::class,
-        'affiliate_conversion' => Features\Conversions\Models\AffiliateConversion::class,
-        'affiliate_daily_stat' => Features\Reporting\Models\AffiliateDailyStat::class,
-        'affiliate_fraud_signal' => Features\Fraud\Models\AffiliateFraudSignal::class,
-        'affiliate_link' => Features\Attribution\Models\AffiliateLink::class,
-        'affiliate_upline' => Features\Upline\Models\AffiliateUpline::class,
-        'affiliate_payout' => Features\Payouts\Models\AffiliatePayout::class,
-        'affiliate_payout_event' => Features\Payouts\Models\AffiliatePayoutEvent::class,
-        'affiliate_payout_hold' => Features\Payouts\Models\AffiliatePayoutHold::class,
-        'affiliate_payout_method' => Features\Payouts\Models\AffiliatePayoutMethod::class,
-        'affiliate_program' => Features\Programs\Models\AffiliateProgram::class,
-        'affiliate_program_creative' => Features\Programs\Models\AffiliateProgramCreative::class,
-        'affiliate_program_membership' => Features\Programs\Models\AffiliateProgramMembership::class,
-        'affiliate_program_tier' => Features\Programs\Models\AffiliateProgramTier::class,
-        'affiliate_rank' => Features\Upline\Models\AffiliateRank::class,
-        'affiliate_rank_history' => Features\Upline\Models\AffiliateRankHistory::class,
-        'affiliate_support_message' => Features\Support\Models\AffiliateSupportMessage::class,
-        'affiliate_support_ticket' => Features\Support\Models\AffiliateSupportTicket::class,
-        'affiliate_tax_document' => Features\Tax\Models\AffiliateTaxDocument::class,
-        'affiliate_touchpoint' => Features\Attribution\Models\AffiliateTouchpoint::class,
-        'affiliate_volume_tier' => Features\Commissions\Models\AffiliateVolumeTier::class,
+        'affiliate' => Affiliate::class,
+        'affiliate_attribution' => AffiliateAttribution::class,
+        'affiliate_balance' => AffiliateBalance::class,
+        'affiliate_commission_promotion' => AffiliateCommissionPromotion::class,
+        'affiliate_commission_rule' => AffiliateCommissionRule::class,
+        'affiliate_commission_template' => AffiliateCommissionTemplate::class,
+        'affiliate_conversion' => AffiliateConversion::class,
+        'affiliate_daily_stat' => AffiliateDailyStat::class,
+        'affiliate_fraud_signal' => AffiliateFraudSignal::class,
+        'affiliate_link' => AffiliateLink::class,
+        'affiliate_upline' => AffiliateUpline::class,
+        'affiliate_payout' => AffiliatePayout::class,
+        'affiliate_payout_event' => AffiliatePayoutEvent::class,
+        'affiliate_payout_hold' => AffiliatePayoutHold::class,
+        'affiliate_payout_method' => AffiliatePayoutMethod::class,
+        'affiliate_program' => AffiliateProgram::class,
+        'affiliate_program_creative' => AffiliateProgramCreative::class,
+        'affiliate_program_membership' => AffiliateProgramMembership::class,
+        'affiliate_program_tier' => AffiliateProgramTier::class,
+        'affiliate_rank' => AffiliateRank::class,
+        'affiliate_rank_history' => AffiliateRankHistory::class,
+        'affiliate_support_message' => AffiliateSupportMessage::class,
+        'affiliate_support_ticket' => AffiliateSupportTicket::class,
+        'affiliate_tax_document' => AffiliateTaxDocument::class,
+        'affiliate_touchpoint' => AffiliateTouchpoint::class,
+        'affiliate_volume_tier' => AffiliateVolumeTier::class,
     ];
 
     foreach ($expected as $alias => $model) {
@@ -75,8 +99,7 @@ it('registers voucher and cart-condition integrations when their features are en
     config()->set('affiliates.features.voucher_integration.enabled', true);
     config()->set('affiliates.features.commission_tracking.enabled', false);
     config()->set('affiliates.cookies.enabled', false);
-    $voucherRegistrar = new class
-    {
+    $voucherRegistrar = new class {
         public int $calls = 0;
 
         public function register(): void
@@ -86,8 +109,7 @@ it('registers voucher and cart-condition integrations when their features are en
     };
     app()->instance(VoucherIntegrationRegistrar::class, $voucherRegistrar);
 
-    $registry = new class
-    {
+    $registry = new class {
         public int $calls = 0;
 
         public function register(string $provider): void
@@ -109,8 +131,7 @@ it('skips cart and voucher integrations when their features are disabled', funct
     config()->set('affiliates.features.voucher_integration.enabled', false);
     config()->set('affiliates.features.commission_tracking.enabled', false);
     config()->set('affiliates.cookies.enabled', false);
-    $voucherRegistrar = new class
-    {
+    $voucherRegistrar = new class {
         public int $calls = 0;
 
         public function register(): void
@@ -120,8 +141,7 @@ it('skips cart and voucher integrations when their features are disabled', funct
     };
     app()->instance(VoucherIntegrationRegistrar::class, $voucherRegistrar);
 
-    $registry = new class
-    {
+    $registry = new class {
         public int $calls = 0;
 
         public function register(string $provider): void
