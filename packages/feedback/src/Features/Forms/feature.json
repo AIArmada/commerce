@@ -10,6 +10,9 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
-        "Models/FeedbackForm.php"
+        "Models/FeedbackForm.php",
+        "Models/FeedbackQuestion.php",
+        "Models/FeedbackSection.php",
+        "Models/FeedbackTemplate.php"
     ]
 }

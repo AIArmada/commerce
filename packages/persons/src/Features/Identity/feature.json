@@ -6,6 +6,7 @@
         "table:person_names"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/PersonName.php"
     ]
 }
