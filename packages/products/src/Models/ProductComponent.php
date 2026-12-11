@@ -182,7 +182,7 @@ class ProductComponent extends Model implements Auditable
                     $validator->assertComponent($parent, $componentProduct, $variant, (int) $component->quantity);
                 }
             } else {
-                if (! $buyable instanceof Model || ! $buyable instanceof Buyable) {
+                if (! $buyable instanceof Model) {
                     throw new InvalidCompositePackageException('Composite Buyable could not be resolved.');
                 }
                 $validator->assertBuyableComponent(
@@ -221,7 +221,7 @@ class ProductComponent extends Model implements Auditable
                     $validator->assertComponent($parent, $componentProduct, $variant, (int) $component->quantity);
                 }
             } else {
-                if (! $buyable instanceof Model || ! $buyable instanceof Buyable) {
+                if (! $buyable instanceof Model) {
                     throw new InvalidCompositePackageException('Composite Buyable could not be resolved.');
                 }
                 $validator->assertBuyableComponent(
@@ -377,7 +377,9 @@ class ProductComponent extends Model implements Auditable
             throw new InvalidCompositePackageException('A component unit price must be a non-negative integer in minor units.');
         }
 
-        if ($component->metadata !== null && ! is_array($component->metadata)) {
+        $metadata = $component->getAttribute('metadata');
+
+        if ($metadata !== null && ! is_array($metadata)) {
             throw new InvalidCompositePackageException('Composite component metadata must be an array.');
         }
     }

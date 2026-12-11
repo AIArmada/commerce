@@ -34,7 +34,9 @@ final readonly class SynchronizeCompositeShipping
             ->with('product')
             ->chunkById(100, static function ($references): void {
                 foreach ($references as $reference) {
-                    $reference->product?->save();
+                    /** @var Product|null $product */
+                    $product = $reference->product;
+                    $product?->save();
                 }
             });
     }

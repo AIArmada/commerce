@@ -219,20 +219,12 @@ final class Assignment extends Model implements Auditable
     {
         $identity = $this->resolveSignalModelForExperiment(SignalIdentity::class, $experiment, $id, $message);
 
-        if (! $identity instanceof SignalIdentity) {
-            throw new InvalidArgumentException($message);
-        }
-
         return $identity;
     }
 
     private function resolveSignalSessionForExperiment(Experiment $experiment, string $id, string $message): SignalSession
     {
         $session = $this->resolveSignalModelForExperiment(SignalSession::class, $experiment, $id, $message);
-
-        if (! $session instanceof SignalSession) {
-            throw new InvalidArgumentException($message);
-        }
 
         return $session;
     }
@@ -300,8 +292,11 @@ final class Assignment extends Model implements Auditable
 
     private function trackedPropertyForExperiment(Experiment $experiment): ?TrackedProperty
     {
-        if ($experiment->relationLoaded('trackedProperty') && $experiment->trackedProperty instanceof TrackedProperty) {
-            return $experiment->trackedProperty;
+        /** @var TrackedProperty|null $loadedProperty */
+        $loadedProperty = $experiment->relationLoaded('trackedProperty') ? $experiment->trackedProperty : null;
+
+        if ($loadedProperty instanceof TrackedProperty) {
+            return $loadedProperty;
         }
 
         $trackedProperty = TrackedProperty::query()

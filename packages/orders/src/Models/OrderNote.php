@@ -174,9 +174,9 @@ final class OrderNote extends Model
             return;
         }
 
-        $userId = $note->user_id;
+        $userId = $note->getAttribute('user_id');
 
-        if (! is_int($userId) && ! is_string($userId)) {
+        if (! is_string($userId)) {
             throw new InvalidArgumentException('A note author with a scalar key is required.');
         }
 

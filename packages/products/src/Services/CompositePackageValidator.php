@@ -184,6 +184,7 @@ final readonly class CompositePackageValidator
         $seen = [];
 
         foreach ($components as $component) {
+            /** @var Product|null $componentProduct */
             $componentProduct = $component->componentProduct;
             $variant = $component->variant;
 
@@ -291,6 +292,7 @@ final readonly class CompositePackageValidator
 
     private function typeOf(Product $product): ProductType
     {
+        /** @var ProductType|string|null $type */
         $type = $product->type;
 
         if ($type instanceof ProductType) {

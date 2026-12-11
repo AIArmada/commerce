@@ -777,7 +777,7 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
     protected static function booted(): void
     {
         static::saving(function (Product $product): void {
-            $currency = $product->currency;
+            $currency = $product->getAttribute('currency');
 
             if ($currency === null || $currency === '') {
                 return;
@@ -817,7 +817,7 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
                 && app(CompositePackageService::class)->requiresShippingFor($product);
             $product->tracks_inventory = false;
 
-            if ($product->price_mode === null) {
+            if ($product->getAttribute('price_mode') === null) {
                 $product->price_mode = CompositePriceMode::Fixed;
             }
 
@@ -946,6 +946,7 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
             if ($product->wasChanged('status')) {
                 /** @var ProductStatus|null $oldStatus */
                 $oldStatus = $product->getOriginal('status');
+                /** @var ProductStatus|null $newStatus */
                 $newStatus = $product->status;
 
                 if ($oldStatus instanceof ProductStatus && $newStatus instanceof ProductStatus) {
@@ -989,6 +990,7 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
 
     private function resolveProductType(): ProductType
     {
+        /** @var ProductType|string|null $type */
         $type = $this->type;
 
         if ($type instanceof ProductType) {

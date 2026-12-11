@@ -126,7 +126,7 @@ final class CompositePackageService
                 : $context;
 
             if (! array_key_exists($inventoryKey, $stockByIdentity)) {
-                $stock = $inventoryable instanceof Buyable ? $inventoryable->getBuyableStock() : null;
+                $stock = $inventoryable->getBuyableStock();
                 $stockByIdentity[$inventoryKey] = $stock === null ? null : max(0, $stock);
             }
 
@@ -430,6 +430,7 @@ final class CompositePackageService
             return $buyable;
         }
 
+        /** @var Product|null $child */
         $child = $component->componentProduct;
 
         if (! $child instanceof Product) {

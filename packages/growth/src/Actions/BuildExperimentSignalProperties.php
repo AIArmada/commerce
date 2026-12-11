@@ -66,10 +66,6 @@ final class BuildExperimentSignalProperties
         $contexts = [];
 
         foreach ($assignments as $assignment) {
-            if (! $assignment instanceof Assignment) {
-                continue;
-            }
-
             try {
                 $contexts[] = $this->contextForAssignment($assignment);
             } catch (AuthorizationException | InvalidArgumentException) {
@@ -139,12 +135,14 @@ final class BuildExperimentSignalProperties
     {
         $experiment = null;
 
+        /** @var Experiment|null $loadedExperiment */
+        $loadedExperiment = $assignment->relationLoaded('experiment') ? $assignment->experiment : null;
+
         if (
-            $assignment->relationLoaded('experiment')
-            && $assignment->experiment instanceof Experiment
-            && $this->matchesAssignmentOwner($assignment, $assignment->experiment)
+            $loadedExperiment instanceof Experiment
+            && $this->matchesAssignmentOwner($assignment, $loadedExperiment)
         ) {
-            $experiment = $assignment->experiment;
+            $experiment = $loadedExperiment;
         }
 
         if (! $experiment instanceof Experiment) {
@@ -166,13 +164,15 @@ final class BuildExperimentSignalProperties
 
     private function resolveVariant(Assignment $assignment): ?Variant
     {
+        /** @var Variant|null $loadedVariant */
+        $loadedVariant = $assignment->relationLoaded('variant') ? $assignment->variant : null;
+
         if (
-            $assignment->relationLoaded('variant')
-            && $assignment->variant instanceof Variant
-            && $assignment->variant->experiment_id === $assignment->experiment_id
-            && $this->matchesAssignmentOwner($assignment, $assignment->variant)
+            $loadedVariant instanceof Variant
+            && $loadedVariant->experiment_id === $assignment->experiment_id
+            && $this->matchesAssignmentOwner($assignment, $loadedVariant)
         ) {
-            return $assignment->variant;
+            return $loadedVariant;
         }
 
         $variant = $this->queryForAssignmentOwner(Variant::query(), $assignment)

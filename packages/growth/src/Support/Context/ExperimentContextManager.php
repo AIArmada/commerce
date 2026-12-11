@@ -44,6 +44,7 @@ final class ExperimentContextManager implements BrowserPagePropertyContributor
         $assignment->setRelation('experiment', $experiment);
         $assignment->loadMissing('variant');
 
+        /** @var Variant|null $variant */
         $variant = $assignment->variant;
 
         if (! $variant instanceof Variant) {
@@ -130,7 +131,7 @@ final class ExperimentContextManager implements BrowserPagePropertyContributor
         try {
             $request = app('request');
 
-            return $request instanceof Request ? $request : null;
+            return $request;
         } catch (Throwable) {
             return null;
         }

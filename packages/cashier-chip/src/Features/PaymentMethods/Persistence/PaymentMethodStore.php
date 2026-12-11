@@ -241,7 +241,7 @@ final class PaymentMethodStore implements PaymentMethodStoreInterface
     {
         $stored = $paymentMethod->recurring_token;
 
-        if (! is_string($stored) || $stored === '' || $recurringToken === '') {
+        if ($stored === '' || $recurringToken === '') {
             return false;
         }
 

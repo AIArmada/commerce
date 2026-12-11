@@ -248,6 +248,7 @@ class Attribute extends Model implements Auditable
             return [];
         }
 
+        /** @var array<array-key, mixed> $options */
         $options = $this->options ?? [];
 
         if (isset($options[0]) && ! is_array($options[0])) {

@@ -17,7 +17,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use JsonSerializable;
-use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -251,12 +250,6 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
     public function pdf(array $data = []): string
     {
         $renderer = app(InvoiceRenderer::class);
-
-        if ($renderer === null) {
-            throw new RuntimeException(
-                'An invoice renderer is required. Please install dompdf/dompdf or configure a custom renderer.'
-            );
-        }
 
         return $renderer->render(new InvoiceRenderData(
             id: $this->id(),
