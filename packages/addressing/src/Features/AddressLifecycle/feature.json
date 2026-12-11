@@ -8,6 +8,7 @@
         "table:address_area_assignments"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/Address.php"
     ]
 }

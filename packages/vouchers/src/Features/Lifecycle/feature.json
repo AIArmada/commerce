@@ -8,6 +8,7 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
-        "Models/Voucher.php"
+        "Models/Voucher.php",
+        "Models/VoucherUsage.php"
     ]
 }

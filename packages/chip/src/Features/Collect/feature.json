@@ -9,6 +9,7 @@
     "store:chip.purchase_cache"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/Purchase.php"
   ]
 }
