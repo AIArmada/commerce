@@ -11,6 +11,7 @@ use AIArmada\Chip\Support\SensitiveLogData;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
+use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
@@ -336,26 +337,20 @@ abstract class BaseHttpClient
      */
     protected function retryAfterSeconds(Response $response): int
     {
-        $retryAfter = $response->header('Retry-After');
-        $value = is_array($retryAfter) ? ($retryAfter[0] ?? null) : $retryAfter;
-
-        if (! is_string($value)) {
-            return 60;
-        }
-
-        $trimmed = mb_trim($value);
+        $trimmed = mb_trim($response->header('Retry-After'));
 
         if (ctype_digit($trimmed)) {
             return (int) $trimmed;
         }
 
-        $timestamp = $this->parseHttpDate($trimmed);
+        $now = CarbonImmutable::now('GMT');
+        $timestamp = $this->parseHttpDate($trimmed, $now);
 
         if ($timestamp === null) {
             return 60;
         }
 
-        return max(0, $timestamp - time());
+        return max(0, $timestamp - $now->getTimestamp());
     }
 
     /**
@@ -365,7 +360,7 @@ abstract class BaseHttpClient
      * token is validated against the date itself: a mismatch returns null
      * instead of silently shifting to the named weekday.
      */
-    private function parseHttpDate(string $value): ?int
+    private function parseHttpDate(string $value, DateTimeImmutable $now): ?int
     {
         $normalized = preg_replace('/\s+/', ' ', $value);
 
@@ -378,7 +373,7 @@ abstract class BaseHttpClient
         // past the boundary still names the future weekday). Anything else
         // falls through to the single-century shapes below.
         if (preg_match(self::RFC850_TWO_DIGIT_PATTERN, $normalized) === 1) {
-            return $this->parseRfc850TwoDigit($normalized);
+            return $this->parseRfc850TwoDigit($normalized, $now);
         }
 
         $shapes = [
@@ -421,17 +416,17 @@ abstract class BaseHttpClient
      * timestamp more than 50 years out takes the past century; PHP's `y`
      * would use a fixed 1970-2069 window instead), then validate the
      * weekday token against the rule-resolved date or the tentative
-     * (current century) one. Anything else is malformed or contradictory.
+     * (boundary century) one. Anything else is malformed or contradictory.
      * One clock read drives both decisions.
      */
-    private function parseRfc850TwoDigit(string $normalized): ?int
+    private function parseRfc850TwoDigit(string $normalized, DateTimeImmutable $now): ?int
     {
         if (preg_match(self::RFC850_TWO_DIGIT_PATTERN, $normalized, $matches) !== 1) {
             return null;
         }
 
-        $now = new DateTimeImmutable('now', new DateTimeZone('GMT'));
-        $full = intdiv((int) $now->format('Y'), 100) * 100 + (int) $matches[2];
+        $boundary = $now->modify('+50 years');
+        $full = intdiv((int) $boundary->format('Y'), 100) * 100 + (int) $matches[2];
         $tentative = $matches[1] . $full . $matches[3];
 
         if (preg_match('/^([A-Za-z]+), (.*)$/', $tentative, $tentativeParts) !== 1) {
@@ -448,7 +443,7 @@ abstract class BaseHttpClient
         // normalizes to 2078-03-01 (February has 28 days in 2078). One-day
         // window per leap cycle; if it ever matters, normalize the
         // threshold explicitly instead of raising the 50.
-        $expanded = $candidate > $now->modify('+50 years')
+        $expanded = $candidate > $boundary
             ? $matches[1] . ($full - 100) . $matches[3]
             : $tentative;
 
