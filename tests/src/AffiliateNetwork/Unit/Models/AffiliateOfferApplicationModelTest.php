@@ -6,6 +6,7 @@ use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Data\NetworkAffiliate;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Queries\ApplicationStatusQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
@@ -43,6 +44,20 @@ describe('AffiliateOfferApplication Model', function (): void {
     });
 
     describe('status helpers', function (): void {
+        test('skips approved applications with nullable creation timestamps', function (): void {
+            $application = AffiliateOfferApplication::factory()
+                ->forOffer($this->offer)
+                ->forAffiliateId((string) $this->affiliate->getKey())
+                ->approved()
+                ->create();
+            $application->forceFill(['created_at' => null])->saveQuietly();
+
+            expect($application->refresh()->created_at)->toBeNull()
+                ->and(app(ApplicationStatusQuery::class)->averageApprovalHoursForOffer(
+                    (string) $this->offer->getKey(),
+                    CarbonImmutable::now()->subDay(),
+                ))->toBe(0.0);
+        });
         test('isPending returns true for pending status', function (): void {
             $application = AffiliateOfferApplication::factory()
                 ->forOffer($this->offer)

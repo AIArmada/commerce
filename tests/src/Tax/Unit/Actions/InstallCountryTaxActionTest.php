@@ -11,6 +11,7 @@ use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Queries\ResolvePresetGeography;
 use AIArmada\Tax\Services\TaxCalculator;
+use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
 use Illuminate\Support\Facades\DB;
 
 it('installs starter presets without replacing merchant edits', function (): void {
@@ -144,4 +145,11 @@ it('batch resolves national and regional preset references without country or st
     } finally {
         DB::disableQueryLog();
     }
+});
+
+
+it('does not require custom zone resolvers to support cache clearing', function (): void {
+    app()->instance(TaxZoneResolverInterface::class, \Mockery::mock(TaxZoneResolverInterface::class));
+
+    expect(app(InstallCountryTaxAction::class)->execute('SG')->zonesCreated)->toBe(1);
 });

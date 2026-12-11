@@ -443,6 +443,8 @@ it('rejects mixed experiment bulk deletes before deleting any selected records',
         ->toThrow(AuthorizationException::class);
     expect(fn () => app(DeleteSelectedExperiments::class)->handle(collect([$ownedExperiment, new Experiment])))
         ->toThrow(AuthorizationException::class);
+    expect(fn () => app(DeleteSelectedExperiments::class)->handle(collect([$ownedExperiment, new \stdClass])))
+        ->toThrow(AuthorizationException::class);
 
     expect(Experiment::query()->withoutOwnerScope()->whereKey($ownedExperiment->getKey())->exists())->toBeTrue()
         ->and(Experiment::query()->withoutOwnerScope()->whereKey($globalExperiment->getKey())->exists())->toBeTrue();
