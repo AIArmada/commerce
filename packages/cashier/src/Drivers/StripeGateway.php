@@ -897,7 +897,7 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
 
         $data = $prices->data;
 
-        return collect($data);
+        return collect(is_array($data) ? $data : []);
     }
 
     /**
@@ -911,7 +911,7 @@ class StripeGateway extends AbstractGateway implements WebhookEventSource
 
         $data = $products->data;
 
-        return collect($data);
+        return collect(is_array($data) ? $data : []);
     }
 
     public function price(string $priceId): mixed

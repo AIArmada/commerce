@@ -177,7 +177,7 @@ final readonly class ValidateAreaAssignmentsAction implements AreaAssignmentVali
 
         return array_filter(
             $assignments,
-            static fn (mixed $areaId): bool => isset($usable[$areaId]),
+            static fn (mixed $areaId): bool => is_string($areaId) && isset($usable[$areaId]),
         );
     }
 
@@ -305,7 +305,7 @@ final readonly class ValidateAreaAssignmentsAction implements AreaAssignmentVali
         while ($pending !== []) {
             $currentId = array_shift($pending);
 
-            if (isset($ancestors[$currentId])) {
+            if (! is_string($currentId) || isset($ancestors[$currentId])) {
                 continue;
             }
 
@@ -348,7 +348,7 @@ final readonly class ValidateAreaAssignmentsAction implements AreaAssignmentVali
         while ($pending !== []) {
             $frontier = array_values(array_filter(
                 array_unique($pending),
-                static fn (mixed $areaId): bool => ! isset($visited[$areaId]),
+                static fn (mixed $areaId): bool => is_string($areaId) && ! isset($visited[$areaId]),
             ));
             $pending = [];
 

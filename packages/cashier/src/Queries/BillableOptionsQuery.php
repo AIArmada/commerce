@@ -19,7 +19,7 @@ final class BillableOptionsQuery
     {
         $billableModel = BillingOwnerScope::billableModel();
 
-        if ($billableModel === null) {
+        if ($billableModel === null || ! is_a($billableModel, Model::class, true)) {
             return [];
         }
 
@@ -55,7 +55,7 @@ final class BillableOptionsQuery
     {
         $billableModel = BillingOwnerScope::billableModel();
 
-        if ($billableModel === null || mb_trim($billableId) === '') {
+        if ($billableModel === null || ! is_a($billableModel, Model::class, true) || mb_trim($billableId) === '') {
             return null;
         }
 

@@ -321,12 +321,12 @@ final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCoupo
     {
         $class = Relation::getMorphedModel($recipientType) ?? $recipientType;
 
-        if (! class_exists($class) && $recipientType === 'user') {
+        if ((! is_string($class) || ! class_exists($class)) && $recipientType === 'user') {
             $configured = config('auth.providers.users.model');
             $class = is_string($configured) ? $configured : $class;
         }
 
-        if (! class_exists($class) || ! is_subclass_of($class, Model::class)) {
+        if (! is_string($class) || ! class_exists($class) || ! is_subclass_of($class, Model::class)) {
             return null;
         }
 

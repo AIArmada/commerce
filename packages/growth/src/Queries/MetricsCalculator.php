@@ -284,7 +284,8 @@ final class MetricsCalculator
 
     private function eventMatchesCurrency(SignalEvent $event, string $currency): bool
     {
-        return $event->currency !== ''
+        return is_string($event->currency)
+            && $event->currency !== ''
             && mb_strtoupper($event->currency) === mb_strtoupper($currency);
     }
 }

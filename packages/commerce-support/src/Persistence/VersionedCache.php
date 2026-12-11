@@ -46,7 +46,7 @@ final readonly class VersionedCache
     ): int {
         $value = Cache::remember($this->key($versionKey, $key), $ttl, $resolver);
 
-        return (int) $value;
+        return is_numeric($value) ? (int) $value : 0;
     }
 
     private function key(string $versionKey, string $key): string

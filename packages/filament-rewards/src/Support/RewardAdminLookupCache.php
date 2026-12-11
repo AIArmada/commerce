@@ -279,12 +279,12 @@ final class RewardAdminLookupCache
 
             $class = Relation::getMorphedModel($type) ?? $type;
 
-            if ($type === 'user' && ! class_exists($class)) {
+            if ($type === 'user' && (! is_string($class) || ! class_exists($class))) {
                 $configured = config('auth.providers.users.model');
                 $class = is_string($configured) ? $configured : $class;
             }
 
-            if (! class_exists($class) || ! is_subclass_of($class, Model::class)) {
+            if (! is_string($class) || ! class_exists($class) || ! is_subclass_of($class, Model::class)) {
                 continue;
             }
 
@@ -302,6 +302,10 @@ final class RewardAdminLookupCache
                 $models = $query->whereKey($keys)->get();
 
                 foreach ($models as $model) {
+                    if (! $model instanceof Model) {
+                        continue;
+                    }
+
                     $id = (string) $model->getKey();
                     $this->recipients[$prefix . $type . '|' . $id] = $this->modelLabel($model, $id);
                 }

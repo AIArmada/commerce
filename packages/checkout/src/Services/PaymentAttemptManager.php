@@ -511,7 +511,9 @@ final class PaymentAttemptManager
                 'uncertain' => false,
                 'definitive' => true,
                 'payment_id' => $evidencePaymentId,
-                'provider' => $claim['provider'] ?? (is_string($paymentData['provider'] ?? null) ? $paymentData['provider'] : null),
+                'provider' => is_array($claim)
+                    ? ($claim['provider'] ?? (is_string($paymentData['provider'] ?? null) ? $paymentData['provider'] : null))
+                    : null,
                 'recorded_at' => CarbonImmutable::now()->toIso8601String(),
             ];
 
@@ -602,7 +604,7 @@ final class PaymentAttemptManager
                 amount: (int) ($frozen['amount'] ?? $locked->grand_total),
                 currency: is_string($frozen['currency'] ?? null)
                     ? $frozen['currency']
-                    : $locked->currency,
+                    : (is_string($locked->currency) ? $locked->currency : null),
                 startedAt: CarbonImmutable::now()->toIso8601String(),
             );
 

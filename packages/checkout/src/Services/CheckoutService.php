@@ -1323,7 +1323,7 @@ final class CheckoutService implements CheckoutServiceInterface
 
         $this->events->dispatch(new CheckoutPaymentCompleted(
             session: $session,
-            paymentData: $paymentData,
+            paymentData: is_array($paymentData) ? $paymentData : [],
         ));
     }
 

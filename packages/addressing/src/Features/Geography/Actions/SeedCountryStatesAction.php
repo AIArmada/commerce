@@ -20,7 +20,7 @@ final readonly class SeedCountryStatesAction implements CountryStateSeeder
             $existing = $stateClass::query()->where('country_id', $persisted->getKey())->whereIn('code', array_column($data->states, 'code'))->lockForUpdate()->get()->keyBy('code');
 
             foreach ($data->states as $state) {
-                if (mb_trim($state['code']) === '' || mb_trim($state['name']) === '') {
+                if (! is_string($state['code'] ?? null) || mb_trim($state['code']) === '' || ! is_string($state['name'] ?? null) || mb_trim($state['name']) === '') {
                     throw new InvalidArgumentException('State definitions must contain a code and name.');
                 }
 

@@ -115,7 +115,7 @@ final class PersistCustomerStep extends AbstractCheckoutStep
 
         $actorModel = Relation::getMorphedModel($actorType) ?? $actorType;
 
-        if (! class_exists($actorModel) || ! is_subclass_of($actorModel, Model::class)) {
+        if (! is_string($actorModel) || ! class_exists($actorModel) || ! is_subclass_of($actorModel, Model::class)) {
             return null;
         }
 

@@ -143,7 +143,7 @@ final class ExperimentWinnersWidget extends Widget
         try {
             $batch = app(AggregateExperimentMetrics::class)->handleMany($experiments);
 
-            return $batch['results'];
+            return is_array($batch['results'] ?? null) ? $batch['results'] : [];
         } catch (Throwable) {
             return [];
         }

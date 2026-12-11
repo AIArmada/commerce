@@ -519,7 +519,7 @@ class ProductForm
             ->orderBy('sku')
             ->get()
             ->mapWithKeys(static function (Variant $variant): array {
-                $label = $variant->sku !== ''
+                $label = is_string($variant->sku) && $variant->sku !== ''
                     ? $variant->sku
                     : (string) $variant->getKey();
 

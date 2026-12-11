@@ -366,8 +366,8 @@ final class ResolveExperimentAssignment
         /** @var Assignment|null $assignment */
         $assignment = $matchingAssignments
             ->sort(function (Assignment $left, Assignment $right): int {
-                $leftAssignedAt = $left->assigned_at->getTimestamp();
-                $rightAssignedAt = $right->assigned_at->getTimestamp();
+                $leftAssignedAt = $left->assigned_at?->getTimestamp() ?? PHP_INT_MAX;
+                $rightAssignedAt = $right->assigned_at?->getTimestamp() ?? PHP_INT_MAX;
 
                 return $leftAssignedAt <=> $rightAssignedAt ?: strcmp((string) $left->getKey(), (string) $right->getKey());
             })
@@ -549,6 +549,10 @@ final class ResolveExperimentAssignment
             $message,
         );
 
+        if (! $identity instanceof SignalIdentity) {
+            throw new InvalidArgumentException($message);
+        }
+
         return $identity;
     }
 
@@ -560,6 +564,10 @@ final class ResolveExperimentAssignment
             $id,
             $message,
         );
+
+        if (! $session instanceof SignalSession) {
+            throw new InvalidArgumentException($message);
+        }
 
         return $session;
     }
@@ -627,11 +635,8 @@ final class ResolveExperimentAssignment
 
     private function trackedPropertyForExperiment(Experiment $experiment): ?TrackedProperty
     {
-        /** @var TrackedProperty|null $loadedProperty */
-        $loadedProperty = $experiment->relationLoaded('trackedProperty') ? $experiment->trackedProperty : null;
-
-        if ($loadedProperty instanceof TrackedProperty) {
-            return $loadedProperty;
+        if ($experiment->relationLoaded('trackedProperty') && $experiment->trackedProperty instanceof TrackedProperty) {
+            return $experiment->trackedProperty;
         }
 
         $trackedProperty = TrackedProperty::query()

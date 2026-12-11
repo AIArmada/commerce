@@ -24,7 +24,9 @@ final class RewardApprovalLocks
     {
         RewardSourceCoordinatorLock::acquire((string) $pre->source_business_key, $pre->component, $pre->beneficiary_role);
 
-        app(RewardProgramLockApi::class)->lockScopedProgram((string) $pre->program_id);
+        if ($pre->program_id !== null) {
+            app(RewardProgramLockApi::class)->lockScopedProgram((string) $pre->program_id);
+        }
 
         RewardSourceComponentClaim::query()
             ->where('source_business_key', (string) $pre->source_business_key)

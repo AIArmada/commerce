@@ -47,17 +47,17 @@ final class AccountBalanceWidget extends BaseWidget
         }
 
         return [
-            Stat::make('Available Balance', $this->formatCurrency($balance['available']))
+            Stat::make('Available Balance', $this->formatCurrency($balance['available'] ?? 0))
                 ->description('Funds available for payout')
                 ->descriptionIcon(Heroicon::OutlinedBanknotes)
                 ->color('success'),
 
-            Stat::make('Pending Balance', $this->formatCurrency($balance['pending']))
+            Stat::make('Pending Balance', $this->formatCurrency($balance['pending'] ?? 0))
                 ->description('Awaiting settlement')
                 ->descriptionIcon(Heroicon::OutlinedClock)
                 ->color('warning'),
 
-            Stat::make('Reserved', $this->formatCurrency($balance['reserved']))
+            Stat::make('Reserved', $this->formatCurrency($balance['reserved'] ?? 0))
                 ->description('Held for refunds/disputes')
                 ->descriptionIcon(Heroicon::OutlinedShieldExclamation)
                 ->color('info'),

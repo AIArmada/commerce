@@ -137,7 +137,7 @@ final class CartSnapshotItem extends Model
      */
     public function hasConditions(): bool
     {
-        return ! empty($this->conditions);
+        return ! empty($this->conditions) && is_array($this->conditions) && count($this->conditions) > 0;
     }
 
     /**

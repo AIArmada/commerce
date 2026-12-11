@@ -40,8 +40,8 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonImmutable $assigned_at
  * @property CarbonImmutable|null $first_exposed_at
  * @property CarbonImmutable|null $last_seen_at
- * @property-read Experiment|null $experiment
- * @property-read Variant|null $variant
+ * @property-read Experiment $experiment
+ * @property-read Variant $variant
  * @property-read SignalIdentity|null $identity
  * @property-read SignalSession|null $session
  */
@@ -219,12 +219,20 @@ final class Assignment extends Model implements Auditable
     {
         $identity = $this->resolveSignalModelForExperiment(SignalIdentity::class, $experiment, $id, $message);
 
+        if (! $identity instanceof SignalIdentity) {
+            throw new InvalidArgumentException($message);
+        }
+
         return $identity;
     }
 
     private function resolveSignalSessionForExperiment(Experiment $experiment, string $id, string $message): SignalSession
     {
         $session = $this->resolveSignalModelForExperiment(SignalSession::class, $experiment, $id, $message);
+
+        if (! $session instanceof SignalSession) {
+            throw new InvalidArgumentException($message);
+        }
 
         return $session;
     }
@@ -292,11 +300,8 @@ final class Assignment extends Model implements Auditable
 
     private function trackedPropertyForExperiment(Experiment $experiment): ?TrackedProperty
     {
-        /** @var TrackedProperty|null $loadedProperty */
-        $loadedProperty = $experiment->relationLoaded('trackedProperty') ? $experiment->trackedProperty : null;
-
-        if ($loadedProperty instanceof TrackedProperty) {
-            return $loadedProperty;
+        if ($experiment->relationLoaded('trackedProperty') && $experiment->trackedProperty instanceof TrackedProperty) {
+            return $experiment->trackedProperty;
         }
 
         $trackedProperty = TrackedProperty::query()

@@ -93,7 +93,7 @@ final class ListSignalInteractionRules extends ListRecords
                         return;
                     }
 
-                    $meta = $payload['meta'];
+                    $meta = is_array($payload['meta'] ?? null) ? $payload['meta'] : [];
                     $eventName = (string) ($meta['event_name'] ?? 'ui.click');
                     $eventCategoryRaw = (string) ($meta['event_category'] ?? 'engagement');
                     $eventCategory = mb_trim($eventCategoryRaw) !== '' ? $eventCategoryRaw : null;

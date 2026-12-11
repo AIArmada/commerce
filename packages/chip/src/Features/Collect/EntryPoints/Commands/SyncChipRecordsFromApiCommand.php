@@ -105,7 +105,7 @@ final class SyncChipRecordsFromApiCommand extends Command
             return null;
         }
 
-        if (! is_string($ownerType) || $ownerType === '' || ! is_string($ownerId)) {
+        if (! is_string($ownerType) || $ownerType === '' || (! is_string($ownerId) && ! is_int($ownerId))) {
             $this->error('Both --owner-type and --owner-id are required to sync under an owner.');
 
             return false;

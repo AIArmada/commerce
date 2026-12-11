@@ -24,7 +24,7 @@ final class FraudSignalQuery implements FraudSignalReader
             $signal->rule_code,
             $signal->severity,
             (int) $signal->risk_points,
-            $signal->detected_at->toImmutable(),
+            $signal->detected_at?->toImmutable(),
         );
     }
 }

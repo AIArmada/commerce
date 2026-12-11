@@ -19,6 +19,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use UnitEnum;
 
 final class ExperimentResource extends Resource
@@ -40,7 +41,7 @@ final class ExperimentResource extends Resource
             ExperimentOwnership::scopeExperiments(Experiment::query()),
         )->with([
             'trackedProperty' => function ($query) use ($propertyColumns) {
-                $builder = $query->getQuery();
+                $builder = $query instanceof Relation ? $query->getQuery() : $query;
 
                 /** @var Builder<TrackedProperty> $builder */
                 return OwnerUiScope::apply($builder)

@@ -55,7 +55,7 @@ final readonly class ProgramMembershipQuery implements ProgramMembershipReader
             programId: $membership->program_id,
             tierId: $membership->tier_id,
             status: $membership->status->value,
-            appliedAt: $membership->applied_at->toIso8601String(),
+            appliedAt: $membership->applied_at?->toIso8601String(),
             approvedAt: $membership->approved_at?->toIso8601String(),
             active: $membership->isActive(),
             created: $created,

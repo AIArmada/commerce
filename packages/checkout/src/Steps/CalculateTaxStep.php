@@ -49,15 +49,15 @@ final class CalculateTaxStep extends AbstractCheckoutStep
         $taxResult = $this->taxAdapter->calculateTax($session);
 
         $taxData = [
-            'breakdown' => $taxResult['breakdown'],
+            'breakdown' => $taxResult['breakdown'] ?? [],
             'total' => $taxResult['total'],
             'included_total' => $taxResult['included_total'],
             'additional_total' => $taxResult['additional_total'],
             'lines' => $taxResult['lines'],
             'shipping_additional_tax' => $taxResult['shipping_additional_tax'],
-            'tax_rate' => $taxResult['rate'],
-            'taxable_amount' => $taxResult['taxable_amount'],
-            'tax_exempt' => $taxResult['exempt'],
+            'tax_rate' => $taxResult['rate'] ?? 0,
+            'taxable_amount' => $taxResult['taxable_amount'] ?? 0,
+            'tax_exempt' => $taxResult['exempt'] ?? false,
             'calculated_at' => CarbonImmutable::now()->toIso8601String(),
         ];
 
@@ -70,7 +70,7 @@ final class CalculateTaxStep extends AbstractCheckoutStep
 
         return $this->success('Tax calculated', [
             'tax_total' => $taxTotal,
-            'tax_rate' => $taxResult['rate'],
+            'tax_rate' => $taxResult['rate'] ?? 0,
         ]);
     }
 }

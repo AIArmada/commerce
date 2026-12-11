@@ -55,7 +55,9 @@ final class HealthCheckRegistry
             }
 
             foreach ($instance->getHealthChecks() as $check) {
-                $this->checks[] = $check;
+                if ($check instanceof Check) {
+                    $this->checks[] = $check;
+                }
             }
         }
     }

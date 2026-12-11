@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Cashier\Actions;
 
+use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\Cashier\Events\SubscriptionCreated;
 use AIArmada\Cashier\Facades\Cashier;
 use AIArmada\Cashier\Policies\SubscriptionPolicy;
@@ -21,12 +22,20 @@ final class CreateCustomerSubscription
     /** @param array<string, mixed> $data */
     public function handle(Model $actor, array $data): Model
     {
-        BillingOwnerScope::requireBillableModel();
+        $billableModel = BillingOwnerScope::requireBillableModel();
+
+        if (! is_a($billableModel, Model::class, true)) {
+            throw new RuntimeException('Configured cashier billable model must be an Eloquent model.');
+        }
 
         $billable = app(BillableOptionsQuery::class)->find($actor, (string) ($data['billable_id'] ?? ''));
 
         if ($billable === null || ! $billable instanceof Model) {
             throw new AuthorizationException('Selected customer is not accessible.');
+        }
+
+        if (! $billable instanceof BillableContract) {
+            throw new RuntimeException('Configured cashier billable model must implement BillableContract.');
         }
 
         if (! app(SubscriptionPolicy::class)->create($actor, $billable)) {

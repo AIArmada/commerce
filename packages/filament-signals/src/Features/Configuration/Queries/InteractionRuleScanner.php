@@ -142,7 +142,7 @@ final class InteractionRuleScanner
         $candidateLimit = min(self::MAX_SCAN_FILES, max(1, $maxCandidates));
 
         foreach ($paths as $path) {
-            if ($path === '' || ! $this->filesystem->isDirectory($path)) {
+            if (! is_string($path) || $path === '' || ! $this->filesystem->isDirectory($path)) {
                 continue;
             }
 
@@ -221,11 +221,11 @@ final class InteractionRuleScanner
      */
     public function defaultSourcePaths(): array
     {
-        $paths = [
+        $paths = array_values(array_filter([
             base_path('resources/views'),
             base_path('app/Livewire'),
             base_path('app/Livewire/Volt'),
-        ];
+        ], static fn (string $path): bool => $path !== ''));
 
         usort($paths, static fn (string $left, string $right): int => mb_strlen($left) <=> mb_strlen($right));
 

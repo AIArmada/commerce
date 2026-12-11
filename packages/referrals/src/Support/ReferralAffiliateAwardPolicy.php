@@ -30,7 +30,11 @@ final class ReferralAffiliateAwardPolicy implements AffiliateAwardPolicy
         }
 
         $inviteId = $matches[1];
-        $side = ReferralRewardSide::from($matches[2]);
+        $side = ReferralRewardSide::tryFrom($matches[2]);
+
+        if ($side === null) {
+            return AffiliateAwardDecision::deny('Referral award side is invalid.');
+        }
 
         return DB::connection($recipient->connectionName)->transaction(function () use ($recipient, $proposal, $inviteId, $side): AffiliateAwardDecision {
             try {

@@ -47,6 +47,12 @@ class DiscoverCommand extends Command
             }
         }
 
+        if (! is_string($panelId) && ! is_int($panelId)) {
+            warning('Invalid panel identifier.');
+
+            return self::FAILURE;
+        }
+
         $panelId = (string) $panelId;
         $panel = Filament::getPanel($panelId);
 
@@ -110,7 +116,7 @@ class DiscoverCommand extends Command
         }
 
         $api = app(RoleAdministrationApi::class);
-        $permissionNames = $permissions;
+        $permissionNames = array_values($permissions);
         $created = 0;
 
         foreach ($guards as $guard) {

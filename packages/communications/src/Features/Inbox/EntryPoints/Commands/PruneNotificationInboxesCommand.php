@@ -44,6 +44,9 @@ final class PruneNotificationInboxesCommand extends Command
 
         try {
             $beforeOption = $this->option('before');
+            if ($beforeOption !== null && ! is_string($beforeOption)) {
+                throw new InvalidArgumentException('Invalid --before date.');
+            }
 
             $before = $beforeOption
                 ? CarbonImmutable::parse($beforeOption)
@@ -131,7 +134,7 @@ final class PruneNotificationInboxesCommand extends Command
             return null;
         }
 
-        if (str_contains($owner, ':')) {
+        if (is_string($owner) && str_contains($owner, ':')) {
             [$type, $id] = explode(':', $owner, 2);
 
             return OwnerContext::fromTypeAndId($type, $id)

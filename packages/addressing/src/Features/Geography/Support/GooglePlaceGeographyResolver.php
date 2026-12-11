@@ -664,7 +664,7 @@ final readonly class GooglePlaceGeographyResolver implements PlaceGeographyResol
 
         $last = end($roles);
 
-        return isset($resolved[$last])
+        return is_string($last) && isset($resolved[$last])
             ? (string) $resolved[$last]['area']->getKey()
             : null;
     }

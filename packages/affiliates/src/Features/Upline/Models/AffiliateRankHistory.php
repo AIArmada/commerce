@@ -79,7 +79,7 @@ class AffiliateRankHistory extends Model implements Auditable
     public function isDemotion(): bool
     {
         if (! $this->fromRank || ! $this->toRank) {
-            return $this->fromRank !== null;
+            return $this->fromRank !== null && $this->toRank === null;
         }
 
         return $this->toRank->isLowerThan($this->fromRank);

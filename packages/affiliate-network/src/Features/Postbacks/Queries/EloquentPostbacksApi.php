@@ -73,7 +73,9 @@ final class EloquentPostbacksApi implements PostbacksApi
 
         return [
             'id' => (string) $delivery->getKey(),
-            'status' => $delivery->status,
+            'status' => $delivery->status instanceof PostbackDeliveryStatus
+                ? $delivery->status
+                : PostbackDeliveryStatus::Pending,
             'http_status' => $delivery->http_status,
             'attempts' => (int) $delivery->attempts,
         ];

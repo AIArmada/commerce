@@ -22,13 +22,13 @@ final class MorphRewardRecipientResolver implements RewardRecipientResolver
     {
         $class = Relation::getMorphedModel($recipientType) ?? $recipientType;
 
-        if (! class_exists($class) && $recipientType === 'user') {
+        if ((! is_string($class) || ! class_exists($class)) && $recipientType === 'user') {
             $configured = config('auth.providers.users.model');
 
             $class = is_string($configured) ? $configured : $class;
         }
 
-        if (! class_exists($class)) {
+        if (! is_string($class) || ! class_exists($class)) {
             return false;
         }
 

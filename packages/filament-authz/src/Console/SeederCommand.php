@@ -110,6 +110,12 @@ class SeederCommand extends Command
         }
 
         if ($panelId !== null) {
+            if (! is_string($panelId) && ! is_int($panelId)) {
+                warning('Invalid panel identifier.');
+
+                return;
+            }
+
             $panelId = (string) $panelId;
             $panel = Filament::getPanel($panelId);
 
@@ -122,7 +128,7 @@ class SeederCommand extends Command
             Filament::setCurrentPanel($panel);
 
             $guards = $this->validGuards();
-            $permissions = FilamentAuthz::getAllPermissions($panel);
+            $permissions = array_values(FilamentAuthz::getAllPermissions($panel));
             $api = app(RoleAdministrationApi::class);
 
             foreach ($guards as $guard) {

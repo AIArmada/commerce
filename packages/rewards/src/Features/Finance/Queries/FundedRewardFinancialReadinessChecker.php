@@ -155,7 +155,7 @@ final class FundedRewardFinancialReadinessChecker implements RewardFinancialRead
         if (($snapshot['payee_id'] ?? null) !== (string) $request->payee_id
             || ($snapshot['processor'] ?? null) !== (string) $request->processor
             || ! is_string($snapshot['account_ref'] ?? null)
-            || $snapshot['account_ref'] === ''
+            || ($snapshot['account_ref'] ?? null) === ''
         ) {
             return new RewardFinancialReadinessAssessment(
                 ready: false,

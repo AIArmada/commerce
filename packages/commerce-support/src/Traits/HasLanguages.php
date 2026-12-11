@@ -29,11 +29,7 @@ trait HasLanguages
 
         if (! in_array($code, $languages, true)) {
             $languages[] = $code;
-            $reindexed = [];
-            foreach ($languages as $language) {
-                $reindexed[] = $language;
-            }
-            $this->languages = $reindexed;
+            $this->languages = array_values($languages);
             $this->save();
         }
     }

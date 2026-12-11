@@ -58,7 +58,7 @@ final class HandleUserLogin
             }
 
             $itemsMerged += $result['itemsMerged'];
-            $message = $result['message'];
+            $message = $result['message'] ?? $message;
         }
 
         if ($itemsMerged > 0) {

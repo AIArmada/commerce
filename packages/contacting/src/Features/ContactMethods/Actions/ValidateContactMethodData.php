@@ -73,17 +73,17 @@ final readonly class ValidateContactMethodData
         $strictTypes = (bool) config('contacting.features.strict_contact_types', false);
 
         return [
-            'type' => array_filter([
+            'type' => array_values(array_filter([
                 'required',
                 'string',
                 'max:255',
                 $strictTypes && $typeValues !== [] ? Rule::in($typeValues) : null,
-            ]),
-            'purpose' => array_filter([
+            ])),
+            'purpose' => array_values(array_filter([
                 'string',
                 'max:255',
                 $purposeValues !== [] ? Rule::in($purposeValues) : null,
-            ]),
+            ])),
             'label' => ['nullable', 'string', 'max:255'],
             'value' => ['required', 'string'],
             'displayValue' => ['nullable', 'string'],
