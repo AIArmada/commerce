@@ -337,7 +337,7 @@ final class WebhookSimulator
     }
 
     /**
-     * @param  callable(string $url, array $payload, array $headers): mixed  $httpClient
+     * @param  callable(string $url, array<string, mixed> $payload, array<string, string> $headers): mixed  $httpClient
      */
     public function sendUsing(callable $httpClient): mixed
     {

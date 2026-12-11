@@ -82,6 +82,7 @@ final class FakeCommunicationManager implements CommunicationManager
         return $this->sent;
     }
 
+    /** @return array<int, array{notifiable: mixed, notification: Notification, context: CommunicationContextData|null, communicationId: string}> */
     private function filterSent(?callable $callback): array
     {
         if ($callback === null) {
