@@ -27,14 +27,19 @@ describe('CashierServiceProvider', function (): void {
 
         expect($provider)->not()->toBeNull();
 
-        $migrationsPath = base_path('vendor/laravel/cashier/database/migrations');
-        expect(InstalledVersions::isInstalled('laravel/cashier'))->toBeTrue()
+        expect(InstalledVersions::isInstalled('laravel/cashier'))->toBeTrue();
+
+        $installPath = InstalledVersions::getInstallPath('laravel/cashier');
+        expect($installPath)->not()->toBeNull();
+
+        $migrationsPath = realpath($installPath . '/database/migrations');
+        expect($migrationsPath)->not()->toBeFalse()
             ->and(is_dir($migrationsPath))->toBeTrue();
 
         $pathsToPublish = ServiceProvider::pathsToPublish(CashierServiceProvider::class, 'cashier-stripe-migrations');
         $migratorPaths = collect(app('migrator')->paths());
 
-        expect($pathsToPublish)->toBeArray()->not()->toBeEmpty();
+        expect($pathsToPublish)->toHaveKey($migrationsPath, database_path('migrations'));
 
         if (glob(database_path('migrations/*_create_customer_columns.php')) === []) {
             expect($migratorPaths->contains($migrationsPath . '/2019_05_03_000001_create_customer_columns.php'))
