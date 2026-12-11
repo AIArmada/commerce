@@ -103,9 +103,7 @@ it('blocks bridge cart operations across tenants even when a cart model is passe
 
     $bridge = new FilamentCartBridge;
 
-    if (! $bridge->isAvailable()) {
-        test()->markTestSkipped('Filament cart integration is not available in this environment.');
-    }
+    expect($bridge->isAvailable())->toBeTrue();
 
     $manager = Mockery::mock(CartInstanceManager::class);
     $manager->shouldNotReceive('resolveForSnapshot');
