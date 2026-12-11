@@ -28,7 +28,7 @@ jobs:
     outputs:
       php: ${{ steps.filter.outputs.php == 'true' || steps.filter.outputs.dune_assets == 'true' }}
       tests: ${{ steps.filter.outputs.tests }}
-      affiliates_pdf: ${{ steps.filter.outputs.affiliates_pdf }}
+      affiliates_pdf: ${{ steps.filter.outputs.affiliates_pdf == 'true' || steps.packages.outputs.affiliates_pdf == 'true' }}
       composer_changed: ${{ steps.filter.outputs.composer_files }}
       vendor_cache_hit: ${{ steps.vendor-cache-check.outputs.cache-hit || 'false' }}
       core: ${{ steps.filter.outputs.core == 'true' || steps.filter.outputs.dune_assets == 'true' }}
@@ -251,6 +251,8 @@ jobs:
           echo "scope_mode=$mode" >> "$GITHUB_OUTPUT"
           postgres_needed=$(jq -r '.affected_packages | if . == "all" then true else any(.[]; IN("affiliates", "cart", "checkout", "communications", "orders", "signals", "membership", "engagement", "references", "persons", "addressing", "referrals", "events", "rewards")) end' <<< "$scope")
           echo "postgres_needed=$postgres_needed" >> "$GITHUB_OUTPUT"
+          affiliates_pdf=$(jq -r '.affected_packages | if . == "all" then true else any(.[]; IN("affiliates", "filament-affiliates")) end' <<< "$scope")
+          echo "affiliates_pdf=$affiliates_pdf" >> "$GITHUB_OUTPUT"
           {
             echo '### CI verification scope'
             echo '| Field | Value |'
@@ -605,7 +607,7 @@ jobs:
           start=$SECONDS
           status=0
           echo "Pest workers=auto; runner CPUs=$(nproc); files=${#test_files[@]}"
-          vendor/bin/pest --no-tia --colors=always --parallel --configuration "$shard_config" --log-junit "$RUNNER_TEMP/pest-results.xml" || status=$?
+          vendor/bin/pest --no-tia --colors=always --parallel --exclude-group=affiliate-pdf --fail-on-skipped --configuration "$shard_config" --log-junit "$RUNNER_TEMP/pest-results.xml" || status=$?
           printf '### Pest shard %s/%s\n\n- Workers: auto\n- Files: %s\n- Elapsed: %s seconds\n- Exit code: %s\n' "$SHARD" "$total" "${#test_files[@]}" "$((SECONDS - start))" "$status" >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
       - name: Upload shard timing data
@@ -917,13 +919,12 @@ jobs:
         run: bash .github/scripts/configure-postgres-tests.sh
       - name: Verify real affiliate PDFs
         env:
-          AFFILIATE_REAL_PDF_TEST: '1'
           ENGAGEMENT_POSTGRES_CONCURRENCY: 'true'
           EVENTS_POSTGRES_CONCURRENCY: 'true'
           ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY: 'true'
         run: |
-          vendor/bin/pest --no-tia tests/src/Affiliates/Unit/SpatieTaxWorksheetWriterTest.php --filter='renders a real private tax worksheet'
-          vendor/bin/pest --no-tia tests/src/FilamentAffiliates/Unit/PayoutExportServiceTest.php --filter='renders a real private affiliate payout PDF'
+          vendor/bin/pest --no-tia --fail-on-skipped --group=affiliate-pdf tests/src/Affiliates/Unit/SpatieTaxWorksheetWriterTest.php
+          vendor/bin/pest --no-tia --fail-on-skipped --group=affiliate-pdf tests/src/FilamentAffiliates/Unit/PayoutExportServiceTest.php
 
   ci:
     name: CI
