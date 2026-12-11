@@ -82,7 +82,7 @@ final readonly class CommissionCatalogQuery implements CommissionCatalogReader
             ->map(fn (AffiliateCommissionPromotion $p): array => [
                 'id' => (string) $p->getKey(),
                 'name' => $p->name,
-                'ends_at' => $p->ends_at?->toIso8601String(),
+                'ends_at' => $p->ends_at->toIso8601String(),
             ])->all();
     }
 }

@@ -95,7 +95,7 @@ final class EventChangeNoticeNotificationDriver implements EventChangeNoticeNoti
         $batch = [];
 
         foreach ($recipients as $recipient) {
-            if (! $recipient instanceof EventNotificationRecipientData || $recipient->notifiableId === '') {
+            if ($recipient->notifiableId === '') {
                 continue;
             }
 

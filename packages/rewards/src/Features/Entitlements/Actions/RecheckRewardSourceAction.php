@@ -13,6 +13,7 @@ use AIArmada\Rewards\Data\RewardSourceFraudStatus;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneCycle;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardSourceCoordinator;
 use AIArmada\Rewards\Features\Entitlements\Persistence\RewardSourceCoordinatorLock;
 use AIArmada\Rewards\Features\Entitlements\Support\RewardSourceJobScope;
@@ -126,7 +127,9 @@ final readonly class RecheckRewardSourceAction
             ->lazyById();
 
         foreach ($contributions as $contribution) {
-            $programId = $contribution->cycle?->program_id;
+            /** @var RewardMilestoneCycle|null $cycle */
+            $cycle = $contribution->cycle;
+            $programId = $cycle?->program_id;
 
             if (! is_string($programId) || $programId === '') {
                 Log::warning('Reward source recheck skipped an orphaned milestone contribution.', [
