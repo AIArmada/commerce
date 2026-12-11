@@ -18,7 +18,7 @@ final readonly class SaveAddressAreaAction implements AddressAreaWriter
 {
     /**
      * @param  array<string, mixed>  $attributes
-     * @param  class-string<AddressArea>|null  $modelClass
+     * @param  class-string|null  $modelClass
      */
     public function handle(array $attributes, ?string $recordId = null, ?string $modelClass = null): string
     {

@@ -18,7 +18,7 @@ final readonly class SaveAddressAction implements AddressWriter
     /**
      * @param  array<string, mixed>  $data
      * @param  array<string, string|null>|null  $areaAssignments
-     * @param  class-string<Address>|null  $modelClass
+     * @param  class-string|null  $modelClass
      * @param  array<string, mixed>  $assignmentMetadata
      */
     public function execute(

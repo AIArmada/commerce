@@ -27,7 +27,7 @@ final readonly class ValidateAreaAssignmentsAction implements AreaAssignmentVali
      *
      * Mutation callers resolve these geography values from the locked address.
      *
-     * @param  array<string, string|null>  $assignments
+     * @param  array<array-key, mixed>  $assignments
      * @return array<string, string>
      */
     public function validate(?string $countryCode, ?string $persistedStateId, array $assignments, ?string $stateId = null): array
@@ -107,7 +107,7 @@ final readonly class ValidateAreaAssignmentsAction implements AreaAssignmentVali
      * global area tables, so system cleanup can reuse it cross-owner. After
      * a bulk `state_id` nulling, pass persisted geography and assignments.
      *
-     * @param  array<string, string>  $assignments
+     * @param  array<array-key, mixed>  $assignments
      * @return array<string, string>
      */
     public function narrowToValidAssignments(?string $countryCode, ?string $persistedStateId, array $assignments): array

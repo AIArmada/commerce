@@ -7,7 +7,7 @@ namespace AIArmada\Addressing\Contracts;
 interface GooglePlacePhotoLookup
 {
     /**
-     * @param  list<array<string, mixed>>  $photos
+     * @param  array<array-key, mixed>  $photos
      * @return list<array{
      *     preview_url: string,
      *     width: int|null,
