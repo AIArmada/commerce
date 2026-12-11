@@ -18,22 +18,16 @@ final class AdminPanelContribution implements ContributionContract
 
     public function resources(array $features): array
     {
-        return array_values(array_filter([
-            ($features['fraud_monitoring'] ?? false) ? AffiliateFraudSignalResource::class : null,
-        ], static fn (?string $class): bool => $class !== null));
+        return ($features['fraud_monitoring'] ?? false) ? [AffiliateFraudSignalResource::class] : [];
     }
 
     public function pages(array $features): array
     {
-        return array_values(array_filter([
-            ($features['fraud_monitoring'] ?? false) ? FraudReviewPage::class : null,
-        ], static fn (?string $class): bool => $class !== null));
+        return ($features['fraud_monitoring'] ?? false) ? [FraudReviewPage::class] : [];
     }
 
     public function widgets(array $features): array
     {
-        return array_values(array_filter([
-            ($features['fraud_monitoring'] ?? false) ? FraudAlertWidget::class : null,
-        ], static fn (?string $class): bool => $class !== null));
+        return ($features['fraud_monitoring'] ?? false) ? [FraudAlertWidget::class] : [];
     }
 }

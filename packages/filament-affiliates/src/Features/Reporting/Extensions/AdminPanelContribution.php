@@ -24,17 +24,15 @@ final class AdminPanelContribution implements ContributionContract
 
     public function pages(array $features): array
     {
-        return array_values(array_filter([
-            ($features['reports'] ?? false) ? ReportsPage::class : null,
-        ], static fn (?string $class): bool => $class !== null));
+        return ($features['reports'] ?? false) ? [ReportsPage::class] : [];
     }
 
     public function widgets(array $features): array
     {
-        return array_values(array_filter([
+        return [
             AffiliateStatsWidget::class,
             PerformanceOverviewWidget::class,
             RealTimeActivityWidget::class,
-        ], static fn (?string $class): bool => $class !== null));
+        ];
     }
 }
