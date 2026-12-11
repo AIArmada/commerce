@@ -59,14 +59,16 @@ use Spatie\ModelStates\HasStates;
  * @property CarbonImmutable|null $cancelled_at
  * @property CarbonImmutable|null $completed_at
  * @property CarbonImmutable|null $archived_at
- * @property string|null $pricing_mode
- * @property string|null $registration_mode
+ * @property-read PricingMode|null $pricing_mode
+ * @property-write PricingMode|string|null $pricing_mode
+ * @property-read RegistrationMode|null $registration_mode
+ * @property-write RegistrationMode|string|null $registration_mode
  * @property bool|null $issue_passes_for_free
  * @property string|null $status_reason
  * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read Event $event
+ * @property-read Event|null $event
  * @property-read EventOccurrence|null $occurrence
  * @property-read Collection<int, TicketType> $ticketTypes
  * @property-read Collection<int, Model> $locations
@@ -420,9 +422,7 @@ class EventSession extends Model implements HasMedia, InheritsOwnerScope
     public function effectivePricingMode(): PricingMode
     {
         if ($this->pricing_mode !== null) {
-            return $this->pricing_mode instanceof PricingMode
-                ? $this->pricing_mode
-                : PricingMode::from($this->pricing_mode);
+            return $this->pricing_mode;
         }
 
         if (! config('events.features.free_only.auto_derive_pricing_from_ticket_types', true)) {
@@ -451,9 +451,7 @@ class EventSession extends Model implements HasMedia, InheritsOwnerScope
     public function effectiveRegistrationMode(): RegistrationMode
     {
         if ($this->registration_mode !== null) {
-            return $this->registration_mode instanceof RegistrationMode
-                ? $this->registration_mode
-                : RegistrationMode::from($this->registration_mode);
+            return $this->registration_mode;
         }
 
         return $this->occurrence?->effectiveRegistrationMode() ?? $this->event?->effectiveRegistrationMode() ?? RegistrationMode::Required;
