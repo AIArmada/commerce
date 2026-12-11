@@ -9,6 +9,9 @@
   ],
   "exports": [
     "FeatureServiceProvider.php",
-    "Models/Affiliate.php"
+    "Models/Affiliate.php",
+    "EntryPoints/Listeners/AutoApproveOpenAffiliate.php",
+    "EntryPoints/Listeners/NotifyConversionRecorded.php",
+    "EntryPoints/Listeners/NotifyProgramJoined.php"
   ]
 }

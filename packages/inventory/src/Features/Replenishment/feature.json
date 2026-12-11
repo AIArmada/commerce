@@ -8,6 +8,9 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
-        "Models/InventoryReorderSuggestion.php"
+        "Models/InventoryReorderSuggestion.php",
+        "Models/InventoryDemandHistory.php",
+        "Persistence/DemandForecastService.php",
+        "Persistence/ReplenishmentService.php"
     ]
 }

@@ -10,6 +10,10 @@
         "FeatureServiceProvider.php",
         "Models/Pass.php",
         "Models/PassHolder.php",
-        "Models/PassTransfer.php"
+        "Models/PassTransfer.php",
+        "Services/DefaultPassDeliveryService.php",
+        "Actions/DeletePass.php",
+        "Actions/IssuePassesAction.php",
+        "Actions/RevokePassAction.php"
     ]
 }
