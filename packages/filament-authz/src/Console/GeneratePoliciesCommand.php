@@ -116,10 +116,10 @@ class GeneratePoliciesCommand extends Command
 
     protected function getPanelId(): ?string
     {
-        $panelId = $this->option('panel');
+        $panelId = $this->input->getOption('panel');
 
         if ($panelId !== null) {
-            return $panelId;
+            return is_string($panelId) || is_int($panelId) ? (string) $panelId : null;
         }
 
         $panels = collect(Filament::getPanels())->keys()->all();
