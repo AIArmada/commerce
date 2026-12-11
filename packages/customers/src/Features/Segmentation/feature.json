@@ -8,8 +8,9 @@
         "table:customer_groups"
     ],
     "exports": [
+        "Actions/SaveSegment.php",
         "FeatureServiceProvider.php",
-        "Models/Segment.php",
-        "Models/CustomerGroup.php"
+        "Models/CustomerGroup.php",
+        "Models/Segment.php"
     ]
 }

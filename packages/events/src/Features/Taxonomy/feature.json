@@ -9,9 +9,10 @@
   ],
   "exports": [
     "Actions/AppendSubmissionClassificationsAction.php",
+    "Actions/ManageEventTermAction.php",
     "FeatureServiceProvider.php",
+    "Models/EventClassification.php",
     "Models/EventTaxonomy.php",
-    "Models/EventTerm.php",
-    "Models/EventClassification.php"
+    "Models/EventTerm.php"
   ]
 }

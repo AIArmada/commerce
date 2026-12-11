@@ -8,6 +8,7 @@
         "table:ticket_type_seating_options"
     ],
     "exports": [
+        "Actions/SaveTicketType.php",
         "FeatureServiceProvider.php",
         "Models/TicketType.php",
         "Models/TicketTypeSeatingOption.php"

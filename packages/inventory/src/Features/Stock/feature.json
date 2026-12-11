@@ -7,9 +7,11 @@
         "table:inventory_movements"
     ],
     "exports": [
+        "Actions/SaveInventoryLocation.php",
         "FeatureServiceProvider.php",
         "Models/InventoryLevel.php",
         "Models/InventoryLocation.php",
-        "Models/InventoryMovement.php"
+        "Models/InventoryMovement.php",
+        "Services/InventoryService.php"
     ]
 }

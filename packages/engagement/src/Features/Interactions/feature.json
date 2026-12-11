@@ -11,11 +11,12 @@
         "table:bookmark_collections"
     ],
     "exports": [
+        "Actions/ManageInteractionsAction.php",
         "FeatureServiceProvider.php",
         "Models/Bookmark.php",
+        "Models/BookmarkCollection.php",
         "Models/Follow.php",
-        "Models/Response.php",
         "Models/Reaction.php",
-        "Models/BookmarkCollection.php"
+        "Models/Response.php"
     ]
 }

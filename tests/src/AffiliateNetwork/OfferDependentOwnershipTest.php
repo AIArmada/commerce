@@ -18,11 +18,11 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 function createOfferDependentOwnershipFixture(string $domain): array
 {
     $merchant = User::factory()->create();
-
     $creator = User::factory()->create();
 
     $offer = OwnerContext::withOwner($merchant, function () use ($domain, $merchant): AffiliateOffer {
         $site = AffiliateSite::factory()->verified()->forOwner($merchant)->create(['domain' => $domain]);
+
         return AffiliateOffer::factory()->published()->forSite($site)->create([
             'rate_base_bp' => 1000,
             'currency' => 'MYR',

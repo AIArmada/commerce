@@ -11,9 +11,10 @@
     "table:event_facilities"
   ],
   "exports": [
+    "Actions/ManageVenueSpaceAction.php",
     "FeatureServiceProvider.php",
-    "Models/Venue.php",
     "Models/EventLocation.php",
+    "Models/Venue.php",
     "Models/VenueSpace.php"
   ]
 }

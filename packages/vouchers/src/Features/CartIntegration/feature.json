@@ -5,6 +5,7 @@
         "store:voucher-reservations"
     ],
     "exports": [
+        "EntryPoints/CartWithVouchers.php",
         "FeatureServiceProvider.php"
     ]
 }
