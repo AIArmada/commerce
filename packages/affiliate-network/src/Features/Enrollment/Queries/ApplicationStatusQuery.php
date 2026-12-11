@@ -133,11 +133,14 @@ final class ApplicationStatusQuery
         $total = 0.0;
 
         foreach ($applications as $application) {
-            if ($application->approved_at === null) {
+            $createdAt = $application->getAttribute('created_at');
+            $approvedAt = $application->getAttribute('approved_at');
+
+            if (! $createdAt instanceof CarbonImmutable || ! $approvedAt instanceof CarbonImmutable) {
                 continue;
             }
 
-            $total += $application->created_at->diffInMinutes($application->approved_at) / 60;
+            $total += $createdAt->diffInMinutes($approvedAt) / 60;
         }
 
         return $total / $applications->count();

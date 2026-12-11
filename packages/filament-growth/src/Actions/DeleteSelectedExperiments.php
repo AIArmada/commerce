@@ -15,21 +15,26 @@ final readonly class DeleteSelectedExperiments
 {
     public function __construct(private SaveExperiment $saveExperiment) {}
 
-    /** @param Collection<int|string, Experiment> $records */
+    /** @param Collection<int|string, mixed> $records */
     public function handle(Collection $records): void
     {
         ExperimentAccess::authorize('deleteAny', Experiment::class);
 
+        $ids = [];
+
         foreach ($records as $record) {
+            if (! $record instanceof Experiment) {
+                throw new AuthorizationException('The growth experiment selection contains an invalid record.');
+            }
+
             if (! $record->exists || ! Str::isUuid((string) $record->getKey())) {
                 throw new AuthorizationException('The growth experiment selection contains an invalid record.');
             }
 
             ExperimentAccess::authorize('delete', $record);
+            $ids[] = (string) $record->getKey();
         }
 
-        $this->saveExperiment->deleteMany(
-            array_values($records->map(static fn (Experiment $record): string => (string) $record->getKey())->all()),
-        );
+        $this->saveExperiment->deleteMany($ids);
     }
 }

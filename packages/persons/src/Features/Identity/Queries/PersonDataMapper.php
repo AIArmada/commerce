@@ -15,8 +15,7 @@ final readonly class PersonDataMapper
 {
     public function fromPerson(Person $person): PersonData
     {
-        /** @var PersonStatus|null $personStatus */
-        $personStatus = $person->status;
+        $personStatus = $person->getAttribute('status');
 
         return new PersonData(
             id: $person->id,
