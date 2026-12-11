@@ -349,3 +349,23 @@ it('visits a shared composite descendant only once during cycle validation', fun
         $connection->flushQueryLog();
     }
 });
+
+
+it('rejects composite quantity overflow before multiplying inventory demand', function (): void {
+    $goods = nestedLeaf(ProductType::Simple, 'Overflow Composite Inventory', 100);
+    $package = nestedPackage('Overflow Composite Package', 'sum', [
+        ['component_product_id' => $goods->id, 'quantity' => 2],
+    ]);
+    $entries = $package->compositeSnapshot()->entries;
+
+    expect(fn () => CompositeComponents::expand($entries, PHP_INT_MAX))
+        ->toThrow(InvalidArgumentException::class, 'Invalid expanded composite component quantity.');
+
+    $orderItem = new OrderItem;
+    $orderItem->name = 'Overflow Composite Package';
+    $orderItem->quantity = PHP_INT_MAX;
+    $orderItem->metadata = ['components' => $entries];
+
+    expect(fn () => InventoryDemandResolver::forOrder([$orderItem]))
+        ->toThrow(InvalidArgumentException::class, 'Composite inventory demand exceeds the supported quantity.');
+});

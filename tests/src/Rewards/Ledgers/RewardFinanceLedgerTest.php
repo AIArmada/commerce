@@ -45,6 +45,7 @@ use AIArmada\Rewards\Features\Finance\Models\RewardBudgetMovement;
 use AIArmada\Rewards\Features\Finance\Models\RewardFundingEntry;
 use AIArmada\Rewards\Features\Finance\Models\RewardFundingSource;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetLedger;
+use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetBucketLedger;
 use AIArmada\Rewards\Features\Finance\Queries\FundedRewardFinancialReadinessChecker;
 use AIArmada\Rewards\Features\Finance\Queries\FundedRewardReadinessChecker;
 use AIArmada\Rewards\Features\Points\Actions\CreditRewardPointsAction;
@@ -704,4 +705,17 @@ it('rolls back funding and budget movements when persistence is cancelled', func
         RewardBudgetBucket::flushEventListeners();
         RewardBudgetBucket::clearBootedModels();
     }
+});
+
+
+it('rejects available-balance overflow before persisting a budget movement', function (): void {
+    $bucket = new RewardBudgetBucket;
+    $bucket->setRawAttributes([
+        'funded_minor' => PHP_INT_MAX,
+        'reserved_minor' => -5,
+        'net_spent_minor' => 0,
+    ], true);
+
+    expect(fn () => RewardBudgetBucketLedger::applyMovement($bucket, RewardBudgetMovementKind::Reserve, 1))
+        ->toThrow(InvalidArgumentException::class, 'Budget available balance would overflow.');
 });

@@ -349,3 +349,28 @@ it('normalizes structured saved report settings and rejects invalid funnel setti
         ],
     ]))->toThrow(InvalidArgumentException::class, 'Invalid saved report settings: funnel reports require at least two valid steps.');
 });
+
+
+it('filters only canonical integer-string keys when normalizing settings pairs', function (): void {
+    $settings = [
+        ['key' => '123', 'value' => 'integer'],
+        ['key' => '-5', 'value' => 'negative integer'],
+        ['key' => (string) PHP_INT_MAX, 'value' => 'maximum integer'],
+        ['key' => (string) PHP_INT_MIN, 'value' => 'minimum integer'],
+        ['key' => '0123', 'value' => 'leading zero'],
+        ['key' => '+123', 'value' => 'explicit plus'],
+        ['key' => '1e3', 'value' => 'exponent notation'],
+        ['key' => '-0', 'value' => 'negative zero'],
+        ['key' => (string) PHP_INT_MAX.'0', 'value' => 'overflowing integer string'],
+        ['key' => 'valid', 'value' => 'ordinary string'],
+    ];
+
+    expect(SavedSignalReportDefinition::normalizeSettings('page_views', $settings))->toBe([
+        '0123' => 'leading zero',
+        '+123' => 'explicit plus',
+        '1e3' => 'exponent notation',
+        '-0' => 'negative zero',
+        (string) PHP_INT_MAX.'0' => 'overflowing integer string',
+        'valid' => 'ordinary string',
+    ]);
+});
