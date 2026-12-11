@@ -31,6 +31,7 @@ manifest["require"] = {
     "laravel/framework": versions["laravel/framework"],
     "aiarmada/commerce-support": "dev-consumer",
     "aiarmada/chip": "dev-consumer",
+    "aiarmada/jnt": "dev-consumer",
 }
 manifest["require-dev"] = {}
 manifest["scripts"] = {}
@@ -48,6 +49,18 @@ manifest["repositories"] = [
         "options": {"symlink": False, "versions": {"aiarmada/chip": "dev-consumer"}},
     },
 ]
+manifest["repositories"].append({
+    "type": "path",
+    "url": str(root / "packages/jnt"),
+    "options": {"symlink": False, "versions": {"aiarmada/jnt": "dev-consumer"}},
+})
+if mode == "both":
+    manifest["require"]["aiarmada/shipping"] = "dev-consumer"
+    manifest["repositories"].append({
+        "type": "path",
+        "url": str(root / "packages/shipping"),
+        "options": {"symlink": False, "versions": {"aiarmada/shipping": "dev-consumer"}},
+    })
 manifest.setdefault("config", {}).setdefault("allow-plugins", {}).update({
     "pestphp/pest-plugin": True,
     "phpstan/extension-installer": True,
@@ -108,6 +121,38 @@ foreach ([AIArmada\CommerceSupport\Features\ReferenceData\FeatureServiceProvider
         throw new RuntimeException("Missing native provider: ".$provider);
     }
 }
+PHP
+    php <<'PHP'
+<?php
+require 'vendor/autoload.php';
+$app = require 'bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+
+$shippingExpected = getenv('CONSUMER_MODE') === 'both';
+if (Composer\InstalledVersions::isInstalled('aiarmada/shipping') !== $shippingExpected) {
+    throw new RuntimeException('Unexpected Shipping installation state.');
+}
+$mapper = $app->make(AIArmada\Jnt\Contracts\StatusMappingStrategyInterface::class);
+$registry = $app->make(AIArmada\Jnt\Support\StatusMappingStrategyRegistry::class);
+$tracking = $app->make(AIArmada\Jnt\Features\Tracking\Actions\JntTrackingService::class);
+$code = AIArmada\Jnt\Enums\ScanTypeCode::PARCEL_SIGNED->value;
+if (! $tracking instanceof AIArmada\Jnt\Features\Tracking\Actions\JntTrackingService
+    || $mapper->resolve($code) !== AIArmada\Jnt\Data\TrackingStatus::Delivered
+    || ! $registry->has('jnt')) {
+    throw new RuntimeException('Native J&T tracking is unavailable.');
+}
+$shippingMapper = AIArmada\Jnt\Drivers\JntShippingStatusMapper::class;
+if ($app->bound($shippingMapper) !== $shippingExpected) {
+    throw new RuntimeException('Unexpected optional Shipping mapper binding.');
+}
+if ($shippingExpected) {
+    $mapper = $app->make($shippingMapper);
+    if ($mapper->map($code) !== AIArmada\Shipping\Data\TrackingStatus::SignedFor
+        || ! $app->make(AIArmada\Shipping\ShippingManager::class)->driver('jnt') instanceof AIArmada\Jnt\Drivers\JntShippingDriver) {
+        throw new RuntimeException('Optional J&T Shipping integration is unavailable.');
+    }
+}
+echo "PASS: native J&T tracking; Shipping ".($shippingExpected ? 'present' : 'absent').PHP_EOL;
 PHP
     php artisan list --raw > artisan-commands.txt
     grep -q '^commerce:install ' artisan-commands.txt
