@@ -6,6 +6,7 @@
         "store:docs.templates.write"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/DocTemplate.php"
     ]
 }

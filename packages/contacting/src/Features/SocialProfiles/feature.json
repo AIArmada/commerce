@@ -5,6 +5,7 @@
         "table:social_profiles"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/SocialProfile.php"
     ]
 }

@@ -9,6 +9,7 @@
         "table:feedback_templates"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/FeedbackForm.php"
     ]
 }

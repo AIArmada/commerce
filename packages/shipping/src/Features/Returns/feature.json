@@ -6,6 +6,7 @@
         "table:return_authorization_items"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/ReturnAuthorization.php"
     ]
 }

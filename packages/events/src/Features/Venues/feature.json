@@ -11,6 +11,7 @@
     "table:event_facilities"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/Venue.php"
   ]
 }

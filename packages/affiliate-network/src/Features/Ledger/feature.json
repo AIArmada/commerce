@@ -6,6 +6,7 @@
     "table:affiliate_network_merchant_statements"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/MerchantStatement.php"
   ]
 }
