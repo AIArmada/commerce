@@ -104,7 +104,7 @@ it('registers voucher and cart-condition integrations when their features are en
 
         public function register(): void
         {
-            $this->calls++;
+            $this->calls += 1;
         }
     };
     app()->instance(VoucherIntegrationRegistrar::class, $voucherRegistrar);
@@ -114,7 +114,7 @@ it('registers voucher and cart-condition integrations when their features are en
 
         public function register(string $provider): void
         {
-            $this->calls++;
+            $this->calls += 1;
         }
     };
     app()->instance(ConditionProviderRegistry::class, $registry);
@@ -136,7 +136,7 @@ it('skips cart and voucher integrations when their features are disabled', funct
 
         public function register(): void
         {
-            $this->calls++;
+            $this->calls += 1;
         }
     };
     app()->instance(VoucherIntegrationRegistrar::class, $voucherRegistrar);
@@ -146,7 +146,7 @@ it('skips cart and voucher integrations when their features are disabled', funct
 
         public function register(string $provider): void
         {
-            $this->calls++;
+            $this->calls += 1;
         }
     };
     app()->instance(ConditionProviderRegistry::class, $registry);
@@ -243,7 +243,7 @@ it('registers one engine conversion listener across affiliate-network checkout g
 
         expect($engineListeners)->toHaveCount($case['expected']);
 
-        if (! $case['tracking']) {
+        if ($case['tracking'] === false) {
             continue;
         }
 
