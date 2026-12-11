@@ -5,6 +5,7 @@
     "table:affiliate_network_sites"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/AffiliateSite.php"
   ]
 }

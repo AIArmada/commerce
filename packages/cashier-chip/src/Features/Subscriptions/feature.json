@@ -7,6 +7,7 @@
     "table:cashier_chip_subscription_items"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/Subscription.php"
   ]
 }

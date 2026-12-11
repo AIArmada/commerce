@@ -8,6 +8,7 @@
         "store:seating.layout"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/SeatMap.php"
     ]
 }

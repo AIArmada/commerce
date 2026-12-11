@@ -7,6 +7,7 @@
         "table:inventory_movements"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/InventoryLocation.php"
     ]
 }
