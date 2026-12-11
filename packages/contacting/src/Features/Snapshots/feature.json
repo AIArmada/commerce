@@ -4,5 +4,7 @@
     "owns": [
         "table:contact_snapshots"
     ],
-    "exports": []
+    "exports": [
+        "Models/ContactSnapshot.php"
+    ]
 }

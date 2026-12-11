@@ -11,6 +11,7 @@
   "exports": [
     "FeatureServiceProvider.php",
     "Models/AffiliateProgram.php",
-    "Models/AffiliateProgramMembership.php"
+    "Models/AffiliateProgramMembership.php",
+    "Models/AffiliateProgramCreative.php"
   ]
 }
