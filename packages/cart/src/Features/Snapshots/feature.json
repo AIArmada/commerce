@@ -7,6 +7,8 @@
         "table:cart_snapshot_conditions"
     ],
     "exports": [
+        "Actions/ClearLiveCart.php",
+        "Actions/DestroyLiveCart.php",
         "FeatureServiceProvider.php",
         "Models/CartSnapshot.php",
         "Models/CartSnapshotCondition.php",
