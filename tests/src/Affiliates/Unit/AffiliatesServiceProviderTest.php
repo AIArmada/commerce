@@ -99,7 +99,8 @@ it('registers voucher and cart-condition integrations when their features are en
     config()->set('affiliates.features.voucher_integration.enabled', true);
     config()->set('affiliates.features.commission_tracking.enabled', false);
     config()->set('affiliates.cookies.enabled', false);
-    $voucherRegistrar = new class {
+    $voucherRegistrar = new class
+    {
         public int $calls = 0;
 
         public function register(): void
@@ -109,7 +110,8 @@ it('registers voucher and cart-condition integrations when their features are en
     };
     app()->instance(VoucherIntegrationRegistrar::class, $voucherRegistrar);
 
-    $registry = new class {
+    $registry = new class
+    {
         public int $calls = 0;
 
         public function register(string $provider): void
@@ -131,7 +133,8 @@ it('skips cart and voucher integrations when their features are disabled', funct
     config()->set('affiliates.features.voucher_integration.enabled', false);
     config()->set('affiliates.features.commission_tracking.enabled', false);
     config()->set('affiliates.cookies.enabled', false);
-    $voucherRegistrar = new class {
+    $voucherRegistrar = new class
+    {
         public int $calls = 0;
 
         public function register(): void
@@ -141,7 +144,8 @@ it('skips cart and voucher integrations when their features are disabled', funct
     };
     app()->instance(VoucherIntegrationRegistrar::class, $voucherRegistrar);
 
-    $registry = new class {
+    $registry = new class
+    {
         public int $calls = 0;
 
         public function register(string $provider): void
