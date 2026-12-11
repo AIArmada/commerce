@@ -8,6 +8,12 @@
         "Actions/UpdateContactMethodAction.php",
         "Concerns/HasContactMethods.php",
         "FeatureServiceProvider.php",
-        "Models/ContactMethod.php"
+        "Models/ContactMethod.php",
+        "Actions/CreateContactMethodAction.php",
+        "Actions/DeleteContactMethodAction.php",
+        "Actions/DeleteContactMethodsForEntityAction.php",
+        "Actions/MoveContactMethodAction.php",
+        "Actions/ReplaceGeneralContactMethods.php",
+        "Actions/ValidateContactMethodData.php"
     ]
 }
