@@ -96,10 +96,6 @@ final readonly class GooglePlaceResolutionGapLogger
         $aliases = array_column($this->references->aliases(array_values(array_unique($areaIds))), 'name');
 
         foreach ($aliases as $alias) {
-            if (! is_string($alias)) {
-                continue;
-            }
-
             $normalized = $this->matcher->normalizeLocationName($alias, $countryCode);
 
             if ($normalized !== '') {

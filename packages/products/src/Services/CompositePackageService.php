@@ -126,7 +126,7 @@ final class CompositePackageService
                 : $context;
 
             if (! array_key_exists($inventoryKey, $stockByIdentity)) {
-                $stock = $inventoryable instanceof Buyable ? $inventoryable->getBuyableStock() : null;
+                $stock = $inventoryable->getBuyableStock();
                 $stockByIdentity[$inventoryKey] = $stock === null ? null : max(0, $stock);
             }
 
@@ -430,7 +430,7 @@ final class CompositePackageService
             return $buyable;
         }
 
-        $child = $component->componentProduct;
+        $child = $component->getRelationValue('componentProduct');
 
         if (! $child instanceof Product) {
             throw new InvalidCompositePackageException('Composite component product could not be resolved.');

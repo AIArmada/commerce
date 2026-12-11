@@ -28,9 +28,7 @@ final class RecentPayoutsWidget extends BaseWidget
         return $table
             ->query(
                 tap(SendInstruction::query(), function ($query): void {
-                    if (method_exists($query->getModel(), 'scopeForOwner')) {
-                        $query->forOwner();
-                    }
+                    $query->forOwner();
                 })
                     ->with('bankAccount')
                     ->latest('created_at')

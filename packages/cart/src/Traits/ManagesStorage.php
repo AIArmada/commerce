@@ -185,7 +185,7 @@ trait ManagesStorage
                 return $this->storage->putItems(
                     $this->getIdentifier(),
                     $this->instance(),
-                    $updated?->toArray() ?? [],
+                    $updated->toArray(),
                     $snapshot?->revision() ?? CartRevision::none()
                 );
             } catch (CartConflictException $exception) {

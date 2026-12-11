@@ -31,12 +31,12 @@ abstract class BaseJntResource extends Resource
 
     public static function shouldRegisterNavigation(): bool
     {
-        return (Filament::auth()?->user() !== null) && parent::shouldRegisterNavigation();
+        return (Filament::auth()->user() !== null) && parent::shouldRegisterNavigation();
     }
 
     final public static function getNavigationBadge(): ?string
     {
-        if (Filament::auth()?->user() === null) {
+        if (Filament::auth()->user() === null) {
             return null;
         }
 

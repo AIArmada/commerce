@@ -45,7 +45,7 @@ final class ReplayWebhookEventsCommand extends Command
             return null;
         }
 
-        if (is_string($owner) && str_contains($owner, ':')) {
+        if (str_contains($owner, ':')) {
             [$type, $id] = explode(':', $owner, 2);
 
             return OwnerContext::fromTypeAndId($type, $id);

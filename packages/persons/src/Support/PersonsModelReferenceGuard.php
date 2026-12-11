@@ -30,9 +30,6 @@ final class PersonsModelReferenceGuard
             ->firstOrFail());
     }
 
-    /**
-     * @param  class-string<Model>|null  $modelClass
-     */
     public function resolve(?string $modelClass, mixed $id, string $field): ?Model
     {
         if ($id === null) {

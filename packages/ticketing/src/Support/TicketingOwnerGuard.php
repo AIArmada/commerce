@@ -103,7 +103,7 @@ final class TicketingOwnerGuard
 
         $relatedClass = Relation::getMorphedModel((string) $morphType) ?? (string) $morphType;
 
-        if (! is_string($relatedClass) || ! class_exists($relatedClass) || ! is_a($relatedClass, Model::class, true)) {
+        if (! class_exists($relatedClass) || ! is_a($relatedClass, Model::class, true)) {
             throw new AuthorizationException(sprintf(
                 'The %s relation for %s does not resolve to an Eloquent model.',
                 $relationName,

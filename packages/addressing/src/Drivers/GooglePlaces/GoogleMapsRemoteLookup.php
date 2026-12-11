@@ -66,7 +66,7 @@ final readonly class GoogleMapsRemoteLookup implements GoogleMapsLookup
 
             $location = $response->header('Location');
 
-            if (! is_string($location) || mb_trim($location) === '') {
+            if (mb_trim($location) === '') {
                 return $currentUrl;
             }
 

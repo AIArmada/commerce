@@ -83,7 +83,7 @@ final class TrialConversionsWidget extends BaseWidget
             return 0.0;
         }
 
-        $converted = (int) ($row?->getAttribute('converted') ?? 0);
+        $converted = (int) $row->getAttribute('converted');
 
         return ($converted / $trialsEnded) * 100;
     }
