@@ -7,6 +7,7 @@
         "store:voucher-lookups"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/Voucher.php"
     ]
 }

@@ -8,6 +8,7 @@
     "table:affiliates"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/Affiliate.php"
   ]
 }

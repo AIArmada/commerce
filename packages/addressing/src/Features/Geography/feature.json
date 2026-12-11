@@ -14,6 +14,7 @@
         "table:country_timezone_links"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/AddressArea.php"
     ]
 }

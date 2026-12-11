@@ -7,6 +7,7 @@
         "table:cart_snapshot_conditions"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/CartSnapshot.php"
     ]
 }

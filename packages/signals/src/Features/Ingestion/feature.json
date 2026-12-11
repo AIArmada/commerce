@@ -10,6 +10,7 @@
         "store:signals:trusted:signature"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/TrackedProperty.php"
     ]
 }

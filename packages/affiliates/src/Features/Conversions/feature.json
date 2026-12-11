@@ -6,6 +6,7 @@
     "table:affiliate_balances"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/AffiliateConversion.php"
   ]
 }

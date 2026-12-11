@@ -9,6 +9,7 @@
     "table:affiliate_payout_holds"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/AffiliatePayout.php"
   ]
 }
