@@ -99,10 +99,6 @@ final class VouchersReferralFulfillment implements ReferralRewardFulfillment
         try {
             $action = app($createAction);
 
-            if (! method_exists($action, 'handle')) {
-                return ReferralFulfillmentResult::failed('The vouchers create action does not expose its public handle method.');
-            }
-
             $voucher = OwnerScopeConfigFactory::fromConfig('vouchers.owner')->enabled
                 ? OwnerContext::withOwner($this->owner($reward), fn () => $action->handle($data))
                 : $action->handle($data);
@@ -165,10 +161,6 @@ final class VouchersReferralFulfillment implements ReferralRewardFulfillment
 
         try {
             $action = app($expireAction);
-
-            if (! method_exists($action, 'handle')) {
-                return ReferralFulfillmentResult::failed('The vouchers expire action does not expose its public handle method.');
-            }
 
             $owner = $this->owner($reward);
 

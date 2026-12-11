@@ -104,7 +104,7 @@ final class ApplicationStatusQuery
         $match = null;
 
         foreach ($deals as $deal) {
-            if (! $deal instanceof AffiliateOfferDeal || ! $deal->isActiveAt($at)) {
+            if (! $deal->isActiveAt($at)) {
                 continue;
             }
 

@@ -125,9 +125,7 @@ final class PaymentResource extends BaseChipResource
                             static function (): array {
                                 $query = Payment::query();
 
-                                if (method_exists($query->getModel(), 'scopeForOwner')) {
-                                    $query->forOwner();
-                                }
+                                $query->forOwner();
 
                                 return $query
                                     ->select('currency')

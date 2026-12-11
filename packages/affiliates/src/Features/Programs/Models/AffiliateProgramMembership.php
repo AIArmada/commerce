@@ -139,9 +139,11 @@ class AffiliateProgramMembership extends Pivot
 
     private static function guardProgramReferences(self $membership): void
     {
+        $programId = $membership->getAttribute('program_id');
+
         if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
-            && $membership->program_id !== null
-            && ! self::programExistsInCurrentOrGlobalScope($membership->program_id)) {
+            && is_string($programId)
+            && ! self::programExistsInCurrentOrGlobalScope($programId)) {
             throw new AuthorizationException('Cross-tenant program reference is not allowed.');
         }
 
@@ -153,8 +155,8 @@ class AffiliateProgramMembership extends Pivot
             ->withoutGlobalScope('program_owner')
             ->whereKey($membership->tier_id);
 
-        if ($membership->program_id !== null) {
-            $tierQuery->where('program_id', $membership->program_id);
+        if ($programId !== null) {
+            $tierQuery->where('program_id', $programId);
         }
 
         if (! $tierQuery->exists()) {
