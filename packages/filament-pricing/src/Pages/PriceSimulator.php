@@ -181,17 +181,19 @@ final class PriceSimulator extends Page
                                     ->limit(50)
                                     ->get()
                                     ->mapWithKeys(function (Variant $variant): array {
-                                        $productName = (string) $variant->product?->getAttribute('name');
+                                        $product = $variant->getRelation('product');
+                                        $product = $product instanceof Product ? $product : null;
+                                        $productName = (string) $product?->getAttribute('name');
                                         $sku = (string) $variant->getAttribute('sku');
 
                                         $variantPrice = $variant->getAttribute('price');
                                         $variantPriceMinor = is_int($variantPrice) ? $variantPrice : null;
 
-                                        $productPrice = $variant->product?->getAttribute('price');
+                                        $productPrice = $product?->getAttribute('price');
                                         $productPriceMinor = is_int($productPrice) ? $productPrice : 0;
 
                                         $priceMinor = $variantPriceMinor ?? $productPriceMinor;
-                                        $currency = (string) ($variant->getAttribute('currency') ?? $variant->product?->getAttribute('currency') ?? config('commerce-support.currency.default', 'MYR'));
+                                        $currency = (string) ($variant->getAttribute('currency') ?? $product?->getAttribute('currency') ?? config('commerce-support.currency.default', 'MYR'));
 
                                         return [
                                             (string) $variant->getKey() => $productName . ' - ' . $sku . ' (' . MoneyFormatter::formatMinor($priceMinor, $currency) . ')',
@@ -216,17 +218,19 @@ final class PriceSimulator extends Page
                                     return null;
                                 }
 
-                                $productName = (string) $variant->product?->getAttribute('name');
+                                $product = $variant->getRelation('product');
+                                $product = $product instanceof Product ? $product : null;
+                                $productName = (string) $product?->getAttribute('name');
                                 $sku = (string) $variant->getAttribute('sku');
 
                                 $variantPrice = $variant->getAttribute('price');
                                 $variantPriceMinor = is_int($variantPrice) ? $variantPrice : null;
 
-                                $productPrice = $variant->product?->getAttribute('price');
+                                $productPrice = $product?->getAttribute('price');
                                 $productPriceMinor = is_int($productPrice) ? $productPrice : 0;
 
                                 $priceMinor = $variantPriceMinor ?? $productPriceMinor;
-                                $currency = (string) ($variant->getAttribute('currency') ?? $variant->product?->getAttribute('currency') ?? config('commerce-support.currency.default', 'MYR'));
+                                $currency = (string) ($variant->getAttribute('currency') ?? $product?->getAttribute('currency') ?? config('commerce-support.currency.default', 'MYR'));
 
                                 return $productName . ' - ' . $sku . ' (' . MoneyFormatter::formatMinor($priceMinor, $currency) . ')';
                             }),

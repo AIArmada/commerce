@@ -322,7 +322,7 @@ final class CountryAddressProfileResolver
             }
         }
 
-        $levels = array_values($definition['hierarchy']->levels);
+        $levels = $definition['hierarchy']->levels;
         $position = null;
 
         foreach ($levels as $index => $level) {
@@ -475,7 +475,7 @@ final class CountryAddressProfileResolver
             }
         }
 
-        $levels = array_values($definition['hierarchy']->levels);
+        $levels = $definition['hierarchy']->levels;
         $position = null;
 
         foreach ($levels as $index => $level) {
@@ -723,7 +723,7 @@ final class CountryAddressProfileResolver
         $changedPosition = null;
         $candidatePosition = null;
 
-        foreach (array_values($definition['hierarchy']->levels) as $index => $level) {
+        foreach ($definition['hierarchy']->levels as $index => $level) {
             if ($level->key === $changed['level']->key) {
                 $changedPosition = $index;
             }

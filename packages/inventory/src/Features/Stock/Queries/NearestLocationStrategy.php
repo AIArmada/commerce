@@ -87,9 +87,9 @@ final readonly class NearestLocationStrategy
         $locations = [];
 
         foreach ($sortedLevels as $level) {
-            $location = $level->location;
+            $location = $level->getRelation('location');
 
-            if ($location !== null && ! isset($locations[$location->id])) {
+            if ($location instanceof InventoryLocation && ! isset($locations[$location->id])) {
                 $locations[$location->id] = $location;
             }
         }
@@ -167,7 +167,8 @@ final readonly class NearestLocationStrategy
         $fallbackRank = count($preferred);
 
         return $levels->sortBy(function (InventoryLevel $level) use ($context, $preferred, $fallbackRank): array {
-            $location = $level->location;
+            $location = $level->getRelation('location');
+            $location = $location instanceof InventoryLocation ? $location : null;
             $rank = $preferred[$level->location_id] ?? $fallbackRank;
             $distance = $context->hasOriginCoordinates()
                 ? $this->calculateDistance(
@@ -226,10 +227,10 @@ final readonly class NearestLocationStrategy
             $allocate = min($available, $remaining);
 
             if ($allocate > 0) {
-                $location = $level->location;
+                $location = $level->getRelation('location');
                 $distance = 0.0;
 
-                if ($context->hasOriginCoordinates() && $location) {
+                if ($context->hasOriginCoordinates() && $location instanceof InventoryLocation) {
                     $distance = $this->calculateDistance(
                         $context->originX,
                         $context->originY,
