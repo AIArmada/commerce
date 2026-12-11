@@ -10,6 +10,7 @@
         "FeatureServiceProvider.php",
         "Models/SignalAlertLog.php",
         "Models/SignalAlertRule.php",
-        "Models/SignalAlertDelivery.php"
+        "Models/SignalAlertDelivery.php",
+        "EntryPoints/Console/ProcessSignalAlertsCommand.php"
     ]
 }
