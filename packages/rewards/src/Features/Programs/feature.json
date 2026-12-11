@@ -8,6 +8,9 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
-        "Models/RewardProgram.php"
+        "Models/RewardProgram.php",
+        "Actions/CreateRewardProgramAction.php",
+        "Actions/PublishRewardProgramVersionAction.php",
+        "Actions/TransitionRewardProgramStatusAction.php"
     ]
 }

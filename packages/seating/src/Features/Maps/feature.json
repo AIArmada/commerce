@@ -14,6 +14,8 @@
         "Models/Seat.php",
         "Models/SeatMap.php",
         "Models/SeatSection.php",
-        "Queries/ResolveSeatMapForHostAction.php"
+        "Queries/ResolveSeatMapForHostAction.php",
+        "Actions/CreateAdmissionSeatMap.php",
+        "Actions/ManageSeatMapAttachment.php"
     ]
 }
