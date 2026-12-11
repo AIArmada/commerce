@@ -505,7 +505,7 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
 
             $class = Relation::getMorphedModel($line->inventoryableType) ?? $line->inventoryableType;
 
-            if (! is_string($class) || ! $this->isAllowedInventoryableClass($class)) {
+            if (! $this->isAllowedInventoryableClass($class)) {
                 return null;
             }
 

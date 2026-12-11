@@ -136,12 +136,10 @@ final class EventChangeNoticeNotificationDriver implements EventChangeNoticeNoti
             ->where('event_id', $eventId)
             ->whereIn('status', $statuses)
             ->lazyById(self::RECIPIENT_BATCH_SIZE) as $registration) {
-            if ($registration instanceof Model) {
-                $batch[] = new EventNotificationRecipientData(
-                    notifiableType: $registration->getMorphClass(),
-                    notifiableId: (string) $registration->getKey(),
-                );
-            }
+            $batch[] = new EventNotificationRecipientData(
+                notifiableType: $registration->getMorphClass(),
+                notifiableId: (string) $registration->getKey(),
+            );
 
             if (count($batch) >= self::RECIPIENT_BATCH_SIZE) {
                 yield $batch;
@@ -180,9 +178,7 @@ final class EventChangeNoticeNotificationDriver implements EventChangeNoticeNoti
             $this->eagerLoadNotificationRelations($query, $modelClass);
 
             foreach ($query->whereKey($ids)->get() as $notifiable) {
-                if ($notifiable instanceof Model) {
-                    $notifiables[$type . ':' . $notifiable->getKey()] = $notifiable;
-                }
+                $notifiables[$type . ':' . $notifiable->getKey()] = $notifiable;
             }
         }
 

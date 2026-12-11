@@ -208,7 +208,7 @@ final class TicketingDriver implements EventTicketingDriver
             ->get();
 
         foreach ($shipments as $shipment) {
-            if ($remaining === 0 || ! $shipment instanceof InventoryMovement || $shipment->from_location_id === null) {
+            if ($remaining === 0 || $shipment->from_location_id === null) {
                 continue;
             }
 
