@@ -15,6 +15,9 @@
     "Models/InventorySerial.php",
     "Models/InventorySerialHistory.php",
     "States/Available.php",
-    "States/SerialStatus.php"
+    "States/SerialStatus.php",
+    "Persistence/BatchService.php",
+    "Persistence/SerialService.php",
+    "Queries/SerialLookupService.php"
   ]
 }

@@ -7,6 +7,7 @@
     "exports": [
         "Actions/ManageRemindersAction.php",
         "FeatureServiceProvider.php",
-        "Models/Reminder.php"
+        "Models/Reminder.php",
+        "EntryPoints/Commands/SendDueRemindersCommand.php"
     ]
 }
