@@ -8,10 +8,10 @@ use Spatie\LaravelSettings\Settings;
 
 class CommerceNavigationSettings extends Settings
 {
-    /** @var array<array-key, mixed> */
+    /** @phpstan-var array<array-key, mixed> */
     public array $groups = [];
 
-    /** @var array<array-key, mixed> */
+    /** @phpstan-var array<array-key, mixed> */
     public array $overrides = [];
 
     public static function group(): string
