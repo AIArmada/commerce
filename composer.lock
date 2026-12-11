@@ -8668,7 +8668,7 @@
             "dist": {
                 "type": "path",
                 "url": "packages/commerce-support",
-                "reference": "4bf056a19ac4e306b83f8a0a15792127df121453"
+                "reference": "30236fa1c7aa903b556513353b208cf097081c69"
             },
             "require": {
                 "akaunting/laravel-money": "^6.1.0",
@@ -8696,6 +8696,7 @@
                 "spatie/laravel-webhook-client": "^3.7.0"
             },
             "suggest": {
+                "aiarmada/authz": "Optional integration for super-admin role checks in FilamentPermission.",
                 "filament/filament": "Required to use the optional Commerce Navigation Filament plugin.",
                 "laravel/octane": "Required for high-performance Octane support"
             },
