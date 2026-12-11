@@ -230,8 +230,6 @@ final readonly class ValidateCartInventory
     {
         $first = reset($sources);
 
-        return is_array($first) && is_string($first['name'] ?? null)
-            ? $first['name']
-            : 'cart item';
+        return $first === false ? 'cart item' : $first['name'];
     }
 }

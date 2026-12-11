@@ -27,7 +27,7 @@ final class EventRegistrationPolicy
 
         $event = $registration->event;
 
-        return $this->canManageEvent($user, 'view', $event instanceof Model ? $event : null);
+        return $this->canManageEvent($user, 'view', $event);
     }
 
     public function create(mixed $user): bool
@@ -53,7 +53,7 @@ final class EventRegistrationPolicy
 
         $event = $registration->event;
 
-        return $this->canManageEvent($user, 'requestRefund', $event instanceof Model ? $event : null);
+        return $this->canManageEvent($user, 'requestRefund', $event);
     }
 
     private function isRegistrant(mixed $user, EventRegistration $registration): bool

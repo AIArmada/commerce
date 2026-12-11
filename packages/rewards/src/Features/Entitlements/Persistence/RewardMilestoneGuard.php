@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Rewards\Features\Entitlements\Persistence;
 
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneCycle;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use InvalidArgumentException;
 
@@ -26,7 +27,8 @@ final class RewardMilestoneGuard
             throw new InvalidArgumentException('Unknown reward milestone contribution.');
         }
 
-        $programId = $resolved->cycle?->program_id;
+        $cycle = $resolved->getRelationValue('cycle');
+        $programId = $cycle instanceof RewardMilestoneCycle ? $cycle->program_id : null;
 
         if ($programId === null) {
             throw new InvalidArgumentException('Milestone contribution references no program.');

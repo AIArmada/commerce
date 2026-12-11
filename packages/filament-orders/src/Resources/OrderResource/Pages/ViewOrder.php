@@ -386,7 +386,7 @@ class ViewOrder extends ViewRecord
         $carriers = [];
 
         foreach ($availableCarriers as $code => $label) {
-            if (is_string($code) && is_string($label) && $code !== '' && $label !== '') {
+            if ($code !== '' && $label !== '') {
                 $carriers[$code] = $label;
             }
         }
@@ -408,8 +408,6 @@ class ViewOrder extends ViewRecord
             return null;
         }
 
-        $handler = app(FulfillmentHandler::class);
-
-        return $handler instanceof FulfillmentHandler ? $handler : null;
+        return app(FulfillmentHandler::class);
     }
 }

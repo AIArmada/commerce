@@ -239,7 +239,7 @@ final class PaymentMethodStore implements PaymentMethodStoreInterface
 
     private function tokenMatches(StoredPaymentMethod $paymentMethod, string $recurringToken): bool
     {
-        $stored = $paymentMethod->recurring_token;
+        $stored = $paymentMethod->getAttribute('recurring_token');
 
         if (! is_string($stored) || $stored === '' || $recurringToken === '') {
             return false;

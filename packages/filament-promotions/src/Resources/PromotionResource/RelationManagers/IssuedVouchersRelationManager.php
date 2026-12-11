@@ -63,8 +63,7 @@ final class IssuedVouchersRelationManager extends RelationManager
                 TextColumn::make('value')
                     ->label('Value')
                     ->formatStateUsing(static function (mixed $state, Voucher $record): string {
-                        $rawType = $record->type;
-                        $type = $rawType instanceof VoucherType ? $rawType : VoucherType::from((string) $rawType);
+                        $type = $record->type;
 
                         if ($type === VoucherType::Percentage) {
                             return MoneyFormatter::formatBasisPoints((int) $state);

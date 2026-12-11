@@ -38,11 +38,10 @@ trait DispatchesEvents
         }
 
         $dispatcher = $this->events;
-        if (function_exists('app') && app()->bound(Dispatcher::class)) {
-            $containerDispatcher = app(Dispatcher::class);
-            if ($containerDispatcher instanceof EventFake) {
-                $dispatcher = $containerDispatcher;
-            }
+        $eventFake = $this->containerEventFake(Dispatcher::class);
+
+        if ($eventFake !== null) {
+            $dispatcher = $eventFake;
         }
 
         $transactionLevel = DB::transactionLevel();
@@ -75,13 +74,23 @@ trait DispatchesEvents
         }
 
         $dispatcher = $this->events;
-        if (function_exists('app') && app()->bound(Dispatcher::class)) {
-            $containerDispatcher = app(Dispatcher::class);
-            if ($containerDispatcher instanceof EventFake) {
-                $dispatcher = $containerDispatcher;
-            }
+        $eventFake = $this->containerEventFake(Dispatcher::class);
+
+        if ($eventFake !== null) {
+            $dispatcher = $eventFake;
         }
 
         $dispatcher->dispatch($event);
+    }
+
+    private function containerEventFake(string $abstract): ?EventFake
+    {
+        if (! function_exists('app') || ! app()->bound($abstract)) {
+            return null;
+        }
+
+        $containerDispatcher = app()->make($abstract);
+
+        return $containerDispatcher instanceof EventFake ? $containerDispatcher : null;
     }
 }

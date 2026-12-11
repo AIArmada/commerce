@@ -7,7 +7,6 @@ namespace AIArmada\FilamentCashier\CustomerPortal\Widgets;
 use AIArmada\Cashier\Queries\CustomerSubscriptionsQuery;
 use AIArmada\Cashier\Support\UnifiedSubscription;
 use Filament\Widgets\Widget;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 final class ActiveSubscriptionsWidget extends Widget
@@ -29,10 +28,6 @@ final class ActiveSubscriptionsWidget extends Widget
         $user = auth()->user();
 
         if ($user === null) {
-            return collect();
-        }
-
-        if (! $user instanceof Model) {
             return collect();
         }
 
