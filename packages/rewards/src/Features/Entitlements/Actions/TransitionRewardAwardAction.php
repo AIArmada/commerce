@@ -1149,7 +1149,7 @@ final readonly class TransitionRewardAwardAction
             $keys = RewardCapWindows::keysFor(
                 $cap['scope'],
                 $award->family_key,
-                $award->getAttribute('program_id') !== null ? (string) $award->program_id : null,
+                (string) $award->program_id,
                 $recipientKey,
                 (string) $award->source_business_key,
                 $award->component->value,
