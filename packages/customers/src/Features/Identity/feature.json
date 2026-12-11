@@ -9,6 +9,7 @@
         "Actions/ManageCustomerNote.php",
         "Actions/SaveCustomerDetails.php",
         "FeatureServiceProvider.php",
-        "Models/CustomerNote.php"
+        "Models/CustomerNote.php",
+        "Actions/DeleteCustomer.php"
     ]
 }

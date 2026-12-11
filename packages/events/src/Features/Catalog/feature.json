@@ -46,6 +46,8 @@
         "States/OccurrenceStatus/Completed.php",
         "States/OccurrenceStatus/Delayed.php",
         "States/OccurrenceStatus/OccurrenceStatus.php",
-        "States/OccurrenceStatus/Postponed.php"
+        "States/OccurrenceStatus/Postponed.php",
+        "Actions/ArchiveScheduleRecordAction.php",
+        "Actions/ManageEventTemplateAction.php"
     ]
 }
