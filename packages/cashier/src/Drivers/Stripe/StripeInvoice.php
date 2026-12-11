@@ -125,7 +125,7 @@ class StripeInvoice implements InvoiceContract
 
         $data = $stripeInvoice->lines->data;
 
-        $items = collect(is_array($data) ? $data : [])
+        $items = collect($data)
             ->map(static fn ($item): InvoiceLineItemContract => new StripeInvoiceLineItem($item))
             ->values();
 

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Tax\Actions;
 
-use AIArmada\Tax\Contracts\TaxZoneResolverCacheInterface;
 use AIArmada\Tax\Data\InstallCountryTaxResultData;
 use AIArmada\Tax\Models\TaxClass;
 use AIArmada\Tax\Models\TaxRate;
@@ -100,9 +99,7 @@ final readonly class InstallCountryTaxAction
 
                 $resolver = app(TaxZoneResolverInterface::class);
 
-                if ($resolver instanceof TaxZoneResolverCacheInterface) {
-                    $resolver->clearCache();
-                }
+                $resolver->clearCache();
             });
 
             return new InstallCountryTaxResultData(

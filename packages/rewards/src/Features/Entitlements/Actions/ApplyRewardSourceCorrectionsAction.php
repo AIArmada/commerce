@@ -9,6 +9,7 @@ use AIArmada\Rewards\Contracts\RewardCorrectionKeySource;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneCycle;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use Carbon\CarbonImmutable;
@@ -179,7 +180,8 @@ final readonly class ApplyRewardSourceCorrectionsAction
 
         foreach ($contributions as $contribution) {
             try {
-                $programId = $contribution->cycle?->program_id;
+                $cycle = $contribution->getRelationValue('cycle');
+                $programId = $cycle instanceof RewardMilestoneCycle ? $cycle->program_id : null;
 
                 if ($programId === null) {
                     throw new InvalidArgumentException('Unknown reward program.');

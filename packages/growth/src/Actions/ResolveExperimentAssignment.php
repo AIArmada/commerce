@@ -366,8 +366,8 @@ final class ResolveExperimentAssignment
         /** @var Assignment|null $assignment */
         $assignment = $matchingAssignments
             ->sort(function (Assignment $left, Assignment $right): int {
-                $leftAssignedAt = $left->assigned_at?->getTimestamp() ?? PHP_INT_MAX;
-                $rightAssignedAt = $right->assigned_at?->getTimestamp() ?? PHP_INT_MAX;
+                $leftAssignedAt = $left->assigned_at->getTimestamp();
+                $rightAssignedAt = $right->assigned_at->getTimestamp();
 
                 return $leftAssignedAt <=> $rightAssignedAt ?: strcmp((string) $left->getKey(), (string) $right->getKey());
             })
