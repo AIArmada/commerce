@@ -36,6 +36,7 @@ use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\NotifyConversion
 use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\NotifyProgramJoined;
 use AIArmada\Affiliates\Support\Integrations\CartBridge;
 use AIArmada\Cart\Conditions\ConditionProviderRegistry;
+use AIArmada\Cart\Runtime\ConditionProviderInterface;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\CommerceSupport\Support\SettingsMigrationPath;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
@@ -90,7 +91,9 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
         $this->app->singleton(CartBridge::class);
 
         $this->app->singleton(VoucherIntegrationRegistrar::class);
-        $this->app->singleton(AffiliateDiscountConditionProvider::class);
+        if (interface_exists(ConditionProviderInterface::class)) {
+            $this->app->singleton(AffiliateDiscountConditionProvider::class);
+        }
 
         $this->registerSettingsMigrationPath();
     }
@@ -114,6 +117,7 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
         if (
             config('affiliates.features.cart_integration.enabled', true)
             && class_exists(ConditionProviderRegistry::class)
+            && interface_exists(ConditionProviderInterface::class)
         ) {
             $this->app->make(ConditionProviderRegistry::class)
                 ->register(AffiliateDiscountConditionProvider::class);
