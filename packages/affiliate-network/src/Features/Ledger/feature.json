@@ -6,6 +6,10 @@
     "table:affiliate_network_merchant_statements"
   ],
   "exports": [
+    "Actions/GenerateMerchantStatement.php",
+    "Actions/IssueMerchantStatement.php",
+    "Actions/MarkMerchantStatementPaid.php",
+    "Actions/VoidMerchantStatement.php",
     "FeatureServiceProvider.php",
     "Models/MerchantStatement.php",
     "Models/NetworkConversionLeg.php"
