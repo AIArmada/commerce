@@ -1,15 +1,19 @@
 {
-    "schema": 1,
-    "name": "Lifecycle",
-    "owns": [
-        "table:vouchers",
-        "table:voucher_usage",
-        "store:voucher-lookups"
-    ],
-    "exports": [
-        "FeatureServiceProvider.php",
-        "Models/Voucher.php",
-        "Models/VoucherUsage.php",
-        "States/VoucherStatus.php"
-    ]
+  "schema": 1,
+  "name": "Lifecycle",
+  "owns": [
+    "table:vouchers",
+    "table:voucher_usage",
+    "store:voucher-lookups"
+  ],
+  "exports": [
+    "FeatureServiceProvider.php",
+    "Models/Voucher.php",
+    "Models/VoucherUsage.php",
+    "States/Active.php",
+    "States/Depleted.php",
+    "States/Expired.php",
+    "States/Paused.php",
+    "States/VoucherStatus.php"
+  ]
 }

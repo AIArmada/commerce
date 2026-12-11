@@ -8,6 +8,11 @@
   "exports": [
     "FeatureServiceProvider.php",
     "Models/AffiliateConversion.php",
-    "States/ConversionStatus.php"
+    "States/ApprovedConversion.php",
+    "States/ConversionStatus.php",
+    "States/PaidConversion.php",
+    "States/PendingConversion.php",
+    "States/RejectedConversion.php",
+    "States/ReversedConversion.php"
   ]
 }

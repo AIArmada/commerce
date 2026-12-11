@@ -35,6 +35,16 @@
     "Models/Event.php",
     "Models/EventOccurrence.php",
     "Models/EventSession.php",
-    "Models/EventTemplate.php"
+    "Models/EventTemplate.php",
+    "States/EventStatus/Archived.php",
+    "States/EventStatus/Cancelled.php",
+    "States/EventStatus/EventStatus.php",
+    "States/EventStatus/Published.php",
+    "States/OccurrenceStatus/Archived.php",
+    "States/OccurrenceStatus/Cancelled.php",
+    "States/OccurrenceStatus/Completed.php",
+    "States/OccurrenceStatus/Delayed.php",
+    "States/OccurrenceStatus/OccurrenceStatus.php",
+    "States/OccurrenceStatus/Postponed.php"
   ]
 }

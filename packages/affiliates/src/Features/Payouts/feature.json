@@ -11,8 +11,13 @@
   "exports": [
     "FeatureServiceProvider.php",
     "Models/AffiliatePayout.php",
-    "Models/AffiliatePayoutMethod.php",
     "Models/AffiliatePayoutEvent.php",
-    "Models/AffiliatePayoutHold.php"
+    "Models/AffiliatePayoutHold.php",
+    "Models/AffiliatePayoutMethod.php",
+    "States/CompletedPayout.php",
+    "States/FailedPayout.php",
+    "States/PayoutStatus.php",
+    "States/PendingPayout.php",
+    "States/ProcessingPayout.php"
   ]
 }
