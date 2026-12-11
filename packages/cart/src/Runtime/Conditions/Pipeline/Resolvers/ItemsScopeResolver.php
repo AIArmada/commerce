@@ -71,11 +71,7 @@ final class ItemsScopeResolver implements ConditionScopeResolverInterface
             }
 
             $after = $this->sumTotals($totals);
-            $next = $currentAmount + $after - $before;
-
-            if (! is_int($next)) {
-                $next = BigInteger::of($currentAmount)->plus($after)->minus($before)->toInt();
-            }
+            $next = BigInteger::of($currentAmount)->plus($after)->minus($before)->toInt();
 
             $nextAmount = max(0, $next);
             $state->record($condition, $nextAmount - $currentAmount);

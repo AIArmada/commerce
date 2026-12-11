@@ -174,13 +174,11 @@ final class CompositeComponents
     public static function expand(array $components, int $quantity): array
     {
         foreach ($components as &$component) {
-            $expanded = $component['quantity'] * $quantity;
-
-            if (! is_int($expanded) || $expanded < 1) {
+            if ($quantity <= 0 || $component['quantity'] > intdiv(PHP_INT_MAX, $quantity)) {
                 throw new InvalidArgumentException('Invalid expanded composite component quantity.');
             }
 
-            $component['quantity'] = $expanded;
+            $component['quantity'] = $component['quantity'] * $quantity;
         }
 
         return $components;

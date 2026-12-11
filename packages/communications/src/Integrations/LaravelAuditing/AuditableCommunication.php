@@ -44,7 +44,12 @@ trait AuditableCommunication
             app(SuppressionAuditModel::class)->suppression(),
         ];
 
-        return in_array(static::class, $auditableModels, true);
+        return in_array($this->runtimeAuditableModelClass(), $auditableModels, true);
+    }
+
+    private function runtimeAuditableModelClass(): string
+    {
+        return get_class($this);
     }
 
     /** @return array<string, mixed> */

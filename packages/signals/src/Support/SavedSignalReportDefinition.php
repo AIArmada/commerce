@@ -447,7 +447,7 @@ final class SavedSignalReportDefinition
 
                 $key = mb_trim((string) ($setting['key'] ?? ''));
 
-                if ($key === '' || is_int(array_key_first([$key => true]))) {
+                if ($key === '' || $key === (string) (int) $key) {
                     continue;
                 }
 

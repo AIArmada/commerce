@@ -89,9 +89,7 @@ final class RewardBudgetBucketLedger
             RewardBudgetMovementKind::Recover => $netSpent = self::decrease($netSpent, $amountMinor),
         };
 
-        if (! is_int($bucket->funded_minor - $reserved - $netSpent)) {
-            throw new InvalidArgumentException('Budget available balance would overflow.');
-        }
+        self::assertAvailableBalanceDoesNotOverflow($bucket->funded_minor, $reserved, $netSpent);
 
         if (! $bucket->forceFill([
             'reserved_minor' => $reserved,
@@ -99,6 +97,22 @@ final class RewardBudgetBucketLedger
         ])->save()) {
             throw new RuntimeException('Budget movement counter update was cancelled.');
         }
+    }
+
+    private static function assertAvailableBalanceDoesNotOverflow(int $funded, int $reserved, int $netSpent): void
+    {
+        $available = self::subtract($funded, $reserved);
+        self::subtract($available, $netSpent);
+    }
+
+    private static function subtract(int $left, int $right): int
+    {
+        if (($right > 0 && $left < PHP_INT_MIN + $right)
+            || ($right < 0 && $left > PHP_INT_MAX + $right)) {
+            throw new InvalidArgumentException('Budget available balance would overflow.');
+        }
+
+        return $left - $right;
     }
 
     private static function increase(int $value, int $amount): int
