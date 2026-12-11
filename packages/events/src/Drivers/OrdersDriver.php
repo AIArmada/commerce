@@ -95,7 +95,7 @@ final class OrdersDriver implements EventOrderDriver
             status: $refund->status->value,
             providerSubmissionStarted: $refund->hasProviderSubmissionStarted(),
             amount: (int) $refund->amount,
-            reason: is_string($refund->reason) ? $refund->reason : null,
+            reason: $refund->reason,
         );
     }
 
@@ -311,10 +311,6 @@ final class OrdersDriver implements EventOrderDriver
     {
         $refund = $this->refund($refundId);
         $order = $refund->order;
-
-        if (! $order instanceof Order) {
-            throw new RuntimeException('The refund is not attached to an order.');
-        }
 
         $payment = $order->payments()->whereKey($refund->payment_id)->firstOrFail();
 

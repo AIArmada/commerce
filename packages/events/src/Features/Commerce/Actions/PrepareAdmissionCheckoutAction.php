@@ -56,7 +56,7 @@ final readonly class PrepareAdmissionCheckoutAction
             throw new InvalidArgumentException('The selected ticket does not belong to this event.');
         }
 
-        $status = $ticketType->status instanceof TicketTypeStatus ? $ticketType->status->value : $ticketType->status;
+        $status = $ticketType->status;
 
         if ($status !== TicketTypeStatus::Active->value || ! $ticketType->isPubliclyVisible()) {
             throw new InvalidArgumentException('The selected ticket is not available.');

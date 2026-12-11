@@ -21,7 +21,7 @@ final class SyncEventLanguagesAction
 {
     /**
      * @param  Event|EventOccurrence|EventSession  $scope  Scope that owns the synced rows.
-     * @param  list<string>  $languageCodes  Language codes in display order.
+     * @param  list<mixed>  $languageCodes  Language codes in display order.
      * @param  array<string, mixed>|null  $metadata  Metadata stored on every synced row.
      */
     public function handle(

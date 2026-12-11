@@ -89,8 +89,7 @@ final class VouchersTable
                 TextColumn::make('value')
                     ->label('Value')
                     ->formatStateUsing(static function ($state, Voucher $record): string {
-                        $rawType = $record->type;
-                        $type = $rawType instanceof VoucherType ? $rawType : VoucherType::from((string) $rawType);
+                        $type = $record->type;
 
                         if ($type === VoucherType::Percentage) {
                             return MoneyHelper::formatPercentage((int) $state);

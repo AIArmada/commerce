@@ -29,8 +29,8 @@ final class SyncEventInvolvementsAction
 {
     /**
      * @param  Event|EventOccurrence|EventSession  $scope  Scope that owns the synced rows.
-     * @param  list<array{role_code: string, involveable_type?: ?string, involveable_id?: ?string, display_name?: ?string, visibility?: ?string, status?: ?string, notes?: ?string}>  $rows  Canonical role rows in display order.
-     * @param  list<string>|null  $roleCodes  Roles managed by this sync; other roles are preserved. Null manages every non-organizer role.
+     * @param  list<mixed>  $rows  Canonical role rows in display order.
+     * @param  list<mixed>|null  $roleCodes  Roles managed by this sync; other roles are preserved. Null manages every non-organizer role.
      */
     public function handle(Event | EventOccurrence | EventSession $scope, array $rows, ?array $roleCodes = null): int
     {
@@ -88,7 +88,7 @@ final class SyncEventInvolvementsAction
     }
 
     /**
-     * @param  list<array<string, mixed>>  $rows
+     * @param  list<mixed>  $rows
      * @param  list<string>|null  $roleFilter
      * @return list<array{role_code: string, involveable_type: ?string, involveable_id: ?string, display_name: ?string, visibility: string, status: string, notes: ?string}>
      */

@@ -52,7 +52,7 @@ final class SyncPrimaryEventOccurrenceAction
                 throw new InvalidArgumentException('The configured events model must extend the Catalog Event model.');
             }
 
-            if (array_key_exists('schedule_kind', $attributes) && $attributes['schedule_kind'] !== null) {
+            if (array_key_exists('schedule_kind', $attributes)) {
                 $event->schedule_kind = $this->resolveScheduleKind($attributes['schedule_kind']);
                 if (! $event->save()) {
                     throw new RuntimeException('Event schedule persistence was cancelled.');
@@ -178,8 +178,12 @@ final class SyncPrimaryEventOccurrenceAction
             return $candidate;
         }
 
-        if ($occurrence instanceof EventOccurrence && is_string($occurrence->timezone) && $occurrence->timezone !== '') {
-            return $occurrence->timezone;
+        if ($occurrence instanceof EventOccurrence) {
+            $occurrenceTimezone = $occurrence->getAttribute('timezone');
+
+            if (is_string($occurrenceTimezone) && $occurrenceTimezone !== '') {
+                return $occurrenceTimezone;
+            }
         }
 
         if (is_string($event->timezone ?? null) && $event->timezone !== '') {
@@ -199,9 +203,7 @@ final class SyncPrimaryEventOccurrenceAction
             return null;
         }
 
-        return $endsAt instanceof CarbonImmutable
-            ? $endsAt
-            : CarbonImmutable::createFromInterface($endsAt);
+        return $endsAt;
     }
 
     private function scheduleChanged(
@@ -210,7 +212,7 @@ final class SyncPrimaryEventOccurrenceAction
         ?CarbonImmutable $effectiveEndsAt,
         string $timezone,
     ): bool {
-        if ((int) $occurrence->starts_at?->timestamp !== $startsAt->timestamp) {
+        if ((int) $occurrence->starts_at->timestamp !== $startsAt->timestamp) {
             return true;
         }
 

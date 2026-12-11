@@ -185,7 +185,7 @@ final class IssueEventRegistrationPassesAction implements EventPassIssuanceServi
      */
     private function holderAttributes(string $registrationId, int $quantity, int $offset): array
     {
-        $holders = array_values(array_filter(array_map(
+        $holders = array_map(
             static fn (EventRegistrationParticipantData $participant): array => array_filter([
                 'holder_type' => $participant->morphClass,
                 'holder_id' => $participant->id,
@@ -193,7 +193,7 @@ final class IssueEventRegistrationPassesAction implements EventPassIssuanceServi
                 'email' => $participant->email,
             ], static fn (mixed $value): bool => $value !== null),
             $this->registrations->participantsForRegistration($registrationId),
-        )));
+        );
 
         if ($holders === [] || $quantity < 1) {
             return [];

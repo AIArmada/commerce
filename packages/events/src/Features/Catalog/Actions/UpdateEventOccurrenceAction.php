@@ -88,7 +88,7 @@ final class UpdateEventOccurrenceAction
                 ScheduleLifecycle::assertTimezone($allowed['timezone']);
             }
 
-            if ($endsAt instanceof CarbonImmutable && $startsAt instanceof CarbonImmutable && $endsAt->lessThanOrEqualTo($startsAt)) {
+            if ($endsAt instanceof CarbonImmutable && $endsAt->lessThanOrEqualTo($startsAt)) {
                 throw new InvalidArgumentException('Occurrence end time must be after the start time.');
             }
 

@@ -10,6 +10,7 @@ use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\Models\EventTemplate;
 use AIArmada\Events\Features\Catalog\Models\EventTemplateItem;
 use AIArmada\Events\Platform\EventWriteGuard;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -183,7 +184,7 @@ final class SaveEventTemplateAction
     {
         return [
             'title' => $occurrence->title,
-            'starts_at' => $occurrence->starts_at?->toIso8601String(),
+            'starts_at' => $occurrence->starts_at->toIso8601String(),
             'ends_at' => $occurrence->ends_at?->toIso8601String(),
             'timezone' => $occurrence->timezone,
             'visibility' => $occurrence->visibility,
@@ -201,13 +202,16 @@ final class SaveEventTemplateAction
      */
     private function sessionPayload(EventSession $session): array
     {
+        $startsAt = $session->getAttribute('starts_at');
+        $endsAt = $session->getAttribute('ends_at');
+
         return [
             'title' => $session->title,
             'sort_order' => $session->sort_order,
             'summary' => $session->summary,
             'description' => $session->description,
-            'starts_at' => $session->starts_at?->toIso8601String(),
-            'ends_at' => $session->ends_at?->toIso8601String(),
+            'starts_at' => $startsAt instanceof CarbonImmutable ? $startsAt->toIso8601String() : null,
+            'ends_at' => $endsAt instanceof CarbonImmutable ? $endsAt->toIso8601String() : null,
             'timezone' => $session->timezone,
             'visibility' => $session->visibility,
             'delivery_mode' => $session->delivery_mode,

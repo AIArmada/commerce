@@ -356,7 +356,7 @@ final class DefaultEventTemplateService implements EventTemplateService
         $this->assertOverridesSafe($overrides);
 
         return array_merge(
-            is_array($template->payload) ? $template->payload : [],
+            $template->payload ?? [],
             Arr::only($overrides, $allowed),
         );
     }

@@ -8,7 +8,7 @@ use InvalidArgumentException;
 
 final readonly class RegistrationCheckoutMetadata
 {
-    /** @param  array<string, mixed>  $agreement */
+    /** @param  array<array-key, mixed>  $agreement */
     public function __construct(public string $batchId, public array $agreement)
     {
         if (mb_trim($batchId) === '' || mb_strlen($batchId) > 255) {

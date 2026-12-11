@@ -9,7 +9,6 @@ use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -28,9 +27,9 @@ final class BatchCreateOccurrencesAction
      * Ensure multiple occurrences exist on an event, optionally creating
      * ticket types for each from a shared template.
      *
-     * @param  array<int, array<string, mixed>>  $occurrences  Per-occurrence attributes.
-     *                                                         Each entry supports all EnsureOccurrenceAction fields
-     *                                                         plus optional overrides for ticket type creation ('code', 'price', etc.).
+     * @param  array<int, mixed>  $occurrences  Per-occurrence attributes.
+     *                                          Each entry supports all EnsureOccurrenceAction fields
+     *                                          plus optional overrides for ticket type creation ('code', 'price', etc.).
      * @param  array<string, mixed>|null  $ticketTypeTemplate  When set, a ticket type is created for each
      *                                                         occurrence. Values here serve as defaults;
      *                                                         per-occurrence attributes override them.
@@ -95,11 +94,7 @@ final class BatchCreateOccurrencesAction
 
     private function defaultCode(EventOccurrence $occurrence): string
     {
-        $startsAt = $occurrence->starts_at;
-
-        $datePart = $startsAt instanceof CarbonImmutable
-            ? $startsAt->format('Ymd')
-            : (is_string($startsAt) ? str_replace('-', '', $startsAt) : $occurrence->getKey());
+        $datePart = $occurrence->starts_at->format('Ymd');
 
         return sprintf('ticket-%s', $datePart);
     }

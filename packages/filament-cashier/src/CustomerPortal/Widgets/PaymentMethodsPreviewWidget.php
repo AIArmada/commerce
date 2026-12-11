@@ -6,7 +6,6 @@ namespace AIArmada\FilamentCashier\CustomerPortal\Widgets;
 
 use AIArmada\Cashier\Queries\CustomerPaymentMethodsQuery;
 use Filament\Widgets\Widget;
-use Illuminate\Database\Eloquent\Model;
 
 final class PaymentMethodsPreviewWidget extends Widget
 {
@@ -28,6 +27,6 @@ final class PaymentMethodsPreviewWidget extends Widget
             return [];
         }
 
-        return $user instanceof Model ? app(CustomerPaymentMethodsQuery::class)->defaults($user) : [];
+        return app(CustomerPaymentMethodsQuery::class)->defaults($user);
     }
 }

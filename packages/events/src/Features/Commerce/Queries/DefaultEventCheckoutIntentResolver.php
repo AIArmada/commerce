@@ -74,7 +74,7 @@ final class DefaultEventCheckoutIntentResolver implements EventCheckoutIntentRes
      */
     private function participantsPayload(string $registrationId): array
     {
-        return array_values(array_map(
+        return array_map(
             static fn (EventRegistrationParticipantData $participant): array => array_filter([
                 'name' => $participant->name,
                 'email' => $participant->email,
@@ -92,6 +92,6 @@ final class DefaultEventCheckoutIntentResolver implements EventCheckoutIntentRes
                 'is_primary' => $participant->isPrimary,
             ], static fn (mixed $value): bool => $value !== null),
             $this->registrations->participantsForRegistration($registrationId),
-        ));
+        );
     }
 }

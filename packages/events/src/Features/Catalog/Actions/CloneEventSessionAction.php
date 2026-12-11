@@ -40,7 +40,7 @@ final class CloneEventSessionAction
             $startsAt = $options['starts_at'] ?? $session->starts_at;
             $endsAt = array_key_exists('ends_at', $options) ? $options['ends_at'] : $session->ends_at;
 
-            if ($startsAt !== null && $endsAt !== null && CarbonImmutable::parse($endsAt)->lessThanOrEqualTo(CarbonImmutable::parse($startsAt))) {
+            if ($endsAt !== null && CarbonImmutable::parse($endsAt)->lessThanOrEqualTo(CarbonImmutable::parse($startsAt))) {
                 throw new InvalidArgumentException('Session end time must be after the start time.');
             }
 
