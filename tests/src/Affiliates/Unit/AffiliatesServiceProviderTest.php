@@ -6,6 +6,7 @@ use AIArmada\AffiliateNetwork\AffiliateNetworkServiceProvider;
 use AIArmada\Affiliates\AffiliatesServiceProvider;
 use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
 use AIArmada\Affiliates\Events\AffiliateProgramJoined;
+use AIArmada\Affiliates\Features;
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Listeners\IncrementAffiliateLinkClicks;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Listeners\VoucherIntegrationRegistrar;
@@ -25,12 +26,48 @@ use AIArmada\Links\Events\LinkClicked;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
 use AIArmada\Orders\Models\Order;
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Event;
 
 afterEach(function (): void {
     Mockery::close();
+});
+
+it('registers every canonical affiliate morph alias during application boot', function (): void {
+    $expected = [
+        'affiliate' => Features\Identity\Models\Affiliate::class,
+        'affiliate_attribution' => Features\Attribution\Models\AffiliateAttribution::class,
+        'affiliate_balance' => Features\Conversions\Models\AffiliateBalance::class,
+        'affiliate_commission_promotion' => Features\Commissions\Models\AffiliateCommissionPromotion::class,
+        'affiliate_commission_rule' => Features\Commissions\Models\AffiliateCommissionRule::class,
+        'affiliate_commission_template' => Features\Commissions\Models\AffiliateCommissionTemplate::class,
+        'affiliate_conversion' => Features\Conversions\Models\AffiliateConversion::class,
+        'affiliate_daily_stat' => Features\Reporting\Models\AffiliateDailyStat::class,
+        'affiliate_fraud_signal' => Features\Fraud\Models\AffiliateFraudSignal::class,
+        'affiliate_link' => Features\Attribution\Models\AffiliateLink::class,
+        'affiliate_upline' => Features\Upline\Models\AffiliateUpline::class,
+        'affiliate_payout' => Features\Payouts\Models\AffiliatePayout::class,
+        'affiliate_payout_event' => Features\Payouts\Models\AffiliatePayoutEvent::class,
+        'affiliate_payout_hold' => Features\Payouts\Models\AffiliatePayoutHold::class,
+        'affiliate_payout_method' => Features\Payouts\Models\AffiliatePayoutMethod::class,
+        'affiliate_program' => Features\Programs\Models\AffiliateProgram::class,
+        'affiliate_program_creative' => Features\Programs\Models\AffiliateProgramCreative::class,
+        'affiliate_program_membership' => Features\Programs\Models\AffiliateProgramMembership::class,
+        'affiliate_program_tier' => Features\Programs\Models\AffiliateProgramTier::class,
+        'affiliate_rank' => Features\Upline\Models\AffiliateRank::class,
+        'affiliate_rank_history' => Features\Upline\Models\AffiliateRankHistory::class,
+        'affiliate_support_message' => Features\Support\Models\AffiliateSupportMessage::class,
+        'affiliate_support_ticket' => Features\Support\Models\AffiliateSupportTicket::class,
+        'affiliate_tax_document' => Features\Tax\Models\AffiliateTaxDocument::class,
+        'affiliate_touchpoint' => Features\Attribution\Models\AffiliateTouchpoint::class,
+        'affiliate_volume_tier' => Features\Commissions\Models\AffiliateVolumeTier::class,
+    ];
+
+    foreach ($expected as $alias => $model) {
+        expect(Relation::getMorphedModel($alias))->toBe($model);
+    }
 });
 
 it('registers voucher and cart-condition integrations when their features are enabled', function (): void {

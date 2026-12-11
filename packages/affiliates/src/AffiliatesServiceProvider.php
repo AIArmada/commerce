@@ -30,36 +30,10 @@ use AIArmada\Affiliates\Features\Attribution\EntryPoints\Listeners\VoucherIntegr
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\CaptureAffiliateReferralFromPath;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\HydratePublicAffiliateReferralContext;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\TrackAffiliateCookie;
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
-use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionPromotion;
-use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
-use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionTemplate;
-use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionRegistration;
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\AutoApproveOpenAffiliate;
 use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\NotifyConversionRecorded;
 use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\NotifyProgramJoined;
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutEvent;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutHold;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutMethod;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramCreative;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramTier;
-use AIArmada\Affiliates\Features\Reporting\Models\AffiliateDailyStat;
-use AIArmada\Affiliates\Features\Support\Models\AffiliateSupportMessage;
-use AIArmada\Affiliates\Features\Support\Models\AffiliateSupportTicket;
-use AIArmada\Affiliates\Features\Tax\Models\AffiliateTaxDocument;
-use AIArmada\Affiliates\Features\Upline\Models\AffiliateRank;
-use AIArmada\Affiliates\Features\Upline\Models\AffiliateRankHistory;
-use AIArmada\Affiliates\Features\Upline\Models\AffiliateUpline;
 use AIArmada\Affiliates\Support\Integrations\CartBridge;
 use AIArmada\Cart\Conditions\ConditionProviderRegistry;
 use AIArmada\Cart\Runtime\CartManagerInterface;
@@ -67,7 +41,6 @@ use AIArmada\CommerceSupport\Support\SettingsMigrationPath;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Cookie\Middleware\EncryptCookies;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
@@ -84,16 +57,7 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
             ->hasConfigFile('affiliates')
             ->hasViews('affiliates')
             ->runsMigrations()
-            ->discoversMigrations()
-            ->hasCommands([
-                Features\Commissions\EntryPoints\Console\AwardPerformanceBonusesCommand::class,
-                Features\Programs\EntryPoints\Console\RetryCreativeAssetCleanupCommand::class,
-                Features\Payouts\EntryPoints\Console\ExportAffiliatePayoutCommand::class,
-                Features\Reporting\EntryPoints\Commands\AggregateDailyStatsCommand::class,
-                Features\Upline\EntryPoints\Console\ProcessRankUpgradesCommand::class,
-                Features\Payouts\EntryPoints\Console\ProcessScheduledPayoutsCommand::class,
-                Features\Conversions\EntryPoints\Console\ProcessCommissionMaturityCommand::class,
-            ]);
+            ->discoversMigrations();
     }
 
     public function packageRegistered(): void
@@ -138,7 +102,6 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
-        $this->registerMorphMap();
         $this->loadRoutesFrom(__DIR__ . '/Features/Identity/Routes/api.php');
         $this->loadRoutesFrom(__DIR__ . '/Features/Programs/Routes/api.php');
 
@@ -175,38 +138,6 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
             $this->registerCookieTrackingMiddleware();
         }
 
-    }
-
-    private function registerMorphMap(): void
-    {
-        Relation::morphMap([
-            'affiliate' => Affiliate::class,
-            'affiliate_attribution' => AffiliateAttribution::class,
-            'affiliate_balance' => AffiliateBalance::class,
-            'affiliate_commission_promotion' => AffiliateCommissionPromotion::class,
-            'affiliate_commission_rule' => AffiliateCommissionRule::class,
-            'affiliate_commission_template' => AffiliateCommissionTemplate::class,
-            'affiliate_conversion' => AffiliateConversion::class,
-            'affiliate_daily_stat' => AffiliateDailyStat::class,
-            'affiliate_fraud_signal' => AffiliateFraudSignal::class,
-            'affiliate_link' => AffiliateLink::class,
-            'affiliate_upline' => AffiliateUpline::class,
-            'affiliate_payout' => AffiliatePayout::class,
-            'affiliate_payout_event' => AffiliatePayoutEvent::class,
-            'affiliate_payout_hold' => AffiliatePayoutHold::class,
-            'affiliate_payout_method' => AffiliatePayoutMethod::class,
-            'affiliate_program' => AffiliateProgram::class,
-            'affiliate_program_creative' => AffiliateProgramCreative::class,
-            'affiliate_program_membership' => AffiliateProgramMembership::class,
-            'affiliate_program_tier' => AffiliateProgramTier::class,
-            'affiliate_rank' => AffiliateRank::class,
-            'affiliate_rank_history' => AffiliateRankHistory::class,
-            'affiliate_support_message' => AffiliateSupportMessage::class,
-            'affiliate_support_ticket' => AffiliateSupportTicket::class,
-            'affiliate_tax_document' => AffiliateTaxDocument::class,
-            'affiliate_touchpoint' => AffiliateTouchpoint::class,
-            'affiliate_volume_tier' => AffiliateVolumeTier::class,
-        ]);
     }
 
     /**

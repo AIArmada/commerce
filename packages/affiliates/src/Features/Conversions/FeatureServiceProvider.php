@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Conversions;
 
 use AIArmada\Affiliates\Contracts\MerchantLedger;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\ServiceProvider;
 
 final class FeatureServiceProvider extends ServiceProvider
@@ -35,5 +36,19 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(Api\PayoutReservation::class, Actions\ReservePayoutFunds::class);
         $app->bind(Api\PayoutConversionSettlement::class, Actions\SettlePayoutConversions::class);
         $app->scoped(MerchantLedger::class, Actions\ExternalConversionLedger::class);
+    }
+
+    public function boot(): void
+    {
+        Relation::morphMap([
+            'affiliate_balance' => Models\AffiliateBalance::class,
+            'affiliate_conversion' => Models\AffiliateConversion::class,
+        ]);
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                EntryPoints\Console\ProcessCommissionMaturityCommand::class,
+            ]);
+        }
     }
 }
