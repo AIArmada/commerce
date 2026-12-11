@@ -7,6 +7,9 @@
     "table:inventory_batches"
   ],
   "exports": [
+    "Actions/DeleteTraceabilityRecord.php",
+    "Actions/RegisterTraceability.php",
+    "Actions/UpdateTraceabilityDetails.php",
     "FeatureServiceProvider.php",
     "Models/InventoryBatch.php",
     "Models/InventorySerial.php",

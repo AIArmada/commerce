@@ -221,11 +221,11 @@ final class InteractionRuleScanner
      */
     public function defaultSourcePaths(): array
     {
-        $paths = array_values(array_filter([
+        $paths = array_filter([
             base_path('resources/views'),
             base_path('app/Livewire'),
             base_path('app/Livewire/Volt'),
-        ], static fn (string $path): bool => $path !== ''));
+        ], static fn (string $path): bool => $path !== '');
 
         usort($paths, static fn (string $left, string $right): int => mb_strlen($left) <=> mb_strlen($right));
 

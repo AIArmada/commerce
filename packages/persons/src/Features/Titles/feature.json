@@ -8,6 +8,11 @@
         "table:title_issuers"
     ],
     "exports": [
+        "Actions/AssignTitleAction.php",
+        "Actions/DeleteTitle.php",
+        "Actions/DeleteTitleIssuer.php",
+        "Actions/ReorderTitleAction.php",
+        "Actions/SaveTitleIssuer.php",
         "FeatureServiceProvider.php",
         "Models/Title.php",
         "Models/TitleAssignment.php",
