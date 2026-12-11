@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentVouchers\Integrations\FilamentCartBridge;
 use AIArmada\FilamentVouchers\Support\ConditionTargetPreset;
-use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
 use AIArmada\FilamentVouchers\Support\OwnerTypeRegistry;
 use AIArmada\Vouchers\Data\VoucherType;
