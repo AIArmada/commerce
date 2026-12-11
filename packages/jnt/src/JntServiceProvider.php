@@ -14,6 +14,7 @@ use AIArmada\Jnt\Contracts\TrackingReader;
 use AIArmada\Jnt\Contracts\WaybillWriter;
 use AIArmada\Jnt\Drivers\HttpCarrierTransportFactory;
 use AIArmada\Jnt\Drivers\JntShippingDriver;
+use AIArmada\Jnt\Drivers\JntShippingStatusMapper;
 use AIArmada\Jnt\Drivers\LocalWaybillWriter;
 use AIArmada\Jnt\EntryPoints\Cart\JntShippingCalculator;
 use AIArmada\Jnt\EntryPoints\Commands\Health\HealthCheckCommand;
@@ -35,6 +36,7 @@ use AIArmada\Jnt\Features\Tracking\Support\JntStatusMapper;
 use AIArmada\Jnt\Features\Tracking\Support\WebhookService;
 use AIArmada\Jnt\Services\JntExpressService;
 use AIArmada\Jnt\Support\StatusMappingStrategyRegistry;
+use AIArmada\Shipping\Contracts\StatusMapperInterface;
 use AIArmada\Shipping\ShippingManager;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Event;
@@ -249,6 +251,10 @@ class JntServiceProvider extends PackageServiceProvider
                 fn (): JntShippingCalculator => new JntShippingCalculator
             );
 
+        }
+
+        if (interface_exists(StatusMapperInterface::class)) {
+            $this->app->singleton(JntShippingStatusMapper::class);
         }
 
         if (class_exists(ShippingManager::class)) {
