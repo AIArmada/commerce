@@ -312,6 +312,7 @@ class FulfillmentQueue extends Page implements HasTable
 
         $handler = app(FulfillmentHandler::class);
 
+        /** @var mixed $handler */
         return $handler instanceof FulfillmentHandler ? $handler->availableCarriers() : [];
     }
 

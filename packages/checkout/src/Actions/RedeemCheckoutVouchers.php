@@ -49,7 +49,7 @@ final readonly class RedeemCheckoutVouchers
                 throw new InvalidArgumentException('Voucher commitments require an exact voucher identity.');
             }
 
-            $currency = is_string($session->currency) && $session->currency !== ''
+            $currency = $session->currency !== ''
                 ? $session->currency
                 : null;
 

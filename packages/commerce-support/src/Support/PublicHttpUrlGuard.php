@@ -157,7 +157,7 @@ final class PublicHttpUrlGuard
         $validated = [];
 
         foreach ($addresses as $address) {
-            if (! is_string($address) || ! $this->isPublicIp($address)) {
+            if (! $this->isPublicIp($address)) {
                 throw new InvalidArgumentException('Outbound URL host must resolve exclusively to public IP addresses.');
             }
 
@@ -221,7 +221,7 @@ final class PublicHttpUrlGuard
         $ip = null;
 
         foreach ($addresses as $address) {
-            if (is_string($address) && filter_var($address, FILTER_VALIDATE_IP) !== false) {
+            if (filter_var($address, FILTER_VALIDATE_IP) !== false) {
                 $ip = $address;
 
                 break;

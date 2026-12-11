@@ -33,6 +33,7 @@ final class AssertEventTicketTypePricingConsistencyAction
             return;
         }
 
+        /** @var Model|null $ticketable */
         $ticketable = $ticketType->ticketable;
 
         if (! $ticketable instanceof Model) {
