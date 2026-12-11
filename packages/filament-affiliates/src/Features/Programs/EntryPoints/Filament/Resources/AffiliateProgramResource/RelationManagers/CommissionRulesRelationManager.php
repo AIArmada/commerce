@@ -112,7 +112,11 @@ final class CommissionRulesRelationManager extends RelationManager
                         }
                     }
 
-                    if (class_exists(TicketType::class)) {
+                    if (class_exists(TicketType::class)
+                        && class_exists(Event::class)
+                        && class_exists(EventOccurrence::class)
+                        && class_exists(EventSession::class)
+                        && class_exists(EventTicketScope::class)) {
                         $ticketTypes = TicketType::query()
                             ->where('status', 'active')
                             ->whereHasMorph('ticketable', [
