@@ -9,7 +9,7 @@ use AIArmada\Links\Support\LinkAttributes;
 
 final readonly class BuildLinkDestination
 {
-    /** @param array<string, mixed> $incomingQuery */
+    /** @param array<array-key, mixed> $incomingQuery */
     public function handle(Link $link, array $incomingQuery): string
     {
         $destinationParts = explode('#', $link->destination_url, 2);

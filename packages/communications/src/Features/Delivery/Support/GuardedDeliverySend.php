@@ -81,7 +81,7 @@ final class GuardedDeliverySend
             return null;
         }
 
-        if ($delivery->status instanceof DeliveryStatus && in_array($delivery->status, [
+        if (in_array($delivery->status, [
             DeliveryStatus::Pending,
             DeliveryStatus::Scheduled,
             DeliveryStatus::Queued,
@@ -383,14 +383,13 @@ final class GuardedDeliverySend
 
     private static function isSendable(Communication $communication): bool
     {
-        return $communication->status instanceof CommunicationStatus
-            && in_array($communication->status, [
-                CommunicationStatus::Draft,
-                CommunicationStatus::Scheduled,
-                CommunicationStatus::Queued,
-                CommunicationStatus::Processing,
-                CommunicationStatus::PartiallyCompleted,
-            ], true);
+        return in_array($communication->status, [
+            CommunicationStatus::Draft,
+            CommunicationStatus::Scheduled,
+            CommunicationStatus::Queued,
+            CommunicationStatus::Processing,
+            CommunicationStatus::PartiallyCompleted,
+        ], true);
     }
 
     private static function restoreCancel(CommunicationDelivery $delivery, Communication $communication): void

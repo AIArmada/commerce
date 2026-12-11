@@ -35,12 +35,14 @@ final class CheckoutCartResolver
             return null;
         }
 
-        if (! is_string($session->cart_id) || mb_trim($session->cart_id) === '') {
+        $cartId = $session->getAttribute('cart_id');
+
+        if (! is_string($cartId) || mb_trim($cartId) === '') {
             return null;
         }
 
         $cartManager = app(CartManagerInterface::class);
 
-        return $cartManager->getById($session->cart_id);
+        return $cartManager->getById($cartId);
     }
 }

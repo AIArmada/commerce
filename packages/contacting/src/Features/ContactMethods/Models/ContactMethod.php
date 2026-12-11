@@ -181,14 +181,14 @@ final class ContactMethod extends Model
 
     private function applyDefaultFlags(): void
     {
-        if ($this->is_public === null) {
+        if ($this->getAttribute('is_public') === null) {
             $this->is_public = match (mb_strtolower((string) $this->type)) {
                 'email', 'phone', 'mobile', 'whatsapp', 'fax' => false,
                 default => (bool) config('contacting.defaults.public_by_default', true),
             };
         }
 
-        if ($this->is_verified === null) {
+        if ($this->getAttribute('is_verified') === null) {
             $this->is_verified = (bool) config('contacting.defaults.verified_by_default', false);
         }
     }

@@ -83,7 +83,7 @@ class VariantsTable
 
     private static function experimentName(Variant $record): string
     {
-        if ($record->relationLoaded('experiment') && $record->experiment instanceof Experiment) {
+        if ($record->relationLoaded('experiment') && $record->getRelation('experiment') instanceof Experiment) {
             return (string) $record->experiment->name;
         }
 

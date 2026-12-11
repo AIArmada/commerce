@@ -46,7 +46,9 @@ class SeatHold extends Model
     protected static function booted(): void
     {
         static::creating(function (SeatHold $hold): void {
-            if ($hold->seat_id === null || $hold->seat_id === '') {
+            $seatId = $hold->getAttribute('seat_id');
+
+            if ($seatId === null || $seatId === '') {
                 throw new InvalidArgumentException('A hold requires a seat_id.');
             }
 
@@ -54,7 +56,7 @@ class SeatHold extends Model
                 throw new InvalidArgumentException('Held-by type and id must both be present or both be null.');
             }
 
-            if (! ModelResolver::seatClass()::query()->whereKey($hold->seat_id)->exists()) {
+            if (! ModelResolver::seatClass()::query()->whereKey($seatId)->exists()) {
                 throw new InvalidArgumentException('The hold references a seat that does not exist in the current scope.');
             }
         });

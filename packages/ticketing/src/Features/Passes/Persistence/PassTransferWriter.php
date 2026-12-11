@@ -170,7 +170,7 @@ final readonly class PassTransferWriter implements PassTransferServiceInterface
             return;
         }
 
-        if ($newHolder->pass_id !== null && (string) $newHolder->pass_id !== (string) $pass->getKey()) {
+        if ($newHolder->getAttribute('pass_id') !== null && (string) $newHolder->getAttribute('pass_id') !== (string) $pass->getKey()) {
             throw new InvalidArgumentException('The holder already belongs to a different pass.');
         }
 
