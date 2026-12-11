@@ -6,6 +6,7 @@ use AIArmada\Commerce\Tests\FilamentTestCase;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\FilamentVouchers\Integrations\FilamentCartBridge;
 use AIArmada\FilamentVouchers\Support\ConditionTargetPreset;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
 use AIArmada\FilamentVouchers\Support\OwnerTypeRegistry;
 use AIArmada\Vouchers\Data\VoucherType;
@@ -199,11 +200,11 @@ it('formats money with Akaunting Money', function (): void {
 });
 
 it('formats percentages correctly', function (): void {
-    expect(MoneyHelper::formatPercentage(1000))->toBe('10%');
-    expect(MoneyHelper::formatPercentage(1050))->toBe('10.5%');
-    expect(MoneyHelper::formatPercentage(2575))->toBe('25.75%');
-    expect(MoneyHelper::formatPercentage(100))->toBe('1%');
-    expect(MoneyHelper::formatPercentage(0))->toBe('0%');
+    expect(MoneyFormatter::formatBasisPoints(1000))->toBe('10%');
+    expect(MoneyFormatter::formatBasisPoints(1050))->toBe('10.5%');
+    expect(MoneyFormatter::formatBasisPoints(2575))->toBe('25.75%');
+    expect(MoneyFormatter::formatBasisPoints(100))->toBe('1%');
+    expect(MoneyFormatter::formatBasisPoints(0))->toBe('0%');
 });
 
 it('provides default currency from config', function (): void {

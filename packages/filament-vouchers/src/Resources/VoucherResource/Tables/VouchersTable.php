@@ -7,6 +7,7 @@ namespace AIArmada\FilamentVouchers\Resources\VoucherResource\Tables;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\FilamentVouchers\Resources\VoucherResource;
 use AIArmada\FilamentVouchers\Support\ConditionTargetDisplay;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherDeletion;
@@ -93,7 +94,7 @@ final class VouchersTable
                         $type = $rawType instanceof VoucherType ? $rawType : VoucherType::from((string) $rawType);
 
                         if ($type === VoucherType::Percentage) {
-                            return MoneyHelper::formatPercentage((int) $state);
+                            return MoneyFormatter::formatBasisPoints((int) $state);
                         }
 
                         return MoneyHelper::formatMoney((int) $state, (string) $record->currency);

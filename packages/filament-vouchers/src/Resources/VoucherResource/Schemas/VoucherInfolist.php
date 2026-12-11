@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\FilamentAffiliates\Features\Programs\Api\ProgramAdminLinks;
 use AIArmada\FilamentVouchers\Support\ConditionTargetDisplay;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
@@ -186,7 +187,7 @@ final class VoucherInfolist
                                     static fn ($record): string => $record->affiliate_commission_value !== null
                                         ? (
                                             $record->affiliate_commission_type === CommissionType::Percentage
-                                                ? MoneyHelper::formatPercentage((int) $record->affiliate_commission_value)
+                                                ? MoneyFormatter::formatBasisPoints((int) $record->affiliate_commission_value)
                                                 : MoneyHelper::formatMoney((int) $record->affiliate_commission_value, (string) $record->currency)
                                         )
                                         : '—'

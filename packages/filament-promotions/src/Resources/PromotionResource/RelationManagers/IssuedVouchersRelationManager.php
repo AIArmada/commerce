@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentPromotions\Resources\PromotionResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\FilamentVouchers\Support\MoneyHelper;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Promotions\Models\Promotion;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
@@ -67,10 +67,10 @@ final class IssuedVouchersRelationManager extends RelationManager
                         $type = $rawType instanceof VoucherType ? $rawType : VoucherType::from((string) $rawType);
 
                         if ($type === VoucherType::Percentage) {
-                            return MoneyHelper::formatPercentage((int) $state);
+                            return MoneyFormatter::formatBasisPoints((int) $state);
                         }
 
-                        return MoneyHelper::formatMoney((int) $state, (string) $record->currency);
+                        return MoneyFormatter::formatMinor((int) $state, (string) $record->currency);
                     })
                     ->alignEnd(),
 
