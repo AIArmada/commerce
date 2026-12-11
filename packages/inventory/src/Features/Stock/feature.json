@@ -12,6 +12,9 @@
         "Models/InventoryLevel.php",
         "Models/InventoryLocation.php",
         "Models/InventoryMovement.php",
+        "Queries/FulfillmentLocationService.php",
+        "Queries/MovementAnalysisReport.php",
+        "Queries/StockLevelReport.php",
         "Services/InventoryService.php"
     ]
 }

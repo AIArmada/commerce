@@ -6,6 +6,7 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
+        "Queries/ImpersonationScopeGuard.php",
         "Support/BackToUrlSanitizer.php"
     ]
 }

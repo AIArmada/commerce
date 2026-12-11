@@ -7,6 +7,7 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
-        "Models/SeatAllocation.php"
+        "Models/SeatAllocation.php",
+        "Models/SeatHold.php"
     ]
 }

@@ -10,9 +10,10 @@
         "table:role_has_permissions"
     ],
     "exports": [
+        "Concerns/ScopesAuthzTenancy.php",
         "FeatureServiceProvider.php",
+        "Models/AuthzScope.php",
         "Models/Permission.php",
-        "Models/Role.php",
-        "Models/AuthzScope.php"
+        "Models/Role.php"
     ]
 }

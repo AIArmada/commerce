@@ -13,6 +13,7 @@
         "FeatureServiceProvider.php",
         "Models/Seat.php",
         "Models/SeatMap.php",
-        "Models/SeatSection.php"
+        "Models/SeatSection.php",
+        "Queries/ResolveSeatMapForHostAction.php"
     ]
 }
