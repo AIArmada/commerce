@@ -9,6 +9,8 @@
     "table:event_registration_questions"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/EventRegistration.php",
+    "Models/EventRegistrationParticipant.php"
   ]
 }

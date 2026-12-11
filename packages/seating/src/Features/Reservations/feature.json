@@ -6,6 +6,7 @@
         "table:seat_allocations"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/SeatAllocation.php"
     ]
 }

@@ -10,6 +10,7 @@
     "exports": [
         "FeatureServiceProvider.php",
         "Models/SeatMap.php",
-        "Models/SeatSection.php"
+        "Models/SeatSection.php",
+        "Models/Seat.php"
     ]
 }

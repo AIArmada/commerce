@@ -34,6 +34,7 @@
     "FeatureServiceProvider.php",
     "Models/Event.php",
     "Models/EventOccurrence.php",
-    "Models/EventSession.php"
+    "Models/EventSession.php",
+    "Models/EventTemplate.php"
   ]
 }

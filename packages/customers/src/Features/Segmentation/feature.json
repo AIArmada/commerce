@@ -9,6 +9,7 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
-        "Models/Segment.php"
+        "Models/Segment.php",
+        "Models/CustomerGroup.php"
     ]
 }
