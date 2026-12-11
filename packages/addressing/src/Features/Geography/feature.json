@@ -16,6 +16,12 @@
     "exports": [
         "FeatureServiceProvider.php",
         "Models/AddressArea.php",
-        "Models/AddressCountry.php"
+        "Models/AddressCountry.php",
+        "Models/City.php",
+        "Models/State.php",
+        "Models/AddressAreaName.php",
+        "Models/AddressAreaRelationship.php",
+        "Models/AddressAreaRole.php",
+        "Models/AddressAreaStateLink.php"
     ]
 }
