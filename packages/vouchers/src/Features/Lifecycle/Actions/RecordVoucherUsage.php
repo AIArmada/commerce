@@ -204,7 +204,7 @@ final class RecordVoucherUsage implements VoucherUsageRecorder
 
     private function assertCurrencyMatches(VoucherModel $voucher, Money $discountAmount): void
     {
-        $voucherCurrency = $voucher->currency;
+        $voucherCurrency = $voucher->getAttribute('currency');
 
         if (! is_string($voucherCurrency) || $voucherCurrency === '') {
             return;

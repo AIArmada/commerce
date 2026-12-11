@@ -143,7 +143,7 @@ final class CreateChipSubscription implements CreateSubscription
                 $subscriptionItem->save();
             }
 
-            if ($couponId !== null && $voucherId !== null && $couponDiscount > 0) {
+            if ($couponDiscount > 0) {
                 $this->recordCouponUsage($subscription, $couponId, $voucherId, $couponDiscount, $owner);
             }
 

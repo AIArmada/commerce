@@ -7,7 +7,6 @@ namespace AIArmada\Persons\Features\Identity\Queries;
 use AIArmada\Persons\Data\PersonData;
 use AIArmada\Persons\Data\PersonNameData;
 use AIArmada\Persons\Enums\Gender;
-use AIArmada\Persons\Enums\PersonStatus;
 use AIArmada\Persons\Features\Identity\Models\PersonName;
 use AIArmada\Persons\Models\Person;
 
@@ -23,7 +22,7 @@ final readonly class PersonDataMapper
             gender: $person->gender instanceof Gender ? $person->gender->value : null,
             nationality_country_id: $person->nationality_country_id,
             slug: $person->slug,
-            status: $person->status instanceof PersonStatus ? $person->status->value : null,
+            status: $person->status->value,
             formatted_name: $person->formatted_name,
         );
     }

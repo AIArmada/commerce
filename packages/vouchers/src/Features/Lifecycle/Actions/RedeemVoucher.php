@@ -83,9 +83,10 @@ final class RedeemVoucher implements VoucherRedemption
         /** @var VoucherModel $voucher */
         $currency = $this->resolveMoneyCurrency($currency, $voucher);
 
-        $voucherType = $voucher->type instanceof VoucherType
-            ? $voucher->type
-            : VoucherType::tryFrom((string) $voucher->type);
+        $rawVoucherType = $voucher->getAttribute('type');
+        $voucherType = $rawVoucherType instanceof VoucherType
+            ? $rawVoucherType
+            : VoucherType::tryFrom((string) $rawVoucherType);
 
         $order = $this->resolveOrder($orderId, $voucher);
         $redeemedBy = $order !== null && $order->customer_type !== null && $order->customer_id !== null

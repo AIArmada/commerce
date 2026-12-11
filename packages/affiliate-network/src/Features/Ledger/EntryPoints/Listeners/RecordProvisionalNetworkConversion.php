@@ -16,7 +16,6 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordOrderAttribution;
 use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
 use Carbon\CarbonImmutable;
-use Illuminate\Http\Request;
 use Throwable;
 
 final class RecordProvisionalNetworkConversion
@@ -116,10 +115,6 @@ final class RecordProvisionalNetworkConversion
         }
 
         $request = request();
-
-        if (! $request instanceof Request) {
-            return null;
-        }
 
         $cookieName = (string) config('affiliate-network.cookies.name', 'affiliate_network_link');
         $cookieValue = $request->cookie($cookieName);

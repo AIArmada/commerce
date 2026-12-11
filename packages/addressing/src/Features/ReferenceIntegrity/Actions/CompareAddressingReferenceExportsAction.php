@@ -35,10 +35,6 @@ final readonly class CompareAddressingReferenceExportsAction
             $rightKey = $right === null ? null : ReferenceExportContract::sortKey($right['type'], $right['key']);
             $targetKey = $leftKey === null ? $rightKey : ($rightKey === null || strcmp($leftKey, $rightKey) <= 0 ? $leftKey : $rightKey);
 
-            if (! is_string($targetKey)) {
-                throw new InvalidArgumentException('Reference comparison could not determine the next identity.');
-            }
-
             $leftGroup = $leftKey === $targetKey ? $this->consumeGroup($before, $left, $targetKey) : [];
             $rightGroup = $rightKey === $targetKey ? $this->consumeGroup($after, $right, $targetKey) : [];
 

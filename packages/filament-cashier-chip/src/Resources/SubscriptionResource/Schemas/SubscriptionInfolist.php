@@ -89,7 +89,7 @@ final class SubscriptionInfolist
                             TextEntry::make('customer_chip_customer_id')
                                 ->label('Chip Customer ID')
                                 ->getStateUsing(function (Subscription $record): ?string {
-                                    $customer = $record->customer;
+                                    $customer = $record->getRelationValue('customer');
 
                                     if (! is_object($customer) || ! method_exists($customer, 'chipId')) {
                                         return null;

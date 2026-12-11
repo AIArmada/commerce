@@ -103,7 +103,7 @@ final readonly class CreateRewardProgramAction
 
         $class = Relation::getMorphedModel($ownerType) ?? $ownerType;
 
-        if (! is_string($class) || ! class_exists($class) || ! is_subclass_of($class, Model::class)) {
+        if (! class_exists($class) || ! is_subclass_of($class, Model::class)) {
             throw new InvalidArgumentException("Owner type [{$ownerType}] is not a resolvable model morph.");
         }
 

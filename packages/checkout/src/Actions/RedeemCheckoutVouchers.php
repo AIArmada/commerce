@@ -49,9 +49,7 @@ final readonly class RedeemCheckoutVouchers
                 throw new InvalidArgumentException('Voucher commitments require an exact voucher identity.');
             }
 
-            $currency = is_string($session->currency) && $session->currency !== ''
-                ? $session->currency
-                : null;
+            $currency = $session->currency !== '' ? $session->currency : null;
 
             $voucherService->redeem(
                 code: $commitment->reservationToken,

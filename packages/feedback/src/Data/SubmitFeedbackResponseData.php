@@ -8,13 +8,16 @@ use InvalidArgumentException;
 
 final readonly class SubmitFeedbackResponseData
 {
+    /** @var list<SubmittedAnswerData> */
+    public array $answers;
+
     /**
-     * @param  list<SubmittedAnswerData>  $answers
+     * @param  array<array-key, mixed>  $answers
      * @param  array<string, mixed>  $metadata
      */
     public function __construct(
         public string $formId,
-        public array $answers,
+        array $answers,
         public ?string $respondentType = null,
         public ?string $respondentId = null,
         public ?string $invitationId = null,
@@ -27,10 +30,16 @@ final readonly class SubmitFeedbackResponseData
             throw new InvalidArgumentException('Submitted answers must be a list.');
         }
 
+        $validated = [];
+
         foreach ($answers as $answer) {
             if (! $answer instanceof SubmittedAnswerData) {
                 throw new InvalidArgumentException('Each submitted answer must be a SubmittedAnswerData instance.');
             }
+
+            $validated[] = $answer;
         }
+
+        $this->answers = $validated;
     }
 }

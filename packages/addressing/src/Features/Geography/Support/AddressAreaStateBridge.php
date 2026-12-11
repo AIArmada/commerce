@@ -139,7 +139,7 @@ final class AddressAreaStateBridge
         while ($pending !== []) {
             $frontier = array_values(array_filter(
                 array_unique($pending),
-                static fn (mixed $areaId): bool => is_string($areaId) && ! isset($visited[$areaId]),
+                static fn (mixed $areaId): bool => ! isset($visited[$areaId]),
             ));
             $pending = [];
 

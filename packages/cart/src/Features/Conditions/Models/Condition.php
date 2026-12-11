@@ -156,7 +156,7 @@ class Condition extends Model implements Auditable
     }
 
     /**
-     * @param  array{factory_keys?: array<int, string>, context?: array<string, mixed>}|null  $rules
+     * @param  array<string, mixed>|null  $rules
      * @return array{factory_keys: array<int, string>, context: array<string, mixed>}|null
      */
     public static function normalizeRulesDefinition(?array $rules, bool $isDynamic): ?array
@@ -575,9 +575,6 @@ class Condition extends Model implements Auditable
             $condition->target_definition = ConditionTarget::from($condition->target)->toArray();
 
             $rules = $condition->rules;
-            if (is_string($rules)) {
-                $rules = json_decode($rules, true);
-            }
 
             $condition->rules = self::normalizeRulesDefinition(
                 is_array($rules) ? $rules : null,
@@ -741,10 +738,6 @@ class Condition extends Model implements Auditable
     private function rulesDefinition(): ?array
     {
         $rules = $this->rules;
-
-        if (is_string($rules)) {
-            $rules = json_decode($rules, true);
-        }
 
         return is_array($rules) ? $rules : null;
     }

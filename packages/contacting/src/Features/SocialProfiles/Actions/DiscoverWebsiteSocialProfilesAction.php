@@ -9,7 +9,6 @@ use AIArmada\Contacting\Contracts\PublicHtmlFetcher;
 use AIArmada\Contacting\Enums\SocialPlatform;
 use AIArmada\Contacting\Support\SocialProfileConfig;
 use DOMDocument;
-use DOMElement;
 use Lorisleiva\Actions\Concerns\AsAction;
 use Throwable;
 
@@ -108,10 +107,6 @@ class DiscoverWebsiteSocialProfilesAction
         $seen = [];
 
         foreach ($document->getElementsByTagName('a') as $anchor) {
-            if (! $anchor instanceof DOMElement) {
-                continue;
-            }
-
             $url = mb_trim($anchor->getAttribute('href'));
 
             if (! $this->isAbsoluteHttpUrl($url)) {

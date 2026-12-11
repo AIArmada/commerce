@@ -49,7 +49,7 @@ final class PublicHttpUrlGuard
     }
 
     /**
-     * @param  PublicDnsResolver|callable(string): list<string>|null  $dnsResolver
+     * @param  PublicDnsResolver|callable(string): list<mixed>|null  $dnsResolver
      */
     public function __construct(PublicDnsResolver | callable | null $dnsResolver = null)
     {
@@ -63,7 +63,7 @@ final class PublicHttpUrlGuard
             $callback = Closure::fromCallable($dnsResolver);
             $this->dnsResolver = new class($callback) implements PublicDnsResolver
             {
-                /** @param Closure(string): list<string> $callback */
+                /** @param Closure(string): list<mixed> $callback */
                 public function __construct(private readonly Closure $callback) {}
 
                 public function resolve(string $hostname): array
@@ -76,6 +76,12 @@ final class PublicHttpUrlGuard
         }
 
         $this->dnsResolver = app(PublicDnsResolver::class);
+    }
+
+    /** @return list<mixed> */
+    private function resolveHostAddresses(string $host): array
+    {
+        return $this->dnsResolver->resolve($host);
     }
 
     public function isAllowed(string $url): bool
@@ -144,7 +150,7 @@ final class PublicHttpUrlGuard
             }
 
             try {
-                $addresses = $this->dnsResolver->resolve($host);
+                $addresses = $this->resolveHostAddresses($host);
             } catch (Throwable $exception) {
                 throw new InvalidArgumentException('Outbound URL host could not be resolved safely.', previous: $exception);
             }
@@ -213,7 +219,7 @@ final class PublicHttpUrlGuard
     private function validateTestHost(string $scheme, string $host, int $port, string $path, string $query): ValidatedHttpTarget
     {
         try {
-            $addresses = $this->dnsResolver->resolve($host);
+            $addresses = $this->resolveHostAddresses($host);
         } catch (Throwable $exception) {
             throw new InvalidArgumentException('Test-allowed host could not be resolved safely.', previous: $exception);
         }

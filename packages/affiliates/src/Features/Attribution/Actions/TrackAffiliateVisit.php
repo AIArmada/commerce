@@ -232,7 +232,7 @@ final readonly class TrackAffiliateVisit implements AttributionTracking
 
         $user = request()->user();
 
-        if ($user && method_exists($user, 'getAuthIdentifier')) {
+        if ($user !== null) {
             $id = $user->getAuthIdentifier();
 
             return $id !== null ? (string) $id : null;

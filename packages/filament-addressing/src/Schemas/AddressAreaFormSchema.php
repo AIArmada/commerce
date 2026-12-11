@@ -223,7 +223,7 @@ class AddressAreaFormSchema
         $country = config('filament-addressing.resources.countries.model', AddressCountry::class)::query()
             ->find($countryId);
 
-        if (! $country instanceof AddressCountry || ! is_string($country->iso2)) {
+        if (! $country instanceof AddressCountry) {
             return [];
         }
 
