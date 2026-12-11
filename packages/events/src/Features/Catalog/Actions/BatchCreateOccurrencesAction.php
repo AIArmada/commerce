@@ -27,9 +27,9 @@ final class BatchCreateOccurrencesAction
      * Ensure multiple occurrences exist on an event, optionally creating
      * ticket types for each from a shared template.
      *
-     * @param  array<int, array<string, mixed>>  $occurrences  Per-occurrence attributes.
-     *                                                         Each entry supports all EnsureOccurrenceAction fields
-     *                                                         plus optional overrides for ticket type creation ('code', 'price', etc.).
+     * @param  array<int, mixed>  $occurrences  Per-occurrence attributes.
+     *                                          Each entry supports all EnsureOccurrenceAction fields
+     *                                          plus optional overrides for ticket type creation ('code', 'price', etc.).
      * @param  array<string, mixed>|null  $ticketTypeTemplate  When set, a ticket type is created for each
      *                                                         occurrence. Values here serve as defaults;
      *                                                         per-occurrence attributes override them.

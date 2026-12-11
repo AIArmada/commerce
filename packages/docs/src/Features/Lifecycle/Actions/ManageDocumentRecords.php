@@ -19,7 +19,6 @@ use AIArmada\Docs\Numbering\DocumentNumberRegistry;
 use AIArmada\Docs\Runtime\DocumentRecords;
 use AIArmada\Docs\Runtime\DocumentRendering;
 use AIArmada\Docs\Runtime\TemplateRelationModel;
-use AIArmada\Docs\States\Cancelled;
 use AIArmada\Docs\States\DocStatus;
 use AIArmada\Docs\States\Draft;
 use AIArmada\Docs\States\Sent;
@@ -421,9 +420,10 @@ final readonly class ManageDocumentRecords implements DocumentRecords
     {
         [$source, $owner] = $this->resolveCopySource($source, $owner);
 
-        $sourceType = $source->doc_type instanceof DocType
-            ? $source->doc_type
-            : DocType::tryFrom($source->doc_type);
+        $rawSourceType = $source->getAttribute('doc_type');
+        $sourceType = $rawSourceType instanceof DocType
+            ? $rawSourceType
+            : DocType::tryFrom((string) $rawSourceType);
 
         $allowedSources = $targetType->getConversionSources();
         if ($sourceType && ! in_array($sourceType, $allowedSources, true)) {
@@ -461,8 +461,8 @@ final readonly class ManageDocumentRecords implements DocumentRecords
     {
         [$source, $owner] = $this->resolveCopySource($source, $owner);
 
-        $val = $source->doc_type;
-        $type = ($val instanceof DocType ? $val : DocType::tryFrom($val)) ?? DocType::Invoice;
+        $val = $source->getAttribute('doc_type');
+        $type = ($val instanceof DocType ? $val : DocType::tryFrom((string) $val)) ?? DocType::Invoice;
 
         return $this->createTypedRecord($type, [
             'docable_type' => $source->docable_type,
