@@ -436,27 +436,16 @@ class FakeChipClient
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return list<array{name: string, logo: string, available_banks?: list<array{name: string, code: string}>}>
+     * @return array{available_payment_methods: list<string>, names: array<string, string>}
      */
     public function getPaymentMethods(array $filters = []): array
     {
         return [
-            [
-                'name' => 'fpx',
-                'logo' => 'https://example.com/fpx.png',
-                'available_banks' => [
-                    ['name' => 'Maybank', 'code' => 'MBB0228'],
-                    ['name' => 'CIMB Bank', 'code' => 'BCBB0235'],
-                    ['name' => 'Public Bank', 'code' => 'PBB0233'],
-                ],
-            ],
-            [
-                'name' => 'card',
-                'logo' => 'https://example.com/card.png',
-            ],
-            [
-                'name' => 'ewallet',
-                'logo' => 'https://example.com/ewallet.png',
+            'available_payment_methods' => ['fpx', 'visa', 'mastercard'],
+            'names' => [
+                'fpx' => 'FPX Online Banking',
+                'visa' => 'Visa',
+                'mastercard' => 'Mastercard',
             ],
         ];
     }
