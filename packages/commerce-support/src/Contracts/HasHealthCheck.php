@@ -14,7 +14,7 @@ interface HasHealthCheck
     /**
      * Get the health check(s) for this service.
      *
-     * @return array<int, Check>
+     * @return array<int, mixed>
      */
     public function getHealthChecks(): array;
 }

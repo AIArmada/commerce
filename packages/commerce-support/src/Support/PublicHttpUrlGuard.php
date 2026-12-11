@@ -49,7 +49,7 @@ final class PublicHttpUrlGuard
     }
 
     /**
-     * @param  PublicDnsResolver|callable(string): list<string>|null  $dnsResolver
+     * @param  PublicDnsResolver|callable(string): list<mixed>|null  $dnsResolver
      */
     public function __construct(PublicDnsResolver | callable | null $dnsResolver = null)
     {
@@ -63,7 +63,7 @@ final class PublicHttpUrlGuard
             $callback = Closure::fromCallable($dnsResolver);
             $this->dnsResolver = new class($callback) implements PublicDnsResolver
             {
-                /** @param Closure(string): list<string> $callback */
+                /** @param Closure(string): list<mixed> $callback */
                 public function __construct(private readonly Closure $callback) {}
 
                 public function resolve(string $hostname): array

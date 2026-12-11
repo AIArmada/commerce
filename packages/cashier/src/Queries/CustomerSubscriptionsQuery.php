@@ -72,7 +72,6 @@ final class CustomerSubscriptionsQuery
         $hasMore = $fetchExtra && $records->count() >= $fetchLimit;
         $items = $records
             ->take($fetchExtra ? max(0, $fetchLimit - 1) : $fetchLimit)
-            ->filter(fn (mixed $subscription): bool => $subscription instanceof SubscriptionContract)
             ->map(fn (SubscriptionContract $subscription): UnifiedSubscription => UnifiedSubscription::fromGateway($subscription));
 
         return [

@@ -12,7 +12,6 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
-use InvalidArgumentException;
 
 final class OwnerScopedIds
 {
@@ -86,10 +85,6 @@ final class OwnerScopedIds
      */
     private static function resolveConfig(string $modelClass, ?string $configKey = null): OwnerScopeConfig
     {
-        if (! is_a($modelClass, Model::class, true)) {
-            throw new InvalidArgumentException(sprintf('%s must be an Eloquent model class.', $modelClass));
-        }
-
         if (method_exists($modelClass, 'ownerScopeConfig')) {
             /** @var OwnerScopeConfig $config */
             $config = $modelClass::ownerScopeConfig();

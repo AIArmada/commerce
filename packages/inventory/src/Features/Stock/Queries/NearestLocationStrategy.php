@@ -89,7 +89,7 @@ final readonly class NearestLocationStrategy
         foreach ($sortedLevels as $level) {
             $location = $level->location;
 
-            if ($location !== null && ! isset($locations[$location->id])) {
+            if (! isset($locations[$location->id])) {
                 $locations[$location->id] = $location;
             }
         }
@@ -174,9 +174,9 @@ final readonly class NearestLocationStrategy
                     $context->originX,
                     $context->originY,
                     $context->originZ,
-                    $location?->coordinate_x !== null ? (float) $location->coordinate_x : null,
-                    $location?->coordinate_y !== null ? (float) $location->coordinate_y : null,
-                    $location?->coordinate_z !== null ? (float) $location->coordinate_z : null,
+                    $location->coordinate_x !== null ? (float) $location->coordinate_x : null,
+                    $location->coordinate_y !== null ? (float) $location->coordinate_y : null,
+                    $location->coordinate_z !== null ? (float) $location->coordinate_z : null,
                 )
                 : ($location->pick_sequence ?? 0);
 
@@ -229,7 +229,7 @@ final readonly class NearestLocationStrategy
                 $location = $level->location;
                 $distance = 0.0;
 
-                if ($context->hasOriginCoordinates() && $location) {
+                if ($context->hasOriginCoordinates()) {
                     $distance = $this->calculateDistance(
                         $context->originX,
                         $context->originY,

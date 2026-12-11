@@ -11,7 +11,7 @@ use Throwable;
 final class EvaluateActivePromotion
 {
     /**
-     * @return array<string, mixed>|null
+     * @return array<array-key, mixed>|null
      */
     public function evaluate(OfferRecord $offer, CarbonImmutable $at): ?array
     {
@@ -30,7 +30,7 @@ final class EvaluateActivePromotion
 
             $score = $this->score($promotion);
 
-            if ($winner === null || ($winningScore !== null && $score > $winningScore)) {
+            if ($winner === null || $score > $winningScore) {
                 $winner = $promotion;
                 $winningScore = $score;
             }
@@ -40,7 +40,7 @@ final class EvaluateActivePromotion
     }
 
     /**
-     * @param  array<string, mixed>  $promotion
+     * @param  array<array-key, mixed>  $promotion
      */
     private function withinWindow(array $promotion, CarbonImmutable $at): bool
     {
@@ -60,7 +60,7 @@ final class EvaluateActivePromotion
     }
 
     /**
-     * @param  array<string, mixed>  $promotion
+     * @param  array<array-key, mixed>  $promotion
      */
     private function score(array $promotion): float
     {

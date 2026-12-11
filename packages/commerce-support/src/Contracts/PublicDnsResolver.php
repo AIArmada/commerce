@@ -6,6 +6,6 @@ namespace AIArmada\CommerceSupport\Contracts;
 
 interface PublicDnsResolver
 {
-    /** @return list<string> */
+    /** @return list<mixed> */
     public function resolve(string $hostname): array;
 }

@@ -63,7 +63,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read bool $is_expired
  * @property-read int|null $days_until_expiry
  * @property-read RelatedInventoryLocation $location
- * @property-read Model $inventoryable
+ * @property-read Model|null $inventoryable
  * @property-read Collection<int, RelatedInventoryMovement> $movements
  * @property-read Collection<int, RelatedInventoryAllocation> $allocations
  *

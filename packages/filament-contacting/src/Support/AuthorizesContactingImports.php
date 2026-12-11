@@ -64,7 +64,7 @@ trait AuthorizesContactingImports
         }
 
         if ($this->import->getAttribute('user_id') !== null) {
-            $resolved = $this->import->user;
+            $resolved = $this->import->getRelationValue('user');
 
             return $resolved instanceof Authenticatable ? $resolved : null;
         }

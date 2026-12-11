@@ -372,7 +372,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
             reference: $reference,
             state: $first->state,
             lines: $lines,
-            expiresAt: $first->expires_at?->toIso8601String(),
+            expiresAt: $first->expires_at->toIso8601String(),
             orderId: $first->order_id,
         );
     }
@@ -437,9 +437,6 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
 
         $combined = [];
         foreach ($lines as $line) {
-            if (! $line instanceof ScopedCapacityLine) {
-                throw new InvalidArgumentException('Capacity lines must be ScopedCapacityLine instances.');
-            }
 
             $key = $line->key();
             $prior = $combined[$key]->quantity ?? 0;

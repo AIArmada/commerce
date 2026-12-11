@@ -94,7 +94,7 @@ final class EloquentLedgerApi implements LedgerApi
 
             $count = (int) $row['conversions'];
 
-            if ($row['status'] === LegStatus::Reversed || $row['status'] === LegStatus::Reversed->value) {
+            if ($row['status'] === LegStatus::Reversed->value) {
                 $metrics[$offerId]['reversed'] += $count;
 
                 continue;

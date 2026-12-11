@@ -35,9 +35,7 @@ final class InventoryDemandResolver
         $resolved = [];
 
         foreach ($items as $item) {
-            if ($item instanceof CartItem) {
-                self::addCartItem($demand, $item, $resolved);
-            }
+            self::addCartItem($demand, $item, $resolved);
         }
 
         return self::sorted($demand);
@@ -164,11 +162,11 @@ final class InventoryDemandResolver
                 throw new RuntimeException('Inventory for a composite component could not be resolved.');
             }
 
-            $quantity = $component['quantity'] * $packageQuantity;
-
-            if (! is_int($quantity)) {
+            if ($component['quantity'] > intdiv(PHP_INT_MAX, $packageQuantity)) {
                 throw new InvalidArgumentException('Composite inventory demand exceeds the supported quantity.');
             }
+
+            $quantity = $component['quantity'] * $packageQuantity;
 
             self::addDemand($demand, $model, $quantity, $sourceId, $sourceName);
         }
