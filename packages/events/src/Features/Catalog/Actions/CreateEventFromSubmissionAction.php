@@ -65,7 +65,7 @@ final class CreateEventFromSubmissionAction
     {
         $ownerClass = Relation::getMorphedModel($type) ?? $type;
 
-        if (! is_string($ownerClass) || ! is_a($ownerClass, Model::class, true)) {
+        if (! is_a($ownerClass, Model::class, true)) {
             throw new InvalidArgumentException(sprintf('The submission target type [%s] is not an Eloquent model.', $type));
         }
 

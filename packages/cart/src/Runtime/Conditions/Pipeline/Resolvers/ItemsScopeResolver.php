@@ -120,12 +120,6 @@ final class ItemsScopeResolver implements ConditionScopeResolverInterface
     /** @param array<int|string, int> $totals */
     private function sumTotals(array $totals): int
     {
-        $sum = array_sum($totals);
-
-        if (is_int($sum)) {
-            return $sum;
-        }
-
         $exact = BigInteger::zero();
 
         foreach ($totals as $total) {

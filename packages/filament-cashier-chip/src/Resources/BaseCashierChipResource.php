@@ -105,10 +105,6 @@ abstract class BaseCashierChipResource extends Resource
 
         $model = $query->getModel();
 
-        if ($model === null) {
-            return $query->whereRaw('1 = 0');
-        }
-
         $owner = OwnerContext::resolve();
 
         OwnerContext::assertResolvedOrExplicitGlobal(

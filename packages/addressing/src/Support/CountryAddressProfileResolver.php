@@ -829,7 +829,7 @@ final class CountryAddressProfileResolver
             },
         );
 
-        return is_array($types) ? $types : [];
+        return $types;
     }
 
     private function areaTypeLabel(?CountryAddressProfile $profile, ?string $stateCode, string $type): string
@@ -837,7 +837,7 @@ final class CountryAddressProfileResolver
         if ($profile instanceof CountryAreaTypeLabelProvider) {
             if ($stateCode !== null) {
                 foreach ($profile->stateAreaTypeLabels() as $override) {
-                    if (($override['state_code'] ?? null) === $stateCode && isset($override['type_labels'][$type])) {
+                    if ($override['state_code'] === $stateCode && isset($override['type_labels'][$type])) {
                         return $override['type_labels'][$type];
                     }
                 }

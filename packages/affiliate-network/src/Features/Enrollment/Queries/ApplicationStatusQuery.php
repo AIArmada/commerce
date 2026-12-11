@@ -133,7 +133,7 @@ final class ApplicationStatusQuery
         $total = 0.0;
 
         foreach ($applications as $application) {
-            if ($application->created_at === null || $application->approved_at === null) {
+            if ($application->approved_at === null) {
                 continue;
             }
 

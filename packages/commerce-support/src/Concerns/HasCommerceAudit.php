@@ -160,7 +160,7 @@ trait HasCommerceAudit
             if ($beforeHasValue && $afterHasValue && PayloadDiff::equal(
                 $before[$attribute],
                 $after[$attribute],
-                is_string($attribute) ? $attribute : null,
+                $attribute,
             )) {
                 continue;
             }
