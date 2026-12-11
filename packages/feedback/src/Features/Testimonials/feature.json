@@ -5,6 +5,7 @@
         "table:feedback_testimonials"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/FeedbackTestimonial.php"
     ]
 }

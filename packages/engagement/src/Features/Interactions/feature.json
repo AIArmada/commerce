@@ -12,6 +12,7 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
+        "Models/Bookmark.php",
         "Models/Follow.php"
     ]
 }

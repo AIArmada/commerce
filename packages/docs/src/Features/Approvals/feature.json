@@ -7,6 +7,7 @@
         "table:docs_workflow_steps"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/DocApproval.php"
     ]
 }

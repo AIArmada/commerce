@@ -7,6 +7,7 @@
   ],
   "exports": [
     "FeatureServiceProvider.php",
-    "Models/AffiliateConversion.php"
+    "Models/AffiliateConversion.php",
+    "States/ConversionStatus.php"
   ]
 }

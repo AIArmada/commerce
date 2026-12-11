@@ -15,6 +15,7 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
-        "Models/AddressArea.php"
+        "Models/AddressArea.php",
+        "Models/AddressCountry.php"
     ]
 }

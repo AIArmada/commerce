@@ -5,6 +5,7 @@
         "table:contact_methods"
     ],
     "exports": [
+        "Concerns/HasContactMethods.php",
         "FeatureServiceProvider.php",
         "Models/ContactMethod.php"
     ]
