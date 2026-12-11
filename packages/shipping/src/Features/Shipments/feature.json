@@ -15,6 +15,9 @@
     "States/ExceptionStatus.php",
     "States/Pending.php",
     "States/ShipmentStatus.php",
-    "States/Shipped.php"
+    "States/Shipped.php",
+    "Actions/OrderFulfillmentHandler.php",
+    "Actions/ShipmentService.php",
+    "Queries/PackageShipmentVerification.php"
   ]
 }

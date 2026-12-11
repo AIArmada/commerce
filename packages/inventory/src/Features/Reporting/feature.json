@@ -4,6 +4,8 @@
     "owns": [],
     "exports": [
         "FeatureServiceProvider.php",
-        "Queries/InventoryKpiService.php"
+        "Queries/InventoryKpiService.php",
+        "Actions/ExportService.php",
+        "Queries/InventoryReconciliationReport.php"
     ]
 }

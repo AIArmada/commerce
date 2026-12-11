@@ -12,6 +12,11 @@
     "Actions/VoidMerchantStatement.php",
     "FeatureServiceProvider.php",
     "Models/MerchantStatement.php",
-    "Models/NetworkConversionLeg.php"
+    "Models/NetworkConversionLeg.php",
+    "EntryPoints/Console/GenerateMerchantStatementsCommand.php",
+    "EntryPoints/Console/LockMaturedLegsCommand.php",
+    "EntryPoints/Console/ReconcileNetworkLedgerCommand.php",
+    "EntryPoints/Listeners/FinalizeNetworkAttribution.php",
+    "EntryPoints/Listeners/RecordProvisionalNetworkConversion.php"
   ]
 }
