@@ -25,7 +25,7 @@ final readonly class DeliverAffiliateWebhook
 
         $headers = [];
         foreach ($delivery->headers ?? [] as $key => $value) {
-            if (is_string($key) && is_scalar($value)) {
+            if (is_scalar($value)) {
                 $headers[$key] = (string) $value;
             }
         }

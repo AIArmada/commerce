@@ -43,9 +43,7 @@ final readonly class FormatPersonTitleName implements PersonTitleFormatting
 
         /** @var EloquentCollection<int, TitleAssignment> $assignments */
         $assignments = $assignments
-            ->filter(fn (TitleAssignment $assignment): bool => $assignment->status === AssignmentStatus::Active
-                && $assignment->title !== null
-                && $assignment->title->category !== null)
+            ->filter(fn (TitleAssignment $assignment): bool => $assignment->status === AssignmentStatus::Active)
             ->values();
 
         $before = $assignments

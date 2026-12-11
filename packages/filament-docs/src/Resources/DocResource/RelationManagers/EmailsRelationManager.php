@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\FilamentDocs\Resources\DocResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\Docs\Features\Delivery\Models\DocEmail;
 use AIArmada\Docs\Contracts\DocumentEmailSender;
+use AIArmada\Docs\Features\Delivery\Models\DocEmail;
 use AIArmada\FilamentDocs\Support\DocPermissions;
 use AIArmada\FilamentDocs\Support\DocsOwnerScope;
 use Filament\Actions\Action;
@@ -16,7 +16,6 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final class EmailsRelationManager extends RelationManager
 {
@@ -85,10 +84,6 @@ final class EmailsRelationManager extends RelationManager
                     ->requiresConfirmation()
                     ->action(function (DocEmail $record): void {
                         $doc = $record->doc;
-
-                        if ($doc === null) {
-                            throw new NotFoundHttpException('Document not found.');
-                        }
 
                         DocsOwnerScope::assertCanMutateRecord($record, 'Email not found.');
                         DocsOwnerScope::assertCanMutateRecord($doc, 'Document not found.');

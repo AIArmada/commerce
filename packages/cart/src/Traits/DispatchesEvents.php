@@ -39,7 +39,7 @@ trait DispatchesEvents
 
         $dispatcher = $this->events;
         if (function_exists('app') && app()->bound(Dispatcher::class)) {
-            $containerDispatcher = app(Dispatcher::class);
+            $containerDispatcher = app()->get('events');
             if ($containerDispatcher instanceof EventFake) {
                 $dispatcher = $containerDispatcher;
             }
@@ -76,7 +76,7 @@ trait DispatchesEvents
 
         $dispatcher = $this->events;
         if (function_exists('app') && app()->bound(Dispatcher::class)) {
-            $containerDispatcher = app(Dispatcher::class);
+            $containerDispatcher = app()->get('events');
             if ($containerDispatcher instanceof EventFake) {
                 $dispatcher = $containerDispatcher;
             }

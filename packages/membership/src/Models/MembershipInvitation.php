@@ -124,10 +124,6 @@ class MembershipInvitation extends Model
 
         $currentStatus = $this->status;
 
-        if (! $currentStatus instanceof InvitationStatus) {
-            throw new LogicException('A persisted invitation must have a valid status before it can transition.');
-        }
-
         if ($currentStatus === $targetStatus) {
             $now = CarbonImmutable::now();
 

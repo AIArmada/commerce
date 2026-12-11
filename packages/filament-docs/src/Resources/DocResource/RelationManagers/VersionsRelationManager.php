@@ -13,7 +13,6 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\View\View;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final class VersionsRelationManager extends RelationManager
 {
@@ -51,12 +50,6 @@ final class VersionsRelationManager extends RelationManager
                 Action::make('view')
                     ->icon('heroicon-o-eye')
                     ->modalContent(function (DocVersion $record): View {
-                        $doc = $record->doc;
-
-                        if ($doc === null) {
-                            throw new NotFoundHttpException('Document not found.');
-                        }
-
                         return view('filament-docs::partials.version-snapshot', [
                             'snapshot' => $record->snapshot,
                         ]);
@@ -70,10 +63,6 @@ final class VersionsRelationManager extends RelationManager
                     ->modalDescription('Are you sure you want to restore this version? Current data will be overwritten.')
                     ->action(function (DocVersion $record): void {
                         $doc = $record->doc;
-
-                        if ($doc === null) {
-                            throw new NotFoundHttpException('Document not found.');
-                        }
 
                         abort_unless(DocResource::canEdit($doc), 403);
 

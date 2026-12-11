@@ -135,7 +135,11 @@ final readonly class SavePersonName
         $name->full_name = mb_trim((string) $name->full_name);
         $name->language_code = mb_strtolower(mb_trim((string) $name->language_code));
 
-        if ($name->full_name === '' || $name->language_code === '' || ! $name->name_type instanceof PersonNameType) {
+        $nameType = $name->getAttributes()['name_type'] ?? null;
+        $isValidNameType = $nameType instanceof PersonNameType
+            || (is_string($nameType) && PersonNameType::tryFrom($nameType) !== null);
+
+        if ($name->full_name === '' || $name->language_code === '' || ! $isValidNameType) {
             throw new InvalidArgumentException('A name, language code and valid name type are required.');
         }
 

@@ -102,7 +102,7 @@ final readonly class DeliveryFencingService implements DeliveryFencing
 
     private function hasTerminalFailureEvidence(CommunicationDelivery $delivery): bool
     {
-        if ($delivery->status instanceof DeliveryStatus && in_array($delivery->status, [
+        if (in_array($delivery->status, [
             DeliveryStatus::Accepted,
             DeliveryStatus::Sent,
             DeliveryStatus::Received,

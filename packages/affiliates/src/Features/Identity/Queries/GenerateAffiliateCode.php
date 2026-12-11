@@ -19,13 +19,7 @@ final class GenerateAffiliateCode
     public function handle(string $name = ''): string
     {
         $slug = Str::slug($name, '');
-        $base = ($slug !== '' && mb_strlen($slug) > 0)
-            ? Str::substr($slug, 0, 6)
-            : 'AFF';
-
-        if ($base === '' || mb_strlen($base) === 0) {
-            $base = 'AFF';
-        }
+        $base = $slug !== '' ? Str::substr($slug, 0, 6) : 'AFF';
 
         for ($attempt = 0; $attempt < 32; $attempt++) {
             $code = $base . Str::random(4);

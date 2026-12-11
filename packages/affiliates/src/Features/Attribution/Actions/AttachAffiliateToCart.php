@@ -426,7 +426,7 @@ final readonly class AttachAffiliateToCart implements CartAttribution
 
         $user = request()->user();
 
-        if ($user && method_exists($user, 'getAuthIdentifier')) {
+        if ($user) {
             $id = $user->getAuthIdentifier();
 
             return $id !== null ? (string) $id : null;

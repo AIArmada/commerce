@@ -19,7 +19,7 @@ final readonly class TitleDataMapper
             status: $assignment->status->value,
             titleable_type: $assignment->titleable_type,
             titleable_id: $assignment->titleable_id,
-            title: $assignment->relationLoaded('title') && $assignment->title
+            title: $assignment->relationLoaded('title')
                 ? $this->fromTitle($assignment->title)
                 : null,
         );

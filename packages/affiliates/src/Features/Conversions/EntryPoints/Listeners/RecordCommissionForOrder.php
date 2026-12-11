@@ -51,10 +51,6 @@ final readonly class RecordCommissionForOrder
         $metadata = $order->metadata ?? [];
         $reference = $order->order_number ?? $order->id;
 
-        if (! is_array($metadata)) {
-            $metadata = [];
-        }
-
         $commissionStrategy = data_get($metadata, 'payment_data.affiliate_commission.strategy');
 
         if ($commissionStrategy === 'registration_lines') {

@@ -19,7 +19,7 @@ final readonly class CredentialDataMapper
             status: $assignment->status->value,
             registration_number: $assignment->registration_number,
             date_obtained: $assignment->date_obtained?->format('Y-m-d'),
-            credential: $assignment->relationLoaded('credential') && $assignment->credential
+            credential: $assignment->relationLoaded('credential')
                 ? $this->fromCredentialDefinition($assignment->credential)
                 : null,
         );
