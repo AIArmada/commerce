@@ -91,11 +91,12 @@ final class DueDocReminders
     {
         $lastDate = null;
         $lastId = null;
+        $hasCursor = false;
 
         do {
             $page = clone $query;
 
-            if ($lastDate !== null && $lastId !== null) {
+            if ($hasCursor) {
                 $page->where(function (Builder $next) use ($lastDate, $lastId): void {
                     $next->where('due_date', '>', $lastDate)
                         ->orWhere(function (Builder $sameDate) use ($lastDate, $lastId): void {
@@ -109,6 +110,7 @@ final class DueDocReminders
             foreach ($docs as $doc) {
                 $lastDate = $doc->getRawOriginal('due_date');
                 $lastId = (string) $doc->getKey();
+                $hasCursor = true;
 
                 yield $doc;
             }

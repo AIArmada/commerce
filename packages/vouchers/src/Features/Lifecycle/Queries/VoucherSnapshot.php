@@ -14,10 +14,10 @@ final class VoucherSnapshot
 {
     public static function fromModel(Voucher $voucher): VoucherData
     {
-        $type = $voucher->type;
+        $type = $voucher->getAttribute('type');
 
         if (! $type instanceof VoucherType) {
-            $type = VoucherType::from($type);
+            $type = VoucherType::from((string) $type);
         }
 
         $status = VoucherStatus::from($voucher->status->getValue());

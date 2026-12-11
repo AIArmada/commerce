@@ -39,7 +39,7 @@ final readonly class ValidateExemptableEntityAction
             throw new AuthorizationException('Exemptable entity is not accessible in the current owner scope.');
         }
 
-        $data['exemptable_type'] = Relation::getMorphAlias($class) ?? $class;
+        $data['exemptable_type'] = Relation::getMorphAlias($class);
         $data['exemptable_id'] = $id;
 
         return $data;
