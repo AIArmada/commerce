@@ -8,6 +8,7 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
-        "Models/JntOrder.php"
+        "Models/JntOrder.php",
+        "Models/JntOrderItem.php"
     ]
 }
