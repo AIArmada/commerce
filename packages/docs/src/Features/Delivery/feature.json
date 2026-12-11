@@ -8,6 +8,7 @@
         "table:docs_email_templates"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/DocEmailTemplate.php"
     ]
 }

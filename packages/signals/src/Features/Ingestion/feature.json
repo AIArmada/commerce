@@ -14,6 +14,7 @@
         "Models/SignalEvent.php",
         "Models/SignalIdentity.php",
         "Models/SignalSession.php",
-        "Models/TrackedProperty.php"
+        "Models/TrackedProperty.php",
+        "Models/SignalInteractionRule.php"
     ]
 }

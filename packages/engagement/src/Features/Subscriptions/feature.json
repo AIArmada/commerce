@@ -5,6 +5,7 @@
         "table:subscriptions"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/Subscription.php"
     ]
 }

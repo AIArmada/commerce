@@ -8,6 +8,7 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
-        "Models/ShippingRate.php"
+        "Models/ShippingRate.php",
+        "Models/ShippingZone.php"
     ]
 }

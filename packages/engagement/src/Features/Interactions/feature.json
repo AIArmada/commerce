@@ -13,6 +13,8 @@
     "exports": [
         "FeatureServiceProvider.php",
         "Models/Bookmark.php",
-        "Models/Follow.php"
+        "Models/Follow.php",
+        "Models/Response.php",
+        "Models/Reaction.php"
     ]
 }
