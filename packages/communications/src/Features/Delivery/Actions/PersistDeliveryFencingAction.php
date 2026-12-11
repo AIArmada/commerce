@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Communications\Features\Delivery\Actions;
 
 use AIArmada\Communications\Contracts\CommunicationRecorder;
-use AIArmada\Communications\Enums\CommunicationStatus;
 use AIArmada\Communications\Enums\DeliveryStatus;
+use AIArmada\Communications\Features\Aggregate\Api\CommunicationCancellation;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationAttempt;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Models\Communication;
@@ -66,13 +66,12 @@ final readonly class PersistDeliveryFencingAction
     {
         if ($delivery->status !== DeliveryStatus::Cancelled) {
             $delivery->status = DeliveryStatus::Cancelled;
-            $delivery->save();
+            if (! $delivery->save()) {
+                throw new RuntimeException('Delivery cancellation restoration was cancelled.');
+            }
         }
 
-        if ($communication->status !== CommunicationStatus::Cancelled) {
-            $communication->status = CommunicationStatus::Cancelled;
-            $communication->save();
-        }
+        app(CommunicationCancellation::class)->restoreCancelledStatus($communication);
     }
 
     public function restoreSettledDelivery(CommunicationDelivery $delivery, DeliveryStatus $status): void
