@@ -8,6 +8,8 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
-        "Models/CartSnapshot.php"
+        "Models/CartSnapshot.php",
+        "Models/CartSnapshotCondition.php",
+        "Models/CartSnapshotItem.php"
     ]
 }

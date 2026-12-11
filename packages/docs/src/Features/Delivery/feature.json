@@ -9,6 +9,8 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
-        "Models/DocEmailTemplate.php"
+        "Models/DocEmailTemplate.php",
+        "Models/DocEmail.php",
+        "Models/DocShareLink.php"
     ]
 }
