@@ -4,15 +4,30 @@ declare(strict_types=1);
 
 namespace AIArmada\Docs\Features\Versioning\Actions;
 
-use AIArmada\Docs\Features\Versioning\Models\DocVersion;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use AIArmada\Docs\Models\Doc;
 
 final readonly class DeleteDocVersions
 {
     public function execute(string $docId): void
     {
-        DocVersion::query()
-            ->withoutOwnerScope()
-            ->where('doc_id', $docId)
-            ->delete();
+        (new Doc)->getConnection()->transaction(function () use ($docId): void {
+            $doc = $this->lockDocument($docId);
+
+            OwnerContext::withOwner(OwnerContext::fromTypeAndIdOrFail($doc->owner_type, $doc->owner_id), function () use ($doc): void {
+                $doc->versions()->withoutOwnerScope()->delete();
+            });
+        });
+    }
+
+    private function lockDocument(string $docId): Doc
+    {
+        if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
+            OwnerWriteGuard::findOrFailForOwner(Doc::class, $docId);
+        }
+
+        return Doc::query()->forOwner()->lockForUpdate()->findOrFail($docId);
     }
 }
