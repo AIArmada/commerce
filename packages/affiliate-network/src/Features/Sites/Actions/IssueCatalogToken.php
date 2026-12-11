@@ -14,7 +14,13 @@ final class IssueCatalogToken
 {
     public function execute(AffiliateSite $site): string
     {
-        return (new AffiliateSite)->getConnection()->transaction(function () use ($site): string {
+        $connection = (new AffiliateSite)->getConnection();
+
+        if (! $site->exists || $site->getConnection() !== $connection) {
+            throw new RuntimeException('Catalog token issuance requires a persisted site on the configured connection.');
+        }
+
+        return $connection->transaction(function () use ($site): string {
             $locked = AffiliateSite::ownerScopeConfig()->enabled
                 ? OwnerWriteGuard::findOrFailForOwner(AffiliateSite::class, (string) $site->getKey(), lockForUpdate: true)
                 : AffiliateSite::query()->whereKey($site->getKey())->lockForUpdate()->firstOrFail();
