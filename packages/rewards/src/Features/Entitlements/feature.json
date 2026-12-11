@@ -18,6 +18,7 @@
     "exports": [
         "FeatureServiceProvider.php",
         "Models/RewardAward.php",
-        "Models/RewardAppeal.php"
+        "Models/RewardAppeal.php",
+        "Models/RewardRecovery.php"
     ]
 }
