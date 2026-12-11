@@ -206,7 +206,7 @@ final class RecordVoucherUsage implements VoucherUsageRecorder
     {
         $voucherCurrency = $voucher->currency;
 
-        if (! is_string($voucherCurrency) || $voucherCurrency === '') {
+        if ($voucherCurrency === '') {
             return;
         }
 

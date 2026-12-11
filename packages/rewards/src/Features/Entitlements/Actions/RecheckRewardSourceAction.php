@@ -126,7 +126,7 @@ final readonly class RecheckRewardSourceAction
             ->lazyById();
 
         foreach ($contributions as $contribution) {
-            $programId = $contribution->cycle?->program_id;
+            $programId = $contribution->cycle->program_id;
 
             if (! is_string($programId) || $programId === '') {
                 Log::warning('Reward source recheck skipped an orphaned milestone contribution.', [

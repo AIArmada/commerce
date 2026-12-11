@@ -147,7 +147,6 @@ class AddressesRelationManager extends RelationManager
         $address = $record->address;
 
         return ! AddressResource::isReadOnly()
-            && $address instanceof Address
             && AddressResource::canView($address)
             && OwnerUiScope::canMutateRecord($address)
             && $this->canEditOwner();

@@ -19,9 +19,9 @@ final class AdminPanelContribution implements ContributionContract
 
     public function resources(array $features): array
     {
-        return array_values(array_filter([
+        return array_filter([
             ($features['payouts'] ?? false) ? AffiliatePayoutResource::class : null,
-        ], static fn (?string $class): bool => $class !== null));
+        ], static fn (?string $class): bool => $class !== null);
     }
 
     public function pages(array $features): array
@@ -34,8 +34,8 @@ final class AdminPanelContribution implements ContributionContract
 
     public function widgets(array $features): array
     {
-        return array_values(array_filter([
+        return array_filter([
             ($features['payouts'] ?? false) ? PayoutQueueWidget::class : null,
-        ], static fn (?string $class): bool => $class !== null));
+        ], static fn (?string $class): bool => $class !== null);
     }
 }

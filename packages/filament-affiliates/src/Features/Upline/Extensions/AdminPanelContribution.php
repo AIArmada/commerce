@@ -33,8 +33,8 @@ final class AdminPanelContribution implements ContributionContract
 
     public function widgets(array $features): array
     {
-        return array_values(array_filter([
+        return array_filter([
             ($features['upline_visualization'] ?? false) ? UplineVisualizationWidget::class : null,
-        ], static fn (?string $class): bool => $class !== null));
+        ], static fn (?string $class): bool => $class !== null);
     }
 }

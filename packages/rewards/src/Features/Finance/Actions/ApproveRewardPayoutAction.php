@@ -99,7 +99,7 @@ final readonly class ApproveRewardPayoutAction
                 || ($snapshot['fee_minor'] ?? null) !== (int) $locked->fee_minor
                 || ($snapshot['fee_payer'] ?? null) !== (string) $locked->fee_payer
                 || ! is_string($snapshot['account_ref'] ?? null)
-                || ($snapshot['account_ref'] ?? null) === ''
+                || $snapshot['account_ref'] === ''
             ) {
                 throw new InvalidArgumentException('Payout snapshot drifted from frozen terms; refusing approval.');
             }

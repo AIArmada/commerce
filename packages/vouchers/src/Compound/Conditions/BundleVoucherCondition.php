@@ -93,8 +93,8 @@ class BundleVoucherCondition extends CompoundVoucherCondition
 
         $availableCounts = [];
         foreach ($required as $req) {
-            $sku = mb_strtoupper($req['sku'] ?? '');
-            $requiredQty = $req['quantity'] ?? 1;
+            $sku = mb_strtoupper($req['sku']);
+            $requiredQty = $req['quantity'];
 
             $matchingItem = $items->first(function (CartItem $item) use ($sku): bool {
                 $itemSku = mb_strtoupper($this->getItemSku($item));
@@ -134,7 +134,20 @@ class BundleVoucherCondition extends CompoundVoucherCondition
             return [];
         }
 
-        return $products;
+        $normalized = [];
+
+        foreach ($products as $product) {
+            $entry = is_array($product) ? $product : [];
+            $sku = $entry['sku'] ?? null;
+            $quantity = $entry['quantity'] ?? null;
+
+            $normalized[] = [
+                'sku' => is_string($sku) ? $sku : '',
+                'quantity' => is_int($quantity) ? $quantity : 1,
+            ];
+        }
+
+        return $normalized;
     }
 
     /**
@@ -149,8 +162,8 @@ class BundleVoucherCondition extends CompoundVoucherCondition
         $missing = [];
 
         foreach ($required as $req) {
-            $sku = mb_strtoupper($req['sku'] ?? '');
-            $requiredQty = $req['quantity'] ?? 1;
+            $sku = mb_strtoupper($req['sku']);
+            $requiredQty = $req['quantity'];
 
             $matchingItem = $items->first(function (CartItem $item) use ($sku): bool {
                 $itemSku = mb_strtoupper($this->getItemSku($item));
@@ -162,7 +175,7 @@ class BundleVoucherCondition extends CompoundVoucherCondition
 
             if ($availableQty < $requiredQty) {
                 $missing[] = [
-                    'sku' => $req['sku'] ?? '',
+                    'sku' => $req['sku'],
                     'quantity_needed' => $requiredQty - $availableQty,
                 ];
             }
@@ -181,8 +194,8 @@ class BundleVoucherCondition extends CompoundVoucherCondition
         $totalValue = 0;
 
         foreach ($required as $req) {
-            $sku = mb_strtoupper($req['sku'] ?? '');
-            $requiredQty = $req['quantity'] ?? 1;
+            $sku = mb_strtoupper($req['sku']);
+            $requiredQty = $req['quantity'];
 
             $matchingItem = $items->first(function (CartItem $item) use ($sku): bool {
                 $itemSku = mb_strtoupper($this->getItemSku($item));

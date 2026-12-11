@@ -44,8 +44,7 @@ final class ManageVoucherReservations implements VoucherReservations
 
             $sessionIds = array_filter(
                 $sessionIds,
-                static fn (mixed $sessionExpiresAt): bool => is_int($sessionExpiresAt)
-                    && $sessionExpiresAt > $now->getTimestamp(),
+                static fn (int $sessionExpiresAt): bool => $sessionExpiresAt > $now->getTimestamp(),
             );
 
             $sessionIds[$sessionId] = $now->addSeconds($ttl)->getTimestamp();
@@ -94,7 +93,7 @@ final class ManageVoucherReservations implements VoucherReservations
 
         $this->guardSessionIndex($sessionsKey, function () use ($sessionsKey, $id, $ownerKey): void {
             foreach (array_keys($this->sessionIndex($sessionsKey)) as $sid) {
-                if (is_string($sid) && $sid !== '') {
+                if ($sid !== '') {
                     Cache::forget($this->reservationCacheKey($id, $sid, $ownerKey));
                 }
             }
@@ -118,7 +117,19 @@ final class ManageVoucherReservations implements VoucherReservations
     {
         $sessions = Cache::get($sessionsKey, []);
 
-        return is_array($sessions) ? $sessions : [];
+        if (! is_array($sessions)) {
+            return [];
+        }
+
+        $index = [];
+
+        foreach ($sessions as $sessionId => $expiresAt) {
+            if (is_string($sessionId) && is_int($expiresAt)) {
+                $index[$sessionId] = $expiresAt;
+            }
+        }
+
+        return $index;
     }
 
     private function ownerKey(): string

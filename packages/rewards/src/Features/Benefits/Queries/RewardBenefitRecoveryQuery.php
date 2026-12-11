@@ -8,7 +8,6 @@ use AIArmada\Rewards\Enums\RewardBenefitGrantStatus;
 use AIArmada\Rewards\Features\Benefits\Api\ConsumedRewardBenefit;
 use AIArmada\Rewards\Features\Benefits\Api\RewardBenefitRecoveryApi;
 use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitGrant;
-use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitItem;
 use AIArmada\Rewards\Features\Entitlements\Api\RewardAwardLockApi;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use InvalidArgumentException;
@@ -55,10 +54,6 @@ final readonly class RewardBenefitRecoveryQuery implements RewardBenefitRecovery
         foreach ($consumed as $grant) {
             $item = $grant->item;
 
-            if (! $item instanceof RewardBenefitItem) {
-                throw new InvalidArgumentException('Consumed benefit grant is missing its frozen catalog item.');
-            }
-
             $snapshots[] = new ConsumedRewardBenefit((string) $grant->getKey(), $item->benefit_key);
         }
 
@@ -86,10 +81,6 @@ final readonly class RewardBenefitRecoveryQuery implements RewardBenefitRecovery
     private function assertItemInScope(RewardBenefitGrant $grant): void
     {
         $item = $grant->item;
-
-        if (! $item instanceof RewardBenefitItem) {
-            throw new InvalidArgumentException('Benefit grant is missing its frozen catalog item.');
-        }
 
         $this->programs->assertProgramInScope((string) $item->program_id);
     }

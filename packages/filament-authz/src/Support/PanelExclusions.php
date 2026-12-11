@@ -28,7 +28,6 @@ final class PanelExclusions
             'pages' => FilamentAuthzPlugin::resolveForPanel($panel)?->getExcludedPagesOverride(),
             'widgets' => FilamentAuthzPlugin::resolveForPanel($panel)?->getExcludedWidgetsOverride(),
             'panels' => FilamentAuthzPlugin::resolveForPanel($panel)?->getExcludedPanelsOverride(),
-            default => null,
         };
 
         if ($override !== null) {

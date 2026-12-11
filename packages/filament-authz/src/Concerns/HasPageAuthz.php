@@ -7,6 +7,7 @@ namespace AIArmada\FilamentAuthz\Concerns;
 use AIArmada\Authz\Support\UserRoleChecker;
 use AIArmada\FilamentAuthz\Facades\FilamentAuthz;
 use Filament\Facades\Filament;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Add this trait to Filament Pages to enforce permission checks.
@@ -34,7 +35,7 @@ trait HasPageAuthz
 {
     public static function canAccess(): bool
     {
-        $user = Filament::auth()?->user();
+        $user = Filament::auth()->user();
 
         if ($user === null) {
             return false;
@@ -52,7 +53,7 @@ trait HasPageAuthz
             return parent::canAccess();
         }
 
-        return method_exists($user, 'can') && $user->can($permission);
+        return Gate::forUser($user)->allows($permission);
     }
 
     public static function shouldRegisterNavigation(): bool

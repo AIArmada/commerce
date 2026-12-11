@@ -6,7 +6,6 @@ namespace AIArmada\Vouchers\Features\Lifecycle\Queries;
 
 use AIArmada\Vouchers\Data\VoucherData;
 use AIArmada\Vouchers\Data\VoucherStatus;
-use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use BackedEnum;
 
@@ -15,10 +14,6 @@ final class VoucherSnapshot
     public static function fromModel(Voucher $voucher): VoucherData
     {
         $type = $voucher->type;
-
-        if (! $type instanceof VoucherType) {
-            $type = VoucherType::from($type);
-        }
 
         $status = VoucherStatus::from($voucher->status->getValue());
 

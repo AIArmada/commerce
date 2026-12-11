@@ -26,7 +26,7 @@ final class RewardMilestoneGuard
             throw new InvalidArgumentException('Unknown reward milestone contribution.');
         }
 
-        $programId = $resolved->cycle?->program_id;
+        $programId = $resolved->cycle->program_id;
 
         if ($programId === null) {
             throw new InvalidArgumentException('Milestone contribution references no program.');

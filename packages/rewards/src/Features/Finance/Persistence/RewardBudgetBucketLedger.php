@@ -89,7 +89,7 @@ final class RewardBudgetBucketLedger
             RewardBudgetMovementKind::Recover => $netSpent = self::decrease($netSpent, $amountMinor),
         };
 
-        if (! is_int($bucket->funded_minor - $reserved - $netSpent)) {
+        if ($bucket->funded_minor - $reserved < PHP_INT_MIN + $netSpent) {
             throw new InvalidArgumentException('Budget available balance would overflow.');
         }
 
