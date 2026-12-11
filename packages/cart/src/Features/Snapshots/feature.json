@@ -12,6 +12,8 @@
         "FeatureServiceProvider.php",
         "Models/CartSnapshot.php",
         "Models/CartSnapshotCondition.php",
-        "Models/CartSnapshotItem.php"
+        "Models/CartSnapshotItem.php",
+        "Persistence/NormalizedCartSynchronizer.php",
+        "Services/CartSyncManager.php"
     ]
 }

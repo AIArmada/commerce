@@ -8,6 +8,11 @@
     "exports": [
         "FeatureServiceProvider.php",
         "Models/JntTrackingEvent.php",
-        "Models/JntWebhookLog.php"
+        "Models/JntWebhookLog.php",
+        "EntryPoints/Commands/WebhookTestCommand.php",
+        "EntryPoints/Jobs/ProcessJntWebhook.php",
+        "EntryPoints/Webhooks/JntSpatieSignatureValidator.php",
+        "EntryPoints/Webhooks/JntWebhookProfile.php",
+        "EntryPoints/Webhooks/JntWebhookResponse.php"
     ]
 }

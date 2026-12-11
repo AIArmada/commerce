@@ -20,6 +20,10 @@
         "FeatureServiceProvider.php",
         "Models/RewardAppeal.php",
         "Models/RewardAward.php",
-        "Models/RewardRecovery.php"
+        "Models/RewardRecovery.php",
+        "EntryPoints/Commands/ApplyRewardSourceCorrectionsCommand.php",
+        "Actions/AdvanceRewardAppealAction.php",
+        "Actions/DismissRewardFraudAction.php",
+        "Actions/ReverseRewardFulfillmentAction.php"
     ]
 }

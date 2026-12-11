@@ -11,6 +11,12 @@
     "Models/AffiliateOffer.php",
     "Models/AffiliateOfferCategory.php",
     "Models/AffiliateOfferCreative.php",
-    "Queries/OfferMetricsQuery.php"
+    "Queries/OfferMetricsQuery.php",
+    "EntryPoints/Console/ArchiveExpiredOffersCommand.php",
+    "EntryPoints/Console/SyncSiteOffersCommand.php",
+    "Actions/UpdateCategory.php",
+    "Actions/CreateCreative.php",
+    "Actions/DeleteCreative.php",
+    "Actions/UpdateCreative.php"
   ]
 }
