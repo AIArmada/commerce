@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Features\Catalog\Actions;
 
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
+use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
+use LogicException;
 
 final class DeleteOfferDependents
 {
@@ -17,13 +19,23 @@ final class DeleteOfferDependents
 
     public function execute(string $offerId): void
     {
-        AffiliateOfferCreative::query()
-            ->withoutGlobalScopes()
-            ->where('offer_id', $offerId)
-            ->get()
-            ->each(static fn (AffiliateOfferCreative $creative) => $creative->delete());
+        $connection = (new AffiliateOffer)->getConnection();
 
-        $this->enrollments->deleteForOffer($offerId);
-        $this->attribution->deleteForOffer($offerId);
+        if ($connection !== (new AffiliateOfferCreative)->getConnection()) {
+            throw new LogicException('Offer dependent deletion requires a shared database connection.');
+        }
+
+        $connection->transaction(function () use ($offerId): void {
+            AffiliateOffer::query()->whereKey($offerId)->lockForUpdate()->firstOrFail();
+
+            AffiliateOfferCreative::query()
+                ->withoutGlobalScopes()
+                ->where('offer_id', $offerId)
+                ->get()
+                ->each(static fn (AffiliateOfferCreative $creative) => $creative->delete());
+
+            $this->enrollments->deleteForOffer($offerId);
+            $this->attribution->deleteForOffer($offerId);
+        });
     }
 }
