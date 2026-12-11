@@ -15,6 +15,7 @@
         "Models/Bookmark.php",
         "Models/Follow.php",
         "Models/Response.php",
-        "Models/Reaction.php"
+        "Models/Reaction.php",
+        "Models/BookmarkCollection.php"
     ]
 }

@@ -8,6 +8,7 @@
         "table:title_issuers"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/Title.php"
     ]
 }

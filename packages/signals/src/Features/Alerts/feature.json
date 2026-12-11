@@ -8,6 +8,7 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
-        "Models/SignalAlertLog.php"
+        "Models/SignalAlertLog.php",
+        "Models/SignalAlertRule.php"
     ]
 }
