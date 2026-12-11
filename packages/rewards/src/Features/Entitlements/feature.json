@@ -17,6 +17,7 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
-        "Models/RewardAward.php"
+        "Models/RewardAward.php",
+        "Models/RewardAppeal.php"
     ]
 }

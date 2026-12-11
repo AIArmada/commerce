@@ -10,6 +10,7 @@
         "table:reward_budget_movements"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/RewardFundingEntry.php"
     ]
 }

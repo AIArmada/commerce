@@ -8,6 +8,8 @@
         "table:reward_benefit_stock_buckets"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/RewardBenefitGrant.php",
+        "Models/RewardBenefitItem.php"
     ]
 }
