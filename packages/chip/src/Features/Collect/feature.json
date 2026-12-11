@@ -10,6 +10,9 @@
   ],
   "exports": [
     "FeatureServiceProvider.php",
-    "Models/Purchase.php"
+    "Models/Purchase.php",
+    "Models/ChipCustomerLink.php",
+    "Models/Client.php",
+    "Models/Payment.php"
   ]
 }

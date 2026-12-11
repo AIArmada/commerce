@@ -9,6 +9,8 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
-        "Models/Title.php"
+        "Models/Title.php",
+        "Models/TitleAssignment.php",
+        "Models/TitleIssuer.php"
     ]
 }
