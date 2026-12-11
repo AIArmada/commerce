@@ -235,7 +235,7 @@ final readonly class ApplyRewardSourceCorrectionsAction
      * Tainted source keys: explicit caller keys win; otherwise the bound
      * key source enumerates them. Core never scans a host table here.
      *
-     * @param  list<array{business_key: string, reason: string, evidence: array<string, mixed>}>|null  $explicit
+     * @param  array<array-key, mixed>|null  $explicit
      * @return array<string, array{reason: string, evidence: array<string, mixed>}>
      */
     private function taintedKeys(int $limit, ?array $explicit): array

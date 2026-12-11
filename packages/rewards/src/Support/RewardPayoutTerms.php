@@ -101,7 +101,7 @@ final class RewardPayoutTerms
         $messages = [];
 
         foreach ($errors as $field => $message) {
-            $messages[] = is_string($field) ? "{$field}: {$message}" : (string) $message;
+            $messages[] = "{$field}: {$message}";
         }
 
         throw new InvalidArgumentException(
