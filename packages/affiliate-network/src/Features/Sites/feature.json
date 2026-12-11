@@ -5,6 +5,8 @@
     "table:affiliate_network_sites"
   ],
   "exports": [
+    "Actions/IssueCatalogToken.php",
+    "Actions/RotateCatalogToken.php",
     "FeatureServiceProvider.php",
     "Models/AffiliateSite.php"
   ]
