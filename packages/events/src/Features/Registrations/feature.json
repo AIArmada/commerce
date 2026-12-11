@@ -12,6 +12,7 @@
     "FeatureServiceProvider.php",
     "Models/EventRegistration.php",
     "Models/EventRegistrationParticipant.php",
-    "States/RegistrationStatus/RegistrationStatus.php"
+    "States/RegistrationStatus/RegistrationStatus.php",
+    "Actions/ImportEventRegistrationAction.php"
   ]
 }

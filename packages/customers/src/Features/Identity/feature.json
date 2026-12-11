@@ -12,6 +12,9 @@
         "Models/CustomerNote.php",
         "Actions/DeleteCustomer.php",
         "EntryPoints/Policies/CustomerNotePolicy.php",
-        "Services/CustomersPaymentSubjectDriver.php"
+        "Services/CustomersPaymentSubjectDriver.php",
+        "Actions/MergeCustomers.php",
+        "Actions/SetDefaultCustomerAddress.php",
+        "Services/CustomerResolver.php"
     ]
 }
