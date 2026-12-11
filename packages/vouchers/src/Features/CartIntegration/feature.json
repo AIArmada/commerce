@@ -6,6 +6,7 @@
     ],
     "exports": [
         "EntryPoints/CartWithVouchers.php",
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "EntryPoints/CartManagerWithVouchers.php"
     ]
 }
