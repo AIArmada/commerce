@@ -9,6 +9,7 @@
         "table:feedback_templates"
     ],
     "exports": [
+        "Actions/SaveFeedbackFormStructureAction.php",
         "FeatureServiceProvider.php",
         "Models/FeedbackForm.php",
         "Models/FeedbackQuestion.php",

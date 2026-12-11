@@ -5,6 +5,7 @@
         "table:conditions"
     ],
     "exports": [
+        "Actions/RemoveStoredConditions.php",
         "FeatureServiceProvider.php",
         "Models/Condition.php"
     ]

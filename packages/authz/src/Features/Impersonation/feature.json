@@ -5,6 +5,7 @@
         "store:impersonation_session"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Support/BackToUrlSanitizer.php"
     ]
 }

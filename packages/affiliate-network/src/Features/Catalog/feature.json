@@ -10,6 +10,7 @@
     "FeatureServiceProvider.php",
     "Models/AffiliateOffer.php",
     "Models/AffiliateOfferCategory.php",
-    "Models/AffiliateOfferCreative.php"
+    "Models/AffiliateOfferCreative.php",
+    "Queries/OfferMetricsQuery.php"
   ]
 }

@@ -5,6 +5,7 @@
         "table:subscriptions"
     ],
     "exports": [
+        "Actions/ManageSubscriptionsAction.php",
         "FeatureServiceProvider.php",
         "Models/Subscription.php"
     ]

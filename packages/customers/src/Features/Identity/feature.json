@@ -6,6 +6,7 @@
         "table:customer_notes"
     ],
     "exports": [
+        "Actions/ManageCustomerNote.php",
         "Actions/SaveCustomerDetails.php",
         "FeatureServiceProvider.php",
         "Models/CustomerNote.php"
