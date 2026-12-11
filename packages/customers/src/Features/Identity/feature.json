@@ -10,6 +10,8 @@
         "Actions/SaveCustomerDetails.php",
         "FeatureServiceProvider.php",
         "Models/CustomerNote.php",
-        "Actions/DeleteCustomer.php"
+        "Actions/DeleteCustomer.php",
+        "EntryPoints/Policies/CustomerNotePolicy.php",
+        "Services/CustomersPaymentSubjectDriver.php"
     ]
 }

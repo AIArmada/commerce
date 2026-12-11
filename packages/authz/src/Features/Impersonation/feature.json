@@ -7,6 +7,8 @@
     "exports": [
         "FeatureServiceProvider.php",
         "Queries/ImpersonationScopeGuard.php",
-        "Support/BackToUrlSanitizer.php"
+        "Support/BackToUrlSanitizer.php",
+        "EntryPoints/Auth/SessionGuard.php",
+        "EntryPoints/Http/LeaveImpersonationController.php"
     ]
 }

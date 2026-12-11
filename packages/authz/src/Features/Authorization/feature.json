@@ -14,6 +14,10 @@
         "FeatureServiceProvider.php",
         "Models/AuthzScope.php",
         "Models/Permission.php",
-        "Models/Role.php"
+        "Models/Role.php",
+        "EntryPoints/Console/SuperAdminCommand.php",
+        "EntryPoints/Console/SyncAuthzCommand.php",
+        "Support/AuthzScopeTeamResolver.php",
+        "Authz.php"
     ]
 }
