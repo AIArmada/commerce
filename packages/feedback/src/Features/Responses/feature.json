@@ -6,6 +6,7 @@
         "table:feedback_responses"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/FeedbackResponse.php"
     ]
 }

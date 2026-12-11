@@ -7,6 +7,7 @@
     "table:affiliate_network_offer_deals"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/AffiliateOfferApplication.php"
   ]
 }

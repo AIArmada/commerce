@@ -8,6 +8,7 @@
         "table:customer_groups"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/Segment.php"
     ]
 }

@@ -11,6 +11,8 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
+        "Models/SignalEvent.php",
+        "Models/SignalIdentity.php",
         "Models/SignalSession.php",
         "Models/TrackedProperty.php"
     ]

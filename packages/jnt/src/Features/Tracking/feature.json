@@ -6,6 +6,7 @@
         "store:jnt-tracking-poll-cache"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/JntTrackingEvent.php"
     ]
 }

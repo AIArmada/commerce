@@ -31,6 +31,9 @@
     "table:event_organizers"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/Event.php",
+    "Models/EventOccurrence.php",
+    "Models/EventSession.php"
   ]
 }

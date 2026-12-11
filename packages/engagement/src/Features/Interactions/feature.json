@@ -11,6 +11,7 @@
         "table:bookmark_collections"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/Follow.php"
     ]
 }
