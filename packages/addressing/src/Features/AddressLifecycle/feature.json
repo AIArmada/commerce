@@ -11,6 +11,8 @@
         "FeatureServiceProvider.php",
         "Models/Address.php",
         "Traits/HasAddresses.php",
-        "Models/Addressable.php"
+        "Models/Addressable.php",
+        "Models/AddressSnapshot.php",
+        "Models/AddressAreaAssignment.php"
     ]
 }
