@@ -5,6 +5,7 @@
         "table:reminders"
     ],
     "exports": [
+        "Actions/ManageRemindersAction.php",
         "FeatureServiceProvider.php",
         "Models/Reminder.php"
     ]

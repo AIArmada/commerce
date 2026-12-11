@@ -14,7 +14,6 @@ use AIArmada\Chip\EntryPoints\Commands\ChipHealthCheckCommand;
 use AIArmada\Chip\EntryPoints\Http\Middleware\VerifyWebhookSignature;
 use AIArmada\Chip\EntryPoints\Listeners\StoreWebhookData;
 use AIArmada\Chip\Events\WebhookReceived;
-use AIArmada\Chip\Features\Collect\Persistence\ChipCustomerDirectory;
 use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Features\WebhookDelivery\Support\WebhookOwnerBatchRunner;
 use AIArmada\Chip\Gateways\ChipGateway;
@@ -152,7 +151,6 @@ final class ChipServiceProvider extends PackageServiceProvider
     {
         return [
             ChipCollectService::class,
-            ChipCustomerDirectory::class,
             ChipCustomerDirectoryInterface::class,
             ChipSendService::class,
             WebhookService::class,
@@ -192,14 +190,6 @@ final class ChipServiceProvider extends PackageServiceProvider
                 $app->make(CacheRepository::class)
             );
         });
-
-        $this->app->singleton(ChipCustomerDirectory::class, function ($app): ChipCustomerDirectory {
-            return new ChipCustomerDirectory(
-                $app->make(ChipCollectService::class)
-            );
-        });
-
-        $this->app->alias(ChipCustomerDirectory::class, ChipCustomerDirectoryInterface::class);
 
         $this->app->singleton(ChipSendService::class, function ($app): ChipSendService {
             return new ChipSendService(

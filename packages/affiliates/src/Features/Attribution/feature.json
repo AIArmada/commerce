@@ -9,6 +9,7 @@
   ],
   "exports": [
     "FeatureServiceProvider.php",
+    "Models/AffiliateAttribution.php",
     "Models/AffiliateLink.php",
     "Models/AffiliateTouchpoint.php"
   ]
