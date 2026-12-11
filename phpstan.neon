@@ -12,8 +12,6 @@ parameters:
 
     reportUnmatchedIgnoredErrors: true
 
-    treatPhpDocTypesAsCertain: true
-
     tmpDir: var/cache/phpstan
 
     stubFiles:
