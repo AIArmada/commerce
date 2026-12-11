@@ -8,6 +8,8 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
-        "Models/Pass.php"
+        "Models/Pass.php",
+        "Models/PassHolder.php",
+        "Models/PassTransfer.php"
     ]
 }

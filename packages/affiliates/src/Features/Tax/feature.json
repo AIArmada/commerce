@@ -5,6 +5,7 @@
     "table:affiliate_tax_documents"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/AffiliateTaxDocument.php"
   ]
 }

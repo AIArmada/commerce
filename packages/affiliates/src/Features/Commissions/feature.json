@@ -9,6 +9,9 @@
   ],
   "exports": [
     "FeatureServiceProvider.php",
-    "Models/AffiliateCommissionTemplate.php"
+    "Models/AffiliateCommissionTemplate.php",
+    "Models/AffiliateCommissionPromotion.php",
+    "Models/AffiliateCommissionRule.php",
+    "Models/AffiliateVolumeTier.php"
   ]
 }

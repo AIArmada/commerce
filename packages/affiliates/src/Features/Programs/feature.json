@@ -12,6 +12,7 @@
     "FeatureServiceProvider.php",
     "Models/AffiliateProgram.php",
     "Models/AffiliateProgramMembership.php",
-    "Models/AffiliateProgramCreative.php"
+    "Models/AffiliateProgramCreative.php",
+    "Models/AffiliateProgramTier.php"
   ]
 }

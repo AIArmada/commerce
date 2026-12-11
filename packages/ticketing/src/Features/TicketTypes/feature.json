@@ -9,6 +9,7 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
-        "Models/TicketType.php"
+        "Models/TicketType.php",
+        "Models/TicketTypeSeatingOption.php"
     ]
 }
