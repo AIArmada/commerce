@@ -8,8 +8,10 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Actions\DeleteOfferDependents;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\DeleteOfferEnrollments;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Links\Models\Link;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /** @return array{User, AffiliateOffer, AffiliateOfferLink} */
@@ -17,24 +19,44 @@ function createOfferDependentOwnershipFixture(string $domain): array
 {
     $merchant = User::factory()->create();
 
-    [$offer, $link] = OwnerContext::withOwner($merchant, function () use ($domain, $merchant): array {
+    $creator = User::factory()->create();
+
+    $offer = OwnerContext::withOwner($merchant, function () use ($domain, $merchant): AffiliateOffer {
         $site = AffiliateSite::factory()->verified()->forOwner($merchant)->create(['domain' => $domain]);
-        $offer = AffiliateOffer::factory()->published()->forSite($site)->create([
+        return AffiliateOffer::factory()->published()->forSite($site)->create([
             'rate_base_bp' => 1000,
             'currency' => 'MYR',
             'requires_approval' => false,
             'locking_days' => 0,
         ]);
-        $link = AffiliateOfferLink::factory()->forOffer($offer)->forSite($site)->create(['currency' => 'MYR']);
+    });
 
-        return [$offer, $link];
+    $link = OwnerContext::withOwner($creator, function () use ($creator, $offer): AffiliateOfferLink {
+        $affiliate = Affiliate::forceCreate([
+            'code' => 'DEP' . uniqid(),
+            'handle' => 'dependent-' . uniqid(),
+            'name' => 'Offer creator',
+            'status' => 'active',
+            'commission_type' => 'percentage',
+            'commission_rate' => 1000,
+            'currency' => 'MYR',
+            'owner_type' => $creator->getMorphClass(),
+            'owner_id' => (string) $creator->getKey(),
+        ]);
+
+        return AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) $affiliate->getKey())->create(['currency' => 'MYR']);
     });
 
     return [$merchant, $offer, $link];
 }
 
 beforeEach(function (): void {
-    config()->set('affiliate-network.owner.enabled', true);
+    config([
+        'affiliate-network.owner.enabled' => true,
+        'affiliate-network.owner.include_global' => false,
+        'affiliates.owner.enabled' => true,
+        'affiliates.owner.include_global' => false,
+    ]);
 });
 
 it('rejects direct offer dependent deletion by a different owner', function (string $action): void {
@@ -45,6 +67,7 @@ it('rejects direct offer dependent deletion by a different owner', function (str
         ->toThrow(ModelNotFoundException::class);
 
     expect(AffiliateOfferLink::query()->withoutOwnerScope()->whereKey($link->getKey())->exists())->toBeTrue()
+        ->and(Link::query()->withoutOwnerScope()->whereKey($link->link_id)->exists())->toBeTrue()
         ->and(AffiliateOffer::query()->withoutOwnerScope()->whereKey($offer->getKey())->exists())->toBeTrue();
 })->with([
     DeleteOfferLinks::class,
@@ -61,6 +84,8 @@ it('allows owner-authorized offer deletion and preserves other owner links', fun
     });
 
     expect(AffiliateOfferLink::query()->withoutOwnerScope()->whereKey($link->getKey())->exists())->toBeFalse()
+        ->and(Link::query()->withoutOwnerScope()->whereKey($link->link_id)->exists())->toBeFalse()
         ->and(AffiliateOfferLink::query()->withoutOwnerScope()->whereKey($otherLink->getKey())->exists())->toBeTrue()
+        ->and(Link::query()->withoutOwnerScope()->whereKey($otherLink->link_id)->exists())->toBeTrue()
         ->and(AffiliateOffer::query()->withoutOwnerScope()->whereKey($otherOffer->getKey())->exists())->toBeTrue();
 });
