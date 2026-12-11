@@ -8,6 +8,8 @@
     "table:event_term_policies"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/EventTaxonomy.php",
+    "Models/EventTerm.php"
   ]
 }

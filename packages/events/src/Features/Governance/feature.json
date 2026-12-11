@@ -15,6 +15,7 @@
   ],
   "exports": [
     "FeatureServiceProvider.php",
-    "Models/EventApprovalRequest.php"
+    "Models/EventApprovalRequest.php",
+    "Models/EventSubmission.php"
   ]
 }

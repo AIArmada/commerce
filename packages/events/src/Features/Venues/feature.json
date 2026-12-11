@@ -13,6 +13,7 @@
   "exports": [
     "FeatureServiceProvider.php",
     "Models/Venue.php",
-    "Models/EventLocation.php"
+    "Models/EventLocation.php",
+    "Models/VenueSpace.php"
   ]
 }
