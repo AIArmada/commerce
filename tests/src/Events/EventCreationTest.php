@@ -57,6 +57,31 @@ it('normalizes submission content when converting a submission', function (): vo
     }
 });
 
+it('rolls back submission conversion when a classification references an existing occurrence', function (): void {
+    $target = User::factory()->create();
+    $existing = EventOccurrence::factory()->create();
+    $submission = EventSubmission::query()->create([
+        'submitter_type' => $target->getMorphClass(),
+        'submitter_id' => $target->getKey(),
+        'target_type' => $target->getMorphClass(),
+        'target_id' => $target->getKey(),
+        'submission_data' => [
+            'title' => 'Invalid classification submission',
+            'classifications' => [
+                ['taxonomy_code' => 'topic', 'term_code' => 'invalid', 'event_occurrence_id' => $existing->getKey()],
+            ],
+        ],
+        'status' => 'pending',
+        'submitted_at' => now(),
+    ]);
+
+    expect(fn () => app(DefaultEventSubmissionConverter::class)->convert((string) $submission->getKey()))
+        ->toThrow(InvalidArgumentException::class, 'Submission classifications must belong to the new event');
+
+    expect(Event::query()->where('title', 'Invalid classification submission')->exists())->toBeFalse()
+        ->and($submission->fresh()->status->getValue())->toBe('pending');
+});
+
 it('creates an event with owner polymorphic reference', function (): void {
     $owner = User::query()->create([
         'name' => 'Event Owner',
