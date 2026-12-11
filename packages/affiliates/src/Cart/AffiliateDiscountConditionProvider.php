@@ -14,6 +14,10 @@ use AIArmada\Cart\Conditions\Enums\ConditionPhase;
 use AIArmada\Cart\Conditions\Enums\ConditionScope;
 use AIArmada\Cart\Runtime\ConditionProviderInterface;
 
+if (! interface_exists(ConditionProviderInterface::class)) {
+    return;
+}
+
 /**
  * Provides affiliate-specific discount conditions for the cart.
  *

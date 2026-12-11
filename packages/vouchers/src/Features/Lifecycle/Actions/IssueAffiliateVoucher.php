@@ -10,6 +10,10 @@ use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Illuminate\Database\UniqueConstraintViolationException;
 use LogicException;
 
+if (! interface_exists(AffiliateVoucherIssuer::class)) {
+    return;
+}
+
 final class IssueAffiliateVoucher implements AffiliateVoucherIssuer
 {
     public function connectionName(): string
