@@ -24,7 +24,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property string $recipient_type
  * @property string $recipient_id
  * @property string $reminder_type
- * @property string $status
+ * @property ReminderStatus $status
  * @property CarbonImmutable|null $remind_at
  * @property int|null $offset_minutes
  * @property string|null $anchor_type
