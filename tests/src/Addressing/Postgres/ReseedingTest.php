@@ -92,14 +92,14 @@ class PostgresAddressingDatabaseTestCase extends AddressingDatabaseTestCase
 
     protected function defineEnvironment($app): void
     {
-        parent::defineEnvironment($app);
-
         $host = getenv('ADDRESSING_RESEED_PG_HOST');
         $database = getenv('ADDRESSING_RESEED_PG_DATABASE');
 
-        if ($host === false || $database === false) {
-            return;
+        if ($host === false || $host === '' || $database === false || $database === '') {
+            throw new RuntimeException('Configure the isolated PostgreSQL reseeding test database.');
         }
+
+        parent::defineEnvironment($app);
 
         $port = getenv('ADDRESSING_RESEED_PG_PORT') ?: '5432';
         $username = getenv('ADDRESSING_RESEED_PG_USERNAME') ?: '';
@@ -160,10 +160,6 @@ class PostgresAddressingDatabaseTestCase extends AddressingDatabaseTestCase
 uses(PostgresAddressingDatabaseTestCase::class);
 
 beforeEach(function (): void {
-    if (getenv('ADDRESSING_RESEED_PG_HOST') === false || getenv('ADDRESSING_RESEED_PG_DATABASE') === false) {
-        $this->markTestSkipped('Set ADDRESSING_RESEED_PG_HOST and ADDRESSING_RESEED_PG_DATABASE to run the PostgreSQL reseeding smoke test.');
-    }
-
     PostgresReseedingGeographyProvider::$areaName = 'PostgreSQL Area';
 });
 

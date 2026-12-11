@@ -16,6 +16,33 @@ ISOLATED_REWARDS_TESTS = (
     "tests/src/Rewards/Ledgers/RewardPayoutPostgresRaceTest.php",
 )
 
+ISOLATED_ENGINE_SUITES = {
+    "addressing": ("tests/src/Addressing/Postgres/ReseedingTest.php",),
+    "affiliates": ("tests/src/Affiliates/Engine", "tests/src/AffiliateCashPosting"),
+    "cart": ("tests/src/Cart/Feature/Engine",),
+    "checkout": ("tests/src/Checkout/Engine",),
+    "communications": ("tests/src/Communications/Engine",),
+    "orders": ("tests/src/Orders/Engine",),
+    "signals": ("tests/src/Signals/Feature/Engine",),
+}
+ISOLATED_SPATIAL_TESTS = ("tests/src/Addressing/Support/SpatialLocationTest.php",)
+
+
+def isolated_engine_suites(affected):
+    selected = set(ISOLATED_ENGINE_SUITES) if affected == "all" else set(json.loads(affected))
+    return [suite for package, suites in ISOLATED_ENGINE_SUITES.items() if package in selected for suite in suites]
+
+
+def isolated_test_files():
+    files = set(ISOLATED_REWARDS_TESTS + ISOLATED_SPATIAL_TESTS)
+    for suite in isolated_engine_suites("all"):
+        path = Path(suite)
+        if path.suffix == ".php":
+            files.add(suite)
+        else:
+            files.update(p.as_posix() for p in path.rglob("*Test.php") if p.is_file())
+    return files
+
 
 def normalize(raw):
     if not raw or "::" in raw:
@@ -117,7 +144,7 @@ def select(path, index, total, roots, seed_path=DEFAULT_SEED_PATH):
             for p in ([root] if root.is_file() else root.rglob("*Test.php"))
             if p.is_file() and p.name.endswith("Test.php")
         )
-    files.difference_update(ISOLATED_REWARDS_TESTS)
+    files.difference_update(isolated_test_files())
     timings = load_effective(path, seed_path=seed_path)
     known = [value for name, value in timings.items() if name in files and value > 0]
     default = statistics.median(known) if known else 1.0
@@ -162,6 +189,12 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["isolated-rewards"]:
         print("\n".join(ISOLATED_REWARDS_TESTS))
         sys.exit(0)
+    if sys.argv[1:2] == ["isolated-engines"] and len(sys.argv) == 3:
+        print("\n".join(isolated_engine_suites(sys.argv[2])))
+        sys.exit(0)
+    if sys.argv[1:] == ["isolated-spatial"]:
+        print("\n".join(ISOLATED_SPATIAL_TESTS))
+        sys.exit(0)
     command, path, *args = sys.argv[1:]
     if command == "merge" and len(args) == 1:
         merge(Path(path), args[0])
@@ -171,4 +204,4 @@ if __name__ == "__main__":
     elif command == "configuration" and not args:
         configuration(Path(path), sys.stdin.read().splitlines())
     else:
-        raise SystemExit("Usage: merge TIMINGS GLOB | select TIMINGS INDEX TOTAL ROOTS | configuration OUTPUT | isolated-rewards")
+        raise SystemExit("Usage: merge TIMINGS GLOB | select TIMINGS INDEX TOTAL ROOTS | configuration OUTPUT | isolated-rewards | isolated-engines AFFECTED | isolated-spatial")

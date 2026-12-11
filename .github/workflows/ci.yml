@@ -769,9 +769,11 @@ jobs:
         if: ${{ needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'addressing') }}
         env:
           ADDRESSING_SPATIAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/commerce_test
-        run: vendor/bin/pest --no-tia --fail-on-skipped tests/src/Addressing/Support/SpatialLocationTest.php
-      - name: Provision isolated rewards race database
-        if: ${{ needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'rewards') }}
+        run: |
+          mapfile -t spatial_tests < <(python3 .github/scripts/shard-pest-by-timing.py isolated-spatial)
+          vendor/bin/pest --no-tia --fail-on-skipped "${spatial_tests[@]}"
+      - name: Provision isolated rewards and cash-post race database
+        if: ${{ needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'rewards') || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'affiliates') }}
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
@@ -796,6 +798,11 @@ jobs:
           SIGNALS_ENGINE_PGSQL_USER: postgres
           SIGNALS_ENGINE_PGSQL_PASSWORD: postgres
           REWARDS_ENGINE_PGSQL_PASSWORD: postgres
+          CASH_POST_ENABLED: '1'
+          ADDRESSING_RESEED_PG_HOST: 127.0.0.1
+          ADDRESSING_RESEED_PG_DATABASE: commerce_test
+          ADDRESSING_RESEED_PG_USERNAME: postgres
+          ADDRESSING_RESEED_PG_PASSWORD: postgres
           EVENTS_POSTGRES_CONCURRENCY: 'true'
         run: |
           should_run() {
@@ -809,12 +816,10 @@ jobs:
           }
           status=0
           isolated=()
-          if should_run affiliates; then isolated+=("tests/src/Affiliates/Engine"); fi
-          if should_run cart; then isolated+=("tests/src/Cart/Feature/Engine"); fi
-          if should_run checkout; then isolated+=("tests/src/Checkout/Engine"); fi
-          if should_run communications; then isolated+=("tests/src/Communications/Engine"); fi
-          if should_run orders; then isolated+=("tests/src/Orders/Engine"); fi
-          if should_run signals; then isolated+=("tests/src/Signals/Feature/Engine"); fi
+          selected_isolated=$(python3 .github/scripts/shard-pest-by-timing.py isolated-engines "$AFFECTED_PACKAGES") || exit 1
+          if [[ -n "$selected_isolated" ]]; then
+            mapfile -t isolated <<< "$selected_isolated"
+          fi
           run_group 3 "${isolated[@]}" || status=1
 
           rewards=()

@@ -81,12 +81,12 @@ abstract class CheckoutEngineTestCase extends Orchestra
         ];
     }
 
-    /** Select the opt-in isolated PostgreSQL engine; call first in each engine test. */
+    /** Select the isolated PostgreSQL engine; call first in each engine test. */
     protected function useEngine(): void
     {
         $params = $this->engineParams();
         if ($params['database'] === '') {
-            $this->markTestSkipped('Checkout PostgreSQL engine unverified: set CHECKOUT_ENGINE_PGSQL_DATABASE to a disposable chkeng_ database.');
+            throw new RuntimeException('Checkout PostgreSQL engine unverified: set CHECKOUT_ENGINE_PGSQL_DATABASE to a disposable chkeng_ database.');
         }
 
         $this->assertDisposableEngineDatabase($params['database']);

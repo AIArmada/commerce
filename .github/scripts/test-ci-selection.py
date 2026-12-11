@@ -226,9 +226,19 @@ class RepositoryPartitionTest(unittest.TestCase):
     def test_full_partition_is_disjoint_complete_and_slowest_first(self):
         expected = {p.as_posix() for p in Path("tests/src").rglob("*Test.php") if p.is_file()}
         self.assertTrue(expected)
-        isolated = set(sharder.ISOLATED_REWARDS_TESTS)
+        isolated = sharder.isolated_test_files()
         self.assertTrue(isolated.issubset(expected))
-        self.assertIn('isolated-rewards', Path('.github/workflows/ci.yml').read_text())
+        for suite in sharder.isolated_engine_suites("all"):
+            path = Path(suite)
+            self.assertTrue(path.is_file() or any(path.rglob("*Test.php")), suite)
+        workflow = Path(".github/workflows/ci.yml").read_text()
+        for command in ("isolated-rewards", "isolated-engines", "isolated-spatial"):
+            self.assertIn(command, workflow)
+        self.assertEqual(
+            set(sharder.isolated_engine_suites('["affiliates", "addressing"]')),
+            {"tests/src/Affiliates/Engine", "tests/src/AffiliateCashPosting", "tests/src/Addressing/Postgres/ReseedingTest.php"},
+        )
+        self.assertEqual(sharder.isolated_engine_suites('["vouchers"]'), [])
         self.assertFalse(list(Path("tests/src").rglob("*.phpt")), "Review sharding for PHPT files")
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "timings.json"
@@ -243,7 +253,7 @@ class RepositoryPartitionTest(unittest.TestCase):
             for shard in all_shards:
                 weights = [timings.get(f, 0.0) for f in shard]
                 self.assertGreaterEqual(weights[0], weights[-1])
-            print(f"Verified {len(expected)} test files across eight disjoint, seeded, longest-first shards and isolated Rewards integration")
+            print(f"Verified {len(expected)} test files across eight disjoint, seeded, longest-first shards and dedicated PostgreSQL integration")
 
     def test_repository_non_conventional_dirs_map_to_real_packages(self):
         with patch.dict(
