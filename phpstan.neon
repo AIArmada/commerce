@@ -12,7 +12,7 @@ parameters:
 
     reportUnmatchedIgnoredErrors: true
 
-    treatPhpDocTypesAsCertain: false
+    treatPhpDocTypesAsCertain: true
 
     tmpDir: var/cache/phpstan
 
