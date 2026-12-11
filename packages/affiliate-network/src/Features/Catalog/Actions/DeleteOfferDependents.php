@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Features\Catalog\Actions;
 
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 
@@ -17,13 +18,19 @@ final class DeleteOfferDependents
 
     public function execute(string $offerId): void
     {
-        AffiliateOfferCreative::query()
-            ->withoutGlobalScopes()
-            ->where('offer_id', $offerId)
-            ->get()
-            ->each(static fn (AffiliateOfferCreative $creative) => $creative->delete());
+        $connection = (new AffiliateOfferCreative)->getConnection();
 
-        $this->enrollments->deleteForOffer($offerId);
-        $this->attribution->deleteForOffer($offerId);
+        $connection->transaction(function () use ($offerId, $connection): void {
+            app(CatalogApi::class)->lockScopedOfferForDeletion($offerId, spl_object_id($connection));
+
+            AffiliateOfferCreative::query()
+                ->withoutGlobalScopes()
+                ->where('offer_id', $offerId)
+                ->get()
+                ->each(static fn (AffiliateOfferCreative $creative) => $creative->delete());
+
+            $this->enrollments->deleteForOffer($offerId);
+            $this->attribution->deleteForOffer($offerId);
+        });
     }
 }
