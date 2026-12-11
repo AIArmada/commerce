@@ -11,6 +11,7 @@
     "Actions/AppendSubmissionClassificationsAction.php",
     "FeatureServiceProvider.php",
     "Models/EventTaxonomy.php",
-    "Models/EventTerm.php"
+    "Models/EventTerm.php",
+    "Models/EventClassification.php"
   ]
 }
