@@ -3,13 +3,19 @@
 declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
+use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\MarkMerchantStatementPaid;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 
 it('restricts merchant statement transitions to the actual statement owner', function (string $action, SettlementStatus $initial, SettlementStatus $expected): void {
@@ -43,3 +49,76 @@ it('restricts merchant statement transitions to the actual statement owner', fun
     [MarkMerchantStatementPaid::class, SettlementStatus::Paid, SettlementStatus::Paid],
     [VoidMerchantStatement::class, SettlementStatus::Draft, SettlementStatus::Void],
 ]);
+
+it('voids only the authorized statement while preserving unrelated creator legs', function (): void {
+    config([
+        'affiliate-network.owner.enabled' => true,
+        'affiliate-network.owner.include_global' => false,
+        'affiliates.owner.enabled' => true,
+        'affiliates.owner.include_global' => false,
+    ]);
+
+    $creator = User::factory()->create();
+    $affiliate = OwnerContext::withOwner($creator, fn (): Affiliate => Affiliate::forceCreate([
+        'code' => 'STMT' . uniqid(),
+        'handle' => 'statement-' . uniqid(),
+        'name' => 'Statement creator',
+        'status' => 'active',
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'MYR',
+        'owner_type' => $creator->getMorphClass(),
+        'owner_id' => (string) $creator->getKey(),
+    ]));
+
+    $generate = function (User $merchant) use ($creator, $affiliate): array {
+        $offer = OwnerContext::withOwner($merchant, function () use ($merchant): AffiliateOffer {
+            $site = AffiliateSite::factory()->verified()->forOwner($merchant)->create([
+                'require_settled_for_payout' => true,
+            ]);
+
+            return AffiliateOffer::factory()->published()->forSite($site)->create([
+                'rate_base_bp' => 1000,
+                'currency' => 'MYR',
+                'requires_approval' => false,
+                'locking_days' => 0,
+            ]);
+        });
+
+        $leg = OwnerContext::withOwner($creator, fn (): NetworkConversionLeg => app(PostConversionLeg::class)->execute(
+            offerId: (string) $offer->getKey(),
+            affiliateId: (string) $affiliate->getKey(),
+            revenueMinor: 10000,
+            currency: 'MYR',
+            externalReference: 'STMT-' . uniqid(),
+        ));
+
+        $statement = OwnerContext::withOwner($merchant, fn (): MerchantStatement => app(GenerateMerchantStatement::class)->execute(
+            (string) $offer->site_id,
+            'MYR',
+            CarbonImmutable::now()->subDay(),
+            CarbonImmutable::now()->addDay(),
+        ));
+
+        return [$statement, $leg];
+    };
+
+    $merchant = User::factory()->create();
+    $other = User::factory()->create();
+    [$statement, $leg] = $generate($merchant);
+    [$otherStatement, $otherLeg] = $generate($other);
+
+    expect($leg->fresh()->statement_id)->toBe($statement->getKey())
+        ->and($otherLeg->fresh()->statement_id)->toBe($otherStatement->getKey());
+
+    expect(fn () => OwnerContext::withOwner($other, fn () => app(VoidMerchantStatement::class)->execute((string) $statement->getKey())))
+        ->toThrow(AuthorizationException::class)
+        ->and($leg->fresh()->statement_id)->toBe($statement->getKey());
+
+    OwnerContext::withOwner($merchant, fn () => app(VoidMerchantStatement::class)->execute((string) $statement->getKey()));
+
+    expect($statement->fresh()->status)->toBe(SettlementStatus::Void)
+        ->and($leg->fresh()->statement_id)->toBeNull()
+        ->and($otherStatement->fresh()->status)->toBe(SettlementStatus::Draft)
+        ->and($otherLeg->fresh()->statement_id)->toBe($otherStatement->getKey());
+});
