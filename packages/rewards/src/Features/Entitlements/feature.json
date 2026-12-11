@@ -16,9 +16,10 @@
         "table:reward_recoveries"
     ],
     "exports": [
+        "Actions/TransitionRewardAwardAction.php",
         "FeatureServiceProvider.php",
-        "Models/RewardAward.php",
         "Models/RewardAppeal.php",
+        "Models/RewardAward.php",
         "Models/RewardRecovery.php"
     ]
 }
