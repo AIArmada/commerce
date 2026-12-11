@@ -25,7 +25,7 @@ use LogicException;
  * @property string $recipient
  * @property string $role
  * @property string $token
- * @property InvitationStatus|null $status
+ * @property InvitationStatus $status
  * @property string $invited_by
  * @property CarbonImmutable|null $expires_at
  * @property CarbonImmutable|null $expired_at
