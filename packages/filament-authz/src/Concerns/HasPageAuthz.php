@@ -34,7 +34,7 @@ trait HasPageAuthz
 {
     public static function canAccess(): bool
     {
-        $user = Filament::auth()?->user();
+        $user = Filament::auth()->user();
 
         if ($user === null) {
             return false;

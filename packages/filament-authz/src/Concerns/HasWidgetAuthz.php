@@ -36,7 +36,7 @@ trait HasWidgetAuthz
 {
     public static function canView(): bool
     {
-        $user = Filament::auth()?->user();
+        $user = Filament::auth()->user();
 
         if ($user === null) {
             return false;

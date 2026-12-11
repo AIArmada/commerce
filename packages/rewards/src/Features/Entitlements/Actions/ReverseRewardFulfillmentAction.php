@@ -107,7 +107,7 @@ final readonly class ReverseRewardFulfillmentAction
                 $actorId,
                 $actorRole,
                 $reason,
-                $transitionEvidence === [] ? null : $transitionEvidence,
+                $transitionEvidence,
                 null,
                 $decided,
             );

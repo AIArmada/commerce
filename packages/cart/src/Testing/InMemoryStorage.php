@@ -457,7 +457,7 @@ class InMemoryStorage implements StorageInterface
                 throw new CartConflictException(
                     'Cart was modified by another request during merge transfer',
                     0,
-                    $currentTarget['version'] ?? 0
+                    $currentTarget['version']
                 );
             }
         } else {
@@ -490,7 +490,7 @@ class InMemoryStorage implements StorageInterface
             throw new CartConflictException(
                 'Cart was modified by another request during merge transfer',
                 $sourceRevision->version ?? 0,
-                $currentSource['version'] ?? 0
+                $currentSource['version']
             );
         }
 
@@ -508,7 +508,7 @@ class InMemoryStorage implements StorageInterface
             ], [
                 'items' => $items,
                 'conditions' => $conditions,
-                'metadata' => array_merge($currentTarget['metadata'] ?? [], $metadata),
+                'metadata' => $metadata,
             ], [
                 'id' => $targetCartId,
                 'version' => 1,
@@ -522,7 +522,7 @@ class InMemoryStorage implements StorageInterface
             $newTargetVersion = 1;
         } else {
             $targetCartId = (string) $currentTarget['id'];
-            $mergedMetadata = array_merge($currentTarget['metadata'] ?? [], $metadata);
+            $mergedMetadata = array_merge($currentTarget['metadata'], $metadata);
             $this->carts[$targetKey] = array_merge($currentTarget, [
                 'items' => $items,
                 'conditions' => $conditions,

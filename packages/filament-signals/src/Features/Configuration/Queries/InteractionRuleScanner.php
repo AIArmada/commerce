@@ -120,7 +120,7 @@ final class InteractionRuleScanner
     }
 
     /**
-     * @param  list<string>  $sourcePaths
+     * @param  list<mixed>  $sourcePaths
      * @return list<array{name: string, selector: string|null, page_pattern: string|null, settings: array<string, mixed>|null, confidence: int, confidence_note: string}>
      */
     public function scanLocalSource(
@@ -221,11 +221,11 @@ final class InteractionRuleScanner
      */
     public function defaultSourcePaths(): array
     {
-        $paths = array_filter([
+        $paths = [
             base_path('resources/views'),
             base_path('app/Livewire'),
             base_path('app/Livewire/Volt'),
-        ], static fn (string $path): bool => $path !== '');
+        ];
 
         usort($paths, static fn (string $left, string $right): int => mb_strlen($left) <=> mb_strlen($right));
 

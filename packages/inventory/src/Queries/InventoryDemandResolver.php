@@ -22,7 +22,7 @@ use RuntimeException;
 final class InventoryDemandResolver
 {
     /**
-     * @param  iterable<CartItem>  $items
+     * @param  iterable<mixed>  $items
      * @return array<string, array{
      *     model: Model,
      *     quantity: int,
