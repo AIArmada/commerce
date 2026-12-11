@@ -8,6 +8,14 @@
     "Actions/IssueCatalogToken.php",
     "Actions/RotateCatalogToken.php",
     "FeatureServiceProvider.php",
-    "Models/AffiliateSite.php"
+    "Models/AffiliateSite.php",
+    "Actions/AdjustMerchantPrepaidBalance.php",
+    "Actions/CreateSite.php",
+    "Actions/ReinstateSite.php",
+    "Actions/RejectSite.php",
+    "Actions/SuspendSite.php",
+    "Actions/UpdateSite.php",
+    "Actions/VerifySite.php",
+    "Actions/VerifySiteByStrategy.php"
   ]
 }

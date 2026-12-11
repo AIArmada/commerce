@@ -13,6 +13,7 @@
     "States/PaidConversion.php",
     "States/PendingConversion.php",
     "States/RejectedConversion.php",
-    "States/ReversedConversion.php"
+    "States/ReversedConversion.php",
+    "Actions/ReverseAffiliateConversion.php"
   ]
 }

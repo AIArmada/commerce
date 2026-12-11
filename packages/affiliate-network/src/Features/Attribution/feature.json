@@ -8,6 +8,8 @@
   "exports": [
     "FeatureServiceProvider.php",
     "Models/AffiliateOfferCoupon.php",
-    "Models/AffiliateOfferLink.php"
+    "Models/AffiliateOfferLink.php",
+    "Actions/AssignOfferCoupon.php",
+    "Actions/RevokeOfferCoupon.php"
   ]
 }
