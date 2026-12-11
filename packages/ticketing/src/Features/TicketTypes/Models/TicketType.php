@@ -86,9 +86,7 @@ class TicketType extends Model
                 ['relation' => 'ticketable', 'required' => true],
             ]);
 
-            $status = $ticketType->status instanceof TicketTypeStatus
-                ? $ticketType->status->value
-                : $ticketType->status;
+            $status = $ticketType->getAttribute('status');
 
             if (! is_string($status) || TicketTypeStatus::tryFrom($status) === null) {
                 throw new InvalidArgumentException(sprintf(

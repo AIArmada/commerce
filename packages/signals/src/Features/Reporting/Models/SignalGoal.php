@@ -124,11 +124,13 @@ final class SignalGoal extends Model implements Auditable
 
     private static function assertConditionsAreValid(SignalGoal $goal): void
     {
-        if ($goal->conditions === null) {
+        $conditions = $goal->getAttribute('conditions');
+
+        if (! is_array($conditions)) {
             return;
         }
 
-        foreach ($goal->conditions as $index => $condition) {
+        foreach ($conditions as $index => $condition) {
             if (! is_array($condition)) {
                 throw new InvalidArgumentException("Invalid goal condition at index {$index}: each condition must be an array.");
             }

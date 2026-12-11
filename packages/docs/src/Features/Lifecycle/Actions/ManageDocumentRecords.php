@@ -421,9 +421,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
     {
         [$source, $owner] = $this->resolveCopySource($source, $owner);
 
-        $sourceType = $source->doc_type instanceof DocType
-            ? $source->doc_type
-            : DocType::tryFrom($source->doc_type);
+        $sourceType = DocType::tryFrom($source->doc_type);
 
         $allowedSources = $targetType->getConversionSources();
         if ($sourceType && ! in_array($sourceType, $allowedSources, true)) {
@@ -461,8 +459,7 @@ final readonly class ManageDocumentRecords implements DocumentRecords
     {
         [$source, $owner] = $this->resolveCopySource($source, $owner);
 
-        $val = $source->doc_type;
-        $type = ($val instanceof DocType ? $val : DocType::tryFrom($val)) ?? DocType::Invoice;
+        $type = DocType::tryFrom($source->doc_type) ?? DocType::Invoice;
 
         return $this->createTypedRecord($type, [
             'docable_type' => $source->docable_type,

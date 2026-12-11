@@ -15,7 +15,7 @@ final readonly class EloquentAdminUserProvisioner implements AdminUserProvisione
 {
     public function __construct(private Hasher $hasher) {}
 
-    /** @param class-string<Model&Authenticatable> $model */
+    /** @param class-string $model */
     public function execute(string $model, string $nameColumn, string $emailColumn, string $name, string $email, string $password): RecordReference
     {
         if (! is_a($model, Model::class, true) || ! is_a($model, Authenticatable::class, true)) {

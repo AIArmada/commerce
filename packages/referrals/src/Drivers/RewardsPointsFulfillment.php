@@ -37,7 +37,7 @@ final class RewardsPointsFulfillment implements ReferralRewardFulfillment
             return ReferralFulfillmentResult::failed('The rewards source fact could not be read.');
         }
 
-        if (! is_object($fact) || ! is_a($fact, $factClass)) {
+        if ($fact === null) {
             return ReferralFulfillmentResult::failed('The host RewardSourceFactReader does not recognize this referral business key.');
         }
 

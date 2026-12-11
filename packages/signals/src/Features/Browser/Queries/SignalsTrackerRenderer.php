@@ -210,9 +210,7 @@ final class SignalsTrackerRenderer implements TrackerMarkup
     private function request(): ?Request
     {
         try {
-            $request = app('request');
-
-            return $request instanceof Request ? $request : null;
+            return app('request');
         } catch (Throwable) {
             return null;
         }

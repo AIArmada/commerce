@@ -54,7 +54,7 @@ final class DocStatusHistory extends Model implements Auditable
     protected static function booted(): void
     {
         static::creating(function (self $history): void {
-            if ($history->created_at === null) {
+            if ($history->getAttribute('created_at') === null) {
                 $history->created_at = CarbonImmutable::now();
             }
         });

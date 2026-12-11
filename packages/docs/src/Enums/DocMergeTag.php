@@ -59,7 +59,7 @@ enum DocMergeTag: string
             self::TaxAmount->value => MoneyFormatter::decimalFromMinor($doc->tax_amount_minor, $doc->currency),
             self::DiscountAmount->value => MoneyFormatter::decimalFromMinor($doc->discount_amount_minor, $doc->currency),
             self::Total->value => MoneyFormatter::decimalFromMinor($doc->total_minor, $doc->currency),
-            self::IssueDate->value => $doc->issue_date?->format('d M Y') ?? '',
+            self::IssueDate->value => $doc->issue_date->format('d M Y'),
             self::DueDate->value => $doc->due_date?->format('d M Y') ?? '',
         ];
     }

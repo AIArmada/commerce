@@ -94,7 +94,7 @@ final readonly class DiffGoogleAddressReferenceAction
             $drifts[] = ['dimension' => 'pattern', 'ours' => '(none)', 'theirs' => $googleZip];
         } elseif ($googleZip === null && $profile->pattern !== null) {
             $drifts[] = ['dimension' => 'pattern', 'ours' => $profile->pattern, 'theirs' => '(Google has no zip rule)'];
-        } elseif ($googleZip !== null && $profile->pattern !== null) {
+        } elseif ($googleZip !== null) {
             $rejected = [];
             $examples = isset($data['zipex']) && is_string($data['zipex']) ? $data['zipex'] : '';
 

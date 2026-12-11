@@ -18,7 +18,9 @@ final readonly class EditGeographyReferenceAction implements GeographyReferenceE
             $record = $class::query()->whereKey($id)->lockForUpdate()->firstOrFail();
             $record->fill(array_intersect_key($attributes, array_flip(['name', 'native', 'phone_code', 'region', 'subregion'])));
 
-            if (! is_string($record->name) || mb_trim($record->name) === '') {
+            $name = $record->getAttribute('name');
+
+            if (! is_string($name) || mb_trim($name) === '') {
                 throw ValidationException::withMessages(['name' => 'A country name is required.']);
             }
 

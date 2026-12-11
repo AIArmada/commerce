@@ -7,18 +7,13 @@ namespace AIArmada\Ticketing\Features\Passes\Queries;
 use AIArmada\Ticketing\Data\PassData;
 use AIArmada\Ticketing\Data\PassHolderData;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
+use AIArmada\Ticketing\States\PassState;
 
 final readonly class MapPassData
 {
     public function handle(Pass $pass): PassData
     {
-        $status = $pass->status;
-
-        if (is_object($status) && method_exists($status, 'getValue')) {
-            $status = $status->getValue();
-        } elseif (is_object($status) && method_exists($status, 'getMorphClass')) {
-            $status = $status::getMorphClass();
-        }
+        $status = $pass->status instanceof PassState ? $pass->status->getValue() : $pass->status;
 
         $ticketType = $pass->relationLoaded('ticketType') ? $pass->ticketType : null;
         $ticketTypeName = is_object($ticketType) ? $ticketType->getAttribute('name') : null;

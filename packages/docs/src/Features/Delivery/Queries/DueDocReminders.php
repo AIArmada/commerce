@@ -95,7 +95,7 @@ final class DueDocReminders
         do {
             $page = clone $query;
 
-            if ($lastDate !== null && $lastId !== null) {
+            if ($lastDate !== null) {
                 $page->where(function (Builder $next) use ($lastDate, $lastId): void {
                     $next->where('due_date', '>', $lastDate)
                         ->orWhere(function (Builder $sameDate) use ($lastDate, $lastId): void {
