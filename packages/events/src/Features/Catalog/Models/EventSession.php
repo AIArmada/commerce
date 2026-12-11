@@ -44,9 +44,9 @@ use Spatie\ModelStates\HasStates;
  * @property string $slug
  * @property string|null $summary
  * @property string|null $description
- * @property CarbonImmutable $starts_at
- * @property CarbonImmutable $ends_at
- * @property string $timezone
+ * @property CarbonImmutable|null $starts_at
+ * @property CarbonImmutable|null $ends_at
+ * @property string|null $timezone
  * @property OccurrenceStatusState $status
  * @property string $visibility
  * @property string $delivery_mode

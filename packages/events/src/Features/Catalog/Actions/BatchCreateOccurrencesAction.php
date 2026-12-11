@@ -9,7 +9,6 @@ use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Events\Platform\ModelResolver;
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -97,9 +96,7 @@ final class BatchCreateOccurrencesAction
     {
         $startsAt = $occurrence->starts_at;
 
-        $datePart = $startsAt instanceof CarbonImmutable
-            ? $startsAt->format('Ymd')
-            : (is_string($startsAt) ? str_replace('-', '', $startsAt) : $occurrence->getKey());
+        $datePart = $startsAt?->format('Ymd') ?? $occurrence->getKey();
 
         return sprintf('ticket-%s', $datePart);
     }

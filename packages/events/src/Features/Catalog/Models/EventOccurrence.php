@@ -42,9 +42,9 @@ use Spatie\ModelStates\HasStates;
  * @property string $event_id
  * @property string $title
  * @property string $slug
- * @property CarbonImmutable $starts_at
+ * @property CarbonImmutable|null $starts_at
  * @property CarbonImmutable|null $ends_at
- * @property string $timezone
+ * @property string|null $timezone
  * @property OccurrenceStatusState $status
  * @property string $visibility
  * @property string $delivery_mode
