@@ -17,6 +17,8 @@ use AIArmada\Chip\Features\Collect\Api\PurchaseMirror;
 use AIArmada\Chip\Features\Collect\Api\PurchaseOperations;
 use AIArmada\Chip\Features\Collect\Api\PurchaseWebhookState;
 use AIArmada\Chip\Features\Collect\Api\RefundStateSynchronizer;
+use AIArmada\Chip\Features\Collect\EntryPoints\Commands\PruneIdempotencyStubsCommand;
+use AIArmada\Chip\Features\Collect\EntryPoints\Commands\SyncChipRecordsFromApiCommand;
 use AIArmada\Chip\Features\Collect\Queries\LocalAnalyticsService;
 use Illuminate\Support\ServiceProvider;
 
@@ -31,5 +33,15 @@ final class FeatureServiceProvider extends ServiceProvider
         $this->app->bind(PurchaseWebhookState::class, ApplyPurchaseWebhookState::class);
         $this->app->bind(PurchaseAnalytics::class, LocalAnalyticsService::class);
         $this->app->bind(PurchaseInvoiceOperations::class, PurchaseInvoiceActions::class);
+    }
+
+    public function boot(): void
+    {
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                PruneIdempotencyStubsCommand::class,
+                SyncChipRecordsFromApiCommand::class,
+            ]);
+        }
     }
 }
