@@ -15,6 +15,13 @@
         "Queries/FulfillmentLocationService.php",
         "Queries/MovementAnalysisReport.php",
         "Queries/StockLevelReport.php",
-        "Services/InventoryService.php"
+        "Services/InventoryService.php",
+        "Actions/DeleteInventoryLevel.php",
+        "Actions/SetDefaultInventoryQuantity.php",
+        "Actions/UpdateInventoryLevel.php",
+        "Events/InventoryAdjusted.php",
+        "Events/InventoryReceived.php",
+        "Events/InventoryShipped.php",
+        "Events/InventoryTransferred.php"
     ]
 }
