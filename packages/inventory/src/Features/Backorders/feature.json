@@ -6,6 +6,7 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
-        "Models/InventoryBackorder.php"
+        "Models/InventoryBackorder.php",
+        "Persistence/BackorderService.php"
     ]
 }

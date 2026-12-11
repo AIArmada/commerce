@@ -6,6 +6,8 @@
   ],
   "exports": [
     "FeatureServiceProvider.php",
-    "Models/Webhook.php"
+    "Models/Webhook.php",
+    "EntryPoints/Jobs/ProcessChipWebhook.php",
+    "Support/WebhookOwnerBatchRunner.php"
   ]
 }
