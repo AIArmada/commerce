@@ -5,6 +5,7 @@
     "table:chip_company_statements"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/CompanyStatement.php"
   ]
 }

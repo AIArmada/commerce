@@ -11,6 +11,8 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
-        "Models/RewardFundingEntry.php"
+        "Models/RewardFundingEntry.php",
+        "Models/RewardPayee.php",
+        "Models/RewardPayoutRequest.php"
     ]
 }
