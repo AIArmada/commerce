@@ -7,6 +7,7 @@
   ],
   "exports": [
     "FeatureServiceProvider.php",
-    "Models/MerchantStatement.php"
+    "Models/MerchantStatement.php",
+    "Models/NetworkConversionLeg.php"
   ]
 }

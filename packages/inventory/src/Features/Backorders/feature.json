@@ -5,6 +5,7 @@
         "table:inventory_backorders"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/InventoryBackorder.php"
     ]
 }

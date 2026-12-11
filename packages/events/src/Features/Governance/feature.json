@@ -14,6 +14,7 @@
     "table:event_escalations"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/EventApprovalRequest.php"
   ]
 }
