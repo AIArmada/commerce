@@ -14,6 +14,14 @@
         "Models/FeedbackForm.php",
         "Models/FeedbackQuestion.php",
         "Models/FeedbackSection.php",
-        "Models/FeedbackTemplate.php"
+        "Models/FeedbackTemplate.php",
+        "Actions/ArchiveFeedbackFormAction.php",
+        "Actions/CloseFeedbackFormAction.php",
+        "Actions/CreateFeedbackFormAction.php",
+        "Actions/CreateFeedbackFormFromTemplateAction.php",
+        "Actions/DeleteFeedbackQuestionAction.php",
+        "Actions/DeleteFeedbackSectionAction.php",
+        "Actions/PublishFeedbackFormAction.php",
+        "Actions/UpdateFeedbackFormAction.php"
     ]
 }

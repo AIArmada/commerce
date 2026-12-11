@@ -8,6 +8,9 @@
     "exports": [
         "FeatureServiceProvider.php",
         "Models/FeedbackResponse.php",
-        "Models/FeedbackAnswer.php"
+        "Models/FeedbackAnswer.php",
+        "Actions/MarkFeedbackResponseAsSpamAction.php",
+        "Actions/RejectFeedbackResponseAction.php",
+        "Actions/ReviewFeedbackResponseAction.php"
     ]
 }

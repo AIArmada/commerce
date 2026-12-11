@@ -15,6 +15,7 @@
     "FeatureServiceProvider.php",
     "Models/EventLocation.php",
     "Models/Venue.php",
-    "Models/VenueSpace.php"
+    "Models/VenueSpace.php",
+    "Actions/ImportVenueAction.php"
   ]
 }

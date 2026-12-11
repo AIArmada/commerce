@@ -11,6 +11,8 @@
         "Models/InventoryReorderSuggestion.php",
         "Models/InventoryDemandHistory.php",
         "Persistence/DemandForecastService.php",
-        "Persistence/ReplenishmentService.php"
+        "Persistence/ReplenishmentService.php",
+        "Actions/ApproveReorderSuggestion.php",
+        "Actions/RejectReorderSuggestion.php"
     ]
 }
