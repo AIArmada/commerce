@@ -371,7 +371,7 @@ final readonly class TransitionRewardAwardAction
 
     private function lockMilestoneCycle(RewardAward $pre): void
     {
-        $source = $pre->source_snapshot;
+        $source = $pre->getAttribute('source_snapshot');
         $cycleId = is_array($source) ? ($source['cycle_id'] ?? null) : null;
 
         if (! is_string($cycleId) || $cycleId === '') {
@@ -478,7 +478,7 @@ final readonly class TransitionRewardAwardAction
         CarbonImmutable $decided,
         array &$entryEvidence,
     ): void {
-        $source = $award->source_snapshot;
+        $source = $award->getAttribute('source_snapshot');
         $cycleId = is_array($source) ? ($source['cycle_id'] ?? null) : null;
 
         if (! is_string($cycleId) || $cycleId === '') {
@@ -634,7 +634,7 @@ final readonly class TransitionRewardAwardAction
         array $meritOverride,
         bool $isOverturn,
     ): void {
-        $policy = $award->policy_snapshot;
+        $policy = $award->getAttribute('policy_snapshot');
 
         if (! is_array($policy) || ! is_array($policy['eligibility'] ?? null)) {
             throw new InvalidArgumentException('Refused: frozen policy snapshot is missing mandatory qualification terms.');
@@ -647,7 +647,7 @@ final readonly class TransitionRewardAwardAction
         }
 
         $decision = $this->originalDecisionTime($award, $decided);
-        $consent = $award->consent_snapshot;
+        $consent = $award->getAttribute('consent_snapshot');
 
         if (is_array($consent) && is_string($consent['acceptance_id'] ?? null) && $consent['acceptance_id'] !== '') {
             $acceptanceId = $consent['acceptance_id'];
@@ -809,11 +809,11 @@ final readonly class TransitionRewardAwardAction
      */
     private function resolveOverturnMembership(RewardAward $award, CarbonImmutable $decision): ?array
     {
-        if ($award->program_id === null) {
+        if ($award->getAttribute('program_id') === null) {
             return null;
         }
 
-        $policy = $award->policy_snapshot;
+        $policy = $award->getAttribute('policy_snapshot');
         $materialHash = is_array($policy) ? ($policy['material_terms_hash'] ?? null) : null;
 
         if (! is_string($materialHash) || $materialHash === '') {
@@ -945,8 +945,8 @@ final readonly class TransitionRewardAwardAction
             return;
         }
 
-        $epoch = $award->obligation_epoch;
-        $minor = $award->obligated_minor;
+        $epoch = $award->getAttribute('obligation_epoch');
+        $minor = $award->getAttribute('obligated_minor');
 
         if (! is_int($epoch) || ! is_int($minor) || $minor <= 0) {
             return;
@@ -1001,7 +1001,8 @@ final readonly class TransitionRewardAwardAction
         }
 
         $programId = (string) $award->program_id;
-        $epoch = (is_int($award->obligation_epoch) ? $award->obligation_epoch : 0) + 1;
+        $previousEpoch = $award->getAttribute('obligation_epoch');
+        $epoch = (is_int($previousEpoch) ? $previousEpoch : 0) + 1;
 
         app(RewardBudgetApi::class)->reserveObligation(
             $programId,
@@ -1024,7 +1025,7 @@ final readonly class TransitionRewardAwardAction
             return true;
         }
 
-        $policy = $award->policy_snapshot;
+        $policy = $award->getAttribute('policy_snapshot');
 
         return is_array($policy) && array_key_exists('milestone_key', $policy);
     }
@@ -1148,7 +1149,7 @@ final readonly class TransitionRewardAwardAction
             $keys = RewardCapWindows::keysFor(
                 $cap['scope'],
                 $award->family_key,
-                (string) $award->program_id,
+                $award->getAttribute('program_id') !== null ? (string) $award->program_id : null,
                 $recipientKey,
                 (string) $award->source_business_key,
                 $award->component->value,
@@ -1274,7 +1275,7 @@ final readonly class TransitionRewardAwardAction
                 $decided,
                 $frozenExpiry,
                 (string) $award->getKey(),
-                $award->program_id !== null ? (string) $award->program_id : null,
+                $award->getAttribute('program_id') !== null ? (string) $award->program_id : null,
                 null,
                 $actorType,
                 $actorId,
@@ -1303,7 +1304,7 @@ final readonly class TransitionRewardAwardAction
                 (string) $award->recipient_id,
                 $award->family_key,
                 $badgeKey,
-                $award->program_id !== null ? (string) $award->program_id : null,
+                $award->getAttribute('program_id') !== null ? (string) $award->program_id : null,
                 (string) $award->getKey(),
                 $actorType,
                 $actorId,

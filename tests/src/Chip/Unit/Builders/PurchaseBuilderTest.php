@@ -498,7 +498,23 @@ describe('PurchaseBuilder', function (): void {
             ->toThrow(ChipValidationException::class, 'Unknown payment method in whitelist.');
     });
 
+    it('normalizes validated keyed lists into provider arrays', function (): void {
+        $data = $this->builder
+            ->paymentMethodWhitelist([2 => 'fpx', 5 => 'visa'])
+            ->tags(['primary' => 'promo'])
+            ->requestClientDetails([3 => RequestClientDetail::EMAIL])
+            ->cc([4 => ' cc@example.com '])
+            ->toArray();
+
+        expect($data['payment_method_whitelist'])->toBe(['fpx', 'visa'])
+            ->and($data['tags'])->toBe(['promo'])
+            ->and($data['purchase']['request_client_details'])->toBe(['email'])
+            ->and($data['client']['cc'])->toBe(['cc@example.com']);
+    });
+
     it('rejects unknown and duplicate request client details', function (): void {
+        expect(fn () => $this->builder->requestClientDetails([42]))
+            ->toThrow(ChipValidationException::class, 'Unknown request client details field.');
         expect(fn () => $this->builder->requestClientDetails(['bogus']))
             ->toThrow(ChipValidationException::class, 'Unknown request client details field.');
         expect(fn () => $this->builder->requestClientDetails(['email', 'email']))
@@ -510,6 +526,7 @@ describe('PurchaseBuilder', function (): void {
     it('rejects blank issued, timezone, tags, and client setters', function (): void {
         expect(fn () => $this->builder->issued('  '))->toThrow(ChipValidationException::class, 'Issued date cannot be blank.');
         expect(fn () => $this->builder->timezone(''))->toThrow(ChipValidationException::class, 'Timezone cannot be blank.');
+        expect(fn () => $this->builder->tags([42]))->toThrow(ChipValidationException::class, 'Purchase tags must be non-blank strings.');
         expect(fn () => $this->builder->tags(['ok', '  ']))->toThrow(ChipValidationException::class, 'Purchase tags must be non-blank strings.');
         expect(fn () => $this->builder->cc(['a@b.c', '']))->toThrow(ChipValidationException::class, 'Client cc entries must be non-blank strings.');
         expect(fn () => $this->builder->bcc([42]))->toThrow(ChipValidationException::class, 'Client bcc entries must be non-blank strings.');
