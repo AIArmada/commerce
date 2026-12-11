@@ -12,6 +12,7 @@
     "exports": [
         "FeatureServiceProvider.php",
         "Models/Permission.php",
-        "Models/Role.php"
+        "Models/Role.php",
+        "Models/AuthzScope.php"
     ]
 }
