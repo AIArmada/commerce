@@ -456,7 +456,7 @@ describe('Edge cases and stress tests', function (): void {
 
         expect($this->cart->get('product-50'))->toBeInstanceOf(CartItem::class);
         expect($this->cart->get('product-50')->name)->toBe('Product 50');
-    })->skip(fn () => (bool) env('RUN_STRESS_TESTS', false) === false, 'Stress test skipped by default - set RUN_STRESS_TESTS=true to include');
+    });
 
     it('handles complex condition chains', function (): void {
         $this->cart->add('product-1', 'Product', 100.00, 1);
@@ -495,7 +495,7 @@ describe('Edge cases and stress tests', function (): void {
 
         expect($this->cart->getItems()->count())->toBeLessThan(50);
         expect($this->cart->isEmpty())->toBeFalse();
-    })->skip(fn () => (bool) env('RUN_STRESS_TESTS', false) === false, 'Stress test skipped by default - set RUN_STRESS_TESTS=true to include');
+    });
 
     it('preserves price and quantity when updating only the item name', function (): void {
         $originalItem = $this->cart->add('integrity-test', 'Test Product', 25.99, 3);

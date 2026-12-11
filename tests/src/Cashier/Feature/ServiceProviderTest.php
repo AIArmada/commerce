@@ -28,21 +28,17 @@ describe('CashierServiceProvider', function (): void {
         expect($provider)->not()->toBeNull();
 
         $migrationsPath = base_path('vendor/laravel/cashier/database/migrations');
-        $isInstalled = class_exists(InstalledVersions::class)
-            && InstalledVersions::isInstalled('laravel/cashier');
+        expect(InstalledVersions::isInstalled('laravel/cashier'))->toBeTrue()
+            ->and(is_dir($migrationsPath))->toBeTrue();
 
-        if ($isInstalled && is_dir($migrationsPath)) {
-            $pathsToPublish = ServiceProvider::pathsToPublish(CashierServiceProvider::class, 'cashier-stripe-migrations');
-            $migratorPaths = collect(app('migrator')->paths());
+        $pathsToPublish = ServiceProvider::pathsToPublish(CashierServiceProvider::class, 'cashier-stripe-migrations');
+        $migratorPaths = collect(app('migrator')->paths());
 
-            expect($pathsToPublish)->toBeArray()->not()->toBeEmpty();
+        expect($pathsToPublish)->toBeArray()->not()->toBeEmpty();
 
-            if (glob(database_path('migrations/*_create_customer_columns.php')) === []) {
-                expect($migratorPaths->contains($migrationsPath . '/2019_05_03_000001_create_customer_columns.php'))
-                    ->toBeTrue();
-            }
-        } else {
-            $this->markTestSkipped('laravel/cashier is not installed.');
+        if (glob(database_path('migrations/*_create_customer_columns.php')) === []) {
+            expect($migratorPaths->contains($migrationsPath . '/2019_05_03_000001_create_customer_columns.php'))
+                ->toBeTrue();
         }
     });
 });
