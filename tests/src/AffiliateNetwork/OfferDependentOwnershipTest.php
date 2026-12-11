@@ -33,6 +33,10 @@ function createOfferDependentOwnershipFixture(string $domain): array
     return [$merchant, $offer, $link];
 }
 
+beforeEach(function (): void {
+    config()->set('affiliate-network.owner.enabled', true);
+});
+
 it('rejects direct offer dependent deletion by a different owner', function (string $action): void {
     [$merchant] = createOfferDependentOwnershipFixture('dependent-owner-a.example');
     [, $offer, $link] = createOfferDependentOwnershipFixture('dependent-owner-b.example');
