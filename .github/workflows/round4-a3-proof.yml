@@ -60,7 +60,11 @@ jobs:
         id: pest
         run: |
           status=0
-          vendor/bin/pest --no-tia --parallel --fail-on-skipped --fail-on-risky --log-junit "$RUNNER_TEMP/a3-pest-results.xml" tests/src/AffiliateNetwork/Feature/OfferSiteDeletionAtomicityTest.php tests/src/AffiliateNetwork/OfferDependentOwnershipTest.php tests/src/AffiliateNetwork/Feature/OfferDependentDeletionAuthorizationTest.php || status=$?
+          index=0
+          for file in tests/src/AffiliateNetwork/Feature/OfferSiteDeletionAtomicityTest.php tests/src/AffiliateNetwork/OfferDependentOwnershipTest.php tests/src/AffiliateNetwork/Feature/OfferDependentDeletionAuthorizationTest.php; do
+            index=$((index + 1))
+            vendor/bin/pest --no-tia --parallel --fail-on-skipped --fail-on-risky --log-junit "$RUNNER_TEMP/a3-pest-results-$index.xml" "$file" || status=$?
+          done
           echo "PEST_EXIT=$status" >> "$GITHUB_STEP_SUMMARY"
           echo "pest_exit=$status" >> "$GITHUB_OUTPUT"
           exit 0
@@ -69,7 +73,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: round4-a3-pest-${{ github.sha }}
-          path: ${{ runner.temp }}/a3-pest-results.xml
+          path: ${{ runner.temp }}/a3-pest-results-*.xml
           if-no-files-found: warn
           retention-days: 7
       - name: Run Pint on changed files
