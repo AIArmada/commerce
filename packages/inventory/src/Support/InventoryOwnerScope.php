@@ -50,7 +50,7 @@ final class InventoryOwnerScope
         $model = $query->getModel();
         OwnerContext::assertResolvedOrExplicitGlobal($owner, sprintf('%s requires an owner context or explicit global context.', $model::class));
 
-        if (method_exists($model, 'scopeForOwner')) {
+        if (is_callable([$model, 'scopeForOwner'])) {
             /** @var Builder<TModel> $scoped */
             $scoped = $model->scopeForOwner($query, $owner, $includeGlobal);
 
