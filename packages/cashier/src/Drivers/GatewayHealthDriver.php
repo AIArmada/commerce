@@ -55,7 +55,7 @@ final class GatewayHealthDriver implements GatewayHealthProbe
             return 'not_configured';
         }
 
-        if (! class_exists(ChipCollectService::class)) {
+        if (! \class_exists(ChipCollectService::class)) {
             return 'sdk_missing';
         }
 

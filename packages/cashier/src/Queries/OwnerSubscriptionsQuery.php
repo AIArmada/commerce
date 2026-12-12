@@ -50,7 +50,7 @@ final class OwnerSubscriptionsQuery
             $subscriptions = $subscriptions->merge($this->stripe($scanLimit, $selfOnlyActor));
         }
 
-        if ($this->detector->isAvailable('chip') && class_exists(CashierChip::class)) {
+        if ($this->detector->isAvailable('chip') && \class_exists(CashierChip::class)) {
             $subscriptions = $subscriptions->merge($this->chip($scanLimit, $selfOnlyActor));
         }
 

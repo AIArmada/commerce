@@ -114,8 +114,8 @@ final class ActionGuard
 
         return match ($name) {
             'stripe' => class_exists(Cashier::class),
-            'chip' => class_exists(\AIArmada\CashierChip\Billing\Cashier::class)
-                && class_exists(ChipCollectService::class),
+            'chip' => \class_exists(\AIArmada\CashierChip\Billing\Cashier::class)
+                && \class_exists(ChipCollectService::class),
             default => true,
         };
     }
