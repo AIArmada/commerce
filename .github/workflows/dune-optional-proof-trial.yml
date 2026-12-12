@@ -35,7 +35,7 @@ jobs:
           git init --object-format=sha256 -q "$RUNNER_TEMP/dune-candidate"
           git -C "$RUNNER_TEMP/dune-candidate" fetch --depth=1 https://github.com/AIArmada/dune.git refs/heads/refactor/proven-optional-dependency-references
           git -C "$RUNNER_TEMP/dune-candidate" checkout --detach FETCH_HEAD
-          test "$(git -C "$RUNNER_TEMP/dune-candidate" rev-parse HEAD)" = "f01f7e68c7fca4e4f7c1211839f7e1dad48a747d93c2b5ba10e426af9e58b736"
+          test "$(git -C "$RUNNER_TEMP/dune-candidate" rev-parse HEAD)" = "438bac877fc46ea61fc3ffc6c308e5bd7d897377128254177b61642fdc449f01"
           diff <(jq -S '{require,autoload,bin}' vendor/aiarmada/dune/composer.json) <(jq -S '{require,autoload,bin}' "$RUNNER_TEMP/dune-candidate/composer.json")
           test ! -L vendor/aiarmada/dune
           rsync -a --delete --exclude=.git "$RUNNER_TEMP/dune-candidate/" vendor/aiarmada/dune/
@@ -70,6 +70,9 @@ jobs:
           assert not added, 'new unresolved dependency diagnostics'
           PY
           cat "$RUNNER_TEMP/proof/"*.time
+          /usr/bin/time -p -o "$RUNNER_TEMP/proof/canonical.time" vendor/bin/dune diagnose --json > "$RUNNER_TEMP/proof/canonical.json"
+          jq -e '(.violations == 0) and (.blockers | length == 0)' "$RUNNER_TEMP/proof/canonical.json"
+          jq '{violations, unknowns, blockers, total_findings}' "$RUNNER_TEMP/proof/canonical.json"
       - name: Upload exact-source trial evidence
         if: always()
         uses: actions/upload-artifact@v7
