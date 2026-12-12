@@ -34,11 +34,11 @@ final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCoupo
     {
         $this->assertOutsideTransaction('Coupon issuance');
 
-        $createActionClass = 'AIArmada\\Vouchers\\Features\\Lifecycle\\Api\\VoucherCreator';
-        $addToWalletClass = 'AIArmada\\Vouchers\\Features\\Wallet\\Api\\WalletClaim';
-        $voucherClass = 'AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\Voucher';
+        $createActionClass = \interface_exists('AIArmada\\Vouchers\\Features\\Lifecycle\\Api\\VoucherCreator') ? 'AIArmada\\Vouchers\\Features\\Lifecycle\\Api\\VoucherCreator' : null;
+        $addToWalletClass = \interface_exists('AIArmada\\Vouchers\\Features\\Wallet\\Api\\WalletClaim') ? 'AIArmada\\Vouchers\\Features\\Wallet\\Api\\WalletClaim' : null;
+        $voucherClass = \class_exists('AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\Voucher') ? 'AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\Voucher' : null;
 
-        if (! interface_exists($createActionClass) || ! interface_exists($addToWalletClass) || ! class_exists($voucherClass)) {
+        if ($createActionClass === null || $addToWalletClass === null || $voucherClass === null) {
             throw new InvalidArgumentException('The vouchers package public API is unavailable.');
         }
 
@@ -107,10 +107,10 @@ final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCoupo
 
     public function assertCanonicalUsage(RewardCouponGrant $grant, array $useEvidence): void
     {
-        $voucherClass = 'AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\Voucher';
-        $usageClass = 'AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\VoucherUsage';
+        $voucherClass = \class_exists('AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\Voucher') ? 'AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\Voucher' : null;
+        $usageClass = \class_exists('AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\VoucherUsage') ? 'AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\VoucherUsage' : null;
 
-        if (! class_exists($voucherClass) || ! class_exists($usageClass)) {
+        if ($voucherClass === null || $usageClass === null) {
             throw new InvalidArgumentException('The vouchers package models are unavailable.');
         }
 
@@ -171,10 +171,10 @@ final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCoupo
     {
         $this->assertOutsideTransaction('Coupon revocation');
 
-        $voucherClass = 'AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\Voucher';
-        $usageClass = 'AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\VoucherUsage';
+        $voucherClass = \class_exists('AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\Voucher') ? 'AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\Voucher' : null;
+        $usageClass = \class_exists('AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\VoucherUsage') ? 'AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\VoucherUsage' : null;
 
-        if (! class_exists($voucherClass) || ! class_exists($usageClass)) {
+        if ($voucherClass === null || $usageClass === null) {
             throw new InvalidArgumentException('The vouchers package models are unavailable.');
         }
 
@@ -198,9 +198,9 @@ final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCoupo
     {
         $this->assertOutsideTransaction('Coupon revocation');
 
-        $revokeActionClass = 'AIArmada\\Vouchers\\Features\\Lifecycle\\Api\\VoucherRevocation';
+        $revokeActionClass = \interface_exists('AIArmada\\Vouchers\\Features\\Lifecycle\\Api\\VoucherRevocation') ? 'AIArmada\\Vouchers\\Features\\Lifecycle\\Api\\VoucherRevocation' : null;
 
-        if (! interface_exists($revokeActionClass)) {
+        if ($revokeActionClass === null) {
             throw new InvalidArgumentException('The vouchers package public API is unavailable.');
         }
 
@@ -300,16 +300,11 @@ final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCoupo
 
     private function isVoucherRejection(Throwable $exception): bool
     {
-        foreach ([
-            'AIArmada\\Vouchers\\Exceptions\\InvalidVoucherException',
-            'AIArmada\\Vouchers\\Exceptions\\VoucherNotFoundException',
-        ] as $class) {
-            if (class_exists($class) && $exception instanceof $class) {
-                return true;
-            }
-        }
+        $invalidVoucherClass = \class_exists('AIArmada\\Vouchers\\Exceptions\\InvalidVoucherException') ? 'AIArmada\\Vouchers\\Exceptions\\InvalidVoucherException' : null;
+        $notFoundClass = \class_exists('AIArmada\\Vouchers\\Exceptions\\VoucherNotFoundException') ? 'AIArmada\\Vouchers\\Exceptions\\VoucherNotFoundException' : null;
 
-        return false;
+        return ($invalidVoucherClass !== null && $exception instanceof $invalidVoucherClass)
+            || ($notFoundClass !== null && $exception instanceof $notFoundClass);
     }
 
     private function assertOutsideTransaction(string $operation): void
