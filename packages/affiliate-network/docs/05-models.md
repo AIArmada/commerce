@@ -115,10 +115,9 @@ Methods: `isDraft()`, `isActive()`, `wasActiveAt(CarbonImmutable $at)`,
 Deleting an offer atomically cascades through `DeleteOfferDependents` to its
 creatives, enrollments, and attribution records; a vetoed or failed deletion
 rolls back all dependent deletions on the shared connection.
+
 Statics: `rateBlockColumns(): array`, `normalizeVolumeTiers(?array $tiers, ?string $currency): ?array`.
 Scope: `whereSiteVerified()`.
-
-Deleting an offer cascades through `DeleteOfferDependents`.
 
 ---
 
