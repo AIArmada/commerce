@@ -180,9 +180,9 @@ final class CompositeComponents
         $candidates = array_filter([
             config('inventory.models.variant'),
             config('inventory.models.product'),
-            class_exists('AIArmada\\Products\\Models\\Variant') ? 'AIArmada\\Products\\Models\\Variant' : null,
-            class_exists('AIArmada\\Products\\Models\\Product') ? 'AIArmada\\Products\\Models\\Product' : null,
-        ], static fn (mixed $candidate): bool => is_string($candidate) && class_exists($candidate));
+            \class_exists('AIArmada\\Products\\Models\\Variant') ? 'AIArmada\\Products\\Models\\Variant' : null,
+            \class_exists('AIArmada\\Products\\Models\\Product') ? 'AIArmada\\Products\\Models\\Product' : null,
+        ], static fn (mixed $candidate): bool => is_string($candidate) && \class_exists($candidate));
 
         foreach ($candidates as $candidate) {
             if ($class === $candidate || is_a($class, $candidate, true)) {
@@ -194,7 +194,7 @@ final class CompositeComponents
             return true;
         }
 
-        if (interface_exists('AIArmada\\Products\\Contracts\\Inventoryable')
+        if (\interface_exists('AIArmada\\Products\\Contracts\\Inventoryable')
             && is_a($class, 'AIArmada\\Products\\Contracts\\Inventoryable', true)) {
             return true;
         }

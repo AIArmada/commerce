@@ -73,11 +73,11 @@ final class FeatureServiceProvider extends ServiceProvider
             return;
         }
 
-        if (class_exists(InventoryDeductionRequired::class)) {
+        if (\class_exists(InventoryDeductionRequired::class)) {
             Event::listen(InventoryDeductionRequired::class, DeductInventoryFromOrder::class);
         }
 
-        if (class_exists(InventoryReleaseRequired::class)) {
+        if (\class_exists(InventoryReleaseRequired::class)) {
             Event::listen(InventoryReleaseRequired::class, ReleaseInventoryFromOrder::class);
         }
     }
@@ -88,25 +88,25 @@ final class FeatureServiceProvider extends ServiceProvider
             return;
         }
 
-        if (! interface_exists(CartManagerInterface::class)) {
+        if (! \interface_exists(CartManagerInterface::class)) {
             return;
         }
 
-        if (class_exists(CartCleared::class)) {
+        if (\class_exists(CartCleared::class)) {
             Event::listen(
                 CartCleared::class,
                 [ReleaseInventoryOnCartClear::class, 'handleCleared']
             );
         }
 
-        if (class_exists(CartDestroyed::class)) {
+        if (\class_exists(CartDestroyed::class)) {
             Event::listen(
                 CartDestroyed::class,
                 [ReleaseInventoryOnCartClear::class, 'handleDestroyed']
             );
         }
 
-        if (class_exists(ItemAdded::class)) {
+        if (\class_exists(ItemAdded::class)) {
             Event::listen(
                 ItemAdded::class,
                 ValidateInventoryOnAdd::class
@@ -121,7 +121,7 @@ final class FeatureServiceProvider extends ServiceProvider
             $proxy = CartManagerWithInventory::fromCartManager($manager);
             $proxy->setAllocationService($app->make(InventoryAllocationService::class));
 
-            if (class_exists(Cart::class)) {
+            if (\class_exists(Cart::class)) {
                 Cart::clearResolvedInstance('cart');
             }
 
@@ -138,14 +138,14 @@ final class FeatureServiceProvider extends ServiceProvider
             return;
         }
 
-        if (class_exists(PaymentSucceeded::class)) {
+        if (\class_exists(PaymentSucceeded::class)) {
             Event::listen(
                 PaymentSucceeded::class,
                 CommitInventoryOnPayment::class
             );
         }
 
-        if (class_exists(\AIArmada\Cashier\Events\PaymentSucceeded::class)) {
+        if (\class_exists(\AIArmada\Cashier\Events\PaymentSucceeded::class)) {
             Event::listen(
                 \AIArmada\Cashier\Events\PaymentSucceeded::class,
                 CommitInventoryOnPayment::class
