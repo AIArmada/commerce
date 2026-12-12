@@ -13,6 +13,7 @@
     "Actions/DeleteContactMethodAction.php",
     "Actions/MoveContactMethodAction.php",
     "Actions/ReplaceGeneralContactMethods.php",
-    "Actions/ValidateContactMethodData.php"
+    "Actions/ValidateContactMethodData.php",
+    "Actions/DeleteContactMethodsForEntityAction.php"
   ]
 }

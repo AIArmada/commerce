@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
+use AIArmada\Contacting\Support\ContactingModelReferenceGuard;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
@@ -26,7 +27,9 @@ final readonly class DeleteContactMethodsForEntityAction
         $config = ContactMethod::ownerScopeConfig();
         $columns = new OwnerTupleColumns($config->ownerTypeColumn, $config->ownerIdColumn);
 
-        $connection->transaction(function () use ($entity, $config, $columns): void {
+        $connection->transaction(function () use ($entity, $config, $columns, $connection): void {
+            app(ContactingModelReferenceGuard::class)->resolveModel($entity, connection: $connection);
+
             ContactMethod::withoutOwnerScope()
                 ->where('contactable_type', $entity->getMorphClass())
                 ->where('contactable_id', $entity->getKey())
@@ -65,11 +68,23 @@ final readonly class DeleteContactMethodsForEntityAction
      */
     public function executeForEntities(string $morphClass, array $entityIds): void
     {
-        foreach (array_chunk($entityIds, 200) as $chunk) {
-            ContactMethod::withoutOwnerScope()
-                ->where('contactable_type', $morphClass)
-                ->whereIn('contactable_id', $chunk)
-                ->delete();
-        }
+        $connection = (new ContactMethod)->getConnection();
+
+        $connection->transaction(function () use ($morphClass, $entityIds, $connection): void {
+            $guard = app(ContactingModelReferenceGuard::class);
+            $ids = array_values(array_unique($entityIds));
+            sort($ids);
+
+            foreach ($ids as $id) {
+                $guard->resolve($morphClass, $id, $connection);
+            }
+
+            foreach (array_chunk($ids, 200) as $chunk) {
+                ContactMethod::withoutOwnerScope()
+                    ->where('contactable_type', $morphClass)
+                    ->whereIn('contactable_id', $chunk)
+                    ->delete();
+            }
+        });
     }
 }
