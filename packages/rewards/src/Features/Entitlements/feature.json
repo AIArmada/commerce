@@ -24,6 +24,7 @@
         "EntryPoints/Commands/ApplyRewardSourceCorrectionsCommand.php",
         "Actions/AdvanceRewardAppealAction.php",
         "Actions/DismissRewardFraudAction.php",
-        "Actions/ReverseRewardFulfillmentAction.php"
+        "Actions/ReverseRewardFulfillmentAction.php",
+        "Actions/PreviewRewardQualificationAction.php"
     ]
 }

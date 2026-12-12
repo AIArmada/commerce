@@ -13,6 +13,8 @@
         "FeatureServiceProvider.php",
         "Models/RewardFundingEntry.php",
         "Models/RewardPayee.php",
-        "Models/RewardPayoutRequest.php"
+        "Models/RewardPayoutRequest.php",
+        "Models/RewardBudgetBucket.php",
+        "Models/RewardFundingSource.php"
     ]
 }
