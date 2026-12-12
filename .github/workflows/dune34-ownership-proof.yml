@@ -18,7 +18,7 @@ jobs:
           - label: baseline
             dune: bb973490f53e4630b000dd6c5e7cefca43de56f16f05d264f288811b62728cb9
           - label: candidate
-            dune: 87b05ac23fff6d969c513df36352baeeb0d9544a2e9937591a1fea568197c54d
+            dune: 0115d946e3bfaee39051066ca867f8391c0eddaf878f2657ad66c022703fe396
     steps:
       - uses: actions/checkout@v7
         with:
