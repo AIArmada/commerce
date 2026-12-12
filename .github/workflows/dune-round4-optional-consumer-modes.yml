@@ -1,0 +1,93 @@
+name: Round 4 optional consumer mode proof
+
+on:
+  push:
+    branches: [audit/dune-round4-optional-consumer-modes]
+
+permissions:
+  contents: read
+
+jobs:
+  absent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify exact source
+        run: |
+          git fetch --no-tags --depth=1 origin 847e12534f0708445aa49a09ad6f0ebf819ba955
+          git diff --exit-code 847e12534f0708445aa49a09ad6f0ebf819ba955 HEAD -- . ':!.github/workflows/dune-round4-optional-consumer-modes.yml'
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Install actual optional-package-absent consumers
+        shell: bash
+        run: |
+          set -euo pipefail
+          workspace="$RUNNER_TEMP/absent-consumer"
+          mkdir -p "$workspace" "$RUNNER_TEMP/proof"
+          jq -n --arg path "$GITHUB_WORKSPACE/packages/*" '{
+            name:"example/optional-consumer-proof",
+            require:{php:"^8.6","aiarmada/cashier":"dev-main","aiarmada/signals":"dev-main"},
+            repositories:[{type:"path",url:$path,options:{symlink:false,versions:{"aiarmada/cashier":"dev-main","aiarmada/signals":"dev-main","aiarmada/commerce-support":"dev-main"}}}],
+            "minimum-stability":"dev","prefer-stable":true
+          }' > "$workspace/composer.json"
+          composer --working-dir="$workspace" update --prefer-dist --no-interaction --no-progress --no-scripts
+          cp "$workspace/composer.lock" "$RUNNER_TEMP/proof/absent-composer.lock"
+          cd "$workspace"
+          cat > probe.php <<'PHP'
+          <?php
+          declare(strict_types=1);
+          require __DIR__.'/vendor/autoload.php';
+
+          use AIArmada\Cashier\Drivers\Chip\ChipPayment;
+          use AIArmada\Signals\Features\Ingestion\Support\SignalEventMap;
+          use Composer\InstalledVersions;
+
+          $absent = ['affiliates', 'affiliate-network', 'cart', 'cashier-chip', 'chip', 'checkout', 'links', 'orders', 'vouchers'];
+          foreach ($absent as $package) {
+              if (InstalledVersions::isInstalled('aiarmada/'.$package)) {
+                  throw new LogicException('Optional package installed: '.$package);
+              }
+          }
+          $attempts = [];
+          spl_autoload_register(static function (string $class) use (&$attempts): void {
+              if (preg_match('~^AIArmada\\\\(?:Affiliates|AffiliateNetwork|Cart|CashierChip|Chip|Checkout|Links|Orders|Vouchers)\\\\~', $class)) {
+                  $attempts[] = $class;
+                  throw new RuntimeException('Unexpected optional autoload: '.$class);
+              }
+          }, true, true);
+          if (! class_exists(ChipPayment::class)) {
+              throw new LogicException('Actual ChipPayment declaration failed to load');
+          }
+          $invalid = false;
+          try {
+              new ChipPayment(new stdClass);
+          } catch (InvalidArgumentException $exception) {
+              $invalid = str_contains($exception->getMessage(), 'ChipPayment expects an instance of');
+          }
+          if (! $invalid) {
+              throw new LogicException('Absent CHIP invalid input must fail intentionally');
+          }
+          $mapped = SignalEventMap::for('AIArmada\\Orders\\Events\\OrderPaid');
+          if (($mapped['method'] ?? null) !== 'recordOrderPaid' || SignalEventMap::for('Nonexistent\\Event') !== null) {
+              throw new LogicException('Signals literal map lookup is incorrect');
+          }
+          if ($attempts !== []) {
+              throw new LogicException('Unexpected optional autoload attempts');
+          }
+          echo json_encode(['absent_packages'=>$absent, 'chip_invalid_input_rejected'=>$invalid, 'signals_map_method'=>$mapped['method'], 'optional_autoload_attempts'=>$attempts], JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR), PHP_EOL;
+          PHP
+          php probe.php | tee "$RUNNER_TEMP/proof/absent-runtime.json"
+      - name: Upload consumer proof
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: optional-consumer-proof
+          path: ${{ runner.temp }}/proof/
+          if-no-files-found: warn
