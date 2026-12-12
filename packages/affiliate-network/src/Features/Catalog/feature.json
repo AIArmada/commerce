@@ -17,6 +17,12 @@
     "Actions/UpdateCategory.php",
     "Actions/CreateCreative.php",
     "Actions/DeleteCreative.php",
-    "Actions/UpdateCreative.php"
+    "Actions/UpdateCreative.php",
+    "Actions/ArchiveOffer.php",
+    "Actions/CreateCategory.php",
+    "Actions/CreateOffer.php",
+    "Actions/PublishOffer.php",
+    "Actions/SyncSiteOffers.php",
+    "Actions/UpdateOffer.php"
   ]
 }

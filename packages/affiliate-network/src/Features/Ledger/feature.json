@@ -17,6 +17,10 @@
     "EntryPoints/Console/LockMaturedLegsCommand.php",
     "EntryPoints/Console/ReconcileNetworkLedgerCommand.php",
     "EntryPoints/Listeners/FinalizeNetworkAttribution.php",
-    "EntryPoints/Listeners/RecordProvisionalNetworkConversion.php"
+    "EntryPoints/Listeners/RecordProvisionalNetworkConversion.php",
+    "Actions/AdjustConversionLeg.php",
+    "Actions/LockMaturedLegs.php",
+    "Actions/ReverseConversionLeg.php",
+    "Queries/LedgerReconciliationQuery.php"
   ]
 }
