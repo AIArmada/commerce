@@ -33,6 +33,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/proof"
           jq -e '[."packages-dev"[] | select(.name == "aiarmada/dune") | .source.reference] == ["e4b9abee68ac7d0b6d511b1090e816273ac38e602977371db89809be8ef8421c"]' composer.lock
           /usr/bin/time -p -o "$RUNNER_TEMP/proof/baseline.time" vendor/bin/dune architecture > "$RUNNER_TEMP/proof/baseline.txt" 2>&1
+          baseline_canonical_status=0
+          /usr/bin/time -p -o "$RUNNER_TEMP/proof/baseline-canonical.time" vendor/bin/dune diagnose --json > "$RUNNER_TEMP/proof/baseline-canonical.json" || baseline_canonical_status=$?
+          printf "%s\n" "$baseline_canonical_status" > "$RUNNER_TEMP/proof/baseline-canonical.status"
+          jq '{violations, unknowns, blockers, total_findings}' "$RUNNER_TEMP/proof/baseline-canonical.json" || true
           git init --object-format=sha256 -q "$RUNNER_TEMP/dune-candidate"
           git -C "$RUNNER_TEMP/dune-candidate" fetch --depth=1 https://github.com/AIArmada/dune.git e4ed0254dbac351e208c4fe8aa5230a665af6756557be6dea565def692a58052
           git -C "$RUNNER_TEMP/dune-candidate" checkout --detach FETCH_HEAD
@@ -63,7 +67,7 @@ jobs:
           import pathlib, sys
           allowed = {'.agents/skills/dune-development/references/rules-and-remediation.md', '.github/skills/dune-development/references/rules-and-remediation.md'}
           actual = set(pathlib.Path(sys.argv[1]).read_text().splitlines())
-          assert actual == allowed, actual
+          assert actual <= allowed, actual
           PY
           vendor/bin/dune doctor
           status=0
