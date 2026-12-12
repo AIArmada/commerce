@@ -435,6 +435,10 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
 
         $combined = [];
         foreach ($lines as $line) {
+            if (! $line instanceof ScopedCapacityLine) {
+                throw new InvalidArgumentException('Capacity lines must be ScopedCapacityLine instances.');
+            }
+
             $key = $line->key();
             $prior = $combined[$key]->quantity ?? 0;
             if ($prior > PHP_INT_MAX - $line->quantity) {
