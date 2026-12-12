@@ -16,7 +16,7 @@ class OrderItemFactory extends Factory
 {
     protected $model = OrderItem::class;
 
-    private function optionalDiscountAmount(int $unitPrice): ?int
+    private function optionalDiscountAmount(int $unitPrice): mixed
     {
         return $this->faker->optional(0.2)->numberBetween(0, (int) ($unitPrice / 10));
     }

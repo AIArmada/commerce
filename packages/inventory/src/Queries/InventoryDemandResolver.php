@@ -174,7 +174,7 @@ final class InventoryDemandResolver
         }
     }
 
-    private static function multiplyComponentQuantity(int $componentQuantity, int $packageQuantity): int|float
+    private static function multiplyComponentQuantity(int $componentQuantity, int $packageQuantity): mixed
     {
         return $componentQuantity * $packageQuantity;
     }

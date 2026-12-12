@@ -87,7 +87,7 @@ final class ItemsScopeResolver implements ConditionScopeResolverInterface
         return $currentAmount;
     }
 
-    private function calculateNextAmount(int $currentAmount, int $after, int $before): int|float
+    private function calculateNextAmount(int $currentAmount, int $after, int $before): mixed
     {
         return $currentAmount + $after - $before;
     }

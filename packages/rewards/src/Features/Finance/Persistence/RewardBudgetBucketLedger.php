@@ -101,7 +101,7 @@ final class RewardBudgetBucketLedger
         }
     }
 
-    private static function availableBalance(int $funded, int $reserved, int $netSpent): int|float
+    private static function availableBalance(int $funded, int $reserved, int $netSpent): mixed
     {
         return $funded - $reserved - $netSpent;
     }

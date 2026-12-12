@@ -596,7 +596,14 @@ final class SavedSignalReportDefinition
 
     private static function isIntegerArrayKey(mixed $key): bool
     {
-        return is_string($key) && is_int(array_key_first([$key => true]));
+        if (! is_string($key)) {
+            return false;
+        }
+
+        /** @var array<array-key, true> $candidate */
+        $candidate = [$key => true];
+
+        return is_int(array_key_first($candidate));
     }
 
     /**

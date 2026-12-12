@@ -167,7 +167,7 @@ final class CompositeComponents
         return $components;
     }
 
-    private static function multiplyComponentQuantity(int $componentQuantity, int $quantity): int|float
+    private static function multiplyComponentQuantity(int $componentQuantity, int $quantity): mixed
     {
         return $componentQuantity * $quantity;
     }

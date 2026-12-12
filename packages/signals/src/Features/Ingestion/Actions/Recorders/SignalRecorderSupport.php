@@ -59,6 +59,7 @@ final class SignalRecorderSupport
         return $enriched === [] ? null : $enriched;
     }
 
+    /** @param array<string, mixed> $properties */
     private function invokeEnricher(mixed $enricher, Model $source, TrackedProperty $trackedProperty, array $properties): mixed
     {
         if (! is_object($enricher) || ! method_exists($enricher, 'handle')) {
