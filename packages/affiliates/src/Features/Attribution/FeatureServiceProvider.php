@@ -46,7 +46,7 @@ final class FeatureServiceProvider extends ServiceProvider
 
         $app = $this->app;
 
-        if (class_exists(LinksServiceProvider::class)) {
+        if (\class_exists(LinksServiceProvider::class)) {
             $app->tag([Extensions\AffiliateLinkGate::class], LinkGateInterface::class);
             Event::listen(LinkClicked::class, EntryPoints\Listeners\IncrementAffiliateLinkClicks::class);
         }

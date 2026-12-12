@@ -98,7 +98,7 @@ final class CommissionRulesRelationManager extends RelationManager
                 ->options(function (): array {
                     $options = [];
 
-                    if (class_exists(Product::class)) {
+                    if (\class_exists(Product::class)) {
                         $products = Product::query()
                             ->where('status', 'active')
                             ->get(['id', 'name', 'sku']);
@@ -112,11 +112,11 @@ final class CommissionRulesRelationManager extends RelationManager
                         }
                     }
 
-                    if (class_exists(TicketType::class)
-                        && class_exists(Event::class)
-                        && class_exists(EventOccurrence::class)
-                        && class_exists(EventSession::class)
-                        && class_exists(EventTicketScope::class)) {
+                    if (\class_exists(TicketType::class)
+                        && \class_exists(Event::class)
+                        && \class_exists(EventOccurrence::class)
+                        && \class_exists(EventSession::class)
+                        && \class_exists(EventTicketScope::class)) {
                         $ticketTypes = TicketType::query()
                             ->where('status', 'active')
                             ->whereHasMorph('ticketable', [

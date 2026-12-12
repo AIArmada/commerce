@@ -46,7 +46,7 @@ final class CashierChipProcessor implements PaymentCompensationInterface, Resolv
 
     public function isAvailable(CheckoutSession $session): bool
     {
-        if (! class_exists(Cashier::class)) {
+        if (! \class_exists(Cashier::class)) {
             return false;
         }
 

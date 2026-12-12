@@ -23,7 +23,7 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(WritesReminderRecords::class, ManageRemindersAction::class);
         $app->bind(ReadsReminderState::class, ReadReminderStateQuery::class);
 
-        if (class_exists(CommunicationsServiceProvider::class)) {
+        if (\class_exists(CommunicationsServiceProvider::class)) {
             $app->make(Dispatcher::class)->listen(ReminderDue::class, DispatchReminderThroughCommunications::class);
         }
     }

@@ -27,7 +27,7 @@ final class PromotionsAdapter implements DiscountProvider
      */
     public function applyEligiblePromotions(CheckoutSession $session): array
     {
-        if (! interface_exists(PromotionServiceInterface::class) || ! class_exists(TargetingContext::class) || ! class_exists(Promotion::class)) {
+        if (! \interface_exists(PromotionServiceInterface::class) || ! class_exists(TargetingContext::class) || ! \class_exists(Promotion::class)) {
             return ['applied' => [], 'discount' => 0];
         }
 

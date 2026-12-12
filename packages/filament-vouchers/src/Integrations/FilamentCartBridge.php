@@ -36,7 +36,7 @@ final class FilamentCartBridge
 
     public function __construct()
     {
-        $this->available = class_exists(Cart::class) && class_exists(CartResource::class);
+        $this->available = \class_exists(Cart::class) && \class_exists(CartResource::class);
 
         if ($this->available) {
             $this->cartModel = Cart::class;

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\Referrals;
 
+use AIArmada\Affiliates\Contracts\AffiliateAwardPolicy;
+use AIArmada\Affiliates\Data\AwardRecipient;
+use AIArmada\Affiliates\Features\Conversions\Api\AwardPosting;
 use AIArmada\Referrals\Contracts\ReferralAffiliateResolver;
 use AIArmada\Referrals\Contracts\ReferralRewardFulfillment;
 use AIArmada\Referrals\Drivers\AffiliatesCashFulfillment;
@@ -13,6 +16,12 @@ use AIArmada\Referrals\Drivers\RewardsPointsFulfillment;
 use AIArmada\Referrals\Drivers\VouchersReferralFulfillment;
 use AIArmada\Referrals\EntryPoints\Commands\ExpireReferralInvitesCommand;
 use AIArmada\Referrals\Support\NullReferralAffiliateResolver;
+use AIArmada\Rewards\Contracts\RewardSourceFactReader;
+use AIArmada\Rewards\Data\RewardSourceFact;
+use AIArmada\Rewards\Features\Entitlements\Api\RewardPointsEntitlementApi;
+use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherCreator;
+use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherExpiry;
+use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
@@ -42,33 +51,27 @@ final class ReferralsServiceProvider extends PackageServiceProvider
 
         if (is_array($configuredDrivers['voucher'] ?? null)
             && ($configuredDrivers['voucher']['enabled'] ?? false)
-            && $this->symbolsExist([
-                'AIArmada\\Vouchers\\Features\\Lifecycle\\Api\\VoucherCreator',
-                'AIArmada\\Vouchers\\Features\\Lifecycle\\Api\\VoucherExpiry',
-                'AIArmada\\Vouchers\\Features\\Lifecycle\\Models\\Voucher',
-            ])) {
+            && \interface_exists(VoucherCreator::class)
+            && \interface_exists(VoucherExpiry::class)
+            && \class_exists(Voucher::class)) {
             $this->app->singleton(VouchersReferralFulfillment::class);
             $drivers['voucher'] = VouchersReferralFulfillment::class;
         }
 
         if (is_array($configuredDrivers['affiliate_cash'] ?? null)
             && ($configuredDrivers['affiliate_cash']['enabled'] ?? false)
-            && $this->symbolsExist([
-                'AIArmada\\Affiliates\\Data\\AwardRecipient',
-                'AIArmada\\Affiliates\\Features\\Conversions\\Api\\AwardPosting',
-                'AIArmada\\Affiliates\\Contracts\\AffiliateAwardPolicy',
-            ])) {
+            && \class_exists(AwardRecipient::class)
+            && \interface_exists(AwardPosting::class)
+            && \interface_exists(AffiliateAwardPolicy::class)) {
             $this->app->singleton(AffiliatesCashFulfillment::class);
             $drivers['affiliate_cash'] = AffiliatesCashFulfillment::class;
         }
 
         if (is_array($configuredDrivers['reward_points'] ?? null)
             && ($configuredDrivers['reward_points']['enabled'] ?? false)
-            && $this->symbolsExist([
-                'AIArmada\\Rewards\\Features\\Entitlements\\Api\\RewardPointsEntitlementApi',
-                'AIArmada\\Rewards\\Contracts\\RewardSourceFactReader',
-                'AIArmada\\Rewards\\Data\\RewardSourceFact',
-            ])) {
+            && \interface_exists(RewardPointsEntitlementApi::class)
+            && \interface_exists(RewardSourceFactReader::class)
+            && \class_exists(RewardSourceFact::class)) {
             $this->app->singleton(RewardsPointsFulfillment::class);
             $drivers['reward_points'] = RewardsPointsFulfillment::class;
         }
@@ -77,19 +80,5 @@ final class ReferralsServiceProvider extends PackageServiceProvider
             return new ReferralRewardFulfillmentRouter($app, $drivers);
         });
         $this->app->bind(ReferralAffiliateResolver::class, NullReferralAffiliateResolver::class);
-    }
-
-    /**
-     * @param  list<string>  $symbolNames
-     */
-    private function symbolsExist(array $symbolNames): bool
-    {
-        foreach ($symbolNames as $symbolName) {
-            if (! class_exists($symbolName) && ! interface_exists($symbolName)) {
-                return false;
-            }
-        }
-
-        return true;
     }
 }

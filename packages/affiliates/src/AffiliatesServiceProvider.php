@@ -91,7 +91,7 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
         $this->app->singleton(CartBridge::class);
 
         $this->app->singleton(VoucherIntegrationRegistrar::class);
-        if (interface_exists(ConditionProviderInterface::class)) {
+        if (\interface_exists(ConditionProviderInterface::class)) {
             $this->app->singleton(AffiliateDiscountConditionProvider::class);
         }
 
@@ -116,8 +116,8 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
 
         if (
             config('affiliates.features.cart_integration.enabled', true)
-            && class_exists(ConditionProviderRegistry::class)
-            && interface_exists(ConditionProviderInterface::class)
+            && \class_exists(ConditionProviderRegistry::class)
+            && \interface_exists(ConditionProviderInterface::class)
         ) {
             $this->app->make(ConditionProviderRegistry::class)
                 ->register(AffiliateDiscountConditionProvider::class);
@@ -125,8 +125,8 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
 
         if (
             config('affiliates.features.commission_tracking.enabled', true)
-            && class_exists(CommissionAttributionRequired::class)
-            && interface_exists(CartManagerInterface::class)
+            && \class_exists(CommissionAttributionRequired::class)
+            && \interface_exists(CartManagerInterface::class)
             && ! $this->networkCoordinatesAttribution()
         ) {
             $this->app->make(OrderCommissionRegistration::class)->register();

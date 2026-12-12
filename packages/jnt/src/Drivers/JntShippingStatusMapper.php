@@ -8,7 +8,7 @@ use AIArmada\Jnt\Enums\ScanTypeCode;
 use AIArmada\Shipping\Contracts\StatusMapperInterface;
 use AIArmada\Shipping\Data\TrackingStatus as NormalizedTrackingStatus;
 
-if (! interface_exists(StatusMapperInterface::class)) {
+if (! \interface_exists(StatusMapperInterface::class)) {
     return;
 }
 

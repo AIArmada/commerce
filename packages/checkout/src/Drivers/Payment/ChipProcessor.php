@@ -43,7 +43,7 @@ final class ChipProcessor implements PaymentCompensationInterface, ResolvesProvi
 
     public function isAvailable(CheckoutSession $session): bool
     {
-        if (! class_exists(Chip::class)) {
+        if (! \class_exists(Chip::class)) {
             return false;
         }
 

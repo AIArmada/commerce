@@ -296,7 +296,7 @@ class Product extends Model implements Auditable, Buyable, HasMedia, Inventoryab
      */
     public function prices(): MorphMany
     {
-        $priceClass = class_exists(Price::class)
+        $priceClass = \class_exists(Price::class)
             ? Price::class
             : Model::class;
 

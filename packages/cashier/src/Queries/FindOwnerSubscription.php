@@ -76,7 +76,7 @@ final class FindOwnerSubscription
                     ->get();
             }
 
-            if ($gateway === 'chip' && class_exists(CashierChip::class)) {
+            if ($gateway === 'chip' && \class_exists(CashierChip::class)) {
                 $model = CashierChip::$subscriptionModel;
 
                 return OwnerScopedQuery::apply($model::query())

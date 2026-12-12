@@ -19,7 +19,7 @@ final readonly class NotifyAbandonedCart
 {
     public function execute(CartAbandoned $event): void
     {
-        if (! app()->bound(CheckoutSessionLookup::class)) {
+        if (! \interface_exists(CheckoutSessionLookup::class) || ! app()->bound(CheckoutSessionLookup::class)) {
             return;
         }
 

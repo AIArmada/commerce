@@ -36,7 +36,7 @@ final class CartIntegrationRegistrar
 
     public function register(): void
     {
-        if (! interface_exists(CartManagerInterface::class)) {
+        if (! \interface_exists(CartManagerInterface::class)) {
             return;
         }
 
@@ -80,7 +80,7 @@ final class CartIntegrationRegistrar
 
             $proxy = CartManagerWithPayment::fromCartManager($manager);
 
-            if (class_exists(\AIArmada\Cart\Facades\Cart::class)) {
+            if (\class_exists(\AIArmada\Cart\Facades\Cart::class)) {
                 \AIArmada\Cart\Facades\Cart::clearResolvedInstance('cart');
             }
 
@@ -117,7 +117,7 @@ final class CartIntegrationRegistrar
                 );
             }
 
-            if (class_exists(AffiliatesServiceProvider::class)) {
+            if (\class_exists(AffiliatesServiceProvider::class)) {
                 $this->recordAffiliateConversion($cart, $event);
             }
 
@@ -166,7 +166,7 @@ final class CartIntegrationRegistrar
      */
     private function recordAffiliateConversion(object $cart, PaymentSucceeded $event): void
     {
-        if (! interface_exists(CartConversionRecording::class)) {
+        if (! \interface_exists(CartConversionRecording::class)) {
             return;
         }
 

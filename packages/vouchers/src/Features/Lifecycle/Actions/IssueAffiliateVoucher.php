@@ -10,7 +10,7 @@ use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Illuminate\Database\UniqueConstraintViolationException;
 use LogicException;
 
-if (! interface_exists(AffiliateVoucherIssuer::class)) {
+if (! \interface_exists(AffiliateVoucherIssuer::class)) {
     return;
 }
 

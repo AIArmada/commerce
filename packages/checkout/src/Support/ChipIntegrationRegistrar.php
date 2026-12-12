@@ -28,8 +28,8 @@ final class ChipIntegrationRegistrar
 
     private function isChipPackageInstalled(): bool
     {
-        return class_exists(PurchasePaid::class)
-            && class_exists(PurchasePaymentFailure::class)
-            && class_exists(PurchaseCancelled::class);
+        return \class_exists(PurchasePaid::class)
+            && \class_exists(PurchasePaymentFailure::class)
+            && \class_exists(PurchaseCancelled::class);
     }
 }

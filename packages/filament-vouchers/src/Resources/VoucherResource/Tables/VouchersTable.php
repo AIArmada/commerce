@@ -47,7 +47,7 @@ final class VouchersTable
 
                 $query->with('owner');
 
-                if (class_exists('AIArmada\\Promotions\\Models\\Promotion')) {
+                if (\class_exists('AIArmada\\Promotions\\Models\\Promotion')) {
                     $query->with('promotion');
                 }
 
@@ -142,7 +142,7 @@ final class VouchersTable
                     ->wrap()
                     ->toggleable(isToggledHiddenByDefault: true),
 
-                interface_exists(ProgramReferenceReader::class) && app()->bound(ProgramReferenceReader::class)
+                \interface_exists(ProgramReferenceReader::class) && app()->bound(ProgramReferenceReader::class)
                     ? TextColumn::make('affiliate_program_name')
                         ->label('Program')
                         ->state(static function (Voucher $record, HasTable $livewire) use ($programLabels): ?string {

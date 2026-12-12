@@ -135,7 +135,7 @@ final class BillingAnalyticsQuery
             return OwnerScopedQuery::apply(Subscription::query());
         }
 
-        if ($gateway === 'chip' && class_exists(CashierChip::class)) {
+        if ($gateway === 'chip' && \class_exists(CashierChip::class)) {
             $model = CashierChip::$subscriptionModel;
 
             return OwnerScopedQuery::apply($model::query());

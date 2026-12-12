@@ -20,7 +20,9 @@ final readonly class IssueOrderDocument implements OrderDocuments
         $order = Order::query()->forOwner(includeGlobal: false)->findOrFail($orderId);
         $this->assertOwnerBoundaryForMutation($order, __METHOD__);
 
-        if (! interface_exists(DocServiceInterface::class) || ! app()->bound(DocServiceInterface::class)) {
+        $documentServiceClass = \interface_exists(DocServiceInterface::class) ? DocServiceInterface::class : null;
+
+        if ($documentServiceClass === null || ! app()->bound($documentServiceClass)) {
             throw new LogicException('Install and enable aiarmada/docs to issue order documents.');
         }
 

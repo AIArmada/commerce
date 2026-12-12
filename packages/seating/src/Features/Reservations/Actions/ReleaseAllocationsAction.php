@@ -9,6 +9,7 @@ use AIArmada\Seating\Events\SeatAllocationReleased;
 use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
+use RuntimeException;
 
 final readonly class ReleaseAllocationsAction
 {
@@ -45,7 +46,9 @@ final readonly class ReleaseAllocationsAction
                     $allocation->metadata = [...($allocation->metadata ?? []), 'release_reason' => $reason];
                 }
 
-                $allocation->save();
+                if (! $allocation->save()) {
+                    throw new RuntimeException('Seat allocation release persistence was cancelled.');
+                }
 
                 $payload = new SeatAllocationData(
                     id: (string) $allocation->getKey(),

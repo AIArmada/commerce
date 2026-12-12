@@ -162,7 +162,7 @@ final class RedeemVoucher implements VoucherRedemption
 
     private function resolveOrder(string $orderId, VoucherModel $voucher): ?Order
     {
-        if (! class_exists(Order::class) || ! $this->ordersTable->check()) {
+        if (! \class_exists(Order::class) || ! $this->ordersTable->check()) {
             return null;
         }
 

@@ -13,7 +13,7 @@ final class VoucherIntegrationRegistrar
 
     public function register(): void
     {
-        if (! class_exists(VoucherApplied::class)) {
+        if (! \class_exists(VoucherApplied::class)) {
             return;
         }
 

@@ -40,7 +40,7 @@ final class InventoryAdapter implements CheckoutInventory
 
     public function isInventoryPackageInstalled(): bool
     {
-        return interface_exists(CheckoutReservationServiceInterface::class);
+        return \interface_exists(CheckoutReservationServiceInterface::class);
     }
 
     private function getService(): CheckoutReservationServiceInterface

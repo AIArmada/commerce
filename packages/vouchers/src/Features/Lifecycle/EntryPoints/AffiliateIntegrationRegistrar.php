@@ -16,7 +16,7 @@ final class AffiliateIntegrationRegistrar
 
     public function register(): void
     {
-        if (! class_exists(AffiliateCreated::class) || ! app()->bound(AffiliateVoucherProvisioning::class)) {
+        if (! \class_exists(AffiliateCreated::class) || ! app()->bound(AffiliateVoucherProvisioning::class)) {
             return;
         }
 
