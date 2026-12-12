@@ -1,0 +1,81 @@
+name: Dune private signature proof trial
+
+on:
+  push:
+    branches: [audit/dune-32-private-signature-proof]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify unchanged Commerce source
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 847e12534f0708445aa49a09ad6f0ebf819ba955
+          git diff --exit-code 847e12534f0708445aa49a09ad6f0ebf819ba955 HEAD -- . ':!.github/workflows/dune-type-operand-proof-trial.yml'
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Evaluate exact Dune candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/proof"
+          jq -e '[."packages-dev"[] | select(.name == "aiarmada/dune") | .source.reference] == ["e4b9abee68ac7d0b6d511b1090e816273ac38e602977371db89809be8ef8421c"]' composer.lock
+          /usr/bin/time -p -o "$RUNNER_TEMP/proof/baseline.time" vendor/bin/dune architecture > "$RUNNER_TEMP/proof/baseline.txt" 2>&1
+          git init --object-format=sha256 -q "$RUNNER_TEMP/dune-candidate"
+          git -C "$RUNNER_TEMP/dune-candidate" fetch --depth=1 https://github.com/AIArmada/dune.git refs/heads/proof/private-lazy-signature-types
+          git -C "$RUNNER_TEMP/dune-candidate" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/dune-candidate" rev-parse HEAD)" = "c03c0b185fb7db424942fb752e911ef3b63b1f3fb100334a340298b1b43357c2"
+          diff <(jq -S '{require,autoload,bin}' vendor/aiarmada/dune/composer.json) <(jq -S '{require,autoload,bin}' "$RUNNER_TEMP/dune-candidate/composer.json")
+          test ! -L vendor/aiarmada/dune
+          rsync -a --delete --exclude=.git "$RUNNER_TEMP/dune-candidate/" vendor/aiarmada/dune/
+          architecture_status=0
+          /usr/bin/time -p -o "$RUNNER_TEMP/proof/candidate.time" vendor/bin/dune architecture > "$RUNNER_TEMP/proof/candidate.txt" 2>&1 || architecture_status=$?
+          printf "%s\n" "$architecture_status" > "$RUNNER_TEMP/proof/candidate.status"
+          python3 - "$RUNNER_TEMP/proof" <<'PY'
+          import collections, json, pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          def records(name):
+              return collections.Counter(line for line in (p / name).read_text().splitlines() if '[architecture.dependency.unknown]' in line)
+          a, b = records('baseline.txt'), records('candidate.txt')
+          removed, added = a - b, b - a
+          result = dict(baseline=sum(a.values()), candidate=sum(b.values()), removed=sum(removed.values()), added=sum(added.values()))
+          (p / 'summary.json').write_text(json.dumps(result, indent=2))
+          (p / 'removed.txt').write_text('\n'.join(removed.elements()))
+          (p / 'added.txt').write_text('\n'.join(added.elements()))
+          print(json.dumps(result, indent=2))
+          PY
+          vendor/bin/dune sync --dry-run > "$RUNNER_TEMP/proof/sync-plan.txt"
+          vendor/bin/dune sync
+          git diff --name-only > "$RUNNER_TEMP/proof/sync-paths.txt"
+          python3 - "$RUNNER_TEMP/proof/sync-paths.txt" <<'PY'
+          import pathlib, sys
+          allowed = {'.agents/skills/dune-development/references/rules-and-remediation.md', '.github/skills/dune-development/references/rules-and-remediation.md'}
+          actual = set(pathlib.Path(sys.argv[1]).read_text().splitlines())
+          assert actual == allowed, actual
+          PY
+          vendor/bin/dune doctor
+          status=0
+          /usr/bin/time -p -o "$RUNNER_TEMP/proof/canonical.time" vendor/bin/dune diagnose --json > "$RUNNER_TEMP/proof/canonical.json" || status=$?
+          jq '{violations, unknowns, blockers, total_findings}' "$RUNNER_TEMP/proof/canonical.json"
+          jq -e '(.violations == 0) and (.blockers | length == 0)' "$RUNNER_TEMP/proof/canonical.json"
+          test "$status" = 0
+          test "$architecture_status" = 0
+      - name: Upload exact-source trial evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dune-type-operand-proof-trial
+          path: ${{ runner.temp }}/proof/
+          if-no-files-found: warn
