@@ -22,34 +22,40 @@ use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportSchedule;
 use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 uses(SignalsEngineTestCase::class);
 
-function engineSignalsTables(): array
+function engineSignalsModels(): array
 {
     return [
-        (new TrackedProperty)->getTable(),
-        (new SignalConsent)->getTable(),
-        (new SignalInbox)->getTable(),
-        (new SignalHourlyMetric)->getTable(),
-        (new SignalProjectionWork)->getTable(),
-        (new SignalIdentity)->getTable(),
-        (new SignalSession)->getTable(),
-        (new SignalEvent)->getTable(),
-        (new SignalDailyMetric)->getTable(),
-        (new SignalDashboard)->getTable(),
-        (new SignalReportExport)->getTable(),
-        (new SignalReportSchedule)->getTable(),
-        (new SignalSegment)->getTable(),
-        (new SavedSignalReport)->getTable(),
-        (new SignalAlertRule)->getTable(),
-        (new SignalAlertLog)->getTable(),
-        (new SignalGoal)->getTable(),
-        (new SignalInteractionRule)->getTable(),
-        (new SignalAlertDelivery)->getTable(),
+        new TrackedProperty,
+        new SignalConsent,
+        new SignalInbox,
+        new SignalHourlyMetric,
+        new SignalProjectionWork,
+        new SignalIdentity,
+        new SignalSession,
+        new SignalEvent,
+        new SignalDailyMetric,
+        new SignalDashboard,
+        new SignalReportExport,
+        new SignalReportSchedule,
+        new SignalSegment,
+        new SavedSignalReport,
+        new SignalAlertRule,
+        new SignalAlertLog,
+        new SignalGoal,
+        new SignalInteractionRule,
+        new SignalAlertDelivery,
     ];
+}
+
+function engineSignalsTables(): array
+{
+    return array_map(static fn (Model $model): string => $model->getTable(), engineSignalsModels());
 }
 
 it('creates the current signals schema on the engine', function (): void {
@@ -107,7 +113,7 @@ it('keeps every signals index name within the engine identifier bound', function
     $anonymousIndex = $identityIndexes->firstWhere('name', 'signal_identity_consent_anon_unique');
     expect($anonymousIndex['columns'] ?? [])->toBe(['tracked_property_id', 'consent_id', 'anonymous_id'])
         ->and($anonymousIndex['unique'] ?? false)->toBeTrue();
-    expect(Schema::hasIndex((new SignalIdentity)->getTable(), 'signal_identity_aliases_gin'))->toBeTrue();
+    expect(Schema::hasIndex(new SignalIdentity, 'signal_identity_aliases_gin'))->toBeTrue();
 
     $trackedMatch = collect(Schema::getIndexes((new TrackedProperty)->getTable()))
         ->firstWhere('name', 'sig_tracked_props_scope_type_idx');
@@ -131,6 +137,40 @@ it('keeps every signals index name within the engine identifier bound', function
     foreach (engineSignalsTables() as $signalsTable) {
         foreach (Schema::getIndexes($signalsTable) as $index) {
             expect(mb_strlen((string) $index['name']))->toBeLessThanOrEqual($bound, 'index too long: ' . $index['name']);
+        }
+    }
+});
+
+it('uses UUID v7 identities, JSONB and timezone-aware timestamps without foreign keys or soft deletes', function (): void {
+    $this->useEngine();
+
+    $jsonColumns = [
+        'settings', 'anonymous_aliases', 'traits', 'properties', 'property_types', 'marketing_property_keys',
+        'conditions', 'filters', 'event_filters', 'channels', 'destination_keys', 'context', 'channels_notified',
+        'delivery_results', 'purposes', 'payload', 'widgets', 'query_specification',
+    ];
+
+    foreach (engineSignalsModels() as $model) {
+        $table = $model->getTable();
+        $columns = collect(DB::select('SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ?', [$table]))->keyBy('column_name');
+        expect($columns->get('id')->data_type)->toBe('uuid', $table . '.id')
+            ->and($columns->get('owner_id')->data_type)->toBe('uuid', $table . '.owner_id')
+            ->and($columns->get('owner_id')->is_nullable)->toBe('YES')
+            ->and($columns->get('owner_type')->is_nullable)->toBe('YES')
+            ->and($columns->has('deleted_at'))->toBeFalse()
+            ->and(Schema::getForeignKeys($table))->toBe([]);
+
+        $model->setUniqueIds();
+        expect((string) $model->getKey())->toMatch('/\\A[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\z/');
+
+        foreach ($columns as $name => $column) {
+            if (in_array($name, $jsonColumns, true)) {
+                expect($column->data_type)->toBe('jsonb', $table . '.' . $name);
+            }
+
+            if (str_ends_with($name, '_at') || in_array($name, ['hour_start', 'session_started_at', 'raw_pruned_before', 'notification_lease_until'], true)) {
+                expect($column->data_type)->toBe('timestamp with time zone', $table . '.' . $name);
+            }
         }
     }
 });

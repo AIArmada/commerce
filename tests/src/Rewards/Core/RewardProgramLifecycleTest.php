@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Rewards\Data\RewardProgramStatus;
 use AIArmada\Rewards\Enums\RewardProgramMode;
 use AIArmada\Rewards\Features\Programs\Actions\CreateRewardProgramAction;
@@ -12,6 +14,11 @@ use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgramVersion;
 use AIArmada\Rewards\Features\Programs\Queries\RewardVersionResolver;
 use AIArmada\Rewards\Tests\Core\Support\RewardCoreTestFixtures;
+use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Support\CommerceSignalsIntegrationRegistrar;
+use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -71,6 +78,52 @@ it('publishes an append-only version timeline with derived windows', function ()
         ->and(RewardVersionResolver::resolveAt($timeline, CarbonImmutable::parse('2026-07-01T00:00:00Z'))['version'])->toBe(2)
         ->and(RewardVersionResolver::windowEndFor($timeline, (string) $v1->getKey())->toIso8601String())->toBe($t2->toIso8601String())
         ->and(RewardVersionResolver::windowEndFor($timeline, (string) $v2->getKey()))->toBeNull();
+});
+
+it('records actual reward program publications only with consent and preserves the publication transaction', function (): void {
+    config()->set('signals.integrations.rewards.enabled', true);
+    app()->instance(ConsentTokenResolver::class, new RequestConsentTokenResolver);
+    app(CommerceSignalsIntegrationRegistrar::class)->boot();
+    $owner = User::factory()->create();
+
+    OwnerContext::withOwner($owner, function () use ($owner): void {
+        $property = TrackedProperty::query()->create(['name' => 'Rewards producer', 'slug' => 'rewards-producer']);
+        config()->set('signals.integrations.rewards.tracked_property.id', $property->id);
+        $program = CreateRewardProgramAction::run('signals-reward-producer', 'Signals reward producer', RewardProgramMode::Points, $owner->getMorphClass(), (string) $owner->getKey(), 'test-lifecycle');
+        $publish = app(PublishRewardProgramVersionAction::class);
+        $consent = app(ManageSignalConsent::class);
+        $at = CarbonImmutable::now()->startOfSecond();
+        $first = $publish->handle($program, $at, RewardCoreTestFixtures::rules(), RewardCoreTestFixtures::terms(), publishedAt: $at);
+        expect($first->version)->toBe(1)
+            ->and($property->events()->count())->toBe(0);
+
+        request()->attributes->set('signals.consent_token', $consent->grant($property->id, 'reward-producer', ['analytics'], $at->addDay()));
+        $next = $at->addSecond();
+
+        expect(fn () => DB::transaction(function () use ($program, $publish, $property, $next): void {
+            $publish->handle($program, $next, RewardCoreTestFixtures::rules(), RewardCoreTestFixtures::terms(), publishedAt: $next);
+            expect($property->events()->where('event_name', 'reward.program.version.published')->count())->toBe(1);
+
+            throw new RuntimeException('rollback publication and signal');
+        }))->toThrow(RuntimeException::class, 'rollback publication and signal');
+        expect($property->events()->count())->toBe(0)
+            ->and($program->publications()->count())->toBe(1);
+
+        $version = $publish->handle($program, $next, RewardCoreTestFixtures::rules(), RewardCoreTestFixtures::terms(), publishedAt: $next);
+        $signal = $property->events()->where('event_name', 'reward.program.version.published')->sole();
+        expect($version->version)->toBe(2)
+            ->and($signal->source_event_id)->toBe(hash('sha256', (string) $version->getKey()))
+            ->and($signal->owner_id)->toBe((string) $owner->getKey())
+            ->and($signal->owner_type)->toBe($owner->getMorphClass())
+            ->and($signal->revenue_minor)->toBe(0)
+            ->and($signal->properties)->toBeNull();
+
+        $consent->withdraw($property->id, 'reward-producer');
+        $last = $next->addSecond();
+        $publish->handle($program, $last, RewardCoreTestFixtures::rules(), RewardCoreTestFixtures::terms(), publishedAt: $last);
+        expect($program->publications()->count())->toBe(3)
+            ->and($property->events()->count())->toBe(1);
+    });
 });
 
 it('rejects backdated publications into published windows', function (): void {
