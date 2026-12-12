@@ -106,16 +106,21 @@ jobs:
           vendor/bin/phpstan analyse packages/shipping/src --memory-limit=2G --error-format=raw
       - name: Run package-return tests with Orders present
         run: |
-          vendor/bin/pest --no-tia --parallel --fail-on-skipped --fail-on-risky \
+          index=0
+          for file in \
             tests/src/Shipping/Feature/Integrations/PackageUnitWorkflowTest.php \
             tests/src/Shipping/Feature/Actions/ReturnAuthorizationStateTransitionTest.php \
-            tests/src/Shipping/Feature/Actions/WriteReturnAuthorizationTest.php \
-            --log-junit "$RUNNER_TEMP/pest-results.xml"
+            tests/src/Shipping/Feature/Actions/WriteReturnAuthorizationTest.php; do
+            index=$((index + 1))
+            vendor/bin/pest --no-tia --parallel --fail-on-skipped --fail-on-risky \
+              "$file" \
+              --log-junit "$RUNNER_TEMP/pest-results-$index.xml"
+          done
       - name: Upload Pest results
         if: always() && !cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: round4-a2-pest-results
-          path: ${{ runner.temp }}/pest-results.xml
+          path: ${{ runner.temp }}/pest-results-*.xml
           if-no-files-found: warn
           retention-days: 7
