@@ -600,10 +600,9 @@ final class SavedSignalReportDefinition
             return false;
         }
 
-        /** @var array<array-key, true> $candidate */
-        $candidate = [$key => true];
+        $integerKey = filter_var($key, FILTER_VALIDATE_INT);
 
-        return is_int(array_key_first($candidate));
+        return $integerKey !== false && (string) $integerKey === $key;
     }
 
     /**
