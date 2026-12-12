@@ -112,7 +112,7 @@ final readonly class UpdateTrackingLink
 
     private function assertLinksAvailable(): void
     {
-        if (! class_exists(UpdateLink::class) || ! app()->providerIsLoaded(LinksServiceProvider::class)) {
+        if (! \class_exists(UpdateLink::class) || ! app()->providerIsLoaded(LinksServiceProvider::class)) {
             throw new LogicException('Install and enable aiarmada/links to update affiliate tracking links.');
         }
     }

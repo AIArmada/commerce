@@ -72,7 +72,7 @@ final readonly class ManageTrackingLinks implements TrackingLinkAdministration
             throw ValidationException::withMessages(['link' => 'A link with recorded conversions cannot be deleted.']);
         }
 
-        if (class_exists(Link::class) && app()->providerIsLoaded(LinksServiceProvider::class)) {
+        if (\class_exists(Link::class) && app()->providerIsLoaded(LinksServiceProvider::class)) {
             foreach ($link->trackedLink()->get() as $tracked) {
                 if ($preservePublicLinks) {
                     app(DetachLinkSubject::class)->handle($tracked, $link->getMorphClass(), (string) $link->getKey());
@@ -99,7 +99,7 @@ final readonly class ManageTrackingLinks implements TrackingLinkAdministration
 
         app(AffiliateAccessGuard::class)->assertConnection(spl_object_id($connection));
 
-        if (class_exists(Link::class) && app()->providerIsLoaded(LinksServiceProvider::class) && $connection !== (new Link)->getConnection()) {
+        if (\class_exists(Link::class) && app()->providerIsLoaded(LinksServiceProvider::class) && $connection !== (new Link)->getConnection()) {
             throw new LogicException('Tracking link removal requires a shared database connection.');
         }
     }
