@@ -6,6 +6,10 @@
     ],
     "exports": [
         "FeatureServiceProvider.php",
-        "Models/FeedbackTestimonial.php"
+        "Models/FeedbackTestimonial.php",
+        "Actions/ApproveFeedbackTestimonialAction.php",
+        "Actions/HideFeedbackTestimonialAction.php",
+        "Actions/PublishFeedbackTestimonialAction.php",
+        "Actions/RejectFeedbackTestimonialAction.php"
     ]
 }
