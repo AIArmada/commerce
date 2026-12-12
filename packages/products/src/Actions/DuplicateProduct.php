@@ -72,7 +72,7 @@ final readonly class DuplicateProduct
             }
 
             $variantMap = [];
-            $copyPricing = class_exists(Price::class) && Schema::hasTable((new Price)->getTable());
+            $copyPricing = \class_exists(Price::class) && Schema::hasTable((new Price)->getTable());
 
             foreach ($record->variants()->with('optionValues')->get() as $variant) {
                 $remapped = $variant->optionValues
