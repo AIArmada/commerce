@@ -25,6 +25,8 @@
         "Actions/AdvanceRewardAppealAction.php",
         "Actions/DismissRewardFraudAction.php",
         "Actions/ReverseRewardFulfillmentAction.php",
-        "Actions/PreviewRewardQualificationAction.php"
+        "Actions/PreviewRewardQualificationAction.php",
+        "Actions/SettleRewardRecoveryAction.php",
+        "Actions/WriteOffRewardRecoveryAction.php"
     ]
 }

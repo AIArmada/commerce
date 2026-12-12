@@ -15,6 +15,16 @@
         "Models/RewardPayee.php",
         "Models/RewardPayoutRequest.php",
         "Models/RewardBudgetBucket.php",
-        "Models/RewardFundingSource.php"
+        "Models/RewardFundingSource.php",
+        "Actions/ApproveRewardPayoutAction.php",
+        "Actions/CancelRewardPayoutAction.php",
+        "Actions/ConfirmRewardPayoutAction.php",
+        "Actions/ReconcileRewardPayoutAction.php",
+        "Actions/RecordRewardFundingAction.php",
+        "Actions/RecordRewardFundingSourceAction.php",
+        "Actions/RejectRewardPayeeAction.php",
+        "Actions/RequestRewardPayoutAction.php",
+        "Actions/SubmitRewardPayoutAction.php",
+        "Actions/VerifyRewardPayeeAction.php"
     ]
 }
