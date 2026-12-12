@@ -61,7 +61,7 @@ jobs:
         run: |
           status=0
           index=0
-          for file in tests/src/AffiliateNetwork/Feature/OfferSiteDeletionAtomicityTest.php tests/src/AffiliateNetwork/OfferDependentOwnershipTest.php tests/src/AffiliateNetwork/Feature/OfferDependentDeletionAuthorizationTest.php; do
+          for file in tests/src/AffiliateNetwork/Feature/OfferSiteDeletionAtomicityTest.php tests/src/AffiliateNetwork/OfferDependentOwnershipTest.php tests/src/AffiliateNetwork/Feature/OfferDependentDeletionAuthorizationTest.php tests/src/AffiliateNetwork; do
             index=$((index + 1))
             vendor/bin/pest --no-tia --parallel --fail-on-skipped --fail-on-risky --log-junit "$RUNNER_TEMP/a3-pest-results-$index.xml" "$file" || status=$?
           done
