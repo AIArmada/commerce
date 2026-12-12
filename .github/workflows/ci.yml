@@ -523,10 +523,6 @@ jobs:
           name: dune-diagnostics
           path: dune-diagnostics.json
           if-no-files-found: error
-      - name: Report outstanding conformance
-        if: failure()
-        run: |
-          echo 'Native Dune conformance remains outstanding under issue #116. This check reports its actual failure independently of substitution CI.' >> "$GITHUB_STEP_SUMMARY"
 
   tests:
     name: Pest - Shard ${{ matrix.shard }}
@@ -928,7 +924,7 @@ jobs:
 
   ci:
     name: CI
-    needs: [changes, workflow-lint, dependencies, static-analysis, dune-architecture, dune-consumer-proof, tests, affiliate-pdf, postgres-integration, geography-full-scale]
+    needs: [changes, workflow-lint, dependencies, static-analysis, dune-architecture, dune-conformance, dune-consumer-proof, tests, affiliate-pdf, postgres-integration, geography-full-scale]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
