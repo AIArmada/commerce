@@ -20,13 +20,11 @@ use Throwable;
 /**
  * Minimal client for SLA's OneMap API (search + token auth).
  *
- * The access token is cached in the Laravel cache until shortly before its
- * reported expiry. No token state is held in memory, keeping this safe for
- * long-lived workers.
+ * Tokens are cached per endpoint and credentials until shortly before expiry.
  */
 class OneMapClient implements PostalAddressLookup
 {
-    private const string TOKEN_CACHE_KEY = 'aiarmada.addressing.onemap.token';
+    private const string TOKEN_CACHE_PREFIX = 'aiarmada.addressing.onemap.token:';
 
     private const int TOKEN_EXPIRY_BUFFER_SECONDS = 3600;
 
@@ -78,11 +76,21 @@ class OneMapClient implements PostalAddressLookup
      */
     private function searchPage(string $query, int $page): Response
     {
-        $response = $this->sendSearch($query, $page);
+        $baseUrl = $this->baseUrl();
+        $email = config('addressing.onemap.email');
+        $password = config('addressing.onemap.password');
+
+        if (! is_string($email) || $email === '' || ! is_string($password) || $password === '') {
+            throw new OneMapException('OneMap credentials are not configured. Set ONEMAP_EMAIL and ONEMAP_PASSWORD.');
+        }
+
+        $cacheKey = self::TOKEN_CACHE_PREFIX . hash_hmac('sha256', serialize([$baseUrl, $email]), $password);
+        $token = $this->token($cacheKey, $baseUrl, $email, $password);
+        $response = $this->sendSearch($query, $page, $baseUrl, $token);
 
         if ($response->status() === 401) {
-            $this->forgetToken();
-            $response = $this->sendSearch($query, $page);
+            $token = $this->token($cacheKey, $baseUrl, $email, $password, $token);
+            $response = $this->sendSearch($query, $page, $baseUrl, $token);
         }
 
         if ($response->status() === 401) {
@@ -102,9 +110,8 @@ class OneMapClient implements PostalAddressLookup
     /**
      * @throws OneMapException
      */
-    private function sendSearch(string $query, int $page = 1): Response
+    private function sendSearch(string $query, int $page, string $baseUrl, string $token): Response
     {
-        $token = $this->token();
         $retries = min(5, max(0, (int) config('addressing.onemap.retries', 2)));
 
         try {
@@ -120,7 +127,7 @@ class OneMapClient implements PostalAddressLookup
                         || ($exception instanceof RequestException && ($exception->response->status() === 429 || $exception->response->serverError())),
                     throw: false,
                 )
-                ->get($this->baseUrl() . '/common/elastic/search', [
+                ->get($baseUrl . '/common/elastic/search', [
                     'searchVal' => $query,
                     'returnGeom' => 'Y',
                     'getAddrDetails' => 'Y',
@@ -134,23 +141,35 @@ class OneMapClient implements PostalAddressLookup
     /**
      * @throws OneMapException
      */
-    private function token(): string
+    private function token(string $cacheKey, string $baseUrl, string $email, string $password, ?string $rejectedToken = null): string
     {
-        $cached = Cache::get(self::TOKEN_CACHE_KEY);
+        $cached = Cache::get($cacheKey);
 
-        if (is_string($cached) && $cached !== '') {
+        if (is_string($cached) && $cached !== '' && $cached !== $rejectedToken) {
             return $cached;
         }
 
         try {
-            return Cache::lock(self::TOKEN_CACHE_KEY . ':lock', 15)->block(
+            return Cache::lock($cacheKey . ':lock', max(15, (int) config('addressing.onemap.timeout', 10) + 5))->block(
                 10,
-                fn (): string => $this->fetchToken(),
+                function () use ($cacheKey, $baseUrl, $email, $password, $rejectedToken): string {
+                    $cached = Cache::get($cacheKey);
+
+                    if (is_string($cached) && $cached !== '' && $cached !== $rejectedToken) {
+                        return $cached;
+                    }
+
+                    if ($rejectedToken !== null && $cached === $rejectedToken) {
+                        Cache::forget($cacheKey);
+                    }
+
+                    return $this->fetchToken($cacheKey, $baseUrl, $email, $password);
+                },
             );
         } catch (LockTimeoutException $exception) {
-            $cached = Cache::get(self::TOKEN_CACHE_KEY);
+            $cached = Cache::get($cacheKey);
 
-            if (is_string($cached) && $cached !== '') {
+            if (is_string($cached) && $cached !== '' && $cached !== $rejectedToken) {
                 return $cached;
             }
 
@@ -161,23 +180,10 @@ class OneMapClient implements PostalAddressLookup
     /**
      * @throws OneMapException
      */
-    private function fetchToken(): string
+    private function fetchToken(string $cacheKey, string $baseUrl, string $email, string $password): string
     {
-        $cached = Cache::get(self::TOKEN_CACHE_KEY);
-
-        if (is_string($cached) && $cached !== '') {
-            return $cached;
-        }
-
-        $email = config('addressing.onemap.email');
-        $password = config('addressing.onemap.password');
-
-        if (! is_string($email) || $email === '' || ! is_string($password) || $password === '') {
-            throw new OneMapException('OneMap credentials are not configured. Set ONEMAP_EMAIL and ONEMAP_PASSWORD.');
-        }
-
         try {
-            $response = $this->http()->post($this->baseUrl() . '/auth/post/getToken', [
+            $response = $this->http()->post($baseUrl . '/auth/post/getToken', [
                 'email' => $email,
                 'password' => $password,
             ]);
@@ -198,14 +204,9 @@ class OneMapClient implements PostalAddressLookup
             throw new OneMapException('OneMap authentication failed: no access token was returned.');
         }
 
-        Cache::put(self::TOKEN_CACHE_KEY, $token, $this->tokenTtl($response->json('expiry_timestamp')));
+        Cache::put($cacheKey, $token, $this->tokenTtl($response->json('expiry_timestamp')));
 
         return $token;
-    }
-
-    private function forgetToken(): void
-    {
-        Cache::forget(self::TOKEN_CACHE_KEY);
     }
 
     private function tokenTtl(mixed $expiryTimestamp): CarbonImmutable
