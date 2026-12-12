@@ -6,9 +6,9 @@ namespace AIArmada\AffiliateNetwork\Features\Catalog\Actions;
 
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
-use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use LogicException;
 
 final class DeleteOfferDependents
@@ -16,7 +16,8 @@ final class DeleteOfferDependents
     public function __construct(
         private readonly EnrollmentApi $enrollments,
         private readonly AttributionApi $attribution,
-    ) {}
+    ) {
+    }
 
     public function execute(string $offerId): void
     {

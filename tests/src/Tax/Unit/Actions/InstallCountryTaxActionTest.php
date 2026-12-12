@@ -148,7 +148,8 @@ it('batch resolves national and regional preset references without country or st
 });
 
 it('does not require custom zone resolvers to implement cache invalidation', function (): void {
-    $resolver = new class implements TaxZoneResolverInterface {
+    $resolver = new class implements TaxZoneResolverInterface
+    {
         public function resolve(?string $zoneId, array $context): ?TaxZone
         {
             return null;

@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Features\Enrollment\Actions;
 
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
-use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferDeal;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferInvitation;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use LogicException;
 
 final class DeleteOfferEnrollments

@@ -427,7 +427,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
     }
 
     /**
-     * @param array<array-key, mixed> $lines
+     * @param  array<array-key, mixed>  $lines
      * @return list<ScopedCapacityLine>
      */
     private function normalize(array $lines): array

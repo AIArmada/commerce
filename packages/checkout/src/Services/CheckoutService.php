@@ -253,7 +253,7 @@ final class CheckoutService implements CheckoutServiceInterface
                 }
 
                 $paymentData = $session->getAttribute('payment_data');
-        $paymentData = is_array($paymentData) ? $paymentData : [];
+                $paymentData = is_array($paymentData) ? $paymentData : [];
                 $paymentData['retry_requested_for_attempt'] = $attempts;
 
                 $states = $session->step_states ?? [];
