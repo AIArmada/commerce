@@ -8736,12 +8736,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/AIArmada/dune.git",
-                "reference": "ed59e8cd0cbd6d18414cd7861bb9830d20deb0f094e7f6a8a1e315b86ebc07c8"
+                "reference": "78bd9f76a27a3953d266a4b9a84b408605fda466df2260e96701fe000783e473"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/AIArmada/dune/zipball/ed59e8cd0cbd6d18414cd7861bb9830d20deb0f094e7f6a8a1e315b86ebc07c8",
-                "reference": "ed59e8cd0cbd6d18414cd7861bb9830d20deb0f094e7f6a8a1e315b86ebc07c8",
+                "url": "https://api.github.com/repos/AIArmada/dune/zipball/78bd9f76a27a3953d266a4b9a84b408605fda466df2260e96701fe000783e473",
+                "reference": "78bd9f76a27a3953d266a4b9a84b408605fda466df2260e96701fe000783e473",
                 "shasum": ""
             },
             "require": {
@@ -8800,7 +8800,7 @@
                 "source": "https://github.com/AIArmada/dune/tree/main",
                 "issues": "https://github.com/AIArmada/dune/issues"
             },
-            "time": "2026-12-11T02:02:25+00:00"
+            "time": "2026-12-12T03:21:20+00:00"
         },
         {
             "name": "aiarmada/filament-membership",
