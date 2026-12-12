@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Features\Catalog\Actions;
 
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
-use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
+use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
+use LogicException;
 
 final class DeleteOfferDependents
 {
@@ -18,10 +20,16 @@ final class DeleteOfferDependents
 
     public function execute(string $offerId): void
     {
-        $connection = (new AffiliateOfferCreative)->getConnection();
+        $connection = (new AffiliateOffer)->getConnection();
 
-        $connection->transaction(function () use ($offerId, $connection): void {
-            app(CatalogApi::class)->lockScopedOfferForDeletion($offerId, spl_object_id($connection));
+        if ($connection !== (new AffiliateOfferCreative)->getConnection()) {
+            throw new LogicException('Offer dependent deletion requires a shared database connection.');
+        }
+
+        $connection->transaction(function () use ($offerId): void {
+            OwnerScopeOverride::withoutIncludeGlobal(static function () use ($offerId): void {
+                AffiliateOffer::query()->whereKey($offerId)->lockForUpdate()->firstOrFail();
+            });
 
             AffiliateOfferCreative::query()
                 ->withoutGlobalScopes()
