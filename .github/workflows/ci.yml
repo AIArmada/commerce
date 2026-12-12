@@ -603,7 +603,7 @@ jobs:
           start=$SECONDS
           status=0
           echo "Pest workers=auto; runner CPUs=$(nproc); files=${#test_files[@]}"
-          vendor/bin/pest --no-tia --colors=always --parallel --exclude-group=affiliate-pdf --fail-on-skipped --configuration "$shard_config" --log-junit "$RUNNER_TEMP/pest-results.xml" || status=$?
+          vendor/bin/pest --no-tia --colors=always --parallel --exclude-group=affiliate-pdf --fail-on-skipped --fail-on-risky --configuration "$shard_config" --log-junit "$RUNNER_TEMP/pest-results.xml" || status=$?
           printf '### Pest shard %s/%s\n\n- Workers: auto\n- Files: %s\n- Elapsed: %s seconds\n- Exit code: %s\n' "$SHARD" "$total" "${#test_files[@]}" "$((SECONDS - start))" "$status" >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
       - name: Upload shard timing data
@@ -769,7 +769,7 @@ jobs:
           ADDRESSING_SPATIAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/commerce_test
         run: |
           mapfile -t spatial_tests < <(python3 .github/scripts/shard-pest-by-timing.py isolated-spatial)
-          vendor/bin/pest --no-tia --fail-on-skipped "${spatial_tests[@]}"
+          vendor/bin/pest --no-tia --fail-on-skipped --fail-on-risky "${spatial_tests[@]}"
       - name: Provision isolated rewards and cash-post race database
         if: ${{ needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'rewards') || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'affiliates') }}
         env:
@@ -810,7 +810,7 @@ jobs:
             local parallelism="$1"
             shift
             if (( $# == 0 )); then return 0; fi
-            printf '%s\0' "$@" | xargs -0 -r -P "$parallelism" -n 1 vendor/bin/pest --no-tia --fail-on-skipped
+            printf '%s\0' "$@" | xargs -0 -r -P "$parallelism" -n 1 vendor/bin/pest --no-tia --fail-on-skipped --fail-on-risky
           }
           status=0
           isolated=()
@@ -919,8 +919,8 @@ jobs:
           EVENTS_POSTGRES_CONCURRENCY: 'true'
           ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY: 'true'
         run: |
-          vendor/bin/pest --no-tia --fail-on-skipped --group=affiliate-pdf tests/src/Affiliates/Unit/SpatieTaxWorksheetWriterTest.php
-          vendor/bin/pest --no-tia --fail-on-skipped --group=affiliate-pdf tests/src/FilamentAffiliates/Unit/PayoutExportServiceTest.php
+          vendor/bin/pest --no-tia --fail-on-skipped --fail-on-risky --group=affiliate-pdf tests/src/Affiliates/Unit/SpatieTaxWorksheetWriterTest.php
+          vendor/bin/pest --no-tia --fail-on-skipped --fail-on-risky --group=affiliate-pdf tests/src/FilamentAffiliates/Unit/PayoutExportServiceTest.php
 
   ci:
     name: CI

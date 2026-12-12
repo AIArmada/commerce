@@ -15,7 +15,9 @@ it('does not load an optional adapter when its contract package is absent', func
         $class,
     ]);
 
-    $process->mustRun();
+    $process->run();
+
+    expect($process->getExitCode())->toBe(0, $process->getErrorOutput());
 })->with([
     ['affiliates/src/Cart/AffiliateDiscountConditionProvider.php', 'AIArmada\\Affiliates\\Cart\\AffiliateDiscountConditionProvider'],
     ['affiliates/src/Features/Attribution/Extensions/AffiliateLinkGate.php', 'AIArmada\\Affiliates\\Features\\Attribution\\Extensions\\AffiliateLinkGate'],
@@ -43,5 +45,7 @@ it('resolves the native JNT status strategy without a shipping package', functio
 
     $process = new Process([PHP_BINARY, '-n', '-r', $probe, $root . '/packages/jnt/src']);
 
-    $process->mustRun();
+    $process->run();
+
+    expect($process->getExitCode())->toBe(0, $process->getErrorOutput());
 });
