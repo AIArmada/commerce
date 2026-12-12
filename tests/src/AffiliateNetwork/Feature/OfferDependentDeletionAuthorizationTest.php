@@ -45,6 +45,8 @@ it('requires the owning offer for direct dependent deletion and permits the auth
     config()->set([
         'affiliate-network.owner.enabled' => true,
         'affiliate-network.owner.include_global' => false,
+        'affiliates.owner.enabled' => true,
+        'affiliates.owner.include_global' => false,
     ]);
 
     [$merchantA, $offerA, $linkA, $invitationA] = offerDeletionFixtures('offer-deletion-a.example');
