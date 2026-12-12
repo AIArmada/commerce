@@ -178,4 +178,9 @@ it('restores only non-sensitive fillable values from its own audit', function ()
 
     expect($model->restoreToAuditState($audit))->toBeFalse()
         ->and($model->refresh()->password)->toBe('current-secret');
+
+    $audit->old_values = null;
+
+    expect($model->restoreToAuditState($audit))->toBeFalse()
+        ->and($model->refresh()->status)->toBe('active');
 });

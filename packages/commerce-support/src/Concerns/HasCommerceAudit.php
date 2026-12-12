@@ -230,6 +230,11 @@ trait HasCommerceAudit
         }
 
         $values = $old ? $audit->old_values : $audit->new_values;
+
+        if (empty($values)) {
+            return false;
+        }
+
         $sensitiveFields = $this->getSensitiveFields();
         $restored = false;
 
