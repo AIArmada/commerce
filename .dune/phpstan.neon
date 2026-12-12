@@ -83,6 +83,9 @@ parameters:
         - "%currentWorkingDirectory%/stubs/phpstan/stripe.stub.php"
         - "%currentWorkingDirectory%/stubs/phpstan/laravel-cashier.stub.php"
         - "%currentWorkingDirectory%/stubs/phpstan/faker.stub.php"
+    excludePaths:
+        analyseAndScan:
+            - "%currentWorkingDirectory%/*/Testing/*"
 
 services:
     -
