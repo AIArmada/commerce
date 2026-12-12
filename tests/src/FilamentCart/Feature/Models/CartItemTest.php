@@ -155,6 +155,7 @@ describe('CartItem Model', function (): void {
         expect(CartItem::instance('default')->pluck('id')->all())->toContain($defaultItem->id);
         expect(CartItem::byIdentifier('session-123')->pluck('id')->all())->toContain($defaultItem->id);
     });
+
     it('treats non-array snapshot conditions as empty', function (): void {
         $item = CartItem::create([
             'cart_id' => $this->cart->id,
