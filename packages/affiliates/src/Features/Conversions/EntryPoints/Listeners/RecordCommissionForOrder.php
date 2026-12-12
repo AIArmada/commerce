@@ -48,7 +48,8 @@ final readonly class RecordCommissionForOrder
     public function handle(CommissionAttributionRequired $event): void
     {
         $order = $event->order;
-        $metadata = $order->metadata ?? [];
+        $metadata = $order->getAttribute('metadata');
+        $metadata = is_array($metadata) ? $metadata : [];
         $reference = $order->order_number ?? $order->id;
 
         $commissionStrategy = data_get($metadata, 'payment_data.affiliate_commission.strategy');
