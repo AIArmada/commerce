@@ -108,6 +108,7 @@ it('supports explicit consent on a global property when owner scoping is disable
 });
 
 it('rejects invalid explicit property configuration instead of granting consent on the configured slug', function (): void {
+    app()->bind(ConsentTokenResolver::class, RequestConsentTokenResolver::class);
     $property = TrackedProperty::query()->create(['name' => 'Consent fallback', 'slug' => 'consent-fallback']);
     config()->set('signals.integrations.browser.tracked_property.slug', $property->slug);
 
