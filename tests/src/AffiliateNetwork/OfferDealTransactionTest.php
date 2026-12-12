@@ -15,9 +15,13 @@ it('serializes an empty-set offer deal upsert across two PostgreSQL sessions', f
     $first = DB::connection();
     $original = DB::getDefaultConnection();
     expect($first->transactionLevel())->toBe(0);
-    config()->set('database.connections.deal_round4_competing', $first->getConfig());
+    $configuration = $first->getConfig();
+    unset($configuration['name']);
+    config()->set('database.connections.deal_round4_competing', $configuration);
 
     $second = DB::connection('deal_round4_competing');
+    expect($second->getName())->toBe('deal_round4_competing')
+        ->and($second === $first)->toBeFalse();
     $second->statement("SET lock_timeout = '500ms'");
 
     try {

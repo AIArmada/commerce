@@ -45,10 +45,10 @@ final readonly class DeleteDocument implements DocumentDeletion
 
         try {
             if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
-                OwnerWriteGuard::findOrFailForOwner(Doc::class, (string) $document->getKey());
+                OwnerWriteGuard::findOrFailForOwner(Doc::class, (string) $document->getKey(), lockForUpdate: true);
+            } else {
+                $document->newQuery()->forOwner()->lockForUpdate()->findOrFail($document->getKey());
             }
-
-            $document->newQuery()->forOwner()->lockForUpdate()->findOrFail($document->getKey());
             $document->refresh();
 
             $id = (string) $document->getKey();

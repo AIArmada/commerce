@@ -34,12 +34,15 @@ it('rejects a separate document database connection before touching dependents',
     $connection = DB::connection();
     expect($connection->transactionLevel())->toBe(0);
 
-    config()->set('database.connections.docs_round4_alias', $connection->getConfig());
+    $configuration = $connection->getConfig();
+    unset($configuration['name']);
+    config()->set('database.connections.docs_round4_alias', $configuration);
     $connection->statement("SET lock_timeout = '500ms'");
 
     try {
         $selected = Doc::on('docs_round4_alias')->findOrFail($doc->id);
-        expect($selected->getConnection())->not->toBe($connection);
+        expect($selected->getConnectionName())->toBe('docs_round4_alias')
+            ->and($selected->getConnection() === $connection)->toBeFalse();
         expect(fn () => $selected->delete())->toThrow(LogicException::class, 'Document deletion requires the canonical database connection.')
             ->and(Doc::query()->whereKey($doc->id)->exists())->toBeTrue()
             ->and($doc->versions()->count())->toBe(1)
