@@ -158,8 +158,15 @@ it('does not require custom zone resolvers to implement cache invalidation', fun
 
     app()->instance(TaxZoneResolverInterface::class, $resolver);
 
-    $clear = new ReflectionMethod(InstallCountryTaxAction::class, 'clearResolverCache');
-    $clear->invoke(null);
+    $installer = app(InstallCountryTaxAction::class);
+    $result = $installer->execute('SG');
+    $zone = TaxZone::query()->where('code', 'SG')->firstOrFail();
+    $repeat = $installer->execute('SG');
 
-    expect(true)->toBeTrue();
+    expect($result->zonesCreated)->toBe(1)
+        ->and($result->ratesCreated)->toBeGreaterThan(0)
+        ->and(TaxRate::query()->where('zone_id', $zone->id)->where('tax_class', 'standard')->exists())->toBeTrue()
+        ->and($repeat->zonesCreated)->toBe(0)
+        ->and($repeat->ratesCreated)->toBe(0)
+        ->and(app(TaxZoneResolverInterface::class))->toBe($resolver);
 });
