@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\DeleteOfferLinks;
+use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RevokeOfferCoupon;
+use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\DeleteOfferDependents;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
@@ -88,4 +90,29 @@ it('allows owner-authorized offer deletion and preserves other owner links', fun
         ->and(AffiliateOfferLink::query()->withoutOwnerScope()->whereKey($otherLink->getKey())->exists())->toBeTrue()
         ->and(Link::query()->withoutOwnerScope()->whereKey($otherLink->link_id)->exists())->toBeTrue()
         ->and(AffiliateOffer::query()->withoutOwnerScope()->whereKey($otherOffer->getKey())->exists())->toBeTrue();
+});
+
+it('rejects cross-owner coupon revocation and permits the merchant to revoke', function (): void {
+    [$merchant, $offer, $link] = createOfferDependentOwnershipFixture('coupon-owner.example');
+    $foreignOwner = User::factory()->create();
+
+    $coupon = OwnerContext::withOwner($merchant, fn (): AffiliateOfferCoupon => AffiliateOfferCoupon::query()->create([
+        'offer_id' => $offer->getKey(),
+        'site_id' => $offer->site_id,
+        'affiliate_id' => $link->affiliate_id,
+        'code' => 'OWNERCOUPON',
+        'is_active' => true,
+    ]));
+
+    expect(fn () => OwnerContext::withOwner($foreignOwner, fn () => app(RevokeOfferCoupon::class)->execute((string) $coupon->getKey())))
+        ->toThrow(ModelNotFoundException::class);
+
+    expect(AffiliateOfferCoupon::query()->withoutOwnerScope()->whereKey($coupon->getKey())->firstOrFail()->is_active)->toBeTrue();
+
+    OwnerContext::withOwner($merchant, function () use ($coupon): void {
+        app(RevokeOfferCoupon::class)->execute((string) $coupon->getKey());
+        app(RevokeOfferCoupon::class)->execute((string) $coupon->getKey());
+    });
+
+    expect(AffiliateOfferCoupon::query()->withoutOwnerScope()->whereKey($coupon->getKey())->firstOrFail()->is_active)->toBeFalse();
 });
