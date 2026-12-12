@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\UpsertOfferDeal;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferDeal;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+it('serializes an empty-set offer deal upsert across two PostgreSQL sessions', function (): void {
+    $offer = AffiliateOffer::factory()->create();
+    $affiliateId = (string) Str::uuid();
+    $first = DB::connection();
+    $original = DB::getDefaultConnection();
+    expect($first->transactionLevel())->toBe(0);
+    config()->set('database.connections.deal_round4_competing', $first->getConfig());
+
+    $second = DB::connection('deal_round4_competing');
+    $second->statement("SET lock_timeout = '500ms'");
+
+    try {
+        $first->beginTransaction();
+        $deal = app(UpsertOfferDeal::class)->execute($offer->id, $affiliateId, ['rate_base_bp' => 100]);
+
+        DB::setDefaultConnection('deal_round4_competing');
+        expect(fn () => app(UpsertOfferDeal::class)->execute($offer->id, $affiliateId, ['rate_base_bp' => 200]))
+            ->toThrow(QueryException::class, '55P03')
+            ->and(AffiliateOfferDeal::query()->where('offer_id', $offer->id)->where('affiliate_id', $affiliateId)->count())->toBe(0);
+
+        $first->commit();
+
+        $updated = app(UpsertOfferDeal::class)->execute($offer->id, $affiliateId, ['rate_base_bp' => 200]);
+        expect($updated->id)->toBe($deal->id)
+            ->and($updated->rate_base_bp)->toBe(200)
+            ->and(AffiliateOfferDeal::query()->where('offer_id', $offer->id)->where('affiliate_id', $affiliateId)->count())->toBe(1);
+    } finally {
+        while ($first->transactionLevel() > 0) {
+            $first->rollBack();
+        }
+
+        DB::setDefaultConnection($original);
+        DB::purge('deal_round4_competing');
+    }
+});

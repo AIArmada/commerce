@@ -137,7 +137,8 @@ final class GuardedDeliverySend
         CommunicationDelivery $delivery,
         array $operation = [],
     ): CommunicationAttempt {
-        return self::transaction(static function () use ($deliveryId, $delivery, $operation): CommunicationAttempt {            if ($delivery->getConnection() !== (new CommunicationDelivery)->getConnection()) {
+        return self::transaction(static function () use ($deliveryId, $delivery, $operation): CommunicationAttempt {
+            if ($delivery->getConnection() !== (new CommunicationDelivery)->getConnection()) {
                 throw new LogicException('Delivery attempt fencing requires the canonical database connection.');
             }
 
