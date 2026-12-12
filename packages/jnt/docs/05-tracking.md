@@ -345,7 +345,7 @@ Tracking order: ORDER-2024-001
 
 ## Integration with Shipping Package
 
-When the optional shipping package is installed, the shipping adapter implements `StatusMapperInterface` for unified tracking:
+When Shipping is installed, `JntShippingStatusMapper` implements `StatusMapperInterface` for unified tracking. The core J&T mapper and tracking service do not require Shipping.
 
 ```php
 use AIArmada\Jnt\Drivers\JntShippingStatusMapper;
@@ -398,7 +398,7 @@ $registry->register(new MyCarrierStrategy());
 
 // Resolve a strategy by carrier code
 $strategy = $registry->get('my-carrier');
-$status = $strategy->resolve(scanTypeCode: '100');
+$status = $strategy->resolve(statusDescription: 'DELIVERED');
 
 // Check if a carrier has a registered strategy
 if ($registry->has('my-carrier')) {
@@ -411,7 +411,7 @@ $strategies = $registry->all();
 
 ### JntStatusMapper as Strategy
 
-`JntStatusMapper` implements the native `StatusMappingStrategyInterface`, registering itself with carrier code `jnt`:
+`JntStatusMapper` implements the J&T-only `StatusMappingStrategyInterface` and is registered with carrier code `jnt`:
 
 ```php
 use AIArmada\Jnt\Features\Tracking\Support\JntStatusMapper;
@@ -420,6 +420,6 @@ $mapper = app(JntStatusMapper::class);
 
 echo $mapper->getCarrierCode(); // 'jnt'
 
-// Via the native strategy interface
+// Via the strategy interface
 $status = $mapper->resolve('100', 'Parcel Signed'); // TrackingStatus::Delivered
 ```
