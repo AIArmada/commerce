@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Enrollment\Actions;
 
-use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferDeal;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferInvitation;
@@ -14,16 +14,15 @@ final class DeleteOfferEnrollments
 {
     public function execute(string $offerId): void
     {
-        $connection = (new AffiliateOffer)->getConnection();
+        $connection = (new AffiliateOfferApplication)->getConnection();
 
-        foreach ([AffiliateOfferApplication::class, AffiliateOfferInvitation::class, AffiliateOfferDeal::class] as $model) {
-            if ((new $model)->getConnection() !== $connection) {
-                throw new LogicException('Offer enrollment deletion requires a shared database connection.');
-            }
+        if ($connection !== (new AffiliateOfferInvitation)->getConnection()
+            || $connection !== (new AffiliateOfferDeal)->getConnection()) {
+            throw new LogicException('Offer enrollment deletion requires a shared database connection.');
         }
 
-        $connection->transaction(function () use ($offerId): void {
-            AffiliateOffer::query()->whereKey($offerId)->lockForUpdate()->firstOrFail();
+        $connection->transaction(function () use ($offerId, $connection): void {
+            app(CatalogApi::class)->lockScopedOfferForDeletion($offerId, spl_object_id($connection));
 
             AffiliateOfferApplication::query()
                 ->withoutGlobalScopes()

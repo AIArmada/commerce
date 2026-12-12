@@ -14,11 +14,9 @@ beforeEach(function (): void {
     $this->mapper = new JntStatusMapper;
 });
 
-describe('Optional shipping status mapper', function (): void {
+describe('StatusMapperInterface implementation', function (): void {
     it('implements StatusMapperInterface', function (): void {
-        expect(new JntShippingStatusMapper)->toBeInstanceOf(StatusMapperInterface::class)
-            ->and($this->mapper)->toBeInstanceOf(StatusMappingStrategyInterface::class)
-            ->and($this->mapper)->not->toBeInstanceOf(StatusMapperInterface::class);
+        expect(app(JntShippingStatusMapper::class))->toBeInstanceOf(StatusMapperInterface::class);
     });
 
     it('returns correct carrier code', function (): void {
@@ -26,17 +24,24 @@ describe('Optional shipping status mapper', function (): void {
     });
 
     it('maps carrier event code to normalized status', function (): void {
-        $status = (new JntShippingStatusMapper)->map(ScanTypeCode::PARCEL_PICKUP->value);
+        $status = app(JntShippingStatusMapper::class)->map(ScanTypeCode::PARCEL_PICKUP->value);
 
         expect($status)->toBeInstanceOf(NormalizedTrackingStatus::class);
         expect($status)->toBe(NormalizedTrackingStatus::PickedUp);
     });
 
     it('returns OnHold for unknown event codes', function (): void {
-        $status = (new JntShippingStatusMapper)->map('UNKNOWN_CODE');
+        $status = app(JntShippingStatusMapper::class)->map('UNKNOWN_CODE');
 
         expect($status)->toBe(NormalizedTrackingStatus::OnHold);
     });
+});
+
+it('resolves native tracking independently of the shipping adapter', function (): void {
+    expect($this->mapper)->toBeInstanceOf(StatusMappingStrategyInterface::class)
+        ->and($this->mapper->resolve(ScanTypeCode::PARCEL_SIGNED->value))->toBe(TrackingStatus::Delivered)
+        ->and(app(JntShippingStatusMapper::class)->map(ScanTypeCode::PARCEL_SIGNED->value))->toBe(NormalizedTrackingStatus::SignedFor)
+        ->and(app(JntShippingStatusMapper::class)->map(ScanTypeCode::CUSTOMS_CLEARANCE_IN_PROCESS->value))->toBe(NormalizedTrackingStatus::InCustoms);
 });
 
 describe('fromScanType mapping', function (): void {

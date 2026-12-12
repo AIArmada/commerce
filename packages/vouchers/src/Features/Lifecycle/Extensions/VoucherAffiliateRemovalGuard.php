@@ -9,6 +9,10 @@ use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 
+if (! interface_exists(AffiliateRemovalGuard::class)) {
+    return;
+}
+
 final readonly class VoucherAffiliateRemovalGuard implements AffiliateRemovalGuard
 {
     public function assertCanRemove(string $affiliateId, int $connectionInstanceId): void
