@@ -379,7 +379,7 @@ class TaxCalculator implements TaxCalculatorInterface
         $exemptableClass = Relation::getMorphedModel($exemptableType) ?? $exemptableType;
 
         if (is_a($exemptableClass, Model::class, true)) {
-            $exemptableType = Relation::getMorphAlias($exemptableClass) ?? $exemptableClass;
+            $exemptableType = Relation::getMorphAlias($exemptableClass);
         }
 
         $zoneId = $context['zone_id'] ?? null;

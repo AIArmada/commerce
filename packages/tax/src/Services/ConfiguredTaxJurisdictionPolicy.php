@@ -36,7 +36,7 @@ final class ConfiguredTaxJurisdictionPolicy implements TaxJurisdictionPolicyInte
                 throw new InvalidArgumentException('Tax jurisdiction applicability must be confirmed by a trusted collection and sourcing policy.');
             }
 
-            if (! $zone->requiresConfirmation || in_array($zone->code, $confirmed ?? [], true)) {
+            if (! $zone->requiresConfirmation || in_array($zone->code, $confirmed, true)) {
                 $selected[] = $zone->id;
             }
         }

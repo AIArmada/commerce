@@ -14,7 +14,7 @@ use Throwable;
 final readonly class VoucherInputValidator
 {
     /**
-     * @param  array<string, mixed>  $data
+     * @param  array<array-key, mixed>  $data
      *
      * @throws ValidationException
      */

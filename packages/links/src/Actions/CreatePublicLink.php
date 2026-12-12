@@ -23,7 +23,7 @@ final class CreatePublicLink
     /**
      * @param  array<string, mixed>  $attributes
      * @param  list<string>|null  $allowedHosts
-     * @param  list<string>  $slugParameters
+     * @param  list<mixed>  $slugParameters
      */
     public function handle(array $attributes, string $style = 'short', ?string $handle = null, ?string $label = null, ?bool $requireHttps = null, ?array $allowedHosts = null, array $slugParameters = []): Link
     {

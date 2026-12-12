@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function (): void {
-    Cache::forget('aiarmada.addressing.onemap.token');
+    config()->set('cache.default', 'array');
+    Cache::store('array')->flush();
     config()->set('addressing.onemap.email', 'test@example.com');
     config()->set('addressing.onemap.password', 'secret');
 });

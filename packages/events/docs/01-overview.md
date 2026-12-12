@@ -18,7 +18,7 @@ packages/events/
 │   ├── Exceptions/
 │   ├── Features/        # 9 owned capabilities (see below)
 │   ├── Notifications/
-│   ├── Platform/        # ModelResolver, ExtensionRegistry, FeatureCatalog, EventWriteGuard, scoping traits
+│   ├── Platform/        # ModelResolver, EventWriteGuard, scoping traits
 │   ├── Traits/          # OwnsEvents, CanOrganizeEvents
 │   └── EventsServiceProvider.php
 ├── config/events.php
@@ -28,7 +28,7 @@ packages/events/
 └── tools/               # package-specific development tooling
 ```
 
-Each feature folder contains `feature.json` (manifest), `FeatureModule` (registration/boot hooks), and any of `Actions/`, `Api/`, `Queries/`, `Models/`, `Policies/`, `States/`, `Extensions/`, `EntryPoints/`.
+Each feature folder contains `feature.json` (manifest), `FeatureServiceProvider.php` (native Laravel registration/boot hooks, when needed), and any of `Actions/`, `Api/`, `Queries/`, `Models/`, `Policies/`, `States/`, `Extensions/`, `EntryPoints/`.
 
 ## The 9 features
 
@@ -78,10 +78,10 @@ Eloquent models remain available for hosts inside their own feature boundaries (
 ## Extensibility
 
 - **Contracts + Drivers** — bind a custom implementation for any contract in a service provider. External integrations resolve through `Drivers/` classes behind contracts (never imported directly by `Platform` or `Features`).
-- **ExtensionRegistry slots** — features publish pliable units through `feature.json` `extensions`:
-  - `events.cascade-delete` — `EventScopeCascadeDeleter` implementations invoked when an event/occurrence/session subtree is deleted.
-  - `events.clone-scope` — `EventScopeCloner` implementations invoked by the clone service.
-  - Resolve slots with `app(ExtensionRegistry::class)->resolve('events.cascade-delete', EventScopeCascadeDeleter::class)`.
+- **Native tagged extensions** — feature service providers register implementations using Laravel container tags:
+  - `EventScopeCascadeDeleter::class` — invoked when an event/occurrence/session subtree is deleted.
+  - `EventScopeCloner::class` — invoked by the clone service.
+  - Consumers receive the tagged implementations through constructor injection.
 - **Config seams** — `events.classifications.resolver`, `events.references.resolver`, `events.translations.provider`, `events.time_expressions.resolver`, `events.schedule.resolver`, `events.timezone.display_timezone_resolver`, `events.search.*`, `events.change_notices.audience_resolver`, `events.integrations.*`.
 
 ## Key Features

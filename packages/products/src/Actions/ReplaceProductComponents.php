@@ -59,7 +59,7 @@ final readonly class ReplaceProductComponents
 
             $type = $parent->type;
 
-            if (! $type instanceof ProductType || $type !== ProductType::Composite) {
+            if ($type !== ProductType::Composite) {
                 throw new InvalidCompositePackageException('Only composite products can own package components.');
             }
 

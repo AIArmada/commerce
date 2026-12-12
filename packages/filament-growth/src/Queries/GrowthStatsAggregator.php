@@ -59,7 +59,7 @@ final class GrowthStatsAggregator
             $currency = (string) ($metrics['currency'] ?? config('signals.defaults.currency', 'MYR'));
 
             $carry['revenue_minor_by_currency'][$currency] = ($carry['revenue_minor_by_currency'][$currency] ?? 0) + (int) $metrics['totals']['revenue_minor'];
-            $carry['winner_ready'] += (int) (is_string($metrics['winner_variant_id'] ?? null) && ($metrics['winner_variant_id'] ?? '') !== '');
+            $carry['winner_ready'] += (int) (is_string($metrics['winner_variant_id'] ?? null) && $metrics['winner_variant_id'] !== '');
 
             return $carry;
         }, [

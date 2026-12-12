@@ -1,21 +1,20 @@
 {
-  "schema": 1,
-  "name": "Identity",
-  "owns": {
-    "table:customers": [
-      "AIArmada\\Customers\\Features\\Identity\\Actions\\CreateCustomer",
-      "AIArmada\\Customers\\Features\\Identity\\Actions\\UpdateCustomerProfile",
-      "AIArmada\\Customers\\Features\\Identity\\Actions\\LinkCustomerToPerson",
-      "AIArmada\\Customers\\Features\\Identity\\Actions\\MergeCustomers",
-      "AIArmada\\Customers\\Features\\Identity\\Actions\\SaveCustomerDetails",
-      "AIArmada\\Customers\\Features\\Identity\\Actions\\LinkCustomerToUser",
-      "AIArmada\\Customers\\Features\\Identity\\Actions\\DeleteCustomer"
+    "schema": 1,
+    "name": "Identity",
+    "owns": [
+        "table:customers",
+        "table:customer_notes"
     ],
-    "table:customer_notes": [
-      "AIArmada\\Customers\\Features\\Identity\\Actions\\ManageCustomerNote",
-      "AIArmada\\Customers\\Features\\Identity\\Actions\\MergeCustomers",
-      "AIArmada\\Customers\\Features\\Identity\\Actions\\CleanupCustomerDependents"
+    "exports": [
+        "Actions/DeleteCustomer.php",
+        "Actions/ManageCustomerNote.php",
+        "Actions/SaveCustomerDetails.php",
+        "Actions/SetDefaultCustomerAddress.php",
+        "EntryPoints/Policies/CustomerNotePolicy.php",
+        "FeatureServiceProvider.php",
+        "Models/CustomerNote.php",
+        "Services/CustomerResolver.php",
+        "Services/CustomersPaymentSubjectDriver.php",
+        "Actions/MergeCustomers.php"
     ]
-  },
-  "extensions": {}
 }

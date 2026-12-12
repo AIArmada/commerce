@@ -649,6 +649,7 @@ class Subscription extends Model implements SubscriptionRecord
      */
     public function charge(?int $amount = null): Payment
     {
+        /** @var BillableModel|null $customer */
         $customer = $this->customer;
 
         if (! $customer instanceof BillableModel) {
@@ -683,7 +684,10 @@ class Subscription extends Model implements SubscriptionRecord
      */
     public function recurringToken(): ?string
     {
-        return $this->recurring_token ?? $this->customer?->defaultPaymentMethod()?->id();
+        /** @var BillableModel|null $customer */
+        $customer = $this->customer;
+
+        return $this->recurring_token ?? $customer?->defaultPaymentMethod()?->id();
     }
 
     /**
@@ -1087,24 +1091,27 @@ class Subscription extends Model implements SubscriptionRecord
                 return;
             }
 
+            $billableType = $subscription->getAttribute('billable_type');
+            $billableId = $subscription->getAttribute('billable_id');
+
             if (
                 (bool) config('cashier-chip.owner.validate_billable_owner', true)
-                && is_string($subscription->billable_type)
-                && $subscription->billable_type !== ''
-                && $subscription->billable_id !== null
+                && is_string($billableType)
+                && $billableType !== ''
+                && $billableId !== null
             ) {
-                $billableModel = Relation::getMorphedModel($subscription->billable_type)
-                    ?? $subscription->billable_type;
+                $billableModel = Relation::getMorphedModel($billableType)
+                    ?? $billableType;
 
                 if (! is_a($billableModel, Model::class, true)) {
                     throw new AuthorizationException('Cross-tenant subscription write blocked.');
                 }
 
                 $exists = is_a($owner, $billableModel)
-                    && (string) $owner->getKey() === (string) $subscription->billable_id
+                    && (string) $owner->getKey() === (string) $billableId
                     ? true
                     : app(CustomerOwnerResolver::class)
-                        ->scopeQuery($billableModel::query()->whereKey($subscription->billable_id), $owner)
+                        ->scopeQuery($billableModel::query()->whereKey($billableId), $owner)
                         ->exists();
 
                 if (! $exists) {

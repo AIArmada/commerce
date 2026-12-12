@@ -171,7 +171,7 @@ class InMemoryStorage implements StorageInterface
             $attempt++;
 
             $snapshot = $this->getSnapshot($identifier, $instance);
-            $metadata = $snapshot?->metadata ?? [];
+            $metadata = $snapshot->metadata ?? [];
 
             $newValue = $compute($metadata[$key] ?? null);
 
@@ -219,7 +219,7 @@ class InMemoryStorage implements StorageInterface
             $snapshot = $this->getSnapshot($identifier, $instance);
 
             $merged = array_filter(
-                array_merge($snapshot?->metadata ?? [], $metadata),
+                array_merge($snapshot->metadata ?? [], $metadata),
                 fn ($value) => $value !== null
             );
 
@@ -457,7 +457,7 @@ class InMemoryStorage implements StorageInterface
                 throw new CartConflictException(
                     'Cart was modified by another request during merge transfer',
                     0,
-                    $currentTarget['version'] ?? 0
+                    $currentTarget['version']
                 );
             }
         } else {
@@ -490,7 +490,7 @@ class InMemoryStorage implements StorageInterface
             throw new CartConflictException(
                 'Cart was modified by another request during merge transfer',
                 $sourceRevision->version ?? 0,
-                $currentSource['version'] ?? 0
+                $currentSource['version']
             );
         }
 
@@ -508,7 +508,7 @@ class InMemoryStorage implements StorageInterface
             ], [
                 'items' => $items,
                 'conditions' => $conditions,
-                'metadata' => array_merge($currentTarget['metadata'] ?? [], $metadata),
+                'metadata' => $metadata,
             ], [
                 'id' => $targetCartId,
                 'version' => 1,
@@ -522,7 +522,7 @@ class InMemoryStorage implements StorageInterface
             $newTargetVersion = 1;
         } else {
             $targetCartId = (string) $currentTarget['id'];
-            $mergedMetadata = array_merge($currentTarget['metadata'] ?? [], $metadata);
+            $mergedMetadata = array_merge($currentTarget['metadata'], $metadata);
             $this->carts[$targetKey] = array_merge($currentTarget, [
                 'items' => $items,
                 'conditions' => $conditions,
@@ -587,7 +587,7 @@ class InMemoryStorage implements StorageInterface
     public function getInstances(string $identifier): array
     {
         $instances = [];
-        foreach (array_keys($this->carts) as $key) {
+        foreach (array_keys($this->carts->getArrayCopy()) as $key) {
             if (str_starts_with((string) $key, $identifier . ':')) {
                 $instances[] = mb_substr((string) $key, mb_strlen($identifier) + 1);
             }
@@ -598,7 +598,7 @@ class InMemoryStorage implements StorageInterface
 
     public function forgetIdentifier(string $identifier): void
     {
-        foreach (array_keys($this->carts) as $key) {
+        foreach (array_keys($this->carts->getArrayCopy()) as $key) {
             if (str_starts_with((string) $key, $identifier . ':')) {
                 unset($this->carts[$key]);
             }
@@ -621,7 +621,7 @@ class InMemoryStorage implements StorageInterface
     /**
      * Atomically replace a cart row at the expected revision.
      *
-     * @param  array<string, mixed>  $data
+     * @param  array{items?: array<string, mixed>, conditions?: array<string, mixed>, metadata?: array<string, mixed>}  $data
      *
      * @throws CartConflictException When the expected revision no longer matches
      */
@@ -679,7 +679,7 @@ class InMemoryStorage implements StorageInterface
     /**
      * Blind upsert write keyed only by the identifier/instance pair.
      *
-     * @param  array<string, mixed>  $data
+     * @param  array{items?: array<string, mixed>, conditions?: array<string, mixed>, metadata?: array<string, mixed>}  $data
      */
     private function upsertWrite(string $identifier, string $instance, array $data): void
     {

@@ -41,7 +41,7 @@ final class DispatchDueCommunicationsCommand extends Command
             return null;
         }
 
-        if (is_string($owner) && str_contains($owner, ':')) {
+        if (str_contains($owner, ':')) {
             [$type, $id] = explode(':', $owner, 2);
 
             $resolved = OwnerContext::fromTypeAndId($type, $id);

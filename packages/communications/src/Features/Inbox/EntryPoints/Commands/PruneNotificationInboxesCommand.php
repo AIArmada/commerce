@@ -34,7 +34,7 @@ final class PruneNotificationInboxesCommand extends Command
     public function handle(): int
     {
         $allOwners = (bool) $this->option('all-owners');
-        $ownerOption = $this->option('owner');
+        $ownerOption = $this->input->getOption('owner');
 
         if ($ownerOption !== null && ($allOwners || ! NotificationInbox::ownerScopeConfig()->enabled)) {
             $this->error('--owner requires inbox owner scoping and cannot be combined with --all-owners.');
@@ -43,7 +43,7 @@ final class PruneNotificationInboxesCommand extends Command
         }
 
         try {
-            $beforeOption = $this->option('before');
+            $beforeOption = $this->input->getOption('before');
             if ($beforeOption !== null && ! is_string($beforeOption)) {
                 throw new InvalidArgumentException('Invalid --before date.');
             }
@@ -128,7 +128,7 @@ final class PruneNotificationInboxesCommand extends Command
 
     private function resolveOwner(): ?Model
     {
-        $owner = $this->option('owner');
+        $owner = $this->input->getOption('owner');
 
         if ($owner === null) {
             return null;

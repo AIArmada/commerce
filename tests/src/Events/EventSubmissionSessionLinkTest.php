@@ -8,10 +8,15 @@ use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Governance\Models\EventSubmission;
+use AIArmada\Events\Features\Governance\Policies\EventSubmissionPolicy;
+use AIArmada\Events\Features\Registrations\Models\EventRegistration;
+use AIArmada\Events\Features\Registrations\Policies\EventRegistrationPolicy;
 use AIArmada\Events\Platform\EventSubmissionOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 beforeEach(function (): void {
@@ -34,6 +39,13 @@ beforeEach(function (): void {
             'ends_at' => CarbonImmutable::parse('2026-07-01 10:00:00'),
         ]);
     });
+});
+
+it('resolves event registration and submission morph aliases and policies after native provider boot', function (): void {
+    expect(Relation::getMorphedModel('event_registration'))->toBe(EventRegistration::class)
+        ->and(Relation::getMorphedModel('event_submission'))->toBe(EventSubmission::class)
+        ->and(Gate::getPolicyFor(EventRegistration::class))->toBeInstanceOf(EventRegistrationPolicy::class)
+        ->and(Gate::getPolicyFor(EventSubmission::class))->toBeInstanceOf(EventSubmissionPolicy::class);
 });
 
 it('keeps target ownership semantics intact for submission writes', function (): void {

@@ -29,7 +29,6 @@ use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
 use AIArmada\Rewards\Features\Points\EntryPoints\Commands\ExpireRewardPointLotsCommand;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
-use AIArmada\Rewards\Platform\FeatureCatalog;
 use AIArmada\Rewards\RewardsServiceProvider;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schema;
@@ -102,13 +101,22 @@ test('artisan commands are registered', function (): void {
 });
 
 it('declares exactly one feature owner for every default rewards table', function (): void {
-    $catalog = FeatureCatalog::scan(dirname(__DIR__, 3) . '/packages/rewards', 'AIArmada\\Rewards');
-    $tables = config('rewards.database.tables');
+    $manifests = glob(dirname(__DIR__, 3) . '/packages/rewards/src/Features/*/feature.json');
+    expect($manifests)->toBeArray()->toHaveCount(7);
 
-    expect(array_keys($catalog['features']))->toHaveCount(7)
-        ->and(array_keys($catalog['owners']))->toHaveCount(count($tables));
+    $resources = [];
+    foreach ($manifests as $manifest) {
+        $feature = json_decode((string) file_get_contents($manifest), true, 512, JSON_THROW_ON_ERROR);
+        foreach ($feature['owns'] as $resource) {
+            expect($resources)->not->toHaveKey($resource);
+            $resources[$resource] = $feature['name'];
+        }
+    }
+
+    $tables = config('rewards.database.tables');
+    expect($resources)->toHaveCount(count($tables));
 
     foreach (array_keys($tables) as $key) {
-        expect($catalog['owners'])->toHaveKey('table:reward_' . $key);
+        expect($resources)->toHaveKey('table:reward_' . $key);
     }
 });

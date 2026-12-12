@@ -17,7 +17,7 @@ final readonly class SavePostalCodeAction implements PostalCodeWriter
 {
     /**
      * @param  array<string, mixed>  $attributes
-     * @param  class-string<PostalCode>|null  $modelClass
+     * @param  class-string|null  $modelClass
      */
     public function execute(array $attributes, ?string $recordId = null, ?string $modelClass = null): string
     {

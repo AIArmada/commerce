@@ -26,7 +26,6 @@ use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use AIArmada\Events\Features\Catalog\Support\EventDeletionScope;
 use AIArmada\Events\Features\Registrations\Api\RegistrationDeletionPreflight;
 use AIArmada\Events\Platform\EventWriteGuard;
-use AIArmada\Events\Platform\ExtensionRegistry;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -63,8 +62,9 @@ final class DeleteCatalogScopeDependents
         EventTimeExpression::class => ['event_id', 'event_occurrence_id', 'event_session_id'],
     ];
 
+    /** @param iterable<EventScopeCascadeDeleter> $deleters */
     public function __construct(
-        private readonly ExtensionRegistry $extensions,
+        private readonly iterable $deleters,
     ) {}
 
     public function deleteForScope(string $scopeType, string $scopeId, ?string $morphClass = null): void
@@ -115,7 +115,7 @@ final class DeleteCatalogScopeDependents
 
             $this->deleteSeriesableRows($scopeId, $morphClass, $scopeType);
 
-            foreach ($this->extensions->resolve('events.cascade-delete', EventScopeCascadeDeleter::class) as $deleter) {
+            foreach ($this->deleters as $deleter) {
                 $deleter->deleteForScope($scopeType, $scopeId, $morphClass);
             }
         });

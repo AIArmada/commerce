@@ -119,9 +119,7 @@ final class RevenueChartWidget extends ChartWidget
     private function getRevenueByDayOffset(CarbonImmutable $startDate, CarbonImmutable $endDate): array
     {
         $query = tap(Purchase::query(), function ($query): void {
-            if (method_exists($query->getModel(), 'scopeForOwner')) {
-                $query->forOwner();
-            }
+            $query->forOwner();
         })
             ->whereIn('status', ['paid', 'cleared', 'settled'])
             ->where('is_test', false)

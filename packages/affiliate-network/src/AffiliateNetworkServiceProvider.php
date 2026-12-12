@@ -24,8 +24,6 @@ use AIArmada\AffiliateNetwork\Drivers\HttpSiteContentDriver;
 use AIArmada\AffiliateNetwork\Drivers\NativeDnsDriver;
 use AIArmada\AffiliateNetwork\Drivers\RemoteCatalogHttpDriver;
 use AIArmada\AffiliateNetwork\Drivers\UserKeyIdentityDriver;
-use AIArmada\AffiliateNetwork\Features\Attribution\EntryPoints\Http\Middleware\TrackNetworkLinkCookie;
-use AIArmada\AffiliateNetwork\Features\Attribution\Extensions\OfferLinkGate;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\EntryPoints\Console\ArchiveExpiredOffersCommand;
@@ -46,13 +44,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackDelivery;
 use AIArmada\AffiliateNetwork\Features\Postbacks\Models\CreatorPostbackEndpoint;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
-use AIArmada\AffiliateNetwork\Platform\ExtensionRegistry;
-use AIArmada\AffiliateNetwork\Platform\FeatureCatalog;
-use AIArmada\AffiliateNetwork\Platform\FeatureModule;
 use AIArmada\Affiliates\Contracts\AffiliateRemovalGuard;
-use AIArmada\Links\Contracts\LinkGateInterface;
-use Illuminate\Contracts\Foundation\Application;
-use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Event;
 use Spatie\LaravelPackageTools\Package;
@@ -61,9 +53,6 @@ use Spatie\LaravelPackageTools\PackageServiceProvider;
 final class AffiliateNetworkServiceProvider extends PackageServiceProvider
 {
     public const string LOCAL_READER_KEY = 'affiliate-network.catalog.local-reader';
-
-    /** @var array{features: array<string, string>, owners: array<string, string>, writes: array<string, list<string>>, extensions: array<string, list<string>>}|null */
-    private ?array $catalog = null;
 
     public function configurePackage(Package $package): void
     {
@@ -83,20 +72,12 @@ final class AffiliateNetworkServiceProvider extends PackageServiceProvider
 
     public function packageRegistered(): void
     {
-        $catalog = $this->catalog();
-
-        $this->app->singleton(ExtensionRegistry::class, fn (Application $app): ExtensionRegistry => new ExtensionRegistry(
-            $app,
-            $catalog['extensions'],
-        ));
-
-        foreach (array_keys($catalog['features']) as $name) {
-            $instance = $this->app->make($this->moduleClass($name));
-
-            if ($instance instanceof FeatureModule) {
-                $instance->register($this->app);
-            }
-        }
+        $this->app->register(Features\Attribution\FeatureServiceProvider::class);
+        $this->app->register(Features\Catalog\FeatureServiceProvider::class);
+        $this->app->register(Features\Enrollment\FeatureServiceProvider::class);
+        $this->app->register(Features\Ledger\FeatureServiceProvider::class);
+        $this->app->register(Features\Postbacks\FeatureServiceProvider::class);
+        $this->app->register(Features\Sites\FeatureServiceProvider::class);
 
         $this->app->bind(AffiliateIdentityResolver::class, UserKeyIdentityDriver::class);
         $this->app->bind(Fulfillment::class, HostManualFulfillmentDriver::class);
@@ -105,8 +86,6 @@ final class AffiliateNetworkServiceProvider extends PackageServiceProvider
         $this->app->bind(DnsResolver::class, NativeDnsDriver::class);
         $this->app->bind(CatalogReader::class, RemoteCatalogHttpDriver::class);
         $this->app->bind(CreatorPostbackTransport::class, HttpCreatorPostbackDriver::class);
-
-        $this->app->tag([OfferLinkGate::class], LinkGateInterface::class);
     }
 
     public function packageBooted(): void
@@ -115,29 +94,8 @@ final class AffiliateNetworkServiceProvider extends PackageServiceProvider
             $this->bindEngineAdapters();
         }
 
-        foreach (array_keys($this->catalog()['features']) as $name) {
-            $instance = $this->app->make($this->moduleClass($name));
-
-            if ($instance instanceof FeatureModule) {
-                $instance->boot($this->app);
-            }
-        }
-
         $this->registerMorphMap();
         $this->bootCheckoutIntegration();
-    }
-
-    private function moduleClass(string $feature): string
-    {
-        return __NAMESPACE__ . '\\Features\\' . $feature . '\\FeatureModule';
-    }
-
-    /**
-     * @return array{features: array<string, string>, owners: array<string, string>, writes: array<string, list<string>>, extensions: array<string, list<string>>}
-     */
-    private function catalog(): array
-    {
-        return $this->catalog ??= FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__);
     }
 
     private function engineInstalled(): bool
@@ -179,17 +137,7 @@ final class AffiliateNetworkServiceProvider extends PackageServiceProvider
             return;
         }
 
-        $this->registerCookieMiddleware();
         $this->registerOrderListeners();
-    }
-
-    private function registerCookieMiddleware(): void
-    {
-        $middlewareGroup = (string) config('affiliate-network.checkout.middleware_group', 'web');
-
-        /** @var Kernel $kernel */
-        $kernel = $this->app->make(Kernel::class);
-        $kernel->appendMiddlewareToGroup($middlewareGroup, TrackNetworkLinkCookie::class);
     }
 
     private function registerOrderListeners(): void
@@ -208,7 +156,7 @@ final class AffiliateNetworkServiceProvider extends PackageServiceProvider
 
         if ($this->engineInstalled()
             && config('affiliates.features.commission_tracking.enabled', true)
-            && interface_exists('AIArmada\\Cart\\Runtime\\CartManagerInterface')) {
+            && \interface_exists('AIArmada\\Cart\\Runtime\\CartManagerInterface')) {
             $this->app->make('AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionRegistration')->register();
         }
 

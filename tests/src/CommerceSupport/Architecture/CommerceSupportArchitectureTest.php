@@ -211,5 +211,35 @@ it('delegates development architecture tooling to the root Dune dependency', fun
             ->and(is_file(dirname($path) . '/tools/architecture.json'))->toBeFalse();
     }
 
-    expect(is_dir($root . '/tools/dune-cutover'))->toBeFalse();
+    expect(is_dir($root . '/tools/dune-cutover'))->toBeFalse()
+        ->and(is_file($root . '/.dune/pint.json'))->toBeFalse()
+        ->and(is_file($root . '/.dune/rector.php'))->toBeFalse();
+});
+
+it('keeps development architecture tooling out of package runtime composition', function (): void {
+    $root = dirname(__DIR__, 4);
+
+    foreach (glob($root . '/packages/*/src', GLOB_ONLYDIR) ?: [] as $source) {
+        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($source, FilesystemIterator::SKIP_DOTS));
+
+        foreach ($files as $file) {
+            if (! $file->isFile()) {
+                continue;
+            }
+
+            $path = $file->getPathname();
+
+            if ($file->getExtension() === 'php') {
+                expect($file->getFilename())->not->toBeIn(['FeatureCatalog.php', 'FeatureModule.php', 'ExtensionRegistry.php']);
+            }
+
+            if ($file->getFilename() === 'feature.json') {
+                $manifest = readCommerceSupportComposerManifest($path);
+
+                expect($manifest['owns'] ?? null)->toBeArray();
+                expect(array_is_list($manifest['owns']))->toBeTrue()
+                    ->and(array_diff(array_keys($manifest), ['schema', 'name', 'owns', 'exports']))->toBe([]);
+            }
+        }
+    }
 });

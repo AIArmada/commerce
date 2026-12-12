@@ -25,7 +25,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property string $bookmarker_id
  * @property string $bookmarkable_type
  * @property string $bookmarkable_id
- * @property string $status
+ * @property BookmarkStatus $status
  * @property string|null $notes
  * @property CarbonImmutable|null $bookmarked_at
  * @property CarbonImmutable|null $removed_at

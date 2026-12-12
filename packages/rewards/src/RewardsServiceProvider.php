@@ -26,18 +26,11 @@ use AIArmada\Rewards\Drivers\NullRewardReservationResolver;
 use AIArmada\Rewards\Drivers\NullRewardSourceFactReader;
 use AIArmada\Rewards\Features\Entitlements\EntryPoints\Commands\ApplyRewardSourceCorrectionsCommand;
 use AIArmada\Rewards\Features\Points\EntryPoints\Commands\ExpireRewardPointLotsCommand;
-use AIArmada\Rewards\Platform\ExtensionRegistry;
-use AIArmada\Rewards\Platform\FeatureCatalog;
-use AIArmada\Rewards\Platform\FeatureModule;
-use RuntimeException;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
 final class RewardsServiceProvider extends PackageServiceProvider
 {
-    /** @var array<string, FeatureModule> */
-    private array $featureModules = [];
-
     public function configurePackage(Package $package): void
     {
         $package
@@ -64,26 +57,12 @@ final class RewardsServiceProvider extends PackageServiceProvider
         $this->app->bind(RewardCorrectionKeySource::class, NullRewardCorrectionKeySource::class);
         $this->app->bind(RewardGratitudePlanner::class, NullRewardGratitudePlanner::class);
 
-        $catalog = FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__);
-        $this->app->singleton(ExtensionRegistry::class, fn ($app): ExtensionRegistry => new ExtensionRegistry($app, $catalog['extensions']));
-
-        foreach (array_keys($catalog['features']) as $feature) {
-            $class = __NAMESPACE__ . '\\Features\\' . $feature . '\\FeatureModule';
-            $module = $this->app->make($class);
-
-            if (! $module instanceof FeatureModule) {
-                throw new RuntimeException("Invalid Rewards feature module [{$class}].");
-            }
-
-            $this->featureModules[$feature] = $module;
-            $module->register($this->app);
-        }
-    }
-
-    public function packageBooted(): void
-    {
-        foreach ($this->featureModules as $module) {
-            $module->boot($this->app);
-        }
+        $this->app->register(Features\Benefits\FeatureServiceProvider::class);
+        $this->app->register(Features\Enrollment\FeatureServiceProvider::class);
+        $this->app->register(Features\Entitlements\FeatureServiceProvider::class);
+        $this->app->register(Features\Finance\FeatureServiceProvider::class);
+        $this->app->register(Features\Points\FeatureServiceProvider::class);
+        $this->app->register(Features\Programs\FeatureServiceProvider::class);
+        $this->app->register(Features\Qualification\FeatureServiceProvider::class);
     }
 }

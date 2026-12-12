@@ -12,7 +12,6 @@ use AIArmada\Inventory\Features\Replenishment\Persistence\ReplenishmentService;
 use AIArmada\Inventory\Features\Reporting\Actions\ExportService;
 use AIArmada\Inventory\Features\Reporting\Queries\InventoryKpiService;
 use AIArmada\Inventory\Features\Reporting\Queries\InventoryReconciliationReport;
-use AIArmada\Inventory\Features\Reservations\EntryPoints\Console\CleanupExpiredAllocationsCommand;
 use AIArmada\Inventory\Features\Reservations\Persistence\CheckoutReservationService;
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
 use AIArmada\Inventory\Features\Stock\Queries\FulfillmentLocationService;
@@ -22,47 +21,28 @@ use AIArmada\Inventory\Features\Stock\Services\InventoryService;
 use AIArmada\Inventory\Features\Traceability\Persistence\BatchService;
 use AIArmada\Inventory\Features\Traceability\Persistence\SerialService;
 use AIArmada\Inventory\Features\Traceability\Queries\SerialLookupService;
-use AIArmada\Inventory\Features\Valuation\EntryPoints\Console\CreateValuationSnapshotCommand;
 use AIArmada\Inventory\Features\Valuation\Persistence\FifoCostService;
 use AIArmada\Inventory\Features\Valuation\Persistence\StandardCostService;
 use AIArmada\Inventory\Features\Valuation\Persistence\ValuationService;
 use AIArmada\Inventory\Features\Valuation\Persistence\WeightedAverageCostService;
-use AIArmada\Inventory\Platform\ExtensionRegistry;
-use AIArmada\Inventory\Platform\FeatureCatalog;
-use AIArmada\Inventory\Platform\FeatureModule;
-use RuntimeException;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
 final class InventoryServiceProvider extends PackageServiceProvider
 {
-    /** @var list<FeatureModule> */
-    private array $modules = [];
-
     public function configurePackage(Package $package): void
     {
         $package
             ->name('inventory')
             ->hasConfigFile()
             ->runsMigrations()
-            ->discoversMigrations()
-            ->hasCommands([
-                CleanupExpiredAllocationsCommand::class,
-                CreateValuationSnapshotCommand::class,
-            ]);
+            ->discoversMigrations();
     }
 
     public function packageRegistered(): void
     {
-        $this->registerFeatureModules();
+        $this->registerFeatures();
         $this->app->register(InventoryRelationsServiceProvider::class);
-    }
-
-    public function packageBooted(): void
-    {
-        foreach ($this->modules as $module) {
-            $module->boot($this->app);
-        }
     }
 
     /**
@@ -97,20 +77,15 @@ final class InventoryServiceProvider extends PackageServiceProvider
         ];
     }
 
-    private function registerFeatureModules(): void
+    private function registerFeatures(): void
     {
-        $catalog = FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__);
-        $this->app->singleton(ExtensionRegistry::class, fn ($app): ExtensionRegistry => new ExtensionRegistry($app, $catalog['extensions']));
-
-        foreach (array_keys($catalog['features']) as $feature) {
-            $module = $this->app->make(__NAMESPACE__ . '\\Features\\' . $feature . '\\FeatureModule');
-
-            if (! $module instanceof FeatureModule) {
-                throw new RuntimeException('Invalid inventory feature module: ' . $feature);
-            }
-
-            $module->register($this->app);
-            $this->modules[] = $module;
-        }
+        $this->app->register(Features\Backorders\FeatureServiceProvider::class);
+        $this->app->register(Features\Replenishment\FeatureServiceProvider::class);
+        $this->app->register(Features\Reporting\FeatureServiceProvider::class);
+        $this->app->register(Features\Reservations\FeatureServiceProvider::class);
+        $this->app->register(Features\ScopedCapacity\FeatureServiceProvider::class);
+        $this->app->register(Features\Stock\FeatureServiceProvider::class);
+        $this->app->register(Features\Traceability\FeatureServiceProvider::class);
+        $this->app->register(Features\Valuation\FeatureServiceProvider::class);
     }
 }

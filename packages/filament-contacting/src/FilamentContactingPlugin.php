@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentContacting;
 
 use AIArmada\FilamentContacting\Contracts\AdminPanelContribution;
-use AIArmada\FilamentContacting\Platform\ExtensionRegistry;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
 
@@ -37,7 +36,7 @@ final class FilamentContactingPlugin implements Plugin
 
         $resources = [];
 
-        foreach (app(ExtensionRegistry::class)->resolve('admin.panel.contributions', AdminPanelContribution::class) as $contribution) {
+        foreach (app()->tagged(AdminPanelContribution::class) as $contribution) {
             if ($contribution instanceof AdminPanelContribution) {
                 $resources += $contribution->resources();
             }

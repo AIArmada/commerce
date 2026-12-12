@@ -122,3 +122,39 @@ it('detaches passes and removes owned rows when a ticket type is deleted', funct
         ->and(TicketTypeProduct::query()->where('ticket_type_id', $ticketType->getKey())->count())->toBe(0)
         ->and(TicketTypeSeatingOption::query()->where('ticket_type_id', $ticketType->getKey())->count())->toBe(0);
 });
+
+it('rolls back ticket type dependents when native deletion is vetoed', function (): void {
+    $ticketType = TicketType::factory()->forHost(ticketingHost())->create();
+    $other = TicketType::factory()->forHost(ticketingHost())->create();
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['ticket_type_id' => $ticketType->getKey()]);
+    $component = TicketTypeComponent::factory()->create([
+        'parent_ticket_type_id' => $ticketType->getKey(),
+        'component_ticket_type_id' => $other->getKey(),
+    ]);
+    $product = TicketTypeProduct::factory()->create(['ticket_type_id' => $ticketType->getKey()]);
+    $option = TicketTypeSeatingOption::factory()->create(['ticket_type_id' => $ticketType->getKey()]);
+
+    TicketType::deleting(static fn (): bool => false);
+
+    expect($ticketType->delete())->toBeFalse()
+        ->and(TicketType::query()->whereKey($ticketType->getKey())->exists())->toBeTrue()
+        ->and($pass->fresh()?->ticket_type_id)->toBe($ticketType->getKey())
+        ->and(TicketTypeComponent::query()->whereKey($component->getKey())->exists())->toBeTrue()
+        ->and(TicketTypeProduct::query()->whereKey($product->getKey())->exists())->toBeTrue()
+        ->and(TicketTypeSeatingOption::query()->whereKey($option->getKey())->exists())->toBeTrue();
+});
+
+it('rolls back detached passes when a later ticket type deleting listener throws', function (): void {
+    $ticketType = TicketType::factory()->forHost(ticketingHost())->create();
+    $pass = Pass::factory()->forHost(ticketingHost())->create(['ticket_type_id' => $ticketType->getKey()]);
+    $product = TicketTypeProduct::factory()->create(['ticket_type_id' => $ticketType->getKey()]);
+
+    TicketType::deleting(static function (): never {
+        throw new RuntimeException('Cancel ticket type deletion');
+    });
+
+    expect(fn () => $ticketType->delete())->toThrow(RuntimeException::class, 'Cancel ticket type deletion')
+        ->and(TicketType::query()->whereKey($ticketType->getKey())->exists())->toBeTrue()
+        ->and($pass->fresh()?->ticket_type_id)->toBe($ticketType->getKey())
+        ->and(TicketTypeProduct::query()->whereKey($product->getKey())->exists())->toBeTrue();
+});

@@ -66,11 +66,6 @@ final class CreateEventSessionAction
 
             $event = $this->resolveEventForWrite((string) $occurrence->getAttribute('event_id'));
 
-            $event::query()
-                ->whereKey($event->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
-
             $slug = $this->uniqueSlugInEvent((string) $event->getKey(), $slugBase);
 
             $sortOrder = blank($attributes['sort_order'] ?? null)
@@ -97,7 +92,7 @@ final class CreateEventSessionAction
                     ? (blank($occurrence->timezone ?? null) ? 'UTC' : $occurrence->timezone)
                     : (string) $attributes['timezone'],
                 'status' => $status,
-                'visibility' => $this->resolveVisibility($occurrence, $attributes),
+                'visibility' => $this->resolveVisibility($occurrence, $event, $attributes),
                 'delivery_mode' => blank($attributes['delivery_mode'] ?? null)
                     ? (blank($occurrence->delivery_mode ?? null) ? 'in_person' : $occurrence->delivery_mode)
                     : (string) $attributes['delivery_mode'],
@@ -175,7 +170,7 @@ final class CreateEventSessionAction
 
     private function resolveEventForWrite(int | string $eventId): Event
     {
-        $resolved = EventWriteGuard::findOrFail($eventId);
+        $resolved = EventWriteGuard::findOrFail($eventId, lockForUpdate: true);
 
         if (! $resolved instanceof Event) {
             throw new InvalidArgumentException('The configured events model must extend the Catalog Event model.');
@@ -187,7 +182,7 @@ final class CreateEventSessionAction
     /**
      * @param  array<string, mixed>  $attributes
      */
-    private function resolveVisibility(EventOccurrence $occurrence, array $attributes): string
+    private function resolveVisibility(EventOccurrence $occurrence, Event $event, array $attributes): string
     {
         if (! blank($attributes['visibility'] ?? null)) {
             return (string) $attributes['visibility'];
@@ -197,8 +192,8 @@ final class CreateEventSessionAction
             return $occurrence->visibility;
         }
 
-        if (! blank($occurrence->event->visibility ?? null)) {
-            return $occurrence->event->visibility;
+        if (! blank($event->visibility ?? null)) {
+            return $event->visibility;
         }
 
         return Event::PUBLIC;

@@ -1,11 +1,13 @@
 {
     "schema": 1,
     "name": "Reminders",
-    "owns": {
-        "table:reminders": [
-            "AIArmada\\Engagement\\Features\\Reminders\\Actions\\ManageRemindersAction",
-            "AIArmada\\Engagement\\Features\\Reminders\\Actions\\SendDueRemindersAction"
-        ]
-    },
-    "extensions": {}
+    "owns": [
+        "table:reminders"
+    ],
+    "exports": [
+        "Actions/ManageRemindersAction.php",
+        "FeatureServiceProvider.php",
+        "Models/Reminder.php",
+        "EntryPoints/Commands/SendDueRemindersCommand.php"
+    ]
 }

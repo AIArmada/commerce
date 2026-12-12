@@ -65,12 +65,12 @@ abstract class CartEngineTestCase extends Orchestra
         return [CommerceSupportServiceProvider::class, CartServiceProvider::class];
     }
 
-    /** Select the opt-in isolated PostgreSQL engine; call first in each engine test. */
+    /** Select the isolated PostgreSQL engine; call first in each engine test. */
     protected function useEngine(): void
     {
         $params = $this->engineParams();
         if ($params['database'] === '') {
-            $this->markTestSkipped('Cart PostgreSQL engine unverified: set CART_ENGINE_PGSQL_DATABASE to a disposable carteng_ database.');
+            throw new RuntimeException('Cart PostgreSQL engine unverified: set CART_ENGINE_PGSQL_DATABASE to a disposable carteng_ database.');
         }
 
         $this->assertDisposableEngineDatabase($params['database']);

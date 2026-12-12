@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\CommerceSupport\Actions;
 
 use AIArmada\CommerceSupport\Data\OwnerScopeConfig;
+use AIArmada\CommerceSupport\Support\ModelLockKeys;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerQuery;
 use AIArmada\CommerceSupport\Support\OwnerScope;
@@ -34,6 +35,65 @@ final class ResolveOwnedModelOrFailAction
         ?string $message = null,
         bool $lockForUpdate = false,
     ): Model {
+        $query = $this->ownedQuery($modelClass, $owner, $includeGlobal);
+
+        if (in_array(HasUuids::class, class_uses_recursive($query->getModel()), true) && (! is_string($id) || ! Str::isUuid($id))) {
+            throw new AuthorizationException($message ?? 'Referenced record is not accessible in the current owner scope.');
+        }
+
+        if ($lockForUpdate) {
+            $query->lockForUpdate();
+        }
+
+        $model = $query->whereKey($id)->first();
+
+        if ($model !== null) {
+            return $model;
+        }
+
+        throw new AuthorizationException($message ?? 'Referenced record is not accessible in the current owner scope.');
+    }
+
+    /**
+     * @param  class-string<Model>  $modelClass
+     * @param  list<mixed>  $ids
+     */
+    public function lockAll(string $modelClass, array $ids): void
+    {
+        if ($ids === []) {
+            return;
+        }
+
+        $query = $this->ownedQuery($modelClass, OwnerContext::CURRENT, false);
+
+        $model = $query->getModel();
+
+        $keys = ModelLockKeys::normalize($model, $ids);
+
+        if ($keys === null) {
+            throw new AuthorizationException('Referenced record is not accessible in the current owner scope.');
+        }
+
+        $key = $model->getQualifiedKeyName();
+
+        foreach (array_chunk($keys, 200) as $chunk) {
+            $chunkQuery = clone $query;
+            $records = $chunkQuery->whereKey($chunk)->orderBy($key)->lockForUpdate()->get([$key]);
+
+            if ($records->count() !== count($chunk)) {
+                throw new AuthorizationException('Referenced record is not accessible in the current owner scope.');
+            }
+        }
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  class-string<TModel>  $modelClass
+     * @return Builder<TModel>
+     */
+    private function ownedQuery(string $modelClass, Model | string | null $owner, bool $includeGlobal): Builder
+    {
         /** @var Builder<TModel> $query */
         $query = $modelClass::query();
 
@@ -87,20 +147,6 @@ final class ResolveOwnedModelOrFailAction
             ));
         }
 
-        if (in_array(HasUuids::class, class_uses_recursive($query->getModel()), true) && (! is_string($id) || ! Str::isUuid($id))) {
-            throw new AuthorizationException($message ?? 'Referenced record is not accessible in the current owner scope.');
-        }
-
-        if ($lockForUpdate) {
-            $query->lockForUpdate();
-        }
-
-        $model = $query->whereKey($id)->first();
-
-        if ($model !== null) {
-            return $model;
-        }
-
-        throw new AuthorizationException($message ?? 'Referenced record is not accessible in the current owner scope.');
+        return $query;
     }
 }

@@ -82,6 +82,6 @@ class DocsInvoiceRenderer implements InvoiceRenderer
             'description' => $item['description'],
             'quantity' => $item['quantity'],
             'unit_price_minor' => $item['unit_price_minor'],
-        ], static fn (mixed $value): bool => $value !== null && $value !== ''), $invoice->items);
+        ], static fn (mixed $value): bool => $value !== ''), $invoice->items);
     }
 }

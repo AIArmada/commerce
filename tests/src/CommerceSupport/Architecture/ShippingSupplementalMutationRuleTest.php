@@ -16,12 +16,12 @@ final class ShippingSupplementalMutationRuleTest extends RuleTestCase
         return new ShippingSupplementalMutationRule($this->fixtureRoot());
     }
 
-    public function test_only_declared_writers_may_mutate_supplemental_resources(): void
+    public function test_only_owning_feature_write_locations_may_mutate_supplemental_resources(): void
     {
         foreach (['jnt', 'shipping'] as $package) {
             $base = $this->fixtureRoot() . "/packages/{$package}/src/Features/FixturePolicy";
             $relative = "packages/{$package}/src/Features/FixturePolicy/Queries/UnregisteredWriter.php";
-            $message = "Unregistered storage write in '{$relative}'. Move mutations into a named Actions/ or Persistence/ class listed in feature.json.";
+            $message = "Unregistered storage write in '{$relative}'. Move mutations into the owning feature's Actions/ or Persistence/ class and declare the resource in feature.json.";
 
             $this->analyse([$base . '/Actions/RegisteredWriter.php'], []);
             $this->analyse([$base . '/Queries/UnregisteredWriter.php'], [

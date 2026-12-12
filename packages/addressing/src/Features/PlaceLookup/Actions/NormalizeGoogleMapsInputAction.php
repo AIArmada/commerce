@@ -87,7 +87,7 @@ final readonly class NormalizeGoogleMapsInputAction implements GoogleMapsInputNo
 
         if (
             ! $shouldSkipRemoteRetry
-            && ($parsed['needs_redirect_resolution'] ?? false)
+            && $parsed['needs_redirect_resolution']
             && ! (($placeId !== null) && ($lat !== null) && ($lng !== null))
             && GooglePlacesConfiguration::isLinkResolutionEnabled()
         ) {

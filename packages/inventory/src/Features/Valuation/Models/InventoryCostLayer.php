@@ -149,7 +149,7 @@ final class InventoryCostLayer extends Model implements Auditable
                 return;
             }
 
-            if (! $ownerResolvedFromRelation && $resolvedOwnerType === null && $resolvedOwnerId === null) {
+            if (! $ownerResolvedFromRelation) {
                 if ($layer->owner_type !== null || $layer->owner_id !== null) {
                     return;
                 }

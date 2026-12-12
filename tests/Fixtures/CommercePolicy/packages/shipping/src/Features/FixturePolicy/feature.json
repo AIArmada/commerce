@@ -1,13 +1,8 @@
 {
-  "schema": 1,
-  "name": "FixturePolicy",
-  "owns": {
-    "table:fixture_shipments": [
-      "AIArmada\\Shipping\\Features\\FixturePolicy\\Actions\\RegisteredWriter"
-    ],
-    "store:fixture_shipping": [
-      "AIArmada\\Shipping\\Features\\FixturePolicy\\Actions\\RegisteredWriter"
+    "schema": 1,
+    "name": "FixturePolicy",
+    "owns": [
+        "table:fixture_shipments",
+        "store:fixture_shipping"
     ]
-  },
-  "extensions": {}
 }

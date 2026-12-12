@@ -190,9 +190,7 @@ class StripeSubscriptionBuilder implements SubscriptionBuilderContract
      */
     public function allowPaymentFailures(): self
     {
-        if (method_exists($this->builder, 'allowPaymentFailures')) {
-            $this->builder->allowPaymentFailures();
-        }
+        $this->builder->allowPaymentFailures();
 
         return $this;
     }

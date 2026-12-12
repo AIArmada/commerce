@@ -30,48 +30,18 @@ use AIArmada\Affiliates\Features\Attribution\EntryPoints\Listeners\VoucherIntegr
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\CaptureAffiliateReferralFromPath;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\HydratePublicAffiliateReferralContext;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\TrackAffiliateCookie;
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
-use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionPromotion;
-use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
-use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionTemplate;
-use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionRegistration;
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\AutoApproveOpenAffiliate;
 use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\NotifyConversionRecorded;
 use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\NotifyProgramJoined;
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutEvent;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutHold;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayoutMethod;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramCreative;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramTier;
-use AIArmada\Affiliates\Features\Reporting\Models\AffiliateDailyStat;
-use AIArmada\Affiliates\Features\Support\Models\AffiliateSupportMessage;
-use AIArmada\Affiliates\Features\Support\Models\AffiliateSupportTicket;
-use AIArmada\Affiliates\Features\Tax\Models\AffiliateTaxDocument;
-use AIArmada\Affiliates\Features\Upline\Models\AffiliateRank;
-use AIArmada\Affiliates\Features\Upline\Models\AffiliateRankHistory;
-use AIArmada\Affiliates\Features\Upline\Models\AffiliateUpline;
-use AIArmada\Affiliates\Platform\ExtensionRegistry;
-use AIArmada\Affiliates\Platform\FeatureCatalog;
-use AIArmada\Affiliates\Platform\FeatureModule;
 use AIArmada\Affiliates\Support\Integrations\CartBridge;
 use AIArmada\Cart\Conditions\ConditionProviderRegistry;
 use AIArmada\Cart\Runtime\CartManagerInterface;
+use AIArmada\Cart\Runtime\ConditionProviderInterface;
 use AIArmada\CommerceSupport\Support\SettingsMigrationPath;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Cookie\Middleware\EncryptCookies;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
@@ -81,9 +51,6 @@ use Spatie\LaravelPackageTools\PackageServiceProvider;
 
 final class AffiliatesServiceProvider extends PackageServiceProvider
 {
-    /** @var array{features: array<string, string>, owners: array<string, string>, writes: array<string, list<string>>, extensions: array<string, list<string>>}|null */
-    private ?array $catalog = null;
-
     public function configurePackage(Package $package): void
     {
         $package
@@ -91,22 +58,11 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
             ->hasConfigFile('affiliates')
             ->hasViews('affiliates')
             ->runsMigrations()
-            ->discoversMigrations()
-            ->hasCommands([
-                Features\Commissions\EntryPoints\Console\AwardPerformanceBonusesCommand::class,
-                Features\Programs\EntryPoints\Console\RetryCreativeAssetCleanupCommand::class,
-                Features\Payouts\EntryPoints\Console\ExportAffiliatePayoutCommand::class,
-                Features\Reporting\EntryPoints\Commands\AggregateDailyStatsCommand::class,
-                Features\Upline\EntryPoints\Console\ProcessRankUpgradesCommand::class,
-                Features\Payouts\EntryPoints\Console\ProcessScheduledPayoutsCommand::class,
-                Features\Conversions\EntryPoints\Console\ProcessCommissionMaturityCommand::class,
-            ]);
+            ->discoversMigrations();
     }
 
     public function packageRegistered(): void
     {
-        $catalog = $this->catalog();
-
         $this->app->bindIf(CreativeAssetFilesystem::class, SpatieCreativeAssetFilesystem::class);
         $this->app->bindIf(CreativeAssetRemoval::class, SpatieCreativeAssetRemoval::class);
         $this->app->bindIf(CreativeAssetReplacement::class, SpatieCreativeAssetReplacement::class);
@@ -116,22 +72,28 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
         $this->app->bindIf(TaxWorksheetWriter::class, SpatieTaxWorksheetWriter::class);
         $this->app->bindIf(AffiliateWebhookTransport::class, PinnedAffiliateWebhookTransport::class);
 
-        $this->app->singleton(ExtensionRegistry::class, fn (Application $app): ExtensionRegistry => new ExtensionRegistry($app, $catalog['extensions']));
-
-        foreach (array_keys($catalog['features']) as $name) {
-            $module = $this->app->make($this->moduleClass($name));
-
-            if ($module instanceof FeatureModule) {
-                $module->register($this->app);
-            }
-        }
+        $this->app->register(Features\Attribution\FeatureServiceProvider::class);
+        $this->app->register(Features\Commissions\FeatureServiceProvider::class);
+        $this->app->register(Features\Conversions\FeatureServiceProvider::class);
+        $this->app->register(Features\Fraud\FeatureServiceProvider::class);
+        $this->app->register(Features\Identity\FeatureServiceProvider::class);
+        $this->app->register(Features\Merchant\FeatureServiceProvider::class);
+        $this->app->register(Features\Payouts\FeatureServiceProvider::class);
+        $this->app->register(Features\Programs\FeatureServiceProvider::class);
+        $this->app->register(Features\Reporting\FeatureServiceProvider::class);
+        $this->app->register(Features\Support\FeatureServiceProvider::class);
+        $this->app->register(Features\Tax\FeatureServiceProvider::class);
+        $this->app->register(Features\Upline\FeatureServiceProvider::class);
+        $this->app->register(Features\Webhooks\FeatureServiceProvider::class);
 
         $this->app->singleton(PayoutProcessorRegistry::class, PayoutProcessorFactory::class);
         $this->app->singleton(Support\Catalog\PromotableRegistry::class);
         $this->app->singleton(CartBridge::class);
 
         $this->app->singleton(VoucherIntegrationRegistrar::class);
-        $this->app->singleton(AffiliateDiscountConditionProvider::class);
+        if (\interface_exists(ConditionProviderInterface::class)) {
+            $this->app->singleton(AffiliateDiscountConditionProvider::class);
+        }
 
         $this->registerSettingsMigrationPath();
     }
@@ -143,15 +105,6 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
-        foreach (array_keys($this->catalog()['features']) as $name) {
-            $module = $this->app->make($this->moduleClass($name));
-
-            if ($module instanceof FeatureModule) {
-                $module->boot($this->app);
-            }
-        }
-
-        $this->registerMorphMap();
         $this->loadRoutesFrom(__DIR__ . '/Features/Identity/Routes/api.php');
         $this->loadRoutesFrom(__DIR__ . '/Features/Programs/Routes/api.php');
 
@@ -163,7 +116,8 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
 
         if (
             config('affiliates.features.cart_integration.enabled', true)
-            && class_exists(ConditionProviderRegistry::class)
+            && \class_exists(ConditionProviderRegistry::class)
+            && \interface_exists(ConditionProviderInterface::class)
         ) {
             $this->app->make(ConditionProviderRegistry::class)
                 ->register(AffiliateDiscountConditionProvider::class);
@@ -171,8 +125,8 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
 
         if (
             config('affiliates.features.commission_tracking.enabled', true)
-            && class_exists(CommissionAttributionRequired::class)
-            && interface_exists(CartManagerInterface::class)
+            && \class_exists(CommissionAttributionRequired::class)
+            && \interface_exists(CartManagerInterface::class)
             && ! $this->networkCoordinatesAttribution()
         ) {
             $this->app->make(OrderCommissionRegistration::class)->register();
@@ -188,38 +142,6 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
             $this->registerCookieTrackingMiddleware();
         }
 
-    }
-
-    private function registerMorphMap(): void
-    {
-        Relation::morphMap([
-            'affiliate' => Affiliate::class,
-            'affiliate_attribution' => AffiliateAttribution::class,
-            'affiliate_balance' => AffiliateBalance::class,
-            'affiliate_commission_promotion' => AffiliateCommissionPromotion::class,
-            'affiliate_commission_rule' => AffiliateCommissionRule::class,
-            'affiliate_commission_template' => AffiliateCommissionTemplate::class,
-            'affiliate_conversion' => AffiliateConversion::class,
-            'affiliate_daily_stat' => AffiliateDailyStat::class,
-            'affiliate_fraud_signal' => AffiliateFraudSignal::class,
-            'affiliate_link' => AffiliateLink::class,
-            'affiliate_upline' => AffiliateUpline::class,
-            'affiliate_payout' => AffiliatePayout::class,
-            'affiliate_payout_event' => AffiliatePayoutEvent::class,
-            'affiliate_payout_hold' => AffiliatePayoutHold::class,
-            'affiliate_payout_method' => AffiliatePayoutMethod::class,
-            'affiliate_program' => AffiliateProgram::class,
-            'affiliate_program_creative' => AffiliateProgramCreative::class,
-            'affiliate_program_membership' => AffiliateProgramMembership::class,
-            'affiliate_program_tier' => AffiliateProgramTier::class,
-            'affiliate_rank' => AffiliateRank::class,
-            'affiliate_rank_history' => AffiliateRankHistory::class,
-            'affiliate_support_message' => AffiliateSupportMessage::class,
-            'affiliate_support_ticket' => AffiliateSupportTicket::class,
-            'affiliate_tax_document' => AffiliateTaxDocument::class,
-            'affiliate_touchpoint' => AffiliateTouchpoint::class,
-            'affiliate_volume_tier' => AffiliateVolumeTier::class,
-        ]);
     }
 
     /**
@@ -320,16 +242,5 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
         return isset($providers['AIArmada\AffiliateNetwork\AffiliateNetworkServiceProvider'])
             && config('affiliate-network.checkout.enabled', false)
             && config('affiliate-network.checkout.listen_for_orders', true);
-    }
-
-    private function moduleClass(string $feature): string
-    {
-        return __NAMESPACE__ . '\\Features\\' . $feature . '\\FeatureModule';
-    }
-
-    /** @return array{features: array<string, string>, owners: array<string, string>, writes: array<string, list<string>>, extensions: array<string, list<string>>} */
-    private function catalog(): array
-    {
-        return $this->catalog ??= FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__);
     }
 }

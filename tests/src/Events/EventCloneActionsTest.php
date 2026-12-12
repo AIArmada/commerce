@@ -19,7 +19,6 @@ use AIArmada\Events\Features\Catalog\Models\EventMaterial;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
-use AIArmada\Events\Platform\ExtensionRegistry;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -508,12 +507,7 @@ it('rolls back the cloned event if a scope extension fails', function (): void {
     $event = Event::factory()->create();
     $cloner = Mockery::mock(EventScopeCloner::class);
     $cloner->shouldReceive('cloneForScope')->once()->andThrow(new RuntimeException('Extension failed'));
-    app()->instance(EventScopeCloner::class, $cloner);
-
-    $registry = new ExtensionRegistry(app(), [
-        'events.clone-scope' => [EventScopeCloner::class],
-    ]);
-    app()->instance(ExtensionRegistry::class, $registry);
+    app()->when(CloneEventContentsAction::class)->needs('$cloners')->give(fn (): array => [$cloner]);
     app()->forgetInstance(EventCloneService::class);
     $service = app(EventCloneService::class);
 

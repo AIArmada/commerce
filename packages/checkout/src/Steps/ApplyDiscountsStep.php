@@ -160,13 +160,7 @@ final class ApplyDiscountsStep extends AbstractCheckoutStep
                 return;
             }
 
-            $resolvedCartManager = app(CartManagerInterface::class);
-
-            if (! $resolvedCartManager instanceof CartManagerInterface) {
-                return;
-            }
-
-            $cartManager = $resolvedCartManager;
+            $cartManager = app(CartManagerInterface::class);
         }
 
         $cart = $cartManager->getById($session->cart_id);

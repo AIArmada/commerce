@@ -74,8 +74,8 @@ final readonly class EnsureCheckoutOfferProduct
 
             if (($offer->minimumOnHand ?? 0) > 0
                 && config('checkout.integrations.inventory.enabled', false)
-                && class_exists(InventoryService::class)
-                && class_exists(InventoryLevel::class)
+                && \class_exists(InventoryService::class)
+                && \class_exists(InventoryLevel::class)
                 && Schema::hasTable((new InventoryLevel)->getTable())) {
                 app(InventoryService::class)->bootstrapAtDefault($product, $offer->minimumOnHand, $offer->inventoryReason, $offer->inventoryNote);
             }

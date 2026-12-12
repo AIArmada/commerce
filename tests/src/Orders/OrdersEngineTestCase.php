@@ -88,12 +88,12 @@ abstract class OrdersEngineTestCase extends Orchestra
         ];
     }
 
-    /** Select the opt-in isolated PostgreSQL engine; call first in each engine test. */
+    /** Select the isolated PostgreSQL engine; call first in each engine test. */
     protected function useEngine(): void
     {
         $params = $this->engineParams();
         if ($params['database'] === '') {
-            $this->markTestSkipped('Orders PostgreSQL engine unverified: set ORDERS_ENGINE_PGSQL_DATABASE to a disposable ordeng_ database.');
+            throw new RuntimeException('Orders PostgreSQL engine unverified: set ORDERS_ENGINE_PGSQL_DATABASE to a disposable ordeng_ database.');
         }
 
         $this->assertDisposableEngineDatabase($params['database']);

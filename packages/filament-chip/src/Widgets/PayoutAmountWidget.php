@@ -58,9 +58,7 @@ final class PayoutAmountWidget extends ChartWidget
         $end = CarbonImmutable::now()->endOfDay();
 
         $daily = tap(SendInstruction::query(), function ($query): void {
-            if (method_exists($query->getModel(), 'scopeForOwner')) {
-                $query->forOwner();
-            }
+            $query->forOwner();
         })
             ->where('state', 'completed')
             ->whereBetween('created_at', [$start, $end])

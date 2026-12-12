@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function (): void {
-    Cache::forget('aiarmada.addressing.onemap.token');
+    config()->set('cache.default', 'array');
+    Cache::store('array')->flush();
     config()->set('addressing.onemap.email', 'test@example.com');
     config()->set('addressing.onemap.password', 'secret');
     config()->set('addressing.onemap.retries', 1);
@@ -128,4 +129,73 @@ it('throws when authentication fails', function (): void {
 
     expect(fn (): array => app(OneMapClient::class)->search('569933'))
         ->toThrow(OneMapException::class, 'authentication failed');
+});
+
+it('isolates cached tokens by endpoint and credentials and rejects missing credentials even on a warm cache', function (): void {
+    $authCalls = 0;
+
+    Http::fake([
+        '*/auth/post/getToken' => function () use (&$authCalls) {
+            $authCalls++;
+
+            return Http::response(['access_token' => 'token-' . $authCalls, 'expiry_timestamp' => (string) (time() + 86400)], 200);
+        },
+        '*common/elastic/search*' => Http::response(oneMapSearchResults(), 200),
+    ]);
+
+    $client = app(OneMapClient::class);
+    config()->set('addressing.onemap.base_url', 'https://first.example/api');
+    $client->search('569933');
+    config()->set('addressing.onemap.base_url', 'https://second.example/api');
+    $client->search('569933');
+    config()->set('addressing.onemap.email', 'another@example.com');
+    $client->search('569933');
+    config()->set('addressing.onemap.password', 'rotated-secret');
+    $client->search('569933');
+    $client->search('569933');
+
+    expect($authCalls)->toBe(4);
+    Http::assertSent(fn ($request): bool => str_starts_with($request->url(), 'https://first.example/api/common/elastic/search')
+        && $request->hasHeader('Authorization', 'Bearer token-1'));
+    foreach ([2, 3, 4] as $number) {
+        Http::assertSent(fn ($request): bool => str_starts_with($request->url(), 'https://second.example/api/common/elastic/search')
+            && $request->hasHeader('Authorization', 'Bearer token-' . $number));
+    }
+    Http::assertNotSent(fn ($request): bool => str_starts_with($request->url(), 'https://second.example/')
+        && $request->hasHeader('Authorization', 'Bearer token-1'));
+
+    config()->set('addressing.onemap.password', null);
+    expect(fn (): array => $client->search('569933'))->toThrow(OneMapException::class, 'not configured')
+        ->and($authCalls)->toBe(4);
+});
+
+it('does not evict a refreshed token when a delayed unauthorized response arrives', function (): void {
+    $authCalls = 0;
+    $oldSearches = 0;
+
+    Http::fake([
+        '*/auth/post/getToken' => function () use (&$authCalls) {
+            $authCalls++;
+
+            return Http::response(['access_token' => 'token-' . $authCalls, 'expiry_timestamp' => (string) (time() + 86400)], 200);
+        },
+        '*common/elastic/search*' => function ($request) use (&$oldSearches) {
+            if ($request->hasHeader('Authorization', 'Bearer token-1')) {
+                $oldSearches++;
+
+                if ($oldSearches === 1) {
+                    expect(app(OneMapClient::class)->search('569933'))->toHaveCount(1);
+                }
+
+                return Http::response([], 401);
+            }
+
+            return Http::response(oneMapSearchResults(), 200);
+        },
+    ]);
+
+    expect(app(OneMapClient::class)->search('569933'))->toHaveCount(1)
+        ->and($authCalls)->toBe(2)
+        ->and($oldSearches)->toBe(2);
+    Http::assertNotSent(fn ($request): bool => $request->hasHeader('Authorization', 'Bearer token-3'));
 });

@@ -30,7 +30,7 @@ final class SyncTrackingAction
             ->modalDescription('This will fetch the latest tracking information from J&T Express. Continue?')
             ->modalSubmitActionLabel('Sync Now')
             ->action(function (JntOrder $record): void {
-                if (Filament::auth()?->user() === null) {
+                if (Filament::auth()->user() === null) {
                     Notification::make()
                         ->title('Authentication Required')
                         ->body('Please sign in to sync tracking.')

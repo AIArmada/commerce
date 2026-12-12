@@ -1,10 +1,8 @@
 {
     "schema": 1,
     "name": "Snapshots",
-    "owns": {},
-    "extensions": {
-        "admin.panel.contributions": [
-            "AIArmada\\FilamentContacting\\Features\\Snapshots\\Extensions\\AdminPanelContribution"
-        ]
-    }
+    "owns": [],
+    "exports": [
+        "FeatureServiceProvider.php"
+    ]
 }

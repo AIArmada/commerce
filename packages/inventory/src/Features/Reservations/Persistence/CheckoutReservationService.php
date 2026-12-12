@@ -505,7 +505,7 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
 
             $class = Relation::getMorphedModel($line->inventoryableType) ?? $line->inventoryableType;
 
-            if (! is_string($class) || ! $this->isAllowedInventoryableClass($class)) {
+            if (! $this->isAllowedInventoryableClass($class)) {
                 return null;
             }
 
@@ -574,7 +574,7 @@ final class CheckoutReservationService implements CheckoutReservationServiceInte
             return true;
         }
 
-        return interface_exists('AIArmada\\Products\\Contracts\\Inventoryable')
+        return \interface_exists('AIArmada\\Products\\Contracts\\Inventoryable')
             && is_a($class, 'AIArmada\\Products\\Contracts\\Inventoryable', true);
     }
 }

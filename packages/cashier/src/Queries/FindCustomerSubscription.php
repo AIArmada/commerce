@@ -40,7 +40,7 @@ final class FindCustomerSubscription
             return $subscription === null ? null : UnifiedSubscription::fromStripe($subscription);
         }
 
-        if ($gateway === 'chip' && class_exists(CashierChip::class) && Str::isUuid($id)) {
+        if ($gateway === 'chip' && \class_exists(CashierChip::class) && Str::isUuid($id)) {
             $model = CashierChip::$subscriptionModel;
             $subscription = OwnerScopedQuery::apply($model::query())
                 ->with(['billable', 'items'])

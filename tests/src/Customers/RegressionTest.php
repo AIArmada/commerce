@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeKey;
 use AIArmada\Contacting\Data\ContactMethodData;
 use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
+use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
 use AIArmada\Customers\Enums\CustomerStatus;
 use AIArmada\Customers\Features\Identity\Actions\CreateCustomer;
 use AIArmada\Customers\Features\Identity\Actions\DeleteCustomer;
@@ -957,6 +958,24 @@ it('rolls back customer deletion when a dependent deletion is vetoed', function 
 
     expect(Customer::query()->whereKey($customer->getKey())->exists())->toBeTrue()
         ->and(ContactMethod::query()->whereKey($contact->getKey())->exists())->toBeTrue();
+});
+
+it('rolls back customer deletion and contact cleanup when social profile deletion is vetoed', function (): void {
+    $customer = createRegressionTestCustomer(['first_name' => 'Social', 'last_name' => 'Veto']);
+    $contact = $customer->addContactMethod(ContactMethodData::email('social-veto@example.com'));
+    $social = $customer->socialProfiles()->create([
+        'platform' => 'x',
+        'handle' => 'social-veto',
+    ]);
+
+    SocialProfile::deleting(static fn (SocialProfile $record): bool => $record->getKey() !== $social->getKey());
+
+    expect(fn () => app(DeleteCustomer::class)->execute($customer))
+        ->toThrow(RuntimeException::class, 'Contact cascade deletion was cancelled.');
+
+    expect(Customer::query()->whereKey($customer->getKey())->exists())->toBeTrue()
+        ->and(ContactMethod::query()->whereKey($contact->getKey())->exists())->toBeTrue()
+        ->and(SocialProfile::query()->whereKey($social->getKey())->exists())->toBeTrue();
 });
 
 it('rejects merging customers with an orphaned owner instead of switching to global scope', function (): void {

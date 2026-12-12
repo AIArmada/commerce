@@ -1,0 +1,9 @@
+{
+    "name": "aiarmada/commerce-policy-fixture",
+    "autoload": {
+        "psr-4": {
+            "AIArmada\\Jnt\\": "packages/jnt/src/",
+            "AIArmada\\Shipping\\": "packages/shipping/src/"
+        }
+    }
+}

@@ -19,6 +19,7 @@ use AIArmada\Contacting\Features\SocialProfiles\Actions\MoveSocialProfileAction;
 use AIArmada\Contacting\Features\SocialProfiles\Actions\UpdateSocialProfileAction;
 use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
+use AIArmada\Contacting\Support\ContactingModelReferenceGuard;
 use AIArmada\Contacting\Support\NormalizesUrl;
 use AIArmada\Contacting\Support\SocialProfileConfig;
 use AIArmada\Customers\Models\Customer;
@@ -26,6 +27,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class RepairCascadeParent extends Model
@@ -713,3 +715,112 @@ it('applies verification defaults consistently to action and direct model creati
             ->and($record->verified_at !== null)->toBe($verified);
     }
 })->with([true, false]);
+
+it('locks duplicate unscoped cascade references and still rejects missing records', function (): void {
+    $parent = RepairCascadeParent::query()->create(['id' => '018f0000-0000-7000-8000-abcdef123456']);
+    $id = (string) $parent->getKey();
+    $upper = mb_strtoupper($id);
+    $connection = $parent->getConnection();
+    $guard = app(ContactingModelReferenceGuard::class);
+
+    $connection->transaction(function () use ($guard, $connection, $id, $upper): void {
+        $guard->lockForCascade(RepairCascadeParent::class, [$id, $id], $connection);
+        $guard->lockForCascade(RepairCascadeParent::class, [$upper, $id], $connection);
+        $guard->lockForCascade(RepairCascadeParent::class, [...array_fill(0, 201, $upper), $id], $connection);
+
+        expect(fn () => $guard->lockForCascade(RepairCascadeParent::class, [$upper, $id, (string) Str::uuid()], $connection))
+            ->toThrow(InvalidArgumentException::class)
+            ->and(fn () => $guard->lockForCascade(RepairCascadeParent::class, [$id, ' ' . $id], $connection))
+            ->toThrow(InvalidArgumentException::class);
+    });
+
+    expect($parent->refresh()->exists)->toBeTrue();
+});
+
+final class RepairCascadeIntegerParent extends Model
+{
+    use HasUuids;
+
+    protected $guarded = [];
+
+    public function getTable(): string
+    {
+        return 'contacting_repair_integer_parents';
+    }
+
+    public function uniqueIds(): array
+    {
+        return [];
+    }
+}
+
+it('rejects malformed cascade lock elements and integer key coercion', function (): void {
+    Schema::dropIfExists('contacting_repair_integer_parents');
+    Schema::create('contacting_repair_integer_parents', function (Blueprint $table): void {
+        $table->id();
+        $table->timestamps();
+    });
+
+    $parent = RepairCascadeIntegerParent::query()->create(['id' => 7]);
+    $connection = $parent->getConnection();
+    $guard = app(ContactingModelReferenceGuard::class);
+
+    $connection->transaction(function () use ($guard, $connection): void {
+        $guard->lockForCascade(RepairCascadeIntegerParent::class, ['7'], $connection);
+
+        foreach ([7, null, false, [], '7garbage', '7.0', '7e0', '9223372036854775808', ' 7', (string) Str::uuid()] as $invalid) {
+            expect(fn () => $guard->lockForCascade(RepairCascadeIntegerParent::class, [$invalid], $connection))
+                ->toThrow(InvalidArgumentException::class);
+        }
+
+        $guard->lockForCascade(RepairCascadeIntegerParent::class, ['7', '+007'], $connection);
+    });
+});
+
+it('rejects non-string cascade lock elements before UUID validation', function (): void {
+    $parent = RepairCascadeParent::query()->create();
+    $guard = app(ContactingModelReferenceGuard::class);
+
+    expect(fn () => $guard->lockForCascade(RepairCascadeParent::class, [7], $parent->getConnection()))
+        ->toThrow(InvalidArgumentException::class);
+});
+
+final class RepairCascadeStringParent extends Model
+{
+    protected $guarded = [];
+
+    public function getTable(): string
+    {
+        return 'contacting_repair_string_parents';
+    }
+
+    public function getKeyType(): string
+    {
+        return 'string';
+    }
+
+    public function getIncrementing(): bool
+    {
+        return false;
+    }
+}
+
+it('preserves case-sensitive non-UUID keys during cascade locking', function (): void {
+    Schema::dropIfExists('contacting_repair_string_parents');
+    Schema::create('contacting_repair_string_parents', function (Blueprint $table): void {
+        $table->string('id')->primary();
+        $table->timestamps();
+    });
+
+    $parent = RepairCascadeStringParent::query()->create(['id' => 'ABC']);
+    RepairCascadeStringParent::query()->create(['id' => 'abc']);
+    $connection = $parent->getConnection();
+    $guard = app(ContactingModelReferenceGuard::class);
+
+    $connection->transaction(function () use ($guard, $connection): void {
+        $guard->lockForCascade(RepairCascadeStringParent::class, ['ABC', 'abc'], $connection);
+
+        expect(fn () => $guard->lockForCascade(RepairCascadeStringParent::class, ['AbC'], $connection))
+            ->toThrow(InvalidArgumentException::class);
+    });
+});

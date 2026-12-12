@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates;
 
 use AIArmada\FilamentAffiliates\Contracts\AdminPanelContribution;
-use AIArmada\FilamentAffiliates\Platform\ExtensionRegistry;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
 use Filament\Widgets\Widget;
@@ -83,7 +82,7 @@ final class FilamentAffiliatesPlugin implements Plugin
     private function contributions(): array
     {
         $contributions = array_values(array_filter(
-            app(ExtensionRegistry::class)->resolve('admin.panel.contributions', AdminPanelContribution::class),
+            iterator_to_array(app()->tagged(AdminPanelContribution::class), false),
             static fn (object $value): bool => $value instanceof AdminPanelContribution,
         ));
 

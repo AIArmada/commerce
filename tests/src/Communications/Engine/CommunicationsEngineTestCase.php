@@ -14,6 +14,7 @@ use Livewire\LivewireServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 use PDO;
 use PDOException;
+use RuntimeException;
 use Throwable;
 
 abstract class CommunicationsEngineTestCase extends Orchestra
@@ -72,7 +73,7 @@ abstract class CommunicationsEngineTestCase extends Orchestra
         $params = $this->engineParams();
 
         if ($params['database'] === '') {
-            $this->markTestSkipped('Communications PostgreSQL engine unverified: set COMMUNICATIONS_ENGINE_PGSQL_DATABASE to a disposable comeng_ database.');
+            throw new RuntimeException('Communications PostgreSQL engine unverified: set COMMUNICATIONS_ENGINE_PGSQL_DATABASE to a disposable comeng_ database.');
         }
 
         $this->assertDisposableEngineDatabase($params['database']);

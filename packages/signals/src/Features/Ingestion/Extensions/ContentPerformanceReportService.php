@@ -155,13 +155,15 @@ final class ContentPerformanceReportService implements ContentPerformanceReportR
         $views = (int) ($row->views ?? 0);
         $conversions = (int) ($row->conversions ?? 0);
 
+        $trackedProperty = $row->getRelationValue('trackedProperty');
+
         return [
             'tracked_property_id' => (string) $row->tracked_property_id,
             'content_path' => (string) ($row->content_path ?? '/'),
             'views' => $views,
             'conversions' => $conversions,
             'revenue_minor' => (int) ($row->revenue_minor ?? 0),
-            'currency' => SignalCurrency::code($row->trackedProperty?->currency),
+            'currency' => SignalCurrency::code($trackedProperty instanceof TrackedProperty ? $trackedProperty->currency : null),
             'visitors' => (int) ($row->visitors ?? 0),
             'converted_visitors' => (int) ($row->converted_visitors ?? 0),
             'conversion_rate' => ReportActor::conversionRate((int) ($row->converted_visitors ?? 0), (int) ($row->visitors ?? 0)),

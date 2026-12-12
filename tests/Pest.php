@@ -17,6 +17,7 @@ use AIArmada\Commerce\Tests\Addressing\AddressingGeographyDataTestCase;
 use AIArmada\Commerce\Tests\Addressing\AddressingGeographyTestCase;
 use AIArmada\Commerce\Tests\Addressing\ReferenceExportTestCase;
 use AIArmada\Commerce\Tests\AffiliateNetwork\AffiliateNetworkTestCase;
+use AIArmada\Commerce\Tests\AffiliateNetwork\OfferDealTransactionTestCase;
 use AIArmada\Commerce\Tests\Affiliates\AffiliatesTestCase;
 use AIArmada\Commerce\Tests\Affiliates\Engine\AffiliatesEngineTestCase;
 use AIArmada\Commerce\Tests\Authz\AuthzTestCase;
@@ -26,10 +27,12 @@ use AIArmada\Commerce\Tests\Chip\ChipContainerTestCase;
 use AIArmada\Commerce\Tests\Chip\ChipDatabaseTestCase;
 use AIArmada\Commerce\Tests\Communications\CommunicationsTestCase;
 use AIArmada\Commerce\Tests\Communications\Engine\CommunicationsEngineTestCase;
+use AIArmada\Commerce\Tests\Communications\FencingTransactionTestCase;
 use AIArmada\Commerce\Tests\CompositeCheckout\CompositeCheckoutTestCase;
 use AIArmada\Commerce\Tests\ContainerTestCase;
 use AIArmada\Commerce\Tests\Customers\CustomersTestCase;
 use AIArmada\Commerce\Tests\Docs\DocsTestCase;
+use AIArmada\Commerce\Tests\Docs\DocumentDeletionTransactionTestCase;
 use AIArmada\Commerce\Tests\Engagement\EngagementTestCase;
 use AIArmada\Commerce\Tests\Events\EventsTestCase;
 use AIArmada\Commerce\Tests\Feedback\FeedbackTestCase;
@@ -85,7 +88,6 @@ $pureUnitTests = [
     __DIR__ . '/src/Cart/Unit/Contracts/ContractsTest.php',
     __DIR__ . '/src/Cart/Unit/Exceptions/UnknownModelExceptionTest.php',
     __DIR__ . '/src/Chip/Arch/PackageArchTest.php',
-    __DIR__ . '/src/Chip/Feature/DuneFeatureCatalogTest.php',
     __DIR__ . '/src/CommerceSupport/Architecture/CommerceSupportArchitectureTest.php',
     __DIR__ . '/src/Chip/Unit/ChipPaymentStatusMapperTest.php',
     __DIR__ . '/src/Chip/Unit/Data/BankAccountDataObjectTest.php',
@@ -149,6 +151,7 @@ $containerTests = [
 ];
 
 $chipContainerTests = [
+    __DIR__ . '/src/Chip/Feature/NativeFeatureProviderTest.php',
     __DIR__ . '/src/Chip/Feature/CollectOperationBindingsTest.php',
     __DIR__ . '/src/Chip/Feature/PackageBootstrapTest.php',
     __DIR__ . '/src/Chip/Unit/Builders/PurchaseBuilderInterfaceTest.php',
@@ -229,7 +232,9 @@ pest()->extend(AuthzTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__
 
 pest()->extend(CheckoutTestCase::class)->in('src/Checkout/*Test.php');
 
-pest()->extend(DocsTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Docs', $lightweightTests));
+pest()->extend(DocsTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Docs', [...$lightweightTests, __DIR__ . '/src/Docs/Feature/DocumentDeletionTransactionTest.php']));
+
+pest()->extend(DocumentDeletionTransactionTestCase::class)->in('src/Docs/Feature/DocumentDeletionTransactionTest.php');
 
 pest()->extend(EventsTestCase::class)->in('src/Events');
 
@@ -249,7 +254,9 @@ pest()->extend(PromotionsTestCase::class)->in(...commerceDatabaseHarnessPaths(__
 
 pest()->extend(ShippingTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/Shipping', $lightweightTests));
 
-pest()->extend(CommunicationsTestCase::class)->in(...commerceHarnessTestFiles(__DIR__ . '/src/Communications/*Test.php', $filamentIntegrationTests));
+pest()->extend(CommunicationsTestCase::class)->in(...commerceHarnessTestFiles(__DIR__ . '/src/Communications/*Test.php', [...$filamentIntegrationTests, __DIR__ . '/src/Communications/FencingTransactionTest.php']));
+
+pest()->extend(FencingTransactionTestCase::class)->in('src/Communications/FencingTransactionTest.php');
 
 pest()->extend(LinksTestCase::class)->in('src/Links');
 
@@ -281,7 +288,9 @@ pest()->extend(CartEngineTestCase::class)->in('src/Cart/Feature/Engine');
 
 pest()->extend(CommunicationsEngineTestCase::class)->in('src/Communications/Engine');
 
-pest()->extend(AffiliateNetworkTestCase::class)->in('src/AffiliateNetwork');
+pest()->extend(AffiliateNetworkTestCase::class)->in(...commerceDatabaseHarnessPaths(__DIR__ . '/src/AffiliateNetwork', [__DIR__ . '/src/AffiliateNetwork/OfferDealTransactionTest.php']));
+
+pest()->extend(OfferDealTransactionTestCase::class)->in('src/AffiliateNetwork/OfferDealTransactionTest.php');
 
 pest()->extend(AffiliatesTestCase::class)->in(
     'src/Affiliates/Feature',

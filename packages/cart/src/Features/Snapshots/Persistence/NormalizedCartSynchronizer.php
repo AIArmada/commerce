@@ -131,13 +131,13 @@ class NormalizedCartSynchronizer
         ]);
         $cartModel->save();
 
-        if (! $itemsDirty && ! $isNew && $items->isEmpty() && $this->hasChildRows(CartSnapshotItem::class, $cartModel)) {
+        if (! $itemsDirty && $items->isEmpty() && $this->hasChildRows(CartSnapshotItem::class, $cartModel)) {
             $itemsDirty = true;
         }
 
         $cleanupCartLevelConditions = false;
 
-        if (! $conditionsDirty && ! $isNew && $conditions->isEmpty() && $this->hasCartLevelChildRows($cartModel)) {
+        if (! $conditionsDirty && $conditions->isEmpty() && $this->hasCartLevelChildRows($cartModel)) {
             $cleanupCartLevelConditions = true;
         }
 
@@ -388,8 +388,6 @@ class NormalizedCartSynchronizer
         $persistedIds = [];
 
         foreach ($items as $item) {
-            \assert($item instanceof BaseCartItem);
-
             $attributes = $item->attributes->toArray();
             $conditions = $item->conditions->isEmpty() ? null : $item->conditions->toArray();
 
@@ -454,13 +452,10 @@ class NormalizedCartSynchronizer
         $now = CarbonImmutable::now();
 
         foreach ($conditions as $condition) {
-            \assert($condition instanceof BaseCartCondition);
             $this->queueConditionRow($rows, $persistedIds, $existing, $cartModel, $condition, null, null, $now);
         }
 
         foreach ($originalItems as $item) {
-            \assert($item instanceof BaseCartItem);
-
             if (! isset($itemIds[$item->id])) {
                 continue;
             }

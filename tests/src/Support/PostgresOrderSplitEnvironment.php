@@ -84,11 +84,6 @@ final class PostgresOrderSplitEnvironment
         );
     }
 
-    public static function skipUnlessEnabled(): bool
-    {
-        return getenv('ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY') === 'true';
-    }
-
     /**
      * @return array<string, mixed>
      */

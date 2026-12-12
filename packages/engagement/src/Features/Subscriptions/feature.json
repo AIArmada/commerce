@@ -1,10 +1,13 @@
 {
     "schema": 1,
     "name": "Subscriptions",
-    "owns": {
-        "table:subscriptions": [
-            "AIArmada\\Engagement\\Features\\Subscriptions\\Actions\\ManageSubscriptionsAction"
-        ]
-    },
-    "extensions": {}
+    "owns": [
+        "table:subscriptions"
+    ],
+    "exports": [
+        "Actions/ManageSubscriptionsAction.php",
+        "FeatureServiceProvider.php",
+        "Models/Subscription.php",
+        "EntryPoints/Commands/MatchSubscriptionsCommand.php"
+    ]
 }

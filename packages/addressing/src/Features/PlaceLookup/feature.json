@@ -1,6 +1,8 @@
 {
-  "schema": 1,
-  "name": "PlaceLookup",
-  "owns": {},
-  "extensions": {}
+    "schema": 1,
+    "name": "PlaceLookup",
+    "owns": [],
+    "exports": [
+        "FeatureServiceProvider.php"
+    ]
 }

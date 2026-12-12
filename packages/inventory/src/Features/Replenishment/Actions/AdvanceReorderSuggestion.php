@@ -8,8 +8,9 @@ use AIArmada\Inventory\Enums\ReorderSuggestionStatus;
 use AIArmada\Inventory\Features\Replenishment\Models\InventoryReorderSuggestion;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Connection;
 use InvalidArgumentException;
+use LogicException;
 
 final readonly class AdvanceReorderSuggestion
 {
@@ -19,7 +20,7 @@ final readonly class AdvanceReorderSuggestion
             throw new InvalidArgumentException('Order ID must not be empty.');
         }
 
-        return DB::transaction(function () use ($suggestion, $orderId): bool {
+        return $this->connection($suggestion)->transaction(function () use ($suggestion, $orderId): bool {
             $locked = $this->lock($suggestion);
 
             return $locked->status === ReorderSuggestionStatus::Approved && $locked->update([
@@ -32,7 +33,7 @@ final readonly class AdvanceReorderSuggestion
 
     public function markReceived(InventoryReorderSuggestion $suggestion): bool
     {
-        return DB::transaction(function () use ($suggestion): bool {
+        return $this->connection($suggestion)->transaction(function () use ($suggestion): bool {
             $locked = $this->lock($suggestion);
 
             return $locked->status === ReorderSuggestionStatus::Ordered && $locked->update([
@@ -43,7 +44,7 @@ final readonly class AdvanceReorderSuggestion
 
     public function expire(InventoryReorderSuggestion $suggestion, ?CarbonImmutable $cutoff = null): bool
     {
-        return DB::transaction(function () use ($suggestion, $cutoff): bool {
+        return $this->connection($suggestion)->transaction(function () use ($suggestion, $cutoff): bool {
             $locked = $this->lock($suggestion);
 
             if ($cutoff !== null && ($locked->created_at === null || $locked->created_at >= $cutoff)) {
@@ -56,9 +57,20 @@ final readonly class AdvanceReorderSuggestion
         }, 3);
     }
 
+    private function connection(InventoryReorderSuggestion $suggestion): Connection
+    {
+        $connection = (new InventoryReorderSuggestion)->getConnection();
+
+        if ($suggestion->getConnection() !== $connection) {
+            throw new LogicException('Reorder suggestion transitions require the configured inventory connection.');
+        }
+
+        return $connection;
+    }
+
     private function lock(InventoryReorderSuggestion $suggestion): InventoryReorderSuggestion
     {
-        return InventoryOwnerScope::forMutation(InventoryReorderSuggestion::query())
+        return InventoryOwnerScope::forMutation($suggestion->newQuery())
             ->whereKey($suggestion->getKey())
             ->lockForUpdate()
             ->firstOrFail();

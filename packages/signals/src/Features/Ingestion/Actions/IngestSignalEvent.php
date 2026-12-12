@@ -149,7 +149,7 @@ final readonly class IngestSignalEvent
                         if ($session->ended_at === null || $occurredAt->greaterThanOrEqualTo($session->ended_at)) {
                             $session->exit_path = $payload['path'] ?? $session->exit_path;
                             $session->ended_at = $occurredAt;
-                            $session->duration_milliseconds = max(0, (int) ($session->started_at?->diffInMilliseconds($occurredAt) ?? 0));
+                            $session->duration_milliseconds = max(0, (int) $session->started_at->diffInMilliseconds($occurredAt));
                         }
 
                         $session->active_duration_milliseconds = (int) $session->active_duration_milliseconds + $activeDuration;

@@ -1,13 +1,11 @@
 {
-  "schema": 1,
-  "name": "ScopedCapacity",
-  "owns": {
-    "table:inventory_capacity_pools": [
-      "AIArmada\\Inventory\\Features\\ScopedCapacity\\Persistence\\ScopedCapacityReservations"
+    "schema": 1,
+    "name": "ScopedCapacity",
+    "owns": [
+        "table:inventory_capacity_pools",
+        "table:inventory_capacity_holds"
     ],
-    "table:inventory_capacity_holds": [
-      "AIArmada\\Inventory\\Features\\ScopedCapacity\\Persistence\\ScopedCapacityReservations"
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  },
-  "extensions": {}
 }

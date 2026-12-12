@@ -15,7 +15,6 @@ use AIArmada\Inventory\Database\Factories\InventoryLocationFactory;
 use AIArmada\Inventory\Enums\TemperatureZone;
 use AIArmada\Inventory\Features\Stock\Models\Concerns\HasLocationHierarchy;
 use AIArmada\Inventory\Features\Stock\Persistence\LocationTreeService;
-use AIArmada\Inventory\Platform\ExtensionRegistry;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -408,7 +407,7 @@ final class InventoryLocation extends Model implements Auditable
             return true;
         }
 
-        foreach (app(ExtensionRegistry::class)->resolve('stock.location-references', LocationReferenceCheck::class) as $check) {
+        foreach (app()->tagged(LocationReferenceCheck::class) as $check) {
             if ($check instanceof LocationReferenceCheck && $check->exists((string) $id)) {
                 return true;
             }

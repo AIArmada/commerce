@@ -289,6 +289,11 @@ class TaxZone extends TaxZoneDeletionModel implements Auditable
 
         $resolver = app(TaxZoneResolverInterface::class);
 
+        self::clearResolverCacheFor($resolver);
+    }
+
+    private static function clearResolverCacheFor(mixed $resolver): void
+    {
         if ($resolver instanceof TaxZoneResolverCacheInterface) {
             $resolver->clearCache();
         }

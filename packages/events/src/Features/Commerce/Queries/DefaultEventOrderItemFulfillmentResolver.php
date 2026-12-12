@@ -34,7 +34,7 @@ final class DefaultEventOrderItemFulfillmentResolver implements EventOrderItemFu
             'event_id' => $item->eventId,
             'event_occurrence_id' => $summary?->occurrenceId,
             'ticket_type_id' => $item->ticketTypeId,
-            'participants' => array_values(array_map(
+            'participants' => array_map(
                 static fn (EventRegistrationParticipantData $participant): array => array_filter([
                     'name' => $participant->name,
                     'email' => $participant->email,
@@ -42,7 +42,7 @@ final class DefaultEventOrderItemFulfillmentResolver implements EventOrderItemFu
                     'is_primary' => $participant->isPrimary,
                 ], static fn (mixed $value): bool => $value !== null),
                 $participants,
-            )),
+            ),
         ];
     }
 }

@@ -31,7 +31,7 @@ final readonly class PinnedPageMarkupFetcher implements PageMarkupFetcher
             return null;
         }
 
-        $contentType = mb_strtolower((string) ($response->header('Content-Type') ?? ''));
+        $contentType = mb_strtolower((string) $response->header('Content-Type'));
 
         if ($contentType !== '' && ! str_contains($contentType, 'text/html')) {
             return null;

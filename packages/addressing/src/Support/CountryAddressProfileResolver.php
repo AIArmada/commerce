@@ -322,7 +322,7 @@ final class CountryAddressProfileResolver
             }
         }
 
-        $levels = array_values($definition['hierarchy']->levels);
+        $levels = $definition['hierarchy']->levels;
         $position = null;
 
         foreach ($levels as $index => $level) {
@@ -475,7 +475,7 @@ final class CountryAddressProfileResolver
             }
         }
 
-        $levels = array_values($definition['hierarchy']->levels);
+        $levels = $definition['hierarchy']->levels;
         $position = null;
 
         foreach ($levels as $index => $level) {
@@ -723,7 +723,7 @@ final class CountryAddressProfileResolver
         $changedPosition = null;
         $candidatePosition = null;
 
-        foreach (array_values($definition['hierarchy']->levels) as $index => $level) {
+        foreach ($definition['hierarchy']->levels as $index => $level) {
             if ($level->key === $changed['level']->key) {
                 $changedPosition = $index;
             }
@@ -829,7 +829,7 @@ final class CountryAddressProfileResolver
             },
         );
 
-        return is_array($types) ? $types : [];
+        return $types;
     }
 
     private function areaTypeLabel(?CountryAddressProfile $profile, ?string $stateCode, string $type): string
@@ -837,7 +837,7 @@ final class CountryAddressProfileResolver
         if ($profile instanceof CountryAreaTypeLabelProvider) {
             if ($stateCode !== null) {
                 foreach ($profile->stateAreaTypeLabels() as $override) {
-                    if (($override['state_code'] ?? null) === $stateCode && isset($override['type_labels'][$type])) {
+                    if ($override['state_code'] === $stateCode && isset($override['type_labels'][$type])) {
                         return $override['type_labels'][$type];
                     }
                 }

@@ -43,7 +43,9 @@ final readonly class SaveExperiment
                 $record->owner_id = $property->owner_id !== null ? (string) $property->owner_id : null;
             }
 
-            if (! is_string($record->slug) || $record->slug === '') {
+            $slug = $record->getAttribute('slug');
+
+            if (! is_string($slug) || $slug === '') {
                 $record->slug = Str::slug((string) ($data['name'] ?? 'experiment'));
             }
 

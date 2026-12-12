@@ -59,7 +59,7 @@ final class ValidatePromoCodeAction
     /** @param array<string, mixed>|Cart $context */
     private function validateVoucher(string $code, array | Cart $context, int $subtotal, string $currency, ?string &$voucherFailure): ?PromoCodeValidationResult
     {
-        if (! interface_exists(VoucherServiceInterface::class)) {
+        if (! \interface_exists(VoucherServiceInterface::class)) {
             return null;
         }
 
@@ -112,7 +112,7 @@ final class ValidatePromoCodeAction
     /** @param array<string, mixed>|Cart $context */
     private function validatePromotion(string $code, array | Cart $context, int $subtotal, string $currency): ?PromoCodeValidationResult
     {
-        if (! interface_exists(PromotionServiceInterface::class)) {
+        if (! \interface_exists(PromotionServiceInterface::class)) {
             return null;
         }
 

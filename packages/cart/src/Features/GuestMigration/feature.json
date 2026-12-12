@@ -1,6 +1,9 @@
 {
-  "schema": 1,
-  "name": "GuestMigration",
-  "owns": {},
-  "extensions": {}
+    "schema": 1,
+    "name": "GuestMigration",
+    "owns": [],
+    "exports": [
+        "FeatureServiceProvider.php",
+        "Services/CartMigrationService.php"
+    ]
 }

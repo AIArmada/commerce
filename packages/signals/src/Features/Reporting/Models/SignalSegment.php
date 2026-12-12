@@ -159,15 +159,21 @@ final class SignalSegment extends Model implements Auditable
             throw new InvalidArgumentException('Invalid behavioral cohort definition.');
         }
 
-        if ($segment->membership_type === 'cohort' && ($segment->conditions === null || $segment->conditions === [])) {
+        $conditions = $segment->getAttribute('conditions');
+
+        if ($segment->membership_type === 'cohort' && ($conditions === null || $conditions === [])) {
             throw new InvalidArgumentException('A behavioral cohort requires at least one event condition.');
         }
 
-        if ($segment->conditions === null) {
+        if ($conditions === null) {
             return;
         }
 
-        foreach ($segment->conditions as $index => $condition) {
+        if (! is_array($conditions)) {
+            throw new InvalidArgumentException('Invalid signal segment conditions: expected an array of conditions.');
+        }
+
+        foreach ($conditions as $index => $condition) {
             if (! is_array($condition)) {
                 throw new InvalidArgumentException("Invalid signal segment condition at index {$index}: each condition must be an array.");
             }

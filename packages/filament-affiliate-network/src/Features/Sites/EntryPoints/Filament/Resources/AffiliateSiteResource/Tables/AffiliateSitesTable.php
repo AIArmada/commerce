@@ -5,17 +5,18 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Resources\AffiliateSiteResource\Tables;
 
 use AIArmada\AffiliateNetwork\Data\SiteStatus;
-use AIArmada\AffiliateNetwork\Features\Sites\Actions\AdjustMerchantPrepaidBalance;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\ReinstateSite;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\RejectSite;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\RotateCatalogToken;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\SuspendSite;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\VerifySite;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\VerifySiteByStrategy;
+use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Actions\SyncSiteCatalog;
+use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use Filament\Actions;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -130,8 +131,11 @@ final class AffiliateSitesTable
                             ->required()
                             ->helperText('Positive to top up, negative to debit.'),
                     ])
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (AffiliateSite $record, array $data): void {
-                        $balance = app(AdjustMerchantPrepaidBalance::class)->execute((string) $record->getKey(), (int) $data['delta_minor']);
+                        abort_unless(NetworkAdminAccess::allows(), 403);
+
+                        $balance = app(SitesApi::class)->adjustPrepaidBalance((string) $record->getKey(), (int) $data['delta_minor']);
 
                         Notification::make()
                             ->title('Prepaid balance adjusted')

@@ -19,7 +19,7 @@ final class SyncEventOrderRegistrationsAction
     ) {}
 
     /**
-     * @param  list<string>|null  $registrationIds
+     * @param  list<mixed>|null  $registrationIds
      */
     public function handle(string $orderId, string $orderType, string $eventType, ?array $registrationIds = null): int
     {

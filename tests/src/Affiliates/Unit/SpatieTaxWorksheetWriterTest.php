@@ -328,4 +328,4 @@ test('renders a real private tax worksheet with Browsershot', function (): void 
         ->toContain('not an official IRS filing')
         ->toContain('Synthetic review notes')
         ->not->toContain('123-45-6789');
-})->skip(fn (): bool => getenv('AFFILIATE_REAL_PDF_TEST') !== '1');
+})->group('affiliate-pdf');

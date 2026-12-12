@@ -37,10 +37,6 @@ final class PaymentRequestBuilder
             ? (string) $billable->getKey()
             : (is_string($session->billable_id) ? $session->billable_id : null);
 
-        $billableFrozen = $billable instanceof Model
-            || $billable === null
-            || ($billableType !== null && $billableId !== null);
-
         $processor = $billable !== null ? $this->resolveProcessor($claim) : null;
         $providerDetails = $billable !== null && $processor instanceof ResolvesProviderCustomerDetails
             ? $processor->resolveProviderCustomerDetails($billable, $claim->provider)
@@ -62,7 +58,7 @@ final class PaymentRequestBuilder
 
         if ($customerEmail === null && $billable !== null) {
             $customerEmail = $this->cleanString($providerDetails['email'] ?? null)
-                ?? ($billable instanceof Model ? $this->resolveModelEmail($billable) : null);
+                ?? $this->resolveModelEmail($billable);
         }
 
         $customerPhone = $this->cleanString($billingData['phone'] ?? null)
@@ -70,7 +66,7 @@ final class PaymentRequestBuilder
 
         if ($customerPhone === null && $billable !== null) {
             $customerPhone = $this->cleanString($providerDetails['phone'] ?? null)
-                ?? ($billable instanceof Model ? $this->resolveModelPhone($billable) : null);
+                ?? $this->resolveModelPhone($billable);
         }
 
         $client = [
@@ -115,11 +111,11 @@ final class PaymentRequestBuilder
             billableId: $billableId,
             client: $client,
             clientFrozen: true,
-            providerCustomerId: $billableFrozen && $billable !== null && $processor instanceof ResolvesProviderCustomerInterface
+            providerCustomerId: $billable !== null && $processor instanceof ResolvesProviderCustomerInterface
                 ? $this->cleanString($processor->resolveProviderCustomerId($billable, $session, $claim->provider))
                 : null,
-            providerCustomerFrozen: $billableFrozen,
-            billableFrozen: $billableFrozen,
+            providerCustomerFrozen: true,
+            billableFrozen: true,
         );
     }
 

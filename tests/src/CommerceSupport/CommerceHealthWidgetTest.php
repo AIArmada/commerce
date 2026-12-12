@@ -13,9 +13,7 @@ use Spatie\Health\ResultStores\StoredCheckResults\StoredCheckResult;
 use Spatie\Health\ResultStores\StoredCheckResults\StoredCheckResults;
 
 it('requires explicit ability to view commerce health widget', function (): void {
-    if (! class_exists(Health::class)) {
-        $this->markTestSkipped('Spatie Health is not installed.');
-    }
+    expect(class_exists(Health::class))->toBeTrue();
 
     app()->instance('health', new stdClass);
 
@@ -48,9 +46,7 @@ it('requires explicit ability to view commerce health widget', function (): void
 });
 
 it('resolves the viewer through the filament panel guard when the default guard is empty', function (): void {
-    if (! class_exists(Health::class)) {
-        $this->markTestSkipped('Spatie Health is not installed.');
-    }
+    expect(class_exists(Health::class))->toBeTrue();
 
     app()->instance('health', new stdClass);
 
@@ -78,9 +74,7 @@ it('resolves the viewer through the filament panel guard when the default guard 
 });
 
 it('reads stored health results once per widget instance', function (): void {
-    if (! class_exists(Health::class)) {
-        $this->markTestSkipped('Spatie Health is not installed.');
-    }
+    expect(class_exists(Health::class))->toBeTrue();
 
     app()->instance('health', new stdClass);
 

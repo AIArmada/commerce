@@ -54,3 +54,34 @@ it('produces a concrete curl pin from the exact validated DNS answer', function 
         ->and($target->selectedIp)->toBe('93.184.216.34')
         ->and($target->curlResolveEntry())->toBe('hooks.example:443:93.184.216.34');
 });
+
+it('does not transmit a webhook without a persisted delivery claim', function (int $attempts): void {
+    config(['affiliates.events.dispatch_webhooks' => true]);
+    $delivery = AffiliateWebhookDelivery::query()->create([
+        'event_id' => (string) Str::uuid(),
+        'event_type' => 'conversion',
+        'destination_key' => hash('sha256', 'https://hooks.example/webhook'),
+        'endpoint' => 'https://hooks.example/webhook',
+        'headers' => [],
+        'body_json' => '{"type":"conversion","data":{}}',
+        'status' => 'pending',
+        'attempt_count' => $attempts,
+        'max_attempts' => 2,
+        'available_at' => now(),
+    ]);
+
+    AffiliateWebhookDelivery::saving(static fn (): bool => false);
+
+    $transport = Mockery::mock(AffiliateWebhookTransport::class);
+    $transport->shouldNotReceive('send');
+
+    expect(fn () => (new DeliverAffiliateWebhook($transport))->execute($delivery->id))
+        ->toThrow(RuntimeException::class, 'Affiliate webhook state transition was cancelled.');
+
+    $delivery->refresh();
+
+    expect($delivery->status)->toBe('pending')
+        ->and($delivery->attempt_count)->toBe($attempts)
+        ->and($delivery->leased_at)->toBeNull()
+        ->and($delivery->dead_at)->toBeNull();
+})->with([0, 2]);

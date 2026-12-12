@@ -295,7 +295,7 @@ final class RewardPublishAssembler
     }
 
     /**
-     * @param  array<string, mixed>  $values
+     * @param  array<array-key, mixed>  $values
      * @param  list<string>  $allowed
      */
     private static function assertAllowedKeys(array $values, array $allowed, string $context): void

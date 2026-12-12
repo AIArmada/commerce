@@ -357,7 +357,6 @@ final class WebhookFactory
             WebhookEventType::PayoutPending => self::payoutPending($overrides),
             WebhookEventType::PayoutSuccess => self::payoutSuccess($overrides),
             WebhookEventType::PayoutFailed => self::payoutFailed($overrides),
-            default => self::make()->eventType($eventType->value)->with($overrides)->toArray(),
         };
     }
 

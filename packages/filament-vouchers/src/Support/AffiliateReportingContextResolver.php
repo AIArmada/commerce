@@ -242,7 +242,7 @@ final class AffiliateReportingContextResolver
 
     private function reader(): ?VoucherReportingReader
     {
-        return interface_exists(VoucherReportingReader::class) && app()->bound(VoucherReportingReader::class)
+        return \interface_exists(VoucherReportingReader::class) && app()->bound(VoucherReportingReader::class)
             ? app(VoucherReportingReader::class)
             : null;
     }
@@ -369,7 +369,7 @@ final class AffiliateReportingContextResolver
         try {
             $model = new $modelClass;
 
-            return $model instanceof Model && $model->getConnection()->getSchemaBuilder()->hasTable($model->getTable());
+            return $model->getConnection()->getSchemaBuilder()->hasTable($model->getTable());
         } catch (Throwable) {
             return false;
         }

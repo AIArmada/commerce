@@ -49,7 +49,7 @@ final readonly class DispatchAffiliateNotification
 
     private function dispatcher(): ?CommunicationManager
     {
-        if (! config('affiliates.notifications.enabled', true) || ! interface_exists(CommunicationManager::class)) {
+        if (! config('affiliates.notifications.enabled', true) || ! \interface_exists(CommunicationManager::class)) {
             return null;
         }
 

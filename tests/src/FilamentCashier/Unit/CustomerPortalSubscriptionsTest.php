@@ -15,6 +15,7 @@ use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\FilamentCashier\CustomerPortal\Pages\BillingOverview;
 use AIArmada\FilamentCashier\CustomerPortal\Pages\ManageSubscriptions;
 use AIArmada\FilamentCashier\CustomerPortal\Widgets\ActiveSubscriptionsWidget;
+use Illuminate\Auth\GenericUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
@@ -212,4 +213,12 @@ it('limits customer portal subscriptions and can load more', function (): void {
     $widget = app(ActiveSubscriptionsWidget::class);
     $widget->perGatewayLimit = 1;
     expect($widget->getSubscriptions())->toHaveCount(1);
+});
+
+it('returns no subscriptions for authenticated users outside the Eloquent billable contract', function (): void {
+    Auth::guard()->setUser(new GenericUser(['id' => 'external-user']));
+
+    $widget = app(ActiveSubscriptionsWidget::class);
+
+    expect($widget->getSubscriptions())->toBeEmpty();
 });

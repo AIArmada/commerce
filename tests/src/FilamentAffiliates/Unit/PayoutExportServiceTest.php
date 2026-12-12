@@ -259,4 +259,4 @@ it('renders a real private affiliate payout PDF with Browsershot', function (): 
     $process->mustRun();
 
     expect($process->getOutput())->toContain('Affiliate Payout Report', 'REF-001', 'ORD-002');
-})->skip(fn (): bool => getenv('AFFILIATE_REAL_PDF_TEST') !== '1');
+})->group('affiliate-pdf');

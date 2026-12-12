@@ -39,3 +39,4 @@ __pycache__/
 /.docs-audit/
 /.workbuddy-ai/
 /audits/.staging-verify/
+/.dune/cache/

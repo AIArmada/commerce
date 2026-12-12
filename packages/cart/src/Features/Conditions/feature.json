@@ -1,11 +1,16 @@
 {
-  "schema": 1,
-  "name": "Conditions",
-  "owns": {
-    "table:conditions": [
-      "AIArmada\\Cart\\Features\\Conditions\\Actions\\SaveStoredCondition",
-      "AIArmada\\Cart\\Features\\Conditions\\Actions\\DeleteStoredCondition"
+    "schema": 1,
+    "name": "Conditions",
+    "owns": [
+        "table:conditions"
+    ],
+    "exports": [
+        "Actions/ApplyStoredCondition.php",
+        "Actions/DeleteStoredCondition.php",
+        "Actions/RemoveStoredConditions.php",
+        "Actions/SaveStoredCondition.php",
+        "FeatureServiceProvider.php",
+        "Models/Condition.php",
+        "EntryPoints/Jobs/RemoveConditionFromAllCartsJob.php"
     ]
-  },
-  "extensions": {}
 }

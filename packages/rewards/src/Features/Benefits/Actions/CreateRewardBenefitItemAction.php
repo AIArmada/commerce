@@ -28,7 +28,7 @@ final readonly class CreateRewardBenefitItemAction
     use AsAction;
 
     /**
-     * @param  list<string>  $conditions
+     * @param  array<array-key, mixed>  $conditions
      * @param  array<string, mixed>|null  $fulfillmentConfig
      */
     public function handle(

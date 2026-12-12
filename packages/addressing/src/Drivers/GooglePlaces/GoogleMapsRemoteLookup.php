@@ -43,7 +43,7 @@ final readonly class GoogleMapsRemoteLookup implements GoogleMapsLookup
 
             $lastApprovedUrl = $currentUrl;
 
-            if (! ($this->urls->parse($currentUrl)['needs_redirect_resolution'] ?? false)) {
+            if (! $this->urls->parse($currentUrl)['needs_redirect_resolution']) {
                 return $currentUrl;
             }
 
@@ -66,7 +66,7 @@ final readonly class GoogleMapsRemoteLookup implements GoogleMapsLookup
 
             $location = $response->header('Location');
 
-            if (! is_string($location) || mb_trim($location) === '') {
+            if (mb_trim($location) === '') {
                 return $currentUrl;
             }
 
@@ -139,7 +139,6 @@ final readonly class GoogleMapsRemoteLookup implements GoogleMapsLookup
         }
 
         $expectedName = $this->normalizePlaceText($displayName);
-        /** @var array<int, mixed> $places */
         $places = $response->json('places', []);
 
         if (! is_array($places)) {

@@ -202,7 +202,7 @@ final class RewardBudgetLedger
     public static function assertNonNegativeLegs(array $balances): void
     {
         foreach (['funded', 'reserved', 'net_spent'] as $leg) {
-            if (($balances[$leg] ?? 0) < 0) {
+            if ($balances[$leg] < 0) {
                 throw new InvalidArgumentException("Budget invariant violated: [{$leg}] went negative.");
             }
         }

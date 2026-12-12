@@ -30,6 +30,7 @@ use AIArmada\Affiliates\Support\Awards\NullAffiliateAwardPolicy;
 use AIArmada\Commerce\Tests\AffiliateCashPosting\CashPostingTestCase;
 use AIArmada\Commerce\Tests\AffiliateCashPosting\Support\CashPostingFailureInjector;
 use AIArmada\Commerce\Tests\AffiliateCashPosting\Support\FixtureAffiliateAwardPolicy;
+use AIArmada\CommerceSupport\Tests\Fixtures\TestOwner;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
@@ -338,9 +339,9 @@ test('identical retry replays the frozen row with zero new effects and a silent 
 test('mismatched recipient owner amount currency or backing fails explicitly without disclosure', function (): void {
     bindCashPostAllow();
     $winner = $this->makeRecipient();
-    $winner->forceFill(['owner_type' => 'cashpost-owner', 'owner_id' => (string) Str::uuid()])->save();
+    $winner->forceFill(['owner_type' => TestOwner::class, 'owner_id' => (string) Str::uuid()])->save();
     $rival = $this->makeRecipient();
-    $rival->forceFill(['owner_type' => 'cashpost-owner', 'owner_id' => (string) Str::uuid()])->save();
+    $rival->forceFill(['owner_type' => TestOwner::class, 'owner_id' => (string) Str::uuid()])->save();
     $key = $this->awardKey('mismatch');
     $action = app(RecordAffiliateAward::class);
 

@@ -68,6 +68,7 @@ it('commits selected capacity to the created order and never cancels it as a tem
 
     expect($commit->handle($session)->status)->toBe(StepStatus::Completed)
         ->and($capacity->find(data_get($session->pricing_data, 'scoped_capacity_reservation.reference'))->orderId)->toBe($orderId)
+        ->and(CapacityHold::query()->where('reference', data_get($session->pricing_data, 'scoped_capacity_reservation.reference'))->firstOrFail()->status)->toBe(CapacityHold::COMMITTED)
         ->and($capacity->available('scoped-resource', 'window-2026-12-01'))->toBe(2);
 
     expect($reserve->compensate($session)->status)->toBe(StepStatus::RolledBack)

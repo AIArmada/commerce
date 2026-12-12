@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace AIArmada\FilamentDocs\Resources\DocResource\RelationManagers;
 
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
-use AIArmada\Docs\Features\Delivery\Models\DocEmail;
 use AIArmada\Docs\Contracts\DocumentEmailSender;
+use AIArmada\Docs\Features\Delivery\Models\DocEmail;
+use AIArmada\Docs\Models\Doc;
 use AIArmada\FilamentDocs\Support\DocPermissions;
 use AIArmada\FilamentDocs\Support\DocsOwnerScope;
 use Filament\Actions\Action;
@@ -84,9 +85,9 @@ final class EmailsRelationManager extends RelationManager
                     ->color('warning')
                     ->requiresConfirmation()
                     ->action(function (DocEmail $record): void {
-                        $doc = $record->doc;
+                        $doc = $record->getRelationValue('doc');
 
-                        if ($doc === null) {
+                        if (! $doc instanceof Doc) {
                             throw new NotFoundHttpException('Document not found.');
                         }
 

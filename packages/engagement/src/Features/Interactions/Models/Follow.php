@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property string $follower_id
  * @property string $followable_type
  * @property string $followable_id
- * @property string $status
+ * @property FollowStatus $status
  * @property string|null $notification_level
  * @property array<string, mixed>|null $notification_preferences
  * @property CarbonImmutable|null $followed_at

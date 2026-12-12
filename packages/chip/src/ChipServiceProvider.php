@@ -14,17 +14,9 @@ use AIArmada\Chip\EntryPoints\Commands\ChipHealthCheckCommand;
 use AIArmada\Chip\EntryPoints\Http\Middleware\VerifyWebhookSignature;
 use AIArmada\Chip\EntryPoints\Listeners\StoreWebhookData;
 use AIArmada\Chip\Events\WebhookReceived;
-use AIArmada\Chip\Features\Collect\EntryPoints\Commands\PruneIdempotencyStubsCommand;
-use AIArmada\Chip\Features\Collect\EntryPoints\Commands\SyncChipRecordsFromApiCommand;
-use AIArmada\Chip\Features\Collect\Persistence\ChipCustomerDirectory;
-use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Commands\CleanWebhooksCommand;
-use AIArmada\Chip\Features\WebhookDelivery\EntryPoints\Commands\RetryWebhooksCommand;
 use AIArmada\Chip\Features\WebhookDelivery\Models\Webhook;
 use AIArmada\Chip\Features\WebhookDelivery\Support\WebhookOwnerBatchRunner;
 use AIArmada\Chip\Gateways\ChipGateway;
-use AIArmada\Chip\Platform\ExtensionRegistry;
-use AIArmada\Chip\Platform\FeatureCatalog;
-use AIArmada\Chip\Platform\FeatureModule;
 use AIArmada\Chip\Services\ChipCollectService;
 use AIArmada\Chip\Services\ChipSendService;
 use AIArmada\Chip\Services\WebhookEventDispatcher;
@@ -43,9 +35,6 @@ use Spatie\WebhookClient\WebhookClientServiceProvider;
 
 final class ChipServiceProvider extends PackageServiceProvider
 {
-    /** @var list<FeatureModule> */
-    private array $modules = [];
-
     public function configurePackage(Package $package): void
     {
         $package
@@ -55,10 +44,6 @@ final class ChipServiceProvider extends PackageServiceProvider
             ->discoversMigrations()
             ->hasCommands([
                 ChipHealthCheckCommand::class,
-                RetryWebhooksCommand::class,
-                CleanWebhooksCommand::class,
-                SyncChipRecordsFromApiCommand::class,
-                PruneIdempotencyStubsCommand::class,
             ]);
     }
 
@@ -85,24 +70,15 @@ final class ChipServiceProvider extends PackageServiceProvider
         $this->registerMiddleware();
         $this->registerActions();
         $this->registerSupport();
-        $this->registerFeatureModules();
+        $this->registerFeatures();
     }
 
-    private function registerFeatureModules(): void
+    private function registerFeatures(): void
     {
-        $catalog = FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__);
-        $this->app->singleton(ExtensionRegistry::class, fn ($app): ExtensionRegistry => new ExtensionRegistry($app, $catalog['extensions']));
-
-        foreach (array_keys($catalog['features']) as $feature) {
-            $module = $this->app->make(__NAMESPACE__ . '\\Features\\' . $feature . '\\FeatureModule');
-
-            if (! $module instanceof FeatureModule) {
-                throw new InvalidArgumentException('Invalid CHIP feature module: ' . $feature);
-            }
-
-            $module->register($this->app);
-            $this->modules[] = $module;
-        }
+        $this->app->register(Features\Collect\FeatureServiceProvider::class);
+        $this->app->register(Features\Payouts\FeatureServiceProvider::class);
+        $this->app->register(Features\Statements\FeatureServiceProvider::class);
+        $this->app->register(Features\WebhookDelivery\FeatureServiceProvider::class);
     }
 
     protected function configureSpatieWebhookClient(): void
@@ -166,10 +142,6 @@ final class ChipServiceProvider extends PackageServiceProvider
         $this->validateSendWebhookOwner();
         $this->configureWebhookRoutes();
         $this->registerEventListeners();
-
-        foreach ($this->modules as $module) {
-            $module->boot($this->app);
-        }
     }
 
     /**
@@ -179,7 +151,6 @@ final class ChipServiceProvider extends PackageServiceProvider
     {
         return [
             ChipCollectService::class,
-            ChipCustomerDirectory::class,
             ChipCustomerDirectoryInterface::class,
             ChipSendService::class,
             WebhookService::class,
@@ -219,14 +190,6 @@ final class ChipServiceProvider extends PackageServiceProvider
                 $app->make(CacheRepository::class)
             );
         });
-
-        $this->app->singleton(ChipCustomerDirectory::class, function ($app): ChipCustomerDirectory {
-            return new ChipCustomerDirectory(
-                $app->make(ChipCollectService::class)
-            );
-        });
-
-        $this->app->alias(ChipCustomerDirectory::class, ChipCustomerDirectoryInterface::class);
 
         $this->app->singleton(ChipSendService::class, function ($app): ChipSendService {
             return new ChipSendService(

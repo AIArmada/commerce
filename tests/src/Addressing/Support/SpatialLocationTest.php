@@ -21,6 +21,8 @@ it('leaves spatial columns and queries disabled by default', function (): void {
 });
 
 it('enables indexed spatial queries on existing rows and preserves address owner scope', function (): void {
+    expect(getenv('ADDRESSING_SPATIAL_TEST_DATABASE_URL'))->toBeString()->not->toBeEmpty();
+
     $schema = 'addressing_' . Str::lower(Str::random(16));
     $originalConnection = DB::getDefaultConnection();
     config()->set('database.connections.addressing_spatial', [
@@ -99,4 +101,4 @@ it('enables indexed spatial queries on existing rows and preserves address owner
         $connection->statement('DROP SCHEMA "' . $schema . '" CASCADE');
         DB::purge('addressing_spatial');
     }
-})->skip(! getenv('ADDRESSING_SPATIAL_TEST_DATABASE_URL'), 'Set ADDRESSING_SPATIAL_TEST_DATABASE_URL to a test database with PostGIS and h3 installed.');
+});

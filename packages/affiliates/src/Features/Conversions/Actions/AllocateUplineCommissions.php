@@ -166,7 +166,7 @@ final readonly class AllocateUplineCommissions
 
     /**
      * @param  int  $commissionMinor  Base commission in cents
-     * @param  array{type?: string, value?: int|float, share?: float}|float  $levelConfig  Level configuration
+     * @param  array{type?: mixed, value?: mixed, share?: mixed}|float  $levelConfig  Level configuration
      */
     private static function resolvePortion(int $commissionMinor, array | float $levelConfig): int
     {
@@ -192,7 +192,7 @@ final readonly class AllocateUplineCommissions
     }
 
     /**
-     * @param  array{type?: string, value?: int|float, share?: float}|float  $levelConfig
+     * @param  array{type?: mixed, value?: mixed, share?: mixed}|float  $levelConfig
      */
     private static function resolveWeight(array | float $levelConfig): float | int
     {

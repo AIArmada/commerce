@@ -9,18 +9,18 @@ use AIArmada\Affiliates\Enums\ProgramVisibility;
 use AIArmada\Affiliates\Events\AffiliateCreated;
 use AIArmada\Affiliates\Events\AffiliateProgramJoined;
 use AIArmada\Affiliates\Events\FraudSignalDetected;
-use AIArmada\Affiliates\Features\Conversions\FeatureModule as ConversionsFeatureModule;
+use AIArmada\Affiliates\Features\Conversions\FeatureServiceProvider as ConversionsFeatureServiceProvider;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSeverity;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalReader;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalReference;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\Affiliates\Features\Fraud\Queries\FraudSignalQuery;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReference;
-use AIArmada\Affiliates\Features\Identity\FeatureModule as IdentityFeatureModule;
+use AIArmada\Affiliates\Features\Identity\FeatureServiceProvider as IdentityFeatureServiceProvider;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\MembershipReviewApi;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramEnrollment;
-use AIArmada\Affiliates\Features\Programs\FeatureModule;
+use AIArmada\Affiliates\Features\Programs\FeatureServiceProvider;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramTier;
@@ -52,9 +52,9 @@ function fraudSignalReference(AffiliateFraudSignal $signal): FraudSignalReferenc
 
 beforeEach(function (): void {
     app()->bind(FraudSignalReader::class, FraudSignalQuery::class);
-    (new IdentityFeatureModule)->register(app());
-    (new ConversionsFeatureModule)->register(app());
-    (new FeatureModule)->register(app());
+    (new IdentityFeatureServiceProvider(app()))->register();
+    (new ConversionsFeatureServiceProvider(app()))->register();
+    (new FeatureServiceProvider(app()))->register();
     Schema::dropIfExists('affiliate_fraud_signals');
     Schema::dropIfExists('affiliate_program_memberships');
     Schema::dropIfExists('affiliate_program_tiers');

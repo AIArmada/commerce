@@ -37,7 +37,7 @@ final class PruneCommunicationDataCommand extends Command
 
     private function resolveOwner(): ?Model
     {
-        $owner = $this->option('owner');
+        $owner = $this->input->getOption('owner');
 
         if ($owner === null) {
             return null;
@@ -58,7 +58,7 @@ final class PruneCommunicationDataCommand extends Command
         $retentionDays = config('communications.logging.payload_retention_days', 90);
 
         try {
-            $beforeOption = $this->option('before');
+            $beforeOption = $this->input->getOption('before');
             if ($beforeOption !== null && ! is_string($beforeOption)) {
                 throw new InvalidArgumentException('Invalid --before date.');
             }

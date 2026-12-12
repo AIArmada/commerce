@@ -265,7 +265,7 @@ final class CohortQuery implements CohortApi
         }
 
         $recentAvgLtv = count($recentCohorts) > 0 ? $recentAvgLtv / count($recentCohorts) : 0;
-        $olderAvgLtv = count($olderCohorts) > 0 ? $olderAvgLtv / count($olderCohorts) : 0;
+        $olderAvgLtv = $olderAvgLtv / count($olderCohorts);
 
         $trend = 'stable';
         if ($olderAvgLtv > 0) {

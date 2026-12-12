@@ -21,7 +21,10 @@
         "aiarmada/affiliate-network": "Binds the network seam adapters (identity, ledger, programs, local catalog).",
         "aiarmada/cart": "Enables cart level attribution helpers and conversion tracking",
         "aiarmada/orders": "Optional integration",
-        "aiarmada/vouchers": "Auto associates affiliate codes with voucher campaigns"
+        "aiarmada/vouchers": "Auto associates affiliate codes with voucher campaigns",
+        "aiarmada/communications": "Dispatches optional affiliate lifecycle notifications.",
+        "aiarmada/filament-cart": "Enables affiliate cart administration links.",
+        "aiarmada/filament-vouchers": "Enables affiliate voucher administration links."
     },
     "autoload": {
         "psr-4": {

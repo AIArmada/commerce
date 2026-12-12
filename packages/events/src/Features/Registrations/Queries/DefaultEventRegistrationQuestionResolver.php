@@ -68,7 +68,7 @@ final class DefaultEventRegistrationQuestionResolver implements EventRegistratio
             static fn (EventRegistrationQuestion $left, EventRegistrationQuestion $right): int => ($left->order_column ?? PHP_INT_MAX) <=> ($right->order_column ?? PHP_INT_MAX),
         );
 
-        return array_values(array_map(
+        return array_map(
             static fn (EventRegistrationQuestion $question): EventRegistrationQuestionData => new EventRegistrationQuestionData(
                 id: (string) $question->getKey(),
                 eventId: (string) $question->event_id,
@@ -85,6 +85,6 @@ final class DefaultEventRegistrationQuestionResolver implements EventRegistratio
                 metadata: $question->metadata,
             ),
             $effective,
-        ));
+        );
     }
 }

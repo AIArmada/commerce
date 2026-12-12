@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentVouchers\Resources\VoucherResource\Tables;
 
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentVouchers\Resources\VoucherResource;
 use AIArmada\FilamentVouchers\Support\ConditionTargetDisplay;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
@@ -46,7 +47,7 @@ final class VouchersTable
 
                 $query->with('owner');
 
-                if (class_exists('AIArmada\\Promotions\\Models\\Promotion')) {
+                if (\class_exists('AIArmada\\Promotions\\Models\\Promotion')) {
                     $query->with('promotion');
                 }
 
@@ -89,11 +90,10 @@ final class VouchersTable
                 TextColumn::make('value')
                     ->label('Value')
                     ->formatStateUsing(static function ($state, Voucher $record): string {
-                        $rawType = $record->type;
-                        $type = $rawType instanceof VoucherType ? $rawType : VoucherType::from((string) $rawType);
+                        $type = $record->type;
 
                         if ($type === VoucherType::Percentage) {
-                            return MoneyHelper::formatPercentage((int) $state);
+                            return MoneyFormatter::formatBasisPoints((int) $state);
                         }
 
                         return MoneyHelper::formatMoney((int) $state, (string) $record->currency);
@@ -142,7 +142,7 @@ final class VouchersTable
                     ->wrap()
                     ->toggleable(isToggledHiddenByDefault: true),
 
-                interface_exists(ProgramReferenceReader::class) && app()->bound(ProgramReferenceReader::class)
+                \interface_exists(ProgramReferenceReader::class) && app()->bound(ProgramReferenceReader::class)
                     ? TextColumn::make('affiliate_program_name')
                         ->label('Program')
                         ->state(static function (Voucher $record, HasTable $livewire) use ($programLabels): ?string {

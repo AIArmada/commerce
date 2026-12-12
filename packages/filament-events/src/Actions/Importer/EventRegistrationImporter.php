@@ -80,13 +80,12 @@ final class EventRegistrationImporter extends Importer
     private static function newRegistration(): EventRegistration
     {
         $registrationClass = static::getModel();
-        $record = new $registrationClass;
 
-        if (! $record instanceof EventRegistration) {
+        if ($registrationClass !== EventRegistration::class && ! is_subclass_of($registrationClass, EventRegistration::class)) {
             throw new LogicException('Configured registration model must extend EventRegistration.');
         }
 
-        return $record;
+        return new $registrationClass;
     }
 
     protected function beforeCreate(): void

@@ -1,10 +1,8 @@
 {
-  "schema": 1,
-  "name": "Postbacks",
-  "owns": {},
-  "extensions": {
-    "panel.contributions": [
-      "AIArmada\\FilamentAffiliateNetwork\\Features\\Postbacks\\Extensions\\PanelContribution"
+    "schema": 1,
+    "name": "Postbacks",
+    "owns": [],
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  }
 }

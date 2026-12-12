@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Persons\Features\Titles\Actions;
 
-use AIArmada\Persons\Enums\TitleUsagePosition;
 use AIArmada\Persons\Features\Titles\Models\Title;
 use AIArmada\Persons\Features\Titles\Models\TitleCategory;
 use AIArmada\Persons\Features\Titles\Support\TitleSortOrderExpression;
@@ -70,9 +69,7 @@ final class ReorderTitleAction
 
             $newScope = $this->scopeValues(
                 (string) $title->category_id,
-                $title->usage_position instanceof TitleUsagePosition
-                    ? $title->usage_position->value
-                    : (string) $title->usage_position,
+                $title->usage_position->value,
             );
 
             $oldTitles = $this->scopeQuery($oldScope['category_id'], $oldScope['usage_position'])
@@ -148,9 +145,7 @@ final class ReorderTitleAction
     {
         return $this->scopeQuery(
             (string) $title->category_id,
-            $title->usage_position instanceof TitleUsagePosition
-                ? $title->usage_position->value
-                : (string) $title->usage_position,
+            $title->usage_position->value,
         );
     }
 

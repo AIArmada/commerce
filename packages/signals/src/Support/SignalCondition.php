@@ -80,7 +80,7 @@ final class SignalCondition
 
     /**
      * @param  array<string, mixed>  $event
-     * @param  array<int, array<string, mixed>>|null  $conditions
+     * @param  array<int, mixed>|null  $conditions
      */
     public static function matches(array $event, ?array $conditions, string $matchType = 'all'): bool
     {
@@ -108,7 +108,7 @@ final class SignalCondition
     }
 
     /**
-     * @param  array<int, array<string, mixed>>|null  $conditions
+     * @param  array<int, mixed>|null  $conditions
      */
     public static function applyToQuery(Builder $query, ?array $conditions, string $matchType = 'all'): Builder
     {

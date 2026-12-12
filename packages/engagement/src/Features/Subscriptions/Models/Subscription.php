@@ -25,7 +25,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property string $subscribable_type
  * @property string $subscribable_id
  * @property string $subscription_type
- * @property string $status
+ * @property SubscriptionStatus $status
  * @property array<string, mixed>|null $criteria
  * @property string|null $criteria_hash
  * @property string|null $notification_level

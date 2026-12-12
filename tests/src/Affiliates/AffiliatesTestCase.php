@@ -13,7 +13,7 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\SupportServiceProvider as CommerceSupportServiceProvider;
 use AIArmada\Contacting\ContactingServiceProvider;
 use AIArmada\Links\LinksServiceProvider;
-use AIArmada\Orders\Features\Lifecycle\FeatureModule as OrdersLifecycleModule;
+use AIArmada\Orders\Features\Lifecycle\FeatureServiceProvider as OrdersLifecycleServiceProvider;
 use Illuminate\Database\Eloquent\Model;
 use Orchestra\Testbench\TestCase as Orchestra;
 use Spatie\LaravelData\LaravelDataServiceProvider;
@@ -51,7 +51,7 @@ abstract class AffiliatesTestCase extends Orchestra
 
         app()->instance(OwnerResolverInterface::class, new LazyDefaultOwnerResolver);
 
-        (new OrdersLifecycleModule)->register($this->app);
+        (new OrdersLifecycleServiceProvider($this->app))->register();
     }
 
     protected function defineEnvironment($app): void

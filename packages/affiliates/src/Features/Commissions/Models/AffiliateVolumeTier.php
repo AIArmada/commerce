@@ -59,8 +59,10 @@ class AffiliateVolumeTier extends Model implements Auditable
      */
     public function currencyCode(): string
     {
-        if (is_string($this->currency) && mb_trim($this->currency) !== '') {
-            return mb_strtoupper(mb_trim($this->currency));
+        $currency = $this->getAttribute('currency');
+
+        if (is_string($currency) && mb_trim($currency) !== '') {
+            return mb_strtoupper(mb_trim($currency));
         }
 
         return mb_strtoupper((string) config('affiliates.currency.default', 'MYR'));

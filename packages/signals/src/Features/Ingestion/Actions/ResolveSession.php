@@ -66,7 +66,7 @@ final readonly class ResolveSession
             }
         }
 
-        $isBot = is_bool($payload['is_bot'] ?? null) ? $payload['is_bot'] : ($parsed['is_bot'] ?? false);
+        $isBot = is_bool($payload['is_bot'] ?? null) ? $payload['is_bot'] : $parsed['is_bot'];
         $owner = OwnerContext::fromTypeAndId($trackedProperty->owner_type, $trackedProperty->owner_id);
 
         try {

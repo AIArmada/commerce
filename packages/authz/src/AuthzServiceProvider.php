@@ -13,9 +13,6 @@ use AIArmada\Authz\Features\Authorization\Models\Role as AuthzRole;
 use AIArmada\Authz\Features\Authorization\Support\AuthzScopeTeamResolver;
 use AIArmada\Authz\Features\Impersonation\Api\ImpersonationApi;
 use AIArmada\Authz\Features\Impersonation\EntryPoints\Auth\SessionGuard;
-use AIArmada\Authz\Platform\ExtensionRegistry;
-use AIArmada\Authz\Platform\FeatureCatalog;
-use AIArmada\Authz\Platform\FeatureModule;
 use AIArmada\Authz\Services\PermissionKeyBuilder;
 use AIArmada\Authz\Services\WildcardPermissionResolver;
 use AIArmada\Authz\Support\UserRoleChecker;
@@ -46,9 +43,6 @@ use Throwable;
 
 final class AuthzServiceProvider extends PackageServiceProvider
 {
-    /** @var array<string, FeatureModule>|null */
-    private ?array $featureModules = null;
-
     public function configurePackage(Package $package): void
     {
         $package
@@ -67,12 +61,8 @@ final class AuthzServiceProvider extends PackageServiceProvider
         $this->configureSpatiePermissions();
         $this->app->bind(AdminUserProvisioner::class, EloquentAdminUserProvisioner::class);
 
-        $catalog = FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__);
-        $this->app->singleton(ExtensionRegistry::class, fn ($app): ExtensionRegistry => new ExtensionRegistry($app, $catalog['extensions']));
-
-        foreach (array_keys($catalog['features']) as $feature) {
-            $this->featureModule($feature)->register($this->app);
-        }
+        $this->app->register(Features\Authorization\FeatureServiceProvider::class);
+        $this->app->register(Features\Impersonation\FeatureServiceProvider::class);
 
         $this->registerTeamResolver();
         $this->registerAuthDriver();
@@ -82,10 +72,6 @@ final class AuthzServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
-        foreach (array_keys(FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__)['features']) as $feature) {
-            $this->featureModule($feature)->boot($this->app);
-        }
-
         $this->assertConfiguration();
 
         $this->registerBladeDirectives();
@@ -101,24 +87,6 @@ final class AuthzServiceProvider extends PackageServiceProvider
         if (! isset($this->package)) {
             $this->register();
         }
-    }
-
-    private function featureModule(string $feature): FeatureModule
-    {
-        $this->featureModules ??= [];
-
-        if (isset($this->featureModules[$feature])) {
-            return $this->featureModules[$feature];
-        }
-
-        $class = __NAMESPACE__ . '\\Features\\' . $feature . '\\FeatureModule';
-        $module = $this->app->make($class);
-
-        if (! $module instanceof FeatureModule) {
-            throw new InvalidArgumentException("Invalid Authz feature module [{$class}].");
-        }
-
-        return $this->featureModules[$feature] = $module;
     }
 
     private function assertConfiguration(): void

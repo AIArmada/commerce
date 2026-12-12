@@ -298,6 +298,10 @@ class FakeChipCollectService extends ChipCollectService
         $this->fakeClient->reset();
     }
 
+    /**
+     * @param  array<string, mixed>|null  $data
+     * @return array<string, mixed>
+     */
     public function addRecurringToken(string $clientId, ?array $data = null): array
     {
         return $this->fakeClient->addRecurringToken($clientId, $data);

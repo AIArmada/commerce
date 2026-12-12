@@ -248,12 +248,10 @@
     "prefer-stable": true,
     "scripts": {
         "post-install-cmd": [
-            "@php artisan commerce:boost-update --ansi",
-            "@php vendor/bin/dune sync"
+            "@php -r \"if (getenv('COMPOSER_DEV_MODE') !== '0') { passthru(escapeshellarg(PHP_BINARY) . ' artisan commerce:boost-update --ansi', \\$status); if (\\$status !== 0) { exit(\\$status); } passthru(escapeshellarg(PHP_BINARY) . ' vendor/bin/dune sync', \\$status); exit(\\$status); }\""
         ],
         "post-update-cmd": [
-            "@php artisan commerce:boost-update --ansi",
-            "@php vendor/bin/dune sync"
+            "@php -r \"if (getenv('COMPOSER_DEV_MODE') !== '0') { passthru(escapeshellarg(PHP_BINARY) . ' artisan commerce:boost-update --ansi', \\$status); if (\\$status !== 0) { exit(\\$status); } passthru(escapeshellarg(PHP_BINARY) . ' vendor/bin/dune sync', \\$status); exit(\\$status); }\""
         ],
         "cs": [
             "rector",
@@ -273,12 +271,8 @@
         "dune:check": "@php vendor/bin/dune check",
         "dune:tests": "@php vendor/bin/dune tests",
         "dune:ci": "@php vendor/bin/dune ci",
-        "dune:ci:prepare": "@php vendor/bin/dune ci:prepare",
         "dune:architecture": "@php vendor/bin/dune architecture",
         "dune:analyse": "@php vendor/bin/dune analyse",
-        "dune:lint": "@php vendor/bin/dune lint",
-        "dune:format": "@php vendor/bin/dune format",
-        "dune:refactor": "@php vendor/bin/dune refactor",
         "dune:doctor": "@php vendor/bin/dune doctor",
         "dune:sync": "@php vendor/bin/dune sync",
         "dune:inventory": "@php vendor/bin/dune inventory",
@@ -293,11 +287,6 @@
             "@dune:ci",
             "@test:phpstan"
         ]
-    },
-    "extra": {
-        "dune": {
-            "ci": "external"
-        }
     },
     "autoload-dev": {
         "psr-4": {

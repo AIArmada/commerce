@@ -24,7 +24,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property string $reactable_type
  * @property string $reactable_id
  * @property string $reaction_type
- * @property string $status
+ * @property ReactionStatus $status
  * @property CarbonImmutable|null $reacted_at
  * @property CarbonImmutable|null $removed_at
  * @property string|null $source

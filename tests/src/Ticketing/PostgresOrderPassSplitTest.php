@@ -22,9 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event as EventFacade;
 
 beforeEach(function (): void {
-    if (! PostgresOrderSplitEnvironment::skipUnlessEnabled()) {
-        $this->markTestSkipped('Set PR43_POSTGRES_CONCURRENCY=true with PostgreSQL DB_* settings.');
-    }
+    expect(getenv('ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY'))->toBe('true');
 });
 
 function splitPassEnvironment(string $suffix): PostgresOrderSplitEnvironment

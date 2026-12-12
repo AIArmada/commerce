@@ -60,7 +60,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
                     ksort($recorded);
                     ksort($requested);
 
-                    if ($recorded !== $requested || $existing->contains(fn (CapacityHold $hold): bool => $hold->state !== CapacityHold::HELD)) {
+                    if ($recorded !== $requested || $existing->contains(fn (CapacityHold $hold): bool => $hold->status !== CapacityHold::HELD)) {
                         return new RuntimeException('Capacity reference has already been used for another or terminal reservation.');
                     }
 
@@ -109,7 +109,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
                         'pool_id' => $pool->id,
                         'reference' => $reference,
                         'quantity' => $line->quantity,
-                        'state' => CapacityHold::HELD,
+                        'status' => CapacityHold::HELD,
                         'expires_at' => $expires,
                         ...$owner,
                     ])->save();
@@ -133,17 +133,17 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
         }
 
         return $this->transition($reference, function (CapacityHold $hold, CapacityPool $pool) use ($orderId): void {
-            if ($hold->state === CapacityHold::COMMITTED && $hold->order_id === $orderId) {
+            if ($hold->status === CapacityHold::COMMITTED && $hold->order_id === $orderId) {
                 return;
             }
-            if ($hold->state !== CapacityHold::HELD) {
+            if ($hold->status !== CapacityHold::HELD) {
                 throw new RuntimeException('Only active holds may be committed.');
             }
 
             $pool->reserved -= $hold->quantity;
             $pool->committed += $hold->quantity;
             $pool->save();
-            $hold->state = CapacityHold::COMMITTED;
+            $hold->status = CapacityHold::COMMITTED;
             $hold->order_id = $orderId;
             $hold->save();
         });
@@ -152,16 +152,16 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
     public function release(string $reference): ScopedCapacityOutcome
     {
         return $this->transition($reference, function (CapacityHold $hold, CapacityPool $pool): void {
-            if ($hold->state === CapacityHold::RELEASED || $hold->state === CapacityHold::EXPIRED) {
+            if ($hold->status === CapacityHold::RELEASED || $hold->status === CapacityHold::EXPIRED) {
                 return;
             }
-            if ($hold->state === CapacityHold::COMMITTED) {
+            if ($hold->status === CapacityHold::COMMITTED) {
                 throw new RuntimeException('Committed capacity cannot be released as a temporary hold.');
             }
 
             $pool->reserved -= $hold->quantity;
             $pool->save();
-            $hold->state = CapacityHold::RELEASED;
+            $hold->status = CapacityHold::RELEASED;
             $hold->save();
         });
     }
@@ -171,7 +171,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
         $this->assertTtl($ttlSeconds);
 
         return $this->transition($reference, function (CapacityHold $hold) use ($ttlSeconds): void {
-            if ($hold->state !== CapacityHold::HELD) {
+            if ($hold->status !== CapacityHold::HELD) {
                 throw new RuntimeException('Only active capacity holds may be extended.');
             }
 
@@ -203,7 +203,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
 
         $held = (int) $this->ownerQuery(CapacityHold::query())
             ->where('pool_id', $pool->id)
-            ->where('state', CapacityHold::HELD)
+            ->where('status', CapacityHold::HELD)
             ->where('expires_at', '>', CarbonImmutable::now())
             ->sum('quantity');
 
@@ -325,7 +325,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
 
         $expired = $this->ownerQuery(CapacityHold::query())
             ->whereIn('pool_id', $poolIds)
-            ->where('state', CapacityHold::HELD)
+            ->where('status', CapacityHold::HELD)
             ->where('expires_at', '<=', CarbonImmutable::now())
             ->lockForUpdate()
             ->get();
@@ -349,7 +349,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
 
             $pool->reserved -= $hold->quantity;
             $pool->save();
-            $hold->state = CapacityHold::EXPIRED;
+            $hold->status = CapacityHold::EXPIRED;
             $hold->save();
         }
     }
@@ -370,9 +370,9 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
 
         return new ScopedCapacityOutcome(
             reference: $reference,
-            state: $first->state,
+            state: $first->status,
             lines: $lines,
-            expiresAt: $first->expires_at?->toIso8601String(),
+            expiresAt: $first->expires_at->toIso8601String(),
             orderId: $first->order_id,
         );
     }
@@ -426,7 +426,8 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
         ];
     }
 
-    /** @param list<ScopedCapacityLine> $lines
+    /**
+     * @param  array<array-key, mixed>  $lines
      * @return list<ScopedCapacityLine>
      */
     private function normalize(array $lines): array

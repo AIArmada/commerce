@@ -91,7 +91,7 @@ final class CashierProcessor implements ProviderAwarePaymentProcessorInterface, 
 
     public function isAvailable(CheckoutSession $session): bool
     {
-        if (! class_exists(GatewayManager::class)) {
+        if (! \class_exists(GatewayManager::class)) {
             return false;
         }
 

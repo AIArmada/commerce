@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\FilamentEngagement;
 
 use AIArmada\FilamentEngagement\Contracts\AdminPanelContribution;
-use AIArmada\FilamentEngagement\Platform\ExtensionRegistry;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
 
@@ -34,7 +33,7 @@ final class FilamentEngagementPlugin implements Plugin
         $resources = [];
         $widgets = [];
 
-        foreach (app(ExtensionRegistry::class)->resolve('admin.panel.contributions', AdminPanelContribution::class) as $contribution) {
+        foreach (app()->tagged(AdminPanelContribution::class) as $contribution) {
             if ($contribution instanceof AdminPanelContribution) {
                 $resources += $contribution->resources();
                 $widgets += $contribution->widgets();

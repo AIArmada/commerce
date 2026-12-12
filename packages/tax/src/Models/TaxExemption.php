@@ -125,7 +125,7 @@ class TaxExemption extends TaxModel implements Auditable
                 $exemptableClass = Relation::getMorphedModel($exemption->exemptable_type) ?? $exemption->exemptable_type;
 
                 if (is_a($exemptableClass, Model::class, true)) {
-                    $exemption->exemptable_type = (string) (Relation::getMorphAlias($exemptableClass) ?? $exemptableClass);
+                    $exemption->exemptable_type = (string) Relation::getMorphAlias($exemptableClass);
                 }
             }
 

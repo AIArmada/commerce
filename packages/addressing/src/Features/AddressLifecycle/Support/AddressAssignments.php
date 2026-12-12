@@ -57,7 +57,7 @@ final class AddressAssignments
     }
 
     /**
-     * @param  array<string, mixed>  $assignments
+     * @param  array<array-key, mixed>  $assignments
      * @return array<string, string>
      */
     public static function normalize(array $assignments): array
@@ -82,7 +82,7 @@ final class AddressAssignments
 
     /**
      * @param  Builder<Model>  $query
-     * @param  array<string, mixed>  $assignments
+     * @param  array<array-key, mixed>  $assignments
      * @return Builder<Model>
      */
     public static function apply(Builder $query, array $assignments, string $relation = 'addresses'): Builder

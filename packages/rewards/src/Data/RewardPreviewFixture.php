@@ -27,7 +27,7 @@ final readonly class RewardPreviewFixture
      * to the fail-closed sharer-bound Recipient: an unattributed fixture
      * stays refused unless the caller names an actor-bound role.
      *
-     * @param  list<string>  $claimedFamilyKeys  Families already claiming this source/component (frozen snapshots).
+     * @param  array<array-key, mixed>  $claimedFamilyKeys  Families already claiming this source/component (frozen snapshots).
      */
     public function __construct(
         public string $sourceBusinessKey,

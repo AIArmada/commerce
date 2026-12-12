@@ -17,7 +17,6 @@ use AIArmada\Vouchers\Features\CartIntegration\Extensions\VoucherConditionProvid
 use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherCatalog;
 use AIArmada\Vouchers\Features\Lifecycle\EntryPoints\AffiliateIntegrationRegistrar;
 use AIArmada\Vouchers\Features\Lifecycle\EntryPoints\Listeners\IncrementVoucherAppliedCount;
-use AIArmada\Vouchers\Platform\ExtensionRegistry;
 use AIArmada\Vouchers\Services\VoucherService;
 use AIArmada\Vouchers\Support\VoucherRulesFactory;
 use AIArmada\Vouchers\VoucherServiceProvider;
@@ -88,10 +87,8 @@ describe('VoucherServiceProvider', function (): void {
         });
     });
 
-    it('registers cart condition providers from feature manifests', function (): void {
-        expect(app(ExtensionRegistry::class)->classesFor('cart.conditions'))
-            ->toBe([VoucherConditionProvider::class])
-            ->and(app(ConditionProviderRegistry::class)->providerKeys())
+    it('registers cart condition providers through native Laravel providers', function (): void {
+        expect(app(ConditionProviderRegistry::class)->providerKeys())
             ->toContain(VoucherConditionProvider::class);
     });
 

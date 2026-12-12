@@ -50,9 +50,8 @@ final readonly class AddTicketTypeToCartAction
 
         $ticketType = TicketType::query()->whereKey($ticketType->getKey())->firstOrFail();
 
-        $status = $ticketType->status instanceof TicketTypeStatus
-            ? $ticketType->status->value
-            : $ticketType->status;
+        $rawStatus = $ticketType->getAttribute('status');
+        $status = $rawStatus instanceof TicketTypeStatus ? $rawStatus->value : $rawStatus;
 
         if ($status !== TicketTypeStatus::Active->value || $ticketType->isHidden()) {
             throw new InvalidArgumentException(sprintf(

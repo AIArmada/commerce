@@ -16,6 +16,7 @@ use AIArmada\Cashier\Support\CartIntegrationRegistrar;
 use AIArmada\Cashier\Support\GatewayDetector;
 use AIArmada\Cashier\Support\OwnerScopedQuery;
 use AIArmada\CommerceSupport\Support\ConditionalMigrationLoader;
+use Composer\InstalledVersions;
 use Laravel\Octane\Events\RequestReceived;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -106,28 +107,40 @@ final class CashierServiceProvider extends PackageServiceProvider
                 __DIR__ . '/../config/cashier.php' => $this->app->configPath('cashier.php'),
             ], 'cashier-config');
 
-            if (class_exists(\Laravel\Cashier\CashierServiceProvider::class)) {
-                $migrationsPath = base_path('vendor/laravel/cashier/database/migrations');
+            $migrationsPath = $this->stripeMigrationsPath();
 
-                if (is_dir($migrationsPath)) {
-                    $this->publishes([
-                        $migrationsPath => $this->app->databasePath('migrations'),
-                    ], 'cashier-stripe-migrations');
-                }
+            if ($migrationsPath !== null) {
+                $this->publishes([
+                    $migrationsPath => $this->app->databasePath('migrations'),
+                ], 'cashier-stripe-migrations');
             }
         }
     }
 
     protected function loadStripeMigrationFallbacks(): void
     {
-        if (! class_exists(\Laravel\Cashier\CashierServiceProvider::class)) {
-            return;
+        $migrationsPath = $this->stripeMigrationsPath();
+
+        if ($migrationsPath !== null) {
+            ConditionalMigrationLoader::loadDirectoryIfMissing($this, $migrationsPath);
+        }
+    }
+
+    private function stripeMigrationsPath(): ?string
+    {
+        if (! InstalledVersions::isInstalled('laravel/cashier')) {
+            return null;
         }
 
-        ConditionalMigrationLoader::loadDirectoryIfMissing(
-            $this,
-            base_path('vendor/laravel/cashier/database/migrations')
-        );
+        $installPath = InstalledVersions::getInstallPath('laravel/cashier');
+
+        if ($installPath === null) {
+            return null;
+        }
+
+        $path = realpath($installPath . '/database/migrations');
+
+        return $path !== false && is_dir($path) ? $path : null;
     }
 
     private function registerOctaneListeners(): void

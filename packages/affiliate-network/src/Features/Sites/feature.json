@@ -1,28 +1,20 @@
 {
   "schema": 1,
   "name": "Sites",
-  "owns": {
-    "table:affiliate_network_sites": [
-      "AIArmada\\AffiliateNetwork\\Features\\Sites\\Actions\\CreateSite",
-      "AIArmada\\AffiliateNetwork\\Features\\Sites\\Actions\\RegisterSite",
-      "AIArmada\\AffiliateNetwork\\Features\\Sites\\Actions\\UpdateSite",
-      "AIArmada\\AffiliateNetwork\\Features\\Sites\\Actions\\VerifySite",
-      "AIArmada\\AffiliateNetwork\\Features\\Sites\\Actions\\RejectSite",
-      "AIArmada\\AffiliateNetwork\\Features\\Sites\\Actions\\SuspendSite",
-      "AIArmada\\AffiliateNetwork\\Features\\Sites\\Actions\\ReinstateSite",
-      "AIArmada\\AffiliateNetwork\\Features\\Sites\\Actions\\GenerateVerificationToken",
-      "AIArmada\\AffiliateNetwork\\Features\\Sites\\Actions\\IssueCatalogToken",
-      "AIArmada\\AffiliateNetwork\\Features\\Sites\\Actions\\RotateCatalogToken",
-      "AIArmada\\AffiliateNetwork\\Features\\Sites\\Actions\\RecordSiteSyncStatus",
-      "AIArmada\\AffiliateNetwork\\Features\\Sites\\Actions\\AdjustMerchantPrepaidBalance",
-      "AIArmada\\AffiliateNetwork\\Features\\Sites\\Actions\\DeleteSite"
-    ]
-  },
-  "extensions": {
-    "site.verification_strategy": [
-      "AIArmada\\AffiliateNetwork\\Features\\Sites\\Extensions\\DnsVerificationStrategy",
-      "AIArmada\\AffiliateNetwork\\Features\\Sites\\Extensions\\FileVerificationStrategy",
-      "AIArmada\\AffiliateNetwork\\Features\\Sites\\Extensions\\MetaTagVerificationStrategy"
-    ]
-  }
+  "owns": [
+    "table:affiliate_network_sites"
+  ],
+  "exports": [
+    "Actions/IssueCatalogToken.php",
+    "Actions/RotateCatalogToken.php",
+    "FeatureServiceProvider.php",
+    "Models/AffiliateSite.php",
+    "Actions/CreateSite.php",
+    "Actions/ReinstateSite.php",
+    "Actions/RejectSite.php",
+    "Actions/SuspendSite.php",
+    "Actions/UpdateSite.php",
+    "Actions/VerifySite.php",
+    "Actions/VerifySiteByStrategy.php"
+  ]
 }

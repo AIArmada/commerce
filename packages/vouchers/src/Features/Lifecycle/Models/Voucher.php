@@ -491,7 +491,7 @@ class Voucher extends VoucherDeletionModel implements Auditable
 
     public function getPromotionSourceNameAttribute(): ?string
     {
-        if (! class_exists('\\AIArmada\\Promotions\\Models\\Promotion')) {
+        if (! \class_exists('\\AIArmada\\Promotions\\Models\\Promotion')) {
             return null;
         }
 
@@ -500,7 +500,7 @@ class Voucher extends VoucherDeletionModel implements Auditable
 
     public function getPromotionSourceCodeAttribute(): ?string
     {
-        if (! class_exists('\\AIArmada\\Promotions\\Models\\Promotion')) {
+        if (! \class_exists('\\AIArmada\\Promotions\\Models\\Promotion')) {
             return null;
         }
 
@@ -608,7 +608,7 @@ class Voucher extends VoucherDeletionModel implements Auditable
             'affiliate_upline_levels' => 'array',
         ];
 
-        if (class_exists(CommissionType::class)) {
+        if (\class_exists(CommissionType::class)) {
             $casts['affiliate_commission_type'] = CommissionType::class;
         }
 

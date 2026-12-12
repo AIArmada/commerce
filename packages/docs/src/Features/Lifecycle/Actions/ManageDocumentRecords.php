@@ -19,7 +19,6 @@ use AIArmada\Docs\Numbering\DocumentNumberRegistry;
 use AIArmada\Docs\Runtime\DocumentRecords;
 use AIArmada\Docs\Runtime\DocumentRendering;
 use AIArmada\Docs\Runtime\TemplateRelationModel;
-use AIArmada\Docs\States\Cancelled;
 use AIArmada\Docs\States\DocStatus;
 use AIArmada\Docs\States\Draft;
 use AIArmada\Docs\States\Sent;
@@ -33,6 +32,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * @phpstan-type RelatedDocTemplate \AIArmada\Docs\Features\Templates\Models\DocTemplate
@@ -157,7 +157,9 @@ final readonly class ManageDocumentRecords implements DocumentRecords
 
             try {
                 $doc = new Doc($docData);
-                $doc->save();
+                if (! $doc->save()) {
+                    throw new RuntimeException('Document save was cancelled.');
+                }
             } catch (QueryException $exception) {
                 throw $this->translateDocNumberViolation($exception, $docNumber);
             }
@@ -282,7 +284,9 @@ final readonly class ManageDocumentRecords implements DocumentRecords
 
                 try {
                     $doc = new Doc($docData);
-                    $doc->save();
+                    if (! $doc->save()) {
+                        throw new RuntimeException('Document save was cancelled.');
+                    }
                 } catch (QueryException $exception) {
                     throw $this->translateDocNumberViolation($exception, $docNumber);
                 }
@@ -400,8 +404,8 @@ final readonly class ManageDocumentRecords implements DocumentRecords
                 }
             }
 
-            if ($attributes !== []) {
-                $doc->update($attributes);
+            if ($attributes !== [] && ! $doc->update($attributes)) {
+                throw new RuntimeException('Document update was cancelled.');
             }
 
             if ($statusChange !== null) {
@@ -421,9 +425,10 @@ final readonly class ManageDocumentRecords implements DocumentRecords
     {
         [$source, $owner] = $this->resolveCopySource($source, $owner);
 
-        $sourceType = $source->doc_type instanceof DocType
-            ? $source->doc_type
-            : DocType::tryFrom($source->doc_type);
+        $rawSourceType = $source->getAttribute('doc_type');
+        $sourceType = $rawSourceType instanceof DocType
+            ? $rawSourceType
+            : DocType::tryFrom((string) $rawSourceType);
 
         $allowedSources = $targetType->getConversionSources();
         if ($sourceType && ! in_array($sourceType, $allowedSources, true)) {
@@ -461,8 +466,8 @@ final readonly class ManageDocumentRecords implements DocumentRecords
     {
         [$source, $owner] = $this->resolveCopySource($source, $owner);
 
-        $val = $source->doc_type;
-        $type = ($val instanceof DocType ? $val : DocType::tryFrom($val)) ?? DocType::Invoice;
+        $val = $source->getAttribute('doc_type');
+        $type = ($val instanceof DocType ? $val : DocType::tryFrom((string) $val)) ?? DocType::Invoice;
 
         return $this->createTypedRecord($type, [
             'docable_type' => $source->docable_type,

@@ -24,7 +24,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property string $respondable_type
  * @property string $respondable_id
  * @property string $response_type
- * @property string $status
+ * @property ResponseStatus $status
  * @property string $visibility
  * @property CarbonImmutable|null $responded_at
  * @property CarbonImmutable|null $changed_at

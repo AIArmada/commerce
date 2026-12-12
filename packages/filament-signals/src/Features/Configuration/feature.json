@@ -1,14 +1,10 @@
 {
-  "schema": 1,
-  "name": "Configuration",
-  "owns": {
-    "store:filament-signals.interaction-rule-scan-preview": [
-      "AIArmada\\FilamentSignals\\Features\\Configuration\\Persistence\\ScanPreviewStore"
+    "schema": 1,
+    "name": "Configuration",
+    "owns": [
+        "store:filament-signals.interaction-rule-scan-preview"
+    ],
+    "exports": [
+        "FeatureServiceProvider.php"
     ]
-  },
-  "extensions": {
-    "admin.panel.contributions": [
-      "AIArmada\\FilamentSignals\\Features\\Configuration\\Extensions\\AdminPanelContribution"
-    ]
-  }
 }

@@ -42,8 +42,8 @@ final class GooglePlaceIdentity
         foreach ($urls as $url) {
             preg_match_all('/!1s(0x[0-9a-f]+:0x[0-9a-f]+)/i', $url, $matches);
 
-            foreach ($matches[1] ?? [] as $featureId) {
-                if (is_string($featureId) && ! in_array($featureId, $featureIds, true)) {
+            foreach ($matches[1] as $featureId) {
+                if (! in_array($featureId, $featureIds, true)) {
                     $featureIds[] = $featureId;
                 }
             }
@@ -252,10 +252,8 @@ final class GooglePlaceIdentity
 
         preg_match_all('/!1s(0x[0-9a-f]{1,16}:0x([0-9a-f]{1,16}))/i', $url, $matches);
 
-        foreach ($matches[2] ?? [] as $hexCid) {
-            if (is_string($hexCid)) {
-                $cids[] = self::hexToDecimal($hexCid);
-            }
+        foreach ($matches[2] as $hexCid) {
+            $cids[] = self::hexToDecimal($hexCid);
         }
 
         return array_values(array_unique($cids));

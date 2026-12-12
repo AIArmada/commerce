@@ -36,9 +36,6 @@ use AIArmada\Events\Drivers\TicketingDriver;
 use AIArmada\Events\Features\Search\Actions\IndexEventSearchTargetAction;
 use AIArmada\Events\Platform\DefaultEventSearchRelationProvider;
 use AIArmada\Events\Platform\EventSubmissionOwnerScope;
-use AIArmada\Events\Platform\ExtensionRegistry;
-use AIArmada\Events\Platform\FeatureCatalog;
-use AIArmada\Events\Platform\FeatureModule;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\Queries\OwnerScopedEventAdministrationStats;
 use AIArmada\Orders\Contracts\OrderItemFulfillmentMarker;
@@ -55,9 +52,6 @@ final class EventsServiceProvider extends PackageServiceProvider
 
     private const string ENGAGEMENT_MANAGER_DRIVER = 'AIArmada\\Engagement\\Integrations\\Events\\EngagementEventEngagementManager';
 
-    /** @var array{features: array<string, string>, owners: array<string, string>, writes: array<string, list<string>>, extensions: array<string, list<string>>}|null */
-    private ?array $catalog = null;
-
     public function configurePackage(Package $package): void
     {
         $package
@@ -70,20 +64,15 @@ final class EventsServiceProvider extends PackageServiceProvider
 
     public function packageRegistered(): void
     {
-        $catalog = $this->catalog();
-
-        $this->app->singleton(ExtensionRegistry::class, fn (Application $app): ExtensionRegistry => new ExtensionRegistry(
-            $app,
-            $catalog['extensions'],
-        ));
-
-        foreach (array_keys($catalog['features']) as $name) {
-            $instance = $this->app->make($this->moduleClass($name));
-
-            if ($instance instanceof FeatureModule) {
-                $instance->register($this->app);
-            }
-        }
+        $this->app->register(Features\Attendance\FeatureServiceProvider::class);
+        $this->app->register(Features\Catalog\FeatureServiceProvider::class);
+        $this->app->register(Features\Changes\FeatureServiceProvider::class);
+        $this->app->register(Features\Commerce\FeatureServiceProvider::class);
+        $this->app->register(Features\Governance\FeatureServiceProvider::class);
+        $this->app->register(Features\Registrations\FeatureServiceProvider::class);
+        $this->app->register(Features\Search\FeatureServiceProvider::class);
+        $this->app->register(Features\Taxonomy\FeatureServiceProvider::class);
+        $this->app->register(Features\Venues\FeatureServiceProvider::class);
 
         $this->app->bind(EventAdministrationStats::class, OwnerScopedEventAdministrationStats::class);
         $this->registerConfiguredOverrides();
@@ -92,30 +81,9 @@ final class EventsServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
-        foreach (array_keys($this->catalog()['features']) as $name) {
-            $instance = $this->app->make($this->moduleClass($name));
-
-            if ($instance instanceof FeatureModule) {
-                $instance->boot($this->app);
-            }
-        }
-
         EventSubmissionOwnerScope::register();
 
         $this->registerMorphMap();
-    }
-
-    private function moduleClass(string $feature): string
-    {
-        return __NAMESPACE__ . '\\Features\\' . $feature . '\\FeatureModule';
-    }
-
-    /**
-     * @return array{features: array<string, string>, owners: array<string, string>, writes: array<string, list<string>>, extensions: array<string, list<string>>}
-     */
-    private function catalog(): array
-    {
-        return $this->catalog ??= FeatureCatalog::load(dirname(__DIR__), __NAMESPACE__);
     }
 
     private function registerConfiguredOverrides(): void

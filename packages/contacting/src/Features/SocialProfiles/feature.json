@@ -1,16 +1,17 @@
 {
-    "schema": 1,
-    "name": "SocialProfiles",
-    "owns": {
-        "table:social_profiles": [
-            "AIArmada\\Contacting\\Features\\SocialProfiles\\Actions\\CreateSocialProfileAction",
-            "AIArmada\\Contacting\\Features\\SocialProfiles\\Actions\\DeleteSocialProfilesForEntityAction",
-            "AIArmada\\Contacting\\Features\\SocialProfiles\\Actions\\SetPrimarySocialProfileAction",
-            "AIArmada\\Contacting\\Features\\SocialProfiles\\Actions\\SynchronizePrimarySocialProfileAction",
-            "AIArmada\\Contacting\\Features\\SocialProfiles\\Actions\\UpdateSocialProfileAction",
-            "AIArmada\\Contacting\\Features\\SocialProfiles\\Actions\\DeleteSocialProfileAction",
-            "AIArmada\\Contacting\\Features\\SocialProfiles\\Actions\\MoveSocialProfileAction"
-        ]
-    },
-    "extensions": {}
+  "schema": 1,
+  "name": "SocialProfiles",
+  "owns": [
+    "table:social_profiles"
+  ],
+  "exports": [
+    "Concerns/HasSocialProfiles.php",
+    "FeatureServiceProvider.php",
+    "Models/SocialProfile.php",
+    "Actions/CreateSocialProfileAction.php",
+    "Actions/DeleteSocialProfileAction.php",
+    "Actions/MoveSocialProfileAction.php",
+    "Actions/UpdateSocialProfileAction.php",
+    "Actions/DeleteSocialProfilesForEntityAction.php"
+  ]
 }

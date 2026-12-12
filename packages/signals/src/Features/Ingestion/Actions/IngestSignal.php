@@ -120,10 +120,6 @@ final readonly class IngestSignal implements SignalIngestion, TrustedSignalAccep
             message: 'The tracked property is not accessible in the current owner scope.',
         );
 
-        if (! $trackedProperty instanceof TrackedProperty) {
-            throw new InvalidArgumentException(sprintf('Unknown tracked property [%s].', $trackedPropertyId));
-        }
-
         return $trackedProperty;
     }
 }

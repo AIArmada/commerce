@@ -24,9 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 it('serializes seat holds against detachment and layout deletion in both directions on PostgreSQL', function (): void {
-    if (getenv('EVENTS_POSTGRES_CONCURRENCY') !== 'true') {
-        $this->markTestSkipped('Set EVENTS_POSTGRES_CONCURRENCY=true with PostgreSQL DB_* settings.');
-    }
+    expect(getenv('EVENTS_POSTGRES_CONCURRENCY'))->toBe('true');
 
     $originalConnection = DB::getDefaultConnection();
     $schema = 'events_test_' . bin2hex(random_bytes(8));

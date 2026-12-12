@@ -36,7 +36,7 @@ use Spatie\EloquentSortable\SortableTrait;
  * @property string $name
  * @property string|null $family_name
  * @property string|null $middle_name
- * @property string|null $gender
+ * @property Gender|null $gender
  * @property CarbonImmutable|null $date_of_birth
  * @property string|null $nationality_country_id
  * @property string|null $slug

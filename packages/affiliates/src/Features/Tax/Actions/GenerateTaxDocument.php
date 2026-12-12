@@ -116,9 +116,7 @@ final readonly class GenerateTaxDocument
                 } else {
                     $path = $written;
                     $connection->afterRollBack(function () use ($path): void {
-                        if ($path !== null) {
-                            $this->deleteSafely($path);
-                        }
+                        $this->deleteSafely($path);
                     });
                     $document->status = TaxDocumentStatus::Generated;
                     $document->notes = $notes;

@@ -44,7 +44,7 @@ final readonly class MarkCartConverted
             return;
         }
 
-        if ($cart->version === null) {
+        if ($cart->getAttribute('version') === null) {
             $cart->refresh();
 
             if ($cart->checked_out_at !== null) {
