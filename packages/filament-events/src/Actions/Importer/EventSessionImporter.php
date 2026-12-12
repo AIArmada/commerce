@@ -85,13 +85,12 @@ final class EventSessionImporter extends Importer
     public function resolveRecord(): EventSession
     {
         $sessionClass = static::getModel();
-        $record = new $sessionClass;
 
-        if (! $record instanceof EventSession) {
+        if ($sessionClass !== EventSession::class && ! is_subclass_of($sessionClass, EventSession::class)) {
             throw new LogicException('Configured session model must extend EventSession.');
         }
 
-        return $record;
+        return new $sessionClass;
     }
 
     public function beforeCreate(): void

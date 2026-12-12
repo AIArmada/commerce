@@ -49,8 +49,8 @@ When the `aiarmada/inventory` package is installed, checkout automatically manag
 
 When the inventory package isn't installed:
 
-- `InventoryAdapter::isInventoryPackageInstalled()` returns false and every call
-  returns a `ReservationOutcome` with state `not_managed`
+- `InventoryAdapter::isInventoryPackageInstalled()` returns false. The adapter requires
+  the installed inventory contract and rejects direct reservation calls when it is unavailable.
 - The `ReserveInventoryStep` is never registered (see `CheckoutServiceProvider::registerOptionalSteps()`)
 - No reservations are created
 - `EnsureCheckoutOfferProduct` also skips inventory seeding unless inventory integration is enabled **and** the inventory tables are present

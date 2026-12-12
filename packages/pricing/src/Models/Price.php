@@ -241,7 +241,9 @@ class Price extends Model implements Auditable
 
     private static function validateMonetaryFields(self $price): void
     {
-        if ($price->amount === null || $price->amount < 0) {
+        $amount = $price->getAttribute('amount');
+
+        if (! is_int($amount) || $amount < 0) {
             throw new InvalidArgumentException('Price amount must be zero or greater.');
         }
 
@@ -249,7 +251,9 @@ class Price extends Model implements Auditable
             throw new InvalidArgumentException('Price compare amount must be zero or greater.');
         }
 
-        if ($price->min_quantity === null || $price->min_quantity < 1) {
+        $minQuantity = $price->getAttribute('min_quantity');
+
+        if (! is_int($minQuantity) || $minQuantity < 1) {
             throw new InvalidArgumentException('Price min quantity must be at least 1.');
         }
 

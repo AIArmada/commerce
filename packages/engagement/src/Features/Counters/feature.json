@@ -5,6 +5,7 @@
         "table:engagement_counters"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "EntryPoints/Commands/ReconcileEngagementCountersCommand.php"
     ]
 }

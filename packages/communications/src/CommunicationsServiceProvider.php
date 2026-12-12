@@ -5,19 +5,10 @@ declare(strict_types=1);
 namespace AIArmada\Communications;
 
 use AIArmada\Communications\Contracts\CommunicationAuditRecorder;
-use AIArmada\Communications\Contracts\CommunicationCreator;
-use AIArmada\Communications\Contracts\CommunicationManager;
-use AIArmada\Communications\Contracts\CommunicationRecorder;
-use AIArmada\Communications\Contracts\CommunicationReferenceWriter;
-use AIArmada\Communications\Contracts\CommunicationStatusRecalculator;
 use AIArmada\Communications\Contracts\ConsentResolver;
 use AIArmada\Communications\Contracts\ContentRenderer;
-use AIArmada\Communications\Contracts\DeliveryFencing;
 use AIArmada\Communications\Contracts\DestinationProtector;
-use AIArmada\Communications\Contracts\DestinationResolver;
 use AIArmada\Communications\Contracts\IdempotencyLock;
-use AIArmada\Communications\Contracts\NativeNotificationCapture;
-use AIArmada\Communications\Contracts\NotificationContentCapture;
 use AIArmada\Communications\Contracts\PayloadRedactor;
 use AIArmada\Communications\Contracts\PreferenceResolver;
 use AIArmada\Communications\Contracts\ProviderEventNormalizer;
@@ -25,7 +16,6 @@ use AIArmada\Communications\Contracts\ProviderWebhookRegistrar;
 use AIArmada\Communications\Contracts\QuietHoursResolver;
 use AIArmada\Communications\Contracts\RateLimiter as RateLimiterContract;
 use AIArmada\Communications\Contracts\RecipientSnapshotResolver;
-use AIArmada\Communications\Contracts\SuppressionResolver;
 use AIArmada\Communications\Contracts\WebhookOwnerResolver;
 use AIArmada\Communications\Drivers\Audit\NullCommunicationAuditRecorder;
 use AIArmada\Communications\Drivers\Cache\IdempotencyLockService;
@@ -44,30 +34,6 @@ use AIArmada\Communications\EntryPoints\Commands\ReplayWebhookEventsCommand;
 use AIArmada\Communications\EntryPoints\Listeners\AutoCaptureNotificationListener;
 use AIArmada\Communications\EntryPoints\Listeners\RecordNativeNotificationSending;
 use AIArmada\Communications\EntryPoints\Listeners\RecordNativeNotificationSent;
-use AIArmada\Communications\Features\Aggregate\Actions\AttachCommunicationReferenceAction;
-use AIArmada\Communications\Features\Aggregate\Actions\CaptureRecipientContent;
-use AIArmada\Communications\Features\Aggregate\Actions\CreateCommunicationAction;
-use AIArmada\Communications\Features\Aggregate\Actions\RecalculateCommunicationStatusAction;
-use AIArmada\Communications\Features\Aggregate\Models\CommunicationBatch;
-use AIArmada\Communications\Features\Aggregate\Models\CommunicationThread;
-use AIArmada\Communications\Features\Aggregate\Policies\CommunicationBatchPolicy;
-use AIArmada\Communications\Features\Aggregate\Policies\CommunicationThreadPolicy;
-use AIArmada\Communications\Features\Delivery\Actions\CaptureNativeNotification;
-use AIArmada\Communications\Features\Delivery\Actions\CommunicationManagerService;
-use AIArmada\Communications\Features\Delivery\Actions\RecordDeliveryOutcome;
-use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
-use AIArmada\Communications\Features\Delivery\Policies\CommunicationDeliveryPolicy;
-use AIArmada\Communications\Features\Delivery\Services\DeliveryFencingService;
-use AIArmada\Communications\Features\Inbox\EntryPoints\Commands\PruneNotificationInboxesCommand;
-use AIArmada\Communications\Features\Inbox\EntryPoints\Http\Livewire\InboxIndex;
-use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
-use AIArmada\Communications\Features\RecipientRouting\Policies\CommunicationPreferencePolicy;
-use AIArmada\Communications\Features\RecipientRouting\Queries\CommunicationDestinationResolver;
-use AIArmada\Communications\Features\Suppressions\Models\CommunicationSuppression;
-use AIArmada\Communications\Features\Suppressions\Policies\CommunicationSuppressionPolicy;
-use AIArmada\Communications\Features\Suppressions\Queries\ActiveSuppressionResolver;
-use AIArmada\Communications\Features\Templates\Models\CommunicationTemplate;
-use AIArmada\Communications\Features\Templates\Policies\CommunicationTemplatePolicy;
 use AIArmada\Communications\Integrations\Activitylog\ActivitylogCommunicationAuditRecorder;
 use AIArmada\Communications\Models\Communication;
 use AIArmada\Communications\Policies\CommunicationPolicy;
@@ -80,7 +46,6 @@ use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter as RateLimiterFacade;
-use Livewire\Livewire;
 use Spatie\Activitylog\ActivitylogServiceProvider;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -97,7 +62,6 @@ final class CommunicationsServiceProvider extends PackageServiceProvider
                 DispatchDueCommunicationsCommand::class,
                 ExpireCommunicationsCommand::class,
                 PruneCommunicationDataCommand::class,
-                PruneNotificationInboxesCommand::class,
                 ReconcileCommunicationStatusCommand::class,
                 ReplayWebhookEventsCommand::class,
             ])
@@ -107,14 +71,6 @@ final class CommunicationsServiceProvider extends PackageServiceProvider
 
     public function registeringPackage(): void
     {
-        $this->app->singleton(CommunicationManager::class, CommunicationManagerService::class);
-        $this->app->bind(CommunicationReferenceWriter::class, AttachCommunicationReferenceAction::class);
-        $this->app->singleton(CommunicationRecorder::class, RecordDeliveryOutcome::class);
-        $this->app->bind(CommunicationCreator::class, CreateCommunicationAction::class);
-        $this->app->bind(NotificationContentCapture::class, CaptureRecipientContent::class);
-        $this->app->bind(NativeNotificationCapture::class, CaptureNativeNotification::class);
-        $this->app->bind(CommunicationStatusRecalculator::class, RecalculateCommunicationStatusAction::class);
-        $this->app->singleton(DeliveryFencing::class, DeliveryFencingService::class);
         $this->app->singleton(DestinationProtector::class, DestinationProtectorService::class);
         $this->app->singleton(PayloadRedactor::class, PayloadRedactorService::class);
         $this->app->singleton(IdempotencyLock::class, IdempotencyLockService::class);
@@ -122,10 +78,8 @@ final class CommunicationsServiceProvider extends PackageServiceProvider
         $this->app->scoped(AutoCaptureState::class);
 
         $this->app->bind(RecipientSnapshotResolver::class, NullRecipientSnapshotResolver::class);
-        $this->app->bind(DestinationResolver::class, CommunicationDestinationResolver::class);
         $this->app->bind(ContentRenderer::class, NullContentRenderer::class);
         $this->app->bind(ConsentResolver::class, PermissiveEligibilityResolver::class);
-        $this->app->bind(SuppressionResolver::class, ActiveSuppressionResolver::class);
         $this->app->bind(PreferenceResolver::class, PermissiveEligibilityResolver::class);
         $this->app->bind(QuietHoursResolver::class, PermissiveEligibilityResolver::class);
         $this->app->bind(RateLimiterContract::class, PermissiveEligibilityResolver::class);
@@ -148,6 +102,7 @@ final class CommunicationsServiceProvider extends PackageServiceProvider
     {
         $this->app->register(Features\Aggregate\FeatureServiceProvider::class);
         $this->app->register(Features\Delivery\FeatureServiceProvider::class);
+        $this->app->register(Features\Inbox\FeatureServiceProvider::class);
         $this->app->register(Features\RecipientRouting\FeatureServiceProvider::class);
         $this->app->register(Features\Suppressions\FeatureServiceProvider::class);
         $this->app->register(Features\Templates\FeatureServiceProvider::class);
@@ -157,12 +112,6 @@ final class CommunicationsServiceProvider extends PackageServiceProvider
     public function packageBooted(): void
     {
         Gate::policy(Communication::class, CommunicationPolicy::class);
-        Gate::policy(CommunicationBatch::class, CommunicationBatchPolicy::class);
-        Gate::policy(CommunicationThread::class, CommunicationThreadPolicy::class);
-        Gate::policy(CommunicationDelivery::class, CommunicationDeliveryPolicy::class);
-        Gate::policy(CommunicationPreference::class, CommunicationPreferencePolicy::class);
-        Gate::policy(CommunicationSuppression::class, CommunicationSuppressionPolicy::class);
-        Gate::policy(CommunicationTemplate::class, CommunicationTemplatePolicy::class);
     }
 
     public function bootingPackage(): void
@@ -175,10 +124,6 @@ final class CommunicationsServiceProvider extends PackageServiceProvider
                 max(1, (int) config('communications.webhooks.rate_limit.max_attempts', 60)),
             )->by($key);
         });
-
-        if (class_exists(Livewire::class)) {
-            Livewire::component('communications.inbox-index', InboxIndex::class);
-        }
 
         if (! (bool) config('communications.features.native_capture', true)) {
             return;

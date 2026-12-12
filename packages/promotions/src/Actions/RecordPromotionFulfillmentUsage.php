@@ -50,7 +50,7 @@ final readonly class RecordPromotionFulfillmentUsage
             return;
         }
 
-        if (! is_array($allocations) || $allocations === []) {
+        if ($allocations === []) {
             $this->skip('checkout session contains no discount allocations', [
                 'order_id' => $order->getKey(),
                 'session_id' => $sessionId,

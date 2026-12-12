@@ -36,7 +36,7 @@ final class DefaultCustomerOwnerResolver implements CustomerOwnerResolver
     {
         $model = $query->getModel();
 
-        if ($model !== null && method_exists($model, 'ownerScopeConfig')) {
+        if (method_exists($model, 'ownerScopeConfig')) {
             $config = $model->ownerScopeConfig();
 
             $query->withoutGlobalScope(OwnerScope::class);
@@ -54,13 +54,12 @@ final class DefaultCustomerOwnerResolver implements CustomerOwnerResolver
             return $query;
         }
 
-        if ($model !== null && is_a($owner, $model::class)) {
+        if (is_a($owner, $model::class)) {
             return $query->whereKey($owner->getKey());
         }
 
-        $hasLink = $model !== null && method_exists($model, 'chipCustomerLink');
-        $hasSubscriptions = $model !== null
-            && (method_exists($model, 'subscriptions') || method_exists($model, 'chipSubscriptions'));
+        $hasLink = method_exists($model, 'chipCustomerLink');
+        $hasSubscriptions = method_exists($model, 'subscriptions') || method_exists($model, 'chipSubscriptions');
 
         if (! $hasLink && ! $hasSubscriptions) {
             return $query->whereRaw('1 = 0');
@@ -77,7 +76,7 @@ final class DefaultCustomerOwnerResolver implements CustomerOwnerResolver
                 });
             }
 
-            if ($hasSubscriptions && $model !== null) {
+            if ($hasSubscriptions) {
                 $relation = method_exists($model, 'subscriptions') ? 'subscriptions' : 'chipSubscriptions';
 
                 $constrained->orWhereHas($relation, function (Builder $subscriptionQuery) use ($owner, $includeGlobal): void {

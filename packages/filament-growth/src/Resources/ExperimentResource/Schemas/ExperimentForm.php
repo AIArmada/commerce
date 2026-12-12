@@ -180,7 +180,7 @@ class ExperimentForm
         }
 
         $preset = app(ResolveExperimentPreset::class)->handle($resolvedModuleType->value);
-        $presetSettings = is_array($preset['settings'] ?? null) ? $preset['settings'] : [];
+        $presetSettings = $preset['settings'];
 
         if ($presetSettings === []) {
             return null;

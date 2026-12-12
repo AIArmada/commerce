@@ -6,6 +6,7 @@ namespace AIArmada\Docs\Enums;
 
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\Docs\Models\Doc;
+use DateTimeInterface;
 
 enum DocMergeTag: string
 {
@@ -48,6 +49,8 @@ enum DocMergeTag: string
      */
     public static function valuesFor(Doc $doc): array
     {
+        $issueDate = $doc->getAttribute('issue_date');
+
         return [
             self::DocNumber->value => (string) $doc->doc_number,
             self::DocType->value => (string) $doc->doc_type,
@@ -59,7 +62,7 @@ enum DocMergeTag: string
             self::TaxAmount->value => MoneyFormatter::decimalFromMinor($doc->tax_amount_minor, $doc->currency),
             self::DiscountAmount->value => MoneyFormatter::decimalFromMinor($doc->discount_amount_minor, $doc->currency),
             self::Total->value => MoneyFormatter::decimalFromMinor($doc->total_minor, $doc->currency),
-            self::IssueDate->value => $doc->issue_date?->format('d M Y') ?? '',
+            self::IssueDate->value => $issueDate instanceof DateTimeInterface ? $issueDate->format('d M Y') : '',
             self::DueDate->value => $doc->due_date?->format('d M Y') ?? '',
         ];
     }

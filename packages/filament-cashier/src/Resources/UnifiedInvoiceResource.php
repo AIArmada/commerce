@@ -19,7 +19,7 @@ final class UnifiedInvoiceResource extends Resource
 {
     public static function getModel(): string
     {
-        if (class_exists(Purchase::class)) {
+        if (\class_exists(Purchase::class)) {
             return Purchase::class;
         }
 

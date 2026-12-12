@@ -6,6 +6,7 @@ namespace AIArmada\FilamentVouchers\Resources\VoucherResource\Schemas;
 
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\FilamentAffiliates\Features\Programs\Api\ProgramAdminLinks;
 use AIArmada\FilamentVouchers\Support\ConditionTargetDisplay;
 use AIArmada\FilamentVouchers\Support\MoneyHelper;
@@ -164,7 +165,7 @@ final class VoucherInfolist
                 }),
         ];
 
-        if (interface_exists(ProgramReferenceReader::class) && app()->bound(ProgramReferenceReader::class)) {
+        if (\interface_exists(ProgramReferenceReader::class) && app()->bound(ProgramReferenceReader::class)) {
             $components[] = Section::make('Affiliate Commission')
                 ->schema([
                     Grid::make(3)
@@ -186,7 +187,7 @@ final class VoucherInfolist
                                     static fn ($record): string => $record->affiliate_commission_value !== null
                                         ? (
                                             $record->affiliate_commission_type === CommissionType::Percentage
-                                                ? MoneyHelper::formatPercentage((int) $record->affiliate_commission_value)
+                                                ? MoneyFormatter::formatBasisPoints((int) $record->affiliate_commission_value)
                                                 : MoneyHelper::formatMoney((int) $record->affiliate_commission_value, (string) $record->currency)
                                         )
                                         : '—'
@@ -201,7 +202,7 @@ final class VoucherInfolist
                                 ->url(static function (Voucher $record): ?string {
                                     if ($record->affiliate_program_id === null
                                         || ! app(ProgramReferenceReader::class)->exists($record->affiliate_program_id)
-                                        || ! interface_exists(ProgramAdminLinks::class)
+                                        || ! \interface_exists(ProgramAdminLinks::class)
                                         || ! app()->bound(ProgramAdminLinks::class)) {
                                         return null;
                                     }

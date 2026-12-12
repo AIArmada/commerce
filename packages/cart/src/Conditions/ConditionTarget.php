@@ -31,7 +31,7 @@ final class ConditionTarget implements Arrayable, JsonSerializable
     }
 
     /**
-     * @param  ConditionTarget|string|array<string, mixed>  $target  DSL string (`scope@phase/application`), structured array, or ConditionTarget instance
+     * @param  mixed  $target  DSL string (`scope@phase/application`), structured array, or ConditionTarget instance
      */
     public static function from(mixed $target): self
     {

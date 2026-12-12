@@ -57,7 +57,7 @@ final class ViewCart extends ViewRecord
     {
         $actions = [];
 
-        if (class_exists(CartVoucherActions::class)) {
+        if (\class_exists(CartVoucherActions::class)) {
             $actions[] = CartVoucherActions::applyVoucher();
             $actions[] = CartVoucherActions::showAppliedVouchers();
         }
@@ -109,7 +109,7 @@ final class ViewCart extends ViewRecord
     {
         $widgets = [];
 
-        if (class_exists(AppliedVouchersWidget::class)) {
+        if (\class_exists(AppliedVouchersWidget::class)) {
             $widgets[] = AppliedVouchersWidget::class;
         }
 
@@ -120,11 +120,11 @@ final class ViewCart extends ViewRecord
     {
         $widgets = [];
 
-        if (class_exists(QuickApplyVoucherWidget::class)) {
+        if (\class_exists(QuickApplyVoucherWidget::class)) {
             $widgets[] = QuickApplyVoucherWidget::class;
         }
 
-        if (class_exists(VoucherSuggestionsWidget::class)) {
+        if (\class_exists(VoucherSuggestionsWidget::class)) {
             $widgets[] = VoucherSuggestionsWidget::class;
         }
 

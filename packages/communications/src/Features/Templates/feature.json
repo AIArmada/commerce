@@ -6,6 +6,8 @@
         "table:communication_template_versions"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/CommunicationTemplate.php",
+        "Models/CommunicationTemplateVersion.php"
     ]
 }

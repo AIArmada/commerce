@@ -90,9 +90,7 @@ final readonly class ProgramCatalogQuery implements MerchantCatalog
             $subjects = collect($this->commissionCatalog->fallbackSubjects((string) $program->getKey(), $maxSubjects));
         }
 
-        $defaultType = $program->commission_type instanceof CommissionType
-            ? $program->commission_type->value
-            : (string) ($program->commission_type ?? CommissionType::Percentage->value);
+        $defaultType = $program->commission_type->value;
 
         $subjects = $subjects->values();
         $contexts = $subjects->map(static fn (array $subject): array => array_merge($subject['context'], [

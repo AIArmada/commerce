@@ -40,7 +40,7 @@ final readonly class PreviewRewardQualificationAction
 
     /**
      * @param  array<string, mixed>|RewardPreviewFixture  $fixture
-     * @param  array{member_type: string, member_id: string}|null  $member
+     * @param  array<string, mixed>|null  $member
      */
     public function handle(
         string $programId,

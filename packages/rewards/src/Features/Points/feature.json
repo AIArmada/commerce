@@ -9,6 +9,7 @@
         "table:reward_point_reservation_submissions"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "EntryPoints/Commands/ExpireRewardPointLotsCommand.php"
     ]
 }

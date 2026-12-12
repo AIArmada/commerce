@@ -315,3 +315,22 @@ describe('in-memory guarded cleanup contract', function (): void {
         expect($store->getItems('mem-guard-creation', 'default'))->toHaveKey('a');
     })->with('in-memory storages');
 });
+
+it('enumerates and forgets only the selected identifier across in-memory instances', function (callable $factory): void {
+    $store = $factory();
+
+    expect($store->getInstances('customer-a'))->toBe([]);
+
+    $store->putItems('customer-a', 'default', [], CartRevision::none());
+    $store->putItems('customer-a', 'saved', [], CartRevision::none());
+    $store->putItems('customer-ab', 'default', [], CartRevision::none());
+
+    expect($store->getInstances('customer-a'))->toBe(['default', 'saved']);
+
+    $store->forgetIdentifier('customer-a');
+
+    expect($store->getInstances('customer-a'))->toBe([])
+        ->and($store->has('customer-a', 'default'))->toBeFalse()
+        ->and($store->has('customer-a', 'saved'))->toBeFalse()
+        ->and($store->has('customer-ab', 'default'))->toBeTrue();
+})->with('in-memory storages');

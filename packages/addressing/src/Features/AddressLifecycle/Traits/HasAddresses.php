@@ -195,8 +195,7 @@ trait HasAddresses
         $idColumn = $config->ownerIdColumn;
         $original = $model->getOriginal();
 
-        if (is_array($original)
-            && array_key_exists($typeColumn, $original)
+        if (array_key_exists($typeColumn, $original)
             && array_key_exists($idColumn, $original)) {
             return [$original[$typeColumn], $original[$idColumn]];
         }

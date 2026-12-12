@@ -43,6 +43,7 @@
     "suggest": {
         "aiarmada/filament-cart": "Optional integration",
         "aiarmada/filament-orders": "Optional integration",
-        "aiarmada/filament-vouchers": "Optional integration"
+        "aiarmada/filament-vouchers": "Optional integration",
+        "aiarmada/filament-contacting": "Adds the optional contact methods relation manager."
     }
 }

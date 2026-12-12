@@ -6,6 +6,8 @@
     "table:affiliate_support_messages"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/AffiliateSupportTicket.php",
+    "Models/AffiliateSupportMessage.php"
   ]
 }

@@ -104,7 +104,7 @@ class ExperimentsTable
 
     private static function trackedPropertyName(Experiment $record): string
     {
-        if ($record->relationLoaded('trackedProperty') && $record->trackedProperty instanceof TrackedProperty) {
+        if ($record->relationLoaded('trackedProperty') && $record->getRelation('trackedProperty') instanceof TrackedProperty) {
             return (string) $record->trackedProperty->name;
         }
 

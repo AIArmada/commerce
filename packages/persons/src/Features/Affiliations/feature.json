@@ -6,6 +6,8 @@
         "table:affiliation_roles"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/Affiliation.php",
+        "Actions/SaveAffiliation.php"
     ]
 }

@@ -11,6 +11,7 @@ use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Queries\ResolvePresetGeography;
 use AIArmada\Tax\Services\TaxCalculator;
+use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
 use Illuminate\Support\Facades\DB;
 
 it('installs starter presets without replacing merchant edits', function (): void {
@@ -144,4 +145,28 @@ it('batch resolves national and regional preset references without country or st
     } finally {
         DB::disableQueryLog();
     }
+});
+
+it('does not require custom zone resolvers to implement cache invalidation', function (): void {
+    $resolver = new class implements TaxZoneResolverInterface
+    {
+        public function resolve(?string $zoneId, array $context): ?TaxZone
+        {
+            return null;
+        }
+    };
+
+    app()->instance(TaxZoneResolverInterface::class, $resolver);
+
+    $installer = app(InstallCountryTaxAction::class);
+    $result = $installer->execute('SG');
+    $zone = TaxZone::query()->where('code', 'SG')->firstOrFail();
+    $repeat = $installer->execute('SG');
+
+    expect($result->zonesCreated)->toBe(1)
+        ->and($result->ratesCreated)->toBeGreaterThan(0)
+        ->and(TaxRate::query()->where('zone_id', $zone->id)->where('tax_class', 'standard')->exists())->toBeTrue()
+        ->and($repeat->zonesCreated)->toBe(0)
+        ->and($repeat->ratesCreated)->toBe(0)
+        ->and(app(TaxZoneResolverInterface::class))->toBe($resolver);
 });

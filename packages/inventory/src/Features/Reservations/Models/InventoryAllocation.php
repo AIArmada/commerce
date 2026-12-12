@@ -43,7 +43,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonImmutable $updated_at
  * @property-read RelatedInventoryLocation $location
  * @property-read RelatedInventoryLevel $level
- * @property-read Model $inventoryable
+ * @property-read Model|null $inventoryable
  * @property-read InventoryReservation|null $reservationGroup
  *
  * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Stock\Models\InventoryLevel, $this> level()

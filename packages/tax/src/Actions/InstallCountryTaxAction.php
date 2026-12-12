@@ -94,15 +94,7 @@ final readonly class InstallCountryTaxAction
             }
 
             $connection->afterCommit(static function (): void {
-                if (! app()->bound(TaxZoneResolverInterface::class)) {
-                    return;
-                }
-
-                $resolver = app(TaxZoneResolverInterface::class);
-
-                if ($resolver instanceof TaxZoneResolverCacheInterface) {
-                    $resolver->clearCache();
-                }
+                self::clearResolverCache();
             });
 
             return new InstallCountryTaxResultData(
@@ -115,6 +107,24 @@ final readonly class InstallCountryTaxAction
                 $ratesSkipped,
             );
         });
+    }
+
+    private static function clearResolverCache(): void
+    {
+        if (! app()->bound(TaxZoneResolverInterface::class)) {
+            return;
+        }
+
+        $resolver = self::resolveZoneResolver();
+
+        if ($resolver instanceof TaxZoneResolverCacheInterface) {
+            $resolver->clearCache();
+        }
+    }
+
+    private static function resolveZoneResolver(): object
+    {
+        return app(TaxZoneResolverInterface::class);
     }
 
     /**

@@ -82,7 +82,7 @@ final class ListInvoices extends ListRecords
 
         $user = auth()->user();
 
-        if (! $user instanceof BillableContract || ! $user instanceof Model) {
+        if (! $user instanceof BillableContract) {
             $this->allInvoices = collect();
 
             return $this->allInvoices;

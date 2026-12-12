@@ -8,6 +8,10 @@
     "table:affiliate_volume_tiers"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/AffiliateCommissionTemplate.php",
+    "Models/AffiliateCommissionPromotion.php",
+    "Models/AffiliateCommissionRule.php",
+    "Models/AffiliateVolumeTier.php"
   ]
 }

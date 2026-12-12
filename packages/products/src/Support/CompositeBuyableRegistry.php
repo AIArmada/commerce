@@ -39,7 +39,7 @@ final class CompositeBuyableRegistry
         }
 
         $model = $class::query()->whereKey($id)->first();
-        if (! $model instanceof Model || ! $model instanceof Buyable) {
+        if ($model === null) {
             throw new InvalidCompositePackageException('Referenced composite Buyable is unavailable.');
         }
 

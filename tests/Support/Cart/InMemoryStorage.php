@@ -79,7 +79,7 @@ final class InMemoryStorage implements StorageInterface
     public function getInstances(string $identifier): array
     {
         $instances = [];
-        foreach (array_keys($this->carts) as $key) {
+        foreach (array_keys($this->carts->getArrayCopy()) as $key) {
             if (str_starts_with((string) $key, $identifier . ':')) {
                 $instances[] = mb_substr((string) $key, mb_strlen($identifier) + 1);
             }
@@ -90,7 +90,7 @@ final class InMemoryStorage implements StorageInterface
 
     public function forgetIdentifier(string $identifier): void
     {
-        foreach (array_keys($this->carts) as $key) {
+        foreach (array_keys($this->carts->getArrayCopy()) as $key) {
             if (str_starts_with((string) $key, $identifier . ':')) {
                 unset($this->carts[$key]);
             }

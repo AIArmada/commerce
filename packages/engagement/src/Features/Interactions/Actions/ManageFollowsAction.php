@@ -68,7 +68,7 @@ final readonly class ManageFollowsAction
                     throw new AuthorizationException('This follow is blocked.');
                 }
 
-                if ($existing && $existing->status !== FollowStatus::Active) {
+                if ($existing) {
                     if (! $existing->update([
                         'status' => 'active',
                         'unfollowed_at' => null,

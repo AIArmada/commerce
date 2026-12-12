@@ -19,6 +19,7 @@ use AIArmada\Contacting\Features\SocialProfiles\Actions\MoveSocialProfileAction;
 use AIArmada\Contacting\Features\SocialProfiles\Actions\UpdateSocialProfileAction;
 use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
+use AIArmada\Contacting\Support\ContactingModelReferenceGuard;
 use AIArmada\Contacting\Support\NormalizesUrl;
 use AIArmada\Contacting\Support\SocialProfileConfig;
 use AIArmada\Customers\Models\Customer;
@@ -26,6 +27,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class RepairCascadeParent extends Model
@@ -713,3 +715,24 @@ it('applies verification defaults consistently to action and direct model creati
             ->and($record->verified_at !== null)->toBe($verified);
     }
 })->with([true, false]);
+
+it('locks duplicate unscoped cascade references and still rejects missing records', function (): void {
+    $parent = RepairCascadeParent::query()->create(['id' => '018f0000-0000-7000-8000-abcdef123456']);
+    $id = (string) $parent->getKey();
+    $upper = mb_strtoupper($id);
+    $connection = $parent->getConnection();
+    $guard = app(ContactingModelReferenceGuard::class);
+
+    $connection->transaction(function () use ($guard, $connection, $id, $upper): void {
+        $guard->lockForCascade(RepairCascadeParent::class, [$id, $id], $connection);
+        $guard->lockForCascade(RepairCascadeParent::class, [$upper, $id], $connection);
+        $guard->lockForCascade(RepairCascadeParent::class, [...array_fill(0, 201, $upper), $id], $connection);
+
+        expect(fn () => $guard->lockForCascade(RepairCascadeParent::class, [$upper, $id, (string) Str::uuid()], $connection))
+            ->toThrow(InvalidArgumentException::class)
+            ->and(fn () => $guard->lockForCascade(RepairCascadeParent::class, [$id, ' ' . $id], $connection))
+            ->toThrow(InvalidArgumentException::class);
+    });
+
+    expect($parent->refresh()->exists)->toBeTrue();
+});

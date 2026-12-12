@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Attribution;
 use AIArmada\Links\Contracts\LinkGateInterface;
 use AIArmada\Links\Events\LinkClicked;
 use AIArmada\Links\LinksServiceProvider;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
@@ -37,9 +38,15 @@ final class FeatureServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Relation::morphMap([
+            'affiliate_attribution' => Models\AffiliateAttribution::class,
+            'affiliate_link' => Models\AffiliateLink::class,
+            'affiliate_touchpoint' => Models\AffiliateTouchpoint::class,
+        ]);
+
         $app = $this->app;
 
-        if (class_exists(LinksServiceProvider::class)) {
+        if (\class_exists(LinksServiceProvider::class)) {
             $app->tag([Extensions\AffiliateLinkGate::class], LinkGateInterface::class);
             Event::listen(LinkClicked::class, EntryPoints\Listeners\IncrementAffiliateLinkClicks::class);
         }

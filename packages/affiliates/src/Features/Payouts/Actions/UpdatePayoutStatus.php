@@ -96,7 +96,7 @@ final readonly class UpdatePayoutStatus
 
                 AffiliatePayoutEvent::create([
                     'affiliate_payout_id' => $locked->getKey(),
-                    'from_status' => $from?->getValue(),
+                    'from_status' => $from->getValue(),
                     'to_status' => $newStatus->getValue(),
                     'metadata' => $metadata ?: null,
                     'notes' => $notes ?? ($overrideReason !== null ? 'Completed under payout override: ' . $overrideReason : null),

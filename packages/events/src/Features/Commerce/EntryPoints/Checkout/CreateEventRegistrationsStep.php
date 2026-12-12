@@ -252,7 +252,7 @@ final class CreateEventRegistrationsStep extends AbstractCheckoutStep
             if (is_string($type) && $type !== '' && (is_string($id) || is_int($id))) {
                 $modelClass = Relation::getMorphedModel($type) ?? $type;
 
-                if (is_string($modelClass) && class_exists($modelClass) && is_a($modelClass, Model::class, true)) {
+                if (class_exists($modelClass) && is_a($modelClass, Model::class, true)) {
                     $registrant = $modelClass::query()->find((string) $id);
 
                     if ($registrant instanceof Model) {
@@ -268,7 +268,7 @@ final class CreateEventRegistrationsStep extends AbstractCheckoutStep
 
         $class = Relation::getMorphedModel($order->customerType) ?? $order->customerType;
 
-        if (! is_string($class) || ! is_a($class, Model::class, true)) {
+        if (! is_a($class, Model::class, true)) {
             return null;
         }
 
@@ -350,9 +350,6 @@ final class CreateEventRegistrationsStep extends AbstractCheckoutStep
         CheckoutSessionStore::setStepData($session, $this->getIdentifier(), $stepData);
     }
 
-    /**
-     * @param  array<string, mixed>  $restorations
-     */
     private function restoreOrderItemOptions(mixed $restorations): int
     {
         if (! is_array($restorations) || $restorations === []) {

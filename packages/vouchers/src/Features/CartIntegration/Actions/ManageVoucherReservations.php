@@ -113,7 +113,7 @@ final class ManageVoucherReservations implements VoucherReservations
         $lock->block(5, $callback);
     }
 
-    /** @return array<string, int> */
+    /** @return array<array-key, mixed> */
     private function sessionIndex(string $sessionsKey): array
     {
         $sessions = Cache::get($sessionsKey, []);

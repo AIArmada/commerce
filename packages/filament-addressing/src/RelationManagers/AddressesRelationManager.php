@@ -144,7 +144,7 @@ class AddressesRelationManager extends RelationManager
 
     private function canMutateAddress(Addressable $record): bool
     {
-        $address = $record->address;
+        $address = $record->getRelationValue('address');
 
         return ! AddressResource::isReadOnly()
             && $address instanceof Address

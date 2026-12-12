@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Commissions;
 
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\ServiceProvider;
 
 final class FeatureServiceProvider extends ServiceProvider
@@ -24,5 +25,21 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(Api\PromotionUsage::class, Actions\ConsumePromotionUsage::class);
         $app->bind(Api\ProgramCommissionAdministration::class, Actions\AdministerProgramCommissions::class);
         $app->bind(Api\CommissionCatalogReader::class, Queries\CommissionCatalogQuery::class);
+    }
+
+    public function boot(): void
+    {
+        Relation::morphMap([
+            'affiliate_commission_promotion' => Models\AffiliateCommissionPromotion::class,
+            'affiliate_commission_rule' => Models\AffiliateCommissionRule::class,
+            'affiliate_commission_template' => Models\AffiliateCommissionTemplate::class,
+            'affiliate_volume_tier' => Models\AffiliateVolumeTier::class,
+        ]);
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                EntryPoints\Console\AwardPerformanceBonusesCommand::class,
+            ]);
+        }
     }
 }

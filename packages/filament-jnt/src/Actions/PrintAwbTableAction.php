@@ -33,7 +33,7 @@ final class PrintAwbTableAction extends Action
             ->modalDescription('Generate and print the shipping label for this order.')
             ->modalSubmitActionLabel('Print')
             ->action(function (JntOrder $record, Component $livewire): void {
-                if (Filament::auth()?->user() === null) {
+                if (Filament::auth()->user() === null) {
                     Notification::make()
                         ->title('Authentication Required')
                         ->body('Please sign in to print AWB.')
@@ -83,7 +83,7 @@ final class PrintAwbTableAction extends Action
                         ->send();
                 }
             })
-            ->visible(fn (JntOrder $record): bool => $record->order_id !== '' && $record->order_id !== null);
+            ->visible(fn (JntOrder $record): bool => $record->order_id !== '');
     }
 
     public static function make(?string $name = null): static

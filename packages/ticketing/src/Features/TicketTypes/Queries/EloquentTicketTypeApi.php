@@ -32,7 +32,7 @@ final readonly class EloquentTicketTypeApi implements TicketTypeApi
     {
         $class = Relation::getMorphedModel($ticketableType) ?? $ticketableType;
 
-        return is_string($class) && is_a($class, TicketType::class, true);
+        return is_a($class, TicketType::class, true);
     }
 
     private function describe(TicketType $ticketType): TicketTypeIssuanceData

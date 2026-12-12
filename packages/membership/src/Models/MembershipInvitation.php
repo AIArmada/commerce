@@ -122,6 +122,7 @@ class MembershipInvitation extends Model
             throw new InvalidArgumentException(sprintf('The invitation status [%s] is invalid.', $status));
         }
 
+        /** @var InvitationStatus|null $currentStatus */
         $currentStatus = $this->status;
 
         if (! $currentStatus instanceof InvitationStatus) {

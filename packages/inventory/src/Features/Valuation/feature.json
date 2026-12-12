@@ -7,6 +7,12 @@
         "table:inventory_valuation_snapshots"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/InventoryCostLayer.php",
+        "Models/InventoryValuationSnapshot.php",
+        "Persistence/FifoCostService.php",
+        "Persistence/StandardCostService.php",
+        "Persistence/ValuationService.php",
+        "Persistence/WeightedAverageCostService.php"
     ]
 }

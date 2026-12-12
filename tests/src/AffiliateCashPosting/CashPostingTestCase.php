@@ -18,25 +18,6 @@ use PDO;
 use RuntimeException;
 use Spatie\LaravelData\LaravelDataServiceProvider;
 
-/**
- * Isolated real-driver harness for the fixed-cash award foundation.
- *
- * Boots the original affiliates + commerce-support providers and runs
- * the ORIGINAL affiliates package migrations (never copied schema)
- * against worker-isolated PostgreSQL databases on 127.0.0.1:45432.
- * Every guard refuses live endpoints (notably 5432) and
- * any database outside the `share_rewards_test_cash_post_*` namespace.
- * Set `CASH_POST_ENABLED=1` to opt in; ordinary package suites skip this
- * real-driver integration harness when the isolated database services are
- * not explicitly requested.
- *
- * Only migrations required by the award action are loaded. Contact tables
- * are outside this integration harness's persistence boundary.
- *
- * No RefreshDatabase: rows stay committed so spawned race workers in
- * independent OS processes observe them. Tests isolate by unique award
- * keys and per-test affiliates instead of global counts or truncates.
- */
 abstract class CashPostingTestCase extends Orchestra
 {
     protected string $cashPostDatabase = '';
@@ -82,7 +63,7 @@ abstract class CashPostingTestCase extends Orchestra
     protected function setUp(): void
     {
         if (getenv('CASH_POST_ENABLED') !== '1') {
-            $this->markTestSkipped('Set CASH_POST_ENABLED=1 to run isolated real-driver cash-post integration tests.');
+            throw new RuntimeException('Set CASH_POST_ENABLED=1 to run isolated real-driver cash-post integration tests.');
         }
 
         $this->cashPostDatabase = $this->workerDatabaseOverride ?? $this->resolveWorkerDatabase();
@@ -140,7 +121,7 @@ abstract class CashPostingTestCase extends Orchestra
             'port' => 45432,
             'database' => $database,
             'username' => 'share_rewards_test',
-            'password' => '',
+            'password' => (string) (getenv('REWARDS_ENGINE_PGSQL_PASSWORD') ?: ''),
             'charset' => 'utf8',
             'prefix' => '',
             'search_path' => 'public',
@@ -190,8 +171,12 @@ abstract class CashPostingTestCase extends Orchestra
 
     private function ensureWorkerDatabaseExists(string $database): void
     {
-        $pdo = new PDO('pgsql:host=127.0.0.1;port=45432;dbname=postgres', 'share_rewards_test', '');
+        $pdo = new PDO('pgsql:host=127.0.0.1;port=45432;dbname=postgres', 'share_rewards_test', (string) (getenv('REWARDS_ENGINE_PGSQL_PASSWORD') ?: ''));
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+        if (! str_starts_with((string) $pdo->query('SELECT version()')->fetchColumn(), 'PostgreSQL 19.')) {
+            throw new RuntimeException('Expected isolated PostgreSQL 19.');
+        }
 
         $check = $pdo->prepare('SELECT 1 FROM pg_database WHERE datname = ?');
         $check->execute([$database]);

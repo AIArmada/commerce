@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Identity;
 
 use AIArmada\Affiliates\Contracts\MerchantIdentity;
 use AIArmada\Affiliates\Contracts\QualifiesForOpenApproval;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\ServiceProvider;
 
 final class FeatureServiceProvider extends ServiceProvider
@@ -38,5 +39,12 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(Api\AffiliateNetworkReader::class, Queries\ReadAffiliateNetwork::class);
         $app->bind(Api\AffiliateNetworkMaintenance::class, Actions\MaintainAffiliateNetwork::class);
         $app->bind(Api\ConversionBeneficiaryReader::class, Queries\ReadConversionBeneficiaries::class);
+    }
+
+    public function boot(): void
+    {
+        Relation::morphMap([
+            'affiliate' => Models\Affiliate::class,
+        ]);
     }
 }

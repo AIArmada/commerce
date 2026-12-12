@@ -6,6 +6,13 @@
         "table:seat_allocations"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/SeatAllocation.php",
+        "Models/SeatHold.php",
+        "EntryPoints/Console/ReleaseExpiredHoldsCommand.php",
+        "Actions/ConvertHoldsToAllocationsAction.php",
+        "Actions/EnsureSeatHoldAction.php",
+        "Actions/EnsureSectionAllocationAction.php",
+        "Actions/ReleaseAllocationsAction.php"
     ]
 }

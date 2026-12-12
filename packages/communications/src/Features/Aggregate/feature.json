@@ -11,6 +11,12 @@
         "table:communication_attachments"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/CommunicationAttachment.php",
+        "Models/CommunicationBatch.php",
+        "Models/CommunicationContent.php",
+        "Models/CommunicationRecipient.php",
+        "Models/CommunicationReference.php",
+        "Models/CommunicationThread.php"
     ]
 }

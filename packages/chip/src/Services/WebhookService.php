@@ -400,7 +400,7 @@ class WebhookService
                 }
             }
 
-            if (! $attemptedVerification && $lastException instanceof WebhookVerificationException) {
+            if (! $attemptedVerification) {
                 throw $lastException;
             }
 

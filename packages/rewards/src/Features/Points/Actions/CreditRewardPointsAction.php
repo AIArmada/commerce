@@ -248,15 +248,11 @@ final readonly class CreditRewardPointsAction
 
         RewardPointLotScope::assertAccessible([$lot]);
 
-        $lotAvailable = $lot->available_at instanceof CarbonImmutable
-            ? $lot->available_at->format('Y-m-d H:i:s')
-            : CarbonImmutable::parse($lot->available_at)->format('Y-m-d H:i:s');
+        $lotAvailable = $lot->available_at->format('Y-m-d H:i:s');
         $reqAvailable = $available->setTimezone('UTC')->format('Y-m-d H:i:s');
         $lotExpires = $lot->expires_at === null
             ? null
-            : ($lot->expires_at instanceof CarbonImmutable
-                ? $lot->expires_at->format('Y-m-d H:i:s')
-                : CarbonImmutable::parse($lot->expires_at)->format('Y-m-d H:i:s'));
+            : $lot->expires_at->format('Y-m-d H:i:s');
         $reqExpires = $expires?->setTimezone('UTC')->format('Y-m-d H:i:s');
 
         if ((string) $lot->recipient_type !== $recipientType

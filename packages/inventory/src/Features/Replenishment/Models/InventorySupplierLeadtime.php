@@ -44,7 +44,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property array<string, mixed>|null $metadata
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
- * @property-read Model $inventoryable
+ * @property-read Model|null $inventoryable
  */
 final class InventorySupplierLeadtime extends Model implements Auditable
 {
@@ -118,7 +118,7 @@ final class InventorySupplierLeadtime extends Model implements Auditable
 
             $referencesPermittedGlobal = false;
 
-            if ($leadtime->inventoryable_type !== null || $leadtime->inventoryable_id !== null) {
+            if ($leadtime->getAttribute('inventoryable_type') !== null || $leadtime->getAttribute('inventoryable_id') !== null) {
                 $inventoryable = $leadtime->inventoryable;
 
                 if (! $inventoryable instanceof Model) {

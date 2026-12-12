@@ -61,8 +61,8 @@ class GatewayManager extends Manager
             $gateways,
             fn (string $gateway): bool => match ($gateway) {
                 'stripe' => class_exists(Cashier::class),
-                'chip' => class_exists(\AIArmada\CashierChip\Billing\Cashier::class)
-                    && class_exists(ChipCollectService::class),
+                'chip' => \class_exists(\AIArmada\CashierChip\Billing\Cashier::class)
+                    && \class_exists(ChipCollectService::class),
                 default => true,
             },
         ));

@@ -87,8 +87,10 @@ class AffiliateProgramTier extends Model implements Auditable
      */
     public function revenueCurrency(): string
     {
-        if (is_string($this->min_revenue_currency) && mb_trim($this->min_revenue_currency) !== '') {
-            return mb_strtoupper(mb_trim($this->min_revenue_currency));
+        $currency = $this->getAttribute('min_revenue_currency');
+
+        if (is_string($currency) && mb_trim($currency) !== '') {
+            return mb_strtoupper(mb_trim($currency));
         }
 
         return mb_strtoupper((string) config('affiliates.currency.default', 'MYR'));

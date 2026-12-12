@@ -24,7 +24,7 @@ final class UnifiedSubscriptionResource extends Resource
             return Subscription::class;
         }
 
-        if (class_exists(CashierChip::class)) {
+        if (\class_exists(CashierChip::class)) {
             return CashierChip::$subscriptionModel;
         }
 

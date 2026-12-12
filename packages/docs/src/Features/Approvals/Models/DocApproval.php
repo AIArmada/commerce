@@ -79,13 +79,15 @@ final class DocApproval extends Model implements Auditable
                 return;
             }
 
-            if ($approval->doc_id === null || $approval->doc_id === '') {
+            $docId = $approval->getAttribute('doc_id');
+
+            if (! is_string($docId) || $docId === '') {
                 return;
             }
 
             $doc = Doc::query()
                 ->withoutOwnerScope()
-                ->whereKey($approval->doc_id)
+                ->whereKey($docId)
                 ->first();
 
             if ($doc === null) {

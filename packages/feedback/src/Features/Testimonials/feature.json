@@ -5,6 +5,11 @@
         "table:feedback_testimonials"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/FeedbackTestimonial.php",
+        "Actions/ApproveFeedbackTestimonialAction.php",
+        "Actions/HideFeedbackTestimonialAction.php",
+        "Actions/PublishFeedbackTestimonialAction.php",
+        "Actions/RejectFeedbackTestimonialAction.php"
     ]
 }

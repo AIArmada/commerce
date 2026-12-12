@@ -16,7 +16,7 @@ final readonly class DetachAffiliateLinkTarget
 {
     public function handle(string $linkId): void
     {
-        if (! Str::isUuid($linkId) || ! class_exists(Link::class) || ! app()->providerIsLoaded(LinksServiceProvider::class)) {
+        if (! Str::isUuid($linkId) || ! \class_exists(Link::class) || ! app()->providerIsLoaded(LinksServiceProvider::class)) {
             return;
         }
 

@@ -44,7 +44,7 @@ final readonly class CreateTrackingLink
             $subjectMetadata = TrackingLinkSubjectData::sanitizeMetadata($subjectMetadata);
         }
 
-        if (! class_exists(CreatePublicLink::class) || ! app()->providerIsLoaded(LinksServiceProvider::class)) {
+        if (! \class_exists(CreatePublicLink::class) || ! app()->providerIsLoaded(LinksServiceProvider::class)) {
             throw new LogicException('Install and enable aiarmada/links to create affiliate tracking links.');
         }
 

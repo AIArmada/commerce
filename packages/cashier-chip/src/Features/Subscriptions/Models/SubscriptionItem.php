@@ -136,7 +136,9 @@ class SubscriptionItem extends Model
                 return;
             }
 
-            if ($item->subscription_id !== null) {
+            $subscriptionId = $item->getAttribute('subscription_id');
+
+            if ($subscriptionId !== null) {
                 /** @var class-string<Subscription> $subscriptionModel */
                 $subscriptionModel = Cashier::$subscriptionModel;
 
@@ -144,7 +146,7 @@ class SubscriptionItem extends Model
                 $subscriptionQuery = $subscriptionModel::query()
                     ->forOwner($currentOwner)
                     ->select(['id', 'owner_type', 'owner_id'])
-                    ->whereKey($item->subscription_id);
+                    ->whereKey($subscriptionId);
 
                 $subscription = $subscriptionQuery->first();
 

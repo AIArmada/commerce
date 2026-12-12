@@ -184,7 +184,7 @@ final readonly class CompositePackageValidator
         $seen = [];
 
         foreach ($components as $component) {
-            $componentProduct = $component->componentProduct;
+            $componentProduct = $component->getRelationValue('componentProduct');
             $variant = $component->variant;
 
             if (! $componentProduct instanceof Product) {
@@ -291,7 +291,7 @@ final readonly class CompositePackageValidator
 
     private function typeOf(Product $product): ProductType
     {
-        $type = $product->type;
+        $type = $product->getAttribute('type');
 
         if ($type instanceof ProductType) {
             return $type;

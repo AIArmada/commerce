@@ -73,13 +73,15 @@ final class DocPayment extends Model implements Auditable
                 return;
             }
 
-            if ($payment->doc_id === null || $payment->doc_id === '') {
+            $docId = $payment->getAttribute('doc_id');
+
+            if (! is_string($docId) || $docId === '') {
                 return;
             }
 
             $doc = Doc::query()
                 ->withoutOwnerScope()
-                ->whereKey($payment->doc_id)
+                ->whereKey($docId)
                 ->first();
 
             if ($doc === null) {

@@ -1007,6 +1007,23 @@ test('attachment storage fields are validated server-side', function (): void {
         'filename' => 'invoice.pdf',
     ], $attributes));
 
+    expect(fn () => $make(['filename' => null])->save())
+        ->toThrow(InvalidArgumentException::class, 'filename must not be empty');
+    expect(fn () => $make(['storage_disk' => 123])->save())
+        ->toThrow(InvalidArgumentException::class, 'storage disk must not be empty');
+    expect(fn () => $make(['storage_path' => 123])->save())
+        ->toThrow(InvalidArgumentException::class, 'storage path must not be empty');
+    expect(fn () => $make(['mime_type' => 123])->save())
+        ->toThrow(InvalidArgumentException::class, 'type/subtype');
+
+    $attachment = $make([]);
+    $attachment->save();
+
+    expect($attachment->fresh()?->storage_disk)->toBeNull()
+        ->and($attachment->fresh()?->storage_path)->toBeNull()
+        ->and($attachment->fresh()?->mime_type)->toBeNull()
+        ->and($attachment->fresh()?->size_bytes)->toBeNull();
+
     expect(fn () => $make(['storage_path' => '../etc/passwd'])->save())
         ->toThrow(InvalidArgumentException::class, 'without traversal');
     expect(fn () => $make(['storage_path' => '/etc/passwd'])->save())

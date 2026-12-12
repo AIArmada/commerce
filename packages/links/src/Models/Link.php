@@ -26,8 +26,8 @@ use RuntimeException;
  * @property string $slug
  * @property string|null $slug_prefix
  * @property string $destination_url
- * @property array<string, string|null>|null $utm_defaults
- * @property array<string, string|null>|null $parameters
+ * @property array<array-key, mixed>|null $utm_defaults
+ * @property array<array-key, mixed>|null $parameters
  * @property bool $require_signature
  * @property int|null $max_clicks
  * @property int $total_clicks
@@ -144,7 +144,9 @@ final class Link extends Model
     protected static function booted(): void
     {
         static::creating(function (Link $link): void {
-            if (! is_string($link->slug) || $link->slug === '') {
+            $slug = $link->getAttribute('slug');
+
+            if (! is_string($slug) || $slug === '') {
                 $link->slug = static::generateUniqueSlug();
             }
         });

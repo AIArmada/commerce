@@ -5,6 +5,10 @@
         "store:impersonation_session"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Queries/ImpersonationScopeGuard.php",
+        "Support/BackToUrlSanitizer.php",
+        "EntryPoints/Auth/SessionGuard.php",
+        "EntryPoints/Http/LeaveImpersonationController.php"
     ]
 }

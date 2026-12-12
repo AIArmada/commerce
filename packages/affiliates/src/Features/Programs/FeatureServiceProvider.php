@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Programs;
 
 use AIArmada\Affiliates\Contracts\CreativeCleanupQueue;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\ServiceProvider;
 
 final class FeatureServiceProvider extends ServiceProvider
@@ -31,5 +32,21 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(Api\CreativeAdministration::class, Actions\AdministerCreative::class);
         $app->bind(CreativeCleanupQueue::class, Actions\ProcessCreativeAssetCleanup::class);
         $app->bind(Api\MembershipRemovalGuard::class, Queries\AssertNoProgramMembership::class);
+    }
+
+    public function boot(): void
+    {
+        Relation::morphMap([
+            'affiliate_program' => Models\AffiliateProgram::class,
+            'affiliate_program_creative' => Models\AffiliateProgramCreative::class,
+            'affiliate_program_membership' => Models\AffiliateProgramMembership::class,
+            'affiliate_program_tier' => Models\AffiliateProgramTier::class,
+        ]);
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                EntryPoints\Console\RetryCreativeAssetCleanupCommand::class,
+            ]);
+        }
     }
 }

@@ -50,7 +50,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read CarbonImmutable|null $last_occurred_at
  * @property-read InventoryLocation|null $fromLocation
  * @property-read InventoryLocation|null $toLocation
- * @property-read Model $inventoryable
+ * @property-read Model|null $inventoryable
  * @property-read User|null $user
  *
  * @method \Illuminate\Database\Eloquent\Relations\BelongsTo<\AIArmada\Inventory\Features\Traceability\Models\InventoryBatch, $this> batch()

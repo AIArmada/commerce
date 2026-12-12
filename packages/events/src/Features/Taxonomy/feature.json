@@ -8,6 +8,13 @@
     "table:event_term_policies"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "Actions/AppendSubmissionClassificationsAction.php",
+    "Actions/ManageEventTermAction.php",
+    "FeatureServiceProvider.php",
+    "Models/EventClassification.php",
+    "Models/EventTaxonomy.php",
+    "Models/EventTerm.php",
+    "Actions/ManageEventClassificationAction.php",
+    "Actions/ManageEventTaxonomyAction.php"
   ]
 }

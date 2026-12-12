@@ -366,7 +366,7 @@ final readonly class EloquentMapsApi implements MapsApi
 
         $class = Relation::getMorphedModel($type) ?? $type;
 
-        if (! is_string($class) || ! is_a($class, Model::class, true)) {
+        if (! is_a($class, Model::class, true)) {
             return null;
         }
 

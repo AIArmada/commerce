@@ -55,9 +55,7 @@ final class TokenStatsWidget extends BaseWidget
     private function getTokenStats(): array
     {
         $activeTokens = tap(Purchase::query(), function ($query): void {
-            if (method_exists($query->getModel(), 'scopeForOwner')) {
-                $query->forOwner();
-            }
+            $query->forOwner();
         })
             ->whereNotNull('recurring_token')
             ->whereIn('status', ['paid', 'cleared', 'settled'])
@@ -65,18 +63,14 @@ final class TokenStatsWidget extends BaseWidget
             ->count();
 
         $tokenPurchases = tap(Purchase::query(), function ($query): void {
-            if (method_exists($query->getModel(), 'scopeForOwner')) {
-                $query->forOwner();
-            }
+            $query->forOwner();
         })
             ->whereNotNull('recurring_token')
             ->whereIn('status', ['paid', 'cleared', 'settled'])
             ->count();
 
         $revenueQuery = tap(Purchase::query(), function ($query): void {
-            if (method_exists($query->getModel(), 'scopeForOwner')) {
-                $query->forOwner();
-            }
+            $query->forOwner();
         })
             ->whereNotNull('recurring_token')
             ->whereIn('status', ['paid', 'cleared', 'settled']);

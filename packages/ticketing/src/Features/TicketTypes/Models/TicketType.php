@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Ticketing\Features\TicketTypes\Models;
 
+use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
@@ -29,6 +30,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use LogicException;
 
 /**
  * @property string $id
@@ -67,6 +69,7 @@ use InvalidArgumentException;
  */
 class TicketType extends Model
 {
+    use DeletesAtomically;
     use HasFactory;
     use HasOwner;
     use HasOwnerScopeConfig;
@@ -86,9 +89,8 @@ class TicketType extends Model
                 ['relation' => 'ticketable', 'required' => true],
             ]);
 
-            $status = $ticketType->status instanceof TicketTypeStatus
-                ? $ticketType->status->value
-                : $ticketType->status;
+            $rawStatus = $ticketType->getAttribute('status');
+            $status = $rawStatus instanceof TicketTypeStatus ? $rawStatus->value : $rawStatus;
 
             if (! is_string($status) || TicketTypeStatus::tryFrom($status) === null) {
                 throw new InvalidArgumentException(sprintf(
@@ -237,14 +239,7 @@ class TicketType extends Model
         $class = 'AIArmada\Inventory\Features\Stock\Models\InventoryLevel';
 
         if (! class_exists($class)) {
-            /** @var MorphMany<InventoryLevel, $this> */
-            return $this->newMorphMany(
-                $this->newRelatedInstance(Model::class)->newQuery(),
-                $this,
-                'inventoryable_type',
-                'inventoryable_id',
-                'id'
-            );
+            throw new LogicException('Ticket inventory relations require aiarmada/inventory.');
         }
 
         return $this->morphMany($class, 'inventoryable');
@@ -258,14 +253,7 @@ class TicketType extends Model
         $class = 'AIArmada\Inventory\Features\Stock\Models\InventoryMovement';
 
         if (! class_exists($class)) {
-            /** @var MorphMany<InventoryMovement, $this> */
-            return $this->newMorphMany(
-                $this->newRelatedInstance(Model::class)->newQuery(),
-                $this,
-                'inventoryable_type',
-                'inventoryable_id',
-                'id'
-            );
+            throw new LogicException('Ticket inventory relations require aiarmada/inventory.');
         }
 
         return $this->morphMany($class, 'inventoryable');
@@ -279,14 +267,7 @@ class TicketType extends Model
         $class = 'AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation';
 
         if (! class_exists($class)) {
-            /** @var MorphMany<InventoryAllocation, $this> */
-            return $this->newMorphMany(
-                $this->newRelatedInstance(Model::class)->newQuery(),
-                $this,
-                'inventoryable_type',
-                'inventoryable_id',
-                'id'
-            );
+            throw new LogicException('Ticket inventory relations require aiarmada/inventory.');
         }
 
         return $this->morphMany($class, 'inventoryable');

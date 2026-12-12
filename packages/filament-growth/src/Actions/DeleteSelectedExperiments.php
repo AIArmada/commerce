@@ -21,7 +21,7 @@ final readonly class DeleteSelectedExperiments
         ExperimentAccess::authorize('deleteAny', Experiment::class);
 
         foreach ($records as $record) {
-            if (! $record instanceof Experiment || ! $record->exists || ! Str::isUuid((string) $record->getKey())) {
+            if (! $record->exists || ! Str::isUuid((string) $record->getKey())) {
                 throw new AuthorizationException('The growth experiment selection contains an invalid record.');
             }
 

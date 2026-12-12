@@ -10,6 +10,15 @@
         "table:role_has_permissions"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "Concerns/ScopesAuthzTenancy.php",
+        "FeatureServiceProvider.php",
+        "Models/AuthzScope.php",
+        "Models/Permission.php",
+        "Models/Role.php",
+        "EntryPoints/Console/SuperAdminCommand.php",
+        "EntryPoints/Console/SyncAuthzCommand.php",
+        "Support/AuthzScopeTeamResolver.php",
+        "Authz.php",
+        "Actions/DeleteScopeForModel.php"
     ]
 }

@@ -72,12 +72,12 @@ abstract class SignalsEngineTestCase extends Orchestra
         return [CommerceSupportServiceProvider::class, SignalsServiceProvider::class];
     }
 
-    /** Select the opt-in isolated PostgreSQL engine; call first in each engine test. */
+    /** Select the isolated PostgreSQL engine; call first in each engine test. */
     protected function useEngine(): void
     {
         $params = $this->engineParams();
         if ($params['database'] === '') {
-            $this->markTestSkipped('Signals PostgreSQL engine unverified: set SIGNALS_ENGINE_PGSQL_DATABASE to a disposable sigeng_ database.');
+            throw new RuntimeException('Signals PostgreSQL engine unverified: set SIGNALS_ENGINE_PGSQL_DATABASE to a disposable sigeng_ database.');
         }
 
         $this->assertDisposableEngineDatabase($params['database']);

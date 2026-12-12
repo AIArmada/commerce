@@ -5,6 +5,7 @@
         "table:feedback_form_analytics"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Queries/FeedbackAnalyticsQuery.php"
     ]
 }

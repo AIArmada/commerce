@@ -8,6 +8,7 @@ use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Conce
 use AIArmada\Signals\Features\Ingestion\Api\AcquisitionReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
 use AIArmada\Signals\Support\SavedSignalReportDefinition;
@@ -136,7 +137,11 @@ final class AcquisitionReport extends ReportPage implements HasTable
                     ->sortable(),
                 TextColumn::make('revenue_minor')
                     ->label($this->monetaryValueLabel())
-                    ->formatStateUsing(fn (mixed $state, SignalEvent $record): string => $this->formatMoney((int) $state, $record->trackedProperty?->currency))
+                    ->formatStateUsing(function (mixed $state, SignalEvent $record): string {
+                        $trackedProperty = $record->getRelationValue('trackedProperty');
+
+                        return $this->formatMoney((int) $state, $trackedProperty instanceof TrackedProperty ? $trackedProperty->currency : null);
+                    })
                     ->sortable()
                     ->visible(fn (): bool => (bool) config('signals.features.monetary.enabled', true)),
                 TextColumn::make('last_seen_at')

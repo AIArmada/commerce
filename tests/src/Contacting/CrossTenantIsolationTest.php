@@ -5,9 +5,11 @@ declare(strict_types=1);
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Contacting\Data\ContactMethodData;
 use AIArmada\Contacting\Data\SocialProfileData;
+use AIArmada\Contacting\Features\ContactMethods\Actions\DeleteContactMethodsForEntityAction;
 use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
 use AIArmada\Contacting\Features\Snapshots\Actions\CreateContactSnapshotAction;
 use AIArmada\Contacting\Features\Snapshots\Models\ContactSnapshot;
+use AIArmada\Contacting\Features\SocialProfiles\Actions\DeleteSocialProfilesForEntityAction;
 use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
 use AIArmada\Customers\Models\Customer;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -150,4 +152,43 @@ it('blocks cross-owner contacting writes', function (): void {
         $contactMethodB->id,
         'cross-owner',
     ))->toThrow(AuthorizationException::class);
+});
+
+it('requires ownership of every parent before cascading contact deletion', function (): void {
+    $ownerA = ContactingTestOwner::query()->create(['name' => 'Owner A']);
+    $ownerB = ContactingTestOwner::query()->create(['name' => 'Owner B']);
+
+    $customerA = OwnerContext::withOwner($ownerA, fn (): Customer => Customer::query()->create(['first_name' => 'Owner', 'last_name' => 'A', 'status' => 'active']));
+    $customerB = OwnerContext::withOwner($ownerB, fn (): Customer => Customer::query()->create(['first_name' => 'Owner', 'last_name' => 'B', 'status' => 'active']));
+
+    foreach ([[$ownerA, $customerA], [$ownerB, $customerB]] as [$owner, $customer]) {
+        OwnerContext::withOwner($owner, function () use ($customer): void {
+            $customer->addContactMethod(ContactMethodData::email('cascade-' . uniqid() . '@example.com'));
+            $customer->addSocialProfile(new SocialProfileData(platform: 'facebook', handle: 'cascade-' . uniqid()));
+        });
+    }
+
+    OwnerContext::withOwner($ownerA, function () use ($customerA, $customerB): void {
+        $contacts = app(DeleteContactMethodsForEntityAction::class);
+        $profiles = app(DeleteSocialProfilesForEntityAction::class);
+        $ids = [(string) $customerA->getKey(), (string) $customerB->getKey()];
+
+        expect(fn () => $contacts->execute($customerB))->toThrow(AuthorizationException::class)
+            ->and(fn () => $profiles->execute($customerB))->toThrow(AuthorizationException::class)
+            ->and(fn () => $contacts->executeForEntities($customerA->getMorphClass(), $ids))->toThrow(AuthorizationException::class)
+            ->and(fn () => $profiles->executeForEntities($customerA->getMorphClass(), $ids))->toThrow(AuthorizationException::class)
+            ->and($customerA->contactMethods()->count())->toBe(1)
+            ->and($customerA->socialProfiles()->count())->toBe(1);
+
+        $contacts->executeForEntities($customerA->getMorphClass(), [(string) $customerA->getKey()]);
+        $profiles->execute($customerA);
+
+        expect($customerA->contactMethods()->count())->toBe(0)
+            ->and($customerA->socialProfiles()->count())->toBe(0);
+    });
+
+    OwnerContext::withOwner($ownerB, function () use ($customerB): void {
+        expect($customerB->contactMethods()->count())->toBe(1)
+            ->and($customerB->socialProfiles()->count())->toBe(1);
+    });
 });

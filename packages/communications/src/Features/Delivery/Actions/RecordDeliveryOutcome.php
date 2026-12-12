@@ -107,7 +107,9 @@ final readonly class RecordDeliveryOutcome implements CommunicationRecorder
 
     private function isAlreadySettledForSending(CommunicationDelivery $delivery): bool
     {
-        if ($delivery->status instanceof DeliveryStatus && ! in_array($delivery->status, [
+        $status = $delivery->getAttribute('status');
+
+        if ($status instanceof DeliveryStatus && ! in_array($status, [
             DeliveryStatus::Pending,
             DeliveryStatus::Scheduled,
             DeliveryStatus::Queued,

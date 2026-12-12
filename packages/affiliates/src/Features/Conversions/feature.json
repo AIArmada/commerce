@@ -6,6 +6,14 @@
     "table:affiliate_balances"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/AffiliateConversion.php",
+    "States/ApprovedConversion.php",
+    "States/ConversionStatus.php",
+    "States/PaidConversion.php",
+    "States/PendingConversion.php",
+    "States/RejectedConversion.php",
+    "States/ReversedConversion.php",
+    "Actions/ReverseAffiliateConversion.php"
   ]
 }

@@ -3,6 +3,7 @@
     "name": "ContactMethods",
     "owns": [],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "EntryPoints/Filament/RelationManagers/ContactMethodsRelationManager.php"
     ]
 }

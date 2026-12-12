@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Payouts;
 
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\ServiceProvider;
 
 final class FeatureServiceProvider extends ServiceProvider
@@ -27,5 +28,22 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(Api\PayoutHoldAdministration::class, Actions\AdministerPayoutHold::class);
         $app->bind(Api\PayoutMethodReader::class, Queries\ReadPayoutMethods::class);
         $app->bind(Api\PayoutMethodAdministration::class, Actions\AdministerPayoutMethod::class);
+    }
+
+    public function boot(): void
+    {
+        Relation::morphMap([
+            'affiliate_payout' => Models\AffiliatePayout::class,
+            'affiliate_payout_event' => Models\AffiliatePayoutEvent::class,
+            'affiliate_payout_hold' => Models\AffiliatePayoutHold::class,
+            'affiliate_payout_method' => Models\AffiliatePayoutMethod::class,
+        ]);
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                EntryPoints\Console\ExportAffiliatePayoutCommand::class,
+                EntryPoints\Console\ProcessScheduledPayoutsCommand::class,
+            ]);
+        }
     }
 }

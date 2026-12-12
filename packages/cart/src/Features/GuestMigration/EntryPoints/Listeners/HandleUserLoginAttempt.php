@@ -31,7 +31,7 @@ final class HandleUserLoginAttempt
 
         $currentSessionId = session()->getId();
 
-        if (is_string($currentSessionId) && $currentSessionId !== '') {
+        if ($currentSessionId !== '') {
             session()->put(self::PRE_LOGIN_SESSION_KEY, $currentSessionId);
         }
     }

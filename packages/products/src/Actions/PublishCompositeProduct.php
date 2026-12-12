@@ -42,7 +42,7 @@ final readonly class PublishCompositeProduct
                 throw new InvalidCompositePackageException('Composite package is not accessible in the current owner scope.');
             }
 
-            if (! $parent->type instanceof ProductType || $parent->type !== ProductType::Composite) {
+            if ($parent->type !== ProductType::Composite) {
                 throw new InvalidCompositePackageException('Only composite products can be published as packages.');
             }
 

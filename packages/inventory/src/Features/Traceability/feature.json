@@ -1,12 +1,23 @@
 {
-    "schema": 1,
-    "name": "Traceability",
-    "owns": [
-        "table:inventory_serials",
-        "table:inventory_serial_history",
-        "table:inventory_batches"
-    ],
-    "exports": [
-        "FeatureServiceProvider.php"
-    ]
+  "schema": 1,
+  "name": "Traceability",
+  "owns": [
+    "table:inventory_serials",
+    "table:inventory_serial_history",
+    "table:inventory_batches"
+  ],
+  "exports": [
+    "Actions/DeleteTraceabilityRecord.php",
+    "Actions/RegisterTraceability.php",
+    "Actions/UpdateTraceabilityDetails.php",
+    "FeatureServiceProvider.php",
+    "Models/InventoryBatch.php",
+    "Models/InventorySerial.php",
+    "Models/InventorySerialHistory.php",
+    "States/Available.php",
+    "States/SerialStatus.php",
+    "Persistence/BatchService.php",
+    "Persistence/SerialService.php",
+    "Queries/SerialLookupService.php"
+  ]
 }

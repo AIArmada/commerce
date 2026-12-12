@@ -60,9 +60,7 @@ final class AffiliatesTable
                 TextColumn::make('commission_rate')
                     ->label('Commission')
                     ->state(function (Affiliate $record): string {
-                        $type = $record->commission_type instanceof CommissionType
-                            ? $record->commission_type
-                            : CommissionType::from((string) $record->commission_type);
+                        $type = $record->commission_type;
 
                         $value = (int) $record->commission_rate;
 

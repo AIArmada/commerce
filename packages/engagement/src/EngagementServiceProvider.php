@@ -51,11 +51,11 @@ final class EngagementServiceProvider extends PackageServiceProvider
 
     private function registerEventsIntegration(): void
     {
-        if (! class_exists(EventsServiceProvider::class)) {
+        if (! \class_exists(EventsServiceProvider::class)) {
             return;
         }
 
-        if (! interface_exists(EventEngagementManager::class)) {
+        if (! \interface_exists(EventEngagementManager::class)) {
             return;
         }
 

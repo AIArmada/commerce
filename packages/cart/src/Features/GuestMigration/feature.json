@@ -3,6 +3,7 @@
     "name": "GuestMigration",
     "owns": [],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Services/CartMigrationService.php"
     ]
 }

@@ -86,7 +86,6 @@ final class StartFeedbackResponseAction
 
             if ($form->isOneResponsePerRespondent
                 && $respondentType !== null
-                && $respondentId !== null
                 && FeedbackResponse::query()
                     ->where('feedback_form_id', $form->id)
                     ->where('respondent_type', $respondentType)
@@ -115,7 +114,7 @@ final class StartFeedbackResponseAction
 
             $draftQuery->where('feedback_invitation_id', $invitationId);
 
-            $existingDraft = $invitationId !== null || ($respondentType !== null && $respondentId !== null)
+            $existingDraft = $invitationId !== null || $respondentType !== null
                 ? $draftQuery->first()
                 : null;
 

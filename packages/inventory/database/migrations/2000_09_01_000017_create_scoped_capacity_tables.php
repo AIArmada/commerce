@@ -33,13 +33,13 @@ return new class extends Migration
             $table->nullableUuidMorphs('owner');
             $table->string('reference');
             $table->unsignedBigInteger('quantity');
-            $table->string('state')->default('held');
+            $table->string('status')->default('held');
             $table->uuid('order_id')->nullable()->index();
             $table->timestampTz('expires_at');
             $table->timestampsTz();
 
             $table->unique(['pool_id', 'reference'], 'inv_capacity_hold_pool_ref_unique');
-            $table->index(['state', 'expires_at']);
+            $table->index(['status', 'expires_at']);
             $table->index(['reference', 'owner_type', 'owner_id'], 'inv_capacity_hold_ref_owner_index');
         });
 

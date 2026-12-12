@@ -258,13 +258,15 @@ MoneyHelper::displayToBasisPoints('25.75'); // 2575
 ### Formatting for Display
 
 ```php
+use AIArmada\CommerceSupport\Support\MoneyFormatter;
+
 // Format money with currency symbol
 MoneyHelper::formatMoney(1000);        // "RM10.00"
 MoneyHelper::formatMoney(1999, 'USD'); // "$19.99"
 
 // Format percentage
-MoneyHelper::formatPercentage(1000);   // "10%"
-MoneyHelper::formatPercentage(1050);   // "10.5%"
+MoneyFormatter::formatBasisPoints(1000);   // "10%"
+MoneyFormatter::formatBasisPoints(1050);   // "10.5%"
 
 // Get default currency
 MoneyHelper::defaultCurrency();        // "MYR" (from config)

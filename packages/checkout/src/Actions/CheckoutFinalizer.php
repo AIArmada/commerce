@@ -80,13 +80,7 @@ final class CheckoutFinalizer
                 return;
             }
 
-            $resolved = app(CartManagerInterface::class);
-
-            if (! $resolved instanceof CartManagerInterface) {
-                return;
-            }
-
-            $cartManager = $resolved;
+            $cartManager = app(CartManagerInterface::class);
         }
 
         $cartManager->getById($cartId)?->clearIfUnchanged($revision);

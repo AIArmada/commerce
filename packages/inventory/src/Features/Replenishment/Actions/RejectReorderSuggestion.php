@@ -8,7 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Inventory\Enums\ReorderSuggestionStatus;
 use AIArmada\Inventory\Features\Replenishment\Models\InventoryReorderSuggestion;
 use AIArmada\Inventory\Support\InventoryOwnerScope;
-use Illuminate\Support\Facades\DB;
+use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
@@ -20,8 +20,14 @@ final class RejectReorderSuggestion
 
     public function handle(InventoryReorderSuggestion $suggestion, ?string $reason = null): bool
     {
-        return DB::transaction(function () use ($suggestion, $reason): bool {
-            $query = InventoryReorderSuggestion::query()->whereKey($suggestion->getKey());
+        $connection = (new InventoryReorderSuggestion)->getConnection();
+
+        if ($suggestion->getConnection() !== $connection) {
+            throw new LogicException('Reorder suggestion transitions require the configured inventory connection.');
+        }
+
+        return $connection->transaction(function () use ($suggestion, $reason): bool {
+            $query = $suggestion->newQuery()->whereKey($suggestion->getKey());
 
             if (InventoryOwnerScope::isEnabled()) {
                 $owner = InventoryOwnerScope::resolveOwner();

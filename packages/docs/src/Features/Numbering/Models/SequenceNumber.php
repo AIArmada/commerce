@@ -55,13 +55,15 @@ final class SequenceNumber extends Model implements Auditable
                 return;
             }
 
-            if ($sequenceNumber->doc_sequence_id === null || $sequenceNumber->doc_sequence_id === '') {
+            $sequenceId = $sequenceNumber->getAttribute('doc_sequence_id');
+
+            if (! is_string($sequenceId) || $sequenceId === '') {
                 return;
             }
 
             $sequence = DocSequence::query()
                 ->withoutOwnerScope()
-                ->whereKey($sequenceNumber->doc_sequence_id)
+                ->whereKey($sequenceId)
                 ->first();
 
             if ($sequence === null) {

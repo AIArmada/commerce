@@ -8,6 +8,7 @@ use AIArmada\Persons\Enums\AssignmentStatus;
 use AIArmada\Persons\Enums\TitleUsagePosition;
 use AIArmada\Persons\Features\Titles\Models\Title;
 use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
+use AIArmada\Persons\Features\Titles\Models\TitleCategory;
 use AIArmada\Persons\Models\Person;
 use AIArmada\Persons\Runtime\PersonTitleFormatting;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -43,9 +44,16 @@ final readonly class FormatPersonTitleName implements PersonTitleFormatting
 
         /** @var EloquentCollection<int, TitleAssignment> $assignments */
         $assignments = $assignments
-            ->filter(fn (TitleAssignment $assignment): bool => $assignment->status === AssignmentStatus::Active
-                && $assignment->title !== null
-                && $assignment->title->category !== null)
+            ->filter(static function (TitleAssignment $assignment): bool {
+                if ($assignment->status !== AssignmentStatus::Active) {
+                    return false;
+                }
+
+                $title = $assignment->getRelationValue('title');
+
+                return $title instanceof Title
+                    && $title->getRelationValue('category') instanceof TitleCategory;
+            })
             ->values();
 
         $before = $assignments

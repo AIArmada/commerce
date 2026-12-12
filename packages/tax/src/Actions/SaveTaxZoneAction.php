@@ -88,11 +88,16 @@ final readonly class SaveTaxZoneAction
 
     private static function clearResolverCache(): void
     {
-        if (! app()->bound(TaxZoneResolverInterface::class)) {
+        self::clearResolverCacheFor(TaxZoneResolverInterface::class);
+    }
+
+    private static function clearResolverCacheFor(string $abstract): void
+    {
+        if (! app()->bound($abstract)) {
             return;
         }
 
-        $resolver = app(TaxZoneResolverInterface::class);
+        $resolver = app()->make($abstract);
 
         if ($resolver instanceof TaxZoneResolverCacheInterface) {
             $resolver->clearCache();

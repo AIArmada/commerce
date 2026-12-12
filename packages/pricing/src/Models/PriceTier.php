@@ -227,11 +227,15 @@ class PriceTier extends Model implements Auditable
 
     private static function validateMonetaryFields(self $tier): void
     {
-        if ($tier->amount === null || $tier->amount < 0) {
+        $amount = $tier->getAttribute('amount');
+
+        if (! is_int($amount) || $amount < 0) {
             throw new InvalidArgumentException('Tier amount must be zero or greater.');
         }
 
-        if ($tier->min_quantity === null || $tier->min_quantity < 1) {
+        $minQuantity = $tier->getAttribute('min_quantity');
+
+        if (! is_int($minQuantity) || $minQuantity < 1) {
             throw new InvalidArgumentException('Tier min quantity must be at least 1.');
         }
 

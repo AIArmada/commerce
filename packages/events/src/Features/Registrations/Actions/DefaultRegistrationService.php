@@ -138,10 +138,8 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
                     );
                     $participant = $registration->participants()->create($participantFields);
 
-                    if ($participant instanceof EventRegistrationParticipant) {
-                        $this->syncParticipantContactMethods($participant, $participantData);
-                        $this->bulkInsertParticipantAnswers($participant, $registration, $participantAnswers, $scopeFields);
-                    }
+                    $this->syncParticipantContactMethods($participant, $participantData);
+                    $this->bulkInsertParticipantAnswers($participant, $registration, $participantAnswers, $scopeFields);
                 }
             }
 
@@ -958,7 +956,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
 
         $class = Relation::getMorphedModel($type) ?? $type;
 
-        if (! is_string($class) || ! is_a($class, Model::class, true)) {
+        if (! is_a($class, Model::class, true)) {
             throw new InvalidArgumentException(sprintf('The %s must reference an Eloquent model.', $field));
         }
 

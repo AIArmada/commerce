@@ -86,18 +86,6 @@ final class MoneyHelper
     }
 
     /**
-     * Format basis points as a percentage string.
-     *
-     * @example formatPercentage(1050) -> "10.50%"
-     */
-    public static function formatPercentage(int $basisPoints): string
-    {
-        $percentage = $basisPoints / 100;
-
-        return mb_rtrim(mb_rtrim(number_format($percentage, 2), '0'), '.') . '%';
-    }
-
-    /**
      * Get the default currency from config.
      */
     public static function defaultCurrency(): string

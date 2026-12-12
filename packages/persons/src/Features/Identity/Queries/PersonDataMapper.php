@@ -15,6 +15,9 @@ final readonly class PersonDataMapper
 {
     public function fromPerson(Person $person): PersonData
     {
+        /** @var PersonStatus|null $personStatus */
+        $personStatus = $person->status;
+
         return new PersonData(
             id: $person->id,
             name: $person->name,
@@ -23,7 +26,7 @@ final readonly class PersonDataMapper
             gender: $person->gender instanceof Gender ? $person->gender->value : null,
             nationality_country_id: $person->nationality_country_id,
             slug: $person->slug,
-            status: $person->status instanceof PersonStatus ? $person->status->value : null,
+            status: $personStatus instanceof PersonStatus ? $personStatus->value : null,
             formatted_name: $person->formatted_name,
         );
     }

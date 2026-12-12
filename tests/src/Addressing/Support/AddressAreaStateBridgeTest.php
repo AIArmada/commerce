@@ -21,7 +21,7 @@ it('bridges a state to its level one area and back from a child area', function 
     $state = State::query()->create([
         'country_id' => $country->id,
         'name' => 'WP Kuala Lumpur',
-        'label' => 'Wilayah Persekutuan Kuala Lumpur',
+
     ]);
     $area = AddressArea::query()->create([
         'country_id' => $country->id,
@@ -60,7 +60,7 @@ it('bridges a state to its level one area and back from a child area', function 
 
 it('does not resolve an inactive area through the state bridge', function (): void {
     $country = AddressCountry::query()->where('iso2', 'MY')->firstOrFail();
-    $state = State::query()->create(['country_id' => $country->id, 'name' => 'Selangor', 'label' => 'Selangor']);
+    $state = State::query()->create(['country_id' => $country->id, 'name' => 'Selangor']);
     $area = AddressArea::query()->create([
         'country_id' => $country->id, 'country_code' => 'MY', 'type' => 'state', 'level' => 1,
         'name' => 'Old Selangor', 'slug' => 'old-selangor', 'source' => 'test',
@@ -76,7 +76,7 @@ it('ignores inactive state-area links and chooses the current active root', func
     $state = State::query()->create([
         'country_id' => $country->id,
         'name' => 'Selangor',
-        'label' => 'Selangor',
+
     ]);
     $inactive = AddressArea::query()->create([
         'country_id' => $country->id,

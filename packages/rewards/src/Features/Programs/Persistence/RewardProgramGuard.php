@@ -47,8 +47,6 @@ final class RewardProgramGuard
 
         $resolved = OwnerWriteGuard::findOrFailForOwner(RewardProgram::class, $id, includeGlobal: true);
 
-        assert($resolved instanceof RewardProgram);
-
         return $resolved;
     }
 

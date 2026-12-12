@@ -7,10 +7,12 @@ namespace AIArmada\Events\Features\Catalog\Actions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Catalog\Api\EventCreationData;
 use AIArmada\Events\Features\Catalog\Models\Event;
+use AIArmada\Events\Features\Taxonomy\Actions\AppendSubmissionClassificationsAction;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
+use RuntimeException;
 
 final class CreateEventFromSubmissionAction
 {
@@ -18,7 +20,7 @@ final class CreateEventFromSubmissionAction
     {
         $owner = $this->resolveOwnerModel($data->ownerType, $data->ownerId);
 
-        return OwnerContext::withOwner($owner, function () use ($data): string {
+        return OwnerContext::withOwner($owner, fn (): string => (new Event)->getConnection()->transaction(function () use ($data): string {
             $event = Event::query()->create([
                 'title' => $data->title,
                 'summary' => $data->summary,
@@ -29,6 +31,10 @@ final class CreateEventFromSubmissionAction
                 'delivery_mode' => $data->deliveryMode,
                 'timezone' => $data->timezone,
             ]);
+
+            if (! $event->exists) {
+                throw new RuntimeException('Event creation was cancelled.');
+            }
 
             if ($data->startsAt !== null) {
                 $startsAt = CarbonImmutable::parse($data->startsAt);
@@ -49,19 +55,17 @@ final class CreateEventFromSubmissionAction
                 $event->involvements()->create($involvement);
             }
 
-            foreach ($data->classifications as $classification) {
-                $event->classifications()->create($classification);
-            }
+            app(AppendSubmissionClassificationsAction::class)->handle($event, $data->classifications);
 
             return (string) $event->getKey();
-        });
+        }));
     }
 
     private function resolveOwnerModel(string $type, string $id): Model
     {
         $ownerClass = Relation::getMorphedModel($type) ?? $type;
 
-        if (! is_string($ownerClass) || ! is_a($ownerClass, Model::class, true)) {
+        if (! is_a($ownerClass, Model::class, true)) {
             throw new InvalidArgumentException(sprintf('The submission target type [%s] is not an Eloquent model.', $type));
         }
 

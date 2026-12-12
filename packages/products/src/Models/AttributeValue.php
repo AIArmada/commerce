@@ -124,7 +124,10 @@ class AttributeValue extends Model implements Auditable
             $this->load('attribute');
         }
 
-        return $this->attribute?->castValue($this->value);
+        /** @var Attribute|null $attribute */
+        $attribute = $this->attribute;
+
+        return $attribute?->castValue($this->value);
     }
 
     /**
@@ -136,7 +139,10 @@ class AttributeValue extends Model implements Auditable
             $this->load('attribute');
         }
 
-        $this->value = $this->attribute?->serializeValue($value);
+        /** @var Attribute|null $attribute */
+        $attribute = $this->attribute;
+
+        $this->value = $attribute?->serializeValue($value);
 
         return $this;
     }

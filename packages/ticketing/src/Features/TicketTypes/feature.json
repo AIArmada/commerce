@@ -8,6 +8,15 @@
         "table:ticket_type_seating_options"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "Actions/DeleteTicketType.php",
+        "Actions/SaveTicketType.php",
+        "FeatureServiceProvider.php",
+        "Models/TicketType.php",
+        "Models/TicketTypeSeatingOption.php",
+        "Actions/ExpandTicketTypeComponentsAction.php",
+        "Actions/AutoAddRequiredTicketBundlesAction.php",
+        "Actions/EnsureTicketTypeAction.php",
+        "Actions/AttachTicketTypeSeatSection.php",
+        "Actions/AddTicketTypeToCartAction.php"
     ]
 }

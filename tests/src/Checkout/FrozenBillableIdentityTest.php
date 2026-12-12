@@ -527,6 +527,27 @@ it('charges a frozen native billable that belongs to the session owner', functio
     expect($purchase['client_id'])->toBe('cli_owned_ok');
 });
 
+it('freezes absent billable identity and provider customer details at claim time', function (): void {
+    $session = chk11Session();
+    $claim = new PaymentAttemptClaim(
+        status: PaymentClaimStatus::Claimed,
+        number: 1,
+        gateway: 'cashier-chip',
+        provider: 'chip',
+        amount: 2500,
+        currency: 'MYR',
+        idempotencyKey: 'chk11-guest:attempt:1',
+    );
+
+    $request = (new PaymentRequestBuilder)->build($session, $claim);
+
+    expect($request->billableFrozen)->toBeTrue()
+        ->and($request->providerCustomerFrozen)->toBeTrue()
+        ->and($request->billableType)->toBeNull()
+        ->and($request->billableId)->toBeNull()
+        ->and($request->providerCustomerId)->toBeNull();
+});
+
 it('freezes the authorized concrete class instead of a morph alias', function (): void {
     Relation::morphMap(['chk12_billable' => Chk12NativeBillable::class], false);
 
@@ -556,7 +577,9 @@ it('freezes the authorized concrete class instead of a morph alias', function ()
 
     expect($request->billableType)->toBe(Chk12NativeBillable::class)
         ->and($request->billableId)->toBe((string) $billable->getKey())
-        ->and($request->metadata['billable_type'])->toBe(Chk12NativeBillable::class);
+        ->and($request->metadata['billable_type'])->toBe(Chk12NativeBillable::class)
+        ->and($request->billableFrozen)->toBeTrue()
+        ->and($request->providerCustomerFrozen)->toBeTrue();
 });
 
 it('does not let an alias remap redirect a frozen billable charge', function (): void {

@@ -55,7 +55,7 @@ final class VouchersRelationManager extends RelationManager
     #[Unexposed]
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        if (! $ownerRecord instanceof Affiliate || ! class_exists(Voucher::class) || ! class_exists(VoucherResource::class)) {
+        if (! $ownerRecord instanceof Affiliate || ! \class_exists(Voucher::class) || ! \class_exists(VoucherResource::class)) {
             return false;
         }
 

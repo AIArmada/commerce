@@ -22,6 +22,8 @@ use AIArmada\Shipping\Data\ShipmentData;
 use AIArmada\Shipping\Data\ShipmentItemData;
 use AIArmada\Shipping\Features\Returns\Actions\PackageReturns;
 use AIArmada\Shipping\Features\Returns\Api\ApproveReturn;
+use AIArmada\Shipping\Features\Returns\Api\PackageReturnWorkflow;
+use AIArmada\Shipping\Features\Returns\Api\RejectReturn;
 use AIArmada\Shipping\Features\Returns\Models\ReturnAuthorization;
 use AIArmada\Shipping\Features\Returns\States\RmaCompleted;
 use AIArmada\Shipping\Features\Shipments\Actions\OrderFulfillmentHandler;
@@ -218,6 +220,44 @@ it('requires the complete inspected unit and settles its net price and tax exact
         ->and($returns->complete($rma)->status)->toBeInstanceOf(RmaCompleted::class)
         ->and($order->fresh()->getTotalRefunded())->toBe(1000)
         ->and($order->refunds()->count())->toBe(1);
+});
+
+it('drives a package return through the public workflow API', function (): void {
+    [$order, $item] = orderWithPackageUnits();
+    $shipment = shipPackageUnit($order, $item, 1);
+    $workflow = app(PackageReturnWorkflow::class);
+
+    $rmaId = $workflow->request($shipment->id, $item->id, 1, 'damaged');
+    app(ApproveReturn::class)->execute($rmaId);
+    $rma = ReturnAuthorization::query()->findOrFail($rmaId);
+    $inspection = $rma->items()->get()->mapWithKeys(fn ($line): array => [$line->id => [
+        'quantity' => $line->quantity_requested,
+        'condition' => 'damaged',
+    ]])->all();
+
+    $workflow->receive($rmaId, $inspection);
+
+    $refund = app(OrderRefunds::class);
+    $pending = $refund->createPendingRefund($order->id, 1000, 'workflow-refund-1', 'Return', [
+        'return_authorization_id' => $rmaId,
+    ])[0];
+    $refund->completePendingRefund($pending, 'provider-workflow-refund-1');
+
+    expect(ReturnAuthorization::query()->findOrFail($workflow->complete($rmaId))->isCompleted())->toBeTrue()
+        ->and($order->fresh()->getTotalRefunded())->toBe(1000);
+});
+
+it('rejects a package return without approving its items', function (): void {
+    [$order, $item] = orderWithPackageUnits();
+    $shipment = shipPackageUnit($order, $item, 1);
+    $rma = app(PackageReturns::class)->request($shipment->id, $item->id, 1, 'damaged');
+
+    app(RejectReturn::class)->execute($rma->id, 'Outside window');
+
+    $rejected = ReturnAuthorization::query()->findOrFail($rma->id);
+    expect($rejected->isRejected())->toBeTrue()
+        ->and($rejected->rejected_at)->not->toBeNull()
+        ->and($rejected->items()->firstOrFail()->quantity_approved)->toBe(0);
 });
 
 it('prevents a standalone return from referencing only one package component', function (): void {

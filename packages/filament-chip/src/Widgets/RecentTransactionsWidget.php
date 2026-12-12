@@ -73,9 +73,7 @@ final class RecentTransactionsWidget extends BaseWidget
         /** @var Builder<Purchase> $query */
         $query = $this->withResolvedOwnerOrExplicitGlobal(function (): Builder {
             return tap(Purchase::query(), function ($query): void {
-                if (method_exists($query->getModel(), 'scopeForOwner')) {
-                    $query->forOwner();
-                }
+                $query->forOwner();
             })
                 ->where('is_test', false)
                 ->orderBy('created_on', 'desc')

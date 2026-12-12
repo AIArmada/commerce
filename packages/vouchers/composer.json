@@ -35,6 +35,8 @@
     "suggest": {
         "aiarmada/affiliates": "Optional integration",
         "aiarmada/filament-cart": "Optional integration",
-        "aiarmada/orders": "Optional integration"
+        "aiarmada/orders": "Optional integration",
+        "aiarmada/checkout": "Validates vouchers on checkout events.",
+        "aiarmada/promotions": "Provides optional promotion source relationships."
     }
 }

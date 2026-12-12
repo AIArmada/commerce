@@ -25,7 +25,7 @@ final readonly class FreezeCheckoutIntentAction
 
             $locked = $session->newQuery()->whereKey($session->getKey())->lockForUpdate()->firstOrFail();
 
-            if (! $locked instanceof CheckoutSession || ! $locked->status->is(Pending::class) || $locked->currency !== $data->currency) {
+            if (! $locked->status->is(Pending::class) || $locked->currency !== $data->currency) {
                 throw new InvalidArgumentException('Only a pending checkout with matching currency may freeze intent.');
             }
 

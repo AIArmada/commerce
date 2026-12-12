@@ -55,7 +55,7 @@ final class DocVersion extends Model implements Auditable
     protected static function booted(): void
     {
         static::creating(function (self $version): void {
-            if ($version->created_at === null) {
+            if ($version->getAttribute('created_at') === null) {
                 $version->created_at = CarbonImmutable::now();
             }
         });

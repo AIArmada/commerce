@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Schema;
 use Orchestra\Testbench\TestCase as Orchestra;
 use PDO;
 use PDOException;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -88,12 +89,12 @@ abstract class AffiliatesEngineTestCase extends Orchestra
         ];
     }
 
-    /** Select the opt-in isolated PostgreSQL engine; call first in each engine test. */
+    /** Select the isolated PostgreSQL engine; call first in each engine test. */
     protected function useEngine(): void
     {
         $params = $this->engineParams();
         if ($params['database'] === '') {
-            $this->markTestSkipped('Affiliates PostgreSQL engine unverified: set AFFILIATES_ENGINE_PGSQL_DATABASE to a disposable affeng_ database.');
+            throw new RuntimeException('Affiliates PostgreSQL engine unverified: set AFFILIATES_ENGINE_PGSQL_DATABASE to a disposable affeng_ database.');
         }
 
         $this->assertDisposableEngineDatabase($params['database']);

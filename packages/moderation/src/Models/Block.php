@@ -125,7 +125,7 @@ final class Block extends Model
 
     public function transitionTo(BlockStatus $status, ?CarbonImmutable $at = null, ?Model $liftedBy = null): static
     {
-        if ($this->exists && $this->status instanceof BlockStatus && $this->status === BlockStatus::Expired && $status !== BlockStatus::Expired) {
+        if ($this->exists && $this->status === BlockStatus::Expired && $status !== BlockStatus::Expired) {
             throw new LogicException('An expired moderation block cannot transition to another status.');
         }
 

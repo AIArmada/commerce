@@ -4,10 +4,13 @@
     "owns": [
         "table:docs_emails",
         "store:docs.email.delivery",
-        "table:doc_share_links",
+        "table:docs_doc_share_links",
         "table:docs_email_templates"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/DocEmailTemplate.php",
+        "Models/DocEmail.php",
+        "Models/DocShareLink.php"
     ]
 }

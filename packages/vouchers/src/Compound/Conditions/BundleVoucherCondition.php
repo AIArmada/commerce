@@ -124,7 +124,7 @@ class BundleVoucherCondition extends CompoundVoucherCondition
     /**
      * Get the required products for the bundle.
      *
-     * @return array<int, array{sku: string, quantity: int}>
+     * @return array<int, array{sku?: string|null, quantity?: int|null}>
      */
     public function getRequiredProducts(): array
     {

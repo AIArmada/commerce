@@ -5,6 +5,7 @@
         "table:communication_suppressions"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/CommunicationSuppression.php"
     ]
 }

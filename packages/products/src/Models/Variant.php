@@ -246,7 +246,10 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
      */
     public function getFormattedPrice(): string
     {
-        $currency = mb_strtoupper($this->product?->currency ?: config('products.defaults.currency', 'MYR'));
+        /** @var Product|null $product */
+        $product = $this->product;
+
+        $currency = mb_strtoupper($product?->currency ?: config('products.defaults.currency', 'MYR'));
 
         return ProductPricing::formatMinorAmount($this->getEffectivePrice(), $currency);
     }
@@ -283,7 +286,10 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
 
     public function getBuyableCurrency(): string
     {
-        $currency = $this->product?->currency ?: config('products.defaults.currency', 'MYR');
+        /** @var Product|null $product */
+        $product = $this->product;
+
+        $currency = $product?->currency ?: config('products.defaults.currency', 'MYR');
 
         return mb_strtoupper((string) $currency);
     }
@@ -293,6 +299,7 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
      */
     public function getBuyableAttributes(): array
     {
+        /** @var Product|null $product */
         $product = $this->product;
 
         $attributes = [
@@ -417,7 +424,10 @@ class Variant extends Model implements Auditable, Buyable, HasMedia, Inventoryab
             return null;
         }
 
-        $currency = mb_strtoupper($this->product?->currency ?: config('products.defaults.currency', 'MYR'));
+        /** @var Product|null $product */
+        $product = $this->product;
+
+        $currency = mb_strtoupper($product?->currency ?: config('products.defaults.currency', 'MYR'));
 
         return ProductPricing::formatMinorAmount($comparePrice, $currency);
     }

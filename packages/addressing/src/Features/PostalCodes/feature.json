@@ -6,6 +6,8 @@
         "table:address_area_postal_codes"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/PostalCode.php",
+        "Models/AddressAreaPostalCode.php"
     ]
 }

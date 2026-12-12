@@ -5,6 +5,7 @@
         "table:address_resolution_gaps"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/ResolutionGap.php"
     ]
 }

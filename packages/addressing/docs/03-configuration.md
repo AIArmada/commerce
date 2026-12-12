@@ -268,8 +268,8 @@ so the integration stays optional.
 
 Singapore postcodes are resolved on demand through SLA's OneMap API instead
 of being bundled. Register for a OneMap account, then set `ONEMAP_EMAIL` and
-`ONEMAP_PASSWORD`. The client caches the access token until shortly before
-its reported expiry, refreshes it once on a 401, and retries 429/5xx
+`ONEMAP_PASSWORD`. The client caches tokens separately for each endpoint and credential set until shortly before
+expiry, refreshes once on a 401 without evicting an already-refreshed token, and retries 429/5xx
 responses with backoff. OneMap usage requires attribution; see
 `05-country-data.md`.
 

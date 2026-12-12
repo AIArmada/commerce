@@ -28,6 +28,7 @@ final class PaymentMethodsPreviewWidget extends Widget
             return [];
         }
 
+        /** @var mixed $user */
         return $user instanceof Model ? app(CustomerPaymentMethodsQuery::class)->defaults($user) : [];
     }
 }

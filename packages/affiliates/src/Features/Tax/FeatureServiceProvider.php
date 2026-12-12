@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Tax;
 use AIArmada\Affiliates\Contracts\AffiliateRemovalGuard;
 use AIArmada\Affiliates\Features\Tax\Api\TaxDocumentApi;
 use AIArmada\Affiliates\Features\Tax\Queries\TaxDocumentGateway;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\ServiceProvider;
 
 final class FeatureServiceProvider extends ServiceProvider
@@ -17,5 +18,12 @@ final class FeatureServiceProvider extends ServiceProvider
 
         $app->bind(TaxDocumentApi::class, TaxDocumentGateway::class);
         $app->tag([Queries\TaxAffiliateRemovalGuard::class], AffiliateRemovalGuard::class);
+    }
+
+    public function boot(): void
+    {
+        Relation::morphMap([
+            'affiliate_tax_document' => Models\AffiliateTaxDocument::class,
+        ]);
     }
 }

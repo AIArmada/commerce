@@ -183,12 +183,12 @@ final class FilamentDocsPlugin implements Plugin
 
     public function register(Panel $panel): void
     {
-        $resources = array_filter([
+        $resources = [
             $this->docResource ?? DocResource::class,
             $this->docTemplateResource ?? DocTemplateResource::class,
             $this->docSequenceResource ?? DocSequenceResource::class,
             $this->docEmailTemplateResource ?? DocEmailTemplateResource::class,
-        ]);
+        ];
 
         $pages = array_filter([
             $this->agingReportEnabled ? AgingReportPage::class : null,

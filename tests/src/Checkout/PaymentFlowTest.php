@@ -13,6 +13,7 @@ use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Drivers\VouchersAdapter;
 use AIArmada\Checkout\EntryPoints\Http\Controllers\PaymentCallbackController;
 use AIArmada\Checkout\Events\CheckoutCompleted;
+use AIArmada\Checkout\Events\CheckoutPaymentCompleted;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
@@ -1681,4 +1682,27 @@ it('does not clear a cart when its purchased revision is unknown', function (): 
     $manager->shouldNotReceive('getById');
 
     expect((new CheckoutFinalizer(app(Dispatcher::class), $manager))->finalize($session)->success)->toBeTrue();
+});
+
+it('dispatches payment completion safely for scalar and array JSON values', function (): void {
+    Event::fake([CheckoutPaymentCompleted::class]);
+    $registry = new CheckoutStepRegistry;
+    $service = new CheckoutService(
+        stepRegistry: $registry,
+        events: app(Dispatcher::class),
+        stepExecutor: new StepExecutor($registry, app(Dispatcher::class)),
+        finalizer: new CheckoutFinalizer(app(Dispatcher::class)),
+    );
+    $method = new ReflectionMethod($service, 'dispatchPaymentCompleted');
+
+    foreach (['scalar', 42, true, null, ['gateway' => 'chip']] as $value) {
+        $session = new CheckoutSession;
+        $session->setRawAttributes(['payment_data' => json_encode($value, JSON_THROW_ON_ERROR)]);
+        $method->invoke($service, $session);
+
+        Event::assertDispatched(CheckoutPaymentCompleted::class, fn (CheckoutPaymentCompleted $event): bool => $event->session === $session
+            && $event->paymentData === (is_array($value) ? $value : []));
+    }
+
+    Event::assertDispatchedTimes(CheckoutPaymentCompleted::class, 5);
 });

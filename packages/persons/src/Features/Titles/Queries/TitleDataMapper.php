@@ -13,16 +13,27 @@ final readonly class TitleDataMapper
 {
     public function fromTitleAssignment(TitleAssignment $assignment): TitleAssignmentData
     {
+        $title = $this->loadedTitle($assignment);
+
         return new TitleAssignmentData(
             id: $assignment->id,
             title_id: $assignment->title_id,
             status: $assignment->status->value,
             titleable_type: $assignment->titleable_type,
             titleable_id: $assignment->titleable_id,
-            title: $assignment->relationLoaded('title') && $assignment->title
-                ? $this->fromTitle($assignment->title)
-                : null,
+            title: $title !== null ? $this->fromTitle($title) : null,
         );
+    }
+
+    private function loadedTitle(TitleAssignment $assignment): ?Title
+    {
+        if (! $assignment->relationLoaded('title')) {
+            return null;
+        }
+
+        $title = $assignment->getRelationValue('title');
+
+        return $title instanceof Title ? $title : null;
     }
 
     public function fromTitle(Title $title): TitleData

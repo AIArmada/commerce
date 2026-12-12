@@ -89,9 +89,7 @@ final class ChipStatsWidget extends BaseWidget
     {
         $sinceTimestamp = $since->getTimestamp();
         $query = tap(Purchase::query(), function ($query): void {
-            if (method_exists($query->getModel(), 'scopeForOwner')) {
-                $query->forOwner();
-            }
+            $query->forOwner();
         })
             ->whereIn('status', ['paid', 'cleared', 'settled'])
             ->where('is_test', false)
@@ -106,18 +104,14 @@ final class ChipStatsWidget extends BaseWidget
         $failedStatuses = ['error', 'blocked', 'cancelled', 'released', 'expired', 'chargeback'];
 
         $successful = tap(Purchase::query(), function ($query): void {
-            if (method_exists($query->getModel(), 'scopeForOwner')) {
-                $query->forOwner();
-            }
+            $query->forOwner();
         })
             ->whereIn('status', $successStatuses)
             ->where('is_test', false)
             ->count();
 
         $failed = tap(Purchase::query(), function ($query): void {
-            if (method_exists($query->getModel(), 'scopeForOwner')) {
-                $query->forOwner();
-            }
+            $query->forOwner();
         })
             ->whereIn('status', $failedStatuses)
             ->where('is_test', false)

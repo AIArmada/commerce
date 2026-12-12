@@ -9,6 +9,10 @@
     "table:affiliate_creative_asset_cleanups"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/AffiliateProgram.php",
+    "Models/AffiliateProgramMembership.php",
+    "Models/AffiliateProgramCreative.php",
+    "Models/AffiliateProgramTier.php"
   ]
 }

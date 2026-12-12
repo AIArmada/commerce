@@ -6,6 +6,7 @@
         "table:communication_preferences"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/CommunicationPreference.php"
     ]
 }

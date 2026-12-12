@@ -12,6 +12,7 @@ use AIArmada\Inventory\Features\Replenishment\Models\InventoryReorderSuggestion;
 use AIArmada\Inventory\Features\Replenishment\Models\InventorySupplierLeadtime;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function (): void {
     $this->item = InventoryItem::create(['name' => 'Reorder Product']);
@@ -499,3 +500,36 @@ it('rejects stale reorder transitions after another worker advances the suggesti
         ->and(app(AdvanceReorderSuggestion::class)->expire($stale))->toBeFalse()
         ->and($suggestion->fresh()->status)->toBe(ReorderSuggestionStatus::Ordered);
 });
+
+it('rejects reorder transitions for model instances from another database connection', function (string $transition, ReorderSuggestionStatus $status): void {
+    $suggestion = InventoryReorderSuggestion::factory()->create([
+        'inventoryable_type' => $this->item->getMorphClass(),
+        'inventoryable_id' => $this->item->getKey(),
+        'status' => $status,
+    ]);
+
+    config(['database.connections.reorder_other' => config('database.connections.' . DB::getDefaultConnection())]);
+
+    try {
+        $foreign = clone $suggestion;
+        $foreign->setConnection('reorder_other');
+
+        expect(fn (): bool => match ($transition) {
+            'approve' => app(ApproveReorderSuggestion::class)->handle($foreign),
+            'reject' => app(RejectReorderSuggestion::class)->handle($foreign),
+            'order' => app(AdvanceReorderSuggestion::class)->markOrdered($foreign, '11111111-1111-4111-8111-000000000004'),
+            'receive' => app(AdvanceReorderSuggestion::class)->markReceived($foreign),
+            'expire' => app(AdvanceReorderSuggestion::class)->expire($foreign),
+        })->toThrow(LogicException::class, 'Reorder suggestion transitions require the configured inventory connection.');
+
+        expect($suggestion->fresh()->status)->toBe($status);
+    } finally {
+        DB::purge('reorder_other');
+    }
+})->with([
+    'approve' => ['approve', ReorderSuggestionStatus::Pending],
+    'reject' => ['reject', ReorderSuggestionStatus::Pending],
+    'order' => ['order', ReorderSuggestionStatus::Approved],
+    'receive' => ['receive', ReorderSuggestionStatus::Ordered],
+    'expire' => ['expire', ReorderSuggestionStatus::Pending],
+]);

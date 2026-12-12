@@ -5,6 +5,7 @@
         "table:voucher_wallets"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/VoucherWallet.php"
     ]
 }

@@ -7,6 +7,10 @@
         "table:reward_version_publications"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/RewardProgram.php",
+        "Actions/CreateRewardProgramAction.php",
+        "Actions/PublishRewardProgramVersionAction.php",
+        "Actions/TransitionRewardProgramStatusAction.php"
     ]
 }

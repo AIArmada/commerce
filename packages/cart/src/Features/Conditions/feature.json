@@ -5,6 +5,12 @@
         "table:conditions"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "Actions/ApplyStoredCondition.php",
+        "Actions/DeleteStoredCondition.php",
+        "Actions/RemoveStoredConditions.php",
+        "Actions/SaveStoredCondition.php",
+        "FeatureServiceProvider.php",
+        "Models/Condition.php",
+        "EntryPoints/Jobs/RemoveConditionFromAllCartsJob.php"
     ]
 }

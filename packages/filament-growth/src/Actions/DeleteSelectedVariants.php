@@ -21,6 +21,7 @@ final readonly class DeleteSelectedVariants
         ExperimentAccess::authorize('deleteAny', Variant::class);
 
         foreach ($records as $record) {
+            /** @var mixed $record */
             if (! $record instanceof Variant || ! $record->exists || ! Str::isUuid((string) $record->getKey())) {
                 throw new AuthorizationException('The growth variant selection contains an invalid record.');
             }

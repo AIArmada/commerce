@@ -7,17 +7,9 @@ namespace AIArmada\CashierChip;
 use AIArmada\CashierChip\Billing\Cashier;
 use AIArmada\CashierChip\Billing\CustomerOwnerResolver;
 use AIArmada\CashierChip\Contracts\InvoiceRenderer;
-use AIArmada\CashierChip\Features\PaymentMethods\EntryPoints\Listeners\HandlePurchasePreauthorized;
-use AIArmada\CashierChip\Features\Subscriptions\EntryPoints\Commands\RenewSubscriptionsCommand;
-use AIArmada\CashierChip\Features\Subscriptions\EntryPoints\Listeners\HandlePurchasePaid;
-use AIArmada\CashierChip\Features\Subscriptions\EntryPoints\Listeners\HandlePurchasePaymentFailure;
 use AIArmada\CashierChip\Invoices\DocsInvoiceRenderer;
 use AIArmada\CashierChip\Support\DefaultCustomerOwnerResolver;
-use AIArmada\Chip\Events\PurchasePaid;
-use AIArmada\Chip\Events\PurchasePaymentFailure;
-use AIArmada\Chip\Events\PurchasePreauthorized;
 use AIArmada\Docs\Contracts\DocServiceInterface;
-use Illuminate\Support\Facades\Event;
 use Laravel\Octane\Events\RequestReceived;
 use RuntimeException;
 use Spatie\LaravelPackageTools\Package;
@@ -32,10 +24,7 @@ final class CashierChipServiceProvider extends PackageServiceProvider
             ->hasConfigFile('cashier-chip')
             ->hasViews('cashier-chip')
             ->runsMigrations()
-            ->discoversMigrations()
-            ->hasCommands([
-                RenewSubscriptionsCommand::class,
-            ]);
+            ->discoversMigrations();
     }
 
     public function packageRegistered(): void
@@ -47,7 +36,6 @@ final class CashierChipServiceProvider extends PackageServiceProvider
 
     public function bootingPackage(): void
     {
-        $this->registerEventListeners();
         $this->registerOctaneListeners();
 
         $this->app->booted(static function (): void {
@@ -93,17 +81,6 @@ final class CashierChipServiceProvider extends PackageServiceProvider
 
             return $app->make(DefaultCustomerOwnerResolver::class);
         });
-    }
-
-    protected function registerEventListeners(): void
-    {
-        if (! class_exists(PurchasePaid::class)) {
-            return;
-        }
-
-        Event::listen(PurchasePaid::class, HandlePurchasePaid::class);
-        Event::listen(PurchasePaymentFailure::class, HandlePurchasePaymentFailure::class);
-        Event::listen(PurchasePreauthorized::class, HandlePurchasePreauthorized::class);
     }
 
     private function registerOctaneListeners(): void

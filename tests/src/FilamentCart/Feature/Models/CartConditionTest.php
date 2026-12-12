@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshotCondition as CartCondition;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function (): void {
     Carbon::setTestNow(Carbon::create(2025, 1, 15, 12, 0, 0));
@@ -115,4 +116,25 @@ describe('CartCondition Model', function (): void {
         expect(CartCondition::byIdentifier('session-123')->count())->toBe(1);
         expect(CartCondition::discounts()->count())->toBe(2);
     });
+
+    it('treats non-array snapshot condition attributes as empty', function (): void {
+        $condition = CartCondition::create([
+            'cart_id' => $this->cart->id,
+            'name' => 'Scalar Attributes',
+            'type' => 'discount',
+            'target' => 'cart.subtotal',
+            'target_definition' => [],
+            'value' => '10%',
+            'attributes' => ['source' => 'test'],
+        ]);
+
+        DB::table($condition->getTable())
+            ->where('id', $condition->getKey())
+            ->update(['attributes' => json_encode('not-an-array', JSON_THROW_ON_ERROR)]);
+
+        $condition->refresh();
+
+        expect($condition->attributesCount)->toBe(0);
+    });
+
 });

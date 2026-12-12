@@ -8,6 +8,10 @@
     "table:affiliates"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/Affiliate.php",
+    "EntryPoints/Listeners/AutoApproveOpenAffiliate.php",
+    "EntryPoints/Listeners/NotifyConversionRecorded.php",
+    "EntryPoints/Listeners/NotifyProgramJoined.php"
   ]
 }

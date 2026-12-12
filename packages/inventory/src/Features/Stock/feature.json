@@ -7,6 +7,21 @@
         "table:inventory_movements"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "Actions/SaveInventoryLocation.php",
+        "FeatureServiceProvider.php",
+        "Models/InventoryLevel.php",
+        "Models/InventoryLocation.php",
+        "Models/InventoryMovement.php",
+        "Queries/FulfillmentLocationService.php",
+        "Queries/MovementAnalysisReport.php",
+        "Queries/StockLevelReport.php",
+        "Services/InventoryService.php",
+        "Events/InventoryAdjusted.php",
+        "Events/InventoryReceived.php",
+        "Events/InventoryShipped.php",
+        "Events/InventoryTransferred.php",
+        "Actions/SetDefaultInventoryQuantity.php",
+        "Actions/DeleteInventoryLevel.php",
+        "Actions/UpdateInventoryLevel.php"
     ]
 }

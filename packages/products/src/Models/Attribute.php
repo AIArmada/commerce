@@ -34,7 +34,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property string|null $description
  * @property AttributeType $type
  * @property array<string, mixed>|null $validation
- * @property array<string, mixed>|null $options
+ * @property array<array-key, mixed>|null $options
  * @property bool $is_required
  * @property bool $is_filterable
  * @property bool $is_searchable

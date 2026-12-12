@@ -47,7 +47,7 @@ final class CancelOrderAction
                     ->visible(fn (callable $get): bool => $get('reason') === CancellationReason::OTHER->value),
             ])
             ->action(function (JntOrder $record, array $data): void {
-                if (Filament::auth()?->user() === null) {
+                if (Filament::auth()->user() === null) {
                     Notification::make()
                         ->title('Authentication Required')
                         ->body('Please sign in to cancel orders.')

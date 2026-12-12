@@ -35,9 +35,9 @@ final class PromotableRegistry
             foreach ($provider->list($programId) as $row) {
                 $items->push([
                     'subject_type' => $provider->type(),
-                    'subject_key' => (string) ($row['subject_key'] ?? ''),
-                    'title' => (string) ($row['title'] ?? $row['subject_key'] ?? ''),
-                    'url' => (string) ($row['url'] ?? '/'),
+                    'subject_key' => $row['subject_key'],
+                    'title' => $row['title'],
+                    'url' => $row['url'],
                     'amount_minor' => isset($row['amount_minor']) ? (int) $row['amount_minor'] : null,
                     'currency' => $row['currency'] ?? null,
                     'context' => is_array($row['context'] ?? null) ? $row['context'] : [],

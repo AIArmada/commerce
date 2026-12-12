@@ -7,6 +7,7 @@
         "store:docs.sequence-first-use"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/DocSequence.php"
     ]
 }

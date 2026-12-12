@@ -107,7 +107,7 @@ final readonly class ImportPostalCodeAdminDataAction implements PostalCodeAdminI
     /**
      * Validate and normalize the incoming link values before querying related rows.
      *
-     * @param  list<array<string, mixed>>  $coverage
+     * @param  list<mixed>  $coverage
      * @return list<array{index: int, source: string, source_id: string|null, area_source: string, area_source_id: string, relationship_type: string, is_primary: bool}>
      */
     private function normalizeCoverage(array $coverage): array

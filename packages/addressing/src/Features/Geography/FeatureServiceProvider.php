@@ -51,6 +51,8 @@ use AIArmada\Addressing\Features\Geography\Api\AreaStateLookup;
 use AIArmada\Addressing\Features\Geography\Api\GeographyReferenceMaintenance;
 use AIArmada\Addressing\Features\Geography\Api\PlaceGeographyResolver;
 use AIArmada\Addressing\Features\Geography\Api\ResolutionAliasMaintenance;
+use AIArmada\Addressing\Features\Geography\EntryPoints\Commands\ImportAddressAreasCommand;
+use AIArmada\Addressing\Features\Geography\EntryPoints\Commands\SeedCountryGeographiesCommand;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaName;
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaRelationship;
@@ -104,5 +106,15 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->singleton(AddressAreaAliasWriter::class, SaveAddressAreaAliasAction::class);
         $app->singleton(AddressAreaAliasDeleter::class, DeleteAddressAreaAliasAction::class);
         $app->singleton(AddressAreaBoundaryWriter::class, SetAddressAreaBoundaryAction::class);
+    }
+
+    public function boot(): void
+    {
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                ImportAddressAreasCommand::class,
+                SeedCountryGeographiesCommand::class,
+            ]);
+        }
     }
 }
