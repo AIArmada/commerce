@@ -12,6 +12,8 @@
         "Actions/SaveTicketType.php",
         "FeatureServiceProvider.php",
         "Models/TicketType.php",
-        "Models/TicketTypeSeatingOption.php"
+        "Models/TicketTypeSeatingOption.php",
+        "Actions/ExpandTicketTypeComponentsAction.php",
+        "Actions/AutoAddRequiredTicketBundlesAction.php"
     ]
 }
