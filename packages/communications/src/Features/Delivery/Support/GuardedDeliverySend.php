@@ -137,7 +137,6 @@ final class GuardedDeliverySend
         CommunicationDelivery $delivery,
         array $operation = [],
     ): CommunicationAttempt {
-
         return self::transaction(static function () use ($deliveryId, $delivery, $operation): CommunicationAttempt {            if ($delivery->getConnection() !== (new CommunicationDelivery)->getConnection()) {
                 throw new LogicException('Delivery attempt fencing requires the canonical database connection.');
             }
@@ -176,8 +175,8 @@ final class GuardedDeliverySend
         string $attemptId,
         array $result = [],
     ): bool {
-
-        return self::transaction(static function () use ($communicationId, $deliveryId, $attemptId, $result): bool {            $communication = Communication::query()->whereKey($communicationId)->lockForUpdate()->first();
+        return self::transaction(static function () use ($communicationId, $deliveryId, $attemptId, $result): bool {
+            $communication = Communication::query()->whereKey($communicationId)->lockForUpdate()->first();
 
             if (! $communication instanceof Communication) {
                 return false;
@@ -254,8 +253,8 @@ final class GuardedDeliverySend
         string $failureMessage,
         ?string $failureCode = null,
     ): bool {
-
-        return self::transaction(static function () use ($communicationId, $deliveryId, $attemptId, $failureMessage, $failureCode): bool {            $communication = Communication::query()->whereKey($communicationId)->lockForUpdate()->first();
+        return self::transaction(static function () use ($communicationId, $deliveryId, $attemptId, $failureMessage, $failureCode): bool {
+            $communication = Communication::query()->whereKey($communicationId)->lockForUpdate()->first();
 
             if (! $communication instanceof Communication) {
                 return false;

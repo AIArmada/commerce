@@ -50,8 +50,6 @@ final class UpsertOfferDeal
                 ->where('offer_id', $offerId)
                 ->where('affiliate_id', $affiliateId)
                 ->where('is_active', true)
-                ->orderByDesc('starts_at')
-                ->orderBy('id')
                 ->lockForUpdate()
                 ->first();
 
