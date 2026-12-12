@@ -48,6 +48,7 @@
         "States/OccurrenceStatus/OccurrenceStatus.php",
         "States/OccurrenceStatus/Postponed.php",
         "Actions/ArchiveScheduleRecordAction.php",
-        "Actions/ManageEventTemplateAction.php"
+        "Actions/ManageEventTemplateAction.php",
+        "Actions/ImportEventSessionAction.php"
     ]
 }
