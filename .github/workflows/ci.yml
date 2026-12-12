@@ -42,6 +42,7 @@ jobs:
       rector_files: ${{ steps.packages.outputs.rector_files }}
       scope_mode: ${{ steps.packages.outputs.scope_mode }}
       postgres_needed: ${{ steps.packages.outputs.postgres_needed }}
+      consumer_proof_needed: ${{ steps.packages.outputs.consumer_proof_needed }}
       workflows: ${{ steps.filter.outputs.workflows }}
       geography: ${{ steps.filter.outputs.geography }}
     steps:
@@ -249,8 +250,10 @@ jobs:
           done
           mode=$(jq -r '.mode' <<< "$scope")
           echo "scope_mode=$mode" >> "$GITHUB_OUTPUT"
-          postgres_needed=$(jq -r '.affected_packages | if . == "all" then true else any(.[]; IN("affiliates", "cart", "checkout", "communications", "orders", "signals", "membership", "engagement", "references", "persons", "addressing", "referrals", "events", "rewards")) end' <<< "$scope")
+          postgres_needed=$(jq -r '.affected_packages | if . == "all" then true else any(.[]; IN("affiliates", "cart", "checkout", "communications", "orders", "signals", "membership", "engagement", "references", "persons", "addressing", "referrals", "events", "rewards", "shipping")) end' <<< "$scope")
           echo "postgres_needed=$postgres_needed" >> "$GITHUB_OUTPUT"
+          consumer_proof_needed=$(jq -r '.affected_packages | if . == "all" then true else any(.[]; IN("commerce-support", "chip", "jnt", "shipping", "seating", "ticketing")) end' <<< "$scope")
+          echo "consumer_proof_needed=$consumer_proof_needed" >> "$GITHUB_OUTPUT"
           affiliates_pdf=$(jq -r '.affected_packages | if . == "all" then true else any(.[]; IN("affiliates", "filament-affiliates")) end' <<< "$scope")
           echo "affiliates_pdf=$affiliates_pdf" >> "$GITHUB_OUTPUT"
           {
@@ -450,12 +453,12 @@ jobs:
           test -z "$(git status --porcelain --untracked-files=all -- composer.json AGENTS.md .dune .agents/skills/dune-development .github/skills/dune-development)"
           vendor/bin/dune inventory > /dev/null
       - name: Verify standalone responsibility
-        run: vendor/bin/pest --no-tia tests/src/CommerceSupport/Architecture/CommerceSupportArchitectureTest.php --filter='development architecture tooling'
+        run: vendor/bin/pest --no-tia --parallel --fail-on-skipped --fail-on-risky tests/src/CommerceSupport/Architecture/CommerceSupportArchitectureTest.php --filter='development architecture tooling'
 
   dune-consumer-proof:
     name: Dune standalone consumer proof
     needs: [changes, dependencies]
-    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.core == 'true' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-full-suite') || needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'commerce-support') || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'chip'))
+    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.core == 'true' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-full-suite') || needs.changes.outputs.consumer_proof_needed == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -770,7 +773,7 @@ jobs:
           ADDRESSING_SPATIAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/commerce_test
         run: |
           mapfile -t spatial_tests < <(python3 .github/scripts/shard-pest-by-timing.py isolated-spatial)
-          vendor/bin/pest --no-tia --fail-on-skipped --fail-on-risky "${spatial_tests[@]}"
+          vendor/bin/pest --no-tia --parallel --processes=1 --fail-on-skipped --fail-on-risky "${spatial_tests[@]}"
       - name: Provision isolated rewards and cash-post race database
         if: ${{ needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'rewards') || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'affiliates') }}
         env:
@@ -811,7 +814,7 @@ jobs:
             local parallelism="$1"
             shift
             if (( $# == 0 )); then return 0; fi
-            printf '%s\0' "$@" | xargs -0 -r -P "$parallelism" -n 1 vendor/bin/pest --no-tia --fail-on-skipped --fail-on-risky
+            printf '%s\0' "$@" | xargs -0 -r -P "$parallelism" -n 1 vendor/bin/pest --no-tia --parallel --processes=1 --fail-on-skipped --fail-on-risky
           }
           status=0
           isolated=()
@@ -928,8 +931,8 @@ jobs:
           EVENTS_POSTGRES_CONCURRENCY: 'true'
           ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY: 'true'
         run: |
-          vendor/bin/pest --no-tia --fail-on-skipped --fail-on-risky --group=affiliate-pdf tests/src/Affiliates/Unit/SpatieTaxWorksheetWriterTest.php
-          vendor/bin/pest --no-tia --fail-on-skipped --fail-on-risky --group=affiliate-pdf tests/src/FilamentAffiliates/Unit/PayoutExportServiceTest.php
+          vendor/bin/pest --no-tia --parallel --processes=1 --fail-on-skipped --fail-on-risky --group=affiliate-pdf tests/src/Affiliates/Unit/SpatieTaxWorksheetWriterTest.php
+          vendor/bin/pest --no-tia --parallel --processes=1 --fail-on-skipped --fail-on-risky --group=affiliate-pdf tests/src/FilamentAffiliates/Unit/PayoutExportServiceTest.php
 
   ci:
     name: CI

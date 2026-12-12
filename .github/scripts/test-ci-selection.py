@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -254,6 +255,23 @@ class RepositoryPartitionTest(unittest.TestCase):
                 weights = [timings.get(f, 0.0) for f in shard]
                 self.assertGreaterEqual(weights[0], weights[-1])
             print(f"Verified {len(expected)} test files across eight disjoint, seeded, longest-first shards and dedicated PostgreSQL integration")
+
+    def test_isolated_consumer_jobs_run_for_each_covered_package(self):
+        workflow = Path('.github/workflows/ci.yml').read_text()
+        for output, packages in (
+            ('consumer_proof_needed', ('commerce-support', 'chip', 'jnt', 'shipping', 'seating', 'ticketing')),
+            ('postgres_needed', ('shipping',)),
+        ):
+            line = next(line for line in workflow.splitlines() if line.strip().startswith(output + '=$(jq -r '))
+            expression = line.split("'", 2)[1]
+            for affected in ([package] for package in packages):
+                result = subprocess.run(['jq', '-r', expression], input=json.dumps({'affected_packages': affected}), text=True, capture_output=True, check=True)
+                self.assertEqual(result.stdout.strip(), 'true', (output, affected))
+            for affected in ('all', [], ['vouchers']):
+                result = subprocess.run(['jq', '-r', expression], input=json.dumps({'affected_packages': affected}), text=True, capture_output=True, check=True)
+                self.assertEqual(result.stdout.strip(), 'true' if affected == 'all' else 'false')
+        self.assertIn("needs.changes.outputs.consumer_proof_needed == 'true'", workflow)
+        self.assertIn("needs.changes.outputs.postgres_needed == 'true'", workflow)
 
     def test_real_pdf_tests_have_mandatory_dedicated_execution(self):
         workflow = Path(".github/workflows/ci.yml").read_text()

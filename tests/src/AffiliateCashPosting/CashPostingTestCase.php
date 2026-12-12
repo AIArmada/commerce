@@ -18,23 +18,6 @@ use PDO;
 use RuntimeException;
 use Spatie\LaravelData\LaravelDataServiceProvider;
 
-/**
- * Isolated real-driver harness for the fixed-cash award foundation.
- *
- * Boots the original affiliates + commerce-support providers and runs
- * the ORIGINAL affiliates package migrations (never copied schema)
- * against worker-isolated PostgreSQL databases on 127.0.0.1:45432.
- * Every guard refuses live endpoints (notably 5432) and
- * any database outside the `share_rewards_test_cash_post_*` namespace.
- * Run with CASH_POST_ENABLED=1 against the dedicated PostgreSQL fixture.
- *
- * Only migrations required by the award action are loaded. Contact tables
- * are outside this integration harness's persistence boundary.
- *
- * No RefreshDatabase: rows stay committed so spawned race workers in
- * independent OS processes observe them. Tests isolate by unique award
- * keys and per-test affiliates instead of global counts or truncates.
- */
 abstract class CashPostingTestCase extends Orchestra
 {
     protected string $cashPostDatabase = '';

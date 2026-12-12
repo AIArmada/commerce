@@ -55,10 +55,11 @@ try {
 exit($failures === 0 ? 0 : 1);
 PHP;
 
-    $script = tempnam(sys_get_temp_dir(), 'rewards-guard-probe-') . '.php';
-    file_put_contents($script, $probe);
+    $script = tempnam(sys_get_temp_dir(), 'rewards-guard-probe-');
+    expect($script)->not->toBeFalse();
 
     try {
+        file_put_contents($script, $probe);
         $process = new Process([PHP_BINARY, $script, $target]);
         $process->setTimeout(60);
         $process->run();

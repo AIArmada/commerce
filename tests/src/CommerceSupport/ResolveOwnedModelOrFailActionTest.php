@@ -67,3 +67,20 @@ final class ResolveOwnedModelFixture extends Model
         return 'resolve_owned_model_action_fixtures';
     }
 }
+
+it('locks duplicate owner record ids without weakening missing record rejection', function (): void {
+    $owner = User::factory()->create();
+    OwnerContext::withOwner($owner, function (): void {
+        $record = ResolveOwnedModelFixture::query()->create(['label' => 'duplicate']);
+        $id = (string) $record->getKey();
+        $action = app(ResolveOwnedModelOrFailAction::class);
+
+        $record->getConnection()->transaction(function () use ($action, $id): void {
+            $action->lockAll(ResolveOwnedModelFixture::class, [$id, $id]);
+            expect(fn () => $action->lockAll(ResolveOwnedModelFixture::class, [$id, $id, '99999999']))
+                ->toThrow(AuthorizationException::class);
+        });
+
+        expect($record->refresh()->label)->toBe('duplicate');
+    });
+});

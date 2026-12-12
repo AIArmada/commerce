@@ -17,11 +17,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
-/**
- * Minimal client for SLA's OneMap API (search + token auth).
- *
- * Tokens are cached per endpoint and credentials until shortly before expiry.
- */
 class OneMapClient implements PostalAddressLookup
 {
     private const string TOKEN_CACHE_PREFIX = 'aiarmada.addressing.onemap.token:';

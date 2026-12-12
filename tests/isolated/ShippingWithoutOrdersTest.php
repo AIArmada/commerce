@@ -28,7 +28,10 @@ use Orchestra\Testbench\TestCase;
 
 final class ShippingWithoutOrdersOwner extends Model
 {
-    protected $table = 'shipping_without_orders_owners';
+    public function getTable(): string
+    {
+        return 'shipping_without_orders_owners';
+    }
 
     public $incrementing = false;
 
@@ -54,11 +57,11 @@ final class ShippingWithoutOrdersTest extends TestCase
     protected function defineEnvironment($app): void
     {
         $app['config']->set('database.default', 'pgsql');
-        $app['config']->set('database.connections.pgsql.host', env('DB_HOST', '127.0.0.1'));
-        $app['config']->set('database.connections.pgsql.port', env('DB_PORT', '5432'));
-        $app['config']->set('database.connections.pgsql.database', env('DB_DATABASE', 'shipping_isolated_test'));
-        $app['config']->set('database.connections.pgsql.username', env('DB_USERNAME', 'postgres'));
-        $app['config']->set('database.connections.pgsql.password', env('DB_PASSWORD', ''));
+        $app['config']->set('database.connections.pgsql.host', getenv('DB_HOST') !== false ? getenv('DB_HOST') : '127.0.0.1');
+        $app['config']->set('database.connections.pgsql.port', getenv('DB_PORT') !== false ? getenv('DB_PORT') : '5432');
+        $app['config']->set('database.connections.pgsql.database', getenv('DB_DATABASE') !== false ? getenv('DB_DATABASE') : 'shipping_isolated_test');
+        $app['config']->set('database.connections.pgsql.username', getenv('DB_USERNAME') !== false ? getenv('DB_USERNAME') : 'postgres');
+        $app['config']->set('database.connections.pgsql.password', getenv('DB_PASSWORD') !== false ? getenv('DB_PASSWORD') : '');
         $app['config']->set('shipping.owner.enabled', false);
         $app['config']->set('audit.enabled', false);
         $app['config']->set('activitylog.enabled', false);

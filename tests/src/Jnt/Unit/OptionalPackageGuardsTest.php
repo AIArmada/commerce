@@ -53,10 +53,11 @@ namespace {
 }
 PHP;
 
-    $probe = tempnam(sys_get_temp_dir(), 'jnt-optional-guards-') . '.php';
-    file_put_contents($probe, $harness);
+    $probe = tempnam(sys_get_temp_dir(), 'jnt-optional-guards-');
+    expect($probe)->not->toBeFalse();
 
     try {
+        file_put_contents($probe, $harness);
         $process = new Process([PHP_BINARY, $probe, $root]);
         $process->setTimeout(120);
         $process->run();

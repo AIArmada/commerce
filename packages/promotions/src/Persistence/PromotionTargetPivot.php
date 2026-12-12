@@ -36,7 +36,8 @@ final class PromotionTargetPivot extends MorphPivot
     {
         $promotionId = $this->getAttribute('promotion_id');
         $parent = $this->pivotParent;
-        $related = get_object_vars($this)['pivotRelated'] ?? null;
+        /** @var Model|null $related */
+        $related = $this->pivotRelated;
 
         if (
             ! $parent instanceof Promotion
