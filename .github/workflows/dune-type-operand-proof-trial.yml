@@ -2,7 +2,7 @@ name: Dune candidate canonical trial (dune29)
 
 on:
   push:
-    branches: [audit/trial-dune29-receiver]
+    branches: [audit/trial-dune29-receiver, audit/trial-dune29-runtime]
 
 permissions:
   contents: read
@@ -83,3 +83,73 @@ jobs:
           name: dune-type-operand-proof-trial
           path: ${{ runner.temp }}/proof/
           if-no-files-found: warn
+
+  runtime-addressing:
+    name: Runtime addressing spatial (candidate installed)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:19-trixie
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: commerce_test
+          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=4096'
+        ports:
+          - 5432:5432
+          - 127.0.0.1:45432:5432
+        options: >-
+          --shm-size=512m
+          --health-cmd "pg_isready -U postgres -d commerce_test"
+          --health-interval 1s
+          --health-timeout 2s
+          --health-retries 15
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_DATABASE: commerce_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      ADDRESSING_SPATIAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/commerce_test
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          extensions: 'intl, curl, json, mbstring, dom, pdo, pdo_pgsql, pgsql, zip, pcntl, posix'
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Install spatial extensions
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec --user root "$POSTGRES_CONTAINER" apt-get update
+          docker exec --user root "$POSTGRES_CONTAINER" apt-get install -y --no-install-recommends postgresql-19-postgis-3 postgresql-19-h3
+          docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d commerce_test -c 'CREATE EXTENSION postgis' -c 'CREATE EXTENSION h3'
+      - name: Verify PostgreSQL test configuration
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          POSTGRES_EXPECT_STORAGE: disk
+        run: bash .github/scripts/configure-postgres-tests.sh
+      - name: Overlay exact Dune candidate 88f4dd41 and sync managed skills only
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init --object-format=sha256 -q "$RUNNER_TEMP/dune-candidate"
+          git -C "$RUNNER_TEMP/dune-candidate" fetch --depth=1 https://github.com/AIArmada/dune.git 88f4dd41f833d2d04bd832c2d584ce5184af1211c3224df5e50cc53e0bbcc1fc
+          git -C "$RUNNER_TEMP/dune-candidate" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/dune-candidate" rev-parse HEAD)" = "88f4dd41f833d2d04bd832c2d584ce5184af1211c3224df5e50cc53e0bbcc1fc"
+          test ! -L vendor/aiarmada/dune
+          rsync -a --delete --exclude=.git "$RUNNER_TEMP/dune-candidate/" vendor/aiarmada/dune/
+          vendor/bin/dune sync
+          git diff --name-only
+      - name: Run focused addressing spatial tests with candidate installed
+        run: |
+          vendor/bin/pest --no-tia --colors=never tests/src/Addressing/Support/SpatialLocationTest.php tests/src/Addressing/AddressAreaSearchTest.php tests/src/Addressing/Support/GeoDistanceTest.php
