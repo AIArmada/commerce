@@ -111,7 +111,8 @@ it('links host-authorized browser and native installations under one live subjec
         ->and(fn () => $links->link($property->id, 'subject-a', $token, 'account-b', 'native-a'))->toThrow(SignalConsentDenied::class);
 
     $otherToken = $consents->grant($property->id, 'subject-b', ['analytics', 'identity_linkage'], $expires);
-    expect($links->link($property->id, 'subject-b', $otherToken, 'account-a', 'native-b'))->not->toBe($identity);
+    expect(fn () => $links->link($property->id, 'subject-b', $otherToken, 'account-a', 'native-b'))->toThrow(SignalConsentDenied::class)
+        ->and($links->link($property->id, 'subject-b', $otherToken, 'account-b', 'native-b'))->not->toBe($identity);
     $web = ['event_name' => 'page_view', 'event_category' => 'page_view', 'idempotency_key' => 'cross-platform-web', 'anonymous_id' => 'browser-a', 'session_identifier' => 'web-session', 'path' => '/catalog', 'consent_token' => $token];
     $native = ['event_name' => 'custom.mobile.screen', 'event_category' => 'screen_view', 'idempotency_key' => 'cross-platform-native', 'anonymous_id' => 'native-a', 'session_identifier' => 'native-session', 'consent_token' => $token, 'properties' => ['client_origin' => 'mobile', 'client_platform' => 'android', 'app_version' => '1.0.0', 'app_build' => '42', 'screen' => 'catalog']];
 
