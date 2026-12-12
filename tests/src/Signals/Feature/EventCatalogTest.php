@@ -105,3 +105,25 @@ it('rejects consent-filtered events that cannot satisfy the catalog before durab
         ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
         ->and($property->events()->sole()->properties)->toBe(['details' => ['duration' => 12]]);
 });
+
+it('validates reserved browser performance observations and strips arbitrary error content', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Browser metrics', 'slug' => 'browser-metrics']);
+    $ingest = app(IngestSignalEvent::class);
+    $accept = app(AcceptSignalInbox::class);
+    $metric = ['metric_name' => 'CLS', 'metric_value' => 125, 'metric_unit' => 'cls_milli', 'release_version' => 'release-42'];
+    $payload = ['event_name' => 'custom.performance.metric', 'properties' => [...$metric, 'title' => 'private content']];
+
+    expect($ingest->handle($property, $payload, false)->properties)->toEqual($metric);
+
+    foreach ([['metric_name' => 'unregistered'], ['metric_unit' => 'ms'], ['metric_value' => -1], ['metric_value' => 600001], ['release_version' => 'https://example.test/private']] as $invalid) {
+        $bad = [...$payload, 'properties' => [...$metric, ...$invalid], 'idempotency_key' => 'invalid-metric'];
+        expect(fn () => $ingest->handle($property, $bad, false))->toThrow(InvalidArgumentException::class)
+            ->and(fn () => $accept->accept($property, $bad, false))->toThrow(InvalidArgumentException::class);
+    }
+
+    $error = ['event_name' => 'custom.performance.error', 'properties' => ['error_kind' => 'resource_error', 'release_version' => 'release-42', 'title' => 'private error message']];
+    expect(fn () => $ingest->handle($property, [...$error, 'properties' => ['error_kind' => 'private error message']], false))->toThrow(InvalidArgumentException::class)
+        ->and($accept->accept($property, [...$error, 'idempotency_key' => 'resource-error'], false)['status'])->toBe('pending')
+        ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
+        ->and($property->events()->where('idempotency_key', 'resource-error')->sole()->properties)->toEqual(['error_kind' => 'resource_error', 'release_version' => 'release-42']);
+});

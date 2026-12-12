@@ -81,7 +81,7 @@ final readonly class PrepareSignalEvent
             $properties = [$field => $cell, 'viewport_class' => $viewport, 'page_version' => $version];
         }
 
-        $normalized = $this->mobileProperties($name, $this->engagementProperties($name, $properties));
+        $normalized = $this->performanceProperties($name, $this->mobileProperties($name, $this->engagementProperties($name, $properties)));
 
         if ($normalized !== $properties) {
             $this->catalog->assertPayload($name, $ingestionSource, $normalized ?? []);
@@ -293,6 +293,52 @@ final readonly class PrepareSignalEvent
             }
 
             $result[$field] = $value;
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $properties
+     * @return array<string, mixed>|null
+     */
+    private function performanceProperties(string $name, ?array $properties): ?array
+    {
+        if (! str_starts_with($name, 'custom.performance.')) {
+            return $properties;
+        }
+
+        if ($name === 'custom.performance.metric') {
+            $metric = $properties['metric_name'] ?? null;
+            $value = $properties['metric_value'] ?? null;
+            $unit = $properties['metric_unit'] ?? null;
+
+            if (! in_array($metric, ['TTFB', 'FCP', 'LCP', 'CLS', 'INP', 'DOM_CONTENT_LOADED', 'LOAD'], true)
+                || ! is_int($value) || $value < 0 || $value > 600000 || $unit !== ($metric === 'CLS' ? 'cls_milli' : 'ms')) {
+                throw new InvalidArgumentException('Invalid browser performance metric.');
+            }
+
+            $result = ['metric_name' => $metric, 'metric_value' => $value, 'metric_unit' => $unit];
+        } elseif ($name === 'custom.performance.error') {
+            $kind = $properties['error_kind'] ?? null;
+
+            if (! in_array($kind, ['error', 'unhandledrejection', 'resource_error'], true)) {
+                throw new InvalidArgumentException('Invalid browser error category.');
+            }
+
+            $result = ['error_kind' => $kind];
+        } else {
+            throw new InvalidArgumentException('Unknown reserved browser performance event.');
+        }
+
+        $release = $properties['release_version'] ?? null;
+
+        if ($release !== null) {
+            if (! is_string($release) || preg_match('/\A[A-Za-z0-9._-]{1,64}\z/', $release) !== 1) {
+                throw new InvalidArgumentException('Invalid browser release marker.');
+            }
+
+            $result['release_version'] = $release;
         }
 
         return $result;

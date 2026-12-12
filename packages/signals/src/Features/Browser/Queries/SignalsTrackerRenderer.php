@@ -61,6 +61,7 @@ final class SignalsTrackerRenderer implements TrackerMarkup
 
         $pageProperties = $this->pageProperties($overrides);
         $interactionRules = $this->browserInteractionRules->forProperty($trackedProperty->id);
+        $release = config('signals.integrations.browser.performance.release');
         $attributes = [
             'defer' => true,
             'src' => $this->signalUrl((string) config('signals.http.tracker_script', 'tracker.js')),
@@ -71,6 +72,7 @@ final class SignalsTrackerRenderer implements TrackerMarkup
             'data-enable-engagement' => config('signals.integrations.browser.engagement.enabled', true) ? 'true' : 'false',
             'data-enable-heatmaps' => config('signals.integrations.browser.heatmaps.enabled', false) && $this->consent->allows($trackedProperty->id, 'experience_recording') ? 'true' : 'false',
             'data-enable-performance' => config('signals.integrations.browser.performance.enabled', false) ? 'true' : 'false',
+            'data-performance-release' => is_string($release) && preg_match('/\A[A-Za-z0-9._-]{1,64}\z/', $release) === 1 ? $release : null,
             'data-identify-endpoint' => $this->signalUrl('collect/identify'),
             'data-geo-endpoint' => $this->signalUrl('collect/geo'),
             'data-anonymous-id' => $context->visitorId,

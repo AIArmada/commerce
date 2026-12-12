@@ -200,6 +200,7 @@ final readonly class ReadAnalytics implements AnalyticsRead
             'page_version' => "properties->>'page_version'",
             'metric_name' => "properties->>'metric_name'",
             'metric_unit' => "properties->>'metric_unit'",
+            'release_version' => "properties->>'release_version'",
             'client_platform' => "properties->>'client_platform'",
             'app_version' => "properties->>'app_version'",
             'app_build' => "properties->>'app_build'",

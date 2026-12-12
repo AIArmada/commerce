@@ -794,6 +794,10 @@
   function installPerformance() {
     if (script.dataset.enablePerformance !== 'true' || typeof performance === 'undefined') return;
     var reported = new Set();
+    var release = /^[A-Za-z0-9._-]{1,64}$/.test(script.dataset.performanceRelease || '') ? script.dataset.performanceRelease : null;
+    function releaseProperties(properties) {
+      return release === null ? properties : Object.assign({}, properties, { release_version: release });
+    }
     var context = currentTrackingContext();
     var metrics = createSignalsPerformance();
     var observers = [];
@@ -805,7 +809,7 @@
       track(Object.assign({}, context, {
         occurred_at: new Date().toISOString(),
         event_name: 'custom.performance.metric', event_category: 'performance',
-        properties: { metric_name: name, metric_value: Math.round(value), metric_unit: name === 'CLS' ? 'cls_milli' : 'ms' }
+        properties: releaseProperties({ metric_name: name, metric_value: Math.round(value), metric_unit: name === 'CLS' ? 'cls_milli' : 'ms' })
       }));
     }
     var navigation = performance.getEntriesByType('navigation')[0];
@@ -853,14 +857,15 @@
     window.addEventListener('signals:consent-withdrawn', finalizePerformance, { once: true });
     var errors = 0;
     ['error', 'unhandledrejection'].forEach(function (kind) {
-      window.addEventListener(kind, function () {
+      window.addEventListener(kind, function (event) {
         if (!enabled || errors >= 5) return;
         errors++;
+        var category = kind === 'error' && event.target && event.target !== window ? 'resource_error' : kind;
         track(Object.assign(currentTrackingContext(), {
           event_name: 'custom.performance.error', event_category: 'error',
-          properties: { error_kind: kind }
+          properties: releaseProperties({ error_kind: category })
         }));
-      });
+      }, true);
     });
   }
 
