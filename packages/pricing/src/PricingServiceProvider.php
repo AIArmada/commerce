@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Pricing;
 
+use AIArmada\Cart\Contracts\BuyablePriceResolver;
 use AIArmada\CommerceSupport\Support\SettingsMigrationPath;
 use AIArmada\Pricing\Contracts\CustomerPriceResolverInterface;
 use AIArmada\Pricing\Contracts\PriceCalculatorInterface;
@@ -51,14 +52,12 @@ final class PricingServiceProvider extends PackageServiceProvider
 
     private function registerCartPricingIntegration(): void
     {
-        $resolverContract = 'AIArmada\\Cart\\Contracts\\BuyablePriceResolver';
-
-        if (! interface_exists($resolverContract)) {
+        if (! \interface_exists(BuyablePriceResolver::class)) {
             return;
         }
 
         $this->app->singleton(
-            $resolverContract,
+            BuyablePriceResolver::class,
             Support\CartBuyablePriceResolver::class,
         );
     }
