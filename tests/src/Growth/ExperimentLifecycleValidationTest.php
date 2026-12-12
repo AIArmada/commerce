@@ -105,7 +105,7 @@ describe('Growth lifecycle rules', function (): void {
 
             expect(fn () => DB::transaction(function () use ($owner, $property): void {
                 lifecycleExperiment($owner, $property);
-                expect($property->events()->where('event_name', 'experiment.created')->count())->toBe(1);
+                expect($property->events()->where('event_name', 'growth.experiment.created')->count())->toBe(1);
 
                 throw new RuntimeException('rollback experiment and signal');
             }))->toThrow(RuntimeException::class, 'rollback experiment and signal');
@@ -113,7 +113,7 @@ describe('Growth lifecycle rules', function (): void {
                 ->and(Experiment::query()->where('tracked_property_id', $property->id)->count())->toBe(1);
 
             $experiment = lifecycleExperiment($owner, $property);
-            $signal = $property->events()->where('event_name', 'experiment.created')->sole();
+            $signal = $property->events()->where('event_name', 'growth.experiment.created')->sole();
             expect($signal->source_event_id)->toBe(hash('sha256', (string) $experiment->getKey()))
                 ->and($signal->owner_id)->toBe((string) $owner->getKey())
                 ->and($signal->owner_type)->toBe($owner->getMorphClass())

@@ -25,6 +25,7 @@
                         </div>
                     </div>
                 @endif
+                @include('filament-signals::partials.explorer-breakdown', ['result' => $result])
                 <div class="overflow-x-auto">
                     <table class="w-full divide-y divide-gray-200 text-sm dark:divide-white/10">
                         <thead><tr><th class="p-3 text-left">Breakdown</th><th class="p-3 text-right">Value</th></tr></thead>
