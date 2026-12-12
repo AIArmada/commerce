@@ -7,9 +7,10 @@
         "table:communication_events"
     ],
     "exports": [
+        "Actions/DispatchManagedNotificationAction.php",
+        "Actions/RetryCommunicationDeliveryAction.php",
         "FeatureServiceProvider.php",
         "Models/CommunicationDelivery.php",
-        "Models/CommunicationEvent.php",
-        "Actions/RetryCommunicationDeliveryAction.php"
+        "Models/CommunicationEvent.php"
     ]
 }
