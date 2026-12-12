@@ -10,6 +10,7 @@
         "Actions/RemoveStoredConditions.php",
         "Actions/SaveStoredCondition.php",
         "FeatureServiceProvider.php",
-        "Models/Condition.php"
+        "Models/Condition.php",
+        "EntryPoints/Jobs/RemoveConditionFromAllCartsJob.php"
     ]
 }

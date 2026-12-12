@@ -14,6 +14,7 @@
         "FeatureServiceProvider.php",
         "Models/CustomerNote.php",
         "Services/CustomerResolver.php",
-        "Services/CustomersPaymentSubjectDriver.php"
+        "Services/CustomersPaymentSubjectDriver.php",
+        "Actions/MergeCustomers.php"
     ]
 }

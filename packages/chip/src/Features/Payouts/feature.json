@@ -12,6 +12,8 @@
     "Actions/ResendPayoutWebhook.php",
     "FeatureServiceProvider.php",
     "Models/BankAccount.php",
-    "Models/SendInstruction.php"
+    "Models/SendInstruction.php",
+    "Actions/CreateBankAccount.php",
+    "Actions/CreateSendInstruction.php"
   ]
 }

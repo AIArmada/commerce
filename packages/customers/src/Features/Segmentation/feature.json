@@ -15,6 +15,7 @@
         "Actions/SyncManualSegmentMemberships.php",
         "EntryPoints/Commands/RebuildSegmentsCommand.php",
         "EntryPoints/Policies/CustomerGroupPolicy.php",
-        "EntryPoints/Policies/SegmentPolicy.php"
+        "EntryPoints/Policies/SegmentPolicy.php",
+        "Actions/RebuildAllSegments.php"
     ]
 }

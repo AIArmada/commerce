@@ -20,6 +20,8 @@
         "Events/InventoryReceived.php",
         "Events/InventoryShipped.php",
         "Events/InventoryTransferred.php",
-        "Actions/SetDefaultInventoryQuantity.php"
+        "Actions/SetDefaultInventoryQuantity.php",
+        "Actions/DeleteInventoryLevel.php",
+        "Actions/UpdateInventoryLevel.php"
     ]
 }
