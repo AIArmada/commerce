@@ -307,8 +307,8 @@ final class SavedSignalReportDefinition
                 'optional' => filter_var($step['optional'] ?? false, FILTER_VALIDATE_BOOLEAN),
                 'event_name' => $eventName !== '' ? $eventName : null,
                 'event_category' => $eventCategory !== '' ? $eventCategory : null,
-                'goal_slug' => $stepType === 'goal' && $goalSlug !== '' ? $goalSlug : null,
-                'route_name' => $stepType === 'route' && $routeName !== '' ? $routeName : null,
+                'goal_slug' => $stepType === 'goal' ? $goalSlug : null,
+                'route_name' => $stepType === 'route' ? $routeName : null,
                 'condition_match_type' => in_array($conditionMatchType, ['all', 'any'], true) ? $conditionMatchType : 'all',
                 'conditions' => $conditions !== [] ? $conditions : null,
             ];

@@ -20,21 +20,30 @@ final readonly class AnalyticsQuery
 
     public const array NUMERIC_FIELDS = ['active_duration_milliseconds', 'revenue_minor', 'refunded_minor', 'net_revenue_minor'];
 
+    /** @var list<string> */
+    public array $eventNames;
+
+    /** @var list<string> */
+    public array $dimensions;
+
+    /** @var list<array{field: string, operator: string, value: string}> */
+    public array $conditions;
+
     /**
-     * @param  list<string>  $eventNames
-     * @param  list<string>  $dimensions
-     * @param  list<array{field: string, operator: string, value: string}>  $conditions
+     * @param  array<array-key, string>  $eventNames
+     * @param  array<array-key, string>  $dimensions
+     * @param  array<array-key, array{field: string, operator: string, value: string}>  $conditions
      */
     public function __construct(
         public string $from,
         public string $until,
         public ?string $propertyId = null,
         public ?string $segmentId = null,
-        public array $eventNames = [],
+        array $eventNames = [],
         public string $metric = 'count',
         public ?string $field = null,
-        public array $dimensions = [],
-        public array $conditions = [],
+        array $dimensions = [],
+        array $conditions = [],
         public float $percentile = 95.0,
         public int $limit = 100,
     ) {
@@ -79,6 +88,10 @@ final readonly class AnalyticsQuery
                 throw new InvalidArgumentException('Unsupported analytics filter.');
             }
         }
+
+        $this->eventNames = $eventNames;
+        $this->dimensions = $dimensions;
+        $this->conditions = $conditions;
 
         self::validateHeatmap($propertyId, $segmentId, $metric, $eventNames, $dimensions, $conditions);
 

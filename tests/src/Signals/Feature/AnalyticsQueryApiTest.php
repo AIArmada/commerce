@@ -6,6 +6,7 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
+use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Support\Facades\Gate;
@@ -35,4 +36,10 @@ it('requires opt-in authentication and authorization and isolates owner-scoped q
 
 it('discovers the configured event catalog without accessing telemetry', function (): void {
     $this->artisan('signals:catalog')->expectsOutputToContain('unknown_event_policy')->expectsOutputToContain('event_ratio')->assertSuccessful();
+});
+
+it('rejects non-list analytics query constructor inputs', function (): void {
+    expect(fn (): AnalyticsQuery => new AnalyticsQuery('2026-10-01', '2026-10-02', dimensions: ['dimension' => 'path']))->toThrow(InvalidArgumentException::class);
+    expect(fn (): AnalyticsQuery => new AnalyticsQuery('2026-10-01', '2026-10-02', eventNames: ['event' => 'custom.api']))->toThrow(InvalidArgumentException::class);
+    expect(fn (): AnalyticsQuery => new AnalyticsQuery('2026-10-01', '2026-10-02', conditions: ['condition' => ['field' => 'path', 'operator' => 'equals', 'value' => '/']]))->toThrow(InvalidArgumentException::class);
 });

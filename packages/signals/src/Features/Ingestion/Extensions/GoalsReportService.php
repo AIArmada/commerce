@@ -90,26 +90,24 @@ final class GoalsReportService implements GoalsReportRead, ReportInterface
                 $matched = $matched === null ? $candidate : $matched->unionAll($candidate);
             }
 
-            if ($matched !== null) {
-                $sql = 'WITH matched AS (' . $matched->toSql() . '), ranked AS (SELECT matched.*,'
-                    . ' ROW_NUMBER() OVER (PARTITION BY goal_id, ' . ReportActor::EVENT_KEY . ' ORDER BY id) AS goal_actor_rank,'
-                    . ' ROW_NUMBER() OVER (PARTITION BY id ORDER BY goal_id) AS event_rank,'
-                    . ' ROW_NUMBER() OVER (PARTITION BY ' . ReportActor::EVENT_KEY . ' ORDER BY id, goal_id) AS actor_rank FROM matched)'
-                    . ' SELECT goal_id, UPPER(currency) AS currency, COUNT(*) AS goal_hits,'
-                    . ' COUNT(*) FILTER (WHERE goal_actor_rank = 1) AS converted_visitors,'
-                    . ' SUM(revenue_minor) AS revenue_minor, MAX(occurred_at) AS last_hit_at'
-                    . ' FROM ranked GROUP BY goal_id, UPPER(currency)'
-                    . ' UNION ALL SELECT NULL::uuid AS goal_id, UPPER(currency) AS currency, COUNT(*) AS goal_hits,'
-                    . ' COUNT(*) FILTER (WHERE actor_rank = 1) AS converted_visitors,'
-                    . ' SUM(revenue_minor) AS revenue_minor, MAX(occurred_at) AS last_hit_at'
-                    . ' FROM ranked WHERE event_rank = 1 GROUP BY UPPER(currency)';
+            $sql = 'WITH matched AS (' . $matched->toSql() . '), ranked AS (SELECT matched.*,'
+                . ' ROW_NUMBER() OVER (PARTITION BY goal_id, ' . ReportActor::EVENT_KEY . ' ORDER BY id) AS goal_actor_rank,'
+                . ' ROW_NUMBER() OVER (PARTITION BY id ORDER BY goal_id) AS event_rank,'
+                . ' ROW_NUMBER() OVER (PARTITION BY ' . ReportActor::EVENT_KEY . ' ORDER BY id, goal_id) AS actor_rank FROM matched)'
+                . ' SELECT goal_id, UPPER(currency) AS currency, COUNT(*) AS goal_hits,'
+                . ' COUNT(*) FILTER (WHERE goal_actor_rank = 1) AS converted_visitors,'
+                . ' SUM(revenue_minor) AS revenue_minor, MAX(occurred_at) AS last_hit_at'
+                . ' FROM ranked GROUP BY goal_id, UPPER(currency)'
+                . ' UNION ALL SELECT NULL::uuid AS goal_id, UPPER(currency) AS currency, COUNT(*) AS goal_hits,'
+                . ' COUNT(*) FILTER (WHERE actor_rank = 1) AS converted_visitors,'
+                . ' SUM(revenue_minor) AS revenue_minor, MAX(occurred_at) AS last_hit_at'
+                . ' FROM ranked WHERE event_rank = 1 GROUP BY UPPER(currency)';
 
-                foreach ($matched->getConnection()->select($sql, $matched->getBindings()) as $metric) {
-                    if ($metric->goal_id === null) {
-                        $overall[] = $metric;
-                    } else {
-                        $byGoal[(string) $metric->goal_id][] = $metric;
-                    }
+            foreach ($matched->getConnection()->select($sql, $matched->getBindings()) as $metric) {
+                if ($metric->goal_id === null) {
+                    $overall[] = $metric;
+                } else {
+                    $byGoal[(string) $metric->goal_id][] = $metric;
                 }
             }
         }
