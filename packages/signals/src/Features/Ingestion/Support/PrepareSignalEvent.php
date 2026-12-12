@@ -65,7 +65,10 @@ final readonly class PrepareSignalEvent
         $rawProperties = is_array($payload['properties'] ?? null) ? $payload['properties'] : null;
         $this->catalog->assertPayload($name, $ingestionSource, $rawProperties ?? []);
         $properties = $this->propertyFilter->filter($rawProperties, $trusted);
-        $this->catalog->assertPayload($name, $ingestionSource, $properties ?? []);
+
+        if ($properties !== $rawProperties) {
+            $this->catalog->assertPayload($name, $ingestionSource, $properties ?? []);
+        }
 
         if (in_array($name, ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll'], true)) {
             $scroll = $name === 'custom.engagement.heatmap_scroll';
@@ -111,9 +114,9 @@ final readonly class PrepareSignalEvent
      * @param  list<string>  $acceptedMarketingKeys
      * @return array<string, mixed>
      */
-    public function restrict(array $payload, SignalConsent $grant, string $source, array $acceptedMarketingKeys = []): array
+    public function restrict(array $payload, SignalConsent $grant, string $source, array $acceptedMarketingKeys = [], ?CarbonImmutable $now = null): array
     {
-        $now = CarbonImmutable::now();
+        $now ??= CarbonImmutable::now();
 
         if (in_array($payload['event_name'] ?? null, ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll'], true) && (! config('signals.integrations.browser.heatmaps.enabled', false) || ! $grant->allows('experience_recording', $now))) {
             throw new SignalConsentDenied;
@@ -157,6 +160,10 @@ final readonly class PrepareSignalEvent
      */
     public function marketingKeys(string $name, array $properties, array $acceptedKeys = []): array
     {
+        if ($properties === []) {
+            return [];
+        }
+
         $keys = array_keys(array_diff_key($properties, $this->catalog->withoutMarketing($name, $properties)));
 
         return array_values(array_unique([...$keys, ...array_intersect($acceptedKeys, array_keys($properties))]));

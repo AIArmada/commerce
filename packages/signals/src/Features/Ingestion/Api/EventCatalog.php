@@ -23,7 +23,7 @@ final class EventCatalog
     /** @param array<string, mixed> $properties */
     public function assertPayload(string $name, string $source, array $properties): void
     {
-        $definition = $this->definitions()[$name] ?? null;
+        $definition = $this->definitionFor($name);
 
         if ($definition === null) {
             if (config('signals.ingestion.unknown_event_policy', 'allow') !== 'allow') {
@@ -68,7 +68,7 @@ final class EventCatalog
      */
     public function withoutMarketing(string $name, array $properties): array
     {
-        $definition = $this->definitions()[$name] ?? null;
+        $definition = $this->definitionFor($name);
 
         if (is_array($definition)) {
             foreach ($this->propertyDefinitions($definition) as $key => $rule) {
@@ -79,6 +79,17 @@ final class EventCatalog
         }
 
         return $properties;
+    }
+
+    private function definitionFor(string $name): mixed
+    {
+        $definitions = config('signals.ingestion.event_definitions', []);
+
+        if (! is_array($definitions)) {
+            throw new InvalidArgumentException('Invalid Signals event catalog.');
+        }
+
+        return $definitions[$name] ?? null;
     }
 
     /** @param array<mixed> $definition

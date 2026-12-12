@@ -77,10 +77,8 @@ final readonly class AcceptSignalInbox
             $source = $trusted ? SignalEvent::INGESTION_SOURCE_TRUSTED : SignalEvent::INGESTION_SOURCE_BROWSER;
             $keys = array_values(array_map(static fn (array $payload): string => (string) $payload['idempotency_key'], $payloads));
             CrossTenantQuery::lockEventKeys($property, $source, $keys);
-            $receipts = SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)
-                ->where('ingestion_source', $source)->whereIn('idempotency_key', $keys)->get()->keyBy('idempotency_key');
-            $unreservedKeys = array_values(array_diff($keys, $receipts->keys()->all()));
-            $events = CrossTenantQuery::findExistingEvents($property, $source, $unreservedKeys)->keyBy('idempotency_key');
+            ['receipts' => $receipts, 'events' => $events] = CrossTenantQuery::inspectExistingEventKeys($property, $source, $keys);
+            $now = CarbonImmutable::now();
             $rows = [];
 
             foreach ($payloads as $index => $payload) {
@@ -88,19 +86,19 @@ final readonly class AcceptSignalInbox
                     $prepared = $this->prepare->prepare($property, $payload, $trusted);
                     $grant = $grants[$index] ?? null;
 
-                    if ($grant === null || ! $grant->allows('analytics', CarbonImmutable::now())) {
+                    if ($grant === null || ! $grant->allows('analytics', $now)) {
                         throw new SignalConsentDenied;
                     }
 
                     $key = (string) $prepared['idempotencyKey'];
-                    $plan = $this->planReceipt($property, $lockedProperty, $grant, $prepared, $trusted, $receipts->get($key), $events->get($key));
+                    $plan = $this->planReceipt($property, $lockedProperty, $grant, $prepared, $trusted, $receipts[$key] ?? null, $events[$key] ?? null, $now);
                     $results[$index] = $plan['result'];
 
                     if ($plan['row'] !== null) {
                         $rows[] = $plan['row'];
                         $receipt = new SignalInbox;
                         $receipt->forceFill(array_intersect_key($plan['row'], array_flip(['id', 'owner_type', 'owner_id', 'consent_id', 'status'])));
-                        $receipts->put($key, $receipt);
+                        $receipts[$key] = $receipt;
                     }
                 } catch (SignalConsentDenied) {
                     $results[$index] = ['status' => 'rejected', 'code' => 'consent_denied'];
@@ -161,9 +159,9 @@ final readonly class AcceptSignalInbox
 
         $source = $prepared['ingestionSource'];
         CrossTenantQuery::lockEventKey($property, $source, $key);
-        $receipt = SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)
-            ->where('ingestion_source', $source)->where('idempotency_key', $key)->first();
-        $existing = $receipt === null ? CrossTenantQuery::findExistingEvent($property, $source, $key) : null;
+        ['receipts' => $receipts, 'events' => $events] = CrossTenantQuery::inspectExistingEventKeys($property, $source, [$key]);
+        $receipt = $receipts[$key] ?? null;
+        $existing = $receipt === null ? ($events[$key] ?? null) : null;
         $plan = $this->planReceipt($property, $lockedProperty, $grant, $prepared, $trusted, $receipt, $existing);
 
         if ($plan['row'] === null || SignalInbox::query()->insertOrIgnore($plan['row']) === 1) {
@@ -180,7 +178,7 @@ final readonly class AcceptSignalInbox
      * @param  array{payload: array<string,mixed>, ingestionSource: string, sourceEventId: ?string, idempotencyKey: ?string, occurredAt: CarbonImmutable, properties: array<string,mixed>|null, revenueMinor: int, refundedMinor: int, activeDuration: int, currency: string}  $prepared
      * @return array{result: array{receipt_id: string|null, event_id: string|null, status: string, duplicate: bool}, row: array<string, mixed>|null}
      */
-    private function planReceipt(TrackedProperty $property, TrackedProperty $lockedProperty, SignalConsent $grant, array $prepared, bool $trusted, ?SignalInbox $receipt, ?SignalEvent $existing): array
+    private function planReceipt(TrackedProperty $property, TrackedProperty $lockedProperty, SignalConsent $grant, array $prepared, bool $trusted, ?SignalInbox $receipt, ?SignalEvent $existing, ?CarbonImmutable $now = null): array
     {
         $key = SignalIdentifier::normalize($prepared['idempotencyKey']);
 
@@ -208,8 +206,9 @@ final readonly class AcceptSignalInbox
             return ['result' => ['receipt_id' => null, 'event_id' => $existing->id, 'status' => 'processed', 'duplicate' => true], 'row' => null];
         }
 
+        $now ??= CarbonImmutable::now();
         CrossTenantQuery::assertOpenLockedEvent($lockedProperty, $prepared['occurredAt']);
-        $safe = $this->prepare->restrict($prepared['payload'], $grant, $source);
+        $safe = $this->prepare->restrict($prepared['payload'], $grant, $source, now: $now);
         $safe = array_intersect_key($safe, array_flip([
             'event_name', 'event_category', 'external_id', 'anonymous_id', 'email', 'traits',
             'session_identifier', 'session_started_at', 'occurred_at', 'path', 'url', 'referrer',
@@ -234,7 +233,7 @@ final readonly class AcceptSignalInbox
             $safe['currency'] = $prepared['currency'];
         }
 
-        $now = CarbonImmutable::now();
+        $nowIso = $now->toIso8601String();
         $id = (string) Str::uuid7();
         $row = [
             'id' => $id, 'tracked_property_id' => $property->id,
@@ -242,8 +241,8 @@ final readonly class AcceptSignalInbox
             'consent_id' => $grant->id, 'consent_revision' => $revision,
             'ingestion_source' => $source, 'idempotency_key' => $key,
             'payload' => json_encode($safe, JSON_THROW_ON_ERROR),
-            'status' => 'pending', 'attempts' => 0, 'available_at' => $now,
-            'created_at' => $now, 'updated_at' => $now,
+            'status' => 'pending', 'attempts' => 0, 'available_at' => $nowIso,
+            'created_at' => $nowIso, 'updated_at' => $nowIso,
         ];
 
         return ['result' => ['receipt_id' => $id, 'event_id' => null, 'status' => 'pending', 'duplicate' => false], 'row' => $row];

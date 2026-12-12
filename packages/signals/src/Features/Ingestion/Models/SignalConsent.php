@@ -52,6 +52,19 @@ final class SignalConsent extends Model
         'expires_at' => 'immutable_datetime',
     ];
 
+    private ?string $cachedExpiresAtRaw = null;
+
+    private ?CarbonImmutable $cachedExpiresAt = null;
+
+    private ?string $cachedPurposesRaw = null;
+
+    /** @var list<string>|null */
+    private ?array $cachedPurposes = null;
+
+    private ?string $cachedTokenHash = null;
+
+    private ?string $cachedRevision = null;
+
     public function getTable(): string
     {
         return config('signals.database.tables.consents', config('signals.database.table_prefix', 'signal_') . 'consents');
@@ -59,15 +72,80 @@ final class SignalConsent extends Model
 
     public function revision(): ?string
     {
-        return $this->token_hash === null ? null : hash('sha256', 'signals-browser-revision:' . $this->token_hash);
+        $tokenHash = $this->token_hash;
+
+        if ($tokenHash === null) {
+            return null;
+        }
+
+        if ($this->cachedTokenHash !== $tokenHash) {
+            $this->cachedTokenHash = $tokenHash;
+            $this->cachedRevision = hash('sha256', 'signals-browser-revision:' . $tokenHash);
+        }
+
+        return $this->cachedRevision;
     }
 
     public function allows(string $purpose, CarbonImmutable $now): bool
     {
-        return $this->status === 'granted'
-            && $this->expires_at !== null
-            && $this->expires_at->greaterThan($now)
-            && in_array('analytics', $this->purposes, true)
-            && in_array($purpose, $this->purposes, true);
+        if (($this->attributes['status'] ?? null) !== 'granted') {
+            return false;
+        }
+
+        $expiresAt = $this->resolvedExpiresAt();
+
+        if ($expiresAt === null || ! $expiresAt->greaterThan($now)) {
+            return false;
+        }
+
+        $purposes = $this->resolvedPurposes();
+
+        return in_array('analytics', $purposes, true) && in_array($purpose, $purposes, true);
+    }
+
+    private function resolvedExpiresAt(): ?CarbonImmutable
+    {
+        $raw = $this->attributes['expires_at'] ?? null;
+
+        if ($raw === null) {
+            return null;
+        }
+
+        if (is_string($raw)) {
+            if ($this->cachedExpiresAtRaw === $raw && $this->cachedExpiresAt instanceof CarbonImmutable) {
+                return $this->cachedExpiresAt;
+            }
+
+            $parsed = $this->expires_at;
+            $this->cachedExpiresAtRaw = $raw;
+            $this->cachedExpiresAt = $parsed;
+
+            return $parsed;
+        }
+
+        return $this->expires_at;
+    }
+
+    /** @return list<string> */
+    private function resolvedPurposes(): array
+    {
+        $raw = $this->attributes['purposes'] ?? null;
+
+        if (is_string($raw)) {
+            if ($this->cachedPurposesRaw === $raw && $this->cachedPurposes !== null) {
+                return $this->cachedPurposes;
+            }
+
+            $decoded = json_decode($raw, true);
+            $purposes = is_array($decoded) ? array_values(array_filter($decoded, 'is_string')) : [];
+            $this->cachedPurposesRaw = $raw;
+            $this->cachedPurposes = $purposes;
+
+            return $purposes;
+        }
+
+        $purposes = $this->purposes;
+
+        return is_array($purposes) ? array_values(array_filter($purposes, 'is_string')) : [];
     }
 }

@@ -20,6 +20,7 @@ use InvalidArgumentException;
  * @property string $date
  * @property int $unique_identities
  * @property int $unique_visitors
+ * @property int $unlinked_visitors
  * @property int $sessions
  * @property int $bounced_sessions
  * @property int $page_views
@@ -27,6 +28,7 @@ use InvalidArgumentException;
  * @property int $events
  * @property int $conversions
  * @property int $converted_visitors
+ * @property int $unlinked_converted_visitors
  * @property int $active_duration_milliseconds
  * @property int $revenue_minor
  * @property int $refunded_minor
@@ -48,6 +50,7 @@ final class SignalDailyMetric extends Model
         'date',
         'unique_identities',
         'unique_visitors',
+        'unlinked_visitors',
         'sessions',
         'bounced_sessions',
         'page_views',
@@ -55,6 +58,7 @@ final class SignalDailyMetric extends Model
         'events',
         'conversions',
         'converted_visitors',
+        'unlinked_converted_visitors',
         'active_duration_milliseconds',
         'revenue_minor',
         'refunded_minor',
@@ -67,6 +71,7 @@ final class SignalDailyMetric extends Model
     protected $casts = [
         'unique_identities' => 'integer',
         'unique_visitors' => 'integer',
+        'unlinked_visitors' => 'integer',
         'sessions' => 'integer',
         'bounced_sessions' => 'integer',
         'page_views' => 'integer',
@@ -74,6 +79,7 @@ final class SignalDailyMetric extends Model
         'events' => 'integer',
         'conversions' => 'integer',
         'converted_visitors' => 'integer',
+        'unlinked_converted_visitors' => 'integer',
         'active_duration_milliseconds' => 'integer',
         'revenue_minor' => 'integer',
         'refunded_minor' => 'integer',

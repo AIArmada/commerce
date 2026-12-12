@@ -16,6 +16,13 @@ return new class extends Migration
             $table->nullableUuidMorphs('owner');
             $table->timestampTz('occurred_at');
             $table->timestampTz('session_started_at')->nullable();
+            $table->string('work_kind', 16)->default('event');
+            $table->smallInteger('session_delta')->default(0);
+            $table->smallInteger('bounced_delta')->default(0);
+            $table->boolean('daily_pending')->default(true);
+            $table->boolean('hourly_pending')->default(true);
+            $table->boolean('session_daily_pending')->default(false);
+            $table->boolean('session_hourly_pending')->default(false);
             $table->timestampsTz();
             $table->index(['tracked_property_id', 'id']);
             $table->index(['owner_type', 'owner_id', 'id'], 'signal_projection_owner_ready_idx');

@@ -7,6 +7,7 @@ namespace AIArmada\Signals\Features\Ingestion\Queries;
 use AIArmada\Signals\Exceptions\SignalRetentionExpired;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Support\ProjectionWindow;
@@ -59,9 +60,129 @@ final class CrossTenantQuery
         }
     }
 
+    /**
+     * @param  list<string>  $keys
+     * @return array{receipts: array<string, SignalInbox>, events: array<string, SignalEvent>}
+     */
+    public static function inspectExistingEventKeys(TrackedProperty $property, string $source, array $keys): array
+    {
+        $keys = array_values(array_unique($keys));
+
+        if ($keys === []) {
+            return ['receipts' => [], 'events' => []];
+        }
+
+        $connection = $property->getConnection();
+        $grammar = $connection->getQueryGrammar();
+        $inboxTable = $grammar->wrapTable((new SignalInbox)->getTable());
+        $eventTable = $grammar->wrapTable((new SignalEvent)->getTable());
+        $placeholders = implode(', ', array_fill(0, count($keys), '?'));
+
+        if ($property->owner_type === null || $property->owner_id === null) {
+            $ownerClauseInbox = 'i.owner_type IS NULL AND i.owner_id IS NULL';
+            $ownerClauseEvent = 'e.owner_type IS NULL AND e.owner_id IS NULL';
+            $ownerBindings = [];
+        } else {
+            $ownerClauseInbox = 'i.owner_type = ? AND i.owner_id = ?';
+            $ownerClauseEvent = 'e.owner_type = ? AND e.owner_id = ?';
+            $ownerBindings = [$property->owner_type, $property->owner_id];
+        }
+
+        $rows = $connection->select(
+            "SELECT 'inbox' AS kind, i.id, i.idempotency_key, i.owner_type, i.owner_id, i.consent_id, i.event_id, i.status "
+            . "FROM {$inboxTable} i "
+            . "WHERE i.tracked_property_id = ? AND i.ingestion_source = ? AND {$ownerClauseInbox} AND i.idempotency_key IN ({$placeholders}) "
+            . 'UNION ALL '
+            . "SELECT 'event' AS kind, e.id, e.idempotency_key, NULL AS owner_type, NULL AS owner_id, e.consent_id, NULL AS event_id, 'processed' AS status "
+            . "FROM {$eventTable} e "
+            . "WHERE e.tracked_property_id = ? AND e.ingestion_source = ? AND {$ownerClauseEvent} AND e.idempotency_key IN ({$placeholders})",
+            [
+                $property->id,
+                $source,
+                ...$ownerBindings,
+                ...$keys,
+                $property->id,
+                $source,
+                ...$ownerBindings,
+                ...$keys,
+            ],
+        );
+
+        $receipts = [];
+        $events = [];
+
+        foreach ($rows as $row) {
+            $key = (string) $row->idempotency_key;
+
+            if ($row->kind === 'inbox') {
+                $receipt = new SignalInbox;
+                $receipt->forceFill([
+                    'id' => (string) $row->id,
+                    'idempotency_key' => $key,
+                    'owner_type' => $row->owner_type === null ? null : (string) $row->owner_type,
+                    'owner_id' => $row->owner_id === null ? null : (string) $row->owner_id,
+                    'consent_id' => $row->consent_id === null ? null : (string) $row->consent_id,
+                    'event_id' => $row->event_id === null ? null : (string) $row->event_id,
+                    'status' => (string) $row->status,
+                ]);
+                $receipt->exists = true;
+                $receipts[$key] = $receipt;
+
+                continue;
+            }
+
+            $event = new SignalEvent;
+            $event->forceFill([
+                'id' => (string) $row->id,
+                'idempotency_key' => $key,
+                'consent_id' => $row->consent_id === null ? null : (string) $row->consent_id,
+            ]);
+            $event->exists = true;
+            $events[$key] = $event;
+        }
+
+        return ['receipts' => $receipts, 'events' => $events];
+    }
+
+    /**
+     * @param  list<array{source: string, key: string}>  $items
+     * @return array<int, bool>
+     */
+    public static function tryLockEventKeys(TrackedProperty $property, array $items): array
+    {
+        if ($items === []) {
+            return [];
+        }
+
+        $identities = array_map(
+            static fn (array $item): string => self::eventLockIdentity($property, $item['source'], $item['key']),
+            $items,
+        );
+
+        return self::tryLockIdentities($property, $identities);
+    }
+
+    /**
+     * @param  list<array{consent_id: string, anonymous_id: string}>  $items
+     * @return array<int, bool>
+     */
+    public static function tryLockAnonymousIdentities(TrackedProperty $property, array $items): array
+    {
+        if ($items === []) {
+            return [];
+        }
+
+        $identities = array_map(
+            static fn (array $item): string => self::anonymousLockIdentity($property, $item['consent_id'], $item['anonymous_id']),
+            $items,
+        );
+
+        return self::tryLockIdentities($property, $identities);
+    }
+
     public static function lockAnonymousIdentity(TrackedProperty $property, string $consentId, string $anonymousId, bool $wait = true): bool
     {
-        $key = json_encode(['signals:anonymous', $property->id, $consentId, $anonymousId], JSON_THROW_ON_ERROR);
+        $key = self::anonymousLockIdentity($property, $consentId, $anonymousId);
 
         if ($wait) {
             $property->getConnection()->selectOne('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$key]);
@@ -72,9 +193,34 @@ final class CrossTenantQuery
         return (bool) $property->getConnection()->scalar('SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0))', [$key]);
     }
 
+    /**
+     * @param  list<string>  $identities
+     * @return array<int, bool>
+     */
+    private static function tryLockIdentities(TrackedProperty $property, array $identities): array
+    {
+        $rows = $property->getConnection()->select(
+            'SELECT ordinal, pg_try_advisory_xact_lock(hashtextextended(identity, 0)) AS locked FROM jsonb_array_elements_text(CAST(? AS jsonb)) WITH ORDINALITY AS keys(identity, ordinal) ORDER BY ordinal',
+            [json_encode($identities, JSON_THROW_ON_ERROR)],
+        );
+
+        $results = [];
+
+        foreach ($rows as $row) {
+            $results[(int) $row->ordinal - 1] = (bool) $row->locked;
+        }
+
+        return $results;
+    }
+
     private static function eventLockIdentity(TrackedProperty $property, string $source, string $key): string
     {
         return json_encode(['signals:event', $property->id, $source, $key], JSON_THROW_ON_ERROR);
+    }
+
+    private static function anonymousLockIdentity(TrackedProperty $property, string $consentId, string $anonymousId): string
+    {
+        return json_encode(['signals:anonymous', $property->id, $consentId, $anonymousId], JSON_THROW_ON_ERROR);
     }
 
     /** @return Builder<SignalEvent> */
@@ -99,6 +245,10 @@ final class CrossTenantQuery
      */
     public static function findExistingEvents(TrackedProperty $property, string $source, array $keys): Collection
     {
+        if ($keys === []) {
+            return new Collection;
+        }
+
         return self::eventQuery($property, $source)->whereIn('idempotency_key', $keys)->get(['id', 'idempotency_key', 'consent_id']);
     }
 
@@ -132,15 +282,23 @@ final class CrossTenantQuery
     /**
      * @return Builder<SignalSession>
      */
-    public static function sessionQuery(TrackedProperty $trackedProperty, string $sessionIdentifier): Builder
+    public static function sessionsForProperty(TrackedProperty $trackedProperty): Builder
     {
         return SignalSession::query()
             ->withoutOwnerScope()
             ->where('tracked_property_id', $trackedProperty->id)
-            ->where('session_identifier', $sessionIdentifier)
             ->where(function (Builder $query) use ($trackedProperty): void {
                 self::applyPropertyOwnerTuple($query, $trackedProperty);
             });
+    }
+
+    /**
+     * @return Builder<SignalSession>
+     */
+    public static function sessionQuery(TrackedProperty $trackedProperty, string $sessionIdentifier): Builder
+    {
+        return self::sessionsForProperty($trackedProperty)
+            ->where('session_identifier', $sessionIdentifier);
     }
 
     /**

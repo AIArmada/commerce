@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Alerts\Api\AlertSummary;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
+use AIArmada\Signals\Features\Reporting\Models\SignalDailyActor;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use AIArmada\Signals\Support\SignalReportRevenue;
 use Carbon\CarbonImmutable;
@@ -29,9 +30,9 @@ final class SignalsDashboardService implements DashboardRead
     public function summary(?string $trackedPropertyId = null, ?CarbonImmutable $startAt = null, ?CarbonImmutable $endAt = null): array
     {
         return $this->withResolvedOwnerOrExplicitGlobal(function () use ($trackedPropertyId, $startAt, $endAt): array {
-            $propertyCurrency = $trackedPropertyId === null ? null : $this->telemetry->requirePropertyCurrency($trackedPropertyId);
-
             [$startAt, $endAt] = $this->resolvePeriod($startAt, $endAt);
+            $coverage = $this->telemetry->dashboardCoverage($trackedPropertyId, $startAt);
+            $propertyCurrency = $coverage['currency'];
 
             $dailyMetrics = SignalDailyMetric::query()->whereBetween('date', [$startAt->toDateString(), $endAt->toDateString()]);
 
@@ -41,9 +42,12 @@ final class SignalsDashboardService implements DashboardRead
 
             $query = $dailyMetrics
                 ->selectRaw('UPPER(currency) as currency')
-                ->selectRaw('SUM(unique_visitors) as visitors')
-                ->selectRaw('SUM(converted_visitors) as converted_visitors')
-                ->selectRaw('SUM(active_duration_milliseconds) as active_duration_milliseconds')
+                ->selectRaw('COALESCE(SUM(unique_identities), 0) as unique_identities')
+                ->selectRaw('COALESCE(SUM(unique_visitors), 0) as visitors')
+                ->selectRaw('COALESCE(SUM(unlinked_visitors), 0) as unlinked_visitors')
+                ->selectRaw('COALESCE(SUM(converted_visitors), 0) as converted_visitors')
+                ->selectRaw('COALESCE(SUM(unlinked_converted_visitors), 0) as unlinked_converted_visitors')
+                ->selectRaw('COALESCE(SUM(active_duration_milliseconds), 0) as active_duration_milliseconds')
                 ->selectRaw('COALESCE(SUM(sessions), 0) as sessions')
                 ->selectRaw('COALESCE(SUM(bounced_sessions), 0) as bounced_sessions')
                 ->selectRaw('COALESCE(SUM(page_views), 0) as page_views')
@@ -55,11 +59,10 @@ final class SignalsDashboardService implements DashboardRead
                 ->groupByRaw('UPPER(currency)')
                 ->toBase();
 
-            $snapshot = function () use ($query, $trackedPropertyId, $startAt, $endAt, $propertyCurrency): array {
+            $snapshot = function () use ($query, $trackedPropertyId, $startAt, $endAt, $propertyCurrency, $coverage): array {
                 $rows = $query->get()->all();
-
-                $counts = $this->telemetry->counts($trackedPropertyId, $startAt, $endAt);
                 $metrics = $this->metrics($rows, $trackedPropertyId, $propertyCurrency);
+                $counts = $this->distinctActorCounts($rows, $metrics, $trackedPropertyId, $startAt, $endAt, $coverage);
 
                 return [
                     ...$metrics,
@@ -82,6 +85,8 @@ final class SignalsDashboardService implements DashboardRead
                     $startAt->toIso8601String(),
                     $endAt->toIso8601String(),
                     $propertyCurrency,
+                    $coverage['tracked_properties'],
+                    $coverage['raw_incomplete'],
                 ]));
 
                 return OwnerCache::remember(OwnerContext::resolve(), 'signals.dashboard.summary.' . $key, 60, $snapshot);
@@ -217,6 +222,94 @@ final class SignalsDashboardService implements DashboardRead
             ...($currency === null
                 ? ['refunded' => $refunded, 'net_revenue' => $net]
                 : ['refunded_minor' => $refunded[$currency] ?? 0, 'net_revenue_minor' => $net[$currency] ?? 0]),
+        ];
+    }
+
+    /**
+     * @param  array<int, stdClass>  $rows
+     * @param  array{visitors:int,converted_visitors:int,sessions:int,bounced_sessions:int,engaged_sessions:int,bounce_rate:float,engagement_rate:float,conversion_rate:float,active_duration_milliseconds:int,page_views:int,screen_views:int,events:int,conversions:int,revenue_minor?:int,refunded_minor?:int,net_revenue_minor?:int,currency?:string,revenue?:array<string, int>,refunded?:array<string, int>,net_revenue?:array<string, int>}  $metrics
+     * @param  array{tracked_properties:int,raw_incomplete:bool,currency:string|null}  $coverage
+     * @return array{tracked_properties:int,identities:int|null,visitors:int|null,converted_visitors:int|null}
+     */
+    private function distinctActorCounts(
+        array $rows,
+        array $metrics,
+        ?string $trackedPropertyId,
+        CarbonImmutable $startAt,
+        CarbonImmutable $endAt,
+        array $coverage,
+    ): array {
+        if ($coverage['raw_incomplete']) {
+            return [
+                'tracked_properties' => $coverage['tracked_properties'],
+                'identities' => null,
+                'visitors' => null,
+                'converted_visitors' => null,
+            ];
+        }
+
+        $dailyIdentities = 0;
+        $unlinkedVisitors = 0;
+        $unlinkedConvertedVisitors = 0;
+
+        foreach ($rows as $row) {
+            $dailyIdentities += (int) ($row->unique_identities ?? 0);
+            $unlinkedVisitors += (int) ($row->unlinked_visitors ?? 0);
+            $unlinkedConvertedVisitors += (int) ($row->unlinked_converted_visitors ?? 0);
+        }
+
+        if ($metrics['events'] === 0 && $dailyIdentities === 0 && $metrics['visitors'] === 0) {
+            return [
+                'tracked_properties' => $coverage['tracked_properties'],
+                'identities' => 0,
+                'visitors' => 0,
+                'converted_visitors' => 0,
+            ];
+        }
+
+        if ($startAt->toDateString() === $endAt->toDateString()) {
+            return [
+                'tracked_properties' => $coverage['tracked_properties'],
+                'identities' => $dailyIdentities,
+                'visitors' => $metrics['visitors'],
+                'converted_visitors' => $metrics['converted_visitors'],
+            ];
+        }
+
+        if ($dailyIdentities === 0 && $metrics['visitors'] === $unlinkedVisitors && $metrics['converted_visitors'] === $unlinkedConvertedVisitors) {
+            return [
+                'tracked_properties' => $coverage['tracked_properties'],
+                'identities' => 0,
+                'visitors' => $unlinkedVisitors,
+                'converted_visitors' => $unlinkedConvertedVisitors,
+            ];
+        }
+
+        $actors = SignalDailyActor::query()
+            ->whereBetween('date', [$startAt->toDateString(), $endAt->toDateString()]);
+
+        if ($trackedPropertyId !== null) {
+            $actors->where('tracked_property_id', $trackedPropertyId);
+        }
+
+        $grouped = $actors
+            ->toBase()
+            ->select(['tracked_property_id', 'actor_kind', 'actor_id'])
+            ->selectRaw('BOOL_OR(converted) AS converted')
+            ->groupBy(['tracked_property_id', 'actor_kind', 'actor_id']);
+
+        $distinct = $grouped->newQuery()
+            ->fromSub($grouped, 'distinct_actors')
+            ->selectRaw("COUNT(*) FILTER (WHERE actor_kind = 'identity') AS identities")
+            ->selectRaw('COUNT(*) AS linked_visitors')
+            ->selectRaw('COUNT(*) FILTER (WHERE converted) AS linked_converted_visitors')
+            ->first();
+
+        return [
+            'tracked_properties' => $coverage['tracked_properties'],
+            'identities' => (int) ($distinct->identities ?? 0),
+            'visitors' => (int) ($distinct->linked_visitors ?? 0) + $unlinkedVisitors,
+            'converted_visitors' => (int) ($distinct->linked_converted_visitors ?? 0) + $unlinkedConvertedVisitors,
         ];
     }
 

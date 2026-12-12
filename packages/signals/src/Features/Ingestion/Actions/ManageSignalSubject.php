@@ -101,15 +101,22 @@ final readonly class ManageSignalSubject
             ->groupByRaw("date_trunc('hour', started_at AT TIME ZONE 'UTC'), (started_at AT TIME ZONE ?)::date", [$property->timezone])
             ->toBase();
 
+        $items = [];
+
         foreach ($events->union($sessions)->cursor() as $bucket) {
-            $work->append(
-                (string) Str::uuid7(),
-                $property->id,
-                $property->owner_type,
-                $property->owner_id,
-                CarbonImmutable::parse((string) $bucket->representative_at),
-                null,
-            );
+            $items[] = [
+                'eventId' => (string) Str::uuid7(),
+                'propertyId' => $property->id,
+                'ownerType' => $property->owner_type,
+                'ownerId' => $property->owner_id === null ? null : (string) $property->owner_id,
+                'occurredAt' => CarbonImmutable::parse((string) $bucket->representative_at),
+                'sessionStartedAt' => null,
+                'sessionDelta' => 0,
+                'bouncedDelta' => 0,
+                'workKind' => 'rebuild',
+            ];
         }
+
+        $work->appendBatch($items);
     }
 }

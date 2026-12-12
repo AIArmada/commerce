@@ -20,11 +20,17 @@ interface DailyTelemetryRead
      */
     public function forWindows(string $propertyId, array $days, array $hours): array;
 
-    /** @return array{timezone: string, cutoff: CarbonImmutable, prunedBefore: CarbonImmutable|null} */
-    public function lockProjectionProperty(string $propertyId): array;
+    /** @return array{timezone: string, currency: string, ownerType: string|null, ownerId: string|null, cutoff: CarbonImmutable, prunedBefore: CarbonImmutable|null} */
+    public function lockProjectionProperty(string $propertyId, bool $exclusive = false): array;
+
+    /**
+     * @param  list<string>  $eventIds
+     * @return array<string, ProjectionEvent>
+     */
+    public function eventsForProjection(string $propertyId, array $eventIds): array;
 
     /** @return iterable<DailyTelemetry> */
-    public function forRange(CarbonImmutable $from, CarbonImmutable $to): iterable;
+    public function forRange(CarbonImmutable $from, CarbonImmutable $to, bool $exclusive = false): iterable;
 
     /** @param Closure(): int $callback */
     public function forOwners(Closure $callback): int;

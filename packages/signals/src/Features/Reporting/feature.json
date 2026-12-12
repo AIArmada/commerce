@@ -3,10 +3,12 @@
     "name": "Reporting",
     "owns": [
         "table:signal_daily_metrics",
+        "table:signal_daily_actors",
         "table:signal_goals",
         "table:signal_saved_reports",
         "table:signal_segments",
         "table:signal_hourly_metrics",
+        "table:signal_hourly_actors",
         "table:signal_projection_work",
         "table:signal_dashboards",
         "table:signal_report_exports",

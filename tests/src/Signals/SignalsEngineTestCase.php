@@ -16,6 +16,8 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Models\SignalDailyActor;
+use AIArmada\Signals\Features\Reporting\Models\SignalHourlyActor;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
 use AIArmada\Signals\SignalsServiceProvider;
 use Illuminate\Database\Schema\Blueprint;
@@ -217,6 +219,9 @@ abstract class SignalsEngineTestCase extends Orchestra
             flock($lock, LOCK_EX);
             $eventsTable = (new SignalEvent)->getTable();
             if (! Schema::connection($this->engineConnection)->hasTable((new SignalProjectionWork)->getTable())
+                || ! Schema::connection($this->engineConnection)->hasTable((new SignalDailyActor)->getTable())
+                || ! Schema::connection($this->engineConnection)->hasTable((new SignalHourlyActor)->getTable())
+                || ! Schema::connection($this->engineConnection)->hasColumn((new SignalProjectionWork)->getTable(), 'work_kind')
                 || ! Schema::connection($this->engineConnection)->hasTable((new SignalInbox)->getTable())
                 || ! Schema::connection($this->engineConnection)->hasTable((new SignalConsent)->getTable())
                 || ! Schema::connection($this->engineConnection)->hasIndex((new SignalIdentity)->getTable(), 'signal_identity_consent_anon_unique')

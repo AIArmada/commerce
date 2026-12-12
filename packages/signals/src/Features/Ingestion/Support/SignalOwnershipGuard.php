@@ -12,6 +12,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Support\SignalCurrency;
+use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -27,6 +28,26 @@ use InvalidArgumentException;
  */
 final class SignalOwnershipGuard
 {
+    /** @var list<LockedSignalContext> */
+    private static array $verifiedContexts = [];
+
+    /**
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $callback
+     * @return TResult
+     */
+    public static function withVerifiedContext(LockedSignalContext $context, Closure $callback): mixed
+    {
+        self::$verifiedContexts[] = $context;
+
+        try {
+            return $callback();
+        } finally {
+            array_pop(self::$verifiedContexts);
+        }
+    }
+
     public static function ownerScopingEnabled(): bool
     {
         return OwnerScopeConfigFactory::fromConfig('signals.owner')->enabled;
@@ -70,6 +91,10 @@ final class SignalOwnershipGuard
     {
         self::assertTrackedPropertyImmutable($identity);
 
+        if (self::verifiedPropertyFor($identity, 'save signal identities', []) !== null) {
+            return;
+        }
+
         if (! self::ownerScopingEnabled()) {
             self::findPropertyUnscopedOrFail((string) $identity->tracked_property_id);
 
@@ -79,6 +104,31 @@ final class SignalOwnershipGuard
         $owner = self::resolveOwnerOrFail('save signal identities');
 
         self::findPropertyOrFail((string) $identity->tracked_property_id, $owner);
+    }
+
+    public static function normalizeEventCurrency(
+        string $eventCategory,
+        int $revenueMinor,
+        int $refundedMinor,
+        ?string $eventCurrency,
+        string $propertyCurrency,
+    ): string {
+        $normalizedPropertyCurrency = SignalCurrency::code($propertyCurrency);
+        $normalizedEventCurrency = SignalCurrency::normalize($eventCurrency);
+
+        if ($refundedMinor < 0 || ($refundedMinor > 0 && ($eventCategory !== 'refund' || $revenueMinor !== 0))) {
+            throw new InvalidArgumentException('Refund amounts require a refund event with zero gross revenue.');
+        }
+
+        if ($normalizedEventCurrency === null || $normalizedEventCurrency === $normalizedPropertyCurrency || ($revenueMinor === 0 && $refundedMinor === 0)) {
+            return $normalizedPropertyCurrency;
+        }
+
+        throw new InvalidArgumentException(sprintf(
+            'Signal event revenue in [%s] cannot be recorded on a tracked property reporting in [%s].',
+            $normalizedEventCurrency,
+            $normalizedPropertyCurrency,
+        ));
     }
 
     public static function assertInteractionRuleWrite(?string $trackedPropertyId): void
@@ -147,6 +197,12 @@ final class SignalOwnershipGuard
     /** @param array<string, class-string<SignalIdentity|SignalSession>> $references */
     private static function assertReferences(Model $model, string $operation, array $references): TrackedProperty
     {
+        $verified = self::verifiedPropertyFor($model, $operation, $references);
+
+        if ($verified instanceof TrackedProperty) {
+            return $verified;
+        }
+
         $scoped = self::ownerScopingEnabled();
         $owner = $scoped ? self::resolveOwnerOrFail($operation) : null;
         $propertyId = (string) $model->getAttribute('tracked_property_id');
@@ -226,24 +282,66 @@ final class SignalOwnershipGuard
      */
     private static function assertEventCurrency(SignalEvent $event, TrackedProperty $property): void
     {
-        $propertyCurrency = SignalCurrency::code($property->currency);
-        $eventCurrency = SignalCurrency::normalize($event->currency);
-        $refunded = (int) ($event->refunded_minor ?? 0);
+        $event->currency = self::normalizeEventCurrency(
+            (string) $event->event_category,
+            (int) ($event->revenue_minor ?? 0),
+            (int) ($event->refunded_minor ?? 0),
+            $event->currency,
+            $property->currency,
+        );
+    }
 
-        if ($refunded < 0 || ($refunded > 0 && ($event->event_category !== 'refund' || (int) ($event->revenue_minor ?? 0) !== 0))) {
-            throw new InvalidArgumentException('Refund amounts require a refund event with zero gross revenue.');
+    /** @param array<string, class-string<SignalIdentity|SignalSession>> $references */
+    private static function verifiedPropertyFor(Model $model, string $operation, array $references): ?TrackedProperty
+    {
+        $context = self::$verifiedContexts !== [] ? self::$verifiedContexts[count(self::$verifiedContexts) - 1] : null;
+
+        if (! $context instanceof LockedSignalContext) {
+            return null;
         }
 
-        if ($eventCurrency === null || $eventCurrency === $propertyCurrency || ((int) $event->revenue_minor === 0 && (int) ($event->refunded_minor ?? 0) === 0)) {
-            $event->currency = $propertyCurrency;
+        $propertyId = (string) $model->getAttribute('tracked_property_id');
+        $ownerType = $model->getAttribute('owner_type');
+        $ownerId = $model->getAttribute('owner_id');
+        $consentId = $model->getAttribute('consent_id');
+        $normalizedOwnerType = $ownerType === null ? null : (string) $ownerType;
+        $normalizedOwnerId = $ownerId === null ? null : (string) $ownerId;
+        $normalizedConsentId = $consentId === null ? null : (string) $consentId;
 
-            return;
+        if (self::ownerScopingEnabled()) {
+            $owner = self::resolveOwnerOrFail($operation);
+            $expectedOwnerType = $owner?->getMorphClass();
+            $expectedOwnerId = $owner === null ? null : (string) $owner->getKey();
+
+            if ($normalizedOwnerType !== $expectedOwnerType || $normalizedOwnerId !== $expectedOwnerId) {
+                return null;
+            }
         }
 
-        throw new InvalidArgumentException(sprintf(
-            'Signal event revenue in [%s] cannot be recorded on a tracked property reporting in [%s].',
-            $eventCurrency,
-            $propertyCurrency,
-        ));
+        if (! $context->matchesTransactionProperty($propertyId, $normalizedOwnerType, $normalizedOwnerId, $normalizedConsentId)) {
+            return null;
+        }
+
+        foreach ($references as $attribute => $class) {
+            $id = $model->getAttribute($attribute);
+
+            if ($id === null || $id === '') {
+                continue;
+            }
+
+            if (! is_string($id)) {
+                return null;
+            }
+
+            if ($class === SignalIdentity::class && ! $context->isVerifiedIdentity($id)) {
+                return null;
+            }
+
+            if ($class === SignalSession::class && ! $context->isVerifiedSession($id)) {
+                return null;
+            }
+        }
+
+        return $context->property();
     }
 }

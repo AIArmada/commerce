@@ -14,9 +14,11 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalInteractionRule;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
+use AIArmada\Signals\Features\Reporting\Models\SignalDailyActor;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalDashboard;
 use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
+use AIArmada\Signals\Features\Reporting\Models\SignalHourlyActor;
 use AIArmada\Signals\Features\Reporting\Models\SignalHourlyMetric;
 use AIArmada\Signals\Features\Reporting\Models\SignalProjectionWork;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
@@ -35,11 +37,13 @@ function engineSignalsModels(): array
         new SignalConsent,
         new SignalInbox,
         new SignalHourlyMetric,
+        new SignalHourlyActor,
         new SignalProjectionWork,
         new SignalIdentity,
         new SignalSession,
         new SignalEvent,
         new SignalDailyMetric,
+        new SignalDailyActor,
         new SignalDashboard,
         new SignalReportExport,
         new SignalReportSchedule,

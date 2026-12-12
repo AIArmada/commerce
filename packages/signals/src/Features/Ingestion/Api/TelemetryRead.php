@@ -31,4 +31,7 @@ interface TelemetryRead
 
     /** @return array{tracked_properties:int,identities:int|null,visitors:int|null,converted_visitors:int|null} */
     public function counts(?string $propertyId, CarbonImmutable $startAt, CarbonImmutable $endAt): array;
+
+    /** @return array{tracked_properties:int,raw_incomplete:bool,currency:string|null} */
+    public function dashboardCoverage(?string $propertyId, CarbonImmutable $startAt): array;
 }

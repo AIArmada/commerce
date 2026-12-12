@@ -114,14 +114,19 @@ final readonly class ReadSignalConsent implements ConsentRead
         $grants = [];
 
         if ($hashes !== []) {
+            $now = CarbonImmutable::now();
             $rows = $this->propertyGrants($current)->whereIn('token_hash', array_values(array_unique($hashes)))
                 ->orderBy('id')->sharedLock()->get()->keyBy('token_hash');
+            $allowedByHash = [];
 
             foreach ($hashes as $index => $hash) {
-                $grant = $rows->get($hash);
+                if (! array_key_exists($hash, $allowedByHash)) {
+                    $grant = $rows->get($hash);
+                    $allowedByHash[$hash] = $grant instanceof SignalConsent && $grant->allows('analytics', $now) ? $grant : null;
+                }
 
-                if ($grant instanceof SignalConsent && $grant->allows('analytics', CarbonImmutable::now())) {
-                    $grants[$index] = $grant;
+                if ($allowedByHash[$hash] instanceof SignalConsent) {
+                    $grants[$index] = $allowedByHash[$hash];
                 }
             }
         }
@@ -133,23 +138,39 @@ final readonly class ReadSignalConsent implements ConsentRead
      * @param  array<string, ConsentProof>  $proofs
      * @return array{property: TrackedProperty, grants: array<string, SignalConsent>}
      */
-    public function lockBatchProofContexts(TrackedProperty $property, array $proofs): array
+    public function lockBatchProofContexts(TrackedProperty $property, array $proofs, bool $propertyAlreadyLocked = false): array
     {
-        $current = $this->lockProperty($property);
+        $current = $propertyAlreadyLocked ? $this->assertLockedActiveProperty($property) : $this->lockProperty($property);
         $ids = array_values(array_unique(array_map(static fn (ConsentProof $proof): string => $proof->consentId, $proofs)));
         $rows = $this->propertyGrants($current)->whereIn('id', $ids)->orderBy('id')->sharedLock()->get()->keyBy('id');
+        $now = CarbonImmutable::now();
+        $resolvedById = [];
         $grants = [];
 
         foreach ($proofs as $key => $proof) {
-            $grant = $rows->get($proof->consentId);
-            $revision = $grant?->revision();
+            if (! array_key_exists($proof->consentId, $resolvedById)) {
+                $grant = $rows->get($proof->consentId);
+                $revision = $grant instanceof SignalConsent && $grant->allows('analytics', $now) ? $grant->revision() : null;
+                $resolvedById[$proof->consentId] = $revision !== null && $grant instanceof SignalConsent ? [$grant, $revision] : null;
+            }
 
-            if ($grant instanceof SignalConsent && $grant->allows('analytics', CarbonImmutable::now()) && $revision !== null && hash_equals($revision, $proof->revision)) {
-                $grants[$key] = $grant;
+            $entry = $resolvedById[$proof->consentId];
+
+            if ($entry !== null && hash_equals($entry[1], $proof->revision)) {
+                $grants[$key] = $entry[0];
             }
         }
 
         return ['property' => $current, 'grants' => $grants];
+    }
+
+    private function assertLockedActiveProperty(TrackedProperty $property): TrackedProperty
+    {
+        if (! $property->is_active) {
+            throw new SignalConsentDenied;
+        }
+
+        return $property;
     }
 
     /** @param array<string, mixed> $payload */

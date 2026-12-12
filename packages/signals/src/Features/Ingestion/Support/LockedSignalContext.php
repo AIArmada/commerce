@@ -24,6 +24,12 @@ final class LockedSignalContext
     /** @var array<string, true> */
     private array $anonymousLocks = [];
 
+    /** @var array<string, true> */
+    private array $verifiedIdentityIds = [];
+
+    /** @var array<string, true> */
+    private array $verifiedSessionIds = [];
+
     private function __construct(
         private readonly TrackedProperty $property,
         private readonly SignalConsent $grant,
@@ -63,7 +69,7 @@ final class LockedSignalContext
      * @param  Closure(array<string, self>): TResult  $callback
      * @return TResult
      */
-    public static function runDeferredBatch(ReadSignalConsent $reader, TrackedProperty $property, array $proofs, Closure $callback): mixed
+    public static function runDeferredBatch(ReadSignalConsent $reader, TrackedProperty $property, array $proofs, Closure $callback, bool $propertyAlreadyLocked = false): mixed
     {
         $connection = $property->getConnection();
         $level = $connection->transactionLevel();
@@ -77,15 +83,16 @@ final class LockedSignalContext
         }
 
         try {
-            ['property' => $locked, 'grants' => $grants] = $reader->lockBatchProofContexts($property, $proofs);
+            ['property' => $locked, 'grants' => $grants] = $reader->lockBatchProofContexts($property, $proofs, $propertyAlreadyLocked);
         } catch (SignalConsentDenied) {
             return $callback([]);
         }
 
         $contexts = [];
+        $pdo = $connection->getPdo();
 
         foreach ($grants as $key => $grant) {
-            $contexts[$key] = new self($locked, $grant, $level, $connection->getPdo());
+            $contexts[$key] = new self($locked, $grant, $level, $pdo);
         }
 
         try {
@@ -115,6 +122,58 @@ final class LockedSignalContext
         }
 
         return clone $this->grant;
+    }
+
+    public function consentId(): string
+    {
+        return $this->grant->id;
+    }
+
+    public function recordEventLock(TrackedProperty $property, string $source, string $key): void
+    {
+        $this->assertClaimLevel($property);
+        $this->eventLocks[json_encode([$source, $key], JSON_THROW_ON_ERROR)] = true;
+    }
+
+    public function recordAnonymousLock(TrackedProperty $property, string $anonymousId): void
+    {
+        $this->assertClaimLevel($property);
+        $this->anonymousLocks[$anonymousId] = true;
+    }
+
+    public function markVerifiedIdentity(string $identityId): void
+    {
+        $this->verifiedIdentityIds[$identityId] = true;
+    }
+
+    public function markVerifiedSession(string $sessionId): void
+    {
+        $this->verifiedSessionIds[$sessionId] = true;
+    }
+
+    public function isVerifiedIdentity(string $identityId): bool
+    {
+        return isset($this->verifiedIdentityIds[$identityId]);
+    }
+
+    public function isVerifiedSession(string $sessionId): bool
+    {
+        return isset($this->verifiedSessionIds[$sessionId]);
+    }
+
+    public function matchesTransactionProperty(string $propertyId, ?string $ownerType, ?string $ownerId, ?string $consentId): bool
+    {
+        if (! $this->active
+            || $this->property->getConnection()->getPdo() !== $this->pdo
+            || ! $this->pdo->inTransaction()
+            || $this->property->getConnection()->transactionLevel() < $this->transactionLevel
+            || $this->property->id !== $propertyId
+            || $this->property->owner_type !== $ownerType
+            || ($this->property->owner_id === null ? null : (string) $this->property->owner_id) !== $ownerId) {
+            return false;
+        }
+
+        return $consentId === null || $this->grant->id === $consentId;
     }
 
     public function tryLockEvent(TrackedProperty $property, string $source, string $key): bool

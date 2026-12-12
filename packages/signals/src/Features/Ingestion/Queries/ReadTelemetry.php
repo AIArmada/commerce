@@ -103,4 +103,33 @@ final readonly class ReadTelemetry implements TelemetryRead
             'converted_visitors' => $complete ? (int) $row->converted_visitors : null,
         ];
     }
+
+    public function dashboardCoverage(?string $propertyId, CarbonImmutable $startAt): array
+    {
+        if ($propertyId !== null) {
+            $row = TrackedProperty::query()
+                ->whereKey($propertyId)
+                ->select('currency')
+                ->selectRaw('CASE WHEN raw_pruned_before > timezone(timezone, CAST(? AS date)::timestamp) THEN 1 ELSE 0 END AS raw_incomplete', [$startAt->toDateString()])
+                ->firstOrFail();
+
+            return [
+                'tracked_properties' => 1,
+                'raw_incomplete' => (int) $row->getAttribute('raw_incomplete') === 1,
+                'currency' => SignalCurrency::code($row->currency),
+            ];
+        }
+
+        $row = TrackedProperty::query()
+            ->selectRaw('COUNT(*) AS tracked_properties')
+            ->selectRaw('CASE WHEN COALESCE(BOOL_OR(raw_pruned_before > timezone(timezone, CAST(? AS date)::timestamp)), false) THEN 1 ELSE 0 END AS raw_incomplete', [$startAt->toDateString()])
+            ->toBase()
+            ->first();
+
+        return [
+            'tracked_properties' => (int) ($row->tracked_properties ?? 0),
+            'raw_incomplete' => (int) ($row->raw_incomplete ?? 0) === 1,
+            'currency' => null,
+        ];
+    }
 }

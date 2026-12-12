@@ -6,6 +6,9 @@ namespace AIArmada\Signals\Features\Ingestion\Api;
 
 final readonly class DailyTelemetry
 {
+    /**
+     * @param  list<ProjectionActor>  $linkedActors
+     */
     public function __construct(
         public string $propertyId,
         public string $date,
@@ -24,5 +27,9 @@ final readonly class DailyTelemetry
         public int $activeDurationMilliseconds,
         public int $revenueMinor,
         public int $refundedMinor,
+        public int $unlinkedVisitors = 0,
+        public int $unlinkedConvertedVisitors = 0,
+        public array $linkedActors = [],
+        public string $timezone = 'UTC',
     ) {}
 }

@@ -17,6 +17,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Models\SignalDailyActor;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use Carbon\CarbonImmutable;
 
@@ -134,6 +135,8 @@ it('renders stats and chart data for the current owner', function (): void {
         'tracked_property_id' => $propertyA->id,
         'date' => CarbonImmutable::now()->toDateString(),
         'unique_identities' => 1,
+        'unique_visitors' => 1,
+        'converted_visitors' => 1,
         'sessions' => 1,
         'bounced_sessions' => 0,
         'page_views' => 0,
@@ -146,12 +149,22 @@ it('renders stats and chart data for the current owner', function (): void {
     ]);
     $metricA->assignOwner($ownerA)->save();
 
+    $actorA = SignalDailyActor::query()->create([
+        'tracked_property_id' => $propertyA->id,
+        'date' => CarbonImmutable::now()->toDateString(),
+        'actor_kind' => 'identity',
+        'actor_id' => $identityA->id,
+        'converted' => true,
+    ]);
+    $actorA->assignOwner($ownerA)->save();
+
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
     $metricB = SignalDailyMetric::query()->create([
         'tracked_property_id' => $propertyB->id,
         'date' => CarbonImmutable::now()->toDateString(),
         'unique_identities' => 1,
+        'unique_visitors' => 1,
         'sessions' => 1,
         'bounced_sessions' => 0,
         'page_views' => 1,
@@ -161,6 +174,15 @@ it('renders stats and chart data for the current owner', function (): void {
         'revenue_minor' => 0,
     ]);
     $metricB->assignOwner($ownerB)->save();
+
+    $actorB = SignalDailyActor::query()->create([
+        'tracked_property_id' => $propertyB->id,
+        'date' => CarbonImmutable::now()->toDateString(),
+        'actor_kind' => 'identity',
+        'actor_id' => $identityB->id,
+        'converted' => false,
+    ]);
+    $actorB->assignOwner($ownerB)->save();
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 

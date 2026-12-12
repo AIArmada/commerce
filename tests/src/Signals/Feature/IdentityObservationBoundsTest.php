@@ -8,6 +8,7 @@ use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Extensions\RetentionReportService;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
 use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
 use Carbon\CarbonImmutable;
 
@@ -160,6 +161,8 @@ it('counts recorded identity activity in the requested range and excludes identi
         'external_id' => 'bounds-activity',
         'occurred_at' => '2026-10-17 12:00:00',
     ], trusted: true);
+
+    app(ProcessSignalProjections::class)->run();
 
     expect($dashboard->summary($property->id, $start, $end)['identities'])->toBe(1);
 });

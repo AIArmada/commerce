@@ -14,6 +14,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Actions\AggregateDailyMetrics;
 use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use Carbon\CarbonImmutable;
@@ -135,33 +136,11 @@ it('builds dashboard metrics and respects owner scoping', function (): void {
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
-    $metricA = SignalDailyMetric::query()->create([
-        'tracked_property_id' => $propertyA->id,
-        'date' => '2026-03-10',
-        'unique_identities' => 1,
-        'sessions' => 1,
-        'bounced_sessions' => 0,
-        'page_views' => 1,
-        'events' => 2,
-        'conversions' => 1,
-        'revenue_minor' => 129900,
-    ]);
-    $metricA->assignOwner($ownerA)->save();
+    app(AggregateDailyMetrics::class)->aggregateForDate(CarbonImmutable::parse('2026-03-10'), $propertyA->id);
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
-    $metricB = SignalDailyMetric::query()->create([
-        'tracked_property_id' => $propertyB->id,
-        'date' => '2026-03-10',
-        'unique_identities' => 1,
-        'sessions' => 1,
-        'bounced_sessions' => 0,
-        'page_views' => 1,
-        'events' => 1,
-        'conversions' => 0,
-        'revenue_minor' => 0,
-    ]);
-    $metricB->assignOwner($ownerB)->save();
+    app(AggregateDailyMetrics::class)->aggregateForDate(CarbonImmutable::parse('2026-03-10'), $propertyB->id);
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
@@ -408,9 +387,10 @@ it('reads additive dashboard totals and trends from daily rollups', function ():
         ->and($trend[0]['page_views'])->toBe(12)
         ->and($trend[0]['screen_views'])->toBe(2)
         ->and($trend[0]['visitors'])->toBe(4)
-        ->and($summary['visitors'])->toBe(1)
-        ->and($summary['converted_visitors'])->toBe(1)
-        ->and($summary['conversion_rate'])->toBe(100.0)
+        ->and($summary['identities'])->toBe(3)
+        ->and($summary['visitors'])->toBe(4)
+        ->and($summary['converted_visitors'])->toBe(2)
+        ->and($summary['conversion_rate'])->toBe(50.0)
         ->and($summary['engaged_sessions'])->toBe(4)
         ->and($summary['bounce_rate'])->toBe(20.0)
         ->and($summary['engagement_rate'])->toBe(80.0)
@@ -420,9 +400,7 @@ it('reads additive dashboard totals and trends from daily rollups', function ():
         ->and($trend[0]['conversion_rate'])->toBe(50.0)
         ->and($trend[0]['net_revenue'])->toBe(['MYR' => -500])
         ->and($sql)->toContain('signal_daily_metrics')
-        ->and($sql)->toContain('group by tracked_property_id, case when signal_identity_id is not null')
-        ->and($sql)->toContain('actor_conversions')
-        ->and(collect($queries)->filter(static fn (array $query): bool => str_contains(mb_strtolower($query['query']), 'signal_events'))->count())->toBe(1);
+        ->and(collect($queries)->filter(static fn (array $query): bool => str_contains(mb_strtolower($query['query']), 'signal_events'))->count())->toBe(0);
 });
 
 it('counts historical identified activity once even when the identity returns later', function (): void {
@@ -455,6 +433,11 @@ it('counts historical identified activity once even when the identity returns la
 
     expect($identifyOnly->exists)->toBeTrue();
 
+    app(AggregateDailyMetrics::class)->aggregateRange(
+        CarbonImmutable::parse('2026-03-10'),
+        CarbonImmutable::parse('2026-03-15'),
+    );
+
     $report = app(DashboardRead::class)->summary(
         $property->id,
         CarbonImmutable::parse('2026-03-10'),
@@ -486,6 +469,11 @@ it('counts historical identified activity once even when the identity returns la
         'event_category' => 'page_view',
         'occurred_at' => CarbonImmutable::parse('2026-03-10 12:00:00'),
     ]);
+
+    app(AggregateDailyMetrics::class)->aggregateRange(
+        CarbonImmutable::parse('2026-03-10'),
+        CarbonImmutable::parse('2026-03-11'),
+    );
 
     $report = app(DashboardRead::class)->summary(
         $property->id,

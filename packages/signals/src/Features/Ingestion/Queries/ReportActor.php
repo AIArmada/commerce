@@ -38,7 +38,9 @@ final class ReportActor
         return $query->newQuery()->fromSub($query, 'actors')
             ->selectRaw("COUNT(*) FILTER (WHERE actor_kind = 'identity') AS identities")
             ->selectRaw("COALESCE(SUM(CASE WHEN actor_kind = 'event' THEN actor_events ELSE 1 END), 0) AS visitors")
-            ->selectRaw("COALESCE(SUM(CASE WHEN actor_kind = 'event' THEN actor_conversions WHEN actor_conversions > 0 THEN 1 ELSE 0 END), 0) AS converted_visitors");
+            ->selectRaw("COALESCE(SUM(CASE WHEN actor_kind = 'event' THEN actor_conversions WHEN actor_conversions > 0 THEN 1 ELSE 0 END), 0) AS converted_visitors")
+            ->selectRaw("COALESCE(SUM(CASE WHEN actor_kind = 'event' THEN actor_events ELSE 0 END), 0) AS unlinked_visitors")
+            ->selectRaw("COALESCE(SUM(CASE WHEN actor_kind = 'event' THEN actor_conversions ELSE 0 END), 0) AS unlinked_converted_visitors");
     }
 
     public static function conversionRate(int $convertedVisitors, int $visitors): float

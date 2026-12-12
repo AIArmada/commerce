@@ -19,6 +19,7 @@ use AIArmada\Signals\Features\Ingestion\Support\ConsentProof;
 use AIArmada\Signals\Features\Ingestion\Support\LockedSignalContext;
 use AIArmada\Signals\Features\Ingestion\Support\PrepareSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Support\SignalEventPropertyTypeInferrer;
+use AIArmada\Signals\Features\Ingestion\Support\SignalOwnershipGuard;
 use AIArmada\Signals\Features\Reporting\Api\RecordProjectionWork;
 use AIArmada\Signals\Support\DuplicateKeyViolation;
 use AIArmada\Signals\Support\RecordingTransaction;
@@ -111,62 +112,112 @@ final readonly class IngestSignalEvent
                     $marketingKeys = $this->prepare->marketingKeys((string) $payload['event_name'], $properties ?? [], $acceptedKeys);
                     $marketing = $grant->allows('marketing', CarbonImmutable::now());
 
-                    $identity = $this->resolveIdentity($trackedProperty, $payload, $occurredAt, $proof, $context);
-                    $session = $this->resolveSession->handle($trackedProperty, $identity, $payload, $proof, $context);
+                    return SignalOwnershipGuard::withVerifiedContext($context, function () use (
+                        $context,
+                        $trackedProperty,
+                        $payload,
+                        $ingestionSource,
+                        $sourceEventId,
+                        $idempotencyKey,
+                        $occurredAt,
+                        $revenueMinor,
+                        $refundedMinor,
+                        $activeDuration,
+                        $currency,
+                        $proof,
+                        $grant,
+                        $properties,
+                        $propertyTypes,
+                        $marketingKeys,
+                        $marketing,
+                    ): SignalEvent {
+                        $identity = $this->resolveIdentity($trackedProperty, $payload, $occurredAt, $proof, $context);
 
-                    $event = new SignalEvent([
-                        'tracked_property_id' => $trackedProperty->id,
-                        'consent_id' => $grant->id,
-                        'signal_session_id' => $session?->id,
-                        'signal_identity_id' => $identity?->id,
-                        'occurred_at' => $occurredAt,
-                        'event_name' => (string) $payload['event_name'],
-                        'event_category' => (string) ($payload['event_category'] ?? 'custom'),
-                        'ingestion_source' => $ingestionSource,
-                        'idempotency_key' => $idempotencyKey,
-                        'source_event_id' => $sourceEventId,
-                        'path' => $payload['path'] ?? null,
-                        'url' => $payload['url'] ?? null,
-                        'referrer' => $marketing ? ($payload['referrer'] ?? $session?->referrer) : null,
-                        'source' => $marketing ? ($payload['source'] ?? ($payload['utm_source'] ?? $session?->utm_source)) : null,
-                        'medium' => $marketing ? ($payload['medium'] ?? ($payload['utm_medium'] ?? $session?->utm_medium)) : null,
-                        'campaign' => $marketing ? ($payload['campaign'] ?? ($payload['utm_campaign'] ?? $session?->utm_campaign)) : null,
-                        'content' => $marketing ? ($payload['content'] ?? ($payload['utm_content'] ?? $session?->utm_content)) : null,
-                        'term' => $marketing ? ($payload['term'] ?? ($payload['utm_term'] ?? $session?->utm_term)) : null,
-                        'revenue_minor' => $revenueMinor,
-                        'refunded_minor' => $refundedMinor,
-                        'active_duration_milliseconds' => $activeDuration,
-                        'currency' => $currency,
-                        'properties' => $properties,
-                        'property_types' => $propertyTypes,
-                        'marketing_property_keys' => $marketingKeys === [] ? null : $marketingKeys,
-                    ]);
-
-                    $this->syncOwnerFromProperty($event, $trackedProperty);
-                    $event->save();
-
-                    if ($session instanceof SignalSession) {
-                        if ($session->ended_at === null || $occurredAt->greaterThanOrEqualTo($session->ended_at)) {
-                            $session->exit_path = $payload['path'] ?? $session->exit_path;
-                            $session->ended_at = $occurredAt;
-                            $session->duration_milliseconds = max(0, (int) $session->started_at->diffInMilliseconds($occurredAt));
+                        if ($identity instanceof SignalIdentity) {
+                            $context->markVerifiedIdentity($identity->id);
                         }
 
-                        $session->active_duration_milliseconds = (int) $session->active_duration_milliseconds + $activeDuration;
-                        $engaged = $session->bounced_at === null
-                            || $session->active_duration_milliseconds >= 10000
-                            || $event->event_category === 'conversion'
-                            || (! $session->wasRecentlyCreated && $event->event_name !== 'custom.engagement.active' && $session->events()->whereKeyNot($event->id)->where('event_name', '!=', 'custom.engagement.active')->sharedLock()->value('id') !== null);
-                        $session->bounced_at = $engaged ? null : $session->bounced_at ?? CarbonImmutable::now();
+                        $session = $this->resolveSession->handle($trackedProperty, $identity, $payload, $proof, $context);
 
-                        if ($session->isDirty()) {
-                            $session->save();
+                        if ($session instanceof SignalSession) {
+                            $context->markVerifiedSession($session->id);
                         }
-                    }
 
-                    app(RecordProjectionWork::class)->append($event->id, $trackedProperty->id, $trackedProperty->owner_type, $trackedProperty->owner_id, $occurredAt, $session?->started_at);
+                        $event = new SignalEvent([
+                            'tracked_property_id' => $trackedProperty->id,
+                            'consent_id' => $grant->id,
+                            'signal_session_id' => $session?->id,
+                            'signal_identity_id' => $identity?->id,
+                            'occurred_at' => $occurredAt,
+                            'event_name' => (string) $payload['event_name'],
+                            'event_category' => (string) ($payload['event_category'] ?? 'custom'),
+                            'ingestion_source' => $ingestionSource,
+                            'idempotency_key' => $idempotencyKey,
+                            'source_event_id' => $sourceEventId,
+                            'path' => $payload['path'] ?? null,
+                            'url' => $payload['url'] ?? null,
+                            'referrer' => $marketing ? ($payload['referrer'] ?? $session?->referrer) : null,
+                            'source' => $marketing ? ($payload['source'] ?? ($payload['utm_source'] ?? $session?->utm_source)) : null,
+                            'medium' => $marketing ? ($payload['medium'] ?? ($payload['utm_medium'] ?? $session?->utm_medium)) : null,
+                            'campaign' => $marketing ? ($payload['campaign'] ?? ($payload['utm_campaign'] ?? $session?->utm_campaign)) : null,
+                            'content' => $marketing ? ($payload['content'] ?? ($payload['utm_content'] ?? $session?->utm_content)) : null,
+                            'term' => $marketing ? ($payload['term'] ?? ($payload['utm_term'] ?? $session?->utm_term)) : null,
+                            'revenue_minor' => $revenueMinor,
+                            'refunded_minor' => $refundedMinor,
+                            'active_duration_milliseconds' => $activeDuration,
+                            'currency' => $currency,
+                            'properties' => $properties,
+                            'property_types' => $propertyTypes,
+                            'marketing_property_keys' => $marketingKeys === [] ? null : $marketingKeys,
+                        ]);
 
-                    return $event;
+                        $this->syncOwnerFromProperty($event, $trackedProperty);
+                        $event->save();
+
+                        $sessionDelta = 0;
+                        $bouncedDelta = 0;
+
+                        if ($session instanceof SignalSession) {
+                            $wasBounced = ! $session->wasRecentlyCreated && $session->bounced_at !== null;
+
+                            if ($session->ended_at === null || $occurredAt->greaterThanOrEqualTo($session->ended_at)) {
+                                $session->exit_path = $payload['path'] ?? $session->exit_path;
+                                $session->ended_at = $occurredAt;
+                                $session->duration_milliseconds = max(0, (int) $session->started_at->diffInMilliseconds($occurredAt));
+                            }
+
+                            $session->active_duration_milliseconds = (int) $session->active_duration_milliseconds + $activeDuration;
+                            $engaged = $session->bounced_at === null
+                                || $session->active_duration_milliseconds >= 10000
+                                || $event->event_category === 'conversion'
+                                || (! $session->wasRecentlyCreated && $event->event_name !== 'custom.engagement.active' && $session->events()->whereKeyNot($event->id)->where('event_name', '!=', 'custom.engagement.active')->sharedLock()->value('id') !== null);
+                            $session->bounced_at = $engaged ? null : $session->bounced_at ?? CarbonImmutable::now();
+
+                            if ($session->isDirty()) {
+                                $session->save();
+                            }
+
+                            if ($session->wasRecentlyCreated) {
+                                $sessionDelta = 1;
+                                $bouncedDelta = $session->bounced_at !== null ? 1 : 0;
+                            } elseif ($wasBounced && $session->bounced_at === null) {
+                                $bouncedDelta = -1;
+                            }
+                        }
+
+                        app(RecordProjectionWork::class)->append(
+                            $event->id,
+                            $trackedProperty->id,
+                            $trackedProperty->owner_type,
+                            $trackedProperty->owner_id === null ? null : (string) $trackedProperty->owner_id,
+                            $occurredAt,
+                            $session?->started_at,
+                            $sessionDelta,
+                            $bouncedDelta,
+                        );
+
+                        return $event;
+                    });
                 };
 
                 return $lockedContext === null
@@ -194,7 +245,7 @@ final readonly class IngestSignalEvent
             }));
         }
 
-        if (! $event->wasRecentlyCreated) {
+        if (! $event->wasRecentlyCreated || ! (bool) config('signals.features.alerts.evaluate_on_ingest.enabled', false)) {
             return $event;
         }
 
