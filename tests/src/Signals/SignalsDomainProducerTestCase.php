@@ -8,6 +8,7 @@ use AIArmada\Feedback\FeedbackServiceProvider;
 use AIArmada\Inventory\InventoryServiceProvider;
 use AIArmada\Products\ProductsServiceProvider;
 use AIArmada\Promotions\PromotionsServiceProvider;
+use AIArmada\Referrals\ReferralsServiceProvider;
 use AIArmada\Shipping\ShippingServiceProvider;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
@@ -24,7 +25,7 @@ abstract class SignalsDomainProducerTestCase extends SignalsTestCase
     {
         parent::defineEnvironment($app);
 
-        foreach (['products', 'promotions', 'feedback', 'inventory', 'shipping'] as $package) {
+        foreach (['products', 'promotions', 'feedback', 'inventory', 'referrals', 'shipping'] as $package) {
             $app['config']->set($package . '.owner.enabled', true);
             $app['config']->set($package . '.owner.include_global', false);
             $app['config']->set($package . '.owner.auto_assign_on_create', true);
@@ -46,14 +47,14 @@ abstract class SignalsDomainProducerTestCase extends SignalsTestCase
 
     protected function getPackageProviders($app): array
     {
-        return [...parent::getPackageProviders($app), LaravelDataServiceProvider::class, SluggableServiceProvider::class, ProductsServiceProvider::class, PromotionsServiceProvider::class, FeedbackServiceProvider::class, InventoryServiceProvider::class, ShippingServiceProvider::class];
+        return [...parent::getPackageProviders($app), LaravelDataServiceProvider::class, SluggableServiceProvider::class, ProductsServiceProvider::class, PromotionsServiceProvider::class, FeedbackServiceProvider::class, InventoryServiceProvider::class, ReferralsServiceProvider::class, ShippingServiceProvider::class];
     }
 
     protected function defineDatabaseMigrations(): void
     {
         parent::defineDatabaseMigrations();
 
-        foreach (['products', 'promotions', 'feedback', 'inventory', 'shipping'] as $package) {
+        foreach (['products', 'promotions', 'feedback', 'inventory', 'referrals', 'shipping'] as $package) {
             $this->loadMigrationsFrom(__DIR__ . '/../../../packages/' . $package . '/database/migrations');
         }
 
