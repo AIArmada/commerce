@@ -56,7 +56,7 @@ final class MoneyNormalizer
     {
         $formatter = new NumberFormatter($locale, NumberFormatter::CURRENCY);
 
-        $formatted = $formatter->formatCurrency((float) self::toDecimalString($cents), $currencyCode);
+        $formatted = self::formatCurrency($formatter, (float) self::toDecimalString($cents), $currencyCode);
 
         if ($formatted === false) {
             throw new RuntimeException(sprintf(
@@ -68,6 +68,11 @@ final class MoneyNormalizer
         }
 
         return $formatted;
+    }
+
+    private static function formatCurrency(NumberFormatter $formatter, float $amount, string $currencyCode): string|false
+    {
+        return $formatter->formatCurrency($amount, $currencyCode);
     }
 
     public static function fromDecimal(string | int | float $amount): int

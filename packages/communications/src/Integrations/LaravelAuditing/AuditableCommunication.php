@@ -37,6 +37,11 @@ trait AuditableCommunication
 
     private function isAuditableModel(): bool
     {
+        return self::isAuditableClass(static::class);
+    }
+
+    private static function isAuditableClass(mixed $modelClass): bool
+    {
         $auditableModels = [
             app(TemplateRelationModels::class)->template(),
             app(TemplateRelationModels::class)->version(),
@@ -44,7 +49,7 @@ trait AuditableCommunication
             app(SuppressionAuditModel::class)->suppression(),
         ];
 
-        return in_array(static::class, $auditableModels, true);
+        return is_string($modelClass) && in_array($modelClass, $auditableModels, true);
     }
 
     /** @return array<string, mixed> */

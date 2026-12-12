@@ -52,12 +52,17 @@ trait HasPageAuthz
             return parent::canAccess();
         }
 
-        return method_exists($user, 'can') && $user->can($permission);
+        return self::userCan($user, $permission);
     }
 
     public static function shouldRegisterNavigation(): bool
     {
         return static::canAccess() && parent::shouldRegisterNavigation();
+    }
+
+    private static function userCan(mixed $user, string $permission): bool
+    {
+        return is_object($user) && method_exists($user, 'can') && $user->can($permission);
     }
 
     /**

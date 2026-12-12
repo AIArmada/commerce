@@ -447,7 +447,7 @@ final class SavedSignalReportDefinition
 
                 $key = mb_trim((string) ($setting['key'] ?? ''));
 
-                if ($key === '' || is_int(array_key_first([$key => true]))) {
+                if ($key === '' || self::isIntegerArrayKey($key)) {
                     continue;
                 }
 
@@ -592,6 +592,11 @@ final class SavedSignalReportDefinition
         return [
             'retention_windows' => $windows,
         ];
+    }
+
+    private static function isIntegerArrayKey(mixed $key): bool
+    {
+        return is_string($key) && is_int(array_key_first([$key => true]));
     }
 
     /**

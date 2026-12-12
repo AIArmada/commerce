@@ -89,7 +89,7 @@ final class RewardBudgetBucketLedger
             RewardBudgetMovementKind::Recover => $netSpent = self::decrease($netSpent, $amountMinor),
         };
 
-        if (! is_int($bucket->funded_minor - $reserved - $netSpent)) {
+        if (! is_int(self::availableBalance($bucket->funded_minor, $reserved, $netSpent))) {
             throw new InvalidArgumentException('Budget available balance would overflow.');
         }
 
@@ -99,6 +99,11 @@ final class RewardBudgetBucketLedger
         ])->save()) {
             throw new RuntimeException('Budget movement counter update was cancelled.');
         }
+    }
+
+    private static function availableBalance(int $funded, int $reserved, int $netSpent): int|float
+    {
+        return $funded - $reserved - $netSpent;
     }
 
     private static function increase(int $value, int $amount): int
