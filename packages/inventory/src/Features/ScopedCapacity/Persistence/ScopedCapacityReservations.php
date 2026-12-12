@@ -426,9 +426,7 @@ final class ScopedCapacityReservations implements ScopedCapacityReservationServi
         ];
     }
 
-    /** @param list<ScopedCapacityLine> $lines
-     * @return list<ScopedCapacityLine>
-     */
+    /** @return list<ScopedCapacityLine> */
     private function normalize(array $lines): array
     {
         if ($lines === []) {
