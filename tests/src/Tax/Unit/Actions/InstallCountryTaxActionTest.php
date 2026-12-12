@@ -11,6 +11,7 @@ use AIArmada\Tax\Models\TaxRate;
 use AIArmada\Tax\Models\TaxZone;
 use AIArmada\Tax\Queries\ResolvePresetGeography;
 use AIArmada\Tax\Services\TaxCalculator;
+use AIArmada\Tax\Services\ZoneResolver\TaxZoneResolverInterface;
 use Illuminate\Support\Facades\DB;
 
 it('installs starter presets without replacing merchant edits', function (): void {
