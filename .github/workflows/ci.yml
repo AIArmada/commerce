@@ -282,6 +282,7 @@ jobs:
         run: |
           bash -n .github/scripts/configure-postgres-tests.sh
           bash -n .github/scripts/test-events-isolated.sh
+          bash -n .github/scripts/test-shipping-isolated.sh
           python3 -m py_compile .github/scripts/resolve-affected-packages.py .github/scripts/shard-pest-by-timing.py .github/scripts/test-ci-selection.py
           python3 .github/scripts/test-ci-selection.py
 
@@ -847,6 +848,14 @@ jobs:
       - name: Verify Events without optional Commerce packages
         if: ${{ !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'events')) }}
         run: bash .github/scripts/test-events-isolated.sh
+      - name: Verify Shipping without Orders
+        if: ${{ !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'shipping')) }}
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          DB_DATABASE: shipping_isolated_test
+        run: |
+          docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d postgres -c 'CREATE DATABASE shipping_isolated_test'
+          bash .github/scripts/test-shipping-isolated.sh
 
   affiliate-pdf:
     needs: [changes, dependencies]
