@@ -198,8 +198,32 @@ it('calculates stickiness using distinct actors and the last property-local cale
     $month = new AnalyticsQuery('2026-09-08', '2026-10-07', propertyId: $property->id, metric: 'dau_mau');
     $frequency = new AnalyticsQuery('2026-10-01', '2026-10-07', propertyId: $property->id, metric: 'frequency');
 
+    foreach ([$week, $month] as $query) {
+        $report = SavedSignalReport::query()->create([
+            'tracked_property_id' => $property->id, 'name' => $query->metric, 'slug' => $query->metric,
+            'report_type' => 'event_explorer', 'settings' => ['metric' => $query->metric],
+        ]);
+        $saved = AnalyticsQuery::fromSettings($query->from, $query->until, $property->id, null, $report->normalizedSettings());
+
+        expect($saved->settings())->toBe($query->settings())
+            ->and((float) $read->query($saved)['rows'][0]['value'])->toBe(50.0);
+    }
+
     expect((float) $read->query($week)['rows'][0]['value'])->toBe(50.0)
         ->and((float) $read->query($month)['rows'][0]['value'])->toBe(50.0)
         ->and((float) $read->query($frequency)['rows'][0]['value'])->toBe(2.0)
         ->and(fn () => new AnalyticsQuery('2026-10-01', '2026-10-06', propertyId: $property->id, metric: 'dau_wau'))->toThrow(InvalidArgumentException::class);
+});
+
+it('rejects malformed property identifiers and fails closed on malformed segment identifiers', function (): void {
+    $read = app(AnalyticsRead::class);
+    $property = TrackedProperty::query()->create(['name' => 'Malformed scope', 'slug' => 'malformed-scope']);
+    SignalEvent::query()->create([
+        'tracked_property_id' => $property->id, 'event_name' => 'custom.scoped',
+        'event_category' => 'engagement', 'occurred_at' => '2026-10-01T10:00:00Z',
+    ]);
+
+    expect(fn () => $read->query(new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: 'malformed')))
+        ->toThrow(InvalidArgumentException::class)
+        ->and($read->query(new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $property->id, segmentId: 'malformed', dimensions: ['event_name']))['rows'])->toBe([]);
 });

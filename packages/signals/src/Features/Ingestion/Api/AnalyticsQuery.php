@@ -99,10 +99,12 @@ final readonly class AnalyticsQuery
             throw new InvalidArgumentException('Resolved geography requires one property, only geographic dimensions, and count, sessions or visitors without additional filters.');
         }
 
-        if (in_array($metric, ['dau_wau', 'dau_mau'], true)) {
+        $requiredDays = self::requiredCalendarDays($metric);
+
+        if ($requiredDays !== null) {
             $days = (int) (new DateTimeImmutable($from))->diff(new DateTimeImmutable($until))->days + 1;
 
-            if ($propertyId === null || $dimensions !== [] || $days !== ($metric === 'dau_wau' ? 7 : 30)) {
+            if ($propertyId === null || $dimensions !== [] || $days !== $requiredDays) {
                 throw new InvalidArgumentException('Stickiness requires one property, no breakdown, and exactly seven (DAU/WAU) or 30 (DAU/MAU) calendar days.');
             }
         }
@@ -168,6 +170,26 @@ final readonly class AnalyticsQuery
         return self::fromSettings($from->modify(sprintf('-%d days', $days))->format('Y-m-d'), $from->modify('-1 day')->format('Y-m-d'), $this->propertyId, $this->segmentId, $this->settings());
     }
 
+    public static function requiredCalendarDays(string $metric): ?int
+    {
+        return match ($metric) {
+            'dau_wau' => 7,
+            'dau_mau' => 30,
+            default => null,
+        };
+    }
+
+    /** @param array<string, mixed> $settings
+     * @return array{from: string, until: string}
+     */
+    public static function templateDateRange(array $settings): array
+    {
+        $metric = $settings['metric'] ?? 'count';
+        $days = is_string($metric) ? (self::requiredCalendarDays($metric) ?? 1) : 1;
+
+        return ['from' => '2000-01-01', 'until' => sprintf('2000-01-%02d', $days)];
+    }
+
     /** @param  array<string, mixed>  $settings */
     public static function fromSettings(string $from, string $until, ?string $propertyId, ?string $segmentId, array $settings): self
     {
@@ -209,7 +231,7 @@ final readonly class AnalyticsQuery
             self::strings($settings['event_names'] ?? []),
             $metric,
             $field === '' ? null : $field,
-            self::strings($settings['dimensions'] ?? ['event_name']),
+            self::strings($settings['dimensions'] ?? (self::requiredCalendarDays($metric) !== null || $metric === 'event_ratio' ? [] : ['event_name'])),
             $validated,
             (float) $percentile,
             $limit,

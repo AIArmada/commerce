@@ -124,12 +124,14 @@ final class SavedSignalReport extends Model implements Auditable
 
             if ($report->report_type === 'event_explorer') {
                 $settings = $report->normalizedSettings();
-                $until = match ($settings['metric'] ?? null) {
-                    'dau_wau' => '2000-01-07',
-                    'dau_mau' => '2000-01-30',
-                    default => '2000-01-01',
-                };
-                AnalyticsQuery::fromSettings('2000-01-01', $until, $report->tracked_property_id, $report->signal_segment_id, $settings);
+                $range = AnalyticsQuery::templateDateRange($settings);
+                $filters = $report->normalizedFilters();
+
+                if (isset($filters['date_from'], $filters['date_to'])) {
+                    $range = ['from' => $filters['date_from'], 'until' => $filters['date_to']];
+                }
+
+                AnalyticsQuery::fromSettings($range['from'], $range['until'], $report->tracked_property_id, $report->signal_segment_id, $settings);
             }
 
             if (! self::ownerScopingEnabled()) {

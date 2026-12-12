@@ -215,7 +215,7 @@ final class SavedSignalReportDefinition
             'journey' => self::normalizeJourneySettings($structuredSettings),
             'content_performance' => self::normalizeContentPerformanceSettings($structuredSettings),
             'retention' => self::normalizeRetentionSettings($structuredSettings),
-            'event_explorer' => AnalyticsQuery::fromSettings('2000-01-01', '2000-01-01', 'validation', null, $structuredSettings)->settings(),
+            'event_explorer' => self::normalizeExplorerSettings($structuredSettings),
             default => $structuredSettings === [] ? null : $structuredSettings,
         };
     }
@@ -597,6 +597,17 @@ final class SavedSignalReportDefinition
         }
 
         return mb_trim($value) !== '' ? mb_trim($value) : null;
+    }
+
+    /**
+     * @param array<string, mixed> $settings
+     * @return array<string, mixed>
+     */
+    private static function normalizeExplorerSettings(array $settings): array
+    {
+        $range = AnalyticsQuery::templateDateRange($settings);
+
+        return AnalyticsQuery::fromSettings($range['from'], $range['until'], 'validation', null, $settings)->settings();
     }
 
     /**

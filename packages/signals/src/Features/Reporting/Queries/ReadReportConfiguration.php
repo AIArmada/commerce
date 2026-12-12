@@ -14,7 +14,9 @@ use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
 use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 final readonly class ReadReportConfiguration implements ReportConfiguration, SegmentOptions
 {
@@ -24,6 +26,10 @@ final readonly class ReadReportConfiguration implements ReportConfiguration, Seg
     {
         if ($id === null || $id === '') {
             return null;
+        }
+
+        if (! Str::isUuid($id)) {
+            throw (new ModelNotFoundException)->setModel(SavedSignalReport::class, [$id]);
         }
 
         $report = SavedSignalReport::query()->forOwner()
@@ -50,7 +56,7 @@ final readonly class ReadReportConfiguration implements ReportConfiguration, Seg
 
     public function segment(?string $id): ?SegmentDefinition
     {
-        if ($id === null || $id === '') {
+        if ($id === null || ! Str::isUuid($id)) {
             return null;
         }
 

@@ -16,6 +16,7 @@ use AIArmada\Signals\Support\SignalCondition;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 final readonly class ReadAnalytics implements AnalyticsRead
@@ -40,6 +41,10 @@ final readonly class ReadAnalytics implements AnalyticsRead
         OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Signals analytics requires an owner context or explicit global context.');
         if (! config('signals.features.monetary.enabled', true) && in_array($specification->field, ['revenue_minor', 'refunded_minor', 'net_revenue_minor'], true)) {
             throw new InvalidArgumentException('Monetary reporting is disabled.');
+        }
+
+        if ($specification->propertyId !== null && ! Str::isUuid($specification->propertyId)) {
+            throw new InvalidArgumentException('Invalid tracked property identifier.');
         }
 
         $property = $specification->propertyId === null ? null : TrackedProperty::query()->forOwner()->whereKey($specification->propertyId)->firstOrFail();
