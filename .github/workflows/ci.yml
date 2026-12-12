@@ -504,22 +504,23 @@ jobs:
         id: dune-phpstan-cache
         uses: actions/cache/restore@v6
         with:
-          path: .dune/cache/phpstan/*/cache
-          key: ${{ runner.os }}-${{ runner.arch }}-php86-dune-analysis-v1-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-php86-dune-analysis-v1-
+          path: .dune/cache/phpstan/*/cache/resultCache.php
+          key: ${{ runner.os }}-${{ runner.arch }}-php86-dune-analysis-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-php86-dune-analysis-v2-
       - name: Run canonical Dune diagnostics
         id: run-dune-diagnostics
         run: |
           status=0
           vendor/bin/dune diagnose --json > dune-diagnostics.json || status=$?
           jq '{status, scope, checks, blockers, violations, unknowns, total_findings}' dune-diagnostics.json
+          echo "result-status=$status" >> "$GITHUB_OUTPUT"
           exit "$status"
       - name: Save Dune PHPStan cache
-        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && steps.dune-phpstan-cache.outcome == 'success' && steps.run-dune-diagnostics.outcome != 'skipped' && hashFiles('.dune/cache/phpstan/*/cache/resultCache.php') != '' }}
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && steps.dune-phpstan-cache.outcome == 'success' && (steps.run-dune-diagnostics.outputs.result-status == '0' || steps.run-dune-diagnostics.outputs.result-status == '1') && hashFiles('.dune/cache/phpstan/*/cache/resultCache.php') != '' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
-          path: .dune/cache/phpstan/*/cache
+          path: .dune/cache/phpstan/*/cache/resultCache.php
           key: ${{ steps.dune-phpstan-cache.outputs.cache-primary-key }}
       - name: Upload Dune diagnostic evidence
         if: always() && !cancelled()
