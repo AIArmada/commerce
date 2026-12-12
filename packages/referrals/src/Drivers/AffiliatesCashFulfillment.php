@@ -18,7 +18,7 @@ final class AffiliatesCashFulfillment implements ReferralRewardFulfillment
 
     public function fulfill(ReferralRewardContext $reward): ReferralFulfillmentResult
     {
-        if (! class_exists(AwardRecipient::class) || ! interface_exists(AwardPosting::class)) {
+        if (! \class_exists(AwardRecipient::class) || ! \interface_exists(AwardPosting::class)) {
             return ReferralFulfillmentResult::failed('The affiliates award API is unavailable.');
         }
 
@@ -77,7 +77,7 @@ final class AffiliatesCashFulfillment implements ReferralRewardFulfillment
     {
         $conversionId = $reward->externalReference;
 
-        if (! is_string($conversionId) || $conversionId === '' || ! interface_exists(AwardPosting::class)) {
+        if (! is_string($conversionId) || $conversionId === '' || ! \interface_exists(AwardPosting::class)) {
             return ReferralFulfillmentResult::failed('Affiliate reversal requires the stored conversion id and affiliates package.');
         }
 

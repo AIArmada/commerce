@@ -94,7 +94,7 @@ final class FeatureServiceProvider extends ServiceProvider
 
         TicketType::observe(ObserveEventTicketTypePricingConsistency::class);
 
-        if (interface_exists(StepContributor::class)) {
+        if (\interface_exists(StepContributor::class)) {
             $app->tag(EventsStepContributor::class, 'checkout.steps');
         }
     }

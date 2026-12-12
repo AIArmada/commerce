@@ -31,7 +31,7 @@ final class DiscountCodeResolver
             return ResolvedDiscountCode::voucher($promoCode, $voucher);
         }
 
-        if ($promotionContext === null || ! interface_exists(PromotionServiceInterface::class)) {
+        if ($promotionContext === null || ! \interface_exists(PromotionServiceInterface::class)) {
             return ResolvedDiscountCode::none();
         }
 
@@ -50,7 +50,7 @@ final class DiscountCodeResolver
      */
     private function resolveVoucher(string $code, CheckoutSession $session): ?array
     {
-        if (! interface_exists(VoucherServiceInterface::class)) {
+        if (! \interface_exists(VoucherServiceInterface::class)) {
             return null;
         }
 

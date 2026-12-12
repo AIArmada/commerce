@@ -19,18 +19,18 @@ final class CommerceIntegration
 {
     public static function aiArmadaOrderFulfillmentAvailable(): bool
     {
-        return class_exists(Order::class)
-            && class_exists(OrderItem::class)
-            && interface_exists(OrderRefunds::class)
-            && class_exists(Processing::class);
+        return \class_exists(Order::class)
+            && \class_exists(OrderItem::class)
+            && \interface_exists(OrderRefunds::class)
+            && \class_exists(Processing::class);
     }
 
     public static function aiArmadaCheckoutAvailable(): bool
     {
-        return interface_exists(CartManagerInterface::class)
-            && interface_exists(CheckoutServiceInterface::class)
-            && class_exists(Product::class)
-            && class_exists(Variant::class);
+        return \interface_exists(CartManagerInterface::class)
+            && \interface_exists(CheckoutServiceInterface::class)
+            && \class_exists(Product::class)
+            && \class_exists(Variant::class);
     }
 
     /**

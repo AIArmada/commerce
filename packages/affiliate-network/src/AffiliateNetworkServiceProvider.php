@@ -156,7 +156,7 @@ final class AffiliateNetworkServiceProvider extends PackageServiceProvider
 
         if ($this->engineInstalled()
             && config('affiliates.features.commission_tracking.enabled', true)
-            && interface_exists('AIArmada\\Cart\\Runtime\\CartManagerInterface')) {
+            && \interface_exists('AIArmada\\Cart\\Runtime\\CartManagerInterface')) {
             $this->app->make('AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionRegistration')->register();
         }
 

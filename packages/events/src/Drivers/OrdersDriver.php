@@ -384,10 +384,10 @@ final class OrdersDriver implements EventOrderDriver
 
     private function ordersAvailable(): bool
     {
-        return class_exists(Order::class)
-            && class_exists(OrderItem::class)
-            && class_exists(OrderRefund::class)
-            && class_exists(OrderPayment::class);
+        return \class_exists(Order::class)
+            && \class_exists(OrderItem::class)
+            && \class_exists(OrderRefund::class)
+            && \class_exists(OrderPayment::class);
     }
 
     private function requireOrdersAvailable(): void

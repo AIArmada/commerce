@@ -15,7 +15,7 @@ final class FeatureServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        if (interface_exists(DocServiceInterface::class)) {
+        if (\interface_exists(DocServiceInterface::class)) {
             $this->app->bind(OrderDocuments::class, IssueOrderDocument::class);
         }
 

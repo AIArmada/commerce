@@ -16,7 +16,7 @@ final class AuthzDriver implements EventAuthzDriver
 {
     public function syncAssignment(EventAssignmentData $assignment): void
     {
-        if (! interface_exists(RoleAdministrationApi::class) || ! config('authz.scopes.enabled', false)) {
+        if (! \interface_exists(RoleAdministrationApi::class) || ! config('authz.scopes.enabled', false)) {
             return;
         }
 

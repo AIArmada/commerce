@@ -216,7 +216,7 @@ class JntServiceProvider extends PackageServiceProvider
      */
     protected function registerOptionalIntegrations(): void
     {
-        if (class_exists('AIArmada\\Cart\\CartManager')) {
+        if (\class_exists('AIArmada\\Cart\\CartManager')) {
             $this->app->singleton(
                 JntShippingCalculator::class,
                 fn (): JntShippingCalculator => new JntShippingCalculator
@@ -224,11 +224,11 @@ class JntServiceProvider extends PackageServiceProvider
 
         }
 
-        if (interface_exists(StatusMapperInterface::class)) {
+        if (\interface_exists(StatusMapperInterface::class)) {
             $this->app->singleton(JntShippingStatusMapper::class);
         }
 
-        if (class_exists(ShippingManager::class)) {
+        if (\class_exists(ShippingManager::class)) {
             $this->app->bind(
                 JntShippingDriver::class,
                 fn (Application $app): JntShippingDriver => new JntShippingDriver(
@@ -241,11 +241,11 @@ class JntServiceProvider extends PackageServiceProvider
 
     protected function registerCartConditionProvider(): void
     {
-        if (! class_exists(ConditionProviderRegistry::class)) {
+        if (! \class_exists(ConditionProviderRegistry::class)) {
             return;
         }
 
-        if (! class_exists('AIArmada\\Cart\\CartManager')) {
+        if (! \class_exists('AIArmada\\Cart\\CartManager')) {
             return;
         }
 
@@ -258,7 +258,7 @@ class JntServiceProvider extends PackageServiceProvider
      */
     protected function registerShippingDriver(): void
     {
-        if (! class_exists(ShippingManager::class)) {
+        if (! \class_exists(ShippingManager::class)) {
             return;
         }
 

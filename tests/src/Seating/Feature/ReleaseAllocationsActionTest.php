@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use AIArmada\Seating\Events\SeatAllocationReleased;
 use AIArmada\Seating\Features\Maps\Models\Seat;
 use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use AIArmada\Seating\Features\Maps\Models\SeatSection;
 use AIArmada\Seating\Features\Reservations\Actions\ReleaseAllocationsAction;
 use AIArmada\Seating\Features\Reservations\Models\SeatAllocation;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 
 beforeEach(function (): void {
@@ -77,4 +79,31 @@ it('does not release revoked allocations', function (): void {
     );
 
     expect($count)->toBe(0);
+});
+
+it('rolls back a release batch when allocation persistence is vetoed', function (): void {
+    SeatAllocation::factory()->create([
+        'allocated_to_type' => $this->allocToType,
+        'allocated_to_id' => $this->allocToId,
+    ]);
+    $vetoedId = SeatAllocation::query()->orderByDesc('id')->firstOrFail()->getKey();
+    $attempted = [];
+    Event::fake([SeatAllocationReleased::class]);
+    SeatAllocation::saving(static function (SeatAllocation $allocation) use ($vetoedId, &$attempted): ?bool {
+        $attempted[] = $allocation->getKey();
+
+        return $allocation->getKey() === $vetoedId ? false : null;
+    });
+
+    expect(fn () => app(ReleaseAllocationsAction::class)->handle(
+        allocToType: $this->allocToType,
+        allocToId: $this->allocToId,
+        reason: 'Cancelled order',
+    ))->toThrow(RuntimeException::class, 'Seat allocation release persistence was cancelled.');
+
+    expect($attempted)->toHaveCount(2)
+        ->and($attempted[1])->toBe($vetoedId)
+        ->and(SeatAllocation::query()->where('status', 'active')->count())->toBe(2)
+        ->and(SeatAllocation::query()->whereNotNull('released_at')->count())->toBe(0);
+    Event::assertNotDispatched(SeatAllocationReleased::class);
 });

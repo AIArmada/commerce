@@ -2,7 +2,7 @@
     "schema": 1,
     "name": "Templates",
     "owns": [
-        "table:doc_templates",
+        "table:docs_doc_templates",
         "store:docs.templates.write"
     ],
     "exports": [
