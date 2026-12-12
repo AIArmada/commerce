@@ -69,9 +69,16 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(VoucherUpdater::class, UpdateVoucher::class);
         $app->bind(VoucherWalletReader::class, ReadWalletVouchers::class);
 
-        if (interface_exists(AffiliateRemovalGuard::class)) {
-            $app->tag([VoucherAffiliateRemovalGuard::class], AffiliateRemovalGuard::class);
+        $this->registerAffiliateRemovalGuard();
+    }
+
+    private function registerAffiliateRemovalGuard(): void
+    {
+        if (! \interface_exists(AffiliateRemovalGuard::class)) {
+            return;
         }
+
+        $this->app->tag([VoucherAffiliateRemovalGuard::class], AffiliateRemovalGuard::class);
     }
 
     public function boot(): void

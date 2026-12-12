@@ -224,7 +224,7 @@ trait InteractsWithAffiliate
     {
         $affiliate = $this->getAffiliate();
 
-        if (! $affiliate || ! class_exists(Voucher::class)) {
+        if (! $affiliate || ! \class_exists(Voucher::class)) {
             return new Collection;
         }
 

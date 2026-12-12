@@ -13,7 +13,7 @@ final class OrdersTableAvailability
 
     public function check(): bool
     {
-        if (! class_exists(Order::class)) {
+        if (! \class_exists(Order::class)) {
             return false;
         }
 

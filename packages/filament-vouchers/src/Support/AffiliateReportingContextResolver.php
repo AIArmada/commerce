@@ -242,7 +242,7 @@ final class AffiliateReportingContextResolver
 
     private function reader(): ?VoucherReportingReader
     {
-        return interface_exists(VoucherReportingReader::class) && app()->bound(VoucherReportingReader::class)
+        return \interface_exists(VoucherReportingReader::class) && app()->bound(VoucherReportingReader::class)
             ? app(VoucherReportingReader::class)
             : null;
     }

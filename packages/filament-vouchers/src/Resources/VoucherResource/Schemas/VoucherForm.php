@@ -269,8 +269,8 @@ final class VoucherForm
 
         ];
 
-        if (interface_exists(AffiliateReferenceReader::class) && app()->bound(AffiliateReferenceReader::class)
-            && interface_exists(ProgramReferenceReader::class) && app()->bound(ProgramReferenceReader::class)) {
+        if (\interface_exists(AffiliateReferenceReader::class) && app()->bound(AffiliateReferenceReader::class)
+            && \interface_exists(ProgramReferenceReader::class) && app()->bound(ProgramReferenceReader::class)) {
             $sections[] = Section::make('Affiliate')
                 ->description('Optionally link this voucher to an affiliate for tracking and attribution.')
                 ->schema([

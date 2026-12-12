@@ -9,7 +9,7 @@ use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 
-if (! interface_exists(AffiliateRemovalGuard::class)) {
+if (! \interface_exists(AffiliateRemovalGuard::class)) {
     return;
 }
 
