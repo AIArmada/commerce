@@ -116,6 +116,7 @@ describe('CartCondition Model', function (): void {
         expect(CartCondition::byIdentifier('session-123')->count())->toBe(1);
         expect(CartCondition::discounts()->count())->toBe(2);
     });
+
     it('treats non-array snapshot condition attributes as empty', function (): void {
         $condition = CartCondition::create([
             'cart_id' => $this->cart->id,
