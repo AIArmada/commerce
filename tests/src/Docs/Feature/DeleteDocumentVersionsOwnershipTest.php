@@ -10,7 +10,6 @@ use AIArmada\Docs\Features\Versioning\Models\DocVersion;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Runtime\DocumentRecords;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Facades\DB;
 
 beforeEach(function (): void {
     config()->set('docs.owner.enabled', true);
@@ -70,7 +69,7 @@ test('checks document ownership and acquires the row lock in a single query', fu
         'currency' => 'MYR',
     ], $owner);
 
-    $connection = DB::connection($doc->getConnectionName());
+    $connection = $doc->getConnection();
     $connection->flushQueryLog();
     $connection->enableQueryLog();
 
@@ -83,7 +82,7 @@ test('checks document ownership and acquires the row lock in a single query', fu
     }
 
     $documentReads = array_values(array_filter($queries, static fn (array $query): bool => str_starts_with($query['query'], 'select ')
-        && str_contains($query['query'], 'from "'.$doc->getTable().'"')));
+        && str_contains($query['query'], 'from "' . $doc->getTable() . '"')));
 
     expect($documentReads)->toHaveCount(1)
         ->and($documentReads[0]['query'])->toContain('for update', '"owner_type"', '"owner_id"')
