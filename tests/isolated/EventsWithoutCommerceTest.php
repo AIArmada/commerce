@@ -15,6 +15,11 @@ use AIArmada\Events\Contracts\EventOrderDriver;
 use AIArmada\Events\Contracts\EventOrderItemFulfillmentResolver;
 use AIArmada\Events\Contracts\EventPassIssuanceService;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
+use AIArmada\Events\Data\EventOrderData;
+use AIArmada\Events\Data\EventOrderItemData;
+use AIArmada\Events\Data\EventRefundMatchData;
+use AIArmada\Events\Data\EventRefundResultData;
+use AIArmada\Events\Data\EventRefundStateData;
 use AIArmada\Events\EventsServiceProvider;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus;
@@ -108,5 +113,133 @@ final class EventsWithoutCommerceTest extends TestCase
         $this->expectExceptionMessage('The AIArmada order item fulfillment integration is unavailable.');
 
         $driver->markItemFulfillment('unavailable');
+    }
+
+    public function test_nullable_order_lookups_degrade_gracefully_without_orders(): void
+    {
+        $driver = $this->app->make(EventOrderDriver::class);
+
+        self::assertNull($driver->orderNumber('external-order-1'));
+        self::assertNull($driver->orderSnapshot('external-order-1'));
+        self::assertNull($driver->orderItemSnapshot('external-item-1'));
+        self::assertNull($driver->refundState('external-refund-1'));
+        self::assertNull($driver->refundIdForRegistration('external-order-1', 'registration-1'));
+
+        $match = $driver->matchProviderRefundConfirmation(
+            provider: 'stripe',
+            providerRefundId: 're_1',
+            relatedPaymentId: 'pay_1',
+            amount: 5000,
+            currency: 'MYR',
+            eventRegistrationId: 'registration-1',
+        );
+
+        self::assertSame(0, $match->matchedCount);
+        self::assertNull($match->refundId);
+        self::assertFalse($match->pending);
+    }
+
+    public function test_order_mutations_fail_explicitly_without_orders(): void
+    {
+        $driver = $this->app->make(EventOrderDriver::class);
+
+        $mutations = [
+            'isPaidOrder' => fn () => $driver->isPaidOrder('external-order-1'),
+            'assertOrderVisible' => fn () => $driver->assertOrderVisible('external-order-1'),
+            'createRefund' => fn () => $driver->createRefund('external-order-1', 100, 'reason'),
+            'claimRefund' => fn () => $driver->claimRefund('external-refund-1'),
+            'completeRefund' => fn () => $driver->completeRefund('external-refund-1'),
+            'failRefund' => fn () => $driver->failRefund('external-refund-1', 'reason'),
+            'submitRefund' => fn () => $driver->submitRefund('external-refund-1'),
+            'correlateRefundProviderReference' => fn () => $driver->correlateRefundProviderReference('external-refund-1', null, null),
+        ];
+
+        foreach ($mutations as $method => $mutation) {
+            try {
+                $mutation();
+                self::fail($method . ' did not fail without the orders integration.');
+            } catch (RuntimeException $exception) {
+                self::assertSame('The AIArmada orders integration is unavailable.', $exception->getMessage(), $method);
+            }
+        }
+    }
+
+    public function test_host_custom_order_driver_is_preserved_without_orders(): void
+    {
+        $custom = new class implements EventOrderDriver
+        {
+            public function isPaidOrder(string $orderId): bool
+            {
+                return false;
+            }
+
+            public function orderNumber(string $orderId): ?string
+            {
+                return 'CUSTOM-' . $orderId;
+            }
+
+            public function orderSnapshot(string $orderId): ?EventOrderData
+            {
+                return null;
+            }
+
+            public function orderItemSnapshot(string $orderItemId): ?EventOrderItemData
+            {
+                return null;
+            }
+
+            public function assertOrderVisible(string $orderId): void {}
+
+            public function refundState(string $refundId): ?EventRefundStateData
+            {
+                return null;
+            }
+
+            public function markItemFulfillment(string $orderItemId): ?array
+            {
+                return null;
+            }
+
+            public function restoreItemOptions(string $orderItemId, ?array $options): void {}
+
+            public function createRefund(string $orderId, int $amount, string $reason, ?string $transactionId = null, array $metadata = []): string
+            {
+                return 'custom-refund';
+            }
+
+            public function refundIdForRegistration(string $orderId, string $registrationId): ?string
+            {
+                return null;
+            }
+
+            public function claimRefund(string $refundId): bool
+            {
+                return false;
+            }
+
+            public function completeRefund(string $refundId, ?string $transactionId = null): void {}
+
+            public function failRefund(string $refundId, string $reason): void {}
+
+            public function submitRefund(string $refundId): EventRefundResultData
+            {
+                return new EventRefundResultData(status: 'pending');
+            }
+
+            public function matchProviderRefundConfirmation(string $provider, ?string $providerRefundId, ?string $relatedPaymentId, int $amount, string $currency, ?string $eventRegistrationId): EventRefundMatchData
+            {
+                return new EventRefundMatchData(refundId: null, matchedCount: 0, pending: false, ownerType: null, ownerId: null);
+            }
+
+            public function correlateRefundProviderReference(string $refundId, ?string $providerRefundId, ?string $relatedPaymentId): bool
+            {
+                return false;
+            }
+        };
+
+        $this->app->bind(EventOrderDriver::class, fn (): EventOrderDriver => $custom);
+
+        self::assertSame($custom, $this->app->make(EventOrderDriver::class));
+        self::assertSame('CUSTOM-external-order-1', $this->app->make(EventOrderDriver::class)->orderNumber('external-order-1'));
     }
 }
