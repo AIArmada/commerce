@@ -1,0 +1,99 @@
+name: Round4 A3 proof
+
+on:
+  push:
+    branches: [round4/A3]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  proof:
+    name: Affiliate deletion atomicity proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: commerce_test
+          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=4096 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c checkpoint_timeout=1h -c max_wal_size=2GB'
+        ports:
+          - 5432:5432
+        options: >-
+          --tmpfs /var/lib/postgresql:rw,size=4g
+          --shm-size=512m
+          --health-cmd "pg_isready -U postgres -d commerce_test"
+          --health-interval 1s
+          --health-timeout 2s
+          --health-retries 15
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_DATABASE: commerce_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Verify PostgreSQL test configuration
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          POSTGRES_EXPECT_PROFILE: fast
+        run: bash .github/scripts/configure-postgres-tests.sh
+      - name: Run affiliate deletion atomicity tests
+        id: pest
+        run: |
+          status=0
+          vendor/bin/pest --no-tia --parallel --fail-on-skipped --fail-on-risky --log-junit "$RUNNER_TEMP/a3-pest-results.xml" tests/src/AffiliateNetwork/Feature/OfferSiteDeletionAtomicityTest.php tests/src/AffiliateNetwork/OfferDependentOwnershipTest.php tests/src/AffiliateNetwork/Feature/OfferDependentDeletionAuthorizationTest.php || status=$?
+          echo "PEST_EXIT=$status" >> "$GITHUB_STEP_SUMMARY"
+          echo "pest_exit=$status" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: Upload Pest evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: round4-a3-pest-${{ github.sha }}
+          path: ${{ runner.temp }}/a3-pest-results.xml
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Run Pint on changed files
+        if: ${{ !cancelled() }}
+        run: |
+          vendor/bin/pint --test --parallel \
+            packages/affiliate-network/src/Features/Catalog/Models/AffiliateOffer.php \
+            packages/affiliate-network/src/Features/Catalog/Actions/DeleteOfferDependents.php \
+            packages/affiliate-network/src/Features/Catalog/Queries/EloquentCatalogApi.php \
+            packages/affiliate-network/src/Features/Sites/Models/AffiliateSite.php \
+            packages/affiliate-network/src/Features/Sites/Actions/DeleteSiteDependents.php \
+            tests/src/AffiliateNetwork/Feature/OfferSiteDeletionAtomicityTest.php
+      - name: Run PHPStan on leased sources
+        if: ${{ !cancelled() }}
+        run: |
+          php vendor/bin/testbench package:discover --ansi
+          vendor/bin/phpstan analyse packages/affiliate-network/src/Features/Catalog packages/affiliate-network/src/Features/Sites --memory-limit=2G
+      - name: Run Dune architecture
+        if: ${{ !cancelled() }}
+        run: vendor/bin/dune architecture
+      - name: Enforce Pest result
+        if: ${{ !cancelled() }}
+        env:
+          PEST_EXIT: ${{ steps.pest.outputs.pest_exit }}
+        run: |
+          echo "Pest exit: $PEST_EXIT"
+          exit "$PEST_EXIT"
