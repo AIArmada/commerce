@@ -27,11 +27,7 @@ final class ContactingModelReferenceGuard
             throw new InvalidArgumentException('Model reference type and id must not be blank.');
         }
 
-        $modelClass = Relation::getMorphedModel($type) ?? $type;
-
-        if (! class_exists($modelClass) || ! is_a($modelClass, Model::class, true)) {
-            throw new InvalidArgumentException('The model reference type is invalid.');
-        }
+        $modelClass = $this->modelClass($type);
 
         if ($connection !== null && (new $modelClass)->getConnection() !== $connection) {
             throw new LogicException('Contact cascade deletion requires a shared database connection.');
@@ -76,6 +72,63 @@ final class ContactingModelReferenceGuard
         }
 
         return $resolved;
+    }
+
+    /**
+     * @param  list<string>  $ids
+     */
+    public function lockForCascade(string $type, array $ids, ConnectionInterface $connection): void
+    {
+        if ($ids === []) {
+            return;
+        }
+
+        if (mb_trim($type) === '') {
+            throw new InvalidArgumentException('Model reference type and id must not be blank.');
+        }
+
+        $modelClass = $this->modelClass($type);
+        $model = new $modelClass;
+
+        if ($model->getConnection() !== $connection) {
+            throw new LogicException('Contact cascade deletion requires a shared database connection.');
+        }
+
+        foreach ($ids as $id) {
+            if (mb_trim($id) === '') {
+                throw new InvalidArgumentException('Model reference type and id must not be blank.');
+            }
+        }
+
+        if ($this->usesOwnerScope($modelClass)) {
+            OwnerWriteGuard::lockAllForOwner($modelClass, $ids);
+
+            return;
+        }
+
+        $key = $model->getQualifiedKeyName();
+
+        foreach (array_chunk($ids, 200) as $chunk) {
+            $records = $model->newQuery()->whereKey($chunk)->orderBy($key)->lockForUpdate()->get([$key]);
+
+            if ($records->count() !== count($chunk)) {
+                throw new InvalidArgumentException('The referenced model does not exist.');
+            }
+        }
+    }
+
+    /**
+     * @return class-string<Model>
+     */
+    private function modelClass(string $type): string
+    {
+        $modelClass = Relation::getMorphedModel($type) ?? $type;
+
+        if (! class_exists($modelClass) || ! is_a($modelClass, Model::class, true)) {
+            throw new InvalidArgumentException('The model reference type is invalid.');
+        }
+
+        return $modelClass;
     }
 
     /**

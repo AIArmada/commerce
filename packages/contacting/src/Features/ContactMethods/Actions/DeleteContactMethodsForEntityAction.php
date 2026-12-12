@@ -75,9 +75,7 @@ final readonly class DeleteContactMethodsForEntityAction
             $ids = array_values(array_unique($entityIds));
             sort($ids);
 
-            foreach ($ids as $id) {
-                $guard->resolve($morphClass, $id, $connection);
-            }
+            $guard->lockForCascade($morphClass, $ids, $connection);
 
             foreach (array_chunk($ids, 200) as $chunk) {
                 ContactMethod::withoutOwnerScope()
