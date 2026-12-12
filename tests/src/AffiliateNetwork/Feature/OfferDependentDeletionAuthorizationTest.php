@@ -103,6 +103,8 @@ it('does not allow tenant cascades to delete globally shared offers', function (
     $merchant = User::factory()->create();
 
     OwnerContext::withOwner($merchant, function () use ($offer): void {
+        expect(AffiliateOffer::query()->whereKey($offer->getKey())->exists())->toBeTrue();
+
         foreach ([DeleteOfferLinks::class, DeleteOfferEnrollments::class, DeleteOfferDependents::class] as $action) {
             expect(fn () => app($action)->execute((string) $offer->getKey()))
                 ->toThrow(ModelNotFoundException::class);
