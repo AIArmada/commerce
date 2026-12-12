@@ -57,11 +57,15 @@ jobs:
       - name: Verify Events without optional Commerce packages
         run: bash .github/scripts/test-events-isolated.sh
       - name: Run present Orders driver tests
-        run: vendor/bin/pest --no-tia --parallel --fail-on-skipped --fail-on-risky tests/src/Events/Regression/OrdersDriverAsyncRefundTest.php tests/src/Events/Regression/RefundEligibilityAndRetryTest.php --log-junit junit-present.xml
+        run: |
+          vendor/bin/pest --no-tia --parallel --fail-on-skipped --fail-on-risky tests/src/Events/Regression/OrdersDriverAsyncRefundTest.php --log-junit junit-present.xml
+          vendor/bin/pest --no-tia --parallel --fail-on-skipped --fail-on-risky tests/src/Events/Regression/RefundEligibilityAndRetryTest.php --log-junit junit-present-2.xml
       - name: Upload JUnit evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: round4-a1-junit
-          path: junit-present.xml
+          path: |
+            junit-present.xml
+            junit-present-2.xml
           if-no-files-found: error
