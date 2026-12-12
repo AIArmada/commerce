@@ -66,6 +66,8 @@ PHP;
         expect($process->isSuccessful())
             ->toBeTrue("Guard short-circuit probe failed:\n".$process->getOutput().$process->getErrorOutput());
     } finally {
-        @unlink($script);
+        if (is_file($script)) {
+            unlink($script);
+        }
     }
 });

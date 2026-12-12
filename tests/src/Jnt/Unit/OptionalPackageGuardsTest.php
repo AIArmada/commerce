@@ -36,13 +36,16 @@ namespace {
     $failures = 0;
     foreach (array_keys($targets) as $key) {
         foreach (['absent', 'present'] as $variant) {
-            $process = new Symfony\Component\Process\Process([PHP_BINARY, __FILE__, '--child', $key, $variant, $root]);
-            $process->run();
+            $command = escapeshellarg(PHP_BINARY).' '.escapeshellarg(__FILE__).' --child '.escapeshellarg($key).' '.escapeshellarg($variant).' '.escapeshellarg($root).' 2>&1';
+            $outputLines = [];
+            $exitCode = 0;
+            exec($command, $outputLines, $exitCode);
+            $output = implode("\n", $outputLines);
             $expected = $variant === 'present' ? 'declared=yes' : 'declared=no';
-            $pass = $process->isSuccessful() && str_contains($process->getOutput(), $expected);
+            $pass = $exitCode === 0 && str_contains($output, $expected);
             if (! $pass) {
                 $failures++;
-                echo $variant.'-'.$key.': '.$process->getOutput().$process->getErrorOutput().PHP_EOL;
+                echo $variant.'-'.$key.': '.$output.PHP_EOL;
             }
         }
     }
@@ -61,6 +64,8 @@ PHP;
         expect($process->isSuccessful())
             ->toBeTrue("Optional-package guard probe failed:\n".$process->getOutput().$process->getErrorOutput());
     } finally {
-        @unlink($probe);
+        if (is_file($probe)) {
+            unlink($probe);
+        }
     }
 });
