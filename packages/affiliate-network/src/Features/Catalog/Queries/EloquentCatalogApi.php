@@ -11,7 +11,6 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CreativeRecord;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
-use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
@@ -55,20 +54,6 @@ final class EloquentCatalogApi implements CatalogApi
         }
 
         return $query->whereKey($offerId)->lockForUpdate()->first()?->toRecord();
-    }
-
-    public function lockScopedOfferForDeletion(string $offerId, int $connectionId): void
-    {
-        $query = AffiliateOffer::query();
-        $connection = $query->getConnection();
-
-        if (spl_object_id($connection) !== $connectionId || $connection->transactionLevel() === 0) {
-            throw new LogicException('Offer deletion requires the owning transaction connection.');
-        }
-
-        OwnerScopeOverride::withoutIncludeGlobal(static function () use ($offerId): void {
-            AffiliateOffer::query()->whereKey($offerId)->lockForUpdate()->firstOrFail();
-        });
     }
 
     public function findCreativeUnscoped(string $creativeId): ?CreativeRecord
