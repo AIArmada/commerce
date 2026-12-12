@@ -83,3 +83,11 @@ it('cannot reduce capacity below committed demand or change a terminal reference
 
     expect(CapacityPool::query()->firstOrFail()->committed)->toBe(4);
 });
+
+it('rejects malformed capacity lines before opening a reservation transaction', function (): void {
+    $service = app(ScopedCapacityReservationServiceInterface::class);
+    $normalize = new ReflectionMethod($service, 'normalize');
+
+    expect(fn () => $normalize->invoke($service, [new stdClass]))
+        ->toThrow(InvalidArgumentException::class, 'Capacity lines must be ScopedCapacityLine instances.');
+});
