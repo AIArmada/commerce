@@ -79,3 +79,35 @@ it('requires the owning offer for direct dependent deletion and permits the auth
             ->and(AffiliateOfferInvitation::query()->whereKey($invitationB->getKey())->exists())->toBeFalse();
     });
 });
+
+it('does not allow tenant cascades to delete globally shared offers', function (): void {
+    config()->set([
+        'affiliate-network.owner.enabled' => true,
+        'affiliate-network.owner.include_global' => true,
+    ]);
+
+    $site = OwnerContext::withOwner(null, fn (): AffiliateSite => AffiliateSite::factory()
+        ->verified()
+        ->create(['domain' => 'global-offer-deletion.example']));
+
+    $offer = OwnerContext::withOwner(null, fn (): AffiliateOffer => AffiliateOffer::factory()
+        ->published()
+        ->forSite($site)
+        ->create([
+            'rate_base_bp' => 1000,
+            'currency' => 'MYR',
+            'requires_approval' => false,
+            'locking_days' => 0,
+        ]));
+
+    $merchant = User::factory()->create();
+
+    OwnerContext::withOwner($merchant, function () use ($offer): void {
+        expect(fn () => app(DeleteOfferLinks::class)->execute((string) $offer->getKey()))
+            ->toThrow(ModelNotFoundException::class);
+    });
+
+    OwnerContext::withOwner(null, function () use ($offer): void {
+        expect(AffiliateOffer::query()->whereKey($offer->getKey())->exists())->toBeTrue();
+    });
+});
