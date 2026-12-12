@@ -225,7 +225,11 @@ trait HasCommerceAudit
      */
     public function restoreToAuditState($audit, bool $old = true): bool
     {
-        if (! $this->exists || $this->getMorphClass() !== $audit->auditable_type || $this->getKey() !== $audit->auditable_id) {
+        $key = $this->getKey();
+        $auditKey = $audit->auditable_id;
+
+        if (! $this->exists || $this->getMorphClass() !== $audit->auditable_type
+            || $key === null || $auditKey === null || (string) $key === '' || (string) $key !== (string) $auditKey) {
             return false;
         }
 

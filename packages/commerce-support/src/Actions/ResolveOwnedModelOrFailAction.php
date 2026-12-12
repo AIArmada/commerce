@@ -72,6 +72,8 @@ final class ResolveOwnedModelOrFailAction
         }
 
         $key = $query->getModel()->getQualifiedKeyName();
+        $ids = array_values(array_unique($ids));
+        sort($ids, SORT_STRING);
 
         foreach (array_chunk($ids, 200) as $chunk) {
             $chunkQuery = clone $query;

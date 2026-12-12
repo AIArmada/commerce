@@ -1320,7 +1320,8 @@ final class CheckoutService implements CheckoutServiceInterface
 
     private function dispatchPaymentCompleted(CheckoutSession $session): void
     {
-        $paymentData = $session->payment_data ?? [];
+        $paymentData = $session->getAttribute('payment_data');
+        $paymentData = is_array($paymentData) ? $paymentData : [];
 
         $this->events->dispatch(new CheckoutPaymentCompleted(
             session: $session,

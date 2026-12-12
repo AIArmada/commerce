@@ -8,12 +8,14 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Actions\DeleteOfferDependents;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferInvitation;
+use AIArmada\AffiliateNetwork\Features\Sites\Actions\DeleteSiteDependents;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Identity\Actions\CreateAffiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Links\Models\Link;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -226,4 +228,21 @@ it('rejects site deletion on a mismatched connection without deleting offers or 
         expect(AffiliateSite::query()->whereKey($site->getKey())->exists())->toBeTrue()
             ->and(offerSiteAtomicityDependentsExist($offer, $creative, $invitation, $coupon, $link))->toBeTrue();
     });
+});
+
+it('rejects direct cleanup of foreign and global sites even when they have no offers', function (): void {
+    config(['affiliate-network.owner.include_global' => true]);
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $foreign = OwnerContext::withOwner($other, fn () => AffiliateSite::factory()->forOwner($other)->create());
+    $global = OwnerContext::withOwner(null, fn () => AffiliateSite::factory()->create());
+
+    OwnerContext::withOwner($owner, function () use ($foreign, $global): void {
+        foreach ([$foreign, $global] as $site) {
+            expect(fn () => app(DeleteSiteDependents::class)->execute((string) $site->getKey()))
+                ->toThrow(ModelNotFoundException::class);
+        }
+    });
+
+    expect(AffiliateSite::query()->withoutGlobalScopes()->whereKey([$foreign->getKey(), $global->getKey()])->count())->toBe(2);
 });

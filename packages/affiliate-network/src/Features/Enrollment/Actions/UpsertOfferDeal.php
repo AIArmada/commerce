@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Features\Enrollment\Actions;
 
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferDeal;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use Illuminate\Support\Facades\Validator;
 use LogicException;
 use RuntimeException;
@@ -44,7 +45,9 @@ final class UpsertOfferDeal
         }
 
         return $connection->transaction(function () use ($offerId, $affiliateId, $validated, $model, $offer): AffiliateOfferDeal {
-            $offer->newQuery()->whereKey($offerId)->lockForUpdate()->firstOrFail();
+            OwnerScopeOverride::withoutIncludeGlobal(static function () use ($offer, $offerId): void {
+                $offer->newQuery()->whereKey($offerId)->lockForUpdate()->firstOrFail();
+            });
 
             $deal = $model->newQuery()
                 ->where('offer_id', $offerId)

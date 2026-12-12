@@ -184,3 +184,27 @@ it('restores only non-sensitive fillable values from its own audit', function ()
     expect($model->restoreToAuditState($audit))->toBeFalse()
         ->and($model->refresh()->status)->toBe('active');
 });
+
+it('restores an integer-keyed model from a string audit identity only when the key matches', function (): void {
+    $model = createAuditableModel();
+    $model->fill(['name' => 'Current', 'email' => 'current@example.test', 'status' => 'active'])->save();
+    $audit = new Audit([
+        'auditable_type' => $model->getMorphClass(),
+        'auditable_id' => (string) $model->getKey(),
+        'old_values' => ['status' => 'inactive'],
+    ]);
+
+    expect($model->getKey())->toBeInt()
+        ->and($model->restoreToAuditState($audit))->toBeTrue()
+        ->and($model->refresh()->status)->toBe('inactive');
+
+    $audit->old_values = ['status' => 'active'];
+    $audit->auditable_id = (string) ((int) $model->getKey() + 1);
+
+    expect($model->restoreToAuditState($audit))->toBeFalse();
+
+    $audit->auditable_id = null;
+
+    expect($model->restoreToAuditState($audit))->toBeFalse()
+        ->and($model->refresh()->status)->toBe('inactive');
+});

@@ -107,6 +107,8 @@ final class ContactingModelReferenceGuard
         }
 
         $key = $model->getQualifiedKeyName();
+        $ids = array_values(array_unique($ids));
+        sort($ids, SORT_STRING);
 
         foreach (array_chunk($ids, 200) as $chunk) {
             $records = $model->newQuery()->whereKey($chunk)->orderBy($key)->lockForUpdate()->get([$key]);

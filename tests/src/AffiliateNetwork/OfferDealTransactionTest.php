@@ -5,6 +5,9 @@ declare(strict_types=1);
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\UpsertOfferDeal;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferDeal;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -47,4 +50,15 @@ it('serializes an empty-set offer deal upsert across two PostgreSQL sessions', f
         DB::setDefaultConnection($original);
         DB::purge('deal_round4_competing');
     }
+});
+
+it('rejects a tenant deal upsert against a global offer even when global reads are enabled', function (): void {
+    config(['affiliate-network.owner.enabled' => true, 'affiliate-network.owner.include_global' => true]);
+    $owner = User::factory()->create();
+    $offer = OwnerContext::withOwner(null, fn () => AffiliateOffer::factory()->create());
+    $affiliateId = (string) Str::uuid();
+
+    expect(fn () => OwnerContext::withOwner($owner, fn () => app(UpsertOfferDeal::class)->execute($offer->id, $affiliateId, ['rate_base_bp' => 100])))
+        ->toThrow(ModelNotFoundException::class)
+        ->and(AffiliateOfferDeal::query()->withoutGlobalScopes()->where('offer_id', $offer->id)->where('affiliate_id', $affiliateId)->exists())->toBeFalse();
 });
