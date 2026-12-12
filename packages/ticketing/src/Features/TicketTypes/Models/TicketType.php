@@ -29,6 +29,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use LogicException;
 
 /**
  * @property string $id
@@ -236,14 +237,7 @@ class TicketType extends Model
         $class = 'AIArmada\Inventory\Features\Stock\Models\InventoryLevel';
 
         if (! class_exists($class)) {
-            /** @var MorphMany<InventoryLevel, $this> */
-            return $this->newMorphMany(
-                $this->newRelatedInstance(Model::class)->newQuery(),
-                $this,
-                'inventoryable_type',
-                'inventoryable_id',
-                'id'
-            );
+            throw new LogicException('Ticket inventory relations require aiarmada/inventory.');
         }
 
         return $this->morphMany($class, 'inventoryable');
@@ -257,14 +251,7 @@ class TicketType extends Model
         $class = 'AIArmada\Inventory\Features\Stock\Models\InventoryMovement';
 
         if (! class_exists($class)) {
-            /** @var MorphMany<InventoryMovement, $this> */
-            return $this->newMorphMany(
-                $this->newRelatedInstance(Model::class)->newQuery(),
-                $this,
-                'inventoryable_type',
-                'inventoryable_id',
-                'id'
-            );
+            throw new LogicException('Ticket inventory relations require aiarmada/inventory.');
         }
 
         return $this->morphMany($class, 'inventoryable');
@@ -278,14 +265,7 @@ class TicketType extends Model
         $class = 'AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation';
 
         if (! class_exists($class)) {
-            /** @var MorphMany<InventoryAllocation, $this> */
-            return $this->newMorphMany(
-                $this->newRelatedInstance(Model::class)->newQuery(),
-                $this,
-                'inventoryable_type',
-                'inventoryable_id',
-                'id'
-            );
+            throw new LogicException('Ticket inventory relations require aiarmada/inventory.');
         }
 
         return $this->morphMany($class, 'inventoryable');

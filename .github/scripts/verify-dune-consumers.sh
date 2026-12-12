@@ -54,6 +54,15 @@ manifest["repositories"].append({
     "url": str(root / "packages/jnt"),
     "options": {"symlink": False, "versions": {"aiarmada/jnt": "dev-consumer"}},
 })
+if mode == "runtime":
+    for name in ("seating", "ticketing"):
+        package = f"aiarmada/{name}"
+        manifest["require"][package] = "dev-consumer"
+        manifest["repositories"].append({
+            "type": "path",
+            "url": str(root / "packages" / name),
+            "options": {"symlink": False, "versions": {package: "dev-consumer"}},
+        })
 if mode == "both":
     manifest["require"]["aiarmada/shipping"] = "dev-consumer"
     manifest["repositories"].append({
@@ -154,6 +163,35 @@ if ($shippingExpected) {
 }
 echo "PASS: native J&T tracking; Shipping ".($shippingExpected ? 'present' : 'absent').PHP_EOL;
 PHP
+    if [[ "$mode" == runtime ]]; then
+      php <<'PHP'
+<?php
+require 'vendor/autoload.php';
+$app = require 'bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+
+if (! Composer\InstalledVersions::isInstalled('aiarmada/ticketing')
+    || Composer\InstalledVersions::isInstalled('aiarmada/inventory')) {
+    throw new RuntimeException('Ticketing standalone proof requires Ticketing without Inventory.');
+}
+
+$ticket = new AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+if ($ticket->getTotalOnHand() !== 0 || $ticket->getTotalAvailable() !== 0 || $ticket->hasInventory(1)) {
+    throw new RuntimeException('Standalone ticket stock queries must report no inventory.');
+}
+foreach (['inventoryLevels', 'inventoryMovements', 'inventoryAllocations'] as $method) {
+    try {
+        $ticket->{$method}();
+        throw new RuntimeException('An inventory relation was fabricated without Inventory.');
+    } catch (LogicException $exception) {
+        if ($exception->getMessage() !== 'Ticket inventory relations require aiarmada/inventory.') {
+            throw $exception;
+        }
+    }
+}
+echo "PASS: Ticketing without Inventory; native optional relation boundary".PHP_EOL;
+PHP
+    fi
     php artisan list --raw > artisan-commands.txt
     grep -q '^commerce:install ' artisan-commands.txt
     php <<'PHP'
