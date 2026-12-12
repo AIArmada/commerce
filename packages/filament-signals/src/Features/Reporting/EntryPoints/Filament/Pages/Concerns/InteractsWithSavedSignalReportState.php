@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\Concerns;
 
 use AIArmada\FilamentSignals\Features\Reporting\Support\SignalsReportStateSanitizer;
+use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -61,6 +62,16 @@ trait InteractsWithSavedSignalReportState
 
         if ($overwrite || $this->signalSegmentId === '') {
             $this->signalSegmentId = $savedReport->segmentId ?? '';
+        }
+
+        $metric = $savedReport->settings['metric'] ?? null;
+        $days = $this->savedReportType() === 'event_explorer' && is_string($metric)
+            ? AnalyticsQuery::requiredCalendarDays($metric)
+            : null;
+
+        if ($days !== null && ! isset($savedReport->filters['date_from'], $savedReport->filters['date_to'])
+            && ($overwrite || ($this->dateFrom === '' && $this->dateTo === ''))) {
+            $this->applyQuickRange($days);
         }
 
         if ($overwrite || $this->dateFrom === '') {

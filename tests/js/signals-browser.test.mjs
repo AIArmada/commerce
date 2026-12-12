@@ -33,7 +33,7 @@ test('real Chromium exercises privacy-safe engagement, SPA navigation and withdr
             return response.end(JSON.stringify({ receipts: data.events.map((event, index) => ({ index, status: 'pending' })) }));
         }
         response.writeHead(200, { 'Content-Type': 'text/html' });
-        response.end('<!doctype html><html><body><div data-signal-impression="hero" style="height:80px">Impression</div><form data-signal-form="signup"><input id="name" name="name" value="SECRET-FORM-VALUE"><button>Submit</button></form><form data-signal-form="private" data-signal-private><input id="private" value="SECRET-PRIVATE"></form><div id="friction" data-signal-friction="diagram" style="height:50px">Static</div><script defer src="/tracker.js" data-write-key="property" data-consent-revision="revision" data-anonymous-id="visitor" data-session-id="session" data-batch-endpoint="/collect/browser-batch" data-enable-engagement="true"></script></body></html>');
+        response.end('<!doctype html><html><body><div data-signal-impression="hero" style="height:80px">Impression</div><form data-signal-form="signup"><input id="name" name="name" value="SECRET-FORM-VALUE"><button>Submit</button></form><form data-signal-form="private" data-signal-private><input id="private" value="SECRET-PRIVATE"></form><div id="friction" data-signal-friction="diagram" style="height:50px">Static</div><script defer src="/tracker.js" data-write-key="property" data-consent-revision="revision" data-anonymous-id="visitor" data-session-id="session" data-batch-endpoint="/collect/browser-batch" data-enable-engagement="true" data-enable-performance="true" data-performance-release="release-test"></script></body></html>');
     });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const browser = await puppeteer.launch({ executablePath: process.env.SIGNALS_BROWSER_CHROME, headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] });
@@ -41,6 +41,16 @@ test('real Chromium exercises privacy-safe engagement, SPA navigation and withdr
         const page = await browser.newPage();
         await page.goto('http://127.0.0.1:' + server.address().port + '/');
         await page.waitForFunction(() => !!window.Signals);
+        await page.evaluate(() => {
+            window.dispatchEvent(new ErrorEvent('error', { message: 'SECRET-ERROR-MESSAGE' }));
+            const image = document.createElement('img');
+            image.src = '/invalid-image?secret=SECRET-RESOURCE';
+            document.body.appendChild(image);
+        });
+        for (let attempt = 0; attempt < 50 && !['error', 'resource_error'].every(kind => events.some(event => event.event_name === 'custom.performance.error' && event.properties?.error_kind === kind)); attempt++) await delay(100);
+        for (const kind of ['error', 'resource_error']) {
+            assert.ok(events.some(event => event.event_name === 'custom.performance.error' && event.properties?.error_kind === kind && event.properties?.release_version === 'release-test'), kind);
+        }
         await page.click('#name');
         await page.click('#private');
         await page.click('#friction');
