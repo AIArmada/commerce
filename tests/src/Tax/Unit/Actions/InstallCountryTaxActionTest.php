@@ -145,3 +145,19 @@ it('batch resolves national and regional preset references without country or st
         DB::disableQueryLog();
     }
 });
+
+it('does not require custom zone resolvers to implement cache invalidation', function (): void {
+    $resolver = new class implements TaxZoneResolverInterface {
+        public function resolve(?string $zoneId, array $context): ?TaxZone
+        {
+            return null;
+        }
+    };
+
+    app()->instance(TaxZoneResolverInterface::class, $resolver);
+
+    $clear = new ReflectionMethod(InstallCountryTaxAction::class, 'clearResolverCache');
+    $clear->invoke(null);
+
+    expect(true)->toBeTrue();
+});
