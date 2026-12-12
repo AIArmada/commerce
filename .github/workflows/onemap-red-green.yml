@@ -1,0 +1,70 @@
+name: OneMap regression red green proof
+on:
+  push:
+    branches: [audit/pr121-onemap-red-green]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: commerce_test
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres -d commerce_test" --health-interval 1s --health-timeout 2s --health-retries 15
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_DATABASE: commerce_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify exact source
+        run: |
+          git fetch --no-tags --depth=1 origin a22db785e9e6f2747cd162558bf9e90db680c262 f06190ea6df9732a2fa15c08b01fdc8d68d94c59
+          git diff --exit-code a22db785e9e6f2747cd162558bf9e90db680c262 HEAD -- . ':!.github/workflows/onemap-red-green.yml'
+      - uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Prove both new regressions fail on original and pass on corrected code
+        shell: bash
+        run: |
+          set -euo pipefail
+          proof="$RUNNER_TEMP/onemap-proof"
+          mkdir -p "$proof"
+          path=packages/addressing/src/Drivers/OneMap/OneMapClient.php
+          cp "$path" "$proof/corrected.php"
+          trap 'cp "$proof/corrected.php" "$path"' EXIT
+          git show f06190ea6df9732a2fa15c08b01fdc8d68d94c59:"$path" > "$path"
+          status=0
+          vendor/bin/pest --parallel --no-tia --fail-on-skipped --fail-on-risky --filter='isolates cached tokens|does not evict' tests/src/Addressing/Support/OneMapClientTest.php --log-junit "$proof/red.xml" > "$proof/red.log" 2>&1 || status=$?
+          cat "$proof/red.log"
+          test "$status" -ne 0
+          python3 - "$proof/red.xml" <<'PY'
+          import sys,xml.etree.ElementTree as E
+          cases=list(E.parse(sys.argv[1]).iter('testcase'))
+          assert len(cases)==2, len(cases)
+          for case in cases:
+              assert case.find('failure') is not None and case.find('error') is None, case.attrib
+              print(case.attrib['name'], case.find('failure').text)
+          PY
+          cp "$proof/corrected.php" "$path"
+          vendor/bin/pest --parallel --no-tia --fail-on-skipped --fail-on-risky tests/src/Addressing/Support/OneMapClientTest.php --log-junit "$proof/green.xml" | tee "$proof/green.log"
+      - name: Upload proof
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: onemap-red-green
+          path: ${{ runner.temp }}/onemap-proof/
