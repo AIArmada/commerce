@@ -9,6 +9,7 @@ use AIArmada\Docs\Contracts\DocumentEmailSender;
 use AIArmada\Docs\Contracts\DocumentLifecycle;
 use AIArmada\Docs\Contracts\DocumentPaymentRecorder;
 use AIArmada\Docs\Contracts\DocumentVersions;
+use AIArmada\Docs\Data\DocData;
 use AIArmada\Docs\Data\DocType;
 use AIArmada\Docs\Features\Delivery\Actions\DocEmailService;
 use AIArmada\Docs\Features\Delivery\Models\DocEmailTemplate;
@@ -248,3 +249,25 @@ test('subject lookup does not reuse globally visible documents for tenant issuan
     expect(OwnerContext::withOwner($other, fn (): ?string => $service->findForSubject($attributes['docable_type'], $attributes['docable_id'], $attributes['doc_type'])))->toBeNull()
         ->and(OwnerContext::withOwner(null, fn (): ?string => $service->findForSubject($attributes['docable_type'], $attributes['docable_id'], $attributes['doc_type'])))->toBe((string) $global->getKey());
 });
+
+test('document lifecycle cancellation does not create a version or report a successful write', function (string $operation): void {
+    $owner = User::factory()->create();
+
+    OwnerContext::withOwner($owner, function () use ($owner, $operation): void {
+        $service = app(DocumentRecords::class);
+        $doc = $service->createFromType(DocType::Invoice, ['notes' => 'Original'], $owner);
+        $versionCount = $doc->versions()->count();
+
+        Doc::saving(static fn (): bool => false);
+
+        expect(fn () => match ($operation) {
+            'dto' => $service->create(new DocData(notes: 'Cancelled')),
+            'typed' => $service->createFromType(DocType::Invoice, ['notes' => 'Cancelled'], $owner),
+            'update' => $service->update($doc, ['notes' => 'Cancelled']),
+        })->toThrow(RuntimeException::class, $operation === 'update' ? 'Document update was cancelled.' : 'Document save was cancelled.');
+
+        expect(Doc::query()->count())->toBe(1)
+            ->and($doc->refresh()->notes)->toBe('Original')
+            ->and($doc->versions()->count())->toBe($versionCount);
+    });
+})->with(['dto', 'typed', 'update']);

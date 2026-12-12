@@ -10,6 +10,7 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use LogicException;
+use RuntimeException;
 
 final class DeleteOfferDependents
 {
@@ -35,7 +36,11 @@ final class DeleteOfferDependents
                 ->withoutGlobalScopes()
                 ->where('offer_id', $offerId)
                 ->get()
-                ->each(static fn (AffiliateOfferCreative $creative) => $creative->delete());
+                ->each(static function (AffiliateOfferCreative $creative): void {
+                    if (! $creative->delete()) {
+                        throw new RuntimeException('Offer creative deletion was cancelled.');
+                    }
+                });
 
             $this->enrollments->deleteForOffer($offerId);
             $this->attribution->deleteForOffer($offerId);

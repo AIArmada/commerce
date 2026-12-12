@@ -32,6 +32,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * @phpstan-type RelatedDocTemplate \AIArmada\Docs\Features\Templates\Models\DocTemplate
@@ -156,7 +157,9 @@ final readonly class ManageDocumentRecords implements DocumentRecords
 
             try {
                 $doc = new Doc($docData);
-                $doc->save();
+                if (! $doc->save()) {
+                    throw new RuntimeException('Document save was cancelled.');
+                }
             } catch (QueryException $exception) {
                 throw $this->translateDocNumberViolation($exception, $docNumber);
             }
@@ -281,7 +284,9 @@ final readonly class ManageDocumentRecords implements DocumentRecords
 
                 try {
                     $doc = new Doc($docData);
-                    $doc->save();
+                    if (! $doc->save()) {
+                        throw new RuntimeException('Document save was cancelled.');
+                    }
                 } catch (QueryException $exception) {
                     throw $this->translateDocNumberViolation($exception, $docNumber);
                 }
@@ -399,8 +404,8 @@ final readonly class ManageDocumentRecords implements DocumentRecords
                 }
             }
 
-            if ($attributes !== []) {
-                $doc->update($attributes);
+            if ($attributes !== [] && ! $doc->update($attributes)) {
+                throw new RuntimeException('Document update was cancelled.');
             }
 
             if ($statusChange !== null) {

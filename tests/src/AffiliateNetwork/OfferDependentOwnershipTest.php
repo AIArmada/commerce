@@ -8,6 +8,7 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\DeleteOfferDependents;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\DeleteOfferEnrollments;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
@@ -115,4 +116,21 @@ it('rejects cross-owner coupon revocation and permits the merchant to revoke', f
     });
 
     expect(AffiliateOfferCoupon::query()->withoutOwnerScope()->whereKey($coupon->getKey())->firstOrFail()->is_active)->toBeFalse();
+});
+
+it('preserves the offer dependents when a creative deletion is cancelled', function (): void {
+    [$merchant, $offer, $link] = createOfferDependentOwnershipFixture('creative-veto.example');
+
+    OwnerContext::withOwner($merchant, function () use ($offer): void {
+        $creative = AffiliateOfferCreative::factory()->create(['offer_id' => $offer->getKey()]);
+        AffiliateOfferCreative::deleting(static fn (): bool => false);
+
+        expect(fn () => app(DeleteOfferDependents::class)->execute((string) $offer->getKey()))
+            ->toThrow(RuntimeException::class, 'Offer creative deletion was cancelled.');
+
+        expect(AffiliateOfferCreative::query()->whereKey($creative->getKey())->exists())->toBeTrue();
+    });
+
+    expect(AffiliateOfferLink::query()->withoutOwnerScope()->whereKey($link->getKey())->exists())->toBeTrue()
+        ->and(Link::query()->withoutOwnerScope()->whereKey($link->link_id)->exists())->toBeTrue();
 });
