@@ -95,9 +95,19 @@ final readonly class ReadAnalytics implements AnalyticsRead
         $base->selectRaw($expression . ' AS metric_value', $bindings);
 
         if ($heatmap) {
-            $base->whereNotNull('signal_identity_id')
+            $event = new SignalEvent;
+            $grants = SignalConsent::query()->forOwner();
+            $grant = $grants->getModel();
+            $grants->selectRaw('1')->where('status', 'granted')->where('expires_at', '>', CarbonImmutable::now())
+                ->whereJsonContains('purposes', 'analytics')->whereJsonContains('purposes', 'experience_recording')
+                ->whereColumn($grant->qualifyColumn('id'), $event->qualifyColumn('consent_id'))
+                ->whereColumn($grant->qualifyColumn('tracked_property_id'), $event->qualifyColumn('tracked_property_id'))
+                ->whereRaw(new IdentifierExpression('%s IS NOT DISTINCT FROM %s', [$grant->qualifyColumn('owner_type'), $event->qualifyColumn('owner_type')]))
+                ->whereRaw(new IdentifierExpression('%s IS NOT DISTINCT FROM %s', [$grant->qualifyColumn('owner_id'), $event->qualifyColumn('owner_id')]));
+
+            $base->whereExists($grants->toBase())->whereNotNull('signal_identity_id')
                 ->whereRaw(in_array('heatmap_cell', $specification->dimensions, true) ? "properties->>'heatmap_cell' IS NOT NULL" : "properties->>'depth_percent' IS NOT NULL")
-                ->havingRaw('COUNT(DISTINCT signal_identity_id) >= 5');
+                ->havingRaw('COUNT(DISTINCT consent_id) >= 5');
         }
 
         if ($specification->dimensions !== []) {

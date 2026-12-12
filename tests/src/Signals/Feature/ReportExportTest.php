@@ -82,6 +82,8 @@ it('invalidates both pending and generated exports when subject data is erased',
     $property = TrackedProperty::query()->create(['name' => 'Export privacy', 'slug' => 'export-privacy']);
     $unrelated = TrackedProperty::query()->create(['name' => 'Other exports', 'slug' => 'other-exports']);
     $user = User::query()->firstOrFail();
+    Gate::define('signal-report.view', static fn (): bool => true);
+    Gate::define('signal-report.export', static fn (): bool => true);
     $consent = app(ManageSignalConsent::class);
     $consent->grant($property->id, 'export-subject', ['analytics'], CarbonImmutable::now()->addDay());
     $exports = app(RequestReportExport::class);
@@ -95,4 +97,29 @@ it('invalidates both pending and generated exports when subject data is erased',
 
     expect(SignalReportExport::query()->whereKey([$ready, $pending])->exists())->toBeFalse()
         ->and(SignalReportExport::query()->whereKey($other)->exists())->toBeTrue();
+});
+
+it('rechecks requester authorization before generating a queued export', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Revoked export', 'slug' => 'revoked-export']);
+    $user = User::query()->firstOrFail();
+    config()->set('signals.http.exports_enabled', true);
+    Gate::define('signal-report.view', static fn (): bool => true);
+    Gate::define('signal-report.export', static fn (): bool => true);
+    $url = '/api/signals/analytics/exports';
+    $id = $this->actingAs($user)->postJson($url, [
+        'from' => '2026-10-01', 'until' => '2026-10-01', 'property_id' => $property->id,
+        'settings' => ['metric' => 'count'], 'format' => 'json',
+    ])->assertAccepted()->json('id');
+
+    Gate::define('signal-report.export', static fn (): bool => false);
+
+    expect(app(ProcessReportExports::class)->run()['failed'])->toBe(1);
+    $record = SignalReportExport::query()->findOrFail($id);
+    expect($record->status)->toBe('failed')
+        ->and($record->failure_code)->toBe('scope_or_permission_unavailable')
+        ->and($record->output)->toBeNull();
+
+    Gate::define('signal-report.export', static fn (): bool => true);
+    $this->getJson($url . '/' . $id . '/download')->assertNotFound();
+    expect(app(ProcessReportExports::class)->run()['ready'])->toBe(0);
 });

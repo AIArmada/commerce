@@ -16,6 +16,7 @@ use AIArmada\Signals\Features\Ingestion\Actions\PruneSignalTelemetry;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
+use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
@@ -233,6 +234,20 @@ it('requires experience consent, suppresses small heatmap cells and removes revo
     }
 
     expect($read->query($query)['rows'])->toBe([['dimensions' => ['heatmap_cell' => '34'], 'value' => '5']]);
+
+    for ($i = 1; $i <= 5; $i++) {
+        $ingest->handle($property, array_replace($payload, [
+            'consent_token' => $grant,
+            'anonymous_id' => 'rotated-' . $i,
+            'properties' => ['heatmap_cell' => 35, 'viewport_class' => 'desktop', 'page_version' => 'v1'],
+        ]), false);
+    }
+
+    expect($read->query($query)['rows'])->toBe([['dimensions' => ['heatmap_cell' => '34'], 'value' => '5']]);
+    SignalConsent::query()->whereKey($event->consent_id)->update(['expires_at' => CarbonImmutable::now()->subSecond()]);
+    expect($event->fresh()->properties)->not->toBeNull()
+        ->and($read->query($query)['rows'])->toBe([]);
+
     $manage->withdraw($property->id, 'subject-5');
     expect($event->fresh()->properties)->toBeNull()
         ->and($read->query($query)['rows'])->toBe([]);

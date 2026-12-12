@@ -8,10 +8,13 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
+use AIArmada\Signals\Features\Reporting\Api\ReportRequester;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
 use AIArmada\Signals\Support\AnalyticsCsv;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
 use Throwable;
 
@@ -49,12 +52,21 @@ final readonly class ProcessReportExports
                 try {
                     $result = $connection->transaction(function () use ($record, $connection): array {
                         $connection->statement("SET LOCAL statement_timeout = '30s'");
+                        $requester = ReportRequester::resolve($record->requester_type, $record->requester_id);
+
+                        if ($requester === null || ! Gate::forUser($requester)->allows('signal-report.view') || ! Gate::forUser($requester)->allows('signal-report.export')) {
+                            throw new AuthorizationException('Requester authorization unavailable.');
+                        }
 
                         return $this->generate($record);
                     });
                     $record->fill([...$result, 'status' => 'ready', 'failure_code' => null])->save();
 
                     return 'ready';
+                } catch (AuthorizationException) {
+                    $record->fill(['status' => 'failed', 'failure_code' => 'scope_or_permission_unavailable', 'output' => null])->save();
+
+                    return 'failed';
                 } catch (InvalidArgumentException | ModelNotFoundException) {
                     $record->fill(['status' => 'failed', 'failure_code' => 'invalid_or_oversize_report', 'output' => null])->save();
 

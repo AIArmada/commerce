@@ -14,7 +14,7 @@
                     @php($maximum = max(1, $cells->max() ?? 0))
                     <div class="space-y-2">
                         <h3 class="font-medium">Viewport click distribution</h3>
-                        <p class="text-sm text-gray-500">Top-left to bottom-right. Blank cells have no publishable observations; each shown cell has at least five distinct recorded identities.</p>
+                        <p class="text-sm text-gray-500">Top-left to bottom-right. Blank cells have no publishable observations; each shown cell has at least five distinct currently consenting subjects.</p>
                         <div class="grid grid-cols-10 gap-1" role="img" aria-label="10 by 10 viewport click distribution; exact counts in the table below">
                             @foreach (range(0, 99) as $cell)
                                 @php($count = $cells->get($cell))
