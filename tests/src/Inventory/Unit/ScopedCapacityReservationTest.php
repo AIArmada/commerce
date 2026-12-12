@@ -22,7 +22,7 @@ it('atomically holds pooled scoped capacity and enforces reference idempotency',
         ->and($service->available('room-1', 'friday'))->toBe(2)
         ->and($service->available('room-1', 'saturday'))->toBe(4)
         ->and($service->reserve('booking-1', [$saturday, $friday], 900)->lines)->toBe($first->lines)
-        ->and(CapacityHold::query()->where('reference', 'booking-1')->count())->toBe(2);
+        ->and(CapacityHold::query()->where('reference', 'booking-1')->where('status', CapacityHold::HELD)->count())->toBe(2);
 
     expect(fn () => $service->reserve('booking-2', [
         new ScopedCapacityLine('room-1', 'friday', 3),
@@ -38,6 +38,7 @@ it('releases holds on checkout compensation but never releases committed capacit
 
     $released = $service->release('checkout-1');
     expect($released->state)->toBe('released')
+        ->and(CapacityHold::query()->where('reference', 'checkout-1')->firstOrFail()->status)->toBe(CapacityHold::RELEASED)
         ->and($service->release('checkout-1')->state)->toBe('released')
         ->and($service->available('show', 'evening'))->toBe(3);
 
@@ -64,6 +65,7 @@ it('expires holds and returns capacity to the same pool without affecting anothe
         expect($service->available('seat', 'session-a'))->toBe(4)
             ->and($service->available('seat', 'session-b'))->toBe(2)
             ->and($service->find('temp-1')->state)->toBe('expired')
+            ->and(CapacityHold::query()->where('reference', 'temp-1')->firstOrFail()->status)->toBe(CapacityHold::EXPIRED)
             ->and($service->find('temp-2')->state)->toBe('held');
     } finally {
         CarbonImmutable::setTestNow();
