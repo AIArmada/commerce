@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentCashier\CustomerPortal\Widgets;
 
+use AIArmada\Cashier\Contracts\BillableContract;
 use AIArmada\Cashier\Queries\CustomerSubscriptionsQuery;
 use AIArmada\Cashier\Support\UnifiedSubscription;
 use Filament\Widgets\Widget;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 final class ActiveSubscriptionsWidget extends Widget
@@ -25,7 +27,7 @@ final class ActiveSubscriptionsWidget extends Widget
      */
     public function getSubscriptions(): Collection
     {
-        $user = auth()->user();
+        $user = $this->resolveBillableUser(auth()->user());
 
         if ($user === null) {
             return collect();
@@ -35,5 +37,10 @@ final class ActiveSubscriptionsWidget extends Widget
         $result = app(CustomerSubscriptionsQuery::class)->getForUser($user, $limit);
 
         return $result['items']->filter(fn (UnifiedSubscription $subscription): bool => $subscription->status->isActive());
+    }
+
+    private function resolveBillableUser(mixed $user): ?Model
+    {
+        return $user instanceof Model && $user instanceof BillableContract ? $user : null;
     }
 }
