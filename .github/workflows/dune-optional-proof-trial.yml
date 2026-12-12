@@ -18,6 +18,7 @@ jobs:
       - name: Verify unchanged Commerce source
         run: |
           set -euo pipefail
+          git fetch --no-tags --depth=1 origin ef81e64e8203f304e21fe2814548df7a2dde3dd5
           git diff --exit-code ef81e64e8203f304e21fe2814548df7a2dde3dd5 HEAD -- . ':!.github/workflows/dune-optional-proof-trial.yml'
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer
