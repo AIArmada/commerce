@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Ticketing\Features\TicketTypes\Models;
 
+use AIArmada\CommerceSupport\Persistence\DeletesAtomically;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation;
@@ -68,6 +69,7 @@ use LogicException;
  */
 class TicketType extends Model
 {
+    use DeletesAtomically;
     use HasFactory;
     use HasOwner;
     use HasOwnerScopeConfig;
