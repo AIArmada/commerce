@@ -51,7 +51,7 @@ final class VouchersAdapter implements DiscountProvider
      */
     private function collectVouchers(CheckoutSession $session, array $codes, bool $reserve): array
     {
-        if (! interface_exists(VoucherServiceInterface::class)) {
+        if (! \interface_exists(VoucherServiceInterface::class)) {
             return ['applied' => [], 'discount' => 0, 'snapshots' => []];
         }
 
@@ -130,7 +130,7 @@ final class VouchersAdapter implements DiscountProvider
                 $voucherService->reserve($code, $session->id, (string) $voucher['id']);
             }
 
-            if ($reserve && $liveCart !== null && class_exists(VoucherApplied::class)) {
+            if ($reserve && $liveCart !== null && \class_exists(VoucherApplied::class)) {
                 Event::dispatch(new VoucherApplied($liveCart, $voucherData));
             }
 
@@ -163,7 +163,7 @@ final class VouchersAdapter implements DiscountProvider
      */
     public function validateVoucher(string $code, CheckoutSession $session): array
     {
-        if (! interface_exists(VoucherServiceInterface::class)) {
+        if (! \interface_exists(VoucherServiceInterface::class)) {
             return ['valid' => false, 'message' => 'Vouchers not available', 'voucher' => null];
         }
 
@@ -181,7 +181,7 @@ final class VouchersAdapter implements DiscountProvider
      */
     public function releaseVoucher(string $code, ?string $sessionId = null, ?string $voucherId = null): void
     {
-        if (! interface_exists(VoucherServiceInterface::class)) {
+        if (! \interface_exists(VoucherServiceInterface::class)) {
             return;
         }
 
@@ -196,7 +196,7 @@ final class VouchersAdapter implements DiscountProvider
      */
     public function redeemVouchers(array $codes, string $orderId): void
     {
-        if (! interface_exists(VoucherServiceInterface::class)) {
+        if (! \interface_exists(VoucherServiceInterface::class)) {
             return;
         }
 
@@ -212,7 +212,7 @@ final class VouchersAdapter implements DiscountProvider
      */
     private function calculateVoucherDiscount(array $voucher, int $subtotal, ?Cart $cart): int
     {
-        if (! class_exists(VoucherDiscountCalculator::class)) {
+        if (! \class_exists(VoucherDiscountCalculator::class)) {
             return 0;
         }
 
@@ -410,7 +410,7 @@ final class VouchersAdapter implements DiscountProvider
      */
     private function dispatchVoucherAppliedEvents(CheckoutSession $session, array $vouchers): void
     {
-        if (! class_exists(VoucherApplied::class)) {
+        if (! \class_exists(VoucherApplied::class)) {
             return;
         }
 

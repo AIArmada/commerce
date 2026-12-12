@@ -22,7 +22,7 @@ final class TaxAdapter implements CheckoutTaxProvider
      */
     public function calculateTax(CheckoutSession $session): array
     {
-        if (! interface_exists(TaxCalculatorInterface::class) || ! app()->bound(TaxCalculatorInterface::class)) {
+        if (! \interface_exists(TaxCalculatorInterface::class) || ! app()->bound(TaxCalculatorInterface::class)) {
             return $this->getDefaultTaxResult($session);
         }
 

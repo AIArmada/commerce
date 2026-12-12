@@ -459,7 +459,7 @@ final class CheckoutServiceProvider extends PackageServiceProvider
 
     protected function registerVoucherIntegration(): void
     {
-        if (! class_exists(VoucherServiceProvider::class)) {
+        if (! \class_exists(VoucherServiceProvider::class)) {
             return;
         }
 
@@ -486,15 +486,15 @@ final class CheckoutServiceProvider extends PackageServiceProvider
     {
         $gateways = (array) config('checkout.payment.gateways', []);
 
-        if (class_exists(GatewayManager::class) && ($gateways['cashier']['enabled'] ?? true)) {
+        if (\class_exists(GatewayManager::class) && ($gateways['cashier']['enabled'] ?? true)) {
             $resolver->register('cashier', app(CashierProcessor::class));
         }
 
-        if (class_exists(Cashier::class) && ($gateways['cashier-chip']['enabled'] ?? true)) {
+        if (\class_exists(Cashier::class) && ($gateways['cashier-chip']['enabled'] ?? true)) {
             $resolver->register('cashier-chip', app(CashierChipProcessor::class));
         }
 
-        if (class_exists(Chip::class) && ($gateways['chip']['enabled'] ?? true)) {
+        if (\class_exists(Chip::class) && ($gateways['chip']['enabled'] ?? true)) {
             $resolver->register('chip', app(ChipProcessor::class));
         }
     }
@@ -559,18 +559,18 @@ final class CheckoutServiceProvider extends PackageServiceProvider
 
     private function hasInventoryPackage(): bool
     {
-        return class_exists(InventoryServiceProvider::class);
+        return \class_exists(InventoryServiceProvider::class);
     }
 
     private function hasTaxPackage(): bool
     {
-        return class_exists(TaxServiceProvider::class);
+        return \class_exists(TaxServiceProvider::class);
     }
 
     private function hasDiscountPackages(): bool
     {
-        return class_exists(PromotionsServiceProvider::class)
-            || class_exists(VoucherServiceProvider::class);
+        return \class_exists(PromotionsServiceProvider::class)
+            || \class_exists(VoucherServiceProvider::class);
     }
 
     private function isDiscountsEnabled(): bool
