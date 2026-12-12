@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshotItem as CartItem;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function (): void {
     Carbon::setTestNow(Carbon::create(2025, 1, 15, 12, 0, 0));
@@ -154,4 +155,25 @@ describe('CartItem Model', function (): void {
         expect(CartItem::instance('default')->pluck('id')->all())->toContain($defaultItem->id);
         expect(CartItem::byIdentifier('session-123')->pluck('id')->all())->toContain($defaultItem->id);
     });
+
+    it('treats non-array snapshot conditions as empty', function (): void {
+        $item = CartItem::create([
+            'cart_id' => $this->cart->id,
+            'item_id' => 'scalar-conditions',
+            'name' => 'Scalar Conditions',
+            'price' => 100,
+            'quantity' => 1,
+            'conditions' => [],
+        ]);
+
+        DB::table($item->getTable())
+            ->where('id', $item->getKey())
+            ->update(['conditions' => json_encode('not-an-array', JSON_THROW_ON_ERROR)]);
+
+        $item->refresh();
+
+        expect($item->hasConditions())->toBeFalse()
+            ->and($item->conditionsCount)->toBe(0);
+    });
+
 });

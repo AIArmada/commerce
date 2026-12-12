@@ -70,16 +70,8 @@ final class TaxServiceProvider extends PackageServiceProvider
 
     private function registerResolverCacheLifecycle(): void
     {
-        $clear = static function (): void {
-            if (! app()->bound(TaxZoneResolverInterface::class)) {
-                return;
-            }
-
-            $resolver = app(TaxZoneResolverInterface::class);
-
-            if ($resolver instanceof TaxZoneResolverCacheInterface) {
-                $resolver->clearCache();
-            }
+        $clear = function (): void {
+            $this->clearResolverCacheFor(TaxZoneResolverInterface::class);
         };
 
         $events = $this->app->make('events');
@@ -90,6 +82,19 @@ final class TaxServiceProvider extends PackageServiceProvider
 
         if (class_exists('Laravel\\Octane\\Events\\RequestTerminated')) {
             $events->listen('Laravel\\Octane\\Events\\RequestTerminated', $clear);
+        }
+    }
+
+    private function clearResolverCacheFor(string $abstract): void
+    {
+        if (! app()->bound($abstract)) {
+            return;
+        }
+
+        $resolver = app()->make($abstract);
+
+        if ($resolver instanceof TaxZoneResolverCacheInterface) {
+            $resolver->clearCache();
         }
     }
 

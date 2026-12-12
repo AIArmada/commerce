@@ -369,7 +369,7 @@ final class AffiliateReportingContextResolver
         try {
             $model = new $modelClass;
 
-            return $model instanceof Model && $model->getConnection()->getSchemaBuilder()->hasTable($model->getTable());
+            return $model->getConnection()->getSchemaBuilder()->hasTable($model->getTable());
         } catch (Throwable) {
             return false;
         }

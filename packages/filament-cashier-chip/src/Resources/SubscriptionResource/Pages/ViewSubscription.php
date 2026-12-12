@@ -53,10 +53,6 @@ final class ViewSubscription extends ViewRecord
             message: 'Subscription is not accessible in the current owner scope.',
         );
 
-        if (! $guarded instanceof Subscription) {
-            throw new LogicException('Guarded subscription must be a CHIP subscription.');
-        }
-
         return $guarded;
     }
 

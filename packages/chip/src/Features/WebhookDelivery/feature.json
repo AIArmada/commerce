@@ -5,6 +5,9 @@
     "store:chip.webhook_public_keys"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/Webhook.php",
+    "EntryPoints/Jobs/ProcessChipWebhook.php",
+    "Support/WebhookOwnerBatchRunner.php"
   ]
 }

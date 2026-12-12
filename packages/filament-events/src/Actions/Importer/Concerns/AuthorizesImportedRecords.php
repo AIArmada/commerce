@@ -38,7 +38,7 @@ trait AuthorizesImportedRecords
             return null;
         }
 
-        $user = $this->import->user;
+        $user = $this->import->getRelationValue('user');
 
         return $user instanceof Authenticatable ? $user : null;
     }

@@ -34,9 +34,9 @@ final class SensitiveLogData
     }
 
     /**
-     * @param  array<string, mixed>  $data
+     * @param  array<array-key, mixed>  $data
      * @param  array<int, string>  $fields
-     * @return array<string, mixed>
+     * @return array<array-key, mixed>
      */
     private static function maskRecursive(array $data, array $fields, int $depth): array
     {

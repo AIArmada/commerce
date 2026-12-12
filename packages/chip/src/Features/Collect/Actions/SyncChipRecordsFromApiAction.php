@@ -20,8 +20,8 @@ final readonly class SyncChipRecordsFromApiAction
     ) {}
 
     /**
-     * @param  array<int, string>  $purchaseIds
-     * @param  array<int, string>  $statuses
+     * @param  array<int, mixed>  $purchaseIds
+     * @param  array<int, mixed>  $statuses
      * @return array{processed:int,synced:int,skipped:int,failed:int,errors:array<int, string>}
      */
     public function handle(
@@ -46,8 +46,8 @@ final readonly class SyncChipRecordsFromApiAction
     }
 
     /**
-     * @param  array<int, string>  $purchaseIds
-     * @param  array<int, string>  $statuses
+     * @param  array<int, mixed>  $purchaseIds
+     * @param  array<int, mixed>  $statuses
      * @return array{processed:int,synced:int,skipped:int,failed:int,errors:array<int, string>}
      */
     private function executeSync(

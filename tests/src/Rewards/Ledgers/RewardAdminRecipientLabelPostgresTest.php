@@ -13,17 +13,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
-beforeEach(function (): void {
-    $config = RewardLedgerWorkerDb::connectionConfig();
-    $socket = @fsockopen((string) $config['host'], (int) $config['port'], $errno, $errstr, 2);
-
-    if ($socket === false) {
-        $this->markTestSkipped('Isolated PostgreSQL fixture at 127.0.0.1:45432 is unavailable.');
-    }
-
-    fclose($socket);
-});
-
 it('resolves a varchar recipient id against a PostgreSQL uuid recipient key', function (): void {
     [$database, $previous] = RewardLedgerWorkerDb::setUp('labelpg');
 

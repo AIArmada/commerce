@@ -44,7 +44,7 @@ final class UpdateLink
 
             unset($validated['subject_type'], $validated['subject_id']);
 
-            if (! is_string($validated['slug'] ?? null) || ($validated['slug'] ?? '') === '') {
+            if (! array_key_exists('slug', $validated) || ! is_string($validated['slug']) || $validated['slug'] === '') {
                 unset($validated['slug']);
             }
 

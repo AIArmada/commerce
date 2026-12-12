@@ -7,6 +7,7 @@ namespace AIArmada\Inventory\Features\Valuation;
 use AIArmada\Inventory\Contracts\LocationReferenceCheck;
 use AIArmada\Inventory\Features\Valuation\Api\InventoryValues;
 use AIArmada\Inventory\Features\Valuation\Api\ValuationExportRows;
+use AIArmada\Inventory\Features\Valuation\EntryPoints\Console\CreateValuationSnapshotCommand;
 use AIArmada\Inventory\Features\Valuation\Extensions\LocationReferences;
 use AIArmada\Inventory\Features\Valuation\Persistence\FifoCostService;
 use AIArmada\Inventory\Features\Valuation\Persistence\StandardCostService;
@@ -29,5 +30,12 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->singleton(StandardCostService::class);
         $app->singleton(ValuationService::class);
         $app->singleton(WeightedAverageCostService::class);
+    }
+
+    public function boot(): void
+    {
+        if ($this->app->runningInConsole()) {
+            $this->commands([CreateValuationSnapshotCommand::class]);
+        }
     }
 }

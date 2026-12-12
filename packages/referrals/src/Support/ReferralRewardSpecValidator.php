@@ -66,7 +66,7 @@ final class ReferralRewardSpecValidator
             throw new InvalidArgumentException('Referral reward currency must be an explicit 3-letter code.');
         }
 
-        if ($driver === 'affiliate_cash' && ($amountMinor === null || $amountMinor < 1 || $currency === null)) {
+        if ($driver === 'affiliate_cash' && ($amountMinor === null || $amountMinor < 1)) {
             throw new InvalidArgumentException('Affiliate cash rewards require a positive minor-unit amount and currency.');
         }
 

@@ -39,6 +39,8 @@
     "minimum-stability": "dev",
     "prefer-stable": true,
     "suggest": {
-        "aiarmada/promotions": "Optional integration"
+        "aiarmada/promotions": "Optional integration",
+        "aiarmada/cart": "Registers the optional cart buyable price resolver.",
+        "aiarmada/customers": "Enables customer and segment price-list targeting."
     }
 }

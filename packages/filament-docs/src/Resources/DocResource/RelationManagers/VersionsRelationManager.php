@@ -7,6 +7,7 @@ namespace AIArmada\FilamentDocs\Resources\DocResource\RelationManagers;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
 use AIArmada\Docs\Contracts\DocumentVersions;
 use AIArmada\Docs\Features\Versioning\Models\DocVersion;
+use AIArmada\Docs\Models\Doc;
 use AIArmada\FilamentDocs\Resources\DocResource;
 use Filament\Actions\Action;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -51,9 +52,9 @@ final class VersionsRelationManager extends RelationManager
                 Action::make('view')
                     ->icon('heroicon-o-eye')
                     ->modalContent(function (DocVersion $record): View {
-                        $doc = $record->doc;
+                        $doc = $record->getRelationValue('doc');
 
-                        if ($doc === null) {
+                        if (! $doc instanceof Doc) {
                             throw new NotFoundHttpException('Document not found.');
                         }
 
@@ -69,9 +70,9 @@ final class VersionsRelationManager extends RelationManager
                     ->modalHeading('Restore Version')
                     ->modalDescription('Are you sure you want to restore this version? Current data will be overwritten.')
                     ->action(function (DocVersion $record): void {
-                        $doc = $record->doc;
+                        $doc = $record->getRelationValue('doc');
 
-                        if ($doc === null) {
+                        if (! $doc instanceof Doc) {
                             throw new NotFoundHttpException('Document not found.');
                         }
 

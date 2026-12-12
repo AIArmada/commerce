@@ -7,6 +7,12 @@
         "table:inventory_reorder_suggestions"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/InventoryReorderSuggestion.php",
+        "Models/InventoryDemandHistory.php",
+        "Persistence/DemandForecastService.php",
+        "Persistence/ReplenishmentService.php",
+        "Actions/ApproveReorderSuggestion.php",
+        "Actions/RejectReorderSuggestion.php"
     ]
 }

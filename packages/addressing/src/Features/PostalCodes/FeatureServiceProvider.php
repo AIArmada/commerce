@@ -18,6 +18,7 @@ use AIArmada\Addressing\Features\PostalCodes\Actions\SavePostalCodeAction;
 use AIArmada\Addressing\Features\PostalCodes\Actions\SeedPostalCodesAction;
 use AIArmada\Addressing\Features\PostalCodes\Api\AreaCoverageMaintenance;
 use AIArmada\Addressing\Features\PostalCodes\Api\PostalAreaLookup;
+use AIArmada\Addressing\Features\PostalCodes\EntryPoints\Commands\SeedPostalCodesCommand;
 use AIArmada\Addressing\Features\PostalCodes\Models\AddressAreaPostalCode;
 use AIArmada\Addressing\Features\PostalCodes\Models\PostalCode;
 use Illuminate\Support\ServiceProvider;
@@ -37,5 +38,14 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->singleton(PostalCodeAdminImporter::class, ImportPostalCodeAdminDataAction::class);
         $app->singleton(PostalCodeImporter::class, ImportPostalCodesAction::class);
         $app->singleton(SingaporePostalCodeResolver::class, ResolveSingaporePostalCodesAction::class);
+    }
+
+    public function boot(): void
+    {
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                SeedPostalCodesCommand::class,
+            ]);
+        }
     }
 }

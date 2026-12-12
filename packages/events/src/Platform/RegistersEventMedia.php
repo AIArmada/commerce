@@ -11,10 +11,19 @@ trait RegistersEventMedia
 {
     public function registerMediaCollections(): void
     {
-        /** @var array{collections?:array<string,array<string,mixed>>} $profile */
         $profile = config('events.media.profiles.' . $this->eventMediaProfile(), []);
 
-        foreach ($profile['collections'] ?? [] as $name => $options) {
+        if (! is_array($profile)) {
+            return;
+        }
+
+        $collections = $profile['collections'] ?? [];
+
+        if (! is_array($collections)) {
+            return;
+        }
+
+        foreach ($collections as $name => $options) {
             if (! is_string($name) || ! is_array($options)) {
                 continue;
             }
@@ -60,10 +69,19 @@ trait RegistersEventMedia
 
     public function registerMediaConversions(?Media $media = null): void
     {
-        /** @var array{conversions?:array<string,array<string,mixed>>} $profile */
         $profile = config('events.media.profiles.' . $this->eventMediaProfile(), []);
 
-        foreach ($profile['conversions'] ?? [] as $name => $options) {
+        if (! is_array($profile)) {
+            return;
+        }
+
+        $conversions = $profile['conversions'] ?? [];
+
+        if (! is_array($conversions)) {
+            return;
+        }
+
+        foreach ($conversions as $name => $options) {
             if (! is_string($name) || ! is_array($options)) {
                 continue;
             }

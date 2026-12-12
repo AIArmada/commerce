@@ -362,7 +362,7 @@ final class EloquentRegistrationsApi implements RegistrationsApi
             relationshipToRegistrant: $participant->relationship_to_registrant !== null ? (string) $participant->relationship_to_registrant : null,
             age: $participant->age !== null ? (int) $participant->age : null,
             gender: $participant->gender !== null ? (string) $participant->gender : null,
-            status: $participant->status !== null ? (string) $participant->status : null,
+            status: (string) $participant->status,
             notes: $participant->notes !== null ? (string) $participant->notes : null,
             metadata: is_array($participant->metadata) ? $participant->metadata : null,
         );

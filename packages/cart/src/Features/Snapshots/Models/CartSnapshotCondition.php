@@ -231,7 +231,9 @@ final class CartSnapshotCondition extends Model
      */
     public function getAttributesCountAttribute(): int
     {
-        return ! empty($this->attributes) && is_array($this->attributes) ? count($this->attributes) : 0;
+        $attributes = $this->getAttribute('attributes');
+
+        return is_array($attributes) ? count($attributes) : 0;
     }
 
     /**

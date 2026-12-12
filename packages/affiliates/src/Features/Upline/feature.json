@@ -7,6 +7,9 @@
     "table:affiliate_ranks"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/AffiliateRank.php",
+    "Models/AffiliateRankHistory.php",
+    "Models/AffiliateUpline.php"
   ]
 }

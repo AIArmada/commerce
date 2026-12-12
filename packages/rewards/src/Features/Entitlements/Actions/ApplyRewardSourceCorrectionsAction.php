@@ -9,6 +9,7 @@ use AIArmada\Rewards\Contracts\RewardCorrectionKeySource;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneCycle;
 use AIArmada\Rewards\Features\Programs\Api\RewardProgramLockApi;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
 use Carbon\CarbonImmutable;
@@ -179,7 +180,8 @@ final readonly class ApplyRewardSourceCorrectionsAction
 
         foreach ($contributions as $contribution) {
             try {
-                $programId = $contribution->cycle?->program_id;
+                $cycle = $contribution->getRelationValue('cycle');
+                $programId = $cycle instanceof RewardMilestoneCycle ? $cycle->program_id : null;
 
                 if ($programId === null) {
                     throw new InvalidArgumentException('Unknown reward program.');
@@ -235,7 +237,7 @@ final readonly class ApplyRewardSourceCorrectionsAction
      * Tainted source keys: explicit caller keys win; otherwise the bound
      * key source enumerates them. Core never scans a host table here.
      *
-     * @param  list<array{business_key: string, reason: string, evidence: array<string, mixed>}>|null  $explicit
+     * @param  array<array-key, mixed>|null  $explicit
      * @return array<string, array{reason: string, evidence: array<string, mixed>}>
      */
     private function taintedKeys(int $limit, ?array $explicit): array

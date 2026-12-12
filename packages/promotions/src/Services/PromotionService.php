@@ -119,17 +119,15 @@ final class PromotionService implements PromotionServiceInterface
                 continue;
             }
 
-            if (! $hasAppliedNonStackable || $promotion->is_stackable) {
-                $discount = $promotion->calculateDiscount($remainingAmount);
+            $discount = $promotion->calculateDiscount($remainingAmount);
 
-                if ($discount > 0) {
-                    $totalDiscount += $discount;
-                    $remainingAmount -= $discount;
-                    $appliedPromotions->push($promotion);
+            if ($discount > 0) {
+                $totalDiscount += $discount;
+                $remainingAmount -= $discount;
+                $appliedPromotions->push($promotion);
 
-                    if (! $promotion->is_stackable) {
-                        $hasAppliedNonStackable = true;
-                    }
+                if (! $promotion->is_stackable) {
+                    $hasAppliedNonStackable = true;
                 }
             }
         }

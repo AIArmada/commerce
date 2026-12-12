@@ -101,8 +101,8 @@ final class AccountTurnoverWidget extends ChartWidget
                 fn (): array => $this->fetchTurnoverBucket($date),
             );
 
-            $revenue[] = round(((float) ($bucket['turnover'] ?? 0)) / 100, 2);
-            $fees[] = round(((float) ($bucket['fee_sell'] ?? 0)) / 100, 2);
+            $revenue[] = round(((float) $bucket['turnover']) / 100, 2);
+            $fees[] = round(((float) $bucket['fee_sell']) / 100, 2);
         }
 
         return [

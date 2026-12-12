@@ -587,7 +587,7 @@ final class PurchaseBuilder
     }
 
     /**
-     * @param  list<string>  $methods
+     * @param  array<array-key, mixed>  $methods
      */
     public function paymentMethodWhitelist(array $methods): self
     {
@@ -607,7 +607,7 @@ final class PurchaseBuilder
     }
 
     /**
-     * @param  list<string>  $tags
+     * @param  array<array-key, mixed>  $tags
      */
     public function tags(array $tags): self
     {
@@ -662,7 +662,7 @@ final class PurchaseBuilder
     }
 
     /**
-     * @param  list<RequestClientDetail|string>  $fields
+     * @param  array<array-key, mixed>  $fields
      */
     public function requestClientDetails(array $fields): self
     {
@@ -688,7 +688,7 @@ final class PurchaseBuilder
     }
 
     /**
-     * @param  list<string>  $emails
+     * @param  array<array-key, mixed>  $emails
      */
     public function cc(array $emails): self
     {
@@ -702,7 +702,7 @@ final class PurchaseBuilder
     }
 
     /**
-     * @param  list<string>  $emails
+     * @param  array<array-key, mixed>  $emails
      */
     public function bcc(array $emails): self
     {
@@ -797,21 +797,22 @@ final class PurchaseBuilder
     }
 
     /**
-     * @param  list<string>  $emails
+     * @param  array<array-key, mixed>  $emails
      * @return list<string>
      */
     private function normalizeEmailList(array $emails, string $field): array
     {
+        $normalized = [];
+
         foreach ($emails as $email) {
             if (! is_string($email) || mb_trim($email) === '') {
                 throw new ChipValidationException("Client {$field} entries must be non-blank strings.");
             }
+
+            $normalized[] = mb_trim($email);
         }
 
-        return array_values(array_map(
-            fn (string $email): string => mb_trim($email),
-            $emails
-        ));
+        return $normalized;
     }
 
     /**

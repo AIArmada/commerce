@@ -106,8 +106,8 @@ class ManageCommerceNavigation extends Page
      * This matches the sidebar structure exactly and enables drag-and-drop
      * reordering of groups and items within groups.
      *
-     * @param  array<string, array<string, mixed>>  $mergedGroups
-     * @param  array<string, array<string, mixed>>  $mergedOverrides
+     * @param  array<array-key, mixed>  $mergedGroups
+     * @param  array<array-key, mixed>  $mergedOverrides
      * @return list<array<string, mixed>>
      */
     private function buildSidebarForForm(array $mergedGroups, array $mergedOverrides): array
@@ -381,9 +381,17 @@ class ManageCommerceNavigation extends Page
                     ])
                     ->collapsible()
                     ->collapsed()
-                    ->itemLabel(fn (array $state): ?string => in_array($state['group_key'] ?? '', ['', self::UNGROUPED_KEY], true)
-                        ? '— ' . __('Ungrouped Items') . ' —'
-                        : ($state['label'] ?? $state['group_key'] ?? $state['_index'] ?? ''))
+                    ->itemLabel(function (array $state): string {
+                        $groupKey = $state['group_key'] ?? '';
+
+                        if (in_array($groupKey, ['', self::UNGROUPED_KEY], true)) {
+                            return '— ' . __('Ungrouped Items') . ' —';
+                        }
+
+                        $label = $state['label'] ?? $groupKey;
+
+                        return is_string($label) ? $label : (is_string($groupKey) ? $groupKey : '');
+                    })
                     ->addActionLabel(__('Add Group'))
                     ->reorderable()
                     ->columns(2),
@@ -944,7 +952,7 @@ class ManageCommerceNavigation extends Page
     }
 
     /**
-     * @param  array<string, array<string, mixed>>  $mergedGroups
+     * @param  array<array-key, mixed>  $mergedGroups
      * @return array<string, array<string, mixed>>
      */
     private function getDefaultOverrides(array $mergedGroups = [], ?CommerceNavigationSettings $settings = null): array

@@ -33,7 +33,7 @@ final class SyncPrimaryEventOccurrenceAction
     ) {}
 
     /**
-     * @param  array{schedule_kind?: ScheduleKind|string, title?: ?string, slug?: ?string, starts_at?: DateTimeInterface|string|null, ends_at?: DateTimeInterface|string|null, timezone?: ?string, visibility?: ?string, delivery_mode?: ?string, capacity?: ?int, metadata?: mixed}  $attributes
+     * @param  array{schedule_kind?: ScheduleKind|string|null, title?: ?string, slug?: ?string, starts_at?: DateTimeInterface|string|null, ends_at?: DateTimeInterface|string|null, timezone?: ?string, visibility?: ?string, delivery_mode?: ?string, capacity?: ?int, metadata?: mixed}  $attributes
      */
     public function handle(Event $event, array $attributes = []): ?EventOccurrence
     {
@@ -193,15 +193,7 @@ final class SyncPrimaryEventOccurrenceAction
 
     private function storedEndsAt(EventOccurrence $occurrence): ?CarbonImmutable
     {
-        $endsAt = $occurrence->ends_at;
-
-        if ($endsAt === null) {
-            return null;
-        }
-
-        return $endsAt instanceof CarbonImmutable
-            ? $endsAt
-            : CarbonImmutable::createFromInterface($endsAt);
+        return $occurrence->ends_at;
     }
 
     private function scheduleChanged(

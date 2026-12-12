@@ -29,15 +29,6 @@ use Symfony\Component\Process\Process;
 
 beforeEach(function (): void {
     config()->set('rewards.owner.enabled', false);
-
-    $config = RewardLedgerWorkerDb::connectionConfig();
-    $socket = @fsockopen((string) $config['host'], (int) $config['port'], $errno, $errstr, 2);
-
-    if ($socket === false) {
-        $this->markTestSkipped('Isolated PostgreSQL fixture at 127.0.0.1:45432 is unavailable.');
-    }
-
-    fclose($socket);
 });
 
 function payoutRaceReadyDir(string $case): string

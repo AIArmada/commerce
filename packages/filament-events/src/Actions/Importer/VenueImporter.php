@@ -72,13 +72,12 @@ final class VenueImporter extends Importer
     public function resolveRecord(): Venue
     {
         $venueClass = static::getModel();
-        $record = new $venueClass;
 
-        if (! $record instanceof Venue) {
+        if ($venueClass !== Venue::class && ! is_subclass_of($venueClass, Venue::class)) {
             throw new LogicException('Configured venue model must extend Venue.');
         }
 
-        return $record;
+        return new $venueClass;
     }
 
     protected function beforeCreate(): void

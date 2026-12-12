@@ -200,8 +200,8 @@ final readonly class AffiliateReportQuery implements ReportingApi
         $rows = array_values($subjects);
 
         usort($rows, function (array $left, array $right): int {
-            $leftKey = $left['subject_type'] . '|' . ($left['subject_key'] ?? '');
-            $rightKey = $right['subject_type'] . '|' . ($right['subject_key'] ?? '');
+            $leftKey = $left['subject_type'] . '|' . $left['subject_key'];
+            $rightKey = $right['subject_type'] . '|' . $right['subject_key'];
 
             return [$right['conversions'], $right['revenue_minor'] ?? -1, $right['visits'], $right['attributions'], $leftKey]
                 <=> [$left['conversions'], $left['revenue_minor'] ?? -1, $left['visits'], $left['attributions'], $rightKey];

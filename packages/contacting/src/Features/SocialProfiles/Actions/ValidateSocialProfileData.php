@@ -57,17 +57,17 @@ final readonly class ValidateSocialProfileData
         $strictPlatforms = (bool) config('contacting.features.strict_social_platforms', false);
 
         return [
-            'platform' => array_values(array_filter([
+            'platform' => array_filter([
                 'required',
                 'string',
                 'max:255',
                 $strictPlatforms ? Rule::in(self::platformValues()) : null,
-            ])),
-            'purpose' => array_values(array_filter([
+            ]),
+            'purpose' => array_filter([
                 'string',
                 'max:255',
                 $purposeValues !== [] ? Rule::in($purposeValues) : null,
-            ])),
+            ]),
             'label' => ['nullable', 'string', 'max:255'],
             'handle' => ['nullable', 'string', 'max:255'],
             'url' => ['nullable', 'string'],

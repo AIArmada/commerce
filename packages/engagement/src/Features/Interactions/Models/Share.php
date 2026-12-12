@@ -27,7 +27,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property string|null $share_url
  * @property string|null $share_token
  * @property string|null $message
- * @property string $status
+ * @property ShareStatus $status
  * @property CarbonInterface|null $share_intent_at
  * @property CarbonInterface|null $shared_at
  * @property CarbonInterface|null $revoked_at

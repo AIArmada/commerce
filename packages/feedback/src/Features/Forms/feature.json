@@ -9,6 +9,19 @@
         "table:feedback_templates"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "Actions/SaveFeedbackFormStructureAction.php",
+        "FeatureServiceProvider.php",
+        "Models/FeedbackForm.php",
+        "Models/FeedbackQuestion.php",
+        "Models/FeedbackSection.php",
+        "Models/FeedbackTemplate.php",
+        "Actions/ArchiveFeedbackFormAction.php",
+        "Actions/CloseFeedbackFormAction.php",
+        "Actions/PublishFeedbackFormAction.php",
+        "Actions/CreateFeedbackFormAction.php",
+        "Actions/UpdateFeedbackFormAction.php",
+        "Actions/DeleteFeedbackQuestionAction.php",
+        "Actions/DeleteFeedbackSectionAction.php",
+        "Actions/CreateFeedbackFormFromTemplateAction.php"
     ]
 }

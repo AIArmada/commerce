@@ -22,7 +22,7 @@ use RuntimeException;
 final class InventoryDemandResolver
 {
     /**
-     * @param  iterable<CartItem>  $items
+     * @param  iterable<mixed>  $items
      * @return array<string, array{
      *     model: Model,
      *     quantity: int,
@@ -164,7 +164,7 @@ final class InventoryDemandResolver
                 throw new RuntimeException('Inventory for a composite component could not be resolved.');
             }
 
-            $quantity = $component['quantity'] * $packageQuantity;
+            $quantity = self::multiplyComponentQuantity($component['quantity'], $packageQuantity);
 
             if (! is_int($quantity)) {
                 throw new InvalidArgumentException('Composite inventory demand exceeds the supported quantity.');
@@ -172,6 +172,11 @@ final class InventoryDemandResolver
 
             self::addDemand($demand, $model, $quantity, $sourceId, $sourceName);
         }
+    }
+
+    private static function multiplyComponentQuantity(int $componentQuantity, int $packageQuantity): mixed
+    {
+        return $componentQuantity * $packageQuantity;
     }
 
     /**

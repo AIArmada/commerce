@@ -22,7 +22,7 @@ trait ManagesItems
     /**
      * Add item(s) to the cart
      *
-     * @param  string|int|array<array<string, mixed>>  $id
+     * @param  string|int|array<array-key, mixed>  $id
      * @param  array<string, mixed>  $attributes
      * @param  array<string, mixed>|object|null  $conditions
      */
@@ -347,7 +347,7 @@ trait ManagesItems
      * anything is written (all-or-nothing), then the cart is loaded once,
      * updated in memory, and saved once with a single sync downstream.
      *
-     * @param  array<array<string, mixed>>  $items
+     * @param  array<array-key, mixed>  $items
      */
     private function addMultiple(array $items): CartCollection
     {
@@ -435,7 +435,7 @@ trait ManagesItems
     /**
      * Validate one import row's id/quantity/attributes shape.
      *
-     * @param  array<string, mixed>  $item
+     * @param  array<array-key, mixed>  $item
      * @return array{id: string, name: string|null, price: float|int|string|null, quantity: int, attributes: array<string, mixed>, conditions: array<string, mixed>|object|null, associated_model: string|object|null}
      */
     private function normalizeImportRow(array $item, int | string $index): array

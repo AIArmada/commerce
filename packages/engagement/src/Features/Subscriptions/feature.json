@@ -5,6 +5,9 @@
         "table:subscriptions"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "Actions/ManageSubscriptionsAction.php",
+        "FeatureServiceProvider.php",
+        "Models/Subscription.php",
+        "EntryPoints/Commands/MatchSubscriptionsCommand.php"
     ]
 }

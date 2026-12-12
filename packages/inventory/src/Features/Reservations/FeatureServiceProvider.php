@@ -21,6 +21,7 @@ use AIArmada\Inventory\Features\Reservations\Api\CartStockReservations;
 use AIArmada\Inventory\Features\Reservations\Api\CartStockValidation;
 use AIArmada\Inventory\Features\Reservations\Api\ReservationReconciliation;
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Cart\CartManagerWithInventory;
+use AIArmada\Inventory\Features\Reservations\EntryPoints\Console\CleanupExpiredAllocationsCommand;
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\CommitInventoryOnPayment;
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\DeductInventoryFromOrder;
 use AIArmada\Inventory\Features\Reservations\EntryPoints\Listeners\ReleaseInventoryFromOrder;
@@ -59,6 +60,10 @@ final class FeatureServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if ($this->app->runningInConsole()) {
+            $this->commands([CleanupExpiredAllocationsCommand::class]);
+        }
+
         $app = $this->app;
 
         $this->registerCartIntegration($app);

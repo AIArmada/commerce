@@ -484,17 +484,19 @@ class Promotion extends PromotionDeletionModel implements Auditable
                 $promotion->code = null;
             }
 
-            if ($promotion->conditions !== null) {
-                if (! is_array($promotion->conditions)) {
+            $conditions = $promotion->getAttribute('conditions');
+
+            if ($conditions !== null) {
+                if (! is_array($conditions)) {
                     throw new InvalidArgumentException('Promotion conditions must be an array or null.');
                 }
 
-                if ($promotion->conditions === []) {
+                if ($conditions === []) {
                     $promotion->conditions = null;
                 } else {
                     /** @var TargetingEngineInterface $targetingEngine */
                     $targetingEngine = app(TargetingEngineInterface::class);
-                    $errors = $targetingEngine->validate($promotion->conditions);
+                    $errors = $targetingEngine->validate($conditions);
 
                     if ($errors !== []) {
                         throw new InvalidArgumentException('Invalid promotion conditions: ' . implode(' | ', $errors));

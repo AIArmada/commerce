@@ -12,6 +12,10 @@ use AIArmada\Links\Contracts\LinkGateInterface;
 use AIArmada\Links\Data\LinkGateContext;
 use Illuminate\Support\Str;
 
+if (! interface_exists(LinkGateInterface::class)) {
+    return;
+}
+
 final class AffiliateLinkGate implements LinkGateInterface
 {
     public function blockedReason(LinkGateContext $link): ?string

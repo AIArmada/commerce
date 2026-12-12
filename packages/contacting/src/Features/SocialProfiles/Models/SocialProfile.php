@@ -191,11 +191,11 @@ final class SocialProfile extends Model
 
     private function applyDefaultFlags(): void
     {
-        if ($this->is_public === null) {
+        if ($this->getAttribute('is_public') === null) {
             $this->is_public = (bool) config('contacting.defaults.public_by_default', true);
         }
 
-        if ($this->is_verified === null) {
+        if ($this->getAttribute('is_verified') === null) {
             $this->is_verified = (bool) config('contacting.defaults.verified_by_default', false);
         }
     }

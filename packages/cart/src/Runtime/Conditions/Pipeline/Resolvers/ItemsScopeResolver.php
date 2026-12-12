@@ -71,7 +71,7 @@ final class ItemsScopeResolver implements ConditionScopeResolverInterface
             }
 
             $after = $this->sumTotals($totals);
-            $next = $currentAmount + $after - $before;
+            $next = $this->calculateNextAmount($currentAmount, $after, $before);
 
             if (! is_int($next)) {
                 $next = BigInteger::of($currentAmount)->plus($after)->minus($before)->toInt();
@@ -85,6 +85,11 @@ final class ItemsScopeResolver implements ConditionScopeResolverInterface
         $state->setItemTotals($totals);
 
         return $currentAmount;
+    }
+
+    private function calculateNextAmount(int $currentAmount, int $after, int $before): mixed
+    {
+        return $currentAmount + $after - $before;
     }
 
     /**
@@ -120,12 +125,6 @@ final class ItemsScopeResolver implements ConditionScopeResolverInterface
     /** @param array<int|string, int> $totals */
     private function sumTotals(array $totals): int
     {
-        $sum = array_sum($totals);
-
-        if (is_int($sum)) {
-            return $sum;
-        }
-
         $exact = BigInteger::zero();
 
         foreach ($totals as $total) {

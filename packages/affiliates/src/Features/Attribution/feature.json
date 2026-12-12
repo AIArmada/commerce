@@ -8,6 +8,14 @@
     "table:affiliate_links"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Models/AffiliateAttribution.php",
+    "Models/AffiliateLink.php",
+    "Models/AffiliateTouchpoint.php",
+    "EntryPoints/Http/ResolvePublicAffiliateReferralContext.php",
+    "EntryPoints/Listeners/VoucherIntegrationRegistrar.php",
+    "EntryPoints/Middleware/CaptureAffiliateReferralFromPath.php",
+    "EntryPoints/Middleware/HydratePublicAffiliateReferralContext.php",
+    "EntryPoints/Middleware/TrackAffiliateCookie.php"
   ]
 }

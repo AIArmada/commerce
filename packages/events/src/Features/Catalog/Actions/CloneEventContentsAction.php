@@ -60,7 +60,7 @@ final class CloneEventContentsAction
     ];
 
     /**
-     * @param  array<int, string>|null  $relations  Null clones the full blueprint; an explicit list clones only those relations.
+     * @param  array<int, mixed>|null  $relations  Null clones the full blueprint; an explicit list clones only those relations.
      * @param  array<string, mixed>  $options
      */
     public function handle(

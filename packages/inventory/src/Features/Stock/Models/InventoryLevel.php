@@ -57,7 +57,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property-read int $max_quantity
  * @property-read int $min_quantity
  * @property-read InventoryLocation $location
- * @property-read Model $inventoryable
+ * @property-read Model|null $inventoryable
  * @property-read Collection<int, RelatedInventoryAllocation> $allocations
  *
  * @method \Illuminate\Database\Eloquent\Relations\HasMany<\AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation, $this> allocations()

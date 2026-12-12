@@ -7,7 +7,11 @@ namespace AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filamen
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RevokeOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
+use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
@@ -79,7 +83,10 @@ final class CouponsRelationManager extends RelationManager
                         DateTimePicker::make('ends_at')
                             ->nullable(),
                     ])
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (array $data): void {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
+
                         $startsAt = is_string($data['starts_at'] ?? null) && $data['starts_at'] !== ''
                             ? CarbonImmutable::parse($data['starts_at'])
                             : null;
@@ -103,8 +110,18 @@ final class CouponsRelationManager extends RelationManager
                     ->icon('heroicon-o-no-symbol')
                     ->requiresConfirmation()
                     ->visible(fn (AffiliateOfferCoupon $record): bool => (bool) $record->is_active)
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (AffiliateOfferCoupon $record): void {
-                        app(RevokeOfferCoupon::class)->execute((string) $record->getKey());
+                        abort_unless(NetworkAdminAccess::allows(), 403);
+
+                        $offer = $this->getOwnerRecord();
+                        abort_unless($offer instanceof AffiliateOffer && $record->offer_id === (string) $offer->getKey() && $record->site_id === $offer->site_id, 403);
+
+                        $site = app(SitesApi::class)->findByIdUnscoped($offer->site_id);
+                        abort_unless($site !== null, 404);
+
+                        $owner = OwnerContext::fromTypeAndIdOrFail($site->ownerType, $site->ownerId);
+                        OwnerContext::withOwner($owner, fn () => app(RevokeOfferCoupon::class)->execute((string) $record->getKey()));
                     }),
             ])
             ->bulkActions([]);

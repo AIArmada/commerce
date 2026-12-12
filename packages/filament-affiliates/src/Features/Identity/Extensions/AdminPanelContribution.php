@@ -16,9 +16,9 @@ final class AdminPanelContribution implements ContributionContract
 
     public function resources(array $features): array
     {
-        return array_values(array_filter([
+        return [
             AffiliateResource::class,
-        ], static fn (?string $class): bool => $class !== null));
+        ];
     }
 
     public function pages(array $features): array

@@ -70,8 +70,8 @@ final readonly class TransferPassToHolderAction
     ): PassHolder {
         if ($newHolder instanceof PassHolder) {
             if ($newHolder->exists
-                && $newHolder->pass_id !== null
-                && (string) $newHolder->pass_id !== (string) $pass->getKey()
+                && $newHolder->getAttribute('pass_id') !== null
+                && (string) $newHolder->getAttribute('pass_id') !== (string) $pass->getKey()
             ) {
                 throw new InvalidArgumentException('The holder already belongs to a different pass.');
             }

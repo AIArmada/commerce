@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Addressing\Contracts\AddressAreaWriter;
+use AIArmada\Addressing\Contracts\AddressWriter;
+use AIArmada\Addressing\Contracts\PostalCodeWriter;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaRelationship;
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaStateLink;
@@ -421,4 +423,13 @@ it('invalidates cached hierarchy and state lookups when a containment edge is re
     expect($child->refresh()->parent_id)->toBe($parent->id)
         ->and($hierarchy->ancestorsOf($child, 'administrative'))->toBeEmpty()
         ->and(AddressAreaStateBridge::stateIdForArea($child))->toBeNull();
+});
+
+it('rejects invalid host model classes at the native writer boundaries', function (): void {
+    expect(fn () => app(AddressWriter::class)->execute([], null, modelClass: stdClass::class))
+        ->toThrow(LogicException::class, 'Configured address model must extend Address.');
+    expect(fn () => app(AddressAreaWriter::class)->handle([], modelClass: stdClass::class))
+        ->toThrow(LogicException::class, 'Configured area model must extend AddressArea.');
+    expect(fn () => app(PostalCodeWriter::class)->execute([], modelClass: stdClass::class))
+        ->toThrow(LogicException::class, 'Configured postcode model must extend PostalCode.');
 });

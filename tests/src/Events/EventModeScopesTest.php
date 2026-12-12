@@ -18,6 +18,32 @@ beforeEach(function (): void {
     config()->set('events.features.free_only.auto_issue_passes_for_free', true);
 });
 
+it('reads explicit modes through native enum casts for each catalog scope', function (): void {
+    foreach ([new Event, new EventOccurrence, new EventSession] as $scope) {
+        $scope->setRawAttributes(['pricing_mode' => 'free', 'registration_mode' => 'optional']);
+
+        expect($scope->effectivePricingMode())->toBe(PricingMode::Free)
+            ->and($scope->effectiveRegistrationMode())->toBe(RegistrationMode::Optional);
+    }
+});
+
+it('preserves fallback modes when the parent relationship is absent', function (): void {
+    config()->set('events.features.free_only.auto_derive_pricing_from_ticket_types', false);
+
+    $occurrence = new EventOccurrence;
+    $occurrence->setRelation('event', null);
+
+    $session = new EventSession;
+    $session->setRelation('event', null);
+    $session->setRelation('occurrence', null);
+
+    foreach ([$occurrence, $session] as $scope) {
+        expect($scope->effectivePricingMode())->toBe(PricingMode::Paid)
+            ->and($scope->effectiveRegistrationMode())->toBe(RegistrationMode::Required)
+            ->and($scope->shouldIssuePassesForFree())->toBeTrue();
+    }
+});
+
 describe('Event pricing mode', function (): void {
     it('returns explicit override when set', function (): void {
         $event = Event::factory()->free()->create();

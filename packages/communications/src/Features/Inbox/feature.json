@@ -4,5 +4,7 @@
     "owns": [
         "table:notification_inboxes"
     ],
-    "exports": []
+    "exports": [
+        "FeatureServiceProvider.php"
+    ]
 }

@@ -9,6 +9,7 @@ use AIArmada\AffiliateNetwork\Features\Sites\Actions\RejectSite;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\SuspendSite;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\UpdateSite;
 use AIArmada\AffiliateNetwork\Features\Sites\Actions\VerifySite;
+use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -113,4 +114,24 @@ describe('site lifecycle actions', function (): void {
         expect(fn () => OwnerContext::withOwner($other, fn (): AffiliateSite => app(SuspendSite::class)->execute($verified)))
             ->toThrow(ModelNotFoundException::class);
     });
+});
+
+it('does not report a successful prepaid balance adjustment when the native update is vetoed', function (): void {
+    config(['affiliate-network.owner.enabled' => true]);
+
+    $merchant = User::factory()->create();
+    $site = OwnerContext::withOwner($merchant, fn (): AffiliateSite => AffiliateSite::factory()
+        ->forOwner($merchant)
+        ->create(['prepaid_balance_minor' => 1000]));
+
+    $api = app(SitesApi::class);
+
+    expect($api->adjustPrepaidBalance($site->id, 500))->toBe(1500);
+
+    AffiliateSite::saving(static fn (): bool => false);
+
+    expect(fn (): int => $api->adjustPrepaidBalance($site->id, 250))
+        ->toThrow(RuntimeException::class, 'Merchant prepaid balance update was cancelled.');
+
+    expect(OwnerContext::withOwner($merchant, fn (): ?int => $site->fresh()->prepaid_balance_minor))->toBe(1500);
 });

@@ -26,9 +26,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 it('serializes sibling session bookings against the last occurrence place on PostgreSQL', function (): void {
-    if (getenv('EVENTS_POSTGRES_CONCURRENCY') !== 'true') {
-        $this->markTestSkipped('Set EVENTS_POSTGRES_CONCURRENCY=true with PostgreSQL DB_* settings.');
-    }
+    expect(getenv('EVENTS_POSTGRES_CONCURRENCY'))->toBe('true');
 
     $originalConnection = DB::getDefaultConnection();
     $schema = 'events_test_' . bin2hex(random_bytes(8));
@@ -117,9 +115,7 @@ it('serializes sibling session bookings against the last occurrence place on Pos
 });
 
 it('serializes language and facility replacements and deletion guards on PostgreSQL', function (): void {
-    if (getenv('EVENTS_POSTGRES_CONCURRENCY') !== 'true') {
-        $this->markTestSkipped('Set EVENTS_POSTGRES_CONCURRENCY=true with PostgreSQL DB_* settings.');
-    }
+    expect(getenv('EVENTS_POSTGRES_CONCURRENCY'))->toBe('true');
 
     $originalConnection = DB::getDefaultConnection();
     $schema = 'events_sync_' . bin2hex(random_bytes(8));
@@ -280,9 +276,7 @@ it('serializes language and facility replacements and deletion guards on Postgre
 });
 
 it('serializes attendance checkout and cancellation in both orderings on PostgreSQL', function (): void {
-    if (getenv('EVENTS_POSTGRES_CONCURRENCY') !== 'true') {
-        $this->markTestSkipped('Set EVENTS_POSTGRES_CONCURRENCY=true with PostgreSQL DB_* settings.');
-    }
+    expect(getenv('EVENTS_POSTGRES_CONCURRENCY'))->toBe('true');
 
     $originalConnection = DB::getDefaultConnection();
     $schema = 'events_attendance_' . bin2hex(random_bytes(8));
@@ -382,9 +376,7 @@ it('serializes attendance checkout and cancellation in both orderings on Postgre
 });
 
 it('serializes event status locks and cancellation in both orderings on PostgreSQL', function (): void {
-    if (getenv('EVENTS_POSTGRES_CONCURRENCY') !== 'true') {
-        $this->markTestSkipped('Set EVENTS_POSTGRES_CONCURRENCY=true with PostgreSQL DB_* settings.');
-    }
+    expect(getenv('EVENTS_POSTGRES_CONCURRENCY'))->toBe('true');
 
     $originalConnection = DB::getDefaultConnection();
     $schema = 'events_status_' . bin2hex(random_bytes(8));

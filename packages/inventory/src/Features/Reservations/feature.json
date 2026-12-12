@@ -7,6 +7,10 @@
         "table:inventory_allocations"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "Facades/InventoryAllocation.php",
+        "FeatureServiceProvider.php",
+        "Models/InventoryAllocation.php",
+        "Persistence/CheckoutReservationService.php",
+        "Persistence/InventoryAllocationService.php"
     ]
 }

@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $owner_id
  * @property string $reference
  * @property int $quantity
- * @property string $state
+ * @property string $status
  * @property string|null $order_id
  * @property CarbonImmutable $expires_at
  * @property-read CapacityPool $pool

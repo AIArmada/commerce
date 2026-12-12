@@ -5,6 +5,7 @@
     "table:event_search_documents"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "FeatureServiceProvider.php",
+    "Actions/IndexEventSearchTargetAction.php"
   ]
 }

@@ -53,7 +53,7 @@ final readonly class RewardBenefitRecoveryQuery implements RewardBenefitRecovery
         $snapshots = [];
 
         foreach ($consumed as $grant) {
-            $item = $grant->item;
+            $item = $grant->getRelationValue('item');
 
             if (! $item instanceof RewardBenefitItem) {
                 throw new InvalidArgumentException('Consumed benefit grant is missing its frozen catalog item.');
@@ -85,7 +85,7 @@ final readonly class RewardBenefitRecoveryQuery implements RewardBenefitRecovery
 
     private function assertItemInScope(RewardBenefitGrant $grant): void
     {
-        $item = $grant->item;
+        $item = $grant->getRelationValue('item');
 
         if (! $item instanceof RewardBenefitItem) {
             throw new InvalidArgumentException('Benefit grant is missing its frozen catalog item.');

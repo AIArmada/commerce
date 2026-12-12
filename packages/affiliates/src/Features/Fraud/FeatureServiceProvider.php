@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Fraud\Api\FraudApi;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudReviewApi;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalReader;
 use AIArmada\Affiliates\Features\Fraud\Queries\FraudSignalQuery;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\ServiceProvider;
 
 final class FeatureServiceProvider extends ServiceProvider
@@ -30,5 +31,12 @@ final class FeatureServiceProvider extends ServiceProvider
             Extensions\ConversionVelocityRule::class,
             Extensions\FastConversionRule::class,
         ], 'affiliates.fraud_rule');
+    }
+
+    public function boot(): void
+    {
+        Relation::morphMap([
+            'affiliate_fraud_signal' => Models\AffiliateFraudSignal::class,
+        ]);
     }
 }

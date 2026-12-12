@@ -28,7 +28,7 @@ jobs:
     outputs:
       php: ${{ steps.filter.outputs.php == 'true' || steps.filter.outputs.dune_assets == 'true' }}
       tests: ${{ steps.filter.outputs.tests }}
-      affiliates_pdf: ${{ steps.filter.outputs.affiliates_pdf }}
+      affiliates_pdf: ${{ steps.filter.outputs.affiliates_pdf == 'true' || steps.packages.outputs.affiliates_pdf == 'true' }}
       composer_changed: ${{ steps.filter.outputs.composer_files }}
       vendor_cache_hit: ${{ steps.vendor-cache-check.outputs.cache-hit || 'false' }}
       core: ${{ steps.filter.outputs.core == 'true' || steps.filter.outputs.dune_assets == 'true' }}
@@ -251,6 +251,8 @@ jobs:
           echo "scope_mode=$mode" >> "$GITHUB_OUTPUT"
           postgres_needed=$(jq -r '.affected_packages | if . == "all" then true else any(.[]; IN("affiliates", "cart", "checkout", "communications", "orders", "signals", "membership", "engagement", "references", "persons", "addressing", "referrals", "events", "rewards")) end' <<< "$scope")
           echo "postgres_needed=$postgres_needed" >> "$GITHUB_OUTPUT"
+          affiliates_pdf=$(jq -r '.affected_packages | if . == "all" then true else any(.[]; IN("affiliates", "filament-affiliates")) end' <<< "$scope")
+          echo "affiliates_pdf=$affiliates_pdf" >> "$GITHUB_OUTPUT"
           {
             echo '### CI verification scope'
             echo '| Field | Value |'
@@ -280,6 +282,7 @@ jobs:
         run: |
           bash -n .github/scripts/configure-postgres-tests.sh
           bash -n .github/scripts/test-events-isolated.sh
+          bash -n .github/scripts/test-shipping-isolated.sh
           python3 -m py_compile .github/scripts/resolve-affected-packages.py .github/scripts/shard-pest-by-timing.py .github/scripts/test-ci-selection.py
           python3 .github/scripts/test-ci-selection.py
 
@@ -505,6 +508,14 @@ jobs:
           status=0
           vendor/bin/dune diagnose --json > dune-diagnostics.json || status=$?
           jq '{status, scope, checks, blockers, violations, unknowns, total_findings}' dune-diagnostics.json
+          jq -r '
+            "### Dune findings by rule",
+            "",
+            "| Engine | Classification | Rule | Entries | Unique IDs |",
+            "| --- | --- | --- | ---: | ---: |",
+            (.findings | group_by([.engine, .classification, .rule]) | sort_by(-length)[] |
+              "| \(.[0].engine) | \(.[0].classification) | \(.[0].rule) | \(length) | \(map(.id) | unique | length) |")
+          ' dune-diagnostics.json >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
       - name: Upload Dune diagnostic evidence
         if: always() && !cancelled()
@@ -513,10 +524,6 @@ jobs:
           name: dune-diagnostics
           path: dune-diagnostics.json
           if-no-files-found: error
-      - name: Report outstanding conformance
-        if: failure()
-        run: |
-          echo 'Native Dune conformance remains outstanding under issue #116. This check reports its actual failure independently of substitution CI.' >> "$GITHUB_STEP_SUMMARY"
 
   tests:
     name: Pest - Shard ${{ matrix.shard }}
@@ -597,7 +604,7 @@ jobs:
           start=$SECONDS
           status=0
           echo "Pest workers=auto; runner CPUs=$(nproc); files=${#test_files[@]}"
-          vendor/bin/pest --no-tia --colors=always --parallel --configuration "$shard_config" --log-junit "$RUNNER_TEMP/pest-results.xml" || status=$?
+          vendor/bin/pest --no-tia --colors=always --parallel --exclude-group=affiliate-pdf --fail-on-skipped --fail-on-risky --configuration "$shard_config" --log-junit "$RUNNER_TEMP/pest-results.xml" || status=$?
           printf '### Pest shard %s/%s\n\n- Workers: auto\n- Files: %s\n- Elapsed: %s seconds\n- Exit code: %s\n' "$SHARD" "$total" "${#test_files[@]}" "$((SECONDS - start))" "$status" >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
       - name: Upload shard timing data
@@ -761,9 +768,11 @@ jobs:
         if: ${{ needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'addressing') }}
         env:
           ADDRESSING_SPATIAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/commerce_test
-        run: vendor/bin/pest --no-tia --fail-on-skipped tests/src/Addressing/Support/SpatialLocationTest.php
-      - name: Provision isolated rewards race database
-        if: ${{ needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'rewards') }}
+        run: |
+          mapfile -t spatial_tests < <(python3 .github/scripts/shard-pest-by-timing.py isolated-spatial)
+          vendor/bin/pest --no-tia --fail-on-skipped --fail-on-risky "${spatial_tests[@]}"
+      - name: Provision isolated rewards and cash-post race database
+        if: ${{ needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'rewards') || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'affiliates') }}
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
@@ -788,6 +797,11 @@ jobs:
           SIGNALS_ENGINE_PGSQL_USER: postgres
           SIGNALS_ENGINE_PGSQL_PASSWORD: postgres
           REWARDS_ENGINE_PGSQL_PASSWORD: postgres
+          CASH_POST_ENABLED: '1'
+          ADDRESSING_RESEED_PG_HOST: 127.0.0.1
+          ADDRESSING_RESEED_PG_DATABASE: commerce_test
+          ADDRESSING_RESEED_PG_USERNAME: postgres
+          ADDRESSING_RESEED_PG_PASSWORD: postgres
           EVENTS_POSTGRES_CONCURRENCY: 'true'
         run: |
           should_run() {
@@ -797,16 +811,14 @@ jobs:
             local parallelism="$1"
             shift
             if (( $# == 0 )); then return 0; fi
-            printf '%s\0' "$@" | xargs -0 -r -P "$parallelism" -n 1 vendor/bin/pest --no-tia --fail-on-skipped
+            printf '%s\0' "$@" | xargs -0 -r -P "$parallelism" -n 1 vendor/bin/pest --no-tia --fail-on-skipped --fail-on-risky
           }
           status=0
           isolated=()
-          if should_run affiliates; then isolated+=("tests/src/Affiliates/Engine"); fi
-          if should_run cart; then isolated+=("tests/src/Cart/Feature/Engine"); fi
-          if should_run checkout; then isolated+=("tests/src/Checkout/Engine"); fi
-          if should_run communications; then isolated+=("tests/src/Communications/Engine"); fi
-          if should_run orders; then isolated+=("tests/src/Orders/Engine"); fi
-          if should_run signals; then isolated+=("tests/src/Signals/Feature/Engine"); fi
+          selected_isolated=$(python3 .github/scripts/shard-pest-by-timing.py isolated-engines "$AFFECTED_PACKAGES") || exit 1
+          if [[ -n "$selected_isolated" ]]; then
+            mapfile -t isolated <<< "$selected_isolated"
+          fi
           run_group 3 "${isolated[@]}" || status=1
 
           rewards=()
@@ -836,6 +848,14 @@ jobs:
       - name: Verify Events without optional Commerce packages
         if: ${{ !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'events')) }}
         run: bash .github/scripts/test-events-isolated.sh
+      - name: Verify Shipping without Orders
+        if: ${{ !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'shipping')) }}
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          DB_DATABASE: shipping_isolated_test
+        run: |
+          docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d postgres -c 'CREATE DATABASE shipping_isolated_test'
+          bash .github/scripts/test-shipping-isolated.sh
 
   affiliate-pdf:
     needs: [changes, dependencies]
@@ -904,17 +924,16 @@ jobs:
         run: bash .github/scripts/configure-postgres-tests.sh
       - name: Verify real affiliate PDFs
         env:
-          AFFILIATE_REAL_PDF_TEST: '1'
           ENGAGEMENT_POSTGRES_CONCURRENCY: 'true'
           EVENTS_POSTGRES_CONCURRENCY: 'true'
           ORDERS_POSTGRES_FULFILLMENT_CONCURRENCY: 'true'
         run: |
-          vendor/bin/pest --no-tia tests/src/Affiliates/Unit/SpatieTaxWorksheetWriterTest.php --filter='renders a real private tax worksheet'
-          vendor/bin/pest --no-tia tests/src/FilamentAffiliates/Unit/PayoutExportServiceTest.php --filter='renders a real private affiliate payout PDF'
+          vendor/bin/pest --no-tia --fail-on-skipped --fail-on-risky --group=affiliate-pdf tests/src/Affiliates/Unit/SpatieTaxWorksheetWriterTest.php
+          vendor/bin/pest --no-tia --fail-on-skipped --fail-on-risky --group=affiliate-pdf tests/src/FilamentAffiliates/Unit/PayoutExportServiceTest.php
 
   ci:
     name: CI
-    needs: [changes, workflow-lint, dependencies, static-analysis, dune-architecture, dune-consumer-proof, tests, affiliate-pdf, postgres-integration, geography-full-scale]
+    needs: [changes, workflow-lint, dependencies, static-analysis, dune-architecture, dune-conformance, dune-consumer-proof, tests, affiliate-pdf, postgres-integration, geography-full-scale]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

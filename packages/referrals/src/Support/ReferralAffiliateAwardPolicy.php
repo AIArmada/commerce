@@ -15,6 +15,10 @@ use AIArmada\Referrals\Persistence\ReferralRewardContextMapper;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
+if (! interface_exists(AffiliateAwardPolicy::class)) {
+    return;
+}
+
 final class ReferralAffiliateAwardPolicy implements AffiliateAwardPolicy
 {
     public function __construct(private readonly ReferralProgramGuard $guard, private readonly ReferralAffiliateResolver $affiliateResolver) {}
@@ -27,10 +31,6 @@ final class ReferralAffiliateAwardPolicy implements AffiliateAwardPolicy
 
         $inviteId = $matches[1];
         $side = ReferralRewardSide::tryFrom($matches[2]);
-
-        if ($side === null) {
-            return AffiliateAwardDecision::deny('Referral award side is invalid.');
-        }
 
         return DB::connection($recipient->connectionName)->transaction(function () use ($recipient, $proposal, $inviteId, $side): AffiliateAwardDecision {
             try {

@@ -274,7 +274,7 @@ final class VouchersAdapter implements DiscountProvider
         }
 
         $normalized = array_filter(array_map(
-            static fn (mixed $code): ?string => is_string($code) && mb_trim($code) !== '' ? mb_trim($code) : null,
+            static fn (string $code): ?string => mb_trim($code) !== '' ? mb_trim($code) : null,
             $codes,
         ));
 

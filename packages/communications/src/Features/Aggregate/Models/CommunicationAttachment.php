@@ -24,11 +24,11 @@ use InvalidArgumentException;
  * @property string|null $content_id
  * @property string|null $attachable_type
  * @property string|null $attachable_id
- * @property string $storage_disk
- * @property string $storage_path
+ * @property string|null $storage_disk
+ * @property string|null $storage_path
  * @property string $filename
- * @property string $mime_type
- * @property int $size_bytes
+ * @property string|null $mime_type
+ * @property int|null $size_bytes
  * @property string|null $checksum
  * @property string|null $inline_content_id
  * @property array<string, mixed>|null $metadata
@@ -108,43 +108,49 @@ final class CommunicationAttachment extends Model
 
     private static function validateStorage(CommunicationAttachment $attachment): void
     {
-        if (! is_string($attachment->filename) || mb_trim($attachment->filename) === '') {
+        $filename = $attachment->getAttribute('filename');
+        $disk = $attachment->getAttribute('storage_disk');
+        $path = $attachment->getAttribute('storage_path');
+        $mime = $attachment->getAttribute('mime_type');
+        $size = $attachment->getAttribute('size_bytes');
+
+        if (! is_string($filename) || mb_trim($filename) === '') {
             throw new InvalidArgumentException('Attachment filename must not be empty.');
         }
 
-        if ($attachment->storage_disk !== null) {
-            if (! is_string($attachment->storage_disk) || mb_trim($attachment->storage_disk) === '') {
+        if ($disk !== null) {
+            if (! is_string($disk) || mb_trim($disk) === '') {
                 throw new InvalidArgumentException('Attachment storage disk must not be empty.');
             }
 
             $allowedDisks = config('communications.attachments.allowed_disks');
 
-            if (is_array($allowedDisks) && $allowedDisks !== [] && ! in_array($attachment->storage_disk, $allowedDisks, true)) {
+            if (is_array($allowedDisks) && $allowedDisks !== [] && ! in_array($disk, $allowedDisks, true)) {
                 throw new InvalidArgumentException(
-                    "Attachment storage disk [{$attachment->storage_disk}] is not allowed.",
+                    "Attachment storage disk [{$disk}] is not allowed.",
                 );
             }
         }
 
-        if ($attachment->storage_path !== null) {
-            if (! is_string($attachment->storage_path) || mb_trim($attachment->storage_path) === '') {
+        if ($path !== null) {
+            if (! is_string($path) || mb_trim($path) === '') {
                 throw new InvalidArgumentException('Attachment storage path must not be empty.');
             }
 
             if (
-                str_contains($attachment->storage_path, '..')
-                || str_starts_with($attachment->storage_path, '/')
-                || str_starts_with($attachment->storage_path, '\\')
-                || preg_match('/[\x00-\x1F\x7F]/', $attachment->storage_path) === 1
-                || (bool) preg_match('/^[A-Za-z]:[\\\\\/]/', $attachment->storage_path)
-                || str_contains($attachment->storage_path, '://')
+                str_contains($path, '..')
+                || str_starts_with($path, '/')
+                || str_starts_with($path, '\\')
+                || preg_match('/[\x00-\x1F\x7F]/', $path) === 1
+                || (bool) preg_match('/^[A-Za-z]:[\\\\\/]/', $path)
+                || str_contains($path, '://')
             ) {
                 throw new InvalidArgumentException('Attachment storage path must be a relative path without traversal.');
             }
         }
 
-        if ($attachment->mime_type !== null) {
-            if (! is_string($attachment->mime_type) || preg_match('/^[\w.+-]+\/[\w.+-]+$/', $attachment->mime_type) !== 1) {
+        if ($mime !== null) {
+            if (! is_string($mime) || preg_match('/^[\w.+-]+\/[\w.+-]+$/', $mime) !== 1) {
                 throw new InvalidArgumentException('Attachment mime type must be a valid type/subtype value.');
             }
 
@@ -152,18 +158,18 @@ final class CommunicationAttachment extends Model
 
             if (
                 is_array($allowedMimes) && $allowedMimes !== []
-                && ! in_array(mb_strtolower($attachment->mime_type), array_map(static fn (mixed $mime): string => mb_strtolower((string) $mime), $allowedMimes), true)
+                && ! in_array(mb_strtolower($mime), array_map(static fn (mixed $mime): string => mb_strtolower((string) $mime), $allowedMimes), true)
             ) {
                 throw new InvalidArgumentException(
-                    "Attachment mime type [{$attachment->mime_type}] is not allowed.",
+                    "Attachment mime type [{$mime}] is not allowed.",
                 );
             }
         }
 
-        if ($attachment->size_bytes !== null) {
+        if ($size !== null) {
             $maxSize = max(0, (int) config('communications.attachments.max_size_bytes', 10485760));
 
-            if ($attachment->size_bytes < 0 || $attachment->size_bytes > $maxSize) {
+            if ($size < 0 || $size > $maxSize) {
                 throw new InvalidArgumentException(
                     "Attachment size must be between 0 and {$maxSize} bytes.",
                 );

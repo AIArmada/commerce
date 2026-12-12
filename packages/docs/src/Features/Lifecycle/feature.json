@@ -8,6 +8,8 @@
         "table:docs_einvoice_submissions"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/DocEInvoiceSubmission.php",
+        "Models/DocStatusHistory.php"
     ]
 }

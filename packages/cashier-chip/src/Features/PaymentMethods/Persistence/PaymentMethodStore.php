@@ -16,6 +16,8 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use LogicException;
+use RuntimeException;
 
 final class PaymentMethodStore implements PaymentMethodStoreInterface
 {
@@ -109,7 +111,9 @@ final class PaymentMethodStore implements PaymentMethodStoreInterface
                 $paymentMethod->is_default ??= false;
             }
 
-            $paymentMethod->save();
+            if (! $paymentMethod->save()) {
+                throw new RuntimeException('Payment method save was cancelled.');
+            }
 
             return $this->toData($paymentMethod->refresh());
         });
@@ -134,7 +138,9 @@ final class PaymentMethodStore implements PaymentMethodStoreInterface
             $this->queryForBillable($billable)->where('is_default', true)->whereKeyNot($paymentMethod->getKey())->update(['is_default' => false]);
 
             $paymentMethod->is_default = true;
-            $paymentMethod->save();
+            if (! $paymentMethod->save()) {
+                throw new RuntimeException('Payment method save was cancelled.');
+            }
 
             return $this->toData($paymentMethod->refresh());
         });
@@ -157,14 +163,18 @@ final class PaymentMethodStore implements PaymentMethodStoreInterface
             }
 
             $wasDefault = $paymentMethod->is_default;
-            $paymentMethod->delete();
+            if (! $paymentMethod->delete()) {
+                throw new RuntimeException('Payment method deletion was cancelled.');
+            }
 
             if ($wasDefault) {
                 $nextPaymentMethod = $this->queryForBillable($billable)->orderByDesc('created_at')->first();
 
                 if ($nextPaymentMethod instanceof StoredPaymentMethod) {
                     $nextPaymentMethod->is_default = true;
-                    $nextPaymentMethod->save();
+                    if (! $nextPaymentMethod->save()) {
+                        throw new RuntimeException('Payment method save was cancelled.');
+                    }
                 }
             }
         });
@@ -208,7 +218,12 @@ final class PaymentMethodStore implements PaymentMethodStoreInterface
 
     private function lockBillable(Model $billable): void
     {
-        $billable->newQuery()->whereKey($billable->getKey())->lockForUpdate()->firstOrFail();
+        if ($billable->getConnection() !== (new StoredPaymentMethod)->getConnection()) {
+            throw new LogicException('Payment method writes require a shared database connection.');
+        }
+
+        $locked = $billable->newQuery()->whereKey($billable->getKey())->lockForUpdate()->firstOrFail();
+        $this->assertBillableWriteAllowed($locked);
     }
 
     /**
@@ -239,7 +254,7 @@ final class PaymentMethodStore implements PaymentMethodStoreInterface
 
     private function tokenMatches(StoredPaymentMethod $paymentMethod, string $recurringToken): bool
     {
-        $stored = $paymentMethod->recurring_token;
+        $stored = $paymentMethod->getAttribute('recurring_token');
 
         if (! is_string($stored) || $stored === '' || $recurringToken === '') {
             return false;

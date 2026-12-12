@@ -29,13 +29,13 @@ final class ScheduleCountryTaxRateCommand extends Command
             return self::FAILURE;
         }
 
-        $country = $this->argument('country');
-        $zone = $this->argument('zone');
-        $class = $this->argument('class');
-        $rateId = $this->argument('rate-id');
-        $rate = $this->argument('expected-rate');
-        $newRate = $this->argument('expected-new-rate');
-        $from = $this->argument('effective-from');
+        $country = $this->input->getArgument('country');
+        $zone = $this->input->getArgument('zone');
+        $class = $this->input->getArgument('class');
+        $rateId = $this->input->getArgument('rate-id');
+        $rate = $this->input->getArgument('expected-rate');
+        $newRate = $this->input->getArgument('expected-new-rate');
+        $from = $this->input->getArgument('effective-from');
         $global = (bool) $this->option('global');
         $ownerType = $this->option('owner-type');
         $ownerId = $this->option('owner-id');

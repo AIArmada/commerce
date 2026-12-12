@@ -8,6 +8,17 @@
         "table:reward_benefit_stock_buckets"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/RewardBenefitGrant.php",
+        "Models/RewardBenefitItem.php",
+        "Actions/CancelRewardBenefitGrantAction.php",
+        "Actions/ConsumeRewardBenefitAction.php",
+        "Actions/CreateRewardBenefitItemAction.php",
+        "Actions/ExpireRewardBenefitGrantAction.php",
+        "Actions/FulfillRewardBenefitAction.php",
+        "Actions/RecordRewardBenefitRecallAction.php",
+        "Actions/RetireRewardBenefitItemAction.php",
+        "Actions/RevokeRewardBenefitGrantAction.php",
+        "Models/RewardBenefitStockBucket.php"
     ]
 }

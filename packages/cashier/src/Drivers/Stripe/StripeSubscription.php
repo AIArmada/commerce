@@ -238,7 +238,7 @@ class StripeSubscription implements SubscriptionContract
 
     private function assertOwnerInScope(): void
     {
-        $owner = $this->subscription->owner;
+        $owner = $this->subscription->getRelationValue('owner');
 
         if (! $owner instanceof BillableContract) {
             throw new AuthorizationException('Subscription has no owner to authorize.');

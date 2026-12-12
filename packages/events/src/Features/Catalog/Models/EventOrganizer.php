@@ -120,7 +120,7 @@ final class EventOrganizer extends Model implements CanBeInvolvedInEvents, HasMe
             return null;
         }
 
-        $value = $contactMethod->normalized_value ?? $contactMethod->value;
+        $value = $contactMethod->getAttribute('normalized_value') ?? $contactMethod->getAttribute('value');
 
         if (! is_string($value)) {
             return null;

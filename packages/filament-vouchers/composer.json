@@ -16,7 +16,10 @@
     "suggest": {
         "aiarmada/affiliates": "Optional integration",
         "aiarmada/cart": "Optional integration",
-        "aiarmada/filament-cart": "Enables deep linking from voucher usage records to cart snapshots"
+        "aiarmada/filament-cart": "Enables deep linking from voucher usage records to cart snapshots",
+        "aiarmada/filament-affiliates": "Provides optional affiliate program administration links.",
+        "aiarmada/promotions": "Displays promotion source information.",
+        "aiarmada/orders": "Resolves order numbers for voucher usage reporting."
     },
     "autoload": {
         "psr-4": {

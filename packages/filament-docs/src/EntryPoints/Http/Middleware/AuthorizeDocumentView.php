@@ -82,10 +82,6 @@ final class AuthorizeDocumentView
             throw new NotFoundHttpException('Document not found.');
         }
 
-        if (! $doc instanceof Doc) {
-            throw new NotFoundHttpException('Document not found.');
-        }
-
         return $doc;
     }
 }

@@ -10,7 +10,7 @@ final readonly class WorkflowConditions
 {
     /**
      * @param  array<string, mixed>  $attributes
-     * @param  array<string, mixed>  $conditions
+     * @param  array<array-key, mixed>  $conditions
      */
     public static function matches(array $attributes, array $conditions): bool
     {

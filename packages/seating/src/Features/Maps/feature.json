@@ -8,6 +8,14 @@
         "store:seating.layout"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "Actions/DeleteSeatMap.php",
+        "Actions/SaveSeatMap.php",
+        "FeatureServiceProvider.php",
+        "Models/Seat.php",
+        "Models/SeatMap.php",
+        "Models/SeatSection.php",
+        "Queries/ResolveSeatMapForHostAction.php",
+        "Actions/CreateAdmissionSeatMap.php",
+        "Actions/ManageSeatMapAttachment.php"
     ]
 }

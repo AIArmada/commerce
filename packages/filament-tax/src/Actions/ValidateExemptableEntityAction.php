@@ -7,7 +7,6 @@ namespace AIArmada\FilamentTax\Actions;
 use AIArmada\Tax\Queries\ExemptableEntityQuery;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Str;
 
@@ -28,7 +27,7 @@ final readonly class ValidateExemptableEntityAction
 
         $class = ExemptableEntityQuery::resolve($type);
 
-        if ($class === null || ! is_a($class, Model::class, true) || (! is_string($id) && ! is_int($id)) || (string) $id === '') {
+        if ($class === null || (! is_string($id) && ! is_int($id)) || (string) $id === '') {
             throw new AuthorizationException('Invalid tax exemption entity.');
         }
 
@@ -39,7 +38,7 @@ final readonly class ValidateExemptableEntityAction
             throw new AuthorizationException('Exemptable entity is not accessible in the current owner scope.');
         }
 
-        $data['exemptable_type'] = Relation::getMorphAlias($class) ?? $class;
+        $data['exemptable_type'] = Relation::getMorphAlias($class);
         $data['exemptable_id'] = $id;
 
         return $data;

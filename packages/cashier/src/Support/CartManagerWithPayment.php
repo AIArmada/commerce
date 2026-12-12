@@ -10,6 +10,10 @@ use AIArmada\Cashier\Checkout\CartCheckoutBuilder;
 use AIArmada\Cashier\GatewayManager;
 use Illuminate\Database\Eloquent\Model;
 
+if (! interface_exists(CartManagerInterface::class)) {
+    return;
+}
+
 /**
  * Cart manager decorator that adds payment/checkout capabilities.
  *

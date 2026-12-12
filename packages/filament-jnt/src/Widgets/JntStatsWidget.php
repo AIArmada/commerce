@@ -21,12 +21,12 @@ final class JntStatsWidget extends BaseWidget
     {
         $stats = app(DashboardStats::class)->calculateOrderStats();
 
-        $totalOrders = (int) ($stats['total'] ?? 0);
-        $deliveredCount = (int) ($stats['delivered'] ?? 0);
-        $inTransitCount = (int) ($stats['in_transit'] ?? 0);
-        $problemCount = (int) ($stats['problems'] ?? 0);
-        $pendingCount = (int) ($stats['pending'] ?? 0);
-        $returningCount = (int) ($stats['returns'] ?? 0);
+        $totalOrders = $stats['total'];
+        $deliveredCount = $stats['delivered'];
+        $inTransitCount = $stats['in_transit'];
+        $problemCount = $stats['problems'];
+        $pendingCount = $stats['pending'];
+        $returningCount = $stats['returns'];
 
         $deliveryRate = $totalOrders > 0
             ? round(($deliveredCount / $totalOrders) * 100, 1)

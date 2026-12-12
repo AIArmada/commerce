@@ -5,6 +5,7 @@
         "table:communication_tracking_tokens"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/CommunicationTrackingToken.php"
     ]
 }

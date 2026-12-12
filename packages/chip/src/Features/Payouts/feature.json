@@ -8,6 +8,12 @@
     "table:chip_send_webhooks"
   ],
   "exports": [
-    "FeatureServiceProvider.php"
+    "Actions/DeleteBankAccount.php",
+    "Actions/ResendPayoutWebhook.php",
+    "FeatureServiceProvider.php",
+    "Models/BankAccount.php",
+    "Models/SendInstruction.php",
+    "Actions/CreateBankAccount.php",
+    "Actions/CreateSendInstruction.php"
   ]
 }

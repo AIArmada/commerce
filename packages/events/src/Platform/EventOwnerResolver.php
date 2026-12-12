@@ -29,7 +29,7 @@ final class EventOwnerResolver
 
         $ownerClass = Relation::getMorphedModel($ownerType) ?? $ownerType;
 
-        if (! is_string($ownerClass) || ! is_a($ownerClass, Model::class, true)) {
+        if (! is_a($ownerClass, Model::class, true)) {
             return null;
         }
 

@@ -14,7 +14,7 @@ final readonly class ProductCollection implements Countable
     /** @var list<ProductData> */
     private array $items;
 
-    /** @param iterable<ProductData> $items */
+    /** @param iterable<mixed> $items */
     public function __construct(iterable $items = [])
     {
         $products = [];

@@ -471,7 +471,7 @@ final class DefaultEventCheckInService implements EventCheckInService
 
         $class = Relation::getMorphedModel($type) ?? $type;
 
-        if (! is_string($class) || ! is_a($class, Model::class, true)) {
+        if (! is_a($class, Model::class, true)) {
             throw new InvalidArgumentException(sprintf('The %s must reference an Eloquent model.', $field));
         }
 

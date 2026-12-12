@@ -232,9 +232,6 @@ class ManifestPage extends Page implements HasTable
 
         $this->getTableQuery()->chunkById(200, function ($shipments) use ($user, &$updated): void {
             foreach ($shipments as $shipment) {
-                if (! $shipment instanceof Shipment) {
-                    continue;
-                }
 
                 if (($shipment->metadata['picked_up'] ?? false) || ! $user->can('update', $shipment)) {
                     continue;

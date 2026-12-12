@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
+use AIArmada\Contacting\Support\ContactingModelReferenceGuard;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
@@ -26,7 +27,9 @@ final readonly class DeleteSocialProfilesForEntityAction
         $config = SocialProfile::ownerScopeConfig();
         $columns = new OwnerTupleColumns($config->ownerTypeColumn, $config->ownerIdColumn);
 
-        $connection->transaction(function () use ($entity, $config, $columns): void {
+        $connection->transaction(function () use ($entity, $config, $columns, $connection): void {
+            app(ContactingModelReferenceGuard::class)->resolveModel($entity, connection: $connection);
+
             SocialProfile::withoutOwnerScope()
                 ->where('socialable_type', $entity->getMorphClass())
                 ->where('socialable_id', $entity->getKey())
@@ -65,11 +68,21 @@ final readonly class DeleteSocialProfilesForEntityAction
      */
     public function executeForEntities(string $morphClass, array $entityIds): void
     {
-        foreach (array_chunk($entityIds, 200) as $chunk) {
-            SocialProfile::withoutOwnerScope()
-                ->where('socialable_type', $morphClass)
-                ->whereIn('socialable_id', $chunk)
-                ->delete();
-        }
+        $connection = (new SocialProfile)->getConnection();
+
+        $connection->transaction(function () use ($morphClass, $entityIds, $connection): void {
+            $guard = app(ContactingModelReferenceGuard::class);
+            $ids = array_values(array_unique($entityIds));
+            sort($ids);
+
+            $guard->lockForCascade($morphClass, $ids, $connection);
+
+            foreach (array_chunk($ids, 200) as $chunk) {
+                SocialProfile::withoutOwnerScope()
+                    ->where('socialable_type', $morphClass)
+                    ->whereIn('socialable_id', $chunk)
+                    ->delete();
+            }
+        });
     }
 }

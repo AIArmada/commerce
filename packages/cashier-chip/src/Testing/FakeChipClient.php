@@ -22,18 +22,24 @@ use InvalidArgumentException;
  */
 class FakeChipClient
 {
+    /** @var array<string, array<string, mixed>> */
     protected array $clients = [];
 
+    /** @var array<string, array<string, mixed>> */
     protected array $purchases = [];
 
+    /** @var array<string, array<string, mixed>> */
     protected array $purchasesByKey = [];
 
+    /** @var array<string, string> */
     protected array $purchaseFingerprintsByKey = [];
 
     protected bool $pendingRefundOnce = false;
 
+    /** @var array<string, array<string, array<string, mixed>>> */
     protected array $recurringTokens = [];
 
+    /** @var array<string, array<string, mixed>> */
     protected array $webhooks = [];
 
     protected string $brandId;
@@ -48,6 +54,10 @@ class FakeChipClient
         return $this->brandId;
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
     public function createClient(array $data): array
     {
         $id = 'cli_' . Str::random(20);
@@ -84,11 +94,16 @@ class FakeChipClient
         return $client;
     }
 
+    /** @return array<string, mixed>|null */
     public function getClient(string $clientId): ?array
     {
         return $this->clients[$clientId] ?? null;
     }
 
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{results: list<array<string, mixed>>, count: int}
+     */
     public function listClients(array $filters = []): array
     {
         $clients = array_values($this->clients);
@@ -103,6 +118,10 @@ class FakeChipClient
         ];
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>|null
+     */
     public function updateClient(string $clientId, array $data): ?array
     {
         if (! isset($this->clients[$clientId])) {
@@ -120,6 +139,10 @@ class FakeChipClient
         unset($this->clients[$clientId]);
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
     public function createPurchase(array $data, ?string $idempotencyKey = null): array
     {
         $idempotencyKey ??= $data['idempotency_key'] ?? null;
@@ -229,11 +252,13 @@ class FakeChipClient
         return $value;
     }
 
+    /** @return array<string, mixed>|null */
     public function getPurchase(string $purchaseId): ?array
     {
         return $this->purchases[$purchaseId] ?? null;
     }
 
+    /** @return array<string, mixed>|null */
     public function cancelPurchase(string $purchaseId): ?array
     {
         if (! isset($this->purchases[$purchaseId])) {
@@ -256,6 +281,7 @@ class FakeChipClient
         $this->pendingRefundOnce = true;
     }
 
+    /** @return array<string, mixed>|null */
     public function refundPurchase(string $purchaseId, ?int $amount = null): ?array
     {
         if (! isset($this->purchases[$purchaseId])) {
@@ -321,6 +347,7 @@ class FakeChipClient
         ];
     }
 
+    /** @return array<string, mixed>|null */
     public function chargePurchase(string $purchaseId, string $recurringToken): ?array
     {
         if (! isset($this->purchases[$purchaseId])) {
@@ -347,6 +374,7 @@ class FakeChipClient
         return $this->purchases[$purchaseId];
     }
 
+    /** @return array<string, mixed>|null */
     public function capturePurchase(string $purchaseId, ?int $amount = null): ?array
     {
         if (! isset($this->purchases[$purchaseId])) {
@@ -360,6 +388,7 @@ class FakeChipClient
         return $this->purchases[$purchaseId];
     }
 
+    /** @return array<string, mixed>|null */
     public function releasePurchase(string $purchaseId): ?array
     {
         if (! isset($this->purchases[$purchaseId])) {
@@ -372,6 +401,7 @@ class FakeChipClient
         return $this->purchases[$purchaseId];
     }
 
+    /** @return array<string, mixed>|null */
     public function markPurchaseAsPaid(string $purchaseId, ?int $paidOn = null): ?array
     {
         if (! isset($this->purchases[$purchaseId])) {
@@ -404,25 +434,18 @@ class FakeChipClient
         }
     }
 
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{available_payment_methods: list<string>, names: array<string, string>}
+     */
     public function getPaymentMethods(array $filters = []): array
     {
         return [
-            [
-                'name' => 'fpx',
-                'logo' => 'https://example.com/fpx.png',
-                'available_banks' => [
-                    ['name' => 'Maybank', 'code' => 'MBB0228'],
-                    ['name' => 'CIMB Bank', 'code' => 'BCBB0235'],
-                    ['name' => 'Public Bank', 'code' => 'PBB0233'],
-                ],
-            ],
-            [
-                'name' => 'card',
-                'logo' => 'https://example.com/card.png',
-            ],
-            [
-                'name' => 'ewallet',
-                'logo' => 'https://example.com/ewallet.png',
+            'available_payment_methods' => ['fpx', 'visa', 'mastercard'],
+            'names' => [
+                'fpx' => 'FPX Online Banking',
+                'visa' => 'Visa',
+                'mastercard' => 'Mastercard',
             ],
         ];
     }
@@ -432,6 +455,10 @@ class FakeChipClient
         return "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0...(fake)\n-----END PUBLIC KEY-----";
     }
 
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{balance: int, currency: string, available: int, pending: int}
+     */
     public function getAccountBalance(array $filters = []): array
     {
         return [
@@ -442,6 +469,10 @@ class FakeChipClient
         ];
     }
 
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{total: int, count: int, currency: string}
+     */
     public function getAccountTurnover(array $filters = []): array
     {
         return [
@@ -451,6 +482,10 @@ class FakeChipClient
         ];
     }
 
+    /**
+     * @param  array<string, mixed>|null  $data
+     * @return array<string, mixed>
+     */
     public function addRecurringToken(string $clientId, ?array $data = null): array
     {
         $tokenId = 'tok_' . Str::random(20);
@@ -479,11 +514,13 @@ class FakeChipClient
         return $token;
     }
 
+    /** @return list<array<string, mixed>> */
     public function listClientRecurringTokens(string $clientId): array
     {
         return array_values($this->recurringTokens[$clientId] ?? []);
     }
 
+    /** @return array<string, mixed>|null */
     public function getClientRecurringToken(string $clientId, string $tokenId): ?array
     {
         return $this->recurringTokens[$clientId][$tokenId] ?? null;
@@ -494,6 +531,10 @@ class FakeChipClient
         unset($this->recurringTokens[$clientId][$tokenId]);
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
     public function createWebhook(array $data): array
     {
         $id = 'whk_' . Str::random(20);
@@ -512,11 +553,16 @@ class FakeChipClient
         return $webhook;
     }
 
+    /** @return array<string, mixed>|null */
     public function getWebhook(string $webhookId): ?array
     {
         return $this->webhooks[$webhookId] ?? null;
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>|null
+     */
     public function updateWebhook(string $webhookId, array $data): ?array
     {
         if (! isset($this->webhooks[$webhookId])) {
@@ -533,6 +579,10 @@ class FakeChipClient
         unset($this->webhooks[$webhookId]);
     }
 
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{results: list<array<string, mixed>>, count: int}
+     */
     public function listWebhooks(array $filters = []): array
     {
         return [
@@ -541,6 +591,7 @@ class FakeChipClient
         ];
     }
 
+    /** @return array<string, mixed>|null */
     public function simulatePaymentComplete(string $purchaseId, ?string $recurringToken = null): ?array
     {
         if (! isset($this->purchases[$purchaseId])) {
@@ -561,6 +612,7 @@ class FakeChipClient
         return $this->purchases[$purchaseId];
     }
 
+    /** @return array<string, mixed>|null */
     public function simulatePaymentFailure(string $purchaseId, string $reason = 'Payment declined'): ?array
     {
         if (! isset($this->purchases[$purchaseId])) {
@@ -578,16 +630,19 @@ class FakeChipClient
         return $this->purchases[$purchaseId];
     }
 
+    /** @return array<string, array<string, mixed>> */
     public function getClients(): array
     {
         return $this->clients;
     }
 
+    /** @return array<string, array<string, mixed>> */
     public function getPurchases(): array
     {
         return $this->purchases;
     }
 
+    /** @return array<string, array<string, array<string, mixed>>> */
     public function getRecurringTokens(): array
     {
         return $this->recurringTokens;
@@ -604,6 +659,7 @@ class FakeChipClient
         $this->webhooks = [];
     }
 
+    /** @param  array<array-key, mixed>  $products */
     protected function calculateTotal(array $products): int
     {
         $total = 0;

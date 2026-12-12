@@ -54,11 +54,13 @@ final class CompositeCartRevalidator
         $snapshot = is_array($session->cart_snapshot ?? null) ? $session->cart_snapshot : [];
         $snapshotItems = self::items($snapshot);
 
-        if (! is_string($session->cart_id) || mb_trim($session->cart_id) === '') {
+        $cartId = $session->getAttribute('cart_id');
+
+        if (! is_string($cartId) || mb_trim($cartId) === '') {
             return [self::ERROR_KEY => self::CONTENTS_CHANGED];
         }
 
-        $cart = $this->cartManager->getById($session->cart_id);
+        $cart = $this->cartManager->getById($cartId);
 
         if ($cart === null) {
             return [self::ERROR_KEY => self::CONTENTS_CHANGED];

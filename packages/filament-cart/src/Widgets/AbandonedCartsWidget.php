@@ -106,10 +106,6 @@ final class AbandonedCartsWidget extends BaseWidget
     {
         $items = $record->items ?? [];
 
-        if (is_string($items)) {
-            $items = json_decode($items, true) ?? [];
-        }
-
         return count($items);
     }
 

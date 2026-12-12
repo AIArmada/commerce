@@ -24,6 +24,27 @@ final class CancelCommunicationAction implements CommunicationCancellation
         $this->handle($communicationId, $reason);
     }
 
+    public function restoreCancelledStatus(Communication $communication): void
+    {
+        if (! $communication->exists || $communication->getConnection()->transactionLevel() === 0) {
+            throw new RuntimeException('Cancellation restoration requires a persisted, locked communication in a transaction.');
+        }
+
+        if (Communication::ownerScopeConfig()->enabled) {
+            OwnerWriteGuard::findOrFailForOwner(Communication::class, (string) $communication->getKey());
+        }
+
+        if ($communication->status === CommunicationStatus::Cancelled) {
+            return;
+        }
+
+        $communication->status = CommunicationStatus::Cancelled;
+
+        if (! $communication->save()) {
+            throw new RuntimeException('Communication cancellation restoration was cancelled.');
+        }
+    }
+
     public function handle(string $communicationId, ?string $reason = null): Communication
     {
         $connection = (new Communication)->getConnection();

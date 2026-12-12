@@ -252,7 +252,8 @@ class Invoice implements Arrayable, Jsonable, JsonSerializable
     {
         $renderer = app(InvoiceRenderer::class);
 
-        if ($renderer === null) {
+        /** @var mixed $renderer */
+        if (! $renderer instanceof InvoiceRenderer) {
             throw new RuntimeException(
                 'An invoice renderer is required. Please install dompdf/dompdf or configure a custom renderer.'
             );

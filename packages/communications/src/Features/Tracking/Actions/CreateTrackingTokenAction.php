@@ -65,7 +65,7 @@ final class CreateTrackingTokenAction
 
         $parts = parse_url($targetUrl);
 
-        if ($parts === false || ! isset($parts['scheme'], $parts['host']) || ! is_string($parts['host']) || $parts['host'] === '') {
+        if ($parts === false || ! isset($parts['scheme'], $parts['host']) || $parts['host'] === '') {
             throw new InvalidArgumentException('Tracking target URL must be an absolute URL with a host.');
         }
 

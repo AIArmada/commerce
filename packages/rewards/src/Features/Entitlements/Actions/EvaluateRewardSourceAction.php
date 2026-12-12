@@ -117,10 +117,6 @@ final readonly class EvaluateRewardSourceAction
         $milestoneAction = new RecordRewardMilestoneContributionAction($reader);
 
         foreach ($milestones as $definition) {
-            if (! is_array($definition)) {
-                continue;
-            }
-
             $component = RewardComponent::tryFrom((string) ($definition['reward']['type'] ?? ''));
             $key = $definition['key'] ?? null;
             $target = $definition['target_count'] ?? null;

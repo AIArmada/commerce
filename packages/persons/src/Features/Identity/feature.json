@@ -6,6 +6,12 @@
         "table:person_names"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Models/PersonName.php",
+        "Actions/CreatePersonAction.php",
+        "Actions/DeletePersonAction.php",
+        "Actions/UpdatePersonAction.php",
+        "Actions/ReorderFeaturedPersonsAction.php",
+        "Actions/SavePersonName.php"
     ]
 }

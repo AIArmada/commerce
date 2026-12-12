@@ -12,7 +12,6 @@ use AIArmada\Inventory\Features\Replenishment\Persistence\ReplenishmentService;
 use AIArmada\Inventory\Features\Reporting\Actions\ExportService;
 use AIArmada\Inventory\Features\Reporting\Queries\InventoryKpiService;
 use AIArmada\Inventory\Features\Reporting\Queries\InventoryReconciliationReport;
-use AIArmada\Inventory\Features\Reservations\EntryPoints\Console\CleanupExpiredAllocationsCommand;
 use AIArmada\Inventory\Features\Reservations\Persistence\CheckoutReservationService;
 use AIArmada\Inventory\Features\Reservations\Persistence\InventoryAllocationService;
 use AIArmada\Inventory\Features\Stock\Queries\FulfillmentLocationService;
@@ -22,7 +21,6 @@ use AIArmada\Inventory\Features\Stock\Services\InventoryService;
 use AIArmada\Inventory\Features\Traceability\Persistence\BatchService;
 use AIArmada\Inventory\Features\Traceability\Persistence\SerialService;
 use AIArmada\Inventory\Features\Traceability\Queries\SerialLookupService;
-use AIArmada\Inventory\Features\Valuation\EntryPoints\Console\CreateValuationSnapshotCommand;
 use AIArmada\Inventory\Features\Valuation\Persistence\FifoCostService;
 use AIArmada\Inventory\Features\Valuation\Persistence\StandardCostService;
 use AIArmada\Inventory\Features\Valuation\Persistence\ValuationService;
@@ -38,11 +36,7 @@ final class InventoryServiceProvider extends PackageServiceProvider
             ->name('inventory')
             ->hasConfigFile()
             ->runsMigrations()
-            ->discoversMigrations()
-            ->hasCommands([
-                CleanupExpiredAllocationsCommand::class,
-                CreateValuationSnapshotCommand::class,
-            ]);
+            ->discoversMigrations();
     }
 
     public function packageRegistered(): void

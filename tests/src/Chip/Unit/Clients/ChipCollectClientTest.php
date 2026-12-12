@@ -5,20 +5,12 @@ declare(strict_types=1);
 use AIArmada\Chip\Drivers\ChipCollectClient;
 use AIArmada\Chip\Exceptions\ChipApiException;
 use AIArmada\Chip\Exceptions\ChipRateLimitException;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
-
-function chipSkipWhenRfc850BoundaryUnreachable(): void
-{
-    $nowYear = (int) (new DateTimeImmutable('now', new DateTimeZone('GMT')))->format('Y');
-
-    if ($nowYear + 50 >= intdiv($nowYear, 100) * 100 + 100) {
-        test()->markTestSkipped('RFC 850 fifty-year boundary unreachable from this decade.');
-    }
-}
 
 beforeEach(function (): void {
     $this->client = new ChipCollectClient(
@@ -108,6 +100,14 @@ describe('ChipCollectClient Request Methods', function (): void {
 });
 
 describe('ChipCollectClient Error Handling', function (): void {
+    beforeEach(function (): void {
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-01-01 00:00:00', 'GMT'));
+    });
+
+    afterEach(function (): void {
+        CarbonImmutable::setTestNow();
+    });
+
     it('throws ChipApiException on 400 error', function (): void {
         Http::fake(['*' => Http::response(['error' => 'Bad Request'], 400)]);
 
@@ -233,15 +233,14 @@ describe('ChipCollectClient Error Handling', function (): void {
         Http::fake(['*' => Http::response(
             ['error' => 'Too Many Requests'],
             429,
-            ['Retry-After' => gmdate('D, d M Y H:i:s', time() + 3600) . ' GMT']
+            ['Retry-After' => gmdate('D, d M Y H:i:s', CarbonImmutable::now('GMT')->getTimestamp() + 3600) . ' GMT']
         )]);
 
         try {
             $this->client->post('/test', ['key' => 'value']);
             $this->fail('Expected ChipRateLimitException to be thrown');
         } catch (ChipRateLimitException $e) {
-            expect($e->getRetryAfter())->toBeGreaterThanOrEqual(3590)
-                ->and($e->getRetryAfter())->toBeLessThanOrEqual(3600);
+            expect($e->getRetryAfter())->toBe(3600);
         }
     });
 
@@ -285,24 +284,22 @@ describe('ChipCollectClient Error Handling', function (): void {
             ['Retry-After' => 'Sunday, 30-Jun-75 12:00:00 GMT']
         )]);
 
-        $expected = (new DateTimeImmutable('2075-06-30 12:00:00 GMT'))->getTimestamp() - time();
+        $expected = (new DateTimeImmutable('2075-06-30 12:00:00 GMT'))->getTimestamp() - CarbonImmutable::now('GMT')->getTimestamp();
 
         try {
             $this->client->post('/test', ['key' => 'value']);
             $this->fail('Expected ChipRateLimitException to be thrown');
         } catch (ChipRateLimitException $e) {
-            expect($e->getRetryAfter())->toBeGreaterThanOrEqual($expected - 10)
-                ->and($e->getRetryAfter())->toBeLessThanOrEqual($expected);
+            expect($e->getRetryAfter())->toBe($expected);
         }
     });
 
-    it('maps an RFC 850 date a day past fifty years ahead to the past century', function (): void {
+    it('maps an RFC 850 date a day past fifty years ahead to the past century', function (string $year): void {
         config(['chip.http.rate_limit.enabled' => false]);
 
-        chipSkipWhenRfc850BoundaryUnreachable();
-
-        $over = new DateTimeImmutable('now', new DateTimeZone('GMT'));
-        $over = $over->modify('+50 years')->modify('+1 day');
+        $now = CarbonImmutable::parse($year . '-06-15 12:00:00', 'GMT');
+        CarbonImmutable::setTestNow($now);
+        $over = $now->modify('+50 years')->modify('+1 day');
 
         Http::fake(['*' => Http::response(
             ['error' => 'Too Many Requests'],
@@ -316,15 +313,14 @@ describe('ChipCollectClient Error Handling', function (): void {
         } catch (ChipRateLimitException $e) {
             expect($e->getRetryAfter())->toBe(0);
         }
-    });
+    })->with(['2026', '2076']);
 
-    it('keeps an RFC 850 date a day short of fifty years ahead in the current century', function (): void {
+    it('keeps an RFC 850 date a day short of fifty years ahead across century boundaries', function (string $year): void {
         config(['chip.http.rate_limit.enabled' => false]);
 
-        chipSkipWhenRfc850BoundaryUnreachable();
-
-        $under = new DateTimeImmutable('now', new DateTimeZone('GMT'));
-        $under = $under->modify('+50 years')->modify('-1 day');
+        $now = CarbonImmutable::parse($year . '-06-15 12:00:00', 'GMT');
+        CarbonImmutable::setTestNow($now);
+        $under = $now->modify('+50 years')->modify('-1 day');
 
         Http::fake(['*' => Http::response(
             ['error' => 'Too Many Requests'],
@@ -332,16 +328,15 @@ describe('ChipCollectClient Error Handling', function (): void {
             ['Retry-After' => $under->format('l, d-M-y H:i:s') . ' GMT']
         )]);
 
-        $expected = $under->getTimestamp() - time();
+        $expected = $under->getTimestamp() - $now->getTimestamp();
 
         try {
             $this->client->post('/test', ['key' => 'value']);
             $this->fail('Expected ChipRateLimitException to be thrown');
         } catch (ChipRateLimitException $e) {
-            expect($e->getRetryAfter())->toBeGreaterThanOrEqual($expected - 10)
-                ->and($e->getRetryAfter())->toBeLessThanOrEqual($expected);
+            expect($e->getRetryAfter())->toBe($expected);
         }
-    });
+    })->with(['2026', '2076']);
 
     it('rejects an IMF-fixdate Retry-After with a mismatched weekday', function (): void {
         config(['chip.http.rate_limit.enabled' => false]);

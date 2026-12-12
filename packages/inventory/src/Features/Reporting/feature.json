@@ -3,6 +3,9 @@
     "name": "Reporting",
     "owns": [],
     "exports": [
-        "FeatureServiceProvider.php"
+        "FeatureServiceProvider.php",
+        "Queries/InventoryKpiService.php",
+        "Actions/ExportService.php",
+        "Queries/InventoryReconciliationReport.php"
     ]
 }

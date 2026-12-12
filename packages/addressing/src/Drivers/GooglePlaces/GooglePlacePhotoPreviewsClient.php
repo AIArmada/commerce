@@ -14,7 +14,7 @@ final readonly class GooglePlacePhotoPreviewsClient implements GooglePlacePhotoL
     private const int MAX_PREVIEWS = 3;
 
     /**
-     * @param  list<array<string, mixed>>  $photos
+     * @param  array<array-key, mixed>  $photos
      * @return list<array{
      *     preview_url: string,
      *     width: int|null,

@@ -399,7 +399,7 @@ final class InventorySerial extends Model implements Auditable
                 return;
             }
 
-            if (! $ownerResolvedFromRelation && $resolvedOwnerType === null && $resolvedOwnerId === null) {
+            if (! $ownerResolvedFromRelation) {
                 if ($serial->owner_type !== null || $serial->owner_id !== null) {
                     return;
                 }

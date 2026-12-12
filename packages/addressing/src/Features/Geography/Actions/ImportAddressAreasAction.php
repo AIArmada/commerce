@@ -796,7 +796,7 @@ final readonly class ImportAddressAreasAction implements AddressAreaImporter
                     continue;
                 }
 
-                if ($current !== null && $next !== null && (
+                if ($current !== null && (
                     $current->parent_address_area_id !== $next['parent_address_area_id']
                     || $current->relationship_type !== $next['relationship_type']
                     || $current->hierarchy_type !== $next['hierarchy_type']

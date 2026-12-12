@@ -137,7 +137,9 @@ final class CartSnapshotItem extends Model
      */
     public function hasConditions(): bool
     {
-        return ! empty($this->conditions) && is_array($this->conditions) && count($this->conditions) > 0;
+        $conditions = $this->getAttribute('conditions');
+
+        return is_array($conditions) && $conditions !== [];
     }
 
     /**
@@ -145,7 +147,9 @@ final class CartSnapshotItem extends Model
      */
     public function getConditionsCountAttribute(): int
     {
-        return count($this->conditions ?? []);
+        $conditions = $this->getAttribute('conditions');
+
+        return is_array($conditions) ? count($conditions) : 0;
     }
 
     /**

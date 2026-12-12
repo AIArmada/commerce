@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Commerce\Actions;
 
-use AIArmada\Cart\Cart;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use InvalidArgumentException;
-use RuntimeException;
 
 final class CreateOccurrenceCartLineAction
 {
@@ -51,10 +49,6 @@ final class CreateOccurrenceCartLineAction
         }
 
         $cart = app(CartManagerInterface::class)->getCurrentCart();
-
-        if (! $cart instanceof Cart) {
-            throw new RuntimeException('The current cart could not be resolved.');
-        }
 
         $quantity = max(1, (int) ($data['quantity'] ?? 1));
         $participants = $data['participants'] ?? [];

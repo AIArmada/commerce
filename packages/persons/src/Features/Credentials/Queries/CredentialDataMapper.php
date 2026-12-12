@@ -13,14 +13,18 @@ final readonly class CredentialDataMapper
 {
     public function fromCredentialAssignment(CredentialAssignment $assignment): CredentialAssignmentData
     {
+        $credential = $assignment->relationLoaded('credential')
+            ? $assignment->getRelationValue('credential')
+            : null;
+
         return new CredentialAssignmentData(
             id: $assignment->id,
             credential_id: $assignment->credential_id,
             status: $assignment->status->value,
             registration_number: $assignment->registration_number,
             date_obtained: $assignment->date_obtained?->format('Y-m-d'),
-            credential: $assignment->relationLoaded('credential') && $assignment->credential
-                ? $this->fromCredentialDefinition($assignment->credential)
+            credential: $credential instanceof CredentialDefinition
+                ? $this->fromCredentialDefinition($credential)
                 : null,
         );
     }

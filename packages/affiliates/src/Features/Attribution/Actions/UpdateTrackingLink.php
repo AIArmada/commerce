@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Attribution\Support\AffiliateLinkDestination;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use AIArmada\Links\Actions\UpdateLink;
+use AIArmada\Links\LinksServiceProvider;
 use AIArmada\Links\Models\Link;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Arr;
@@ -27,6 +28,8 @@ final readonly class UpdateTrackingLink
     /** @param array<string, mixed> $attributes */
     public function handle(string $linkId, array $attributes): AffiliateLink
     {
+        $this->assertLinksAvailable();
+
         $connection = (new AffiliateLink)->getConnection();
         if ($connection !== (new Link)->getConnection()) {
             throw new LogicException('Tracking link update requires a shared database connection.');
@@ -64,6 +67,8 @@ final readonly class UpdateTrackingLink
 
     public function refreshIdentitySubject(string $affiliateId, string $linkId, TrackingLinkSubjectData $data): AffiliateLink
     {
+        $this->assertLinksAvailable();
+
         $connection = (new AffiliateLink)->getConnection();
         if ($connection !== (new Link)->getConnection()) {
             throw new LogicException('Tracking link refresh requires a shared database connection.');
@@ -103,5 +108,12 @@ final readonly class UpdateTrackingLink
 
             return $link;
         });
+    }
+
+    private function assertLinksAvailable(): void
+    {
+        if (! class_exists(UpdateLink::class) || ! app()->providerIsLoaded(LinksServiceProvider::class)) {
+            throw new LogicException('Install and enable aiarmada/links to update affiliate tracking links.');
+        }
     }
 }

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Authz\Features\Authorization\Actions\DeleteScopeForModel;
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
 use AIArmada\Authz\Features\Authorization\Concerns\HasAuthzScope;
 use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
@@ -91,6 +92,9 @@ it('removes scoped roles and assignments when a scopeable model is deleted', fun
 
     $scopeable = AuthzScopeableFixture::query()->create(['name' => 'Scopeable']);
     $scope = $scopeable->ensureAuthzScope();
+
+    expect(fn () => app(DeleteScopeForModel::class)->execute($scopeable))->toThrow(LogicException::class);
+    expect(AuthzScope::query()->whereKey($scope->getKey())->exists())->toBeTrue();
 
     setPermissionsTeamId($scope->getKey());
 

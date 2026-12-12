@@ -13,6 +13,8 @@ use AIArmada\Referrals\Contracts\ReferralRewardFulfillment;
 use AIArmada\Referrals\Data\ReferralFulfillmentResult;
 use AIArmada\Referrals\Data\ReferralRewardContext;
 use AIArmada\Vouchers\Data\VoucherData;
+use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherCreator;
+use AIArmada\Vouchers\Features\Lifecycle\Api\VoucherExpiry;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -99,7 +101,8 @@ final class VouchersReferralFulfillment implements ReferralRewardFulfillment
         try {
             $action = app($createAction);
 
-            if (! method_exists($action, 'handle')) {
+            /** @var mixed $action */
+            if (! $action instanceof VoucherCreator) {
                 return ReferralFulfillmentResult::failed('The vouchers create action does not expose its public handle method.');
             }
 
@@ -166,7 +169,8 @@ final class VouchersReferralFulfillment implements ReferralRewardFulfillment
         try {
             $action = app($expireAction);
 
-            if (! method_exists($action, 'handle')) {
+            /** @var mixed $action */
+            if (! $action instanceof VoucherExpiry) {
                 return ReferralFulfillmentResult::failed('The vouchers expire action does not expose its public handle method.');
             }
 

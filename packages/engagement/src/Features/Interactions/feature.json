@@ -11,6 +11,14 @@
         "table:bookmark_collections"
     ],
     "exports": [
-        "FeatureServiceProvider.php"
+        "Actions/ManageInteractionsAction.php",
+        "FeatureServiceProvider.php",
+        "Models/Bookmark.php",
+        "Models/BookmarkCollection.php",
+        "Models/Follow.php",
+        "Models/Reaction.php",
+        "Models/Response.php",
+        "Actions/CreateBookmarkCollectionAction.php",
+        "Actions/UpdateBookmarkCollectionAction.php"
     ]
 }
