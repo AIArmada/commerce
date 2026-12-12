@@ -9,6 +9,7 @@
     "exports": [
         "FeatureServiceProvider.php",
         "Models/CommunicationDelivery.php",
-        "Models/CommunicationEvent.php"
+        "Models/CommunicationEvent.php",
+        "Actions/RetryCommunicationDeliveryAction.php"
     ]
 }
