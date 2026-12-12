@@ -16,6 +16,7 @@ use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\Actions\SyncSiteCatalog;
+use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use Filament\Actions;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -130,7 +131,10 @@ final class AffiliateSitesTable
                             ->required()
                             ->helperText('Positive to top up, negative to debit.'),
                     ])
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (AffiliateSite $record, array $data): void {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
+
                         $balance = app(SitesApi::class)->adjustPrepaidBalance((string) $record->getKey(), (int) $data['delta_minor']);
 
                         Notification::make()

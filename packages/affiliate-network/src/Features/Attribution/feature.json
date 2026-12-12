@@ -9,6 +9,7 @@
     "FeatureServiceProvider.php",
     "Models/AffiliateOfferCoupon.php",
     "Models/AffiliateOfferLink.php",
-    "Actions/RevokeOfferCoupon.php"
+    "Actions/RevokeOfferCoupon.php",
+    "Actions/AssignOfferCoupon.php"
   ]
 }

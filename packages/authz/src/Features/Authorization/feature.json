@@ -18,6 +18,7 @@
         "EntryPoints/Console/SuperAdminCommand.php",
         "EntryPoints/Console/SyncAuthzCommand.php",
         "Support/AuthzScopeTeamResolver.php",
-        "Authz.php"
+        "Authz.php",
+        "Actions/DeleteScopeForModel.php"
     ]
 }

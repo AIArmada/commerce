@@ -83,7 +83,10 @@ final class CouponsRelationManager extends RelationManager
                         DateTimePicker::make('ends_at')
                             ->nullable(),
                     ])
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
                     ->action(function (array $data): void {
+                        abort_unless(NetworkAdminAccess::allows(), 403);
+
                         $startsAt = is_string($data['starts_at'] ?? null) && $data['starts_at'] !== ''
                             ? CarbonImmutable::parse($data['starts_at'])
                             : null;
