@@ -1,13 +1,18 @@
 {
-    "schema": 1,
-    "name": "ContactMethods",
-    "owns": [
-        "table:contact_methods"
-    ],
-    "exports": [
-        "Actions/UpdateContactMethodAction.php",
-        "Concerns/HasContactMethods.php",
-        "FeatureServiceProvider.php",
-        "Models/ContactMethod.php"
-    ]
+  "schema": 1,
+  "name": "ContactMethods",
+  "owns": [
+    "table:contact_methods"
+  ],
+  "exports": [
+    "Actions/UpdateContactMethodAction.php",
+    "Concerns/HasContactMethods.php",
+    "FeatureServiceProvider.php",
+    "Models/ContactMethod.php",
+    "Actions/CreateContactMethodAction.php",
+    "Actions/DeleteContactMethodAction.php",
+    "Actions/MoveContactMethodAction.php",
+    "Actions/ReplaceGeneralContactMethods.php",
+    "Actions/ValidateContactMethodData.php"
+  ]
 }
