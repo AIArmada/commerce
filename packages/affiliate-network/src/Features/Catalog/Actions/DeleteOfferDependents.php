@@ -9,6 +9,7 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
+use Illuminate\Database\Connection;
 use LogicException;
 use RuntimeException;
 
@@ -19,9 +20,9 @@ final class DeleteOfferDependents
         private readonly AttributionApi $attribution,
     ) {}
 
-    public function execute(string $offerId): void
+    public function execute(string $offerId, ?Connection $connection = null): void
     {
-        $connection = (new AffiliateOffer)->getConnection();
+        $connection ??= (new AffiliateOffer)->getConnection();
 
         if ($connection !== (new AffiliateOfferCreative)->getConnection()) {
             throw new LogicException('Offer dependent deletion requires a shared database connection.');

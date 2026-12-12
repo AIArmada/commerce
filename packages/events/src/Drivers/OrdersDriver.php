@@ -39,11 +39,17 @@ final class OrdersDriver implements EventOrderDriver
 
     public function isPaidOrder(string $orderId): bool
     {
+        $this->requireOrdersAvailable();
+
         return $this->order($orderId)->isPaid();
     }
 
     public function orderNumber(string $orderId): ?string
     {
+        if (! $this->ordersAvailable()) {
+            return null;
+        }
+
         $number = Order::query()->whereKey($orderId)->value('order_number');
 
         return is_string($number) && $number !== '' ? $number : null;
@@ -51,6 +57,10 @@ final class OrdersDriver implements EventOrderDriver
 
     public function orderSnapshot(string $orderId): ?EventOrderData
     {
+        if (! $this->ordersAvailable()) {
+            return null;
+        }
+
         /** @var Order|null $order */
         $order = Order::query()
             ->with(['items.purchasable', 'customer'])
@@ -83,6 +93,10 @@ final class OrdersDriver implements EventOrderDriver
 
     public function refundState(string $refundId): ?EventRefundStateData
     {
+        if (! $this->ordersAvailable()) {
+            return null;
+        }
+
         /** @var OrderRefund|null $refund */
         $refund = OrderRefund::query()->find($refundId);
 
@@ -101,6 +115,10 @@ final class OrdersDriver implements EventOrderDriver
 
     public function orderItemSnapshot(string $orderItemId): ?EventOrderItemData
     {
+        if (! $this->ordersAvailable()) {
+            return null;
+        }
+
         /** @var OrderItem|null $orderItem */
         $orderItem = OrderItem::query()->with('order')->find($orderItemId);
 
@@ -121,6 +139,8 @@ final class OrdersDriver implements EventOrderDriver
 
     public function assertOrderVisible(string $orderId): void
     {
+        $this->requireOrdersAvailable();
+
         if (! Order::ownerScopeConfig()->enabled) {
             Order::query()->findOrFail($orderId);
 
@@ -152,6 +172,8 @@ final class OrdersDriver implements EventOrderDriver
         ?string $transactionId = null,
         array $metadata = [],
     ): string {
+        $this->requireOrdersAvailable();
+
         $order = $this->order($orderId);
 
         if (! $order->isPaid()) {
@@ -181,6 +203,10 @@ final class OrdersDriver implements EventOrderDriver
 
     public function refundIdForRegistration(string $orderId, string $registrationId): ?string
     {
+        if (! $this->ordersAvailable()) {
+            return null;
+        }
+
         $refund = $this->order($orderId)->refunds->first(
             static fn (OrderRefund $refund): bool => (string) data_get($refund->metadata ?? [], 'event_registration_id') === $registrationId,
         );
@@ -190,6 +216,8 @@ final class OrdersDriver implements EventOrderDriver
 
     public function claimRefund(string $refundId): bool
     {
+        $this->requireOrdersAvailable();
+
         $refund = $this->refund($refundId);
 
         return OwnerContext::withOwner(
@@ -200,6 +228,8 @@ final class OrdersDriver implements EventOrderDriver
 
     public function completeRefund(string $refundId, ?string $transactionId = null): void
     {
+        $this->requireOrdersAvailable();
+
         $refund = $this->refund($refundId);
 
         OwnerContext::withOwner($this->ownerOf($refund), function () use ($refund, $transactionId): void {
@@ -209,6 +239,8 @@ final class OrdersDriver implements EventOrderDriver
 
     public function failRefund(string $refundId, string $reason): void
     {
+        $this->requireOrdersAvailable();
+
         $reason = mb_trim($reason);
         $refund = $this->refund($refundId);
 
@@ -228,6 +260,10 @@ final class OrdersDriver implements EventOrderDriver
         string $currency,
         ?string $eventRegistrationId,
     ): EventRefundMatchData {
+        if (! $this->ordersAvailable()) {
+            return new EventRefundMatchData(refundId: null, matchedCount: 0, pending: false, ownerType: null, ownerId: null);
+        }
+
         $provider = mb_strtolower(mb_trim($provider));
         $paymentId = $providerRefundId !== null ? mb_trim($providerRefundId) : null;
 
@@ -298,6 +334,8 @@ final class OrdersDriver implements EventOrderDriver
         ?string $providerRefundId,
         ?string $relatedPaymentId,
     ): bool {
+        $this->requireOrdersAvailable();
+
         $refund = $this->refund($refundId);
 
         return OwnerContext::withOwner($this->ownerOf($refund), fn (): bool => $this->orderService()->correlateProviderReference(
@@ -309,6 +347,8 @@ final class OrdersDriver implements EventOrderDriver
 
     public function submitRefund(string $refundId): EventRefundResultData
     {
+        $this->requireOrdersAvailable();
+
         $refund = $this->refund($refundId);
         $order = $refund->getRelationValue('order');
 
@@ -340,6 +380,21 @@ final class OrdersDriver implements EventOrderDriver
             paymentId: $result->paymentId,
             message: $result->message,
         );
+    }
+
+    private function ordersAvailable(): bool
+    {
+        return class_exists(Order::class)
+            && class_exists(OrderItem::class)
+            && class_exists(OrderRefund::class)
+            && class_exists(OrderPayment::class);
+    }
+
+    private function requireOrdersAvailable(): void
+    {
+        if (! $this->ordersAvailable()) {
+            throw new RuntimeException('The AIArmada orders integration is unavailable.');
+        }
     }
 
     private function order(string $orderId): Order
