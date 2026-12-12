@@ -2,8 +2,8 @@
     "schema": 1,
     "name": "Lifecycle",
     "owns": [
-        "table:docs",
-        "table:docs_status_histories",
+        "table:docs_docs",
+        "table:docs_doc_status_histories",
         "store:docs.pdf",
         "table:docs_einvoice_submissions"
     ],

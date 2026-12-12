@@ -1,0 +1,129 @@
+name: Round 5 incremental proof
+
+on:
+  push:
+    branches: [audit/round5-incremental-r5-17-r5-24-r5-16]
+
+permissions:
+  contents: read
+
+jobs:
+  canonical:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify exact baseline and trial scope
+        run: |
+          git fetch --no-tags --depth=1 origin 847e12534f0708445aa49a09ad6f0ebf819ba955
+          git diff --name-only 847e12534f0708445aa49a09ad6f0ebf819ba955 HEAD
+          git diff --exit-code 847e12534f0708445aa49a09ad6f0ebf819ba955 HEAD -- . ':!packages/engagement/src/EngagementServiceProvider.php' ':!packages/engagement/src/Features/Reminders/FeatureServiceProvider.php' ':!packages/seating/src/Features/Reservations/Actions/ReleaseAllocationsAction.php' ':!tests/src/Seating/Feature/ReleaseAllocationsActionTest.php' ':!packages/docs/src/Features/Templates/feature.json' ':!packages/docs/src/Features/Lifecycle/feature.json' ':!packages/docs/src/Features/Delivery/feature.json' ':!.github/workflows/round5-incremental-proof.yml'
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Verify style and exact Dune candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/proof"
+          vendor/bin/pint --test packages/engagement/src/EngagementServiceProvider.php packages/engagement/src/Features/Reminders/FeatureServiceProvider.php packages/seating/src/Features/Reservations/Actions/ReleaseAllocationsAction.php tests/src/Seating/Feature/ReleaseAllocationsActionTest.php
+          jq -e '[."packages-dev"[] | select(.name == "aiarmada/dune") | .source.reference] == ["e4b9abee68ac7d0b6d511b1090e816273ac38e602977371db89809be8ef8421c"]' composer.lock
+          git init --object-format=sha256 -q "$RUNNER_TEMP/dune-candidate"
+          git -C "$RUNNER_TEMP/dune-candidate" fetch --depth=1 https://github.com/AIArmada/dune.git refs/heads/proof/private-lazy-signature-types
+          git -C "$RUNNER_TEMP/dune-candidate" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/dune-candidate" rev-parse HEAD)" = "c03c0b185fb7db424942fb752e911ef3b63b1f3fb100334a340298b1b43357c2"
+          diff <(jq -S '{require,autoload,bin}' vendor/aiarmada/dune/composer.json) <(jq -S '{require,autoload,bin}' "$RUNNER_TEMP/dune-candidate/composer.json")
+          test ! -L vendor/aiarmada/dune
+          rsync -a --delete --exclude=.git "$RUNNER_TEMP/dune-candidate/" vendor/aiarmada/dune/
+          vendor/bin/dune sync --dry-run > "$RUNNER_TEMP/proof/sync-plan.txt"
+          vendor/bin/dune sync
+          git diff --name-only > "$RUNNER_TEMP/proof/sync-paths.txt"
+          python3 - "$RUNNER_TEMP/proof/sync-paths.txt" <<'PY'
+          import pathlib, sys
+          actual = set(pathlib.Path(sys.argv[1]).read_text().splitlines())
+          assert actual == {'.agents/skills/dune-development/references/rules-and-remediation.md', '.github/skills/dune-development/references/rules-and-remediation.md'}, actual
+          PY
+          vendor/bin/dune doctor
+          status=0
+          vendor/bin/dune diagnose --json > "$RUNNER_TEMP/proof/canonical.json" || status=$?
+          jq '{unknowns, violations, blockers, total_findings}' "$RUNNER_TEMP/proof/canonical.json"
+          jq -e '(.violations == 0) and (.blockers | length == 0)' "$RUNNER_TEMP/proof/canonical.json"
+          test "$status" = 0
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: round5-incremental-canonical
+          path: ${{ runner.temp }}/proof/
+          if-no-files-found: warn
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: commerce_test
+          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=4096 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c checkpoint_timeout=1h -c max_wal_size=2GB'
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_DATABASE: commerce_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Verify red regression on unpatched Seating source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/proof"
+          git fetch --no-tags --depth=1 origin 847e12534f0708445aa49a09ad6f0ebf819ba955
+          file="packages/seating/src/Features/Reservations/Actions/ReleaseAllocationsAction.php"
+          cp "$file" "$RUNNER_TEMP/patched.php"
+          trap 'cp "$RUNNER_TEMP/patched.php" "$file"' EXIT
+          git show "847e12534f0708445aa49a09ad6f0ebf819ba955:$file" > "$file"
+          status=0
+          vendor/bin/pest --no-tia --colors=never tests/src/Seating/Feature/ReleaseAllocationsActionTest.php --filter='rolls back a release batch when allocation persistence is vetoed' --log-junit "$RUNNER_TEMP/proof/red.xml" > "$RUNNER_TEMP/proof/red.log" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/proof/red.log"
+          test "$status" != 0
+          python3 - "$RUNNER_TEMP/proof/red.xml" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          cases=list(ET.parse(sys.argv[1]).iter('testcase'))
+          assert len(cases)==1, len(cases)
+          failures=cases[0].findall('failure')
+          assert len(failures)==1 and 'RuntimeException' in (failures[0].text or ''), ET.tostring(cases[0])
+          assert cases[0].find('error') is None and cases[0].find('skipped') is None
+          PY
+      - name: Green regression and existing consumer behavior
+        run: |
+          git diff --exit-code
+          vendor/bin/pest --no-tia --fail-on-skipped --fail-on-risky tests/src/Seating/Feature/ReleaseAllocationsActionTest.php tests/src/Seating/Feature/ConvertHoldsToAllocationsActionTest.php tests/src/Engagement/ContractBoundaryTest.php tests/src/Engagement/ReminderCommandTest.php tests/src/Engagement/SubscriptionReminderServiceTest.php --log-junit "$RUNNER_TEMP/proof/green.xml"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: round5-incremental-runtime
+          path: ${{ runner.temp }}/proof/
+          if-no-files-found: warn
