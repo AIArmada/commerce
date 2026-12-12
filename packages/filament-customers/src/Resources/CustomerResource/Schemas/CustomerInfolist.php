@@ -73,7 +73,7 @@ final class CustomerInfolist
                         TextEntry::make('orders_link')
                             ->label('Orders')
                             ->default('View orders for this customer')
-                            ->url(fn ($record): ?string => $record?->id
+                            ->url(fn ($record): ?string => $record?->id && \class_exists(OrderResource::class)
                                 ? (string) OrderResource::getUrl('index', [
                                     'customer_id' => $record->id,
                                 ])
@@ -83,7 +83,7 @@ final class CustomerInfolist
                         TextEntry::make('carts_link')
                             ->label('Carts')
                             ->default('View cart history for this customer')
-                            ->url(fn ($record): ?string => $record?->id
+                            ->url(fn ($record): ?string => $record?->id && \class_exists(CartResource::class)
                                 ? (string) CartResource::getUrl('index', [
                                     'customer_id' => $record->id,
                                 ])
@@ -93,7 +93,7 @@ final class CustomerInfolist
                         TextEntry::make('vouchers_link')
                             ->label('Vouchers')
                             ->default('View vouchers for this customer')
-                            ->url(fn ($record): ?string => $record?->id
+                            ->url(fn ($record): ?string => $record?->id && \class_exists(VoucherResource::class)
                                 ? (string) VoucherResource::getUrl('index', [
                                     'customer_id' => $record->id,
                                 ])
