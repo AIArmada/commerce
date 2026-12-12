@@ -2,12 +2,12 @@
   "schema": 1,
   "name": "Venues",
   "owns": [
-    "table:event_venues",
-    "table:event_venue_spaces",
-    "table:event_venue_space_types",
+    "table:venues",
+    "table:venue_spaces",
+    "table:venue_space_types",
     "table:event_locations",
-    "table:event_facility_types",
-    "table:event_venue_facilities",
+    "table:facility_types",
+    "table:venue_facilities",
     "table:event_facilities"
   ],
   "exports": [

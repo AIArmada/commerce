@@ -6,6 +6,7 @@ namespace AIArmada\Commerce\Tests\Isolated;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\SupportServiceProvider;
+use AIArmada\Shipping\Features\Returns\Actions\PackageReturns;
 use AIArmada\Shipping\Features\Returns\Api\ApproveReturn;
 use AIArmada\Shipping\Features\Returns\Api\ManageReturnAuthorization;
 use AIArmada\Shipping\Features\Returns\Api\PackageReturnWorkflow;
@@ -87,6 +88,14 @@ final class ShippingWithoutOrdersTest extends TestCase
         self::assertFalse(interface_exists('AIArmada\\Orders\\Contracts\\PackageReturnVerifier'));
         self::assertFalse(trait_exists('AIArmada\\Orders\\Support\\AssertsOrderOwnerBoundary'));
         self::assertFalse(class_exists('AIArmada\\Orders\\Models\\Order'));
+    }
+
+    public function test_direct_package_return_resolution_fails_without_orders(): void
+    {
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage('Package returns require the aiarmada/orders package.');
+
+        app(PackageReturns::class);
     }
 
     public function test_ordinary_rma_lifecycle_works_without_orders(): void
