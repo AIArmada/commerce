@@ -1,0 +1,78 @@
+name: Dune optional proof trial
+
+on:
+  push:
+    branches: [audit/dune-28-optional-proof]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify unchanged Commerce source
+        run: |
+          set -euo pipefail
+          git diff --exit-code ef81e64e8203f304e21fe2814548df7a2dde3dd5 HEAD -- . ':!.github/workflows/dune-optional-proof-trial.yml'
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Compare original and candidate architecture rules
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/proof"
+          /usr/bin/time -p -o "$RUNNER_TEMP/proof/baseline.time" vendor/bin/dune architecture > "$RUNNER_TEMP/proof/baseline.txt" 2>&1
+          git init -q "$RUNNER_TEMP/dune-candidate"
+          git -C "$RUNNER_TEMP/dune-candidate" fetch --depth=1 https://github.com/AIArmada/dune.git f01f7e68c7fca4e4f7c1211839f7e1dad48a747d93c2b5ba10e426af9e58b736
+          git -C "$RUNNER_TEMP/dune-candidate" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/dune-candidate" rev-parse HEAD)" = "f01f7e68c7fca4e4f7c1211839f7e1dad48a747d93c2b5ba10e426af9e58b736"
+          diff <(jq -S '{require,autoload,bin}' vendor/aiarmada/dune/composer.json) <(jq -S '{require,autoload,bin}' "$RUNNER_TEMP/dune-candidate/composer.json")
+          test ! -L vendor/aiarmada/dune
+          rsync -a --delete --exclude=.git "$RUNNER_TEMP/dune-candidate/" vendor/aiarmada/dune/
+          /usr/bin/time -p -o "$RUNNER_TEMP/proof/candidate.time" vendor/bin/dune architecture > "$RUNNER_TEMP/proof/candidate.txt" 2>&1
+          python3 - "$RUNNER_TEMP/proof" <<'PY'
+          import collections, json, pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          def records(name):
+              return collections.Counter(line for line in (p / name).read_text().splitlines() if '[architecture.dependency.unknown]' in line)
+          a, b = records('baseline.txt'), records('candidate.txt')
+          removed, added = a - b, b - a
+          selected = 'packages/jnt/src/JntServiceProvider.php:266 [architecture.dependency.unknown]'
+          imported = 'packages/jnt/src/JntServiceProvider.php:34 [architecture.dependency.unknown]'
+          target = 'AIArmada\\Shipping\\ShippingManager'
+          def match(records, prefix):
+              return any(s.startswith(prefix) and target in s for s in records)
+          result = {
+              'baseline': sum(a.values()), 'candidate': sum(b.values()),
+              'removed': sum(removed.values()), 'added': sum(added.values()),
+              'selected_unknown_before': match(a, selected),
+              'selected_unknown_after': match(b, selected),
+              'import_unknown_before': match(a, imported),
+              'import_unknown_after': match(b, imported),
+          }
+          (p / 'summary.json').write_text(json.dumps(result, indent=2))
+          (p / 'removed.txt').write_text('\n'.join(removed.elements()))
+          (p / 'added.txt').write_text('\n'.join(added.elements()))
+          print(json.dumps(result, indent=2))
+          assert result['selected_unknown_before'], 'selected diagnostic missing from baseline'
+          assert result['import_unknown_before'] and not result['import_unknown_after'], 'import proof did not resolve'
+          assert result['selected_unknown_after'], 'shadowable guard must remain unknown'
+          assert not added, 'new unresolved dependency diagnostics'
+          PY
+          cat "$RUNNER_TEMP/proof/"*.time
+      - name: Upload exact-source trial evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dune-optional-proof-trial
+          path: ${{ runner.temp }}/proof/
+          if-no-files-found: warn
