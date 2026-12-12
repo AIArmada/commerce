@@ -1,0 +1,67 @@
+name: Round4 A1 proof
+
+on:
+  push:
+    branches: [round4/A1]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    name: Events Orders present and absent proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: commerce_test
+          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=4096 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c checkpoint_timeout=1h -c max_wal_size=2GB'
+        ports:
+          - 5432:5432
+        options: >-
+          --tmpfs /var/lib/postgresql:rw,size=4g
+          --shm-size=512m
+          --health-cmd "pg_isready -U postgres -d commerce_test"
+          --health-interval 1s
+          --health-timeout 2s
+          --health-retries 15
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_DATABASE: commerce_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Verify PostgreSQL test configuration
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          POSTGRES_EXPECT_PROFILE: fast
+        run: bash .github/scripts/configure-postgres-tests.sh
+      - name: Verify Events without optional Commerce packages
+        run: bash .github/scripts/test-events-isolated.sh
+      - name: Run present Orders driver tests
+        run: vendor/bin/pest --no-tia --parallel --fail-on-skipped --fail-on-risky tests/src/Events/Regression/OrdersDriverAsyncRefundTest.php tests/src/Events/Regression/RefundEligibilityAndRetryTest.php --log-junit junit-present.xml
+      - name: Upload JUnit evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: round4-a1-junit
+          path: junit-present.xml
+          if-no-files-found: error
