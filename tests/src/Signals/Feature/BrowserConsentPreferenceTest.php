@@ -106,3 +106,20 @@ it('supports explicit consent on a global property when owner scoping is disable
     expect(SignalConsent::query()->sole()->status)->toBe('withdrawn');
     $this->get('/global-consent-test-page')->assertOk()->assertDontSee('data-signals-tracker', false);
 });
+
+it('rejects invalid explicit property configuration instead of granting consent on the configured slug', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Consent fallback', 'slug' => 'consent-fallback']);
+    config()->set('signals.integrations.browser.tracked_property.slug', $property->slug);
+
+    foreach (['not-a-uuid', '', 123, []] as $invalidId) {
+        config()->set('signals.integrations.browser.tracked_property.id', $invalidId);
+
+        $this->get('/signals/privacy')->assertNotFound();
+        $this->post('/signals/privacy', ['decision' => 'allow'])->assertNotFound();
+        expect(SignalConsent::query()->count())->toBe(0);
+    }
+
+    config()->set('signals.integrations.browser.tracked_property.id', $property->id);
+    $this->post('/signals/privacy', ['decision' => 'allow'])->assertCookie(BrowserConsentCookie::nameFor($property->id));
+    expect(SignalConsent::query()->sole()->tracked_property_id)->toBe($property->id);
+});

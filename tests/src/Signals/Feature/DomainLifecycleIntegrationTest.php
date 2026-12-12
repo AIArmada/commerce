@@ -91,10 +91,12 @@ it('never redirects a configured lifecycle source to a different tracked propert
     $event = new FeedbackResponseSubmitted((string) Str::uuid7(), (string) Str::uuid7(), $owner->getMorphClass(), (string) $owner->getKey());
     $recorder = app(CommerceSignalsRecorder::class);
     config()->set('signals.integrations.feedback.enabled', true);
-    config()->set('signals.integrations.feedback.tracked_property.id', (string) Str::uuid7());
+    foreach ([(string) Str::uuid7(), 'not-a-uuid', '', 123, []] as $invalidId) {
+        config()->set('signals.integrations.feedback.tracked_property.id', $invalidId);
 
-    expect($recorder->recordDomainLifecycle($event))->toBeNull()
-        ->and($property->events()->count())->toBe(0);
+        expect($recorder->recordDomainLifecycle($event))->toBeNull()
+            ->and($property->events()->count())->toBe(0);
+    }
 
     config()->set('signals.integrations.feedback.tracked_property.id', $property->id);
 

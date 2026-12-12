@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 final readonly class ResolveTrackedProperty
@@ -27,7 +28,7 @@ final readonly class ResolveTrackedProperty
     {
         $configuredId = $integration === null ? null : config("signals.integrations.{$integration}.tracked_property.id");
 
-        if (is_string($configuredId) && $configuredId !== '') {
+        if ($configuredId !== null) {
             return $this->resolveConfiguredProperty($owner, $propertyType, $integration);
         }
 
@@ -53,7 +54,7 @@ final readonly class ResolveTrackedProperty
     {
         $propertyId = config("signals.integrations.{$integration}.tracked_property.id");
 
-        if (is_string($propertyId) && $propertyId !== '') {
+        if ($propertyId !== null) {
             return $this->resolveConfiguredProperty($owner, $propertyType, $integration);
         }
 
@@ -89,7 +90,7 @@ final readonly class ResolveTrackedProperty
 
         $propertyId = config("signals.integrations.{$integration}.tracked_property.id");
 
-        if (! is_string($propertyId) || $propertyId === '') {
+        if (! is_string($propertyId) || ! Str::isUuid($propertyId)) {
             return null;
         }
 
