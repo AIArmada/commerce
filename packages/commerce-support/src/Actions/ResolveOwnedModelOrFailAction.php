@@ -65,13 +65,19 @@ final class ResolveOwnedModelOrFailAction
 
         $query = $this->ownedQuery($modelClass, OwnerContext::CURRENT, false);
 
-        foreach ($ids as $id) {
-            if (in_array(HasUuids::class, class_uses_recursive($query->getModel()), true) && ! Str::isUuid($id)) {
-                throw new AuthorizationException('Referenced record is not accessible in the current owner scope.');
+        $model = $query->getModel();
+
+        if (in_array(HasUuids::class, class_uses_recursive($model), true) && in_array($model->getKeyName(), $model->uniqueIds(), true)) {
+            foreach ($ids as $id) {
+                if (! Str::isUuid($id)) {
+                    throw new AuthorizationException('Referenced record is not accessible in the current owner scope.');
+                }
             }
+
+            $ids = array_map(mb_strtolower(...), $ids);
         }
 
-        $key = $query->getModel()->getQualifiedKeyName();
+        $key = $model->getQualifiedKeyName();
         $ids = array_values(array_unique($ids));
         sort($ids, SORT_STRING);
 

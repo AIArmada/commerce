@@ -717,15 +717,20 @@ it('applies verification defaults consistently to action and direct model creati
 })->with([true, false]);
 
 it('locks duplicate unscoped cascade references and still rejects missing records', function (): void {
-    $parent = RepairCascadeParent::query()->create();
+    $parent = RepairCascadeParent::query()->create(['id' => '018f0000-0000-7000-8000-abcdef123456']);
     $id = (string) $parent->getKey();
+    $upper = mb_strtoupper($id);
     $connection = $parent->getConnection();
     $guard = app(ContactingModelReferenceGuard::class);
 
-    $connection->transaction(function () use ($guard, $connection, $id): void {
+    $connection->transaction(function () use ($guard, $connection, $id, $upper): void {
         $guard->lockForCascade(RepairCascadeParent::class, [$id, $id], $connection);
+        $guard->lockForCascade(RepairCascadeParent::class, [$upper, $id], $connection);
+        $guard->lockForCascade(RepairCascadeParent::class, [...array_fill(0, 201, $upper), $id], $connection);
 
-        expect(fn () => $guard->lockForCascade(RepairCascadeParent::class, [$id, $id, (string) Str::uuid()], $connection))
+        expect(fn () => $guard->lockForCascade(RepairCascadeParent::class, [$upper, $id, (string) Str::uuid()], $connection))
+            ->toThrow(InvalidArgumentException::class)
+            ->and(fn () => $guard->lockForCascade(RepairCascadeParent::class, [$id, ' ' . $id], $connection))
             ->toThrow(InvalidArgumentException::class);
     });
 

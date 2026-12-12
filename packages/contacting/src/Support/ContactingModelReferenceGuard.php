@@ -6,8 +6,10 @@ namespace AIArmada\Contacting\Support;
 
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 
@@ -104,6 +106,16 @@ final class ContactingModelReferenceGuard
             OwnerWriteGuard::lockAllForOwner($modelClass, $ids);
 
             return;
+        }
+
+        if (in_array(HasUuids::class, class_uses_recursive($model), true) && in_array($model->getKeyName(), $model->uniqueIds(), true)) {
+            foreach ($ids as $id) {
+                if (! Str::isUuid($id)) {
+                    throw new InvalidArgumentException('The referenced model does not exist.');
+                }
+            }
+
+            $ids = array_map(mb_strtolower(...), $ids);
         }
 
         $key = $model->getQualifiedKeyName();
