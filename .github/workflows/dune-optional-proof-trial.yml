@@ -32,7 +32,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/proof"
           /usr/bin/time -p -o "$RUNNER_TEMP/proof/baseline.time" vendor/bin/dune architecture > "$RUNNER_TEMP/proof/baseline.txt" 2>&1
-          git init -q "$RUNNER_TEMP/dune-candidate"
+          git init --object-format=sha256 -q "$RUNNER_TEMP/dune-candidate"
           git -C "$RUNNER_TEMP/dune-candidate" fetch --depth=1 https://github.com/AIArmada/dune.git refs/heads/refactor/proven-optional-dependency-references
           git -C "$RUNNER_TEMP/dune-candidate" checkout --detach FETCH_HEAD
           test "$(git -C "$RUNNER_TEMP/dune-candidate" rev-parse HEAD)" = "f01f7e68c7fca4e4f7c1211839f7e1dad48a747d93c2b5ba10e426af9e58b736"
