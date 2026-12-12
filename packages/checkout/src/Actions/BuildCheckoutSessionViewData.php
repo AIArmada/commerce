@@ -22,7 +22,8 @@ final class BuildCheckoutSessionViewData
         $currency = $session->currency ?? config('checkout.defaults.currency', 'MYR');
         $total = (int) ($session->grand_total ?? 0);
         $formattedTotal = MoneyFormatter::formatMinor($total, (string) $currency);
-        $paymentData = (array) $session->payment_data;
+        $paymentData = $session->getAttribute('payment_data');
+        $paymentData = is_array($paymentData) ? $paymentData : [];
         $reference = Arr::get($paymentData, 'reference')
             ?? $session->payment_id
             ?? Arr::get($session->cart_snapshot, 'identifier')
