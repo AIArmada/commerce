@@ -76,17 +76,21 @@ final readonly class DeliverAffiliateWebhook
             }
 
             if ($delivery->attempt_count >= $delivery->max_attempts) {
-                $delivery->forceFill(['status' => 'dead', 'dead_at' => CarbonImmutable::now(), 'leased_at' => null])->save();
+                if (! $delivery->forceFill(['status' => 'dead', 'dead_at' => CarbonImmutable::now(), 'leased_at' => null])->save()) {
+                    throw new RuntimeException('Affiliate webhook state transition was cancelled.');
+                }
 
                 return null;
             }
 
-            $delivery->forceFill([
+            if (! $delivery->forceFill([
                 'status' => 'processing',
                 'attempt_count' => $delivery->attempt_count + 1,
                 'leased_at' => CarbonImmutable::now(),
                 'last_attempt_at' => CarbonImmutable::now(),
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Affiliate webhook state transition was cancelled.');
+            }
 
             return $delivery;
         }, attempts: 3);
