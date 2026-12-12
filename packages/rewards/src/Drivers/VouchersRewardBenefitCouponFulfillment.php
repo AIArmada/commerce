@@ -10,6 +10,8 @@ use AIArmada\Rewards\Data\RewardCouponGrant;
 use AIArmada\Rewards\Data\RewardCouponTerms;
 use AIArmada\Rewards\Exceptions\RewardCouponRevocationRejected;
 use AIArmada\Rewards\Support\RewardLedgerEntries;
+use AIArmada\Vouchers\Exceptions\InvalidVoucherException;
+use AIArmada\Vouchers\Exceptions\VoucherNotFoundException;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -320,8 +322,8 @@ final class VouchersRewardBenefitCouponFulfillment implements RewardBenefitCoupo
 
     private function isVoucherRejection(Throwable $exception): bool
     {
-        return $exception instanceof \AIArmada\Vouchers\Exceptions\InvalidVoucherException
-            || $exception instanceof \AIArmada\Vouchers\Exceptions\VoucherNotFoundException;
+        return $exception instanceof InvalidVoucherException
+            || $exception instanceof VoucherNotFoundException;
     }
 
     private function assertOutsideTransaction(string $operation): void

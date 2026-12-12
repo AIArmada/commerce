@@ -53,7 +53,7 @@ namespace {
 }
 PHP;
 
-    $probe = tempnam(sys_get_temp_dir(), 'jnt-optional-guards-').'.php';
+    $probe = tempnam(sys_get_temp_dir(), 'jnt-optional-guards-') . '.php';
     file_put_contents($probe, $harness);
 
     try {
@@ -62,7 +62,7 @@ PHP;
         $process->run();
 
         expect($process->isSuccessful())
-            ->toBeTrue("Optional-package guard probe failed:\n".$process->getOutput().$process->getErrorOutput());
+            ->toBeTrue("Optional-package guard probe failed:\n" . $process->getOutput() . $process->getErrorOutput());
     } finally {
         if (is_file($probe)) {
             unlink($probe);

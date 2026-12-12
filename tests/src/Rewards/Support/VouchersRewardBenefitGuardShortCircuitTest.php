@@ -6,7 +6,7 @@ use Symfony\Component\Process\Process;
 
 it('preserves sequential guard short-circuit when later vouchers symbols would throw on autoload', function (): void {
     $root = dirname(__DIR__, 4);
-    $target = $root.'/packages/rewards/src/Drivers/VouchersRewardBenefitCouponFulfillment.php';
+    $target = $root . '/packages/rewards/src/Drivers/VouchersRewardBenefitCouponFulfillment.php';
 
     $probe = <<<'PHP'
 <?php
@@ -55,7 +55,7 @@ try {
 exit($failures === 0 ? 0 : 1);
 PHP;
 
-    $script = tempnam(sys_get_temp_dir(), 'rewards-guard-probe-').'.php';
+    $script = tempnam(sys_get_temp_dir(), 'rewards-guard-probe-') . '.php';
     file_put_contents($script, $probe);
 
     try {
@@ -64,7 +64,7 @@ PHP;
         $process->run();
 
         expect($process->isSuccessful())
-            ->toBeTrue("Guard short-circuit probe failed:\n".$process->getOutput().$process->getErrorOutput());
+            ->toBeTrue("Guard short-circuit probe failed:\n" . $process->getOutput() . $process->getErrorOutput());
     } finally {
         if (is_file($script)) {
             unlink($script);

@@ -39,7 +39,6 @@ use Throwable;
  *
  * Integrates J&T Express with the unified shipping abstraction layer.
  */
-
 if (! \interface_exists(ShippingDriverInterface::class)) {
     return;
 }

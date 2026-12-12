@@ -23,7 +23,6 @@ use InvalidArgumentException;
  * This is the single cart integration path for J&T. Monetary values remain
  * integer minor units from configuration through the generated quote.
  */
-
 if (! \interface_exists(ConditionProviderInterface::class)) {
     return;
 }
