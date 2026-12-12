@@ -766,12 +766,14 @@ it('rejects malformed cascade lock elements and integer key coercion', function 
     $guard = app(ContactingModelReferenceGuard::class);
 
     $connection->transaction(function () use ($guard, $connection): void {
-        $guard->lockForCascade(RepairCascadeIntegerParent::class, ['7', '+007'], $connection);
+        $guard->lockForCascade(RepairCascadeIntegerParent::class, ['7'], $connection);
 
         foreach ([7, null, false, [], '7garbage', '7.0', '7e0', '9223372036854775808', ' 7', (string) Str::uuid()] as $invalid) {
             expect(fn () => $guard->lockForCascade(RepairCascadeIntegerParent::class, [$invalid], $connection))
                 ->toThrow(InvalidArgumentException::class);
         }
+
+        $guard->lockForCascade(RepairCascadeIntegerParent::class, ['7', '+007'], $connection);
     });
 });
 

@@ -159,12 +159,14 @@ it('rejects malformed integer lock keys before Eloquent can coerce them', functi
         $action = app(ResolveOwnedModelOrFailAction::class);
 
         $record->getConnection()->transaction(function () use ($action): void {
-            $action->lockAll(ResolveOwnedNonUuidKeyFixture::class, ['7', '+007']);
+            $action->lockAll(ResolveOwnedNonUuidKeyFixture::class, ['7']);
 
-            foreach (['7garbage', '7.0', '7e0', '9223372036854775808', ' 7', (string) Str::uuid()] as $invalid) {
+            foreach (['7garbage', '7.0', '7e0', '9223372036854775808', ' 7', (string) Str::uuid(), 7, null, false, []] as $invalid) {
                 expect(fn () => $action->lockAll(ResolveOwnedNonUuidKeyFixture::class, [$invalid]))
                     ->toThrow(AuthorizationException::class);
             }
+
+            $action->lockAll(ResolveOwnedNonUuidKeyFixture::class, ['7', '+007']);
         });
     });
 });
