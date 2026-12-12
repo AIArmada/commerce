@@ -3,11 +3,14 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalSubject;
 use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
+use AIArmada\Signals\Features\Ingestion\Api\IdentityLinkAdministration;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
@@ -86,4 +89,41 @@ it('requires signatures for server batches and prevents browser financial events
 
     expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
         ->and(SignalEvent::query()->sole()->revenue_minor)->toBe(1200);
+});
+
+it('links host-authorized browser and native installations under one live subject grant without merging unrelated grants', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Cross-platform', 'slug' => 'cross-platform']);
+    $other = TrackedProperty::query()->create(['name' => 'Other property', 'slug' => 'cross-platform-other']);
+    $consents = app(ManageSignalConsent::class);
+    $links = app(IdentityLinkAdministration::class);
+    $expires = CarbonImmutable::now()->addDay();
+    $token = $consents->grant($property->id, 'subject-a', ['analytics', 'identity_linkage'], $expires);
+    $unlinked = $consents->grant($property->id, 'analytics-only', ['analytics'], $expires);
+
+    expect(fn () => $links->link($property->id, 'subject-b', $token, 'account-a', 'browser-a'))->toThrow(SignalConsentDenied::class)
+        ->and(fn () => $links->link($other->id, 'subject-a', $token, 'account-a', 'browser-a'))->toThrow(SignalConsentDenied::class)
+        ->and(fn () => $links->link($property->id, 'analytics-only', $unlinked, 'account-a', 'browser-a'))->toThrow(SignalConsentDenied::class)
+        ->and(SignalIdentity::query()->count())->toBe(0);
+
+    $identity = $links->link($property->id, 'subject-a', $token, 'account-a', 'browser-a');
+    expect($links->link($property->id, 'subject-a', $token, 'account-a', 'native-a'))->toBe($identity)
+        ->and($links->link($property->id, 'subject-a', $token, 'account-a', 'native-a'))->toBe($identity)
+        ->and(fn () => $links->link($property->id, 'subject-a', $token, 'account-b', 'native-a'))->toThrow(SignalConsentDenied::class);
+
+    $otherToken = $consents->grant($property->id, 'subject-b', ['analytics', 'identity_linkage'], $expires);
+    expect($links->link($property->id, 'subject-b', $otherToken, 'account-a', 'native-b'))->not->toBe($identity);
+    $web = ['event_name' => 'page_view', 'event_category' => 'page_view', 'idempotency_key' => 'cross-platform-web', 'anonymous_id' => 'browser-a', 'session_identifier' => 'web-session', 'path' => '/catalog', 'consent_token' => $token];
+    $native = ['event_name' => 'custom.mobile.screen', 'event_category' => 'screen_view', 'idempotency_key' => 'cross-platform-native', 'anonymous_id' => 'native-a', 'session_identifier' => 'native-session', 'consent_token' => $token, 'properties' => ['client_origin' => 'mobile', 'client_platform' => 'android', 'app_version' => '1.0.0', 'app_build' => '42', 'screen' => 'catalog']];
+
+    $this->postJson('/api/signals/collect/browser-batch', ['write_key' => $property->write_key, 'events' => [$web, $native]])->assertAccepted()
+        ->assertJsonPath('receipts.0.status', 'pending')->assertJsonPath('receipts.1.status', 'pending');
+    expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(2)
+        ->and(SignalEvent::query()->where('signal_identity_id', $identity)->count())->toBe(2)
+        ->and(SignalIdentity::query()->findOrFail($identity)->anonymous_aliases)->toBe(['native-a']);
+
+    $consents->withdraw($property->id, 'subject-a');
+    expect(fn () => $links->link($property->id, 'subject-a', $token, 'account-a', 'native-c'))->toThrow(SignalConsentDenied::class)
+        ->and(SignalIdentity::query()->findOrFail($identity)->anonymous_aliases)->toBeNull();
+    $this->postJson('/api/signals/collect/browser-batch', ['write_key' => $property->write_key, 'events' => [[...$native, 'idempotency_key' => 'cross-platform-revoked']]])->assertAccepted()
+        ->assertJsonPath('receipts.0.code', 'consent_denied');
 });
