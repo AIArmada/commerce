@@ -15,6 +15,10 @@ use AIArmada\Referrals\Persistence\ReferralRewardContextMapper;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
+if (! interface_exists(AffiliateAwardPolicy::class)) {
+    return;
+}
+
 final class ReferralAffiliateAwardPolicy implements AffiliateAwardPolicy
 {
     public function __construct(private readonly ReferralProgramGuard $guard, private readonly ReferralAffiliateResolver $affiliateResolver) {}
