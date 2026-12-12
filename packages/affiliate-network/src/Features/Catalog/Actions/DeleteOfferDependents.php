@@ -16,8 +16,7 @@ final class DeleteOfferDependents
     public function __construct(
         private readonly EnrollmentApi $enrollments,
         private readonly AttributionApi $attribution,
-    ) {
-    }
+    ) {}
 
     public function execute(string $offerId): void
     {
