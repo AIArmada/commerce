@@ -25,7 +25,7 @@ final readonly class DeleteDocVersions
     private function lockDocument(string $docId): Doc
     {
         if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
-            OwnerWriteGuard::findOrFailForOwner(Doc::class, $docId);
+            return OwnerWriteGuard::findOrFailForOwner(Doc::class, $docId, lockForUpdate: true);
         }
 
         return Doc::query()->forOwner()->lockForUpdate()->findOrFail($docId);
