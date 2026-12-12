@@ -3,69 +3,21 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\Commerce\Tests\Signals\SignalsLinksProducerTestCase;
+use AIArmada\Links\Actions\RecordLinkClick;
 use AIArmada\Links\Events\LinkClicked;
 use AIArmada\Links\Models\Link;
 use AIArmada\Links\Models\LinkClick;
+use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Schema;
 
-uses(SignalsTestCase::class);
-
-beforeEach(function (): void {
-    Schema::dropIfExists('tracked_link_clicks');
-    Schema::dropIfExists('tracked_links');
-
-    Schema::create('tracked_links', function (Blueprint $table): void {
-        $table->uuid('id')->primary();
-        $table->nullableUuidMorphs('owner');
-        $table->string('name');
-        $table->string('slug')->unique();
-        $table->text('destination_url');
-        $table->jsonb('utm_defaults')->nullable();
-        $table->nullableUuidMorphs('subject');
-        $table->jsonb('parameters')->nullable();
-        $table->boolean('require_signature')->default(false);
-        $table->unsignedInteger('max_clicks')->nullable();
-        $table->unsignedBigInteger('total_clicks')->default(0);
-        $table->unsignedBigInteger('human_clicks')->default(0);
-        $table->timestampTz('expires_at')->nullable();
-        $table->timestampTz('deactivated_at')->nullable();
-        $table->timestampTz('first_clicked_at')->nullable();
-        $table->timestampTz('last_clicked_at')->nullable();
-        $table->timestampsTz();
-    });
-
-    Schema::create('tracked_link_clicks', function (Blueprint $table): void {
-        $table->uuid('id')->primary();
-        $table->foreignUuid('link_id');
-        $table->nullableUuidMorphs('owner');
-        $table->nullableUuidMorphs('subject');
-        $table->timestampTz('occurred_at');
-        $table->string('ip_address')->nullable();
-        $table->text('user_agent')->nullable();
-        $table->string('device_type')->nullable();
-        $table->string('device_brand')->nullable();
-        $table->string('device_model')->nullable();
-        $table->string('browser')->nullable();
-        $table->string('browser_version', 50)->nullable();
-        $table->string('os')->nullable();
-        $table->string('os_version', 50)->nullable();
-        $table->boolean('is_bot')->default(false);
-        $table->text('referrer')->nullable();
-        $table->string('utm_source')->nullable();
-        $table->string('utm_medium')->nullable();
-        $table->string('utm_campaign')->nullable();
-        $table->string('utm_content')->nullable();
-        $table->string('utm_term')->nullable();
-        $table->jsonb('properties')->nullable();
-        $table->timestampsTz();
-    });
-});
+uses(SignalsLinksProducerTestCase::class);
 
 function createLinksIntegrationProperty(): TrackedProperty
 {
@@ -160,4 +112,47 @@ it('records nothing when the owner has ambiguous properties', function (): void 
     Event::dispatch(new LinkClicked($link, $click));
 
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0);
+});
+
+it('records actual link clicks only with live consent and rolls back source and signal together', function (): void {
+    app()->instance(ConsentTokenResolver::class, new RequestConsentTokenResolver);
+    $property = createLinksIntegrationProperty();
+    $owner = User::query()->firstOrFail();
+    $link = Link::query()->create([
+        'name' => 'Real click producer', 'slug' => 'real-click-producer',
+        'destination_url' => 'https://merchant.example/catalog',
+        'owner_type' => $owner->getMorphClass(), 'owner_id' => $owner->getKey(),
+    ]);
+    $record = app(RecordLinkClick::class);
+    $consent = app(ManageSignalConsent::class);
+
+    $record->handle($link, ['user_agent' => 'Mozilla/5.0']);
+    expect($link->clicks()->count())->toBe(1)->and($property->events()->count())->toBe(0);
+
+    request()->attributes->set('signals.consent_token', $consent->grant($property->id, 'link-subject', ['analytics'], CarbonImmutable::now()->addDay()));
+
+    expect(fn () => DB::transaction(function () use ($record, $link, $property): void {
+        $record->handle($link, ['user_agent' => 'Mozilla/5.0']);
+        expect($property->events()->count())->toBe(1);
+
+        throw new RuntimeException('rollback click and signal');
+    }))->toThrow(RuntimeException::class, 'rollback click and signal');
+
+    expect($link->clicks()->count())->toBe(1)
+        ->and($link->refresh()->total_clicks)->toBe(1)
+        ->and($property->events()->count())->toBe(0);
+
+    $click = $record->handle($link, ['user_agent' => 'Mozilla/5.0', 'ip_address' => '192.0.2.123', 'referrer' => 'https://example.com/?secret=private']);
+    expect($click)->not->toBeNull();
+    $click = $link->clicks()->latest('id')->firstOrFail();
+    event(new LinkClicked($link, $click));
+    $signal = $property->events()->sole();
+    expect($signal->source_event_id)->toBe($click->id)
+        ->and($signal->owner_id)->toBe($property->owner_id)
+        ->and($signal->idempotency_key)->toBe('link-click:' . $click->id)
+        ->and($signal->referrer)->toBeNull();
+
+    $consent->withdraw($property->id, 'link-subject');
+    $record->handle($link, ['user_agent' => 'Mozilla/5.0']);
+    expect($link->clicks()->count())->toBe(3)->and($property->events()->count())->toBe(1);
 });
