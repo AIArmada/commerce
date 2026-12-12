@@ -11,13 +11,18 @@ use AIArmada\Cart\Testing\InMemoryStorage;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\CommerceSignalsIntegrationRegistrar;
+use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use AIArmada\Vouchers\Data\VoucherData;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Events\VoucherApplied;
 use AIArmada\Vouchers\Events\VoucherRemoved;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Facades\Event;
 
 uses(SignalsTestCase::class);
@@ -163,7 +168,9 @@ it('records repeated cart and voucher interactions without collapsing them', fun
     $cart = new Cart($storage, 'cart-retry', events: null);
     $item = new CartItem('sku-retry', 'Retry Tee', 4900, 2);
 
-    Event::dispatch(new ItemAdded($item, $cart));
+    $first = new ItemAdded($item, $cart);
+    Event::dispatch($first);
+    Event::dispatch($first);
     Event::dispatch(new ItemAdded($item, $cart));
 
     $voucher = VoucherData::fromArray([
@@ -176,7 +183,9 @@ it('records repeated cart and voucher interactions without collapsing them', fun
         'status' => 'active',
     ]);
 
-    Event::dispatch(new VoucherApplied($cart, $voucher));
+    $applied = new VoucherApplied($cart, $voucher);
+    Event::dispatch($applied);
+    Event::dispatch($applied);
     Event::dispatch(new VoucherApplied($cart, $voucher));
 
     expect(SignalEvent::query()->withoutOwnerScope()->where('event_name', 'cart.item.added')->count())->toBe(2)
@@ -185,4 +194,33 @@ it('records repeated cart and voucher interactions without collapsing them', fun
     Event::dispatch(new ItemAdded(new CartItem('sku-other', 'Other Tee', 4900, 1), $cart));
 
     expect(SignalEvent::query()->withoutOwnerScope()->where('event_name', 'cart.item.added')->count())->toBe(3);
+});
+
+it('records actual cart mutations under live consent and denies later observations after withdrawal', function (): void {
+    app()->instance(ConsentTokenResolver::class, new RequestConsentTokenResolver);
+    config()->set('cart.events', true);
+    $owner = User::query()->firstOrFail();
+    $property = TrackedProperty::query()->create(['name' => 'Real cart', 'slug' => 'real-cart']);
+    $cart = new Cart((new InMemoryStorage)->withOwner($owner), 'real-cart', events: app(Dispatcher::class));
+    $consent = app(ManageSignalConsent::class);
+
+    $cart->add('sku-1', 'First item', 1000, 1);
+    expect($cart->has('sku-1'))->toBeTrue()->and($property->events()->count())->toBe(0);
+
+    request()->attributes->set('signals.consent_token', $consent->grant($property->id, 'cart-subject', ['analytics'], CarbonImmutable::now()->addDay()));
+    $cart->add('sku-2', 'Second item', 2000, 1);
+    $cart->remove('sku-2');
+
+    expect($property->events()->where('event_name', 'cart.item.added')->count())->toBe(1)
+        ->and($property->events()->where('event_name', 'cart.item.removed')->count())->toBe(1);
+
+    foreach ($property->events()->get() as $signal) {
+        expect($signal->source_event_id)->not->toBeNull()
+            ->and($signal->idempotency_key)->toBe($signal->event_name . ':' . $signal->source_event_id)
+            ->and($signal->revenue_minor)->toBe(0);
+    }
+
+    $consent->withdraw($property->id, 'cart-subject');
+    $cart->add('sku-3', 'Third item', 3000, 1);
+    expect($cart->has('sku-3'))->toBeTrue()->and($property->events()->count())->toBe(2);
 });

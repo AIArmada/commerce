@@ -83,19 +83,19 @@ final class CommerceSignalsRecorder
         return $this->orders->recordRefunded($order, $refundId, $amount, $reason);
     }
 
-    public function recordCartItemAdded(object $cart, object $item): ?SignalEvent
+    public function recordCartItemAdded(object $cart, object $item, object $event): ?SignalEvent
     {
-        return $this->cart->recordItemAdded($cart, $item);
+        return $this->cart->recordItemAdded($cart, $item, $event);
     }
 
-    public function recordCartItemRemoved(object $cart, object $item): ?SignalEvent
+    public function recordCartItemRemoved(object $cart, object $item, object $event): ?SignalEvent
     {
-        return $this->cart->recordItemRemoved($cart, $item);
+        return $this->cart->recordItemRemoved($cart, $item, $event);
     }
 
-    public function recordCartCleared(object $cart): ?SignalEvent
+    public function recordCartCleared(object $cart, object $event): ?SignalEvent
     {
-        return $this->cart->recordCleared($cart);
+        return $this->cart->recordCleared($cart, $event);
     }
 
     public function recordCartSnapshotSynced(object $event): ?SignalEvent
@@ -130,14 +130,14 @@ final class CommerceSignalsRecorder
         );
     }
 
-    public function recordVoucherApplied(object $cart, object $voucher): ?SignalEvent
+    public function recordVoucherApplied(object $cart, object $voucher, object $event): ?SignalEvent
     {
-        return $this->vouchers->recordApplied($cart, $voucher);
+        return $this->vouchers->recordApplied($cart, $voucher, $event);
     }
 
-    public function recordVoucherRemoved(object $cart, object $voucher): ?SignalEvent
+    public function recordVoucherRemoved(object $cart, object $voucher, object $event): ?SignalEvent
     {
-        return $this->vouchers->recordRemoved($cart, $voucher);
+        return $this->vouchers->recordRemoved($cart, $voucher, $event);
     }
 
     public function recordAffiliateAttributed(object $attribution): ?SignalEvent

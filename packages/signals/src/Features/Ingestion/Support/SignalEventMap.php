@@ -61,6 +61,7 @@ final class SignalEventMap
                 'arguments' => [
                     ['property' => 'cart', 'type' => 'object'],
                     ['property' => 'item', 'type' => 'object'],
+                    ['property' => null, 'type' => 'event'],
                 ],
             ],
             'AIArmada\\Cart\\Events\\ItemRemoved' => [
@@ -68,11 +69,12 @@ final class SignalEventMap
                 'arguments' => [
                     ['property' => 'cart', 'type' => 'object'],
                     ['property' => 'item', 'type' => 'object'],
+                    ['property' => null, 'type' => 'event'],
                 ],
             ],
             'AIArmada\\Cart\\Events\\CartCleared' => [
                 'method' => 'recordCartCleared',
-                'arguments' => [['property' => 'cart', 'type' => 'object']],
+                'arguments' => [['property' => 'cart', 'type' => 'object'], ['property' => null, 'type' => 'event']],
             ],
             'AIArmada\\Cart\\Events\\CartSnapshotSynced' => [
                 'method' => 'recordCartSnapshotSynced',
@@ -121,6 +123,7 @@ final class SignalEventMap
                 'arguments' => [
                     ['property' => 'cart', 'type' => 'object'],
                     ['property' => 'voucher', 'type' => 'object'],
+                    ['property' => null, 'type' => 'event'],
                 ],
             ],
             'AIArmada\\Vouchers\\Events\\VoucherRemoved' => [
@@ -128,6 +131,7 @@ final class SignalEventMap
                 'arguments' => [
                     ['property' => 'cart', 'type' => 'object'],
                     ['property' => 'voucher', 'type' => 'object'],
+                    ['property' => null, 'type' => 'event'],
                 ],
             ],
             'AIArmada\\Links\\Events\\LinkClicked' => [
