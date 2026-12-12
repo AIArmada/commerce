@@ -736,3 +736,49 @@ it('locks duplicate unscoped cascade references and still rejects missing record
 
     expect($parent->refresh()->exists)->toBeTrue();
 });
+
+final class RepairCascadeIntegerParent extends Model
+{
+    use HasUuids;
+
+    protected $guarded = [];
+
+    public function getTable(): string
+    {
+        return 'contacting_repair_integer_parents';
+    }
+
+    public function uniqueIds(): array
+    {
+        return [];
+    }
+}
+
+it('rejects malformed cascade lock elements and integer key coercion', function (): void {
+    Schema::dropIfExists('contacting_repair_integer_parents');
+    Schema::create('contacting_repair_integer_parents', function (Blueprint $table): void {
+        $table->id();
+        $table->timestamps();
+    });
+
+    $parent = RepairCascadeIntegerParent::query()->create(['id' => 7]);
+    $connection = $parent->getConnection();
+    $guard = app(ContactingModelReferenceGuard::class);
+
+    $connection->transaction(function () use ($guard, $connection): void {
+        $guard->lockForCascade(RepairCascadeIntegerParent::class, ['7', '+007'], $connection);
+
+        foreach ([7, null, false, [], '7garbage', '7.0', '7e0', '9223372036854775808', ' 7', (string) Str::uuid()] as $invalid) {
+            expect(fn () => $guard->lockForCascade(RepairCascadeIntegerParent::class, [$invalid], $connection))
+                ->toThrow(InvalidArgumentException::class);
+        }
+    });
+});
+
+it('rejects non-string cascade lock elements before UUID validation', function (): void {
+    $parent = RepairCascadeParent::query()->create();
+    $guard = app(ContactingModelReferenceGuard::class);
+
+    expect(fn () => $guard->lockForCascade(RepairCascadeParent::class, [7], $parent->getConnection()))
+        ->toThrow(InvalidArgumentException::class);
+});
