@@ -784,3 +784,43 @@ it('rejects non-string cascade lock elements before UUID validation', function (
     expect(fn () => $guard->lockForCascade(RepairCascadeParent::class, [7], $parent->getConnection()))
         ->toThrow(InvalidArgumentException::class);
 });
+
+final class RepairCascadeStringParent extends Model
+{
+    protected $guarded = [];
+
+    public function getTable(): string
+    {
+        return 'contacting_repair_string_parents';
+    }
+
+    public function getKeyType(): string
+    {
+        return 'string';
+    }
+
+    public function getIncrementing(): bool
+    {
+        return false;
+    }
+}
+
+it('preserves case-sensitive non-UUID keys during cascade locking', function (): void {
+    Schema::dropIfExists('contacting_repair_string_parents');
+    Schema::create('contacting_repair_string_parents', function (Blueprint $table): void {
+        $table->string('id')->primary();
+        $table->timestamps();
+    });
+
+    $parent = RepairCascadeStringParent::query()->create(['id' => 'ABC']);
+    RepairCascadeStringParent::query()->create(['id' => 'abc']);
+    $connection = $parent->getConnection();
+    $guard = app(ContactingModelReferenceGuard::class);
+
+    $connection->transaction(function () use ($guard, $connection): void {
+        $guard->lockForCascade(RepairCascadeStringParent::class, ['ABC', 'abc'], $connection);
+
+        expect(fn () => $guard->lockForCascade(RepairCascadeStringParent::class, ['AbC'], $connection))
+            ->toThrow(InvalidArgumentException::class);
+    });
+});
