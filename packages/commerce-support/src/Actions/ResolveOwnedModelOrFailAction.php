@@ -74,7 +74,8 @@ final class ResolveOwnedModelOrFailAction
         $key = $query->getModel()->getQualifiedKeyName();
 
         foreach (array_chunk($ids, 200) as $chunk) {
-            $records = (clone $query)->whereKey($chunk)->orderBy($key)->lockForUpdate()->get([$key]);
+            $chunkQuery = clone $query;
+            $records = $chunkQuery->whereKey($chunk)->orderBy($key)->lockForUpdate()->get([$key]);
 
             if ($records->count() !== count($chunk)) {
                 throw new AuthorizationException('Referenced record is not accessible in the current owner scope.');
@@ -84,6 +85,7 @@ final class ResolveOwnedModelOrFailAction
 
     /**
      * @template TModel of Model
+     *
      * @param  class-string<TModel>  $modelClass
      * @return Builder<TModel>
      */
