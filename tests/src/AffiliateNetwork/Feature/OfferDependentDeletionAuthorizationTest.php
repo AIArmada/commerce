@@ -9,6 +9,7 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\DeleteOfferEnrollments;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferInvitation;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\Affiliates\Features\Identity\Actions\CreateAffiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Links\Models\Link;
@@ -29,7 +30,11 @@ function offerDeletionFixtures(string $domain): array
             'requires_approval' => false,
             'locking_days' => 0,
         ]);
-        $link = AffiliateOfferLink::factory()->forOffer($offer)->forSite($site)->create(['currency' => 'MYR']);
+        $affiliate = app(CreateAffiliate::class)->handle(['name' => 'Offer deletion affiliate ' . $domain], $merchant);
+        $link = AffiliateOfferLink::factory()->forOffer($offer)->forSite($site)->create([
+            'affiliate_id' => (string) $affiliate->getKey(),
+            'currency' => 'MYR',
+        ]);
         $invitation = AffiliateOfferInvitation::factory()->forOffer($offer)->create();
 
         return [$merchant, $offer, $link, $invitation];
