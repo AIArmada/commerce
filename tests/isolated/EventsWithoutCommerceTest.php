@@ -14,6 +14,7 @@ use AIArmada\Events\Contracts\EventCheckoutIntentResolver;
 use AIArmada\Events\Contracts\EventOrderDriver;
 use AIArmada\Events\Contracts\EventOrderItemFulfillmentResolver;
 use AIArmada\Events\Contracts\EventPassIssuanceService;
+use AIArmada\Events\Contracts\EventTicketingDriver;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Data\EventOrderData;
 use AIArmada\Events\Data\EventOrderItemData;
@@ -23,8 +24,10 @@ use AIArmada\Events\Data\EventRefundStateData;
 use AIArmada\Events\EventsServiceProvider;
 use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\OccurrenceStatus;
+use AIArmada\Events\Features\Commerce\Actions\RestoreTicketInventoryOnRegistrationRefundedAction;
 use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionService;
 use AIArmada\Events\Features\Registrations\Api\RegistrationsApi;
+use AIArmada\Events\Features\Registrations\Api\RegistrationSummary;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\RegistrationStatus;
 use AIArmada\Events\Platform\CommerceIntegration;
 use AIArmada\Events\Platform\LifecyclePolicy;
@@ -32,7 +35,9 @@ use AIArmada\Inventory\InventoryServiceProvider;
 use AIArmada\Seating\SeatingServiceProvider;
 use AIArmada\Ticketing\TicketingServiceProvider;
 use Composer\InstalledVersions;
+use Illuminate\Support\Facades\DB;
 use Livewire\LivewireServiceProvider;
+use Mockery;
 use Orchestra\Testbench\TestCase;
 use RuntimeException;
 use Spatie\ModelStates\StateConfig;
@@ -162,6 +167,42 @@ final class EventsWithoutCommerceTest extends TestCase
                 self::assertSame('The AIArmada orders integration is unavailable.', $exception->getMessage(), $method);
             }
         }
+    }
+
+    public function test_registration_refund_inventory_restore_degrades_without_orders(): void
+    {
+        $registrations = Mockery::mock(RegistrationsApi::class);
+        $registrations->shouldReceive('summarize')->once()->with('registration-1')->andReturn(new RegistrationSummary(
+            id: 'registration-1',
+            registrationNo: 'REG-1',
+            eventId: 'event-1',
+            occurrenceId: null,
+            sessionId: null,
+            status: 'confirmed',
+            registrantType: null,
+            registrantId: null,
+            totalAmount: 5000,
+            currency: 'MYR',
+            paymentStatus: 'paid',
+            isBundleRoot: true,
+            parentRegistrationId: null,
+            externalOrderId: 'external-order-1',
+            externalOrderType: null,
+        ));
+        $registrations->shouldReceive('lock')->once()->with('registration-1');
+
+        $ticketing = Mockery::mock(EventTicketingDriver::class);
+        $ticketing->shouldNotReceive('restoreRefundedRegistrationItemInventory');
+
+        $action = new RestoreTicketInventoryOnRegistrationRefundedAction(
+            registrations: $registrations,
+            orders: $this->app->make(EventOrderDriver::class),
+            ticketing: $ticketing,
+        );
+
+        $action->handle('registration-1');
+
+        self::assertSame(0, DB::transactionLevel());
     }
 
     public function test_host_custom_order_driver_is_preserved_without_orders(): void
