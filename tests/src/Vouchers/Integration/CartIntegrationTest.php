@@ -5,13 +5,22 @@ declare(strict_types=1);
 use AIArmada\Cart\Conditions\Enums\ConditionApplication;
 use AIArmada\Cart\Facades\Cart;
 use AIArmada\Cart\Runtime\CartManagerInterface;
+use AIArmada\Cart\Testing\InMemoryStorage;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use AIArmada\Vouchers\Conditions\VoucherCondition;
 use AIArmada\Vouchers\Data\VoucherType;
 use AIArmada\Vouchers\Events\VoucherRemoved;
 use AIArmada\Vouchers\Exceptions\InvalidVoucherException;
+use AIArmada\Vouchers\Features\CartIntegration\Actions\ApplyVoucherToCart;
+use AIArmada\Vouchers\Features\CartIntegration\Actions\RemoveVoucherFromCart;
 use AIArmada\Vouchers\Features\CartIntegration\EntryPoints\CartManagerWithVouchers;
 use AIArmada\Vouchers\Features\Lifecycle\Models\Voucher as VoucherModel;
 use AIArmada\Vouchers\Support\VoucherCartMetadata;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 
 beforeEach(function (): void {
@@ -672,4 +681,47 @@ test('metadata voucher application recalculates its capped discount after cart c
     Cart::update('sku-meta-cap', ['quantity' => ['value' => 1], 'price' => 20.00]);
 
     expect(Cart::total()->getAmount())->toBe(1000);
+});
+
+test('actual voucher application and removal preserve distinct consented source occurrences', function (): void {
+    app()->instance(ConsentTokenResolver::class, new RequestConsentTokenResolver);
+    $owner = OwnerContext::resolve();
+    expect($owner)->not->toBeNull();
+    config()->set('signals.owner.auto_assign_on_create', true);
+    config()->set('vouchers.owner.enabled', true);
+    config()->set('vouchers.owner.auto_assign_on_create', true);
+    config()->set('vouchers.owner.include_global', false);
+
+    $property = TrackedProperty::query()->create(['name' => 'Voucher producer', 'slug' => 'voucher-producer']);
+    $voucher = VoucherModel::create([
+        'name' => 'Voucher telemetry test',
+        'code' => 'SIGNAL10',
+        'type' => VoucherType::Percentage,
+        'value' => 10,
+        'currency' => 'MYR',
+        'status' => 'active',
+        'starts_at' => now()->subDay(),
+        'expires_at' => now()->addMonth(),
+    ]);
+    $cart = new \AIArmada\Cart\Cart((new InMemoryStorage)->withOwner($owner), 'voucher-producer', events: null);
+    $cart->add('sku-voucher', 'Voucher item', 1000, 1);
+    $consent = app(ManageSignalConsent::class);
+
+    ApplyVoucherToCart::run($cart, $voucher->code);
+    RemoveVoucherFromCart::run($cart, $voucher->code);
+    expect($property->events()->count())->toBe(0);
+
+    request()->attributes->set('signals.consent_token', $consent->grant($property->id, 'voucher-subject', ['analytics'], CarbonImmutable::now()->addDay()));
+    ApplyVoucherToCart::run($cart, $voucher->code);
+    RemoveVoucherFromCart::run($cart, $voucher->code);
+    ApplyVoucherToCart::run($cart, $voucher->code);
+    RemoveVoucherFromCart::run($cart, $voucher->code);
+    expect($property->events()->where('event_name', 'voucher.applied')->count())->toBe(2)
+        ->and($property->events()->where('event_name', 'voucher.removed')->count())->toBe(2)
+        ->and($property->events()->distinct()->count('source_event_id'))->toBe(4)
+        ->and((int) $property->events()->sum('revenue_minor'))->toBe(0);
+
+    $consent->withdraw($property->id, 'voucher-subject');
+    ApplyVoucherToCart::run($cart, $voucher->code);
+    expect($property->events()->count())->toBe(4);
 });
