@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace AIArmada\Contacting\Support;
 
+use AIArmada\CommerceSupport\Support\ModelLockKeys;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Illuminate\Database\ConnectionInterface;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 
@@ -77,7 +76,7 @@ final class ContactingModelReferenceGuard
     }
 
     /**
-     * @param  list<string>  $ids
+     * @param  list<mixed>  $ids
      */
     public function lockForCascade(string $type, array $ids, ConnectionInterface $connection): void
     {
@@ -96,33 +95,31 @@ final class ContactingModelReferenceGuard
             throw new LogicException('Contact cascade deletion requires a shared database connection.');
         }
 
+        $validatedIds = [];
+
         foreach ($ids as $id) {
-            if (mb_trim($id) === '') {
-                throw new InvalidArgumentException('Model reference type and id must not be blank.');
+            if (! is_string($id) || mb_trim($id) === '') {
+                throw new InvalidArgumentException('Model reference type and id must be non-blank strings.');
             }
+
+            $validatedIds[] = $id;
         }
 
         if ($this->usesOwnerScope($modelClass)) {
-            OwnerWriteGuard::lockAllForOwner($modelClass, $ids);
+            OwnerWriteGuard::lockAllForOwner($modelClass, $validatedIds);
 
             return;
         }
 
-        if (in_array(HasUuids::class, class_uses_recursive($model), true) && in_array($model->getKeyName(), $model->uniqueIds(), true)) {
-            foreach ($ids as $id) {
-                if (! Str::isUuid($id)) {
-                    throw new InvalidArgumentException('The referenced model does not exist.');
-                }
-            }
+        $keys = ModelLockKeys::normalize($model, $validatedIds);
 
-            $ids = array_map(mb_strtolower(...), $ids);
+        if ($keys === null) {
+            throw new InvalidArgumentException('The referenced model does not exist.');
         }
 
         $key = $model->getQualifiedKeyName();
-        $ids = array_values(array_unique($ids));
-        sort($ids, SORT_STRING);
 
-        foreach (array_chunk($ids, 200) as $chunk) {
+        foreach (array_chunk($keys, 200) as $chunk) {
             $records = $model->newQuery()->whereKey($chunk)->orderBy($key)->lockForUpdate()->get([$key]);
 
             if ($records->count() !== count($chunk)) {

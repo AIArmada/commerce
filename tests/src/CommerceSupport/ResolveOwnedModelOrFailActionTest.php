@@ -132,3 +132,58 @@ it('locks case-variant UUID references without weakening owner or missing record
         });
     });
 });
+
+final class ResolveOwnedNonUuidKeyFixture extends Model
+{
+    use HasOwner;
+    use HasUuids;
+
+    protected $guarded = [];
+
+    public function getTable(): string
+    {
+        return 'resolve_owned_model_action_fixtures';
+    }
+
+    public function uniqueIds(): array
+    {
+        return [];
+    }
+}
+
+it('rejects malformed integer lock keys before Eloquent can coerce them', function (): void {
+    $owner = User::factory()->create();
+
+    OwnerContext::withOwner($owner, function (): void {
+        $record = ResolveOwnedNonUuidKeyFixture::query()->create(['id' => 7, 'label' => 'integer-key']);
+        $action = app(ResolveOwnedModelOrFailAction::class);
+
+        $record->getConnection()->transaction(function () use ($action): void {
+            $action->lockAll(ResolveOwnedNonUuidKeyFixture::class, ['7']);
+
+            foreach (['7garbage', '7.0', '7e0', '9223372036854775808', ' 7', (string) Str::uuid(), 7, null, false, []] as $invalid) {
+                expect(fn () => $action->lockAll(ResolveOwnedNonUuidKeyFixture::class, [$invalid]))
+                    ->toThrow(AuthorizationException::class);
+            }
+
+            $action->lockAll(ResolveOwnedNonUuidKeyFixture::class, ['7', '+007']);
+        });
+    });
+});
+
+it('rejects a UUID input when a model does not declare a UUID primary key', function (): void {
+    Schema::dropIfExists('resolve_owned_model_action_fixtures');
+    Schema::create('resolve_owned_model_action_fixtures', function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->nullableMorphs('owner');
+        $table->string('label');
+        $table->timestamps();
+    });
+
+    $owner = User::factory()->create();
+
+    OwnerContext::withOwner($owner, function (): void {
+        expect(fn () => app(ResolveOwnedModelOrFailAction::class)->lockAll(ResolveOwnedNonUuidKeyFixture::class, [(string) Str::uuid()]))
+            ->toThrow(AuthorizationException::class);
+    });
+});
