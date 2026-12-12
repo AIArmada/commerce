@@ -19,6 +19,7 @@
         "Events/InventoryAdjusted.php",
         "Events/InventoryReceived.php",
         "Events/InventoryShipped.php",
-        "Events/InventoryTransferred.php"
+        "Events/InventoryTransferred.php",
+        "Actions/SetDefaultInventoryQuantity.php"
     ]
 }

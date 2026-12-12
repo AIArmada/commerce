@@ -14,6 +14,9 @@
         "Models/TicketType.php",
         "Models/TicketTypeSeatingOption.php",
         "Actions/ExpandTicketTypeComponentsAction.php",
-        "Actions/AutoAddRequiredTicketBundlesAction.php"
+        "Actions/AutoAddRequiredTicketBundlesAction.php",
+        "Actions/EnsureTicketTypeAction.php",
+        "Actions/AttachTicketTypeSeatSection.php",
+        "Actions/AddTicketTypeToCartAction.php"
     ]
 }
