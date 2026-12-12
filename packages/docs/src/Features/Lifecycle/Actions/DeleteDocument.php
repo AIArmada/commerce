@@ -12,6 +12,8 @@ use AIArmada\Docs\Contracts\DocumentVersions;
 use AIArmada\Docs\Models\Doc;
 use AIArmada\Docs\Runtime\DocumentDeletion;
 use Closure;
+use LogicException;
+use Throwable;
 
 final readonly class DeleteDocument implements DocumentDeletion
 {
@@ -27,7 +29,21 @@ final readonly class DeleteDocument implements DocumentDeletion
             return null;
         }
 
-        return $document->getConnection()->transaction(function () use ($document, $delete): ?bool {
+        $connection = $document->getConnection();
+
+        if ($connection !== (new Doc)->getConnection()) {
+            throw new LogicException('Document deletion requires the canonical database connection.');
+        }
+
+        foreach ([$document->versions(), $document->emails(), $document->shareLinks(), $document->approvals(), $document->statusHistories()] as $relation) {
+            if ($relation->getRelated()->getConnection() !== $connection) {
+                throw new LogicException('Document deletion requires a shared database connection.');
+            }
+        }
+
+        $connection->beginTransaction();
+
+        try {
             if (OwnerScopeConfigFactory::fromConfig('docs.owner')->enabled) {
                 OwnerWriteGuard::findOrFailForOwner(Doc::class, (string) $document->getKey());
             }
@@ -43,7 +59,21 @@ final readonly class DeleteDocument implements DocumentDeletion
 
             $document->statusHistories()->withoutOwnerScope()->delete();
 
-            return $delete();
-        });
+            $deleted = $delete();
+
+            if ($deleted === false) {
+                $connection->rollBack();
+
+                return false;
+            }
+
+            $connection->commit();
+
+            return $deleted;
+        } catch (Throwable $exception) {
+            $connection->rollBack();
+
+            throw $exception;
+        }
     }
 }

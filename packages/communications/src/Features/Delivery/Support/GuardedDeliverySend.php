@@ -13,8 +13,10 @@ use AIArmada\Communications\Features\Delivery\Actions\StartDeliveryAttemptAction
 use AIArmada\Communications\Features\Delivery\Models\CommunicationAttempt;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Models\Communication;
+use Closure;
 use Illuminate\Notifications\Notification;
 use InvalidArgumentException;
+use LogicException;
 
 /**
  * Coordinates atomic delivery claiming, cancellation racing, and external
@@ -45,6 +47,11 @@ final class GuardedDeliverySend
     }
 
     public static function claim(string $deliveryId, ?string $communicationId): ?CommunicationDelivery
+    {
+        return self::transaction(static fn (): ?CommunicationDelivery => self::claimLocked($deliveryId, $communicationId));
+    }
+
+    private static function claimLocked(string $deliveryId, ?string $communicationId): ?CommunicationDelivery
     {
         if ($communicationId === null) {
             return null;
@@ -105,19 +112,21 @@ final class GuardedDeliverySend
 
     public static function claimExternal(string $deliveryId, ?string $communicationId): ?CommunicationDelivery
     {
-        $delivery = self::claim($deliveryId, $communicationId);
+        return self::transaction(static function () use ($deliveryId, $communicationId): ?CommunicationDelivery {
+            $delivery = self::claimLocked($deliveryId, $communicationId);
 
-        if (! $delivery instanceof CommunicationDelivery) {
-            return null;
-        }
+            if (! $delivery instanceof CommunicationDelivery) {
+                return null;
+            }
 
-        if (self::hasAnyAttempt($deliveryId)) {
-            self::restoreSettledFlip($delivery);
+            if (self::hasAnyAttempt($deliveryId)) {
+                self::restoreSettledFlip($delivery);
 
-            return null;
-        }
+                return null;
+            }
 
-        return $delivery;
+            return $delivery;
+        });
     }
 
     /**
@@ -128,28 +137,34 @@ final class GuardedDeliverySend
         CommunicationDelivery $delivery,
         array $operation = [],
     ): CommunicationAttempt {
-        if ($delivery->id !== $deliveryId) {
-            throw new InvalidArgumentException('Attempt delivery must match the claimed delivery.');
-        }
 
-        $frozen = [
-            'delivery_id' => $deliveryId,
-            'communication_id' => (string) $delivery->communication_id,
-            'channel' => (string) $delivery->channel,
-            'provider' => (string) $delivery->provider,
-            'destination_hash' => $delivery->destination_hash,
-            'content_id' => $delivery->content_id,
-            'operation' => $operation,
-        ];
+        return self::transaction(static function () use ($deliveryId, $delivery, $operation): CommunicationAttempt {            if ($delivery->getConnection() !== (new CommunicationDelivery)->getConnection()) {
+                throw new LogicException('Delivery attempt fencing requires the canonical database connection.');
+            }
 
-        $attempt = app(StartDeliveryAttemptAction::class)->handle($deliveryId, [
-            'channel' => (string) $delivery->channel,
-            'destination_hash' => $delivery->destination_hash,
-        ]);
+            if ($delivery->id !== $deliveryId) {
+                throw new InvalidArgumentException('Attempt delivery must match the claimed delivery.');
+            }
 
-        app(PersistDeliveryFencingAction::class)->recordFrozenAttempt($attempt, $frozen);
+            $frozen = [
+                'delivery_id' => $deliveryId,
+                'communication_id' => (string) $delivery->communication_id,
+                'channel' => (string) $delivery->channel,
+                'provider' => (string) $delivery->provider,
+                'destination_hash' => $delivery->destination_hash,
+                'content_id' => $delivery->content_id,
+                'operation' => $operation,
+            ];
 
-        return $attempt->refresh();
+            $attempt = app(StartDeliveryAttemptAction::class)->handle($deliveryId, [
+                'channel' => (string) $delivery->channel,
+                'destination_hash' => $delivery->destination_hash,
+            ]);
+
+            app(PersistDeliveryFencingAction::class)->recordFrozenAttempt($attempt, $frozen);
+
+            return $attempt->refresh();
+        });
     }
 
     /**
@@ -161,73 +176,75 @@ final class GuardedDeliverySend
         string $attemptId,
         array $result = [],
     ): bool {
-        $communication = Communication::query()->whereKey($communicationId)->lockForUpdate()->first();
 
-        if (! $communication instanceof Communication) {
-            return false;
-        }
+        return self::transaction(static function () use ($communicationId, $deliveryId, $attemptId, $result): bool {            $communication = Communication::query()->whereKey($communicationId)->lockForUpdate()->first();
 
-        $delivery = CommunicationDelivery::query()
-            ->where('communication_id', $communication->id)
-            ->lockForUpdate()
-            ->find($deliveryId);
-
-        $attempt = $delivery instanceof CommunicationDelivery
-            ? CommunicationAttempt::query()
-                ->where('delivery_id', $delivery->id)
-                ->lockForUpdate()
-                ->find($attemptId)
-            : null;
-
-        if (! $delivery instanceof CommunicationDelivery
-            || ! $attempt instanceof CommunicationAttempt
-            || (string) $attempt->delivery_id !== $deliveryId
-            || ! self::ownsPair($delivery, $communication)
-        ) {
-            return false;
-        }
-
-        if ($communication->cancelled_at !== null || $delivery->cancelled_at !== null) {
-            self::restoreCancel($delivery, $communication);
-
-            return false;
-        }
-
-        if (! self::attemptOwns($delivery, $attempt)) {
-            return false;
-        }
-
-        if (! self::frozenMatches($delivery, $attempt)) {
-            return false;
-        }
-
-        if (self::isDeliveredStatus($delivery->status)) {
-            if ($attempt->responded_at === null && $attempt->failed_at === null) {
-                app(CompleteDeliveryAttemptAction::class)->handle(
-                    $attemptId,
-                    $result['provider_message_id'] ?? $delivery->provider_message_id,
-                    null,
-                    [],
-                );
+            if (! $communication instanceof Communication) {
+                return false;
             }
 
+            $delivery = CommunicationDelivery::query()
+                ->where('communication_id', $communication->id)
+                ->lockForUpdate()
+                ->find($deliveryId);
+
+            $attempt = $delivery instanceof CommunicationDelivery
+                ? CommunicationAttempt::query()
+                    ->where('delivery_id', $delivery->id)
+                    ->lockForUpdate()
+                    ->find($attemptId)
+                : null;
+
+            if (! $delivery instanceof CommunicationDelivery
+                || ! $attempt instanceof CommunicationAttempt
+                || (string) $attempt->delivery_id !== $deliveryId
+                || ! self::ownsPair($delivery, $communication)
+            ) {
+                return false;
+            }
+
+            if ($communication->cancelled_at !== null || $delivery->cancelled_at !== null) {
+                self::restoreCancel($delivery, $communication);
+
+                return false;
+            }
+
+            if (! self::attemptOwns($delivery, $attempt)) {
+                return false;
+            }
+
+            if (! self::frozenMatches($delivery, $attempt)) {
+                return false;
+            }
+
+            if (self::isDeliveredStatus($delivery->status)) {
+                if ($attempt->responded_at === null && $attempt->failed_at === null) {
+                    app(CompleteDeliveryAttemptAction::class)->handle(
+                        $attemptId,
+                        $result['provider_message_id'] ?? $delivery->provider_message_id,
+                        null,
+                        [],
+                    );
+                }
+
+                return true;
+            }
+
+            if ($delivery->status !== DeliveryStatus::Sending) {
+                return false;
+            }
+
+            app(CompleteDeliveryAttemptAction::class)->handle(
+                $attemptId,
+                $result['provider_message_id'] ?? null,
+                null,
+                [],
+            );
+
+            app(PersistDeliveryFencingAction::class)->markSent($communicationId, $deliveryId, $result);
+
             return true;
-        }
-
-        if ($delivery->status !== DeliveryStatus::Sending) {
-            return false;
-        }
-
-        app(CompleteDeliveryAttemptAction::class)->handle(
-            $attemptId,
-            $result['provider_message_id'] ?? null,
-            null,
-            [],
-        );
-
-        app(PersistDeliveryFencingAction::class)->markSent($communicationId, $deliveryId, $result);
-
-        return true;
+        });
     }
 
     public static function recordExternalFailure(
@@ -237,70 +254,72 @@ final class GuardedDeliverySend
         string $failureMessage,
         ?string $failureCode = null,
     ): bool {
-        $communication = Communication::query()->whereKey($communicationId)->lockForUpdate()->first();
 
-        if (! $communication instanceof Communication) {
-            return false;
-        }
+        return self::transaction(static function () use ($communicationId, $deliveryId, $attemptId, $failureMessage, $failureCode): bool {            $communication = Communication::query()->whereKey($communicationId)->lockForUpdate()->first();
 
-        $delivery = CommunicationDelivery::query()
-            ->where('communication_id', $communication->id)
-            ->lockForUpdate()
-            ->find($deliveryId);
+            if (! $communication instanceof Communication) {
+                return false;
+            }
 
-        $attempt = $delivery instanceof CommunicationDelivery
-            ? CommunicationAttempt::query()
-                ->where('delivery_id', $delivery->id)
+            $delivery = CommunicationDelivery::query()
+                ->where('communication_id', $communication->id)
                 ->lockForUpdate()
-                ->find($attemptId)
-            : null;
+                ->find($deliveryId);
 
-        if (! $delivery instanceof CommunicationDelivery
-            || ! $attempt instanceof CommunicationAttempt
-            || (string) $attempt->delivery_id !== $deliveryId
-            || ! self::ownsPair($delivery, $communication)
-        ) {
-            return false;
-        }
+            $attempt = $delivery instanceof CommunicationDelivery
+                ? CommunicationAttempt::query()
+                    ->where('delivery_id', $delivery->id)
+                    ->lockForUpdate()
+                    ->find($attemptId)
+                : null;
 
-        if ($communication->cancelled_at !== null || $delivery->cancelled_at !== null) {
-            self::restoreCancel($delivery, $communication);
+            if (! $delivery instanceof CommunicationDelivery
+                || ! $attempt instanceof CommunicationAttempt
+                || (string) $attempt->delivery_id !== $deliveryId
+                || ! self::ownsPair($delivery, $communication)
+            ) {
+                return false;
+            }
 
-            return false;
-        }
+            if ($communication->cancelled_at !== null || $delivery->cancelled_at !== null) {
+                self::restoreCancel($delivery, $communication);
 
-        if (! self::attemptOwns($delivery, $attempt)) {
-            return false;
-        }
+                return false;
+            }
 
-        if (! self::frozenMatches($delivery, $attempt)) {
-            return false;
-        }
+            if (! self::attemptOwns($delivery, $attempt)) {
+                return false;
+            }
 
-        if (self::isDeliveredStatus($delivery->status)) {
-            return false;
-        }
+            if (! self::frozenMatches($delivery, $attempt)) {
+                return false;
+            }
 
-        if (in_array($delivery->status, [
-            DeliveryStatus::Failed,
-            DeliveryStatus::Cancelled,
-            DeliveryStatus::Expired,
-            DeliveryStatus::Suppressed,
-            DeliveryStatus::Unsubscribed,
-            DeliveryStatus::Bounced,
-            DeliveryStatus::Complained,
-        ], true)) {
+            if (self::isDeliveredStatus($delivery->status)) {
+                return false;
+            }
+
+            if (in_array($delivery->status, [
+                DeliveryStatus::Failed,
+                DeliveryStatus::Cancelled,
+                DeliveryStatus::Expired,
+                DeliveryStatus::Suppressed,
+                DeliveryStatus::Unsubscribed,
+                DeliveryStatus::Bounced,
+                DeliveryStatus::Complained,
+            ], true)) {
+                return true;
+            }
+
+            if ($attempt->responded_at !== null || $attempt->failed_at !== null) {
+                return false;
+            }
+
+            app(PersistDeliveryFencingAction::class)->recordFailure($attempt, $failureMessage, $failureCode);
+            app(PersistDeliveryFencingAction::class)->markFailed($communicationId, $deliveryId, $failureMessage);
+
             return true;
-        }
-
-        if ($attempt->responded_at !== null || $attempt->failed_at !== null) {
-            return false;
-        }
-
-        app(PersistDeliveryFencingAction::class)->recordFailure($attempt, $failureMessage, $failureCode);
-        app(PersistDeliveryFencingAction::class)->markFailed($communicationId, $deliveryId, $failureMessage);
-
-        return true;
+        });
     }
 
     public static function isAmbiguousExternal(string $deliveryId): bool
@@ -316,6 +335,23 @@ final class GuardedDeliverySend
     public static function hasAnyAttempt(string $deliveryId): bool
     {
         return CommunicationAttempt::query()->where('delivery_id', $deliveryId)->exists();
+    }
+
+    /**
+     * @template T
+     *
+     * @param  Closure(): T  $operation
+     * @return T
+     */
+    private static function transaction(Closure $operation): mixed
+    {
+        $connection = (new Communication)->getConnection();
+
+        if ($connection !== (new CommunicationDelivery)->getConnection() || $connection !== (new CommunicationAttempt)->getConnection()) {
+            throw new LogicException('Delivery fencing requires a shared database connection.');
+        }
+
+        return $connection->transaction($operation);
     }
 
     private static function ownsPair(CommunicationDelivery $delivery, Communication $communication): bool
