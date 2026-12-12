@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use OwenIt\Auditing\Contracts\Auditable;
+use OwenIt\Auditing\Models\Audit;
 
 beforeEach(function (): void {
     Schema::dropIfExists('test_auditable_models');
@@ -131,4 +132,50 @@ it('includes default sensitive fields', function (): void {
     expect($sensitiveFields)->toContain('cvv');
     expect($sensitiveFields)->toContain('ssn');
     expect($sensitiveFields)->toContain('tax_id');
+});
+
+it('does not restore audit values belonging to another record or model type', function (): void {
+    $model = createAuditableModel();
+    $model->fill(['name' => 'First', 'email' => 'first@example.test', 'status' => 'active'])->save();
+    $other = createAuditableModel();
+    $other->fill(['name' => 'Second', 'email' => 'second@example.test', 'status' => 'active'])->save();
+
+    $audit = new Audit([
+        'auditable_type' => $other->getMorphClass(),
+        'auditable_id' => $other->getKey(),
+        'old_values' => ['status' => 'inactive'],
+    ]);
+
+    expect($model->restoreToAuditState($audit))->toBeFalse()
+        ->and($model->refresh()->status)->toBe('active');
+
+    $audit->auditable_id = $model->getKey();
+    $audit->auditable_type = 'other-model';
+
+    expect($model->restoreToAuditState($audit))->toBeFalse()
+        ->and($model->refresh()->status)->toBe('active');
+});
+
+it('restores only non-sensitive fillable values from its own audit', function (): void {
+    $model = createAuditableModel(['status', 'password']);
+    $model->fill(['name' => 'Current', 'email' => 'current@example.test', 'password' => 'current-secret', 'status' => 'active'])->save();
+
+    $audit = new Audit([
+        'auditable_type' => $model->getMorphClass(),
+        'auditable_id' => $model->getKey(),
+        'old_values' => ['status' => 'inactive', 'password' => '[REDACTED]', 'name' => '[REDACTED]'],
+        'new_values' => ['status' => 'active'],
+    ]);
+
+    expect($model->restoreToAuditState($audit))->toBeTrue()
+        ->and($model->refresh()->status)->toBe('inactive')
+        ->and($model->password)->toBe('current-secret')
+        ->and($model->name)->toBe('Current')
+        ->and($model->restoreToAuditState($audit, false))->toBeTrue()
+        ->and($model->refresh()->status)->toBe('active');
+
+    $audit->old_values = ['password' => '[REDACTED]', 'name' => '[REDACTED]'];
+
+    expect($model->restoreToAuditState($audit))->toBeFalse()
+        ->and($model->refresh()->password)->toBe('current-secret');
 });

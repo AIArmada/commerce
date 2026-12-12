@@ -225,19 +225,22 @@ trait HasCommerceAudit
      */
     public function restoreToAuditState($audit, bool $old = true): bool
     {
-        $values = $old ? $audit->old_values : $audit->new_values;
-
-        if (empty($values)) {
+        if (! $this->exists || $this->getMorphClass() !== $audit->auditable_type || $this->getKey() !== $audit->auditable_id) {
             return false;
         }
 
+        $values = $old ? $audit->old_values : $audit->new_values;
+        $sensitiveFields = $this->getSensitiveFields();
+        $restored = false;
+
         foreach ($values as $attribute => $value) {
-            if ($this->isFillable($attribute)) {
+            if ($this->isFillable($attribute) && ! in_array($attribute, $sensitiveFields, true) && $value !== '[REDACTED]') {
                 $this->setAttribute($attribute, $value);
+                $restored = true;
             }
         }
 
-        return $this->save();
+        return $restored && $this->save();
     }
 
     /**
