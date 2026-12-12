@@ -507,6 +507,8 @@ jobs:
           path: .dune/cache/phpstan/*/cache/resultCache.php
           key: ${{ runner.os }}-${{ runner.arch }}-php86-dune-analysis-v2-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-php86-dune-analysis-v2-
+      - name: Discover Testbench analysis providers
+        run: php vendor/bin/testbench package:discover --ansi
       - name: Run canonical Dune diagnostics
         id: run-dune-diagnostics
         run: |
