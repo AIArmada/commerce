@@ -48,12 +48,12 @@ use Throwable;
  */
 class AffiliateSite extends Model implements Auditable
 {
+    use DeletesAtomically;
     use HasCommerceAudit;
 
     /** @use HasFactory<AffiliateSiteFactory> */
     use HasFactory;
 
-    use DeletesAtomically;
     use HasOwner;
     use HasOwnerScopeConfig;
     use HasUuids;

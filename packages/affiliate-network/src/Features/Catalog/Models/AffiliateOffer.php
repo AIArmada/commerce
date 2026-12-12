@@ -78,12 +78,12 @@ use OwenIt\Auditing\Contracts\Auditable;
  */
 class AffiliateOffer extends Model implements Auditable
 {
+    use DeletesAtomically;
     use HasCommerceAudit;
 
     /** @use HasFactory<AffiliateOfferFactory> */
     use HasFactory;
 
-    use DeletesAtomically;
     use HasUuids;
     use LogsCommerceActivity;
     use ScopesByBelongsToOwner;

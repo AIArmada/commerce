@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
+use AIArmada\AffiliateNetwork\Features\Catalog\Actions\DeleteOfferDependents;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferInvitation;
@@ -13,6 +14,7 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Links\Models\Link;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @return array{User, AffiliateSite, AffiliateOffer, AffiliateOfferCreative, AffiliateOfferInvitation, AffiliateOfferCoupon, AffiliateOfferLink}
@@ -197,13 +199,12 @@ it('rejects foreign-owner offer and site deletion without deleting dependents', 
     });
 });
 
-it('rejects offer deletion on a mismatched connection without deleting dependents', function (): void {
+it('rejects offer dependent deletion on a mismatched connection without deleting dependents', function (): void {
     [$merchant, $site, $offer, $creative, $invitation, $coupon, $link] = offerSiteAtomicityFixture('offer-connection-atomic.example');
 
     config(['database.connections.affiliate_atomic_other' => config('database.connections.testing')]);
-    $offer->setConnection('affiliate_atomic_other');
 
-    expect(fn () => OwnerContext::withOwner($merchant, fn () => $offer->delete()))
+    expect(fn () => OwnerContext::withOwner($merchant, fn () => app(DeleteOfferDependents::class)->execute((string) $offer->getKey(), DB::connection('affiliate_atomic_other'))))
         ->toThrow(LogicException::class, 'shared database connection');
 
     OwnerContext::withOwner($merchant, function () use ($site, $offer, $creative, $invitation, $coupon, $link): void {
