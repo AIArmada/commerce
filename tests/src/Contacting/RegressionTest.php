@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class RepairCascadeParent extends Model
@@ -724,7 +725,7 @@ it('locks duplicate unscoped cascade references and still rejects missing record
     $connection->transaction(function () use ($guard, $connection, $id): void {
         $guard->lockForCascade(RepairCascadeParent::class, [$id, $id], $connection);
 
-        expect(fn () => $guard->lockForCascade(RepairCascadeParent::class, [$id, $id, (string) \Illuminate\Support\Str::uuid()], $connection))
+        expect(fn () => $guard->lockForCascade(RepairCascadeParent::class, [$id, $id, (string) Str::uuid()], $connection))
             ->toThrow(InvalidArgumentException::class);
     });
 
