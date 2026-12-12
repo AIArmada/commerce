@@ -33,9 +33,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/proof"
           /usr/bin/time -p -o "$RUNNER_TEMP/proof/baseline.time" vendor/bin/dune architecture > "$RUNNER_TEMP/proof/baseline.txt" 2>&1
           git init --object-format=sha256 -q "$RUNNER_TEMP/dune-candidate"
-          git -C "$RUNNER_TEMP/dune-candidate" fetch --depth=1 https://github.com/AIArmada/dune.git refs/heads/refactor/proven-optional-dependency-references
+          git -C "$RUNNER_TEMP/dune-candidate" fetch --depth=1 https://github.com/AIArmada/dune.git refs/heads/refactor/prove-read-only-transaction-controls
           git -C "$RUNNER_TEMP/dune-candidate" checkout --detach FETCH_HEAD
-          test "$(git -C "$RUNNER_TEMP/dune-candidate" rev-parse HEAD)" = "438bac877fc46ea61fc3ffc6c308e5bd7d897377128254177b61642fdc449f01"
+          test "$(git -C "$RUNNER_TEMP/dune-candidate" rev-parse HEAD)" = "208f233e742d3df8f87997518c6f920234dc41dff5163f705f5cf22eb62f099d"
           diff <(jq -S '{require,autoload,bin}' vendor/aiarmada/dune/composer.json) <(jq -S '{require,autoload,bin}' "$RUNNER_TEMP/dune-candidate/composer.json")
           test ! -L vendor/aiarmada/dune
           rsync -a --delete --exclude=.git "$RUNNER_TEMP/dune-candidate/" vendor/aiarmada/dune/
@@ -73,6 +73,7 @@ jobs:
           /usr/bin/time -p -o "$RUNNER_TEMP/proof/canonical.time" vendor/bin/dune diagnose --json > "$RUNNER_TEMP/proof/canonical.json"
           jq -e '(.violations == 0) and (.blockers | length == 0)' "$RUNNER_TEMP/proof/canonical.json"
           jq '{violations, unknowns, blockers, total_findings}' "$RUNNER_TEMP/proof/canonical.json"
+          jq -e '[.findings[] | select(.file == "packages/addressing/src/Persistence/ReadOnlyReferenceSnapshot.php" and .line == 25 and .rule == "architecture.writeOwner.unknown")] | length == 0' "$RUNNER_TEMP/proof/canonical.json"
       - name: Upload exact-source trial evidence
         if: always()
         uses: actions/upload-artifact@v7
