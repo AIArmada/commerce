@@ -79,6 +79,13 @@ parameters:
         - "%currentWorkingDirectory%/packages/tax/config"
         - "%currentWorkingDirectory%/packages/ticketing/config"
         - "%currentWorkingDirectory%/packages/vouchers/config"
+    stubFiles:
+        - "%currentWorkingDirectory%/stubs/phpstan/stripe.stub.php"
+        - "%currentWorkingDirectory%/stubs/phpstan/laravel-cashier.stub.php"
+        - "%currentWorkingDirectory%/stubs/phpstan/faker.stub.php"
+    excludePaths:
+        analyseAndScan:
+            - "%currentWorkingDirectory%/*/Testing/*"
 
 services:
     -

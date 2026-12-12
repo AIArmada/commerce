@@ -8735,12 +8735,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/AIArmada/dune.git",
-                "reference": "d8369f613ebe3efb069403b134768d596ae7b22fc9a335f5ccd41da9c8901899"
+                "reference": "81f24f4529907ff717df01b5c1db46ec4c9a4a2955e7986ff2040b89f290d763"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/AIArmada/dune/zipball/d8369f613ebe3efb069403b134768d596ae7b22fc9a335f5ccd41da9c8901899",
-                "reference": "d8369f613ebe3efb069403b134768d596ae7b22fc9a335f5ccd41da9c8901899",
+                "url": "https://api.github.com/repos/AIArmada/dune/zipball/81f24f4529907ff717df01b5c1db46ec4c9a4a2955e7986ff2040b89f290d763",
+                "reference": "81f24f4529907ff717df01b5c1db46ec4c9a4a2955e7986ff2040b89f290d763",
                 "shasum": ""
             },
             "require": {
@@ -8748,6 +8748,7 @@
                 "ext-libxml": "*",
                 "ext-tokenizer": "*",
                 "league/commonmark": "^2.10.11",
+                "nette/neon": "^4.0.1",
                 "nikic/php-parser": "^5.10.0",
                 "php": "^8.6",
                 "phpstan/phpstan": "^2.4.0",
@@ -8798,7 +8799,7 @@
                 "source": "https://github.com/AIArmada/dune/tree/main",
                 "issues": "https://github.com/AIArmada/dune/issues"
             },
-            "time": "2026-12-10T19:00:45+00:00"
+            "time": "2026-12-12T07:31:33+00:00"
         },
         {
             "name": "aiarmada/filament-membership",
@@ -11468,6 +11469,79 @@
             ],
             "time": "2026-08-11T10:17:44+00:00",
             "published-time": "2026-08-11T10:29:20+00:00"
+        },
+        {
+            "name": "nette/neon",
+            "version": "v4.0.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/nette/neon.git",
+                "reference": "8fd6289466739c13f4b196936fa185bd933e1ddb"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/nette/neon/zipball/8fd6289466739c13f4b196936fa185bd933e1ddb",
+                "reference": "8fd6289466739c13f4b196936fa185bd933e1ddb",
+                "shasum": ""
+            },
+            "require": {
+                "ext-json": "*",
+                "ext-mbstring": "*",
+                "php": "8.4 - 8.6"
+            },
+            "require-dev": {
+                "nette/phpstan-rules": "^1.0",
+                "nette/tester": "^2.4",
+                "phpstan/extension-installer": "^1.4@stable",
+                "phpstan/phpstan": "^2.3@stable",
+                "tracy/tracy": "^2.7"
+            },
+            "bin": [
+                "bin/neon-lint"
+            ],
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-master": "4.0-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Nette\\": "src"
+                },
+                "classmap": [
+                    "src/"
+                ]
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "BSD-3-Clause",
+                "GPL-2.0-only",
+                "GPL-3.0-only"
+            ],
+            "authors": [
+                {
+                    "name": "David Grudl",
+                    "homepage": "https://davidgrudl.com"
+                }
+            ],
+            "description": "🍸 Nette NEON: a human-friendly data format, simpler than YAML and with entities for objects. Comes with a fast encoder and decoder.",
+            "homepage": "https://neon.nette.org",
+            "keywords": [
+                "config",
+                "configuration",
+                "data format",
+                "neon",
+                "nette",
+                "parser",
+                "yaml"
+            ],
+            "support": {
+                "issues": "https://github.com/nette/neon/issues",
+                "source": "https://github.com/nette/neon/tree/v4.0.1"
+            },
+            "time": "2026-11-06T01:23:16+00:00",
+            "published-time": "2026-11-06T01:28:03+00:00"
         },
         {
             "name": "nikic/php-parser",
