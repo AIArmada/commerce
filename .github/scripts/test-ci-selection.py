@@ -257,13 +257,13 @@ class RepositoryPartitionTest(unittest.TestCase):
 
     def test_real_pdf_tests_have_mandatory_dedicated_execution(self):
         workflow = Path(".github/workflows/ci.yml").read_text()
-        self.assertIn("--exclude-group=affiliate-pdf --fail-on-skipped", workflow)
+        self.assertIn("--exclude-group=affiliate-pdf --fail-on-skipped --fail-on-risky", workflow)
         for path in (
             "tests/src/Affiliates/Unit/SpatieTaxWorksheetWriterTest.php",
             "tests/src/FilamentAffiliates/Unit/PayoutExportServiceTest.php",
         ):
             self.assertEqual(Path(path).read_text().count("->group('affiliate-pdf')"), 1)
-            self.assertIn(f"--fail-on-skipped --group=affiliate-pdf {path}", workflow)
+            self.assertIn(f"--fail-on-skipped --fail-on-risky --group=affiliate-pdf {path}", workflow)
         self.assertNotIn("AFFILIATE_REAL_PDF_TEST", workflow)
 
     def test_repository_non_conventional_dirs_map_to_real_packages(self):
