@@ -1,0 +1,129 @@
+name: Round 4 lead remediation proof
+on:
+  push:
+    branches: [audit/pr121-r4-lead-remediation-v2]
+permissions:
+  contents: read
+jobs:
+  proof:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - domain: fencing
+            test: tests/src/Communications/FencingTransactionTest.php
+            sources: packages/communications/src/Features/Delivery/Support/GuardedDeliverySend.php
+            expected: 5
+          - domain: document
+            test: tests/src/Docs/Feature/DocumentDeletionTransactionTest.php
+            sources: packages/docs/src/Features/Lifecycle/Actions/DeleteDocument.php packages/docs/src/Features/Delivery/Actions/DeleteDocDeliveryRecords.php
+            expected: 2
+          - domain: offer-deal
+            test: tests/src/AffiliateNetwork/OfferDealTransactionTest.php
+            sources: packages/affiliate-network/src/Features/Enrollment/Actions/UpsertOfferDeal.php
+            expected: 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: commerce_test
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres -d commerce_test" --health-interval 1s --health-timeout 2s --health-retries 15
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_DATABASE: commerce_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      CANDIDATE: 81664e38b19b471841c58f51a284c4992747ee0a
+      BASE: a22db785e9e6f2747cd162558bf9e90db680c262
+      TEST_FILE: ${{ matrix.test }}
+      SOURCE_FILES: ${{ matrix.sources }}
+      EXPECTED: ${{ matrix.expected }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify exact candidate
+        run: |
+          git fetch --no-tags --depth=1 origin "$CANDIDATE" "$BASE"
+          git diff --exit-code "$CANDIDATE" HEAD -- . ':!.github/workflows/r4-lead-proof.yml'
+      - uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Original source red then corrected source green
+        shell: bash
+        run: |
+          set -euo pipefail
+          proof="$RUNNER_TEMP/r4-proof"
+          mkdir -p "$proof"
+          read -ra sources <<< "$SOURCE_FILES"
+          restore() {
+            for file in "${sources[@]}"; do git show "$CANDIDATE:$file" > "$file"; done
+          }
+          trap restore EXIT
+          for file in "${sources[@]}"; do git show "$BASE:$file" > "$file"; done
+          status=0
+          vendor/bin/pest --parallel --no-tia --fail-on-skipped --fail-on-risky "$TEST_FILE" --log-junit "$proof/red.xml" > "$proof/red.log" 2>&1 || status=$?
+          cat "$proof/red.log"
+          test "$status" -ne 0
+          python3 - "$proof/red.xml" "$EXPECTED" <<'PY'
+          import sys, xml.etree.ElementTree as E
+          cases=list(E.parse(sys.argv[1]).iter('testcase'))
+          assert len(cases)==int(sys.argv[2]), (len(cases),sys.argv[2])
+          for case in cases:
+              problem=case.find('failure')
+              if problem is None: problem=case.find('error')
+              assert problem is not None and case.find('skipped') is None, case.attrib
+              print(case.attrib['name'],problem.text)
+          PY
+          restore
+          vendor/bin/pest --parallel --no-tia --fail-on-skipped --fail-on-risky "$TEST_FILE" --log-junit "$proof/green.xml" | tee "$proof/green.log"
+          git diff --exit-code "$CANDIDATE" -- "${sources[@]}"
+      - name: Upload proof
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: r4-proof-${{ matrix.domain }}
+          path: ${{ runner.temp }}/r4-proof/
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify exact candidate
+        run: |
+          git fetch --no-tags --depth=1 origin 81664e38b19b471841c58f51a284c4992747ee0a a22db785e9e6f2747cd162558bf9e90db680c262
+          git diff --exit-code 81664e38b19b471841c58f51a284c4992747ee0a HEAD -- . ':!.github/workflows/r4-lead-proof.yml'
+      - uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Check changed PHP formatting and canonical Dune
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/r4-quality"
+          mapfile -t files < <(git diff --name-only a22db785e9e6f2747cd162558bf9e90db680c262 81664e38b19b471841c58f51a284c4992747ee0a -- '*.php')
+          vendor/bin/pint --parallel -v "${files[@]}" | tee "$RUNNER_TEMP/r4-quality/pint.log"
+          git diff -- "${files[@]}" > "$RUNNER_TEMP/r4-quality/pint.patch"
+          git diff --exit-code -- "${files[@]}"
+          vendor/bin/dune diagnose --json > "$RUNNER_TEMP/r4-quality/diagnostics.json"
+          jq '{violations, unknowns, blockers, total_findings}' "$RUNNER_TEMP/r4-quality/diagnostics.json"
+      - name: Upload quality evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: r4-quality
+          path: ${{ runner.temp }}/r4-quality/
