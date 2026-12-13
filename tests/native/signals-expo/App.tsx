@@ -1,14 +1,32 @@
 import { useEffect, useState } from 'react';
 import { Text, View, AppState, Platform } from 'react-native';
 import * as Crypto from 'expo-crypto';
+import { fetch as expoFetch } from 'expo/fetch';
 import * as SQLite from 'expo-sqlite';
-import { createExpoQueueStorage, createExpoSignals } from './sdk/expo';
+import { createExpoQueueStorage, createExpoSignals, discardExpoSignals } from '@aiarmada/signals/expo';
 import * as Application from 'expo-application';
-import { createMobileSignals, attachMobileLifecycle } from './sdk/mobile';
+import { createMobileSignals, attachMobileLifecycle } from '@aiarmada/signals';
 
 const writeKey = 'native-test-property';
 const queueKey = 'signals:mobile:' + writeKey;
 const assert = (condition: unknown, message: string) => { if (!condition) throw new Error(message); };
+
+async function verifyNativeRedirectPolicy() {
+    const source = 'http://127.0.0.1:8765';
+    const target = 'http://127.0.0.1:8766';
+    const request = { method: 'POST', credentials: 'omit' as const, redirect: 'error' as const, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ consent_token: 'synthetic-native-probe' }) };
+    const seeded = await expoFetch(source + '/seed-cookie', { ...request, credentials: 'include' });
+    assert(seeded.status === 200 && (await seeded.json()).ok === true, 'native cookie probe is reachable');
+    for (const origin of [source, target]) {
+        const response = await expoFetch(origin + '/control', request);
+        assert(response.status === 200 && (await response.json()).ok === true, 'native redirect fixture is reachable');
+    }
+    for (const status of [301, 302, 303, 307, 308]) {
+        let rejected = false;
+        try { await expoFetch(source + '/redirect/' + status, request); } catch { rejected = true; }
+        assert(rejected, 'native fetch must reject HTTP ' + status + ' instead of forwarding the body');
+    }
+}
 
 export default function App() {
     const [status, setStatus] = useState('SIGNALS_STARTING');
@@ -31,6 +49,7 @@ export default function App() {
                 appVersion: '1.0.0', appBuild: '1', storage,
                 identifier: () => Crypto.randomUUID(), online: () => online,
                 fetch: (async (_url: unknown, init?: RequestInit) => {
+                    assert(init?.redirect === 'error' && init.credentials === 'omit', 'native redirect and credential policy');
                     assert(new Headers(init?.headers).get('Origin') === 'https://example.invalid', 'native endpoint origin');
                     assert(new Headers(init?.headers).get('Content-Type') === 'application/json', 'native JSON content type');
                     const body = JSON.parse(String(init?.body));
@@ -96,7 +115,7 @@ export default function App() {
                     const wrapperStore = await createExpoQueueStorage(wrapperKey);
                     const persisted = JSON.parse((await wrapperStore.getItem(wrapperQueueKey))!);
                     const event = persisted.queue[0].event;
-                    assert(event.properties.client_platform === Platform.OS, 'native platform metadata');
+                    assert(event.properties.client_platform === (Platform.OS === 'ios' && Platform.isPad ? 'ipados' : Platform.OS), 'native platform metadata');
                     assert(event.properties.app_version === Application.nativeApplicationVersion, 'native app version metadata');
                     assert(event.properties.app_build === Application.nativeBuildVersion, 'native build metadata');
                     const next = await createExpoSignals({ ...wrapperOptions, anonymousId: 'wrapper-next', consentRevision: 'd'.repeat(64) });
@@ -105,9 +124,14 @@ export default function App() {
                     assert(await next.screen('next-screen'), 'new wrapper accepts screen');
                     const nextQueue = JSON.parse((await wrapperStore.getItem(wrapperQueueKey))!);
                     assert(nextQueue.anonymousId === 'wrapper-next' && nextQueue.queue.length === 1, 'wrapper account isolation');
-                    await next.revoke();
+                    await discardExpoSignals(wrapperKey);
+                    assert(await next.screen('after-discard') === false, 'discard disables active lease');
                     assert(await wrapperStore.getItem(wrapperQueueKey) === null, 'wrapper withdrawal removes queue');
+                    await wrapperStore.setItem(wrapperQueueKey, JSON.stringify({ queue: [{ event: { event_name: 'custom.mobile.launch' } }] }));
+                    await discardExpoSignals(wrapperKey);
+                    assert(await wrapperStore.getItem(wrapperQueueKey) === null, 'restart retirement removes queue without initializing a client');
                     await wrapperStore.close();
+                    await verifyNativeRedirectPolicy();
                     setStatus('SIGNALS_NATIVE_OK');
                 } catch (error) { clearInterval(timer); detach(); fail(error); }
             }, 1000);

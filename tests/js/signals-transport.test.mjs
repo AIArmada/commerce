@@ -100,3 +100,20 @@ test('distinguishes zero layout shift from unavailable observations and omits an
     assert.equal(metric.snapshot(499).INP, 22);
     assert.equal(metric.snapshot(500).INP, undefined);
 });
+
+test('does not authorize redirects of consent-bearing batch requests', async () => {
+    const requests = [];
+    const transport = create({
+        writeKey: 'property', consentRevision: 'revision', endpoint: 'https://example.test/batch', now: () => 1000,
+        schedule: () => 1, cancel: () => {}, identifier: () => 'event',
+        consentToken: () => 'private-grant',
+        fetch: async (url, init) => {
+            requests.push({ url, redirect: init.redirect, token: JSON.parse(init.body).events[0].consent_token });
+            throw new Error('redirect refused');
+        },
+    });
+    assert.equal(transport.enqueue({ event_name: 'custom.mobile.launch' }), true);
+    await transport.flush();
+    assert.deepEqual(requests, [{ url: 'https://example.test/batch', redirect: 'error', token: 'private-grant' }]);
+    transport.clear();
+});

@@ -64,15 +64,16 @@ it('validates reserved mobile metadata and keeps only the declared lifecycle pro
     $property = TrackedProperty::query()->create(['name' => 'Mobile catalog', 'slug' => 'mobile-catalog', 'currency' => 'MYR']);
     $ingest = app(IngestSignalEvent::class);
     $metadata = ['client_origin' => 'mobile', 'client_platform' => 'ios', 'app_version' => '1.0.0', 'app_build' => '42'];
-    $screen = ['event_name' => 'custom.mobile.screen', 'event_category' => 'screen_view', 'properties' => [...$metadata, 'screen' => 'catalog', 'title' => 'private content']];
+    $screen = ['event_name' => 'custom.mobile.screen', 'event_category' => 'screen_view', 'properties' => [...$metadata, 'screen' => 'catalog', 'title' => 'private content', 'client_family' => 'forged', 'client_transport' => 'forged']];
+    $expected = [...$metadata, 'client_family' => 'mobile', 'client_transport' => 'api', 'screen' => 'catalog'];
 
-    expect($ingest->handle($property, $screen, false)->properties)->toEqual([...$metadata, 'screen' => 'catalog'])
+    expect($ingest->handle($property, $screen, false)->properties)->toEqual($expected)
         ->and(fn () => $ingest->handle($property, [...$screen, 'properties' => [...$metadata, 'screen' => 'https://example.test/user']], false))->toThrow(InvalidArgumentException::class)
         ->and(fn () => $ingest->handle($property, ['event_name' => 'custom.mobile.unregistered', 'properties' => $metadata], false))->toThrow(InvalidArgumentException::class)
         ->and(fn () => $ingest->handle($property, ['event_name' => 'custom.mobile.network', 'properties' => [...$metadata, 'network_type' => 'private-ssid']], false))->toThrow(InvalidArgumentException::class)
         ->and(app(AcceptSignalInbox::class)->accept($property, [...$screen, 'idempotency_key' => 'mobile-screen'], false)['status'])->toBe('pending')
         ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
-        ->and($property->events()->where('idempotency_key', 'mobile-screen')->sole()->properties)->toEqual([...$metadata, 'screen' => 'catalog']);
+        ->and($property->events()->where('idempotency_key', 'mobile-screen')->sole()->properties)->toEqual($expected);
 });
 
 it('rejects consent-filtered events that cannot satisfy the catalog before durable acceptance', function (): void {
@@ -126,4 +127,100 @@ it('validates reserved browser performance observations and strips arbitrary err
         ->and($accept->accept($property, [...$error, 'idempotency_key' => 'resource-error'], false)['status'])->toBe('pending')
         ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
         ->and($property->events()->where('idempotency_key', 'resource-error')->sole()->properties)->toEqual(['error_kind' => 'resource_error', 'release_version' => 'release-42']);
+});
+
+it('registers closed feature schemas atomically and generates only client-visible event types', function (): void {
+    $catalog = app(EventCatalog::class);
+    $fields = ['duration' => ['type' => 'integer', 'sensitivity' => 'analytics', 'required' => true]];
+    $catalog->register('video', ['browser'], ['custom.video.completed' => $fields]);
+    $catalog->register('video', ['browser'], ['custom.video.completed' => $fields]);
+    $catalog->register('video', ['trusted'], ['video.completed' => $fields]);
+
+    $catalog->assertPayload('custom.video.completed', 'browser', ['duration' => 1]);
+    expect($catalog->propertyKeys('custom.video.completed'))->toBe(['duration'])
+        ->and(fn () => $catalog->assertPayload('custom.video.completed', 'browser', ['duration' => 1, 'secret' => 'hidden']))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $catalog->assertPayload('video.completed', 'browser', ['duration' => 1]))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $catalog->register('other', ['browser'], ['custom.new' => [], 'custom.video.completed' => $fields]))->toThrow(InvalidArgumentException::class)
+        ->and($catalog->definitions())->not->toHaveKey('custom.new')
+        ->and($catalog->clientTypes())->toContain('"custom.video.completed": { "duration": number };')
+        ->and($catalog->clientTypes())->not->toContain('"video.completed":');
+});
+
+it('accepts bounded mobile transport metadata independently of closed feature properties', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Mobile custom catalog', 'slug' => 'mobile-custom-catalog']);
+    $catalog = app(EventCatalog::class);
+    $catalog->register('feature', ['browser'], ['custom.feature.completed' => [
+        'result_count' => ['type' => 'integer', 'sensitivity' => 'analytics', 'required' => true],
+        'interaction_key' => ['type' => 'string', 'sensitivity' => 'analytics'],
+    ]]);
+    $catalog->register('feature', ['browser'], ['custom.feature.completed' => [
+        'interaction_key' => ['required' => false, 'sensitivity' => 'analytics', 'type' => 'string'],
+        'result_count' => ['required' => true, 'sensitivity' => 'analytics', 'type' => 'integer'],
+    ]]);
+
+    $metadata = ['client_origin' => 'mobile', 'client_platform' => 'android', 'client_family' => 'mobile', 'client_transport' => 'api', 'app_version' => '1.0.0', 'app_build' => '42'];
+    $properties = [...$metadata, 'result_count' => 3];
+    $payload = ['event_name' => 'custom.feature.completed', 'properties' => $properties];
+    $ingest = app(IngestSignalEvent::class);
+    $accept = app(AcceptSignalInbox::class);
+
+    expect($catalog->propertyKeys('custom.feature.completed'))->toBe(['interaction_key', 'result_count'])
+        ->and($ingest->handle($property, $payload, false)->properties)->toEqual($properties)
+        ->and($accept->accept($property, [...$payload, 'idempotency_key' => 'mobile-feature'], false)['status'])->toBe('pending')
+        ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
+        ->and($property->events()->where('idempotency_key', 'mobile-feature')->sole()->properties)->toEqual($properties);
+
+    foreach ([['app_version' => 'https://private.test'], ['client_platform' => 'unknown'], ['unexpected' => 'private'], ['result_count' => '3'], ['client_origin' => 'web']] as $invalid) {
+        expect(fn () => $ingest->handle($property, [...$payload, 'properties' => [...$properties, ...$invalid]], false))->toThrow(InvalidArgumentException::class);
+    }
+
+    expect(fn () => $catalog->assertPayload('custom.feature.completed', 'browser', $metadata))->toThrow(InvalidArgumentException::class)
+        ->and($catalog->clientTypes())->toContain('"custom.feature.completed": { "interaction_key"?: string; "result_count": number };');
+});
+
+it('treats equivalent config and runtime declarations as identical without widening source or requiredness', function (): void {
+    $definitions = config('signals.ingestion.event_definitions');
+    $definitions['custom.equivalent'] = [
+        'properties' => ['result_count' => ['sensitivity' => 'analytics', 'type' => 'integer']],
+        'closed' => true,
+        'sources' => ['trusted', 'browser'],
+        'producer' => 'feature',
+    ];
+    config(['signals.ingestion.event_definitions' => $definitions]);
+
+    $catalog = app(EventCatalog::class);
+    $catalog->register('feature', ['browser', 'trusted'], ['custom.equivalent' => [
+        'result_count' => ['type' => 'integer', 'sensitivity' => 'analytics', 'required' => false],
+    ]]);
+
+    expect($catalog->propertyKeys('custom.equivalent'))->toBe(['result_count'])
+        ->and(fn () => $catalog->register('feature', ['browser'], ['custom.equivalent' => [
+            'result_count' => ['type' => 'integer', 'sensitivity' => 'analytics'],
+        ]]))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $catalog->register('feature', ['browser', 'trusted'], ['custom.equivalent' => [
+            'result_count' => ['type' => 'integer', 'sensitivity' => 'analytics', 'required' => true],
+        ]]))->toThrow(InvalidArgumentException::class);
+});
+
+it('generates a native custom-event type projection without advertising unsupported browser payloads', function (): void {
+    $catalog = app(EventCatalog::class);
+    $catalog->register('feature', ['browser'], [
+        'custom.supported' => [
+            'result_count' => ['type' => 'integer', 'sensitivity' => 'analytics', 'required' => true],
+            'details' => ['type' => 'object', 'sensitivity' => 'analytics'],
+            'query' => ['type' => 'string', 'sensitivity' => 'analytics'],
+        ],
+        'custom.unsupported' => ['details' => ['type' => 'object', 'sensitivity' => 'analytics', 'required' => true]],
+        'feature.browser' => [],
+        'custom.engagement.special' => [],
+    ]);
+
+    $types = $catalog->clientTypes();
+    $mobileTypes = explode('export interface SignalsMobileClientEvents {', $types)[1];
+    expect($types)->toContain('"custom.unsupported": { "details": Record<string, unknown> };')
+        ->and($mobileTypes)->toContain('"custom.supported": { "result_count": number };')
+        ->and($mobileTypes)->not->toContain('"custom.unsupported":')
+        ->and($mobileTypes)->not->toContain('"feature.browser":')
+        ->and($mobileTypes)->not->toContain('"custom.engagement.special":')
+        ->and($mobileTypes)->not->toContain('"query"');
 });

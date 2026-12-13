@@ -110,7 +110,7 @@ it('keeps every signals index name within the engine identifier bound', function
     $sessionIndexes = collect(Schema::getIndexes((new SignalSession)->getTable()));
 
     expect($identityIndexes->first(static fn (array $index): bool => ($index['unique'] ?? false)
-        && collect($index['columns'] ?? [])->sort()->values()->all() === ['external_id', 'tracked_property_id']))->not->toBeNull()
+        && collect($index['columns'] ?? [])->sort()->values()->all() === ['consent_id', 'external_id', 'tracked_property_id']))->not->toBeNull()
         ->and($sessionIndexes->first(static fn (array $index): bool => ($index['unique'] ?? false)
         && collect($index['columns'] ?? [])->sort()->values()->all() === ['session_identifier', 'tracked_property_id']))->not->toBeNull();
 

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createMobileSignals, attachMobileLifecycle } from '../../packages/signals/resources/js/mobile.ts';
+import { createMobileSignals, attachMobileLifecycle, createMobileContextRetirement } from '../../packages/signals/resources/js/mobile.ts';
 
-for (const platform of ['ios', 'android']) {
+for (const platform of ['ios', 'ipados', 'android']) {
     test(platform + ' offline queue, session rotation, lifecycle, account switch and withdrawal', async () => {
         const values = new Map();
         const storage = {
@@ -18,7 +18,7 @@ for (const platform of ['ios', 'android']) {
             anonymousId: 'visitor-a', sessionId: 'initial-session', sessionStartedAt: new Date(now).toISOString(),
             platform, appVersion: '1.0.0', appBuild: '42', storage, now: () => now,
             online: () => online, identifier: () => 'id-' + ++sequence, customPropertyKeys: ['category', 'email', 'password'],
-            fetch: async (url, init) => { assert.equal(new Headers(init.headers).get('Origin'), 'https://example.test'); assert.equal(new Headers(init.headers).get('Content-Type'), 'application/json'); const data = JSON.parse(init.body); requests.push(data); return { ok: true, json: async () => ({ receipts: data.events.map((event, index) => ({ index, status: 'pending' })) }) }; },
+            fetch: async (url, init) => { assert.equal(init.redirect, 'error'); assert.equal(init.credentials, 'omit'); assert.equal(new Headers(init.headers).get('Origin'), 'https://example.test'); assert.equal(new Headers(init.headers).get('Content-Type'), 'application/json'); const data = JSON.parse(init.body); requests.push(data); return { ok: true, json: async () => ({ receipts: data.events.map((event, index) => ({ index, status: 'pending' })) }) }; },
         };
         const client = await createMobileSignals(options);
         assert.equal(await client.install(), true);
@@ -33,12 +33,15 @@ for (const platform of ['ios', 'android']) {
         assert.ok(!stored.includes('sensitive') && !stored.includes('user@example.test') && !stored.includes('hidden') && !stored.includes(options.consentToken));
         const initial = JSON.parse(stored);
         assert.equal(initial.queue.length, 3);
+        assert.ok(initial.queue.every(item => item.event.os === platform && item.event.properties.client_platform === platform && item.event.device_type === (platform === 'ipados' ? 'tablet' : 'mobile')));
+        assert.ok(initial.queue.every(item => item.event.properties.client_origin === 'mobile' && item.event.properties.client_family === 'mobile' && item.event.properties.client_transport === 'api' && item.event.properties.app_version === '1.0.0' && item.event.properties.app_build === '42'));
         assert.ok(initial.queue.every(item => item.attempts === 0));
         // Simulate the original process being gone: it is offline and cannot transmit.
         const resumed = await createMobileSignals(options);
         online = true;
         await resumed.flush();
         assert.deepEqual(requests[0].events.map(event => event.idempotency_key), initial.queue.map(item => item.event.idempotency_key));
+        assert.ok(requests[0].events.every(event => event.properties.client_family === 'mobile' && event.properties.client_transport === 'api'));
         assert.equal(values.size, 0);
         let listener;
         const state = { currentState: 'active', addEventListener: (event, callback) => { listener = callback; return { remove: () => { listener = undefined; } }; } };
@@ -85,3 +88,76 @@ for (const platform of ['ios', 'android']) {
         assert.equal(values.size, 0);
     });
 }
+
+test('context retirement disables collection immediately and retries only unfinished withdrawal steps', async () => {
+    let local = 0, server = 0;
+    const retire = createMobileContextRetirement({ revoke: async () => { local++; } }, async () => {
+        if (++server === 1) throw new Error('offline');
+    });
+    const first = retire();
+    assert.equal(retire(), first);
+    await assert.rejects(first, AggregateError);
+    assert.equal(local, 1);
+    await retire();
+    await retire();
+    assert.equal(local, 1);
+    assert.equal(server, 2);
+});
+
+test('context retirement still withdraws the server grant when local storage fails', async () => {
+    let local = 0, server = 0;
+    const retire = createMobileContextRetirement({ revoke: async () => {
+        if (++local === 1) throw new Error('storage unavailable');
+    } }, async () => { server++; });
+    await assert.rejects(retire(), AggregateError);
+    assert.equal(server, 1);
+    await retire();
+    assert.equal(local, 2);
+    assert.equal(server, 1);
+});
+
+test('context retirement still withdraws the server grant when revocation throws synchronously', async () => {
+    let local = 0, server = 0;
+    const retire = createMobileContextRetirement({ revoke: () => {
+        if (++local === 1) throw new Error('synchronous storage failure');
+        return Promise.resolve();
+    } }, async () => { server++; });
+    await assert.rejects(retire(), AggregateError);
+    assert.equal(server, 1);
+    await retire();
+    assert.equal(local, 2);
+    assert.equal(server, 1);
+});
+
+test('context retirement retries a failed real queue purge without admitting more events', async () => {
+    const values = new Map();
+    let failRemoval = false, withdrawals = 0, sequence = 0;
+    const client = await createMobileSignals({
+        endpoint: 'https://example.test/batch', writeKey: 'retirement-storage',
+        consentRevision: 'a'.repeat(64), consentToken: 'b'.repeat(64),
+        anonymousId: 'old-visitor', sessionId: 'old-session', sessionStartedAt: new Date().toISOString(),
+        platform: 'android', appVersion: '1.0.0', appBuild: '1', online: () => false,
+        identifier: () => 'event-' + ++sequence,
+        fetch: async () => { throw new Error('offline'); },
+        storage: {
+            getItem: async key => values.get(key) ?? null,
+            setItem: async (key, value) => { values.set(key, value); },
+            removeItem: async key => {
+                if (failRemoval) throw new Error('storage unavailable');
+                values.delete(key);
+            },
+        },
+    });
+    assert.equal(await client.screen('old-account'), true);
+    failRemoval = true;
+    const retire = createMobileContextRetirement(client, async () => { withdrawals++; });
+    await assert.rejects(retire(), AggregateError);
+    assert.equal(withdrawals, 1);
+    assert.equal(await client.screen('blocked'), false);
+    assert.equal(values.size, 1);
+    failRemoval = false;
+    await retire();
+    assert.equal(values.size, 0);
+    assert.equal(withdrawals, 1);
+    assert.equal(await client.screen('still-blocked'), false);
+});

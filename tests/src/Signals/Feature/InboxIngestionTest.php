@@ -116,8 +116,10 @@ it('links host-authorized browser and native installations under one live subjec
         ->and(fn () => $links->link($property->id, 'subject-a', $token, 'account-b', 'native-a'))->toThrow(SignalConsentDenied::class);
 
     $otherToken = $consents->grant($property->id, 'subject-b', ['analytics', 'identity_linkage'], $expires);
-    expect(fn () => $links->link($property->id, 'subject-b', $otherToken, 'account-a', 'native-b'))->toThrow(SignalConsentDenied::class)
-        ->and($links->link($property->id, 'subject-b', $otherToken, 'account-b', 'native-b'))->not->toBe($identity);
+    $otherIdentity = $links->link($property->id, 'subject-b', $otherToken, 'account-a', 'native-b');
+    expect($otherIdentity)->not->toBe($identity)
+        ->and($links->link($property->id, 'subject-b', $otherToken, 'account-a', 'native-b'))->toBe($otherIdentity)
+        ->and(fn () => $links->link($property->id, 'subject-b', $otherToken, 'account-b', 'native-b'))->toThrow(SignalConsentDenied::class);
     $web = ['event_name' => 'page_view', 'event_category' => 'page_view', 'idempotency_key' => 'cross-platform-web', 'anonymous_id' => 'browser-a', 'session_identifier' => 'web-session', 'path' => '/catalog', 'consent_token' => $token];
     $native = ['event_name' => 'custom.mobile.screen', 'event_category' => 'screen_view', 'idempotency_key' => 'cross-platform-native', 'anonymous_id' => 'native-a', 'session_identifier' => 'native-session', 'consent_token' => $token, 'properties' => ['client_origin' => 'mobile', 'client_platform' => 'android', 'app_version' => '1.0.0', 'app_build' => '42', 'screen' => 'catalog']];
 
@@ -127,18 +129,26 @@ it('links host-authorized browser and native installations under one live subjec
         ->and(SignalEvent::query()->where('signal_identity_id', $identity)->count())->toBe(2)
         ->and(SignalIdentity::query()->findOrFail($identity)->anonymous_aliases)->toBe(['native-a']);
 
+    $peer = [...$native, 'idempotency_key' => 'cross-platform-peer', 'anonymous_id' => 'native-b', 'session_identifier' => 'peer-session', 'consent_token' => $otherToken];
+    $this->postJson('/api/signals/collect/browser-batch', ['write_key' => $property->write_key, 'events' => [$peer]])->assertAccepted()
+        ->assertJsonPath('receipts.0.status', 'pending');
+    expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
+        ->and(SignalEvent::query()->where('signal_identity_id', $otherIdentity)->count())->toBe(1);
+
     $consents->withdraw($property->id, 'subject-a');
     expect(fn () => $links->link($property->id, 'subject-a', $token, 'account-a', 'native-c'))->toThrow(SignalConsentDenied::class)
         ->and(SignalIdentity::query()->findOrFail($identity)->anonymous_aliases)->toBeNull()
-        ->and(SignalIdentity::query()->findOrFail($identity)->external_id)->toBeNull();
+        ->and(SignalIdentity::query()->findOrFail($identity)->external_id)->toBeNull()
+        ->and(SignalIdentity::query()->findOrFail($otherIdentity)->external_id)->toBe('account-a');
     $this->postJson('/api/signals/collect/browser-batch', ['write_key' => $property->write_key, 'events' => [[...$native, 'idempotency_key' => 'cross-platform-revoked']]])->assertAccepted()
         ->assertJsonPath('receipts.0.code', 'consent_denied');
 
-    $replacement = $consents->grant($property->id, 'replacement-subject', ['analytics', 'identity_linkage'], $expires);
-    $replacementIdentity = $links->link($property->id, 'replacement-subject', $replacement, 'account-a', 'replacement-installation');
+    $replacement = $consents->grant($property->id, 'subject-a', ['analytics', 'identity_linkage'], $expires);
+    $replacementIdentity = $links->link($property->id, 'subject-a', $replacement, 'account-a', 'native-a');
     expect($replacementIdentity)->not->toBe($identity)
         ->and(SignalEvent::query()->where('signal_identity_id', $identity)->count())->toBe(2)
-        ->and(SignalEvent::query()->where('signal_identity_id', $replacementIdentity)->count())->toBe(0);
+        ->and(SignalEvent::query()->where('signal_identity_id', $replacementIdentity)->count())->toBe(0)
+        ->and(SignalEvent::query()->where('signal_identity_id', $otherIdentity)->count())->toBe(1);
 });
 
 it('discards a deferred cross-grant account claim without changing an existing anonymous identity or its peers', function (): void {

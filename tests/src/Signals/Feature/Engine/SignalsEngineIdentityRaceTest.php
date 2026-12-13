@@ -309,3 +309,24 @@ it('serializes explicit same-grant merges of an established anonymous identity',
         ->and(SignalIdentity::query()->where('tracked_property_id', $propertyId)->count())->toBe(1)
         ->and(SignalIdentity::query()->findOrFail($account)->anonymous_aliases)->toBe(['second-device']);
 });
+
+it('associates independently authorized grants concurrently without merging their identities', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Independent device race');
+    $propertyId = $property->id;
+    $consents = app(ManageSignalConsent::class);
+    $first = $consents->grant($propertyId, 'independent-first', ['analytics', 'identity_linkage'], CarbonImmutable::now()->addDay());
+    $second = $consents->grant($propertyId, 'independent-second', ['analytics', 'identity_linkage'], CarbonImmutable::now()->addDay());
+
+    $results = EngineRace::run([
+        'first' => static fn (): string => app(IdentityLinkAdministration::class)->link($propertyId, 'independent-first', $first, 'shared-account', 'first-device'),
+        'second' => static fn (): string => app(IdentityLinkAdministration::class)->link($propertyId, 'independent-second', $second, 'shared-account', 'second-device'),
+    ]);
+
+    expect($results['first'])->not->toBe($results['second'])
+        ->and(SignalIdentity::query()->where('tracked_property_id', $propertyId)->where('external_id', 'shared-account')->count())->toBe(2);
+
+    $consents->withdraw($propertyId, 'independent-first');
+    expect(SignalIdentity::query()->findOrFail($results['first'])->external_id)->toBeNull()
+        ->and(SignalIdentity::query()->findOrFail($results['second'])->external_id)->toBe('shared-account');
+});

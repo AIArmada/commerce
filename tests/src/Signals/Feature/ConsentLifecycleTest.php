@@ -15,6 +15,8 @@ use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\PruneSignalTelemetry;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentAdministration;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentRead;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -357,4 +359,73 @@ it('binds a locked ingestion context to the transaction, property and original g
 it('rejects malformed subject pagination cursors before querying PostgreSQL', function (): void {
     expect(fn () => app(ManageSignalSubject::class)->export('invalid-property', 'subject', 'events', 'not-a-uuid'))
         ->toThrow(InvalidArgumentException::class, 'Invalid pagination cursor.');
+});
+
+it('withdraws an existing subject once without materializing absent grants and resolves explicit tokens', function (): void {
+    $property = consentProperty('native-lifecycle');
+    $other = consentProperty('native-other');
+    $admin = app(ConsentAdministration::class);
+    $read = app(ConsentRead::class);
+
+    expect($admin->withdraw($property->id, 'absent'))->toBeFalse()
+        ->and(SignalConsent::query()->count())->toBe(0);
+
+    $token = $admin->grant($property->id, 'device-a', ['analytics'], CarbonImmutable::now()->addDay());
+    $second = $admin->grant($property->id, 'device-b', ['analytics'], CarbonImmutable::now()->addDay());
+    $revision = $read->revision($property->id, $token);
+    expect($revision)->toBeString()
+        ->and($read->revision($other->id, $token))->toBeNull()
+        ->and($read->revision($property->id, 'invalid'))->toBeNull()
+        ->and($admin->withdraw($property->id, 'device-a'))->toBeTrue();
+
+    $decision = SignalConsent::query()->where('status', 'withdrawn')->sole()->decided_at;
+    expect($admin->withdraw($property->id, 'device-a'))->toBeFalse()
+        ->and(SignalConsent::query()->where('status', 'withdrawn')->sole()->decided_at)->toEqual($decision)
+        ->and($read->revision($property->id, $token))->toBeNull()
+        ->and($read->revision($property->id, $second))->toBeString()
+        ->and(SignalConsent::query()->count())->toBe(2);
+});
+
+it('withdraws a subject across active and inactive properties without touching other owners or creating grants', function (): void {
+    $first = consentProperty('withdraw-subject-first');
+    $second = consentProperty('withdraw-subject-second');
+    $empty = consentProperty('withdraw-subject-empty');
+    $admin = app(ConsentAdministration::class);
+    $read = app(ConsentRead::class);
+    $expires = CarbonImmutable::now()->addDay();
+    $firstToken = $admin->grant($first->id, 'device', ['analytics'], $expires);
+    $secondToken = $admin->grant($second->id, 'device', ['analytics'], $expires);
+    $peerToken = $admin->grant($first->id, 'peer', ['analytics'], $expires);
+    $second->update(['is_active' => false]);
+
+    $other = User::query()->create(['name' => 'Other', 'email' => 'withdraw-subject-other@example.test', 'password' => 'secret']);
+    OwnerContext::withOwner($other, function () use ($admin): void {
+        expect($admin->withdrawSubject('device'))->toBe(0);
+    });
+
+    expect($admin->withdrawSubject('device'))->toBe(2)
+        ->and($admin->withdrawSubject('device'))->toBe(0)
+        ->and(SignalConsent::query()->where('tracked_property_id', $empty->id)->count())->toBe(0)
+        ->and($read->revision($first->id, $firstToken))->toBeNull()
+        ->and($read->revision($first->id, $peerToken))->toBeString();
+    $second->update(['is_active' => true]);
+    expect($read->revision($second->id, $secondToken))->toBeNull()
+        ->and(SignalConsent::query()->where('status', 'withdrawn')->count())->toBe(2);
+});
+
+it('preserves explicit rejection and expiry during logout cleanup and validates subjects without properties', function (): void {
+    $admin = app(ConsentAdministration::class);
+    expect(fn () => $admin->withdrawSubject(''))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $admin->withdrawSubject(str_repeat('a', 256)))->toThrow(InvalidArgumentException::class);
+
+    $property = consentProperty('withdraw-inactive');
+    $manage = app(ManageSignalConsent::class);
+    $manage->reject($property->id, 'rejected-device');
+    $manage->grant($property->id, 'expired-device', ['analytics'], CarbonImmutable::now()->addDay());
+    $manage->expire($property->id, 'expired-device');
+    $before = SignalConsent::query()->orderBy('id')->get()->map->getAttributes()->all();
+
+    expect($admin->withdraw($property->id, 'rejected-device'))->toBeFalse()
+        ->and($admin->withdrawSubject('expired-device'))->toBe(0)
+        ->and(SignalConsent::query()->orderBy('id')->get()->map->getAttributes()->all())->toBe($before);
 });
