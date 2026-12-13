@@ -21,7 +21,16 @@ final class SignalsBrowserFixtureServiceProvider extends ServiceProvider
             throw new RuntimeException('The reporting browser fixture requires its isolated test database.');
         }
 
+        $key = getenv('APP_KEY');
+        if (! is_string($key) || $key === '') {
+            throw new RuntimeException('The reporting browser fixture requires an application key.');
+        }
+
         $this->app['config']->set([
+            'app.key' => $key,
+            'app.url' => 'http://127.0.0.1:8788',
+            'session.driver' => 'file',
+            'cache.default' => 'array',
             'auth.providers.users.model' => SignalsPanelUser::class,
             'activitylog.enabled' => false,
             'logging.default' => 'stderr',
