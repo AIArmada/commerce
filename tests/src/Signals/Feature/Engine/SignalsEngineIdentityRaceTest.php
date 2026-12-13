@@ -19,37 +19,28 @@ function engineIdentityRepeats(): int
     return 5;
 }
 
-/**
- * Child-local insert rendezvous: both workers must reach the identity
- * creating hook for the shared external id after both misses before either
- * proceeds to INSERT, forcing a genuine unique collision inside caller-owned
- * outer transactions instead of a start-barrier-only overlap claim.
- * Sentinel identities bypass the barrier.
- */
 function engineIdentityRendezvous(string $workdir, string $role, string $peer, string $sharedExternalId): void
 {
+    if ($role !== 'a') {
+        EngineRace::awaitMarker($workdir . '/ident-ready-' . $peer);
+        EngineRace::publishDatabasePid($workdir . '/ident-ready-' . $role);
+
+        return;
+    }
+
     SignalIdentity::creating(static function (SignalIdentity $model) use ($workdir, $role, $peer, $sharedExternalId): bool {
         if ($model->external_id !== $sharedExternalId) {
             return true;
         }
 
         file_put_contents($workdir . '/ident-ready-' . $role, (string) getmypid());
-
-        $deadline = microtime(true) + 60;
-
-        while (! is_file($workdir . '/ident-ready-' . $peer)) {
-            if (microtime(true) > $deadline) {
-                throw new RuntimeException('identity insert rendezvous timed out waiting for [' . $peer . '].');
-            }
-
-            usleep(1000);
-        }
+        EngineRace::awaitBlockedPeer($workdir . '/ident-ready-' . $peer);
 
         return true;
     });
 }
 
-it('recovers duplicate identity creation under genuine concurrency', function (): void {
+it('serializes concurrent external identity claims without losing caller transaction writes', function (): void {
     $this->useEngine();
 
     for ($round = 0; $round < engineIdentityRepeats(); $round++) {

@@ -20,30 +20,22 @@ function engineSessionRepeats(): int
     return 5;
 }
 
-/**
- * Child-local session-insert rendezvous: both creators must reach the
- * session creating hook for the shared identifier after both absent-row
- * probes before either proceeds to INSERT, forcing a genuine unique
- * collision instead of a start-barrier-only overlap claim.
- */
-function engineSessionRendezvous(string $workdir, string $role, string $peer, string $sharedIdentifier): void
+function engineSessionRendezvous(string $workdir, string $role, string $peer, string $sharedIdentifier, bool $holder): void
 {
+    if (! $holder) {
+        EngineRace::awaitMarker($workdir . '/session-ready-' . $peer);
+        EngineRace::publishDatabasePid($workdir . '/session-ready-' . $role);
+
+        return;
+    }
+
     SignalSession::creating(static function (SignalSession $model) use ($workdir, $role, $peer, $sharedIdentifier): bool {
         if ($model->session_identifier !== $sharedIdentifier) {
             return true;
         }
 
         file_put_contents($workdir . '/session-ready-' . $role, (string) getmypid());
-
-        $deadline = microtime(true) + 60;
-
-        while (! is_file($workdir . '/session-ready-' . $peer)) {
-            if (microtime(true) > $deadline) {
-                throw new RuntimeException('session insert rendezvous timed out waiting for [' . $peer . '].');
-            }
-
-            usleep(1000);
-        }
+        EngineRace::awaitBlockedPeer($workdir . '/session-ready-' . $peer);
 
         return true;
     });
@@ -79,8 +71,8 @@ it('rejects conflicting identities under genuine concurrent session creation', f
         ];
 
         $results = EngineRace::run([
-            'earlier' => static function (string $workdir) use ($propertyId, $payloads, $sessionIdentifier): array {
-                engineSessionRendezvous($workdir, 'earlier', 'later', $sessionIdentifier);
+            'earlier' => static function (string $workdir) use ($propertyId, $payloads, $sessionIdentifier, $round): array {
+                engineSessionRendezvous($workdir, 'earlier', 'later', $sessionIdentifier, $round % 2 === 0);
 
                 try {
                     $eventId = (string) app(IngestSignalEvent::class)->handle(
@@ -100,8 +92,8 @@ it('rejects conflicting identities under genuine concurrent session creation', f
                     ],
                 ];
             },
-            'later' => static function (string $workdir) use ($propertyId, $payloads, $sessionIdentifier): array {
-                engineSessionRendezvous($workdir, 'later', 'earlier', $sessionIdentifier);
+            'later' => static function (string $workdir) use ($propertyId, $payloads, $sessionIdentifier, $round): array {
+                engineSessionRendezvous($workdir, 'later', 'earlier', $sessionIdentifier, $round % 2 !== 0);
 
                 try {
                     $eventId = (string) app(IngestSignalEvent::class)->handle(
@@ -169,8 +161,8 @@ it('retains the latest session end under genuine concurrent creation without ide
         ];
 
         $results = EngineRace::run([
-            'earlier' => static function (string $workdir) use ($propertyId, $payloads, $sessionIdentifier): array {
-                engineSessionRendezvous($workdir, 'earlier', 'later', $sessionIdentifier);
+            'earlier' => static function (string $workdir) use ($propertyId, $payloads, $sessionIdentifier, $round): array {
+                engineSessionRendezvous($workdir, 'earlier', 'later', $sessionIdentifier, $round % 2 === 0);
 
                 return [
                     'event_id' => (string) app(IngestSignalEvent::class)->handle(
@@ -184,8 +176,8 @@ it('retains the latest session end under genuine concurrent creation without ide
                     ],
                 ];
             },
-            'later' => static function (string $workdir) use ($propertyId, $payloads, $sessionIdentifier): array {
-                engineSessionRendezvous($workdir, 'later', 'earlier', $sessionIdentifier);
+            'later' => static function (string $workdir) use ($propertyId, $payloads, $sessionIdentifier, $round): array {
+                engineSessionRendezvous($workdir, 'later', 'earlier', $sessionIdentifier, $round % 2 !== 0);
 
                 return [
                     'event_id' => (string) app(IngestSignalEvent::class)->handle(
@@ -264,15 +256,7 @@ it('serializes overlapping session transactions in deterministic lock order', fu
 
                     file_put_contents($workdir . '/overlap-holding', (string) getmypid());
 
-                    $deadline = microtime(true) + 60;
-
-                    while (! is_file($workdir . '/overlap-attempting')) {
-                        if (microtime(true) > $deadline) {
-                            throw new RuntimeException('overlap holder timed out waiting for the updater attempt.');
-                        }
-
-                        usleep(1000);
-                    }
+                    EngineRace::awaitBlockedPeer($workdir . '/overlap-attempting');
 
                     DB::commit();
 
@@ -283,38 +267,9 @@ it('serializes overlapping session transactions in deterministic lock order', fu
                     throw $e;
                 }
             },
-            'updater' => static function (string $workdir) use ($propertyId, $laterPayload, $sessionIdentifier): array {
-                $deadline = microtime(true) + 60;
-
-                while (! is_file($workdir . '/overlap-holding')) {
-                    if (microtime(true) > $deadline) {
-                        throw new RuntimeException('overlap updater timed out waiting for the open holder transaction.');
-                    }
-
-                    usleep(1000);
-                }
-
-                $sessionTable = (new SignalSession)->getTable();
-
-                DB::connection()->beforeExecuting(static function (string $query, array $bindings) use ($workdir, $sessionTable, $sessionIdentifier): void {
-                    if (is_file($workdir . '/overlap-attempting')) {
-                        return;
-                    }
-
-                    if (! str_contains($query, $sessionTable)) {
-                        return;
-                    }
-
-                    if (! str_contains(mb_strtolower($query), 'for update')) {
-                        return;
-                    }
-
-                    if (! in_array($sessionIdentifier, $bindings, true)) {
-                        return;
-                    }
-
-                    file_put_contents($workdir . '/overlap-attempting', (string) getmypid());
-                });
+            'updater' => static function (string $workdir) use ($propertyId, $laterPayload): array {
+                EngineRace::awaitMarker($workdir . '/overlap-holding');
+                EngineRace::publishDatabasePid($workdir . '/overlap-attempting');
 
                 $eventId = (string) app(IngestSignalEvent::class)->handle(
                     TrackedProperty::query()->withoutOwnerScope()->findOrFail($propertyId),
