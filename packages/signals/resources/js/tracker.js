@@ -821,7 +821,7 @@
     }
     navigationMetrics();
     window.addEventListener('load', function () { setTimeout(navigationMetrics, 0); }, { once: true });
-    if (typeof PerformanceObserver === 'function') {
+    if (document.visibilityState === 'visible' && typeof PerformanceObserver === 'function') {
       ['paint', 'largest-contentful-paint', 'layout-shift', 'event'].forEach(function (type) {
         function read(entries) {
           if (!enabled || finished) return;
@@ -838,6 +838,7 @@
           var options = { type: type, buffered: true };
           if (type === 'event') options.durationThreshold = 16;
           observer.observe(options);
+          metrics.enable(type);
           observers.push({ observer: observer, read: read });
         } catch (error) {}
       });

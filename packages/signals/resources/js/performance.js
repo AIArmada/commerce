@@ -6,6 +6,10 @@ export function createSignalsPerformance() {
   var shiftSum = 0;
   var slowest = new Map();
 
+  function enable(type) {
+    if (type === 'layout-shift' && cls === null) cls = 0;
+  }
+
   function observe(type, entries) {
     entries.forEach(function (entry) {
       if (type === 'largest-contentful-paint' && Number.isFinite(entry.startTime) && entry.startTime >= 0) {
@@ -32,12 +36,13 @@ export function createSignalsPerformance() {
     var result = {};
     if (lcp !== null) result.LCP = lcp;
     if (cls !== null) result.CLS = cls * 1000;
-    if (Number.isFinite(interactions) && interactions > 0 && slowest.size) {
+    if (Number.isSafeInteger(interactions) && interactions > 0 && slowest.size) {
       var durations = Array.from(slowest.values()).sort(function (a, b) { return b - a; });
-      result.INP = durations[Math.min(durations.length - 1, Math.floor(interactions / 50))];
+      var rank = Math.floor(interactions / 50);
+      if (rank < durations.length) result.INP = durations[rank];
     }
     return result;
   }
 
-  return Object.freeze({ observe: observe, snapshot: snapshot });
+  return Object.freeze({ enable: enable, observe: observe, snapshot: snapshot });
 }

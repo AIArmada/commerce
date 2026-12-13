@@ -400,7 +400,7 @@ Field mapping lives in per-source recorders (`AIArmada\Signals\Features\Ingestio
 
 ### Direct application ingestion
 
-Use the public `SignalIngestion` API when an application-owned producer needs to write one event without going through the commerce recorders. Resolve the tracked property id first, then pass the same payload shape the ingestion endpoints accept:
+Use the public `SignalIngestion` API when an application-owned producer needs to write one event without going through the commerce recorders. Resolve the tracked property ID and its live subject consent grant first. The application must register its event definition and obtain the consent token through its authorized host flow. Pass the same payload shape the ingestion endpoints accept:
 
 ```php
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
@@ -408,6 +408,7 @@ use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
 $event = app(SignalIngestion::class)->handle(
     trackedPropertyId: $trackedProperty->getKey(),
     payload: [
+        'consent_token' => $activeConsentToken,
         'event_name' => 'share.committed_share',
         'event_category' => 'shares',
         'source_event_id' => 'committed-share:'.$touchpoint->getKey(),
@@ -424,41 +425,16 @@ $event->idempotencyKey;
 
 The API resolves the property inside the current owner scope and rejects inactive properties and missing or invalid event names. When owner scoping is enabled, a global property requires an explicit `OwnerContext::withOwner(null, ...)` around the call; a property owned by another owner throws `AuthorizationException`. `trusted: true` records revenue and idempotency fields. `trusted: false` enforces the browser event-name allowlist, structural payload limits and forbidden financial fields, applies the configured property allowlist, and forces revenue to zero. Application-owned endpoints must still enforce authentication, request byte limits and rate limits before invoking the API.
 
-## Actions
+## Feature boundaries and recording semantics
 
-Signals provides reusable Laravel Actions for core ingest, session, and alert operations:
+Application producers use the public `SignalIngestion` and `TrustedSignalAcceptance` APIs; do not call internal ingestion, identity or session actions directly. Commerce revenue comes from authoritative order payment and refund events, not checkout completion or browser telemetry.
 
-```php
-use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
-use AIArmada\Signals\Features\Ingestion\Actions\ResolveSession;
-use AIArmada\Signals\Features\Alerts\Actions\EvaluateAlertRules;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+- Idempotency keys are scoped to property and ingestion source. An existing receipt or event must belong to the same consent grant. Deferred receipts retain the original consent revision; withdrawal, expiration and revision changes prevent processing.
+- Identity linking uses the host-authorized `IdentityLinkAdministration` API described above. A property-scoped external identity claimed under another live grant is denied; revocation or narrowing releases the external claim without moving historical events to a new subject.
+- Session identity and attribution are grant-scoped. Session end time and exit path do not regress on backdated events. Active duration is accumulated through idempotent events; engaged sessions are not converted back to bounces by a late event.
+- Optional alert evaluation follows committed ingestion. An outer business transaction must own transaction retry policy; failed or rolled-back source transactions must not emit committed revenue.
 
-// Ingest a signal event into a tracked property
-$event = app(IngestSignalEvent::class)->handle($trackedProperty, [
-    'event_name' => 'checkout.completed',
-    'event_category' => 'checkout',
-    'external_id' => 'user-123',
-    'revenue_minor' => 14900,
-    'currency' => 'MYR',
-], trusted: true);
-
-// Resolve or create a session for a tracked property
-$identity = $event->identity;
-$session = app(ResolveSession::class)->handle($trackedProperty, $identity, [
-    'session_identifier' => 'sig_session_1',
-    'path' => '/checkout',
-]);
-
-// Evaluate active alert rules
-$result = app(EvaluateAlertRules::class)->handle(); // ['processed' => 5, 'skipped' => 1, 'dispatched' => 2]
-$result = app(EvaluateAlertRules::class)->handle(trackedPropertyId: $trackedProperty->id, dryRun: true);
-```
-
-- **`IngestSignalEvent`** — requires callers to explicitly choose `trusted: true` or `trusted: false`, then handles boundary-scoped idempotency via `idempotency_key` (`source_event_id` fallback on trusted paths), identity resolution, session stitching, and property allowlisting, plus optional on-ingest alert evaluation scheduled with `DB::afterCommit` so queued and inline alert effects only run after the outermost transaction commits and are discarded on rollback. Simultaneous duplicate ingestion on one boundary persists exactly one event and rolls back the loser's session/identity side effects; the owning top-level transaction retries deadlocks a bounded number of times before surfacing them, and when you already own an outer transaction around ingestion that outer `DB::transaction(..., attempts: 5)` owns the retry while nested savepoints do not retry locally. Session `ended_at`, `duration_milliseconds`, and `exit_path` only ever advance to the latest event time, so out-of-order and backdated events cannot shrink a session, and `bounced_at` clears once a second event lands on the session, at least 10 seconds of measured active duration is recorded, or a conversion occurs.
-- **`IdentifySignalIdentity`** — resolves or creates identities by `external_id`/`anonymous_id`. A duplicate `external_id` insert recovers by re-reading the committed winner under a row lock inside a transaction (which also sees past a repeatable-read snapshot) and updating it, instead of failing or creating a second row.
-- **`ResolveSession`** — resolves or creates sessions with device/UA parsing, IP capture (Cloudflare-aware behind trusted proxies), country detection, and attribution enrichment (UTM/referrer). Session resolution reads the existing row with a single PostgreSQL row lock; an absent row does not acquire a gap lock. A duplicate-create collision still recovers onto the freshly locked row. Event ingestion reuses that locked session inside its enclosing transaction, skips unchanged metadata writes, and avoids engagement-history probes once a session is engaged. Reads and metadata mutations stay serialized per session without serializing unrelated property traffic. It has no `AsAction` trait, so call it through the container with `handle()` rather than `::run()`.
-- **`EvaluateAlertRules`** — iterates active `SignalAlertRule` records through the `SignalAlertEvaluator` and dispatches matched alerts via the `SignalAlertDispatcher`.
+Use the operational commands below for aggregation and alert evaluation.
 
 ## Aggregation and Alerting
 
@@ -470,7 +446,7 @@ php artisan signals:aggregate-daily --date=2026-03-10
 php artisan signals:aggregate-daily --from=2026-03-01 --to=2026-03-10
 ```
 
-Daily metrics store a `currency` alongside `revenue_minor` (gross receipts) and `refunded_minor` (refunds) and are stamped with the tracked property's reporting currency. Rollups only sum event revenue whose currency matches the property currency; legacy foreign-currency rows contribute zero instead of being merged into the property total. Single-date and batch aggregation follow the same rule.
+Daily metrics store a `currency` alongside `revenue_minor` (gross receipts) and `refunded_minor` (refunds) and are stamped with the tracked property's reporting currency. Rollups only sum event revenue whose currency matches the property currency; defensively, rows with a mismatched currency contribute zero instead of being merged into the property total. Single-date and batch aggregation follow the same rule.
 
 ### Process Alert Rules
 

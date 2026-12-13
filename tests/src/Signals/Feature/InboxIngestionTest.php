@@ -151,8 +151,9 @@ it('discards a deferred cross-grant account claim without changing an existing a
     $secondIdentity = SignalIdentity::query()->where('anonymous_id', 'second-device')->sole();
 
     config()->set('signals.ingestion.trusted.secret', 'test-secret');
-    $conflict = [...$anonymous, 'idempotency_key' => 'conflicting-account', 'external_id' => 'account-a'];
-    $valid = [...$anonymous, 'idempotency_key' => 'valid-account', 'external_id' => 'account-b'];
+    $outcome = [...$anonymous, 'event_name' => 'order.paid', 'event_category' => 'conversion', 'revenue_minor' => 1200, 'currency' => 'MYR'];
+    $conflict = [...$outcome, 'idempotency_key' => 'conflicting-account', 'transaction_id' => 'conflicting-payment', 'external_id' => 'account-a'];
+    $valid = [...$outcome, 'idempotency_key' => 'valid-account', 'transaction_id' => 'valid-payment', 'external_id' => 'account-b'];
     $body = json_encode(['write_key' => $property->write_key, 'events' => [$conflict, $valid]], JSON_THROW_ON_ERROR);
     $timestamp = (string) time();
     $signature = hash_hmac('sha256', $timestamp . '.' . $body, 'test-secret');
