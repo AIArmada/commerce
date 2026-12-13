@@ -73,8 +73,15 @@ final class LiveActivityReportService implements LiveActivityReportRead, ReportI
      */
     public function getTableQuery(?string $trackedPropertyId = null, ?string $from = null, ?string $until = null, ?string $signalSegmentId = null): Builder
     {
+        $columns = ['id', 'tracked_property_id', 'signal_session_id', 'occurred_at', 'event_name', 'event_category', 'path'];
+
+        if (config('signals.features.monetary.enabled', true)) {
+            $columns = [...$columns, 'revenue_minor', 'currency'];
+        }
+
         return $this->baseQuery($trackedPropertyId, $from, $until, $signalSegmentId)
-            ->with(['trackedProperty', 'identity', 'session'])
+            ->select($columns)
+            ->with(['trackedProperty:id,name', 'session:id,device_type,browser,browser_version,os,os_version,device_brand,device_model,country_code,country_source'])
             ->orderByDesc('occurred_at')->orderByDesc('id');
     }
 

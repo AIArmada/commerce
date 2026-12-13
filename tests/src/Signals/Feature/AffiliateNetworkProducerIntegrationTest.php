@@ -18,6 +18,7 @@ use AIArmada\Commerce\Tests\Signals\SignalsAffiliateNetworkProducerTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\AffiliateNetworkSignalRecorder;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentRead;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
@@ -99,8 +100,15 @@ it('records real merchant network producers with canonical source ownership and 
             ->and($events->where('event_name', 'application.submitted')->sole()->properties['subject_id'])->toBe($application->id)
             ->and(SignalEvent::query()->withoutOwnerScope()->where('tracked_property_id', $otherProperty->id)->count())->toBe(0);
 
+        expect($events->where('event_category', 'affiliate_network'))->toHaveCount(6);
+        $beforeWithdrawal = $events->pluck('id')->sort()->values()->all();
         $consents->withdraw($property->id, 'network-subject');
-        app(UpdateOffer::class)->execute($offer, ['name' => 'After withdrawal']);
-        expect($property->events()->count())->toBe(6);
+        expect(app(ConsentRead::class)->allows($property->id))->toBeFalse();
+        $offer = app(UpdateOffer::class)->execute($offer, ['name' => 'After withdrawal']);
+        $afterWithdrawal = end($observed);
+        expect($offer->name)->toBe('After withdrawal')
+            ->and($afterWithdrawal)->toBeInstanceOf(OfferUpdated::class)
+            ->and($recorder->recordOfferUpdated($afterWithdrawal))->toBeNull()
+            ->and($property->events()->pluck('id')->sort()->values()->all())->toBe($beforeWithdrawal);
     });
 });
