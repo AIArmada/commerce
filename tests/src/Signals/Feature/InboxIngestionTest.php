@@ -129,6 +129,12 @@ it('links host-authorized browser and native installations under one live subjec
         ->and(SignalEvent::query()->where('signal_identity_id', $identity)->count())->toBe(2)
         ->and(SignalIdentity::query()->findOrFail($identity)->anonymous_aliases)->toBe(['native-a']);
 
+    $peer = [...$native, 'idempotency_key' => 'cross-platform-peer', 'anonymous_id' => 'native-b', 'session_identifier' => 'peer-session', 'consent_token' => $otherToken];
+    $this->postJson('/api/signals/collect/browser-batch', ['write_key' => $property->write_key, 'events' => [$peer]])->assertAccepted()
+        ->assertJsonPath('receipts.0.status', 'pending');
+    expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
+        ->and(SignalEvent::query()->where('signal_identity_id', $otherIdentity)->count())->toBe(1);
+
     $consents->withdraw($property->id, 'subject-a');
     expect(fn () => $links->link($property->id, 'subject-a', $token, 'account-a', 'native-c'))->toThrow(SignalConsentDenied::class)
         ->and(SignalIdentity::query()->findOrFail($identity)->anonymous_aliases)->toBeNull()
@@ -141,7 +147,8 @@ it('links host-authorized browser and native installations under one live subjec
     $replacementIdentity = $links->link($property->id, 'subject-a', $replacement, 'account-a', 'native-a');
     expect($replacementIdentity)->not->toBe($identity)
         ->and(SignalEvent::query()->where('signal_identity_id', $identity)->count())->toBe(2)
-        ->and(SignalEvent::query()->where('signal_identity_id', $replacementIdentity)->count())->toBe(0);
+        ->and(SignalEvent::query()->where('signal_identity_id', $replacementIdentity)->count())->toBe(0)
+        ->and(SignalEvent::query()->where('signal_identity_id', $otherIdentity)->count())->toBe(1);
 });
 
 it('discards a deferred cross-grant account claim without changing an existing anonymous identity or its peers', function (): void {
