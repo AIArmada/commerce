@@ -32,3 +32,13 @@ public function panel(Panel $panel): Panel
 ## 4. Ensure Signals Package Is Installed
 
 The plugin depends on Signals models/services and underlying signals tables.
+
+## 5. Include report views in the panel theme
+
+Use Filament's custom theme setup and include the package's Blade views in the theme's Tailwind source paths. For a theme at `resources/css/filament/admin/theme.css`:
+
+```css
+@source '../../../../vendor/aiarmada/filament-signals/resources/views/**/*.blade.php';
+```
+
+Build the host theme and register it using Filament's `viteTheme()` configuration. This ensures responsive grids, horizontal table scrolling, and report visualization utilities are included in the compiled CSS.

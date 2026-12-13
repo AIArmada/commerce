@@ -8,7 +8,6 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Api\IngestionHealthRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Api\ProjectionHealth;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
@@ -21,14 +20,12 @@ final readonly class ReadIngestionHealth implements IngestionHealthRead
     /** @return array<string, mixed> */
     public function snapshot(?string $propertyId = null): array
     {
-        OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Signals health requires an owner context.');
+        if (config('signals.owner.enabled', false)) {
+            OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Signals health requires an owner context.');
+        }
 
-        if ($propertyId !== null) {
-            if (! Str::isUuid($propertyId)) {
-                throw new InvalidArgumentException('Invalid tracked property identifier.');
-            }
-
-            TrackedProperty::query()->forOwner()->whereKey($propertyId)->firstOrFail(['id']);
+        if ($propertyId !== null && ! Str::isUuid($propertyId)) {
+            throw new InvalidArgumentException('Invalid tracked property identifier.');
         }
 
         $receipts = SignalInbox::query()->forOwner();

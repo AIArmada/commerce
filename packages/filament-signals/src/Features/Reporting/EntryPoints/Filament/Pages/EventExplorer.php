@@ -113,7 +113,7 @@ final class EventExplorer extends ReportPage
 
                     Notification::make()->title('Export queued')->body('Open Report Exports and Schedules to check status and download.')->success()->send();
                 }),
-            Action::make('reportOperations')->label('Export status')->visible(fn (): bool => ReportOperations::canAccess())->url(fn (): string => ReportOperations::getUrl()),
+            Action::make('reportOperations')->label('Export status')->visible(fn (): bool => ReportOperations::canAccess())->url(fn (): ?string => ReportOperations::canAccess() ? ReportOperations::getUrl() : null),
             Action::make('configureQuery')
                 ->label('Configure query')
                 ->schema(ExplorerFields::schema())

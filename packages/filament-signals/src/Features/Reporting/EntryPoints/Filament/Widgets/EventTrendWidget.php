@@ -20,7 +20,7 @@ final class EventTrendWidget extends ChartWidget
         return app(TrackedPropertyResourceAccess::class)->canViewAny();
     }
 
-    protected ?string $heading = 'Traffic and outcomes by day';
+    protected ?string $heading = 'Events and outcomes by day';
 
     protected int | string | array $columnSpan = 'full';
 
