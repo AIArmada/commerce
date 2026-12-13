@@ -8,6 +8,8 @@ use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Policies\SavedSignalReportPolicy;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Resources\SavedSignalReportResource;
+use AIArmada\FilamentSignals\Platform\SignalFormOptionLists;
+use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use Illuminate\Support\Facades\Gate;
 
@@ -57,4 +59,16 @@ it('scopes saved signal reports to the current owner', function (): void {
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
     expect(SavedSignalReportResource::getEloquentQuery()->pluck('id')->all())->toBe([$reportB->id]);
+});
+
+it('discovers event choices from the canonical catalog', function (): void {
+    $definitions = app(EventCatalog::class)->definitions();
+    $definitions['custom.host.instrumented'] = ['producer' => 'host', 'sources' => ['trusted'], 'properties' => []];
+    config()->set('signals.ingestion.event_definitions', $definitions);
+
+    $names = array_keys($definitions);
+    sort($names, SORT_STRING);
+
+    expect(SignalFormOptionLists::eventNames())->toBe($names)
+        ->toContain('cart.snapshot.synced', 'checkout.completed', 'affiliate.conversion.recorded', 'custom.performance.metric', 'custom.mobile.screen', 'custom.host.instrumented');
 });

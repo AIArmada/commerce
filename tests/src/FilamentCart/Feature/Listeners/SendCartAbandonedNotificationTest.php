@@ -69,6 +69,7 @@ it('delivers abandoned cart notifications using the event owner context', functi
             'total' => 1000,
             'currency' => 'MYR',
             'checkout_started_at' => now()->subHour(),
+            'checkout_abandoned_at' => now(),
         ]);
 
         expect($cart->id)->not->toBe($liveCart->id);
@@ -116,6 +117,8 @@ it('skips queued notifications for deleted owner tuples', function (): void {
             'subtotal' => 1000,
             'total' => 1000,
             'currency' => 'MYR',
+            'checkout_started_at' => now()->subHour(),
+            'checkout_abandoned_at' => now(),
         ]);
 
         return CartAbandoned::fromSnapshot($cart->toSnapshotData());
@@ -154,6 +157,8 @@ it('does not match checkout sessions keyed by the snapshot id instead of the liv
         'subtotal' => 1000,
         'total' => 1000,
         'currency' => 'MYR',
+        'checkout_started_at' => now()->subHour(),
+        'checkout_abandoned_at' => now(),
     ]);
 
     CheckoutSession::create([
@@ -196,6 +201,8 @@ it('preserves trusted global abandoned cart event semantics', function (): void 
             'subtotal' => 1000,
             'total' => 1000,
             'currency' => 'MYR',
+            'checkout_started_at' => now()->subHour(),
+            'checkout_abandoned_at' => now(),
         ]);
 
         CheckoutSession::create([

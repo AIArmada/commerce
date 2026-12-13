@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Platform;
 
+use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
 use Akaunting\Money\Currency;
 
 final class SignalFormOptionLists
@@ -63,20 +64,10 @@ final class SignalFormOptionLists
      */
     public static function eventNames(): array
     {
-        return [
-            'page_view',
-            'affiliate.attributed',
-            'affiliate.conversion.recorded',
-            'auth.login',
-            'auth.registered',
-            'cart.snapshot.synced',
-            'cart.checkout.started',
-            'cart.abandoned',
-            'cart.high_value.detected',
-            'cart.item.added',
-            'cart.item.removed',
-            'cart.cleared',
-        ];
+        $names = array_keys(app(EventCatalog::class)->definitions());
+        sort($names, SORT_STRING);
+
+        return $names;
     }
 
     /**
