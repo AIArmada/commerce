@@ -56,6 +56,7 @@ final readonly class ManageSignalConsent implements ConsentAdministration
 
     public function withdrawSubject(string $subject): int
     {
+        $this->assertSubject($subject);
         $owner = SignalOwnershipGuard::resolveOwnerOrFail('withdraw signal consent');
         $properties = TrackedProperty::query()->withoutOwnerScope()
             ->where('owner_type', $owner?->getMorphClass())
@@ -81,9 +82,7 @@ final readonly class ManageSignalConsent implements ConsentAdministration
 
     public function subjectHash(string $propertyId, string $subject): string
     {
-        if ($subject === '' || mb_strlen($subject, '8bit') > 255) {
-            throw new InvalidArgumentException('Signals consent requires a stable opaque subject identifier.');
-        }
+        $this->assertSubject($subject);
 
         $key = config('app.key');
 
@@ -92,6 +91,13 @@ final readonly class ManageSignalConsent implements ConsentAdministration
         }
 
         return hash_hmac('sha256', $propertyId . ':' . $subject, $key);
+    }
+
+    private function assertSubject(string $subject): void
+    {
+        if ($subject === '' || mb_strlen($subject, '8bit') > 255) {
+            throw new InvalidArgumentException('Signals consent requires a stable opaque subject identifier.');
+        }
     }
 
     /** @param list<string> $purposes */
@@ -108,7 +114,7 @@ final readonly class ManageSignalConsent implements ConsentAdministration
                 ->where('subject_hash', $hash)
                 ->lockForUpdate()->first();
 
-            if ($status === 'withdrawn' && ($consent === null || $consent->status === 'withdrawn')) {
+            if ($status === 'withdrawn' && ($consent === null || in_array($consent->status, ['withdrawn', 'rejected', 'expired'], true))) {
                 return false;
             }
 

@@ -19,7 +19,7 @@ async function verifyNativeRedirectPolicy() {
         const response = await expoFetch(origin + '/control', request);
         assert(response.status === 200 && (await response.json()).ok === true, 'native redirect fixture is reachable');
     }
-    for (const status of [307, 308]) {
+    for (const status of [301, 302, 303, 307, 308]) {
         let rejected = false;
         try { await expoFetch(source + '/redirect/' + status, request); } catch { rejected = true; }
         assert(rejected, 'native fetch must reject HTTP ' + status + ' instead of forwarding the body');

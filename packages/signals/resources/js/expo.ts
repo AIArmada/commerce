@@ -73,7 +73,10 @@ export async function createExpoQueueStorage(writeKey: string): Promise<ExpoQueu
             await database.runAsync('DELETE FROM signals_queue WHERE id = 1');
         },
         close() {
-            return closing ??= database.closeAsync();
+            return closing ??= database.closeAsync().catch(error => {
+                closing = null;
+                throw error;
+            });
         },
     };
 }
@@ -86,7 +89,7 @@ export type ExpoSignalsOptions = Omit<MobileSignalsOptions, 'platform' | 'appVer
 
 type ExpoLease = { client: Awaited<ReturnType<typeof initializeExpoSignals>>; retire: () => Promise<void> };
 const expoLeases = new Map<string, Promise<ExpoLease>>();
-const expoDiscards = new Map<string, { operation: Promise<void>; failed: boolean }>();
+const expoDiscards = new Map<string, { operation: Promise<void>; failed: boolean; discard: () => Promise<void> }>();
 
 export async function createExpoSignals(options: ExpoSignalsOptions): Promise<ExpoLease['client']> {
     const key = options.writeKey;
@@ -98,7 +101,12 @@ export async function createExpoSignals(options: ExpoSignalsOptions): Promise<Ex
     const previous = expoLeases.get(key);
     const lease: Promise<ExpoLease> = (async () => {
         const old = await previous?.catch(() => null);
-        await old?.retire();
+        try {
+            await old?.retire();
+        } catch (error) {
+            if (previous && expoLeases.get(key) === lease) expoLeases.set(key, previous);
+            throw error;
+        }
         const client = await initializeExpoSignals(options, () => {
             if (expoLeases.get(key) === lease) expoLeases.delete(key);
         });
@@ -118,22 +126,26 @@ export async function discardExpoSignals(writeKey: string): Promise<void> {
     if (existing && !existing.failed) return existing.operation;
 
     const previous = expoLeases.get(writeKey);
+    let storage: ExpoQueueStorage | null = null;
+    let removed = false;
+    const discard = existing?.discard ?? (async () => {
+        const prior = await previous?.catch(() => null);
+        if (prior) {
+            await prior.client.revoke();
+        } else {
+            storage ??= await createExpoQueueStorage(writeKey);
+            if (!removed) {
+                await storage.removeItem('signals:mobile:' + writeKey);
+                removed = true;
+            }
+            await storage.close();
+        }
+    });
     const state = {
         failed: false,
-        operation: Promise.resolve().then(async () => {
-            const prior = await previous?.catch(() => null);
-            if (prior) {
-                await prior.client.revoke();
-            } else {
-                const storage = await createExpoQueueStorage(writeKey);
-                try {
-                    await storage.removeItem('signals:mobile:' + writeKey);
-                } finally {
-                    await storage.close();
-                }
-            }
-        }).then(() => {
-            expoDiscards.delete(writeKey);
+        discard,
+        operation: Promise.resolve().then(discard).then(() => {
+            if (expoDiscards.get(writeKey) === state) expoDiscards.delete(writeKey);
         }, error => {
             state.failed = true;
             throw error;
@@ -158,7 +170,7 @@ async function initializeExpoSignals(options: ExpoSignalsOptions, release: () =>
                 case 'wifi': return 'wifi';
                 case 'cellular': return 'cellular';
                 case 'ethernet': return 'ethernet';
-                case 'unknown': case 'undefined': return 'unknown';
+                case 'none': case 'unknown': case 'undefined': return 'unknown';
                 default: return 'other';
             }
         };

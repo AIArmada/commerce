@@ -145,3 +145,35 @@ it('registers closed feature schemas atomically and generates only client-visibl
         ->and($catalog->clientTypes())->toContain('"custom.video.completed": { "duration": number };')
         ->and($catalog->clientTypes())->not->toContain('"video.completed":');
 });
+
+it('accepts bounded mobile transport metadata independently of closed feature properties', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Mobile custom catalog', 'slug' => 'mobile-custom-catalog']);
+    $catalog = app(EventCatalog::class);
+    $catalog->register('feature', ['browser'], ['custom.feature.completed' => [
+        'result_count' => ['type' => 'integer', 'sensitivity' => 'analytics', 'required' => true],
+        'interaction_key' => ['type' => 'string', 'sensitivity' => 'analytics'],
+    ]]);
+    $catalog->register('feature', ['browser'], ['custom.feature.completed' => [
+        'interaction_key' => ['required' => false, 'sensitivity' => 'analytics', 'type' => 'string'],
+        'result_count' => ['required' => true, 'sensitivity' => 'analytics', 'type' => 'integer'],
+    ]]);
+
+    $metadata = ['client_origin' => 'mobile', 'client_platform' => 'android', 'client_family' => 'mobile', 'client_transport' => 'api', 'app_version' => '1.0.0', 'app_build' => '42'];
+    $properties = [...$metadata, 'result_count' => 3];
+    $payload = ['event_name' => 'custom.feature.completed', 'properties' => $properties];
+    $ingest = app(IngestSignalEvent::class);
+    $accept = app(AcceptSignalInbox::class);
+
+    expect($catalog->propertyKeys('custom.feature.completed'))->toBe(['interaction_key', 'result_count'])
+        ->and($ingest->handle($property, $payload, false)->properties)->toEqual($properties)
+        ->and($accept->accept($property, [...$payload, 'idempotency_key' => 'mobile-feature'], false)['status'])->toBe('pending')
+        ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
+        ->and($property->events()->where('idempotency_key', 'mobile-feature')->sole()->properties)->toEqual($properties);
+
+    foreach ([['app_version' => 'https://private.test'], ['client_platform' => 'unknown'], ['unexpected' => 'private'], ['result_count' => '3'], ['client_origin' => 'web']] as $invalid) {
+        expect(fn () => $ingest->handle($property, [...$payload, 'properties' => [...$properties, ...$invalid]], false))->toThrow(InvalidArgumentException::class);
+    }
+
+    expect(fn () => $catalog->assertPayload('custom.feature.completed', 'browser', $metadata))->toThrow(InvalidArgumentException::class)
+        ->and($catalog->clientTypes())->toContain('"custom.feature.completed": { "interaction_key"?: string; "result_count": number };');
+});

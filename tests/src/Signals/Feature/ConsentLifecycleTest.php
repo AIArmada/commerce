@@ -412,3 +412,20 @@ it('withdraws a subject across active and inactive properties without touching o
     expect($read->revision($second->id, $secondToken))->toBeNull()
         ->and(SignalConsent::query()->where('status', 'withdrawn')->count())->toBe(2);
 });
+
+it('preserves explicit rejection and expiry during logout cleanup and validates subjects without properties', function (): void {
+    $admin = app(ConsentAdministration::class);
+    expect(fn () => $admin->withdrawSubject(''))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $admin->withdrawSubject(str_repeat('a', 256)))->toThrow(InvalidArgumentException::class);
+
+    $property = consentProperty('withdraw-inactive');
+    $manage = app(ManageSignalConsent::class);
+    $manage->reject($property->id, 'rejected-device');
+    $manage->grant($property->id, 'expired-device', ['analytics'], CarbonImmutable::now()->addDay());
+    $manage->expire($property->id, 'expired-device');
+    $before = SignalConsent::query()->orderBy('id')->get()->map->getAttributes()->all();
+
+    expect($admin->withdraw($property->id, 'rejected-device'))->toBeFalse()
+        ->and($admin->withdrawSubject('expired-device'))->toBe(0)
+        ->and(SignalConsent::query()->orderBy('id')->get()->map->getAttributes()->all())->toBe($before);
+});

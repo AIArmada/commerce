@@ -42,8 +42,13 @@ final class EventCatalog
 
             $rules = [...$contextProperties, ...$properties];
             ksort($rules, SORT_STRING);
-            foreach ($rules as $rule) {
+            foreach ($rules as $key => $rule) {
                 $this->assertRule($rule);
+                $rules[$key] = [
+                    'type' => $rule['type'],
+                    'sensitivity' => $rule['sensitivity'],
+                    'required' => $rule['required'] ?? false,
+                ];
             }
 
             $definition = [
@@ -136,8 +141,15 @@ final class EventCatalog
         }
 
         $rules = $this->propertyDefinitions($definition);
-        if (($definition['closed'] ?? false) === true && array_diff_key($properties, $rules) !== []) {
-            throw new InvalidArgumentException('Undeclared Signals event property.');
+        if (($definition['closed'] ?? false) === true) {
+            $undeclared = array_diff_key($properties, $rules);
+            if ($source === 'browser' && ($properties['client_origin'] ?? null) === 'mobile') {
+                $undeclared = array_diff_key($undeclared, self::mobileMetadata($properties));
+            }
+
+            if ($undeclared !== []) {
+                throw new InvalidArgumentException('Undeclared Signals event property.');
+            }
         }
 
         foreach ($rules as $key => $rule) {
@@ -176,6 +188,25 @@ final class EventCatalog
         }
 
         return $properties;
+    }
+
+    /**
+     * @param  array<string, mixed>  $properties
+     * @return array<string, string>
+     */
+    public static function mobileMetadata(array $properties): array
+    {
+        $platform = $properties['client_platform'] ?? null;
+        $version = $properties['app_version'] ?? null;
+        $build = $properties['app_build'] ?? null;
+
+        if (($properties['client_origin'] ?? null) !== 'mobile' || ! in_array($platform, ['ios', 'ipados', 'android'], true)
+            || ! is_string($version) || preg_match('/\\A[A-Za-z0-9._-]{1,64}\\z/', $version) !== 1
+            || ! is_string($build) || preg_match('/\\A[A-Za-z0-9._-]{1,64}\\z/', $build) !== 1) {
+            throw new InvalidArgumentException('Invalid mobile telemetry metadata.');
+        }
+
+        return ['client_origin' => 'mobile', 'client_platform' => $platform, 'client_family' => 'mobile', 'client_transport' => 'api', 'app_version' => $version, 'app_build' => $build];
     }
 
     private function definitionFor(string $name): mixed

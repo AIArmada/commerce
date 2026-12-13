@@ -47,7 +47,7 @@ class Handler(BaseHTTPRequestHandler):
                 hits[f"control:{port}"] += 1
             self.send_json(200, {"ok": True})
             return
-        if port == 8765 and self.path in {"/redirect/307", "/redirect/308"}:
+        if port == 8765 and self.path in {"/redirect/301", "/redirect/302", "/redirect/303", "/redirect/307", "/redirect/308"}:
             status = int(self.path.rsplit("/", 1)[1])
             with lock:
                 hits[f"redirect:{status}"] += 1
