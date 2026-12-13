@@ -166,7 +166,7 @@ The browser route is deliberately non-financial. It enforces a configurable even
 
 Idempotency keys live in per-boundary namespaces. Every event stores an `ingestion_source` of `browser` or `trusted`, derived from the ingestion path (never from browser input), and the uniqueness scope is `(tracked_property_id, ingestion_source, idempotency_key)`. The same raw key submitted on both the browser route and the trusted route (or trusted recorders) therefore creates two distinct events, while retries within one boundary keep deduplicating. Deduplication is checked before identity and session writes, so retries do not create new side effects.
 
-Collect limits live in `signals.ingestion.browser` (full table in `03-configuration.md`): the four public routes (`identify`, `browser-event`, `pageview`, `geo`) share the named `throttle:signals-collect` limiter plus per-IP (`rate_limit_per_minute`, 120) and per-property (`property_rate_limit_per_minute`, 120) checks, payload caps (`max_bytes` 32768, `max_depth` 4, `max_keys` 64), and the `event_allowlist`.
+Collect limits live in `signals.ingestion.browser` (full table in `03-configuration.md`): the five public routes (`identify`, `browser-batch`, `browser-event`, `pageview`, `geo`) share the named `throttle:signals-collect` limiter plus per-IP (`rate_limit_per_minute`, 120) and per-property (`property_rate_limit_per_minute`, 120) checks, payload caps (`max_bytes` 32768, `max_depth` 4, `max_keys` 64), and the `event_allowlist`.
 
 ### Trusted Server Outcome
 

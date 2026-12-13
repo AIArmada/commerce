@@ -128,9 +128,9 @@ Telemetry integrity always applies: referenced properties, sessions, and identit
 ],
 ```
 
-The four public collect routes (`identify`, `browser-event`, `pageview`, and `geo`) use the named `signals-collect` throttle. It applies an IP limit and a write-key limit before the controller runs. The request validator adds payload caps, the browser event allowlist, forbidden financial-field checks, and a second IP/property limiter before persistence. Revenue and transaction identifiers belong on the signed trusted-outcome route.
+The five public collect routes (`identify`, `browser-batch`, `browser-event`, `pageview`, and `geo`) use the named `signals-collect` throttle. It applies an IP limit and a write-key limit before the controller runs. The request validator adds payload caps, the browser event allowlist, forbidden financial-field checks, and a second IP/property limiter before persistence. Revenue and transaction identifiers belong on the signed trusted-outcome route.
 
-`rate_limit_per_minute` controls the shared IP limit. `property_rate_limit_per_minute` limits traffic for one tracked property even when requests come from different IP addresses. The tracker script and signed `server-outcome` route are not in the public collect throttle; the latter has its own signature, replay, payload, and trusted-ingestion limits.
+`rate_limit_per_minute` controls the shared IP limit. `property_rate_limit_per_minute` limits traffic for one tracked property even when requests come from different IP addresses. The tracker script and signed `server-outcome` / `server-batch` routes are not in the public collect throttle. Both trusted routes enforce signature, replay, payload and trusted-ingestion limits; batch collection also enforces per-event and envelope limits.
 
 Browser payloads remain lenient at the parsing boundary because they are untrusted and may be sent by older clients. Trusted server-side commerce recorders use strict required-field extraction and throw when a required upstream field is absent, preventing silent zero-value metrics after an upstream contract changes.
 
@@ -456,7 +456,7 @@ Browser property resolution selects the configured `tracked_property.id` (when s
 
 ## Retention
 
-`signals.retention.days` defaults to events 90, identities and sessions 180, precise geo 30, daily rollups 365, alert logs and deliveries 90, and recordings 30 days. Recording storage is not implemented or enabled in this wave. Override an owner with `signals.retention.owners['<morph-type>:<id>']` and a property with its `settings.retention` map. Property values override owner values, which override the defaults. Values must be integer days in 1–3650.
+`signals.retention.days` defaults to events 90, identities and sessions 180, precise geo 30, daily rollups 365, and alert logs and deliveries 90 days. Session replay storage is excluded and has no retention setting. Override an owner with `signals.retention.owners['<morph-type>:<id>']` and a property with its `settings.retention` map. Property values override owner values, which override the defaults. Values must be integer days in 1–3650.
 
 Schedule `signals:prune --batch=500` in the host's Laravel scheduler, for example `Schedule::command('signals:prune --batch=500')->hourly()->withoutOverlapping();`. The command iterates owner contexts and property batches. Each pass limits each deletion category per property to 1–1000 rows, and later passes continue the work. Raw events are deleted before orphan sessions and identities; precise location fields are cleared separately. Terminal alert deliveries are pruned before unreferenced logs. Active delivery work is preserved. Aggregate metrics have a separate retention window. No historical backfill is performed.
 

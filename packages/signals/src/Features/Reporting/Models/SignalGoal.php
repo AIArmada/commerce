@@ -116,7 +116,7 @@ final class SignalGoal extends Model implements Auditable
                 throw new RuntimeException('Owner scoping is enabled but no owner or explicit global context was resolved while saving a signal goal.');
             }
 
-            if ($goal->tracked_property_id !== '' && $goal->tracked_property_id !== null) {
+            if ($goal->tracked_property_id !== null) {
                 $propertyExists = app(TelemetryRead::class)->propertyCurrency((string) $goal->tracked_property_id) !== null;
 
                 if (! $propertyExists) {

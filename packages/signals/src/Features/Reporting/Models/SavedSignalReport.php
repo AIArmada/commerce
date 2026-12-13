@@ -153,7 +153,7 @@ final class SavedSignalReport extends Model implements Auditable
                 throw new RuntimeException('Owner scoping is enabled but no owner or explicit global context was resolved while saving a saved signal report.');
             }
 
-            if ($report->tracked_property_id !== '' && $report->tracked_property_id !== null) {
+            if ($report->tracked_property_id !== null) {
                 $propertyExists = app(TelemetryRead::class)->propertyCurrency((string) $report->tracked_property_id) !== null;
 
                 if (! $propertyExists) {
@@ -161,7 +161,7 @@ final class SavedSignalReport extends Model implements Auditable
                 }
             }
 
-            if ($report->signal_segment_id !== '' && $report->signal_segment_id !== null) {
+            if ($report->signal_segment_id !== null) {
                 $segmentQuery = SignalSegment::query();
                 $segmentExists = ($owner === null
                     ? $segmentQuery->globalOnly()
