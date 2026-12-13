@@ -13,7 +13,9 @@ title: Usage
 Depending on feature flags, it mounts:
 
 - `SignalsStatsWidget` — tracked properties, observed identities, unique visitors, page views, screen views, sessions, bounced sessions, events, outcomes, alerts, and monetary totals
-- `EventTrendWidget` — event and outcome trend lines
+- `EventTrendWidget` — event and outcome trend lines with an equal-length previous-period comparison when enabled. Missing projected daily rows remain gaps in the comparison chart.
+
+The dashboard filters select an accessible property and a bounded property-local calendar period. Comparison descriptions distinguish percentage-point changes in rates from relative changes in counts, and avoid computing relative change without a prior baseline. The pending-alert table is an owner-wide current queue, not a historical date-range report.
 - `PendingSignalAlertsWidget` — unread alerts table with quick mark-read actions
 
 ## Reports

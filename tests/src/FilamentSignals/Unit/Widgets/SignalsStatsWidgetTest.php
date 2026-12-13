@@ -11,6 +11,7 @@ use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Widgets\Pendin
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\SignalsDashboard;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Widgets\EventTrendWidget;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Widgets\SignalsStatsWidget;
+use AIArmada\FilamentSignals\Features\Reporting\Support\DashboardScope;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertLog;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertRule;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -287,6 +288,24 @@ it('renders stats and chart data for the current owner', function (): void {
         ->and($data['datasets'][1]['label'])->toBe('Registrations')
         ->and($data['datasets'][1]['data'])->toBe([1])
         ->and(filamentSignals_invokeProtected($chartWidget, 'getType'))->toBe('line');
+
+    $today = CarbonImmutable::now()->toDateString();
+    $filters = ['property' => $propertyA->id, 'from' => $today, 'to' => $today, 'compare' => true];
+    $statsWidget->pageFilters = $filters;
+    $filtered = filamentSignals_invokeProtected($statsWidget, 'getStats');
+    expect($filtered[0]->getLabel())->toBe('Visitors')
+        ->and($filtered[0]->getValue())->toBe('1')
+        ->and($filtered[0]->getDescription())->toContain('No prior baseline');
+
+    $chartWidget->pageFilters = $filters;
+    $comparison = filamentSignals_invokeProtected($chartWidget, 'getData');
+    expect($comparison['labels'])->toBe([$today])
+        ->and($comparison['datasets'][0]['data'])->toBe([3])
+        ->and($comparison['datasets'][2]['data'])->toBe([null]);
+
+    expect(fn () => DashboardScope::fromFilters(['property' => $propertyB->id]))
+        ->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+
 });
 
 it('registers the pending alerts widget on the dashboard', function (): void {

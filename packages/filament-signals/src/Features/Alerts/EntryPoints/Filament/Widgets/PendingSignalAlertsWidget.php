@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Collection;
 
 final class PendingSignalAlertsWidget extends BaseWidget
 {
-    protected static ?string $heading = 'Pending Alerts';
+    protected static ?string $heading = 'Pending Alerts (all accessible properties)';
 
     protected static ?string $pollingInterval = '15s';
 
