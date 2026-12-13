@@ -176,9 +176,19 @@ it('keeps cart snapshot values out of recognized revenue', function (): void {
         ) {}
     };
 
-    $recorded = app(FilamentCartSignalRecorder::class)->record($event, 'cart.high_value.detected');
+    $recorder = app(FilamentCartSignalRecorder::class);
+    $recorded = $recorder->record($event, 'cart.high_value.detected');
+    $replay = $recorder->record($event, 'cart.high_value.detected');
+    $event->sourceEventId = 'cart-evt-2';
+    $second = $recorder->record($event, 'cart.high_value.detected');
+    config()->set('signals.recording.events.cart.high_value.detected', false);
+    $event->sourceEventId = 'cart-evt-3';
 
     expect($recorded)->not->toBeNull()
         ->and($recorded->revenue_minor)->toBe(0)
-        ->and($recorded->properties['cart_total_minor'] ?? null)->toBe(50000);
+        ->and($recorded->properties['cart_total_minor'] ?? null)->toBe(50000)
+        ->and($replay?->id)->toBe($recorded->id)
+        ->and($second?->id)->not->toBe($recorded->id)
+        ->and($recorder->record($event, 'cart.high_value.detected'))->toBeNull()
+        ->and(SignalEvent::query()->withoutOwnerScope()->where('event_name', 'cart.high_value.detected')->count())->toBe(2);
 });

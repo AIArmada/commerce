@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Cart\Events;
 
 use AIArmada\Cart\Data\CartSnapshotData;
-use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 final readonly class CartAbandoned
 {
@@ -27,10 +28,10 @@ final readonly class CartAbandoned
 
     public static function fromSnapshot(CartSnapshotData $cart): self
     {
-        $occurredAt = $cart->checkoutAbandonedAt?->format(DATE_ATOM) ?? CarbonImmutable::now()->toAtomString();
+        $occurredAt = $cart->checkoutAbandonedAt ?? throw new InvalidArgumentException('Cart event requires a persisted occurrence timestamp.');
 
         return new self(
-            sourceEventId: sprintf('cart-abandoned:%s:%s', $cart->id, $cart->checkoutAbandonedAt?->getTimestamp() ?? time()),
+            sourceEventId: (string) Str::uuid7(),
             cartId: (string) $cart->id,
             cartIdentifier: $cart->identifier,
             cartInstance: $cart->instance,
@@ -42,7 +43,7 @@ final readonly class CartAbandoned
             uniqueItemCount: $cart->itemsCount,
             itemCount: $cart->itemsCount,
             currency: $cart->currency,
-            occurredAt: $occurredAt,
+            occurredAt: $occurredAt->format(DATE_ATOM),
         );
     }
 }
