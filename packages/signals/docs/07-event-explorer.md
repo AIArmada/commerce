@@ -108,3 +108,9 @@ Consent withdrawal or narrowing, subject erasure and tracked property deletion r
 Rewards program publication is optionally observed through `signals.integrations.rewards.enabled`. The canonical program version publication action emits a source-owned version reference, explicit program owner and publication time inside its transaction. The event carries no award amounts, recipient information, rules or terms; only a deduplicated, zero-revenue observation is recorded.
 
 Subject erasure also queues the affected retained local-day/UTC-hour projection windows before deleting raw observations, including session-start windows. The ordinary projection worker rebuilds open buckets from remaining observations; finalized buckets whose raw history has already been pruned retain their previously finalized aggregate totals rather than inventing incomplete historical reconstructions.
+
+### Feature-owned event declarations
+
+Register complete schemas during feature-provider boot using `EventCatalog::register($producer, $sources, $events, $contextProperties)`. Each event maps property names to rules with type, sensitivity and optional requiredness. Registered events are closed; unknown properties are rejected before either direct or durable ingestion. Context rules are explicit and may not overlap event rules. Identical registrations are idempotent, conflicts reject the entire registration. Use `propertyKeys($eventName)` for the declared field names. The registration updates Laravel configuration at provider boot, not global static state. Built-in open schemas with specialized normalization remain explicit open declarations.
+
+Generate browser/native client declaration types using `php artisan signals:catalog --typescript`. Only browser-authorized events are emitted; trusted business outcomes are excluded. The catalog does not replace consent or ingestion source authorization.

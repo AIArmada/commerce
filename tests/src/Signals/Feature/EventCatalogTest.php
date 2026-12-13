@@ -127,3 +127,20 @@ it('validates reserved browser performance observations and strips arbitrary err
         ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
         ->and($property->events()->where('idempotency_key', 'resource-error')->sole()->properties)->toEqual(['error_kind' => 'resource_error', 'release_version' => 'release-42']);
 });
+
+it('registers closed feature schemas atomically and generates only client-visible event types', function (): void {
+    $catalog = app(EventCatalog::class);
+    $fields = ['duration' => ['type' => 'integer', 'sensitivity' => 'analytics', 'required' => true]];
+    $catalog->register('video', ['browser'], ['custom.video.completed' => $fields]);
+    $catalog->register('video', ['browser'], ['custom.video.completed' => $fields]);
+    $catalog->register('video', ['trusted'], ['video.completed' => $fields]);
+
+    $catalog->assertPayload('custom.video.completed', 'browser', ['duration' => 1]);
+    expect($catalog->propertyKeys('custom.video.completed'))->toBe(['duration'])
+        ->and(fn () => $catalog->assertPayload('custom.video.completed', 'browser', ['duration' => 1, 'secret' => 'hidden']))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $catalog->assertPayload('video.completed', 'browser', ['duration' => 1]))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $catalog->register('other', ['browser'], ['custom.new' => [], 'custom.video.completed' => $fields]))->toThrow(InvalidArgumentException::class)
+        ->and($catalog->definitions())->not->toHaveKey('custom.new')
+        ->and($catalog->clientTypes())->toContain('"custom.video.completed": { "duration": number };')
+        ->and($catalog->clientTypes())->not->toContain('"video.completed":');
+});

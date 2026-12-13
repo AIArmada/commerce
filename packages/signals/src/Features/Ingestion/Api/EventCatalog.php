@@ -20,6 +20,103 @@ final class EventCatalog
         return array_filter($definitions, 'is_string', ARRAY_FILTER_USE_KEY);
     }
 
+    /**
+     * @param  list<string>  $sources
+     * @param  array<string, array<string, array{type: string, sensitivity: string, required?: bool}>>  $events
+     * @param  array<string, array{type: string, sensitivity: string, required?: bool}>  $contextProperties
+     */
+    public function register(string $producer, array $sources, array $events, array $contextProperties = []): void
+    {
+        if ($producer === '' || $sources === [] || array_diff($sources, ['browser', 'trusted']) !== []) {
+            throw new InvalidArgumentException('Invalid Signals event producer or sources.');
+        }
+
+        $sources = array_values(array_unique($sources));
+        sort($sources, SORT_STRING);
+        $definitions = $this->definitions();
+
+        foreach ($events as $name => $properties) {
+            if (preg_match('/\\A[a-zA-Z0-9._-]{1,255}\\z/', $name) !== 1 || array_intersect_key($properties, $contextProperties) !== []) {
+                throw new InvalidArgumentException('Invalid Signals event name or overlapping context properties.');
+            }
+
+            $rules = [...$contextProperties, ...$properties];
+            ksort($rules, SORT_STRING);
+            foreach ($rules as $rule) {
+                $this->assertRule($rule);
+            }
+
+            $definition = [
+                'producer' => $producer,
+                'sources' => $sources,
+                'properties' => $rules,
+                'closed' => true,
+            ];
+            $this->propertyDefinitions($definition);
+
+            if (array_key_exists($name, $definitions) && $definitions[$name] !== $definition) {
+                throw new InvalidArgumentException('Conflicting Signals event declaration: ' . $name);
+            }
+
+            $definitions[$name] = $definition;
+        }
+
+        config(['signals.ingestion.event_definitions' => $definitions]);
+    }
+
+    /** @return list<string> */
+    public function propertyKeys(string $name): array
+    {
+        $definition = $this->definitionFor($name);
+
+        return is_array($definition) ? array_keys($this->propertyDefinitions($definition)) : [];
+    }
+
+    public function clientTypes(): string
+    {
+        $definitions = $this->definitions();
+        ksort($definitions, SORT_STRING);
+        $lines = ['export interface SignalsClientEvents {'];
+
+        foreach ($definitions as $name => $definition) {
+            if (! is_array($definition) || ! is_array($definition['sources'] ?? null) || ! in_array('browser', $definition['sources'], true)) {
+                continue;
+            }
+
+            $fields = [];
+            $rules = $this->propertyDefinitions($definition);
+            ksort($rules, SORT_STRING);
+            foreach ($rules as $key => $rule) {
+                $this->assertRule($rule);
+                if (($rule['sensitivity'] ?? null) === 'prohibited') {
+                    continue;
+                }
+
+                $type = match ($rule['type'] ?? null) {
+                    'string' => 'string',
+                    'integer', 'number' => 'number',
+                    'boolean' => 'boolean',
+                    'object' => 'Record<string, unknown>',
+                    'array' => 'unknown[]',
+                    default => throw new InvalidArgumentException('Invalid Signals property type.'),
+                };
+                $fields[] = json_encode($key, JSON_THROW_ON_ERROR) . (($rule['required'] ?? false) === true ? ': ' : '?: ') . $type;
+            }
+
+            $fieldsType = $fields === [] ? 'Record<string, never>' : '{ ' . implode('; ', $fields) . ' }';
+            if (($definition['closed'] ?? false) !== true) {
+                $fieldsType = $fields === [] ? 'Record<string, unknown>' : $fieldsType . ' & Record<string, unknown>';
+            }
+
+            $lines[] = '    ' . json_encode($name, JSON_THROW_ON_ERROR) . ': ' . $fieldsType . ';';
+        }
+
+        $lines[] = '}';
+        $lines[] = 'export type SignalsClientEventName = keyof SignalsClientEvents;';
+
+        return implode("\n", $lines) . "\n";
+    }
+
     /** @param array<string, mixed> $properties */
     public function assertPayload(string $name, string $source, array $properties): void
     {
@@ -38,16 +135,16 @@ final class EventCatalog
             throw new InvalidArgumentException('Signals event is not declared for this source.');
         }
 
-        foreach ($this->propertyDefinitions($definition) as $key => $rule) {
+        $rules = $this->propertyDefinitions($definition);
+        if (($definition['closed'] ?? false) === true && array_diff_key($properties, $rules) !== []) {
+            throw new InvalidArgumentException('Undeclared Signals event property.');
+        }
+
+        foreach ($rules as $key => $rule) {
+            $this->assertRule($rule);
             $type = $rule['type'] ?? null;
             $sensitivity = $rule['sensitivity'] ?? null;
             $required = ($rule['required'] ?? false) === true;
-
-            if (! in_array($type, ['string', 'integer', 'number', 'boolean', 'object', 'array'], true)
-                || ! in_array($sensitivity, ['analytics', 'marketing', 'prohibited'], true)
-                || ($required && $sensitivity !== 'analytics')) {
-                throw new InvalidArgumentException('Invalid Signals property declaration.');
-            }
 
             if (! array_key_exists($key, $properties)) {
                 if ($required) {
@@ -116,7 +213,21 @@ final class EventCatalog
         return $result;
     }
 
-    private function validType(mixed $value, string $type): bool
+    /** @param array<string, mixed> $rule */
+    private function assertRule(array $rule): void
+    {
+        $type = $rule['type'] ?? null;
+        $sensitivity = $rule['sensitivity'] ?? null;
+        $required = $rule['required'] ?? false;
+
+        if (! in_array($type, ['string', 'integer', 'number', 'boolean', 'object', 'array'], true)
+            || ! in_array($sensitivity, ['analytics', 'marketing', 'prohibited'], true)
+            || ! is_bool($required) || ($required && $sensitivity !== 'analytics')) {
+            throw new InvalidArgumentException('Invalid Signals property declaration.');
+        }
+    }
+
+    private function validType(mixed $value, mixed $type): bool
     {
         return match ($type) {
             'string' => is_string($value),
