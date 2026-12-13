@@ -131,7 +131,7 @@ final class SignalEventMap
                 'integration' => 'orders', 'enabled' => true, 'flag' => 'listen_for_paid', 'flag_default' => true,
                 'method' => 'recordOrderPaid',
                 'arguments' => [
-                    ['property' => 'order', 'type' => 'model'],
+                    ['property' => 'order', 'type' => 'owned_model'],
                     ['property' => 'transactionId', 'type' => 'required_scalar'],
                     ['property' => 'gateway', 'type' => 'required_scalar'],
                     ['property' => 'amount', 'type' => 'required_numeric_int'],
@@ -142,7 +142,7 @@ final class SignalEventMap
                 'integration' => 'orders', 'enabled' => true, 'flag' => 'listen_for_refunded', 'flag_default' => true,
                 'method' => 'recordOrderRefunded',
                 'arguments' => [
-                    ['property' => 'order', 'type' => 'model'],
+                    ['property' => 'order', 'type' => 'owned_model'],
                     ['property' => 'refundId', 'type' => 'required_scalar'],
                     ['property' => 'amount', 'type' => 'required_numeric_int'],
                     ['property' => 'occurredAt', 'type' => 'required_scalar'],

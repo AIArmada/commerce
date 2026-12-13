@@ -17,6 +17,7 @@ use AIArmada\Commerce\Tests\Signals\SignalsCommerceTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Enums\PaymentStatus;
 use AIArmada\Orders\Events\OrderPaid;
+use AIArmada\Orders\Events\OrderRefunded;
 use AIArmada\Orders\Features\Payments\Actions\RegisterOrderPayment;
 use AIArmada\Orders\Features\Payments\Actions\RegisterOrderRefund;
 use AIArmada\Orders\Models\Order;
@@ -24,6 +25,7 @@ use AIArmada\Orders\States\PendingPayment;
 use AIArmada\Orders\States\Returned;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
+use AIArmada\Signals\Features\Ingestion\EntryPoints\Listeners\RecordCommerceSignal;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
@@ -213,6 +215,57 @@ it('records an order paid signal as a conversion for the matching owner property
             'paid_amount_minor' => 24900,
             'order_total_minor' => 24900,
         ]);
+});
+
+it('rejects payment and refund events whose order owner differs from the captured tuple', function (): void {
+    $owner = User::query()->firstOrFail();
+    $otherOwner = User::query()->create([
+        'name' => 'Other Financial Owner',
+        'email' => 'other-financial-owner@example.com',
+        'password' => 'secret',
+    ]);
+
+    $order = Order::forceCreate([
+        'order_number' => 'SIGNALS-OWNER-A',
+        'grand_total' => 10000,
+        'currency' => 'MYR',
+        'owner_type' => $owner->getMorphClass(),
+        'owner_id' => $owner->getKey(),
+    ]);
+
+    OwnerContext::withOwner($otherOwner, function () use ($order, $otherOwner): void {
+        $property = TrackedProperty::query()->create([
+            'name' => 'Other financial property',
+            'slug' => 'other-financial-property',
+            'currency' => 'MYR',
+        ]);
+        $otherOrder = Order::forceCreate([
+            'order_number' => 'SIGNALS-OWNER-B',
+            'grand_total' => 10000,
+            'currency' => 'MYR',
+            'owner_type' => $otherOwner->getMorphClass(),
+            'owner_id' => $otherOwner->getKey(),
+        ]);
+
+        $listener = app(RecordCommerceSignal::class);
+        $occurredAt = now()->toIso8601String();
+        $paid = new OrderPaid($order, 'forged-payment', 'manual', 1000, $occurredAt);
+        $refunded = new OrderRefunded($order, 500, 'Refund', 'forged-refund', $occurredAt);
+        $paid->order = $otherOrder;
+        $refunded->order = $otherOrder;
+
+        $listener->handle($paid);
+        $listener->handle($refunded);
+
+        expect($property->events()->count())->toBe(0);
+
+        $listener->handle(new OrderPaid($otherOrder, 'valid-payment', 'manual', 1000, $occurredAt));
+        $listener->handle(new OrderRefunded($otherOrder, 500, 'Refund', 'valid-refund', $occurredAt));
+
+        expect($property->events()->count())->toBe(2)
+            ->and((int) $property->events()->sum('revenue_minor'))->toBe(1000)
+            ->and((int) $property->events()->sum('refunded_minor'))->toBe(500);
+    });
 });
 
 it('observes actual checkout start and finalization in the source transaction without duplicate revenue', function (): void {
