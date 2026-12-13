@@ -1,4 +1,63 @@
 {
-  "private": true,
-  "type": "module"
+  "name": "@aiarmada/signals",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Consent-first Signals mobile and Expo SDK",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "types": "./dist/mobile.d.ts",
+      "import": "./dist/mobile.js"
+    },
+    "./expo": {
+      "types": "./dist/expo.d.ts",
+      "import": "./dist/expo.js"
+    },
+    "./transport": {
+      "types": "./dist/transport.d.ts",
+      "import": "./dist/transport.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node build.mjs",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "expo": "^58.0.0",
+    "expo-application": "*",
+    "expo-crypto": "*",
+    "expo-network": "*",
+    "expo-secure-store": "*",
+    "expo-sqlite": "*",
+    "react-native": "*"
+  },
+  "peerDependenciesMeta": {
+    "expo": {
+      "optional": true
+    },
+    "expo-application": {
+      "optional": true
+    },
+    "expo-crypto": {
+      "optional": true
+    },
+    "expo-network": {
+      "optional": true
+    },
+    "expo-secure-store": {
+      "optional": true
+    },
+    "expo-sqlite": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "typescript": "^6.0.0"
+  }
 }

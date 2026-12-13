@@ -254,3 +254,20 @@ export function attachMobileLifecycle(client: MobileSignals, appState: MobileLif
     });
     return () => { disposed = true; subscription.remove(); };
 }
+
+export function createMobileContextRetirement(client: Pick<MobileSignals, 'revoke'>, withdraw: () => Promise<void>): () => Promise<void> {
+    let localCleared = false;
+    let serverWithdrawn = false;
+    let running: Promise<void> | null = null;
+
+    return () => {
+        if (running !== null) return running;
+        const local = localCleared ? Promise.resolve() : client.revoke().then(() => { localCleared = true; });
+        const server = serverWithdrawn ? Promise.resolve() : Promise.resolve().then(withdraw).then(() => { serverWithdrawn = true; });
+        running = Promise.allSettled([local, server]).then(results => {
+            const errors = results.flatMap(result => result.status === 'rejected' ? [result.reason] : []);
+            if (errors.length > 0) throw new AggregateError(errors, 'Signals context retirement is incomplete.');
+        }).finally(() => { running = null; });
+        return running;
+    };
+}

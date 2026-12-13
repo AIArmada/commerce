@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Text, View, AppState, Platform } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import * as SQLite from 'expo-sqlite';
-import { createExpoQueueStorage, createExpoSignals } from './sdk/expo';
+import { createExpoQueueStorage, createExpoSignals } from '@aiarmada/signals/expo';
 import * as Application from 'expo-application';
-import { createMobileSignals, attachMobileLifecycle } from './sdk/mobile';
+import { createMobileSignals, attachMobileLifecycle } from '@aiarmada/signals';
 
 const writeKey = 'native-test-property';
 const queueKey = 'signals:mobile:' + writeKey;

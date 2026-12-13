@@ -6,8 +6,11 @@ npx --yes create-expo-app@latest "$target" --template blank-typescript@58 --no-i
 cd "$target"
 npm install
 npx expo install expo-sqlite expo-secure-store expo-crypto expo-application expo-network
-mkdir -p sdk
-cp "$root"/packages/signals/resources/js/{mobile.ts,transport.js,transport.d.ts,expo.ts} sdk/
+mkdir -p sdk-source
+cp "$root"/packages/signals/resources/js/{mobile.ts,transport.js,transport.d.ts,expo.ts,package.json,tsconfig.json,build.mjs} sdk-source/
+(cd sdk-source && npm pack --pack-destination "$target")
+npm install --no-audit --no-fund "$target/aiarmada-signals-0.1.0.tgz"
+rm -rf sdk-source
 cp "$root/tests/native/signals-expo/App.tsx" App.tsx
 node <<'NODE'
 const fs = require('node:fs');

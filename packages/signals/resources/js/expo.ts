@@ -4,7 +4,7 @@ import * as SQLite from 'expo-sqlite';
 import * as Application from 'expo-application';
 import * as Network from 'expo-network';
 import { AppState, Platform } from 'react-native';
-import { attachMobileLifecycle, createMobileSignals, type MobileSignalsOptions, type SecureQueueStorage } from './mobile';
+import { attachMobileLifecycle, createMobileSignals, type MobileSignalsOptions, type SecureQueueStorage } from './mobile.js';
 
 const keyOptions = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 const keyLoads = new Map<string, Promise<string>>();

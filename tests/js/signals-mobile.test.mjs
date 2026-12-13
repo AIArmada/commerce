@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createMobileSignals, attachMobileLifecycle } from '../../packages/signals/resources/js/mobile.ts';
+import { createMobileSignals, attachMobileLifecycle, createMobileContextRetirement } from '../../packages/signals/resources/js/mobile.ts';
 
 for (const platform of ['ios', 'android']) {
     test(platform + ' offline queue, session rotation, lifecycle, account switch and withdrawal', async () => {
@@ -85,3 +85,30 @@ for (const platform of ['ios', 'android']) {
         assert.equal(values.size, 0);
     });
 }
+
+test('context retirement disables collection immediately and retries only unfinished withdrawal steps', async () => {
+    let local = 0, server = 0;
+    const retire = createMobileContextRetirement({ revoke: async () => { local++; } }, async () => {
+        if (++server === 1) throw new Error('offline');
+    });
+    const first = retire();
+    assert.equal(retire(), first);
+    await assert.rejects(first, AggregateError);
+    assert.equal(local, 1);
+    await retire();
+    await retire();
+    assert.equal(local, 1);
+    assert.equal(server, 2);
+});
+
+test('context retirement still withdraws the server grant when local storage fails', async () => {
+    let local = 0, server = 0;
+    const retire = createMobileContextRetirement({ revoke: async () => {
+        if (++local === 1) throw new Error('storage unavailable');
+    } }, async () => { server++; });
+    await assert.rejects(retire(), AggregateError);
+    assert.equal(server, 1);
+    await retire();
+    assert.equal(local, 2);
+    assert.equal(server, 1);
+});
