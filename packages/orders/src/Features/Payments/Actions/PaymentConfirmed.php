@@ -89,6 +89,8 @@ final class PaymentConfirmed extends Transition
                 );
             }
 
+            $paidAt = CarbonImmutable::now();
+
             try {
                 $this->order->getConnection()->transaction(fn (): OrderPayment => $this->order->payments()->create([
                     'transaction_id' => $this->transactionId,
@@ -96,7 +98,7 @@ final class PaymentConfirmed extends Transition
                     'amount' => $this->amount,
                     'currency' => $this->order->currency,
                     'status' => PaymentStatus::Completed,
-                    'paid_at' => CarbonImmutable::now(),
+                    'paid_at' => $paidAt,
                     'metadata' => $this->metadata,
                 ]));
             } catch (PaymentIdentityConflict | UniqueConstraintViolationException $e) {
@@ -135,8 +137,8 @@ final class PaymentConfirmed extends Transition
             $gateway = $this->gateway;
             $amount = $this->amount;
 
-            $this->afterCommitInOwner($order, static function () use ($order, $transactionId, $gateway, $amount, $outboxIds, $isSettlingPayment): void {
-                event(new OrderPaid($order, $transactionId, $gateway, $amount, $isSettlingPayment));
+            $this->afterCommitInOwner($order, static function () use ($order, $transactionId, $gateway, $amount, $paidAt, $outboxIds, $isSettlingPayment): void {
+                event(new OrderPaid($order, $transactionId, $gateway, $amount, $paidAt->toIso8601String(), $isSettlingPayment));
 
                 if ($outboxIds === []) {
                     return;

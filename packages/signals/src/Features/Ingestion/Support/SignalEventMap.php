@@ -135,6 +135,7 @@ final class SignalEventMap
                     ['property' => 'transactionId', 'type' => 'required_scalar'],
                     ['property' => 'gateway', 'type' => 'required_scalar'],
                     ['property' => 'amount', 'type' => 'required_numeric_int'],
+                    ['property' => 'occurredAt', 'type' => 'required_scalar'],
                 ],
             ],
             'AIArmada\\Orders\\Events\\OrderRefunded' => [
@@ -144,6 +145,7 @@ final class SignalEventMap
                     ['property' => 'order', 'type' => 'model'],
                     ['property' => 'refundId', 'type' => 'required_scalar'],
                     ['property' => 'amount', 'type' => 'required_numeric_int'],
+                    ['property' => 'occurredAt', 'type' => 'required_scalar'],
                     ['property' => 'reason', 'type' => 'scalar'],
                 ],
             ],

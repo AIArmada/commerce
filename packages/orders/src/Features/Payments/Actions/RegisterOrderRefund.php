@@ -169,6 +169,7 @@ final readonly class RegisterOrderRefund implements CancellationRefundReservatio
                 (int) $refund->amount,
                 $reason,
                 (string) $refund->getKey(),
+                $now->toIso8601String(),
                 $metadata,
             );
             $this->afterCommitInOwner($order, static fn () => event($event));

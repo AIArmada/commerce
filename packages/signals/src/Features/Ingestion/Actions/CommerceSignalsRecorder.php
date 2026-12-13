@@ -73,14 +73,14 @@ final class CommerceSignalsRecorder
         return $this->checkout->recordStarted($session);
     }
 
-    public function recordOrderPaid(Model $order, string $transactionId, string $gateway, int $amount): ?SignalEvent
+    public function recordOrderPaid(Model $order, string $transactionId, string $gateway, int $amount, string $occurredAt): ?SignalEvent
     {
-        return $this->orders->recordPaid($order, $transactionId, $gateway, $amount);
+        return $this->orders->recordPaid($order, $transactionId, $gateway, $amount, $occurredAt);
     }
 
-    public function recordOrderRefunded(Model $order, string $refundId, int $amount, ?string $reason = null): ?SignalEvent
+    public function recordOrderRefunded(Model $order, string $refundId, int $amount, string $occurredAt, ?string $reason = null): ?SignalEvent
     {
-        return $this->orders->recordRefunded($order, $refundId, $amount, $reason);
+        return $this->orders->recordRefunded($order, $refundId, $amount, $occurredAt, $reason);
     }
 
     public function recordCartItemAdded(object $cart, object $item, object $event): ?SignalEvent

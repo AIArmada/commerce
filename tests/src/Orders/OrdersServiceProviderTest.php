@@ -124,7 +124,7 @@ describe('OrdersServiceProvider', function (): void {
             return $order;
         });
 
-        app(SendPaymentConfirmation::class)->handle(new OrderPaymentSideEffectsRequired(new OrderPaid($order, 'txn_123', 'chip', (int) $order->grand_total)));
+        app(SendPaymentConfirmation::class)->handle(new OrderPaymentSideEffectsRequired(new OrderPaid($order, 'txn_123', 'chip', (int) $order->grand_total, now()->toIso8601String())));
 
         Notification::assertSentOnDemand(
             PaymentConfirmationNotification::class,
@@ -142,7 +142,7 @@ it('does not dispatch payment notifications when disabled at handling time', fun
     config()->set('orders.notifications.payment_confirmation.enabled', false);
 
     $order = Order::factory()->create();
-    app(SendPaymentConfirmation::class)->handle(new OrderPaymentSideEffectsRequired(new OrderPaid($order, 'txn_disabled', 'chip', 100)));
+    app(SendPaymentConfirmation::class)->handle(new OrderPaymentSideEffectsRequired(new OrderPaid($order, 'txn_disabled', 'chip', 100, now()->toIso8601String())));
 
     Notification::assertNothingSent();
 });

@@ -106,7 +106,7 @@ it('retries the host transaction when recording hits a serialization failure', f
             ]);
         }
 
-        Event::dispatch(new OrderPaid($order, 'txn-engine-retry-1', 'stripe', 5000));
+        Event::dispatch(new OrderPaid($order, 'txn-engine-retry-1', 'stripe', 5000, now()->toIso8601String()));
     }, 3);
 
     $events = SignalEvent::query()->withoutOwnerScope()->where('tracked_property_id', $propertyId)->get();
@@ -174,7 +174,7 @@ it('reports once and continues when recording retries are exhausted without an o
         $laterRan = true;
     });
 
-    Event::dispatch(new OrderPaid($order, 'txn-engine-exhaust-1', 'stripe', 5000));
+    Event::dispatch(new OrderPaid($order, 'txn-engine-exhaust-1', 'stripe', 5000, now()->toIso8601String()));
 
     $reported = app(ExceptionHandler::class)->reported;
 

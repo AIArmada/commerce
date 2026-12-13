@@ -48,7 +48,7 @@ describe('Order Events', function (): void {
                 'paid_at' => now(),
             ]);
 
-            $event = new OrderPaid($order, 'txn_123', 'stripe', 10000);
+            $event = new OrderPaid($order, 'txn_123', 'stripe', 10000, now()->toIso8601String());
 
             expect($event->order)->toBe($order);
             expect($event->transactionId)->toBe('txn_123');
@@ -126,7 +126,7 @@ describe('Order Events', function (): void {
                 'grand_total' => 10000,
             ]);
 
-            $event = new OrderRefunded($order, 5000, 'Customer request', 'refund_evt_123');
+            $event = new OrderRefunded($order, 5000, 'Customer request', 'refund_evt_123', now()->toIso8601String());
 
             expect($event->order)->toBe($order);
             expect($event->amount)->toBe(5000);
@@ -147,11 +147,11 @@ describe('Order Events', function (): void {
 
             $events = [
                 new OrderCreated($order),
-                new OrderPaid($order, 'txn_tuple_1', 'chip', 10000),
+                new OrderPaid($order, 'txn_tuple_1', 'chip', 10000, now()->toIso8601String()),
                 new OrderShipped($order, 'J&T', 'JT-TUPLE-123'),
                 new OrderDelivered($order),
                 new OrderCanceled($order, 'Tuple contract test'),
-                new OrderRefunded($order, 1000, 'Tuple contract test', 'refund_tuple_1'),
+                new OrderRefunded($order, 1000, 'Tuple contract test', 'refund_tuple_1', now()->toIso8601String()),
                 new InventoryDeductionRequired($order),
                 new InventoryReleaseRequired($order),
                 new CommissionAttributionRequired($order),

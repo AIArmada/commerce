@@ -128,8 +128,8 @@ it('records checkout and order signals with projected experiment context', funct
     [$checkoutStarted, $orderPaid, $orderRefunded] = OwnerContext::withOwner($owner, function () use ($recorder, $checkoutSession, $order): array {
         return [
             $recorder->recordCheckoutStarted($checkoutSession),
-            $recorder->recordOrderPaid($order, 'txn-growth-1', 'chip', 129900),
-            $recorder->recordOrderRefunded($order, 'refund-growth-1', 1500, 'customer-request'),
+            $recorder->recordOrderPaid($order, 'txn-growth-1', 'chip', 129900, now()->toIso8601String()),
+            $recorder->recordOrderRefunded($order, 'refund-growth-1', 1500, now()->toIso8601String(), 'customer-request'),
         ];
     });
 
@@ -177,7 +177,7 @@ it('reads cart context from order metadata when strict missing-attribute protect
             return $order;
         });
 
-        $orderPaid = app(CommerceSignalsRecorder::class)->recordOrderPaid($order, 'txn-growth-strict', 'chip', 90900);
+        $orderPaid = app(CommerceSignalsRecorder::class)->recordOrderPaid($order, 'txn-growth-strict', 'chip', 90900, now()->toIso8601String());
 
         expect($orderPaid)->not->toBeNull()
             ->and(data_get($orderPaid?->properties, 'cart_id'))->toBe('cart-recorder-strict')
@@ -225,7 +225,7 @@ it('uses the tracked property owner for growth enrichment when only a resolver o
     });
 
     $recorder = app(CommerceSignalsRecorder::class);
-    $orderPaid = $recorder->recordOrderPaid($order, 'txn-growth-2', 'chip', 219900);
+    $orderPaid = $recorder->recordOrderPaid($order, 'txn-growth-2', 'chip', 219900, now()->toIso8601String());
 
     expect($orderPaid)->not->toBeNull()
         ->and(data_get($orderPaid?->properties, 'experiment_contexts.0.experiment_id'))->toBe((string) $experiment->getKey())
@@ -260,7 +260,7 @@ it('honors separate explicit checkout and order property bindings without fallin
     config()->set('signals.integrations.orders.tracked_property.id', (string) Str::uuid7());
 
     expect($recorder->recordCheckoutStarted($session))->toBeNull()
-        ->and($recorder->recordOrderPaid($order, 'configured-order', 'chip', 1000))->toBeNull()
+        ->and($recorder->recordOrderPaid($order, 'configured-order', 'chip', 1000, now()->toIso8601String()))->toBeNull()
         ->and($property->events()->count())->toBe(0);
 
     $other = growthRecorderTrackedProperty($owner);
@@ -268,5 +268,5 @@ it('honors separate explicit checkout and order property bindings without fallin
     config()->set('signals.integrations.orders.tracked_property.id', $other->id);
 
     expect($recorder->recordCheckoutStarted($session)?->tracked_property_id)->toBe($property->id)
-        ->and($recorder->recordOrderPaid($order, 'configured-order', 'chip', 1000)?->tracked_property_id)->toBe($other->id);
+        ->and($recorder->recordOrderPaid($order, 'configured-order', 'chip', 1000, now()->toIso8601String())?->tracked_property_id)->toBe($other->id);
 });

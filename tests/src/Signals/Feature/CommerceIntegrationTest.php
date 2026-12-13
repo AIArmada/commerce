@@ -195,7 +195,7 @@ it('records an order paid signal as a conversion for the matching owner property
         'owner_id' => $owner->getKey(),
     ])->save();
 
-    Event::dispatch(new OrderPaid($order, 'txn_1001', 'chip', 24900));
+    Event::dispatch(new OrderPaid($order, 'txn_1001', 'chip', 24900, now()->toIso8601String()));
 
     $event = SignalEvent::query()->withoutOwnerScope()->sole();
 
@@ -292,7 +292,9 @@ it('records actual committed payments and refunds once and excludes rolled-back 
     $payment->execute($order->refresh(), 'committed-payment', 'manual', 3000);
     expect($order->payments()->count())->toBe(2)
         ->and($property->events()->where('event_name', 'order.paid')->count())->toBe(1)
-        ->and((int) $property->events()->sum('revenue_minor'))->toBe(3000);
+        ->and((int) $property->events()->sum('revenue_minor'))->toBe(3000)
+        ->and($property->events()->where('event_name', 'order.paid')->sole()->occurred_at->getTimestamp())
+        ->toBe($order->payments()->where('transaction_id', 'committed-payment')->sole()->paid_at?->getTimestamp());
 
     $returned = Order::forceCreate([
         'order_number' => 'SIGNALS-RETURNED',
@@ -311,12 +313,15 @@ it('records actual committed payments and refunds once and excludes rolled-back 
         'status' => PaymentStatus::Completed,
         'paid_at' => CarbonImmutable::now(),
     ]);
+    $returned->forceFill(['updated_at' => CarbonImmutable::now()->subDay()])->saveQuietly();
     $refund = new RegisterOrderRefund;
     $refund->execute($returned, 1000, 'committed-refund', 'Returned item');
     $refund->execute($returned, 1000, 'committed-refund', 'Returned item');
     expect($returned->refunds()->count())->toBe(1)
         ->and($property->events()->where('event_name', 'order.refunded')->count())->toBe(1)
-        ->and((int) $property->events()->sum('refunded_minor'))->toBe(1000);
+        ->and((int) $property->events()->sum('refunded_minor'))->toBe(1000)
+        ->and($property->events()->where('event_name', 'order.refunded')->sole()->occurred_at->getTimestamp())
+        ->toBe($returned->refunds()->sole()->refunded_at?->getTimestamp());
 
     $consent->withdraw($property->id, 'order-subject');
     $payment->execute($order->refresh(), 'after-withdrawal', 'manual', 1000);

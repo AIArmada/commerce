@@ -91,11 +91,11 @@ it('selects the refund recording key from the transition, not the emitted name',
     config()->set('signals.integrations.orders.refund_event_name', 'custom.refund.emitted');
     config()->set('signals.recording.events', ['order.refunded' => false]);
 
-    expect(app(OrderSignalRecorder::class)->recordRefunded($order, 'refund-config-1', 1000, 'reason'))->toBeNull();
+    expect(app(OrderSignalRecorder::class)->recordRefunded($order, 'refund-config-1', 1000, now()->toIso8601String(), 'reason'))->toBeNull();
 
     config()->set('signals.recording.events', ['custom.refund.emitted' => false]);
 
-    $event = app(OrderSignalRecorder::class)->recordRefunded($order, 'refund-config-1', 1000, 'reason');
+    $event = app(OrderSignalRecorder::class)->recordRefunded($order, 'refund-config-1', 1000, now()->toIso8601String(), 'reason');
 
     expect($event)->not->toBeNull()->and($event->event_name)->toBe('custom.refund.emitted');
 });
@@ -110,6 +110,6 @@ it('suppresses disabled order recordings before mandatory source reads without a
         'currency' => 'MYR',
     ]);
 
-    expect(app(OrderSignalRecorder::class)->recordPaid($order, 'txn-suppressed-1', 'chip', 1000))->toBeNull()
-        ->and(app(OrderSignalRecorder::class)->recordRefunded($order, 'refund-suppressed-1', 1000))->toBeNull();
+    expect(app(OrderSignalRecorder::class)->recordPaid($order, 'txn-suppressed-1', 'chip', 1000, now()->toIso8601String()))->toBeNull()
+        ->and(app(OrderSignalRecorder::class)->recordRefunded($order, 'refund-suppressed-1', 1000, now()->toIso8601String()))->toBeNull();
 });

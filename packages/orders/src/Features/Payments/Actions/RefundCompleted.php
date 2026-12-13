@@ -80,7 +80,8 @@ final class RefundCompleted extends Transition
             }
 
             $lockedRefund->status = RefundStatus::Completed;
-            $lockedRefund->refunded_at = CarbonImmutable::now();
+            $refundedAt = CarbonImmutable::now();
+            $lockedRefund->refunded_at = $refundedAt;
 
             if ($this->transactionId !== null) {
                 $lockedRefund->transaction_id = $this->transactionId;
@@ -120,6 +121,7 @@ final class RefundCompleted extends Transition
                 $amount,
                 $lockedRefund->reason,
                 (string) $lockedRefund->getKey(),
+                $refundedAt->toIso8601String(),
                 $lockedRefund->metadata ?? [],
             );
             $this->afterCommitInOwner($lockedOrder, static fn () => event($event));

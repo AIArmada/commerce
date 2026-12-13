@@ -65,6 +65,7 @@ it('does not use a queued partial payment event once a later payment settles the
         'txn-partial',
         'chip',
         4000,
+        now()->toIso8601String(),
         settled: false,
     )));
 
@@ -92,6 +93,7 @@ it('refuses a marked partial event even when the live order is already settled',
         'txn-earlier',
         'chip',
         4000,
+        now()->toIso8601String(),
         settled: false,
     )));
 });
@@ -124,7 +126,7 @@ it('marks a payment confirmation only after delivery succeeds and retries after 
         return $order;
     });
 
-    $event = new OrderPaid($order, 'txn-notify-retry', 'chip', (int) $order->grand_total, settled: true);
+    $event = new OrderPaid($order, 'txn-notify-retry', 'chip', (int) $order->grand_total, now()->toIso8601String(), settled: true);
     expect($event->owner_type)->toBe($owner->getMorphClass())
         ->and($order->routeNotificationForMail(new PaymentConfirmationNotification($order, 'txn-notify-retry', 'chip')))->toBe(['billing@example.com' => 'Billing Customer']);
     Notification::shouldReceive('sendNow')->once()->ordered()->andThrow(new RuntimeException('smtp unavailable'));

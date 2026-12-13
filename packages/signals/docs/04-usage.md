@@ -373,8 +373,8 @@ use AIArmada\Signals\Features\Ingestion\Actions\CommerceSignalsRecorder;
 
 $recorder = app(CommerceSignalsRecorder::class);
 
-$recorder->recordOrderPaid($order, $transactionId, $gateway, $amount);
-$recorder->recordOrderRefunded($order, $refundId, $amount, $reason);
+$recorder->recordOrderPaid($order, $transactionId, $gateway, $amount, $paymentOccurredAt);
+$recorder->recordOrderRefunded($order, $refundId, $amount, $refundOccurredAt, $reason);
 $recorder->recordCheckoutCompleted($checkout);
 $recorder->recordAffiliateAttributed($attribution);
 $recorder->recordAffiliateConversionRecorded($conversion);
