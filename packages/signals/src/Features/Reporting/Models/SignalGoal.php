@@ -14,6 +14,7 @@ use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Support\SignalCondition;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
 use RuntimeException;
@@ -99,6 +100,10 @@ final class SignalGoal extends Model implements Auditable
     protected static function booted(): void
     {
         static::saving(function (SignalGoal $goal): void {
+            if ($goal->tracked_property_id !== null && ! Str::isUuid($goal->tracked_property_id)) {
+                throw new InvalidArgumentException('Invalid tracked_property_id: expected a UUID.');
+            }
+
             self::assertConditionsAreValid($goal);
 
             if (! self::ownerScopingEnabled()) {

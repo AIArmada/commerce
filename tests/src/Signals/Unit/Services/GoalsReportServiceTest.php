@@ -457,3 +457,15 @@ it('deduplicates overlapping goals and measures converted visitors against eligi
         ->and(array_column($report['rows'], 'goal_hits'))->toBe([2, 2])
         ->and(array_column($report['rows'], 'goal_rate'))->toBe([50.0, 50.0]);
 });
+
+it('rejects malformed goal property references before PostgreSQL UUID binding', function (): void {
+    expect(fn () => SignalGoal::query()->create([
+        'name' => 'Malformed property goal',
+        'slug' => 'malformed-property-goal',
+        'event_name' => 'conversion.completed',
+        'goal_type' => 'conversion',
+        'tracked_property_id' => 'not-a-uuid',
+    ]))->toThrow(InvalidArgumentException::class, 'Invalid tracked_property_id: expected a UUID.');
+
+    expect(SignalGoal::query()->where('slug', 'malformed-property-goal')->exists())->toBeFalse();
+});

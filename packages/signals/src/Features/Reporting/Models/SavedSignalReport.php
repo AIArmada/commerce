@@ -16,6 +16,7 @@ use AIArmada\Signals\Support\SavedSignalReportDefinition;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use OwenIt\Auditing\Contracts\Auditable;
 use RuntimeException;
@@ -117,6 +118,14 @@ final class SavedSignalReport extends Model implements Auditable
         static::saving(function (SavedSignalReport $report): void {
             if (! SavedSignalReportDefinition::isSupportedReportType($report->report_type)) {
                 throw new InvalidArgumentException("Invalid saved signal report type [{$report->report_type}].");
+            }
+
+            if ($report->tracked_property_id !== null && ! Str::isUuid($report->tracked_property_id)) {
+                throw new InvalidArgumentException('Invalid tracked_property_id: expected a UUID.');
+            }
+
+            if ($report->signal_segment_id !== null && ! Str::isUuid($report->signal_segment_id)) {
+                throw new InvalidArgumentException('Invalid signal_segment_id: expected a UUID.');
             }
 
             $report->filters = SavedSignalReportDefinition::normalizeFilters($report->filters);

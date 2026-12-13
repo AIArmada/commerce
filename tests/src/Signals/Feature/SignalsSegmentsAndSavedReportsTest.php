@@ -384,3 +384,16 @@ it('prevents changes to the property calendar that would invalidate existing rol
 
     expect($property->fresh()->timezone)->toBe('Asia/Kuala_Lumpur');
 });
+
+it('rejects malformed saved report references before PostgreSQL UUID binding', function (): void {
+    foreach (['tracked_property_id', 'signal_segment_id'] as $field) {
+        expect(fn () => SavedSignalReport::query()->create([
+            'name' => 'Malformed reference',
+            'slug' => 'malformed-reference',
+            'report_type' => 'page_view',
+            $field => 'not-a-uuid',
+        ]))->toThrow(InvalidArgumentException::class, "Invalid {$field}: expected a UUID.");
+    }
+
+    expect(SavedSignalReport::query()->where('slug', 'malformed-reference')->exists())->toBeFalse();
+});
