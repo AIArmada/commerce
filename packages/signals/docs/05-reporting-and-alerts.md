@@ -35,7 +35,7 @@ Revenue is always reported with its currency. Reports never convert or sum acros
 - A single-property scope returns `revenue_minor` plus the property's uppercase `currency` code (for example `['revenue_minor' => 129900, 'currency' => 'MYR']`).
 - A multi-property scope returns a `revenue` map keyed by uppercase currency code, with totals sorted by code (for example `['revenue' => ['MYR' => 129900, 'USD' => 5000]]`).
 
-The same shape applies to dashboard summaries and trends, report summaries and rows, funnel stages, and goal rows. Funnel revenue is attributed to the final stage only, using the matched event's own currency. Acquisition and content tables aggregate event revenue only when the event currency matches its property's reporting currency, so legacy foreign-currency rows contribute zero.
+The same shape applies to dashboard summaries and trends, report summaries and rows, funnel stages, and goal rows. Funnel revenue is attributed to the final stage only, using the matched event's own currency. Acquisition and content tables aggregate event revenue only when the event currency matches its property's reporting currency, so rows in a different currency contribute zero.
 
 Custom reports can reuse the shared shaping helpers instead of implementing currency rules themselves:
 
@@ -92,7 +92,7 @@ Alert rules can filter by:
 
 This is intentionally package-agnostic: cart, checkout, orders, vouchers, affiliates, and future packages can all use the same rule engine.
 
-Revenue alert rules are currency-explicit. A rule scoped to a tracked property evaluates in that property's reporting currency. A global revenue rule must set `event_filters.currency`; the model rejects a new revenue rule without one. Events whose currency is missing or different never match a revenue rule, and a legacy revenue rule with no resolvable currency evaluates to `0.0` instead of guessing.
+Revenue alert rules are currency-explicit. A rule scoped to a tracked property evaluates in that property's reporting currency. A global revenue rule must set `event_filters.currency`; the model rejects a new revenue rule without one. Events whose currency is missing or different never match a revenue rule, and a rule without a resolvable currency evaluates to `0.0` instead of guessing.
 
 ## Channels
 
@@ -130,7 +130,7 @@ Report, alert, and command paths are owner-scoped. Global rows require explicit 
 
 ## ReportRegistry
 
-Signals uses a `ReportRegistry` to manage pluggable report types. Telemetry-backed reports are declared in the Ingestion feature manifest and registered by the Reporting feature module via anonymous classes implementing `ReportInterface`:
+Signals uses a `ReportRegistry` to manage pluggable report types. Telemetry-backed reports are tagged by the Ingestion feature service provider and resolved by the Reporting feature's registry. Built-in report classes implement `ReportInterface` directly:
 
 | Report Type | Backing Service |
 |---|---|
@@ -143,6 +143,7 @@ Signals uses a `ReportRegistry` to manage pluggable report types. Telemetry-back
 | `devices` | `DevicesReportService` |
 | `goals` | `GoalsReportService` |
 | `live_activity` | `LiveActivityReportService` |
+| `event_explorer` | `EventExplorerReport` (delegates to `AnalyticsRead`) |
 
 The registry is consumed by the Reporting feature's `DashboardRead` implementation. Each report implements `summary(?string $trackedPropertyId, ?string $from, ?string $until): array`, making the same data available outside the admin UI:
 
@@ -161,7 +162,7 @@ For specialized report reads, inject the Ingestion `GoalsReportRead`, `Retention
 
 To add a custom report, implement `ReportInterface` and register it on the Reporting feature's `ReportRegistry` singleton in your service provider. Built-in telemetry readers implement the interface directly and are discovered through the `signals.reports` extension slot.
 
-Saved reports use the same report type identifiers as the report registry, including `page_view`, `journey`, `goals` and `devices`. The Filament report pages apply saved property, segment and date filters through a shared report-page lifecycle. The dashboard is not a saved report type.
+Saved reports use the same report type identifiers as the report registry, including `page_view`, `journey`, `goals` and `devices`. The Filament report pages apply saved property, segment and date filters through a shared report-page lifecycle. The dashboard is not a saved report type. Settings are stored as a named JSON object, not a key/value list. Report types without configurable settings accept no settings; use property, segment and calendar filters instead.
 
 Ordered funnels support visitor, identity and session actor scopes, optional intermediate steps, a per-step window and an overall conversion window. The first and final steps must be required. Reached counts include valid optional-step skips; matched counts show actual matching activity. Average elapsed seconds is measured from the latest viable entry to each actor's earliest reachable matched event. An optional skip preserves the last matched event and does not reset either window.
 

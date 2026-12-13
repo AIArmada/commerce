@@ -70,9 +70,7 @@ it('scopes segments and saved reports to the current owner and nulls deleted ref
         'filters' => [
             ['key' => 'date_from', 'value' => '2026-03-01'],
         ],
-        'settings' => [
-            ['key' => 'comparison', 'value' => 'previous_period'],
-        ],
+        'settings' => ['funnel_actor' => 'visitor'],
     ]);
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));

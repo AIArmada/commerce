@@ -198,11 +198,15 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
+     * @param  array<string, mixed>|null  $settings
      * @return array<string, mixed>|null
      */
     public static function normalizeSettings(string $reportType, ?array $settings): ?array
     {
+        if (! self::isSupportedReportType($reportType)) {
+            throw new InvalidArgumentException('Unsupported saved report type.');
+        }
+
         if ($settings === null || $settings === []) {
             return null;
         }
@@ -216,12 +220,12 @@ final class SavedSignalReportDefinition
             'content_performance' => self::normalizeContentPerformanceSettings($structuredSettings),
             'retention' => self::normalizeRetentionSettings($structuredSettings),
             'event_explorer' => self::normalizeExplorerSettings($structuredSettings),
-            default => $structuredSettings === [] ? null : $structuredSettings,
+            default => throw new InvalidArgumentException('This saved report type does not accept settings.'),
         };
     }
 
     /**
-     * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
+     * @param  array<string, mixed>|null  $settings
      * @return list<array{label:string,step_type:string,optional:bool,event_name:string|null,event_category:string|null,goal_slug:string|null,route_name:string|null,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>
      */
     public static function funnelSteps(?array $settings): array
@@ -368,7 +372,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
+     * @param  array<string, mixed>|null  $settings
      */
     public static function attributionModel(?array $settings): string
     {
@@ -381,7 +385,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
+     * @param  array<string, mixed>|null  $settings
      */
     public static function attributionLookbackDays(?array $settings): int
     {
@@ -396,7 +400,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
+     * @param  array<string, mixed>|null  $settings
      */
     public static function conversionEventName(?array $settings): string
     {
@@ -416,7 +420,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
+     * @param  array<string, mixed>|null  $settings
      */
     public static function funnelActor(?array $settings): string
     {
@@ -430,7 +434,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
+     * @param  array<string, mixed>|null  $settings
      */
     public static function funnelBreakdown(?array $settings): string
     {
@@ -458,7 +462,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
+     * @param  array<string, mixed>|null  $settings
      */
     public static function funnelOrder(?array $settings): string
     {
@@ -472,7 +476,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
+     * @param  array<string, mixed>|null  $settings
      */
     public static function conversionWindowMinutes(?array $settings): ?int
     {
@@ -492,7 +496,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
+     * @param  array<string, mixed>|null  $settings
      */
     public static function stepWindowMinutes(?array $settings): ?int
     {
@@ -509,7 +513,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
+     * @param  array<string, mixed>|null  $settings
      */
     public static function journeyBreakdownDimension(?array $settings): string
     {
@@ -522,7 +526,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
+     * @param  array<string, mixed>|null  $settings
      */
     public static function contentBreakdownDimension(?array $settings): string
     {
@@ -535,7 +539,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
+     * @param  array<string, mixed>|null  $settings
      * @return list<int>
      */
     public static function retentionWindows(?array $settings): array
@@ -558,7 +562,7 @@ final class SavedSignalReportDefinition
         ];
     }
 
-    /** @param array<string, mixed>|array<int, array<string, mixed>>|null $settings */
+    /** @param array<string, mixed>|null $settings */
     public static function retentionMode(?array $settings): string
     {
         $mode = self::normalizeSettingsShape($settings)['retention_mode'] ?? 'rolling';
@@ -570,7 +574,7 @@ final class SavedSignalReportDefinition
         return $mode;
     }
 
-    /** @param array<string, mixed>|array<int, array<string, mixed>>|null $settings */
+    /** @param array<string, mixed>|null $settings */
     public static function retentionIntervalDays(?array $settings): int
     {
         $value = self::normalizeSettingsShape($settings)['retention_interval_days'] ?? 7;
@@ -583,7 +587,7 @@ final class SavedSignalReportDefinition
         return $days;
     }
 
-    /** @param array<string, mixed>|array<int, array<string, mixed>>|null $settings */
+    /** @param array<string, mixed>|null $settings */
     public static function retentionReturnEventName(?array $settings): ?string
     {
         $value = self::normalizeSettingsShape($settings)['return_event_name'] ?? null;
@@ -611,38 +615,20 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|array<int, array<string, mixed>>|null  $settings
+     * @param  array<string, mixed>|null  $settings
      * @return array<string, mixed>
      */
     private static function normalizeSettingsShape(?array $settings): array
     {
-        if ($settings === null || $settings === []) {
-            return [];
-        }
+        $settings ??= [];
 
-        $firstValue = reset($settings);
-
-        if (is_array($firstValue) && array_key_exists('key', $firstValue) && array_key_exists('value', $firstValue)) {
-            $mappedSettings = [];
-
-            foreach ($settings as $setting) {
-                if (! is_array($setting)) {
-                    continue;
-                }
-
-                $key = mb_trim((string) ($setting['key'] ?? ''));
-
-                if ($key === '' || self::isIntegerArrayKey($key)) {
-                    continue;
-                }
-
-                $mappedSettings[$key] = $setting['value'] ?? null;
+        foreach (array_keys($settings) as $key) {
+            if (! is_string($key)) {
+                throw new InvalidArgumentException('Saved report settings must be a named object.');
             }
-
-            return $mappedSettings;
         }
 
-        return array_filter($settings, 'is_string', ARRAY_FILTER_USE_KEY);
+        return $settings;
     }
 
     /**
@@ -803,17 +789,6 @@ final class SavedSignalReportDefinition
             ...($mode === 'interval' ? ['retention_interval_days' => self::retentionIntervalDays($settings)] : []),
             ...($returnEvent !== null ? ['return_event_name' => $returnEvent] : []),
         ];
-    }
-
-    private static function isIntegerArrayKey(mixed $key): bool
-    {
-        if (! is_string($key)) {
-            return false;
-        }
-
-        $integerKey = filter_var($key, FILTER_VALIDATE_INT);
-
-        return $integerKey !== false && (string) $integerKey === $key;
     }
 
     /**

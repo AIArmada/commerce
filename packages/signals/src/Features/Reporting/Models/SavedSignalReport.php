@@ -31,7 +31,7 @@ use RuntimeException;
  * @property string $report_type
  * @property string|null $description
  * @property array<int, array<string, mixed>>|null $filters
- * @property array<string, mixed>|array<int, array<string, mixed>>|null $settings
+ * @property array<string, mixed>|null $settings
  * @property bool $is_shared
  * @property bool $is_active
  * @property-read SignalSegment|null $segment
