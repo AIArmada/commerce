@@ -76,7 +76,8 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
     $fixtureElapsed = (hrtime(true) - $fixtureStarted) / 1_000_000_000;
     $producers = 4;
     $rate = $dailyRate / 86400;
-    $perProducer = (int) ceil($rate * $seconds / $producers);
+    $offeredRate = $rate * (getenv('SIGNALS_ENGINE_REQUIRE_RATE') === '1' ? 1.05 : 1.0);
+    $perProducer = (int) ceil($offeredRate * $seconds / $producers);
     $burstPerProducer = (int) ceil($rate / $producers);
     $total = ($perProducer + $burstPerProducer) * $producers;
     $done = static fn (string $dir): bool => count(glob($dir . '/producer-*.done') ?: []) === $producers;
@@ -104,7 +105,7 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
     };
 
     for ($producer = 0; $producer < $producers; $producer++) {
-        $workers['producer-' . $producer] = static function (string $dir) use ($propertyId, $token, $producer, $producers, $rate, $perProducer, $burstPerProducer, $batchSize, $profileSql): array {
+        $workers['producer-' . $producer] = static function (string $dir) use ($propertyId, $token, $producer, $producers, $offeredRate, $perProducer, $burstPerProducer, $batchSize, $profileSql): array {
             $property = TrackedProperty::query()->forOwner()->findOrFail($propertyId);
             $accept = app(AcceptSignalInbox::class);
             $sql = $profileSql();
@@ -116,7 +117,7 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
 
             for ($i = 0; $i < $perProducer + $burstPerProducer;) {
                 $size = min($batchSize, $i < $perProducer ? $perProducer - $i : $perProducer + $burstPerProducer - $i);
-                $scheduled = $start + (int) (min($i + $size - 1, $perProducer) * $producers / $rate * 1_000_000_000);
+                $scheduled = $start + (int) (min($i + $size - 1, $perProducer) * $producers / $offeredRate * 1_000_000_000);
                 $remaining = $scheduled - hrtime(true);
 
                 if ($remaining > 0) {
@@ -148,7 +149,7 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
                         throw new RuntimeException('The load profile did not durably accept a unique event.');
                     }
 
-                    $arrivalAt = $start + (int) (min($i + $index, $perProducer) * $producers / $rate * 1_000_000_000);
+                    $arrivalAt = $start + (int) (min($i + $index, $perProducer) * $producers / $offeredRate * 1_000_000_000);
                     $latencies[] = ($after - $before) / 1_000_000;
                     $arrivalLatencies[] = ($after - $arrivalAt) / 1_000_000;
 
@@ -319,6 +320,8 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
     $profile = [
         'daily_rate_model' => $dailyRate,
         'scheduled_events_per_second' => round($rate, 3),
+        'offered_events_per_second' => round($offeredRate, 3),
+        'offered_rate_headroom_percent' => round(($offeredRate / $rate - 1) * 100, 3),
         'steady_seconds' => $seconds,
         'batch_size' => $batchSize,
         'steady_acceptance_events_per_second' => round($steadyRate, 3),

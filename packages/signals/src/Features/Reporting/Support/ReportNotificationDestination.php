@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace AIArmada\Signals\Features\Reporting\Api;
+namespace AIArmada\Signals\Features\Reporting\Support;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;

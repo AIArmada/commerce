@@ -26,9 +26,4 @@ return new class extends Migration
             $table->index(['status', 'expires_at']);
         });
     }
-
-    public function down(): void
-    {
-        Schema::dropIfExists(config('signals.database.tables.consents', 'signal_consents'));
-    }
 };

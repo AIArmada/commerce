@@ -18,7 +18,13 @@ use Illuminate\Support\Str;
 
 final readonly class AffiliateNetworkSignalRecorder
 {
-    public function __construct(private SignalRecorderSupport $support) {}
+    public function __construct(
+        private SignalRecorderSupport $support,
+        private ConversionSignalReader $conversions,
+        private OfferSignalReader $offers,
+        private ApplicationSignalReader $applications,
+        private SitesApi $sites,
+    ) {}
 
     public function recordOfferCreated(object $event): ?SignalEvent
     {
@@ -46,20 +52,20 @@ final readonly class AffiliateNetworkSignalRecorder
             return null;
         }
 
-        $leg = app(ConversionSignalReader::class)->findSignalConversion($event->leg->id);
+        $leg = $this->conversions->findSignalConversion($event->leg->id);
 
         if ($leg === null || $leg['site_id'] === null || $leg['offer_id'] !== $event->leg->offerId
             || $leg['affiliate_id'] !== $event->leg->affiliateId || $leg['site_id'] !== $event->leg->siteId) {
             return null;
         }
 
-        $offer = app(OfferSignalReader::class)->findSignalOffer($leg['offer_id']);
+        $offer = $this->offers->findSignalOffer($leg['offer_id']);
 
         if ($offer === null || $offer['site_id'] !== $leg['site_id']) {
             return null;
         }
 
-        $site = app(SitesApi::class)->findByIdUnscoped($leg['site_id']);
+        $site = $this->sites->findByIdUnscoped($leg['site_id']);
 
         if ($site === null || (($event->ownerType !== null || $event->ownerId !== null)
             && ($event->ownerType !== $site->ownerType || (string) $event->ownerId !== (string) $site->ownerId))) {
@@ -75,14 +81,14 @@ final readonly class AffiliateNetworkSignalRecorder
             return null;
         }
 
-        $offer = app(OfferSignalReader::class)->findSignalOffer($event->offerId);
+        $offer = $this->offers->findSignalOffer($event->offerId);
 
         if ($offer === null || $offer['site_id'] !== $event->siteId || $offer['status'] !== $event->status) {
             return null;
         }
 
         $at = $event instanceof OfferCreated ? $offer['created_at'] : $offer['updated_at'];
-        $site = app(SitesApi::class)->findByIdUnscoped($offer['site_id']);
+        $site = $this->sites->findByIdUnscoped($offer['site_id']);
 
         if ($site === null || $event->occurredAt !== $at || $event->ownerType !== $site->ownerType || (string) $event->ownerId !== (string) $site->ownerId) {
             return null;
@@ -99,7 +105,7 @@ final readonly class AffiliateNetworkSignalRecorder
             return null;
         }
 
-        $application = app(ApplicationSignalReader::class)->findSignalApplication($event->applicationId);
+        $application = $this->applications->findSignalApplication($event->applicationId);
 
         if ($application === null || $application['offer_id'] !== $event->offerId || $application['affiliate_id'] !== $event->affiliateId
             || $application['status'] !== $event->status || ($event instanceof ApplicationApproved && $application['status'] !== 'approved')) {
@@ -107,13 +113,13 @@ final readonly class AffiliateNetworkSignalRecorder
         }
 
         $at = $event instanceof ApplicationApproved ? $application['approved_at'] : $application['updated_at'];
-        $offer = app(OfferSignalReader::class)->findSignalOffer($application['offer_id']);
+        $offer = $this->offers->findSignalOffer($application['offer_id']);
 
         if ($at === null || $offer === null || $offer['site_id'] !== $event->siteId) {
             return null;
         }
 
-        $site = app(SitesApi::class)->findByIdUnscoped($offer['site_id']);
+        $site = $this->sites->findByIdUnscoped($offer['site_id']);
 
         if ($site === null || $event->occurredAt !== $at || $event->ownerType !== $site->ownerType || (string) $event->ownerId !== (string) $site->ownerId) {
             return null;

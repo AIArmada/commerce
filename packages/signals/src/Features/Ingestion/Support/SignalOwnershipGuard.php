@@ -28,9 +28,6 @@ use InvalidArgumentException;
  */
 final class SignalOwnershipGuard
 {
-    /** @var list<LockedSignalContext> */
-    private static array $verifiedContexts = [];
-
     /**
      * @template TResult
      *
@@ -39,13 +36,7 @@ final class SignalOwnershipGuard
      */
     public static function withVerifiedContext(LockedSignalContext $context, Closure $callback): mixed
     {
-        self::$verifiedContexts[] = $context;
-
-        try {
-            return $callback();
-        } finally {
-            array_pop(self::$verifiedContexts);
-        }
+        return app(VerifiedSignalContexts::class)->run($context, $callback);
     }
 
     public static function ownerScopingEnabled(): bool
@@ -294,7 +285,7 @@ final class SignalOwnershipGuard
     /** @param array<string, class-string<SignalIdentity|SignalSession>> $references */
     private static function verifiedPropertyFor(Model $model, string $operation, array $references): ?TrackedProperty
     {
-        $context = self::$verifiedContexts !== [] ? self::$verifiedContexts[count(self::$verifiedContexts) - 1] : null;
+        $context = app(VerifiedSignalContexts::class)->current();
 
         if (! $context instanceof LockedSignalContext) {
             return null;

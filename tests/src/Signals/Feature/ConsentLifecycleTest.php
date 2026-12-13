@@ -337,3 +337,8 @@ it('binds a locked ingestion context to the transaction, property and original g
 
     expect(fn () => $expired->grantFor($property))->toThrow(SignalConsentDenied::class);
 });
+
+it('rejects malformed subject pagination cursors before querying PostgreSQL', function (): void {
+    expect(fn () => app(ManageSignalSubject::class)->export('invalid-property', 'subject', 'events', 'not-a-uuid'))
+        ->toThrow(InvalidArgumentException::class, 'Invalid pagination cursor.');
+});

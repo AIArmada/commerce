@@ -12,15 +12,24 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Support\SignalOwnershipGuard;
 use AIArmada\Signals\Features\Reporting\Api\InvalidatePropertyExports;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 final readonly class ManageSignalSubject
 {
-    public function __construct(private ManageSignalConsent $consents) {}
+    public function __construct(
+        private ManageSignalConsent $consents,
+        private MarkSubjectProjectionWork $projectionWork,
+        private InvalidatePropertyExports $exports,
+    ) {}
 
     /** @return array{records: list<array<string, mixed>>, next: string|null} */
     public function export(string $propertyId, string $subject, string $kind, ?string $after = null, int $limit = 100): array
     {
+        if ($after !== null && ! Str::isUuid($after)) {
+            throw new InvalidArgumentException('Invalid pagination cursor.');
+        }
+
         $owner = SignalOwnershipGuard::resolveOwnerOrFail('export signal subject');
         $property = SignalOwnershipGuard::findPropertyOrFail($propertyId, $owner);
         $model = match ($kind) {
@@ -76,13 +85,13 @@ final readonly class ManageSignalSubject
                 'decided_at' => CarbonImmutable::now(), 'expires_at' => null,
             ]);
 
-            app(MarkSubjectProjectionWork::class)->handle($property, $consent->id);
+            $this->projectionWork->handle($property, $consent->id);
 
             SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consent->id)->delete();
             SignalEvent::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consent->id)->delete();
             SignalSession::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consent->id)->delete();
             SignalIdentity::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consent->id)->delete();
-            app(InvalidatePropertyExports::class)->invalidate($property->id);
+            $this->exports->invalidate($property->id);
         });
     }
 }

@@ -14,6 +14,8 @@ use Carbon\CarbonImmutable;
 
 final readonly class CaptureSignalGeolocation
 {
+    public function __construct(private ReadSignalConsent $grants) {}
+
     /**
      * Persist browser-captured geolocation coordinates onto a session.
      *
@@ -54,7 +56,7 @@ final readonly class CaptureSignalGeolocation
         OwnerContext::withOwner($owner, function () use ($sessionIdentifier, $trackedProperty, $payload, $latitude, $longitude): void {
             $session = (new SignalSession)->getConnection()->transaction(function () use ($sessionIdentifier, $trackedProperty, $payload, $latitude, $longitude): ?SignalSession {
                 try {
-                    $grant = app(ReadSignalConsent::class)->lock($trackedProperty, $payload, 'precise_location');
+                    $grant = $this->grants->lock($trackedProperty, $payload, 'precise_location');
                 } catch (SignalConsentDenied) {
                     return null;
                 }

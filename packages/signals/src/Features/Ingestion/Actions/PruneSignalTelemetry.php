@@ -20,7 +20,11 @@ use Carbon\CarbonImmutable;
 
 final readonly class PruneSignalTelemetry
 {
-    public function __construct(private PruneRollups $rollups, private PruneAlertHistory $alerts) {}
+    public function __construct(
+        private PruneRollups $rollups,
+        private PruneAlertHistory $alerts,
+        private InvalidatePropertyExports $exports,
+    ) {}
 
     public function run(int $limit = 500): int
     {
@@ -55,7 +59,7 @@ final readonly class PruneSignalTelemetry
             $count = $consents->whereIn('id', $ids)->update(['status' => 'expired', 'token_hash' => null, 'purposes' => '[]', 'decided_at' => $now]);
 
             if ($count > 0) {
-                app(InvalidatePropertyExports::class)->invalidate($locked->id);
+                $this->exports->invalidate($locked->id);
             }
 
             $stale = SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)->where('status', 'pending')->where('created_at', '<', $cutoff('events'));

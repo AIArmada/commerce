@@ -463,3 +463,7 @@ Schedule `signals:prune --batch=500` in the host's Laravel scheduler, for exampl
 ### Marketing consent narrowing
 
 The ingestion pipeline records the names of marketing-classified custom properties that survived collection (not their values in a separate record). Deferred receipts retain those names across catalog changes; clients cannot supply the internal classification. When marketing consent is removed, the subject's retained events are scrubbed in bounded ID batches inside the property consent transaction. The scrub combines the recorded classification with the current catalog and recursive attribution-key removal, preserves unrelated analytics properties, and regenerates property types. Other subjects and properties are not modified. Previously generated property exports are invalidated by the existing consent lifecycle.
+
+## Deployment and authorization
+
+Rebuild Laravel's configuration and route caches when changing browser consent configuration: the collect-route cookie middleware is selected at route registration. Hosts must explicitly grant the documented `signal-report.view`, `signal-report.export`, `signal-report.schedule` and delivery-channel abilities; installation alone does not authorize access. Reporting operations require an explicit `OwnerContext::withOwner(null, ...)` when no owner is resolved, including installations that disable owner scoping. This fail-closed reporting requirement prevents treating a missing owner as implicit authorization; browser consent follows its separate property-bound contract.

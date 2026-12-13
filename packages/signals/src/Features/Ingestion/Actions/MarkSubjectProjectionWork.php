@@ -13,9 +13,10 @@ use Illuminate\Support\Str;
 
 final readonly class MarkSubjectProjectionWork
 {
+    public function __construct(private RecordProjectionWork $work) {}
+
     public function handle(TrackedProperty $property, string $consentId, ?string $identityId = null): void
     {
-        $work = app(RecordProjectionWork::class);
         $events = SignalEvent::query()->withoutOwnerScope()->where('tracked_property_id', $property->id)->where('consent_id', $consentId)
             ->where('owner_type', $property->owner_type)->where('owner_id', $property->owner_id);
 
@@ -54,6 +55,6 @@ final readonly class MarkSubjectProjectionWork
             ];
         }
 
-        $work->appendBatch($items);
+        $this->work->appendBatch($items);
     }
 }

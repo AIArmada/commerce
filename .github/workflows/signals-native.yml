@@ -8,6 +8,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 env:
   MAESTRO_CLI_NO_ANALYTICS: '1'
 jobs:
@@ -16,6 +19,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -68,10 +73,18 @@ jobs:
           npx expo run:android --variant release --no-bundler --device emulator-5554
       - name: Install Maestro
         run: |
-          curl --fail --silent --show-error --location https://get.maestro.mobile.dev | bash
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          archive="$RUNNER_TEMP/maestro.zip"
+          curl --fail --silent --show-error --location --retry 3 https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.12.1/maestro.zip -o "$archive"
+          printf '%s  %s\n' '54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7' "$archive" | shasum -a 256 -c -
+          unzip -q "$archive" -d "$RUNNER_TEMP"
+          test -x "$RUNNER_TEMP/maestro/bin/maestro"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
       - name: Exercise Android process restart and lifecycle
-        run: maestro test tests/native/signals-expo/flow.yaml
+        run: |
+          timeout 120 adb -s emulator-5554 wait-for-device
+          test "$(adb -s emulator-5554 get-state)" = device
+          test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1
+          maestro --device emulator-5554 test tests/native/signals-expo/flow.yaml
       - name: Collect Android runtime diagnostics
         if: failure()
         run: |
@@ -91,6 +104,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -108,8 +123,12 @@ jobs:
           npx expo run:ios --configuration Release --no-bundler --device "$SIGNALS_SIMULATOR"
       - name: Install Maestro
         run: |
-          curl --fail --silent --show-error --location https://get.maestro.mobile.dev | bash
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          archive="$RUNNER_TEMP/maestro.zip"
+          curl --fail --silent --show-error --location --retry 3 https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.12.1/maestro.zip -o "$archive"
+          printf '%s  %s\n' '54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7' "$archive" | shasum -a 256 -c -
+          unzip -q "$archive" -d "$RUNNER_TEMP"
+          test -x "$RUNNER_TEMP/maestro/bin/maestro"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
       - name: Exercise iOS process restart and lifecycle
         run: maestro --device "$SIGNALS_SIMULATOR" test tests/native/signals-expo/flow.yaml
       - name: Collect iOS runtime diagnostics

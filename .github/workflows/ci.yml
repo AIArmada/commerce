@@ -899,7 +899,7 @@ jobs:
           SIGNALS_ENGINE_BATCH_SIZE: '4'
           SIGNALS_ENGINE_PROFILE_SQL: '1'
           SIGNALS_ENGINE_REQUIRE_RATE: '1'
-        run: vendor/bin/pest --no-tia --fail-on-skipped tests/src/Signals/Feature/Engine/SignalsEngineLoadProfileTest.php
+        run: vendor/bin/pest --no-tia --fail-on-skipped --fail-on-risky tests/src/Signals/Feature/Engine/SignalsEngineLoadProfileTest.php
       - name: Verify Signals browser transport
         if: ${{ !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'signals')) }}
         run: |

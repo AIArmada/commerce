@@ -22,7 +22,11 @@ final readonly class ManageSignalConsent implements ConsentAdministration
 {
     public const array PURPOSES = ['analytics', 'identity_linkage', 'marketing', 'precise_location', 'experience_recording'];
 
-    public function __construct(private PrepareSignalEvent $prepare, private SignalEventPropertyTypeInferrer $propertyTypes) {}
+    public function __construct(
+        private PrepareSignalEvent $prepare,
+        private SignalEventPropertyTypeInferrer $propertyTypes,
+        private InvalidatePropertyExports $exports,
+    ) {}
 
     /** @param list<string> $purposes */
     public function grant(string $propertyId, string $subject, array $purposes, CarbonImmutable $expiresAt): string
@@ -128,7 +132,7 @@ final readonly class ManageSignalConsent implements ConsentAdministration
 
             if ($consent->exists) {
                 if ($status !== 'granted' || array_diff($consent->purposes ?? [], $purposes) !== []) {
-                    app(InvalidatePropertyExports::class)->invalidate($lockedProperty->id);
+                    $this->exports->invalidate($lockedProperty->id);
                 }
 
                 SignalInbox::query()->forOwner()->where('tracked_property_id', $lockedProperty->id)

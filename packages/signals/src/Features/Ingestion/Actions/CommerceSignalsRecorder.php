@@ -19,6 +19,7 @@ use AIArmada\Signals\Features\Ingestion\Actions\Recorders\SignalRecorderSupport;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\VoucherSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -41,16 +42,18 @@ final class CommerceSignalsRecorder
 
     private readonly AffiliateSignalRecorder $affiliates;
 
-    private readonly AffiliateNetworkSignalRecorder $affiliateNetwork;
-
     private readonly LinkSignalRecorder $links;
 
     private readonly SignalRecorderSupport $support;
 
     private readonly DomainLifecycleSignalRecorder $lifecycle;
 
-    public function __construct(ResolveTrackedProperty $trackedPropertyResolver, IngestSignalEvent $ingestSignalEvent)
-    {
+    /** @param Closure(): AffiliateNetworkSignalRecorder $affiliateNetwork */
+    public function __construct(
+        ResolveTrackedProperty $trackedPropertyResolver,
+        IngestSignalEvent $ingestSignalEvent,
+        private readonly Closure $affiliateNetwork,
+    ) {
         $this->support = new SignalRecorderSupport($trackedPropertyResolver, $ingestSignalEvent);
         $this->checkout = new CheckoutSignalRecorder($this->support);
         $this->orders = new OrderSignalRecorder($this->support);
@@ -58,7 +61,6 @@ final class CommerceSignalsRecorder
         $this->filamentCart = new FilamentCartSignalRecorder($this->support);
         $this->vouchers = new VoucherSignalRecorder($this->support);
         $this->affiliates = new AffiliateSignalRecorder($this->support);
-        $this->affiliateNetwork = new AffiliateNetworkSignalRecorder($this->support);
         $this->links = new LinkSignalRecorder($this->support);
         $this->lifecycle = new DomainLifecycleSignalRecorder($this->support);
     }
@@ -167,27 +169,27 @@ final class CommerceSignalsRecorder
 
     public function recordOfferCreated(object $event): ?SignalEvent
     {
-        return $this->affiliateNetwork->recordOfferCreated($event);
+        return ($this->affiliateNetwork)()->recordOfferCreated($event);
     }
 
     public function recordOfferUpdated(object $event): ?SignalEvent
     {
-        return $this->affiliateNetwork->recordOfferUpdated($event);
+        return ($this->affiliateNetwork)()->recordOfferUpdated($event);
     }
 
     public function recordApplicationSubmitted(object $event): ?SignalEvent
     {
-        return $this->affiliateNetwork->recordApplicationSubmitted($event);
+        return ($this->affiliateNetwork)()->recordApplicationSubmitted($event);
     }
 
     public function recordApplicationApproved(object $event): ?SignalEvent
     {
-        return $this->affiliateNetwork->recordApplicationApproved($event);
+        return ($this->affiliateNetwork)()->recordApplicationApproved($event);
     }
 
     public function recordNetworkConversionRecorded(object $event): ?SignalEvent
     {
-        return $this->affiliateNetwork->recordNetworkConversion($event);
+        return ($this->affiliateNetwork)()->recordNetworkConversion($event);
     }
 
     public function recordLinkClicked(Model $link, Model $click): ?SignalEvent

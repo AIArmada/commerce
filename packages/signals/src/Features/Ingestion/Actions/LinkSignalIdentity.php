@@ -25,6 +25,8 @@ final readonly class LinkSignalIdentity implements IdentityLinkAdministration
         private IdentifySignalIdentity $identities,
         private ManageSignalConsent $consents,
         private ReadSignalConsent $grants,
+        private MarkSubjectProjectionWork $projectionWork,
+        private InvalidatePropertyExports $exports,
     ) {}
 
     public function link(string $propertyId, string $subject, string $consentToken, string $accountReference, string $anonymousId): string
@@ -93,7 +95,7 @@ final readonly class LinkSignalIdentity implements IdentityLinkAdministration
             throw new SignalConsentDenied;
         }
 
-        app(MarkSubjectProjectionWork::class)->handle($property, $grant->id, $anonymous->id);
+        $this->projectionWork->handle($property, $grant->id, $anonymous->id);
 
         SignalEvent::query()->withoutOwnerScope()->where('tracked_property_id', $property->id)
             ->where('owner_type', $property->owner_type)->where('owner_id', $property->owner_id)
@@ -121,6 +123,6 @@ final readonly class LinkSignalIdentity implements IdentityLinkAdministration
             throw new RuntimeException('Merged identity persistence was cancelled.');
         }
 
-        app(InvalidatePropertyExports::class)->invalidate($property->id);
+        $this->exports->invalidate($property->id);
     }
 }
