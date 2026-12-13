@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use RuntimeException;
@@ -17,7 +18,7 @@ final class SignalsBrowserFixtureServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        if (getenv('SIGNALS_PANEL_BROWSER') !== '1' || getenv('DB_DATABASE') !== 'signals_panel_ci') {
+        if (getenv('SIGNALS_PANEL_BROWSER') !== '1' || getenv('DB_CONNECTION') !== 'pgsql' || getenv('DB_DATABASE') !== 'signals_panel_ci') {
             throw new RuntimeException('The reporting browser fixture requires its isolated test database.');
         }
 
@@ -31,6 +32,19 @@ final class SignalsBrowserFixtureServiceProvider extends ServiceProvider
             'app.url' => 'http://127.0.0.1:8788',
             'session.driver' => 'file',
             'cache.default' => 'array',
+            'database.default' => 'pgsql',
+            'database.connections.pgsql' => [
+                'driver' => 'pgsql',
+                'host' => getenv('DB_HOST'),
+                'port' => getenv('DB_PORT'),
+                'database' => 'signals_panel_ci',
+                'username' => getenv('DB_USERNAME'),
+                'password' => getenv('DB_PASSWORD'),
+                'charset' => 'utf8',
+                'prefix' => '',
+                'search_path' => 'public',
+                'sslmode' => 'prefer',
+            ],
             'auth.providers.users.model' => SignalsPanelUser::class,
             'activitylog.enabled' => false,
             'logging.default' => 'stderr',
@@ -55,6 +69,11 @@ final class SignalsBrowserFixtureServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $connection = DB::connection();
+        if ($connection->getDriverName() !== 'pgsql' || $connection->getDatabaseName() !== 'signals_panel_ci') {
+            throw new RuntimeException('The reporting browser fixture must use its isolated PostgreSQL database.');
+        }
+
         foreach (['signal-report.view', 'signal-report.export', 'signal-report.schedule', 'tracked-property.viewAny', 'signal-dashboard.manage'] as $ability) {
             Gate::define($ability, static fn (SignalsPanelUser $user): bool => $user->email === 'reporting-operator@example.test');
         }
