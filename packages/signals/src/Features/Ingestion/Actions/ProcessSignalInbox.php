@@ -572,6 +572,15 @@ final readonly class ProcessSignalInbox
         $externalIds = array_map('strval', array_keys($neededExternalIds));
         CrossTenantQuery::lockExternalIdentities($property, $externalIds);
         $identityPool = $this->prefetchIdentities($property, $consentIds, $externalIds, array_keys($neededAnonymousIds));
+        $sessionClaims = [];
+
+        foreach ($staged as $item) {
+            if ($item['sessionIdentifier'] !== null) {
+                $sessionClaims[] = ['consent_id' => $item['grant']->id, 'session_identifier' => $item['sessionIdentifier']];
+            }
+        }
+
+        CrossTenantQuery::lockSessionIdentities($property, $sessionClaims);
         $sessionPool = $this->prefetchSessions($property, $consentIds, array_keys($neededSessionIds));
         $bouncedSessionIds = [];
 
@@ -596,6 +605,8 @@ final readonly class ProcessSignalInbox
             $payload = $item['payload'];
 
             try {
+                $existingSession = $item['sessionIdentifier'] === null ? null : ($sessionPool['by_key'][$grant->id . "\0" . $item['sessionIdentifier']] ?? null);
+                $requiredIdentity = $existingSession === null ? null : ($sessionPool['by_id'][$existingSession]['signal_identity_id'] ?? null);
                 $identityId = $this->resolveStagedIdentity(
                     $property,
                     $grant,
@@ -607,6 +618,7 @@ final readonly class ProcessSignalInbox
                     $now,
                     $identityPool,
                     $dirtyIdentities,
+                    is_string($requiredIdentity) ? $requiredIdentity : null,
                 );
                 $eventId = (string) Str::uuid7();
                 $eventName = (string) $payload['event_name'];
@@ -868,6 +880,7 @@ final readonly class ProcessSignalInbox
         CarbonImmutable $now,
         array &$pool,
         array &$dirtyIdentities,
+        ?string $requiredIdentity,
     ): ?string {
         $externalId = is_string($payload['external_id'] ?? null) ? $payload['external_id'] : null;
         $anonymousId = is_string($payload['anonymous_id'] ?? null) ? $payload['anonymous_id'] : null;
@@ -889,6 +902,10 @@ final readonly class ProcessSignalInbox
 
         if ($identityId === null && $anonymousId !== null) {
             $identityId = $pool['by_anonymous'][$grant->id . "\0" . $anonymousId] ?? null;
+        }
+
+        if ($requiredIdentity !== null && $identityId !== $requiredIdentity) {
+            throw new SignalConsentDenied;
         }
 
         if ($identityId !== null) {

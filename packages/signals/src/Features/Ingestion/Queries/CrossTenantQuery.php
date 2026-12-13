@@ -193,6 +193,20 @@ final class CrossTenantQuery
         }
     }
 
+    /** @param list<array{consent_id: string, session_identifier: string}> $sessions */
+    public static function lockSessionIdentities(TrackedProperty $property, array $sessions): void
+    {
+        $keys = array_unique(array_map(
+            static fn (array $session): string => json_encode(['signals:session', $property->id, $session['consent_id'], $session['session_identifier']], JSON_THROW_ON_ERROR),
+            $sessions,
+        ));
+        sort($keys, SORT_STRING);
+
+        foreach ($keys as $key) {
+            $property->getConnection()->selectOne('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$key]);
+        }
+    }
+
     public static function assertExternalIdentityAvailable(TrackedProperty $property, string $consentId, string $externalId): void
     {
         $claimedElsewhere = self::identityQuery($property, $externalId)

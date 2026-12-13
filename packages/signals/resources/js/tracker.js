@@ -838,7 +838,7 @@
           var options = { type: type, buffered: true };
           if (type === 'event') options.durationThreshold = 16;
           observer.observe(options);
-          metrics.enable(type);
+          if (Array.isArray(PerformanceObserver.supportedEntryTypes) && PerformanceObserver.supportedEntryTypes.includes(type)) metrics.enable(type);
           observers.push({ observer: observer, read: read });
         } catch (error) {}
       });

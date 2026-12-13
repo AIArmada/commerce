@@ -189,3 +189,26 @@ it('does not inherit marketing attribution from a preceding deferred event witho
         ->and(SignalEvent::query()->where('idempotency_key', 'without-session')->sole()->source)->toBeNull()
         ->and(SignalEvent::query()->where('idempotency_key', 'without-session')->sole()->signal_session_id)->toBeNull();
 });
+
+it('discards a conflicting session observation before creating or updating its identity', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Session conflict', 'slug' => 'session-conflict']);
+    $token = app(ManageSignalConsent::class)->grant($property->id, 'subject', ['analytics', 'identity_linkage'], CarbonImmutable::now()->addDay());
+    $first = ['event_name' => 'custom.batch', 'idempotency_key' => 'first', 'consent_token' => $token, 'anonymous_id' => 'original', 'session_identifier' => 'shared-session'];
+
+    $this->postJson('/api/signals/collect/browser-batch', ['write_key' => $property->write_key, 'events' => [$first]])->assertAccepted()
+        ->assertJsonPath('receipts.0.status', 'pending');
+    expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1);
+
+    $conflict = [...$first, 'idempotency_key' => 'conflict', 'anonymous_id' => 'different', 'external_id' => 'unwanted-account'];
+    $valid = [...$first, 'idempotency_key' => 'valid'];
+    $this->postJson('/api/signals/collect/browser-batch', ['write_key' => $property->write_key, 'events' => [$conflict, $valid]])->assertAccepted()
+        ->assertJsonPath('receipts.0.status', 'pending')->assertJsonPath('receipts.1.status', 'pending');
+
+    $counts = app(ProcessSignalInbox::class)->run();
+    expect($counts['discarded'])->toBe(1)
+        ->and($counts['processed'])->toBe(1)
+        ->and(SignalIdentity::query()->sole()->anonymous_id)->toBe('original')
+        ->and(SignalIdentity::query()->sole()->external_id)->toBeNull()
+        ->and(SignalEvent::query()->count())->toBe(2)
+        ->and(SignalInbox::query()->where('idempotency_key', 'conflict')->sole()->failure_code)->toBe('consent_unavailable');
+});

@@ -84,5 +84,19 @@ test('calculates bounded navigation vitals without retaining DOM entries', () =>
     assert.equal(metric.snapshot(100).LCP, 230);
     assert.equal(Math.round(metric.snapshot(100).CLS), 300);
     assert.equal(metric.snapshot(50).INP, 120);
+    assert.equal(metric.snapshot(100).INP, undefined);
+    assert.equal(metric.snapshot(49.5).INP, undefined);
     assert.equal(metric.snapshot(undefined).INP, undefined);
+});
+
+test('distinguishes zero layout shift from unavailable observations and omits an unavailable INP rank', () => {
+    const metric = createSignalsPerformance();
+    assert.equal(metric.snapshot(0).CLS, undefined);
+    metric.enable('layout-shift');
+    assert.equal(metric.snapshot(0).CLS, 0);
+    metric.observe('layout-shift', [{startTime: 100, value: .4, hadRecentInput: true}]);
+    assert.equal(metric.snapshot(0).CLS, 0);
+    metric.observe('event', Array.from({length: 12}, (_, index) => ({interactionId: index + 1, duration: 20 + index})));
+    assert.equal(metric.snapshot(499).INP, 22);
+    assert.equal(metric.snapshot(500).INP, undefined);
 });
