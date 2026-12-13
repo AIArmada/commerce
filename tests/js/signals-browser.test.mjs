@@ -43,12 +43,13 @@ test('real Chromium exercises privacy-safe engagement, SPA navigation and withdr
         await page.waitForFunction(() => !!window.Signals);
         await page.evaluate(() => {
             window.dispatchEvent(new ErrorEvent('error', { message: 'SECRET-ERROR-MESSAGE' }));
+            window.dispatchEvent(new PromiseRejectionEvent('unhandledrejection', { promise: Promise.resolve(), reason: 'SECRET-REJECTION' }));
             const image = document.createElement('img');
             image.src = '/invalid-image?secret=SECRET-RESOURCE';
             document.body.appendChild(image);
         });
-        for (let attempt = 0; attempt < 50 && !['error', 'resource_error'].every(kind => events.some(event => event.event_name === 'custom.performance.error' && event.properties?.error_kind === kind)); attempt++) await delay(100);
-        for (const kind of ['error', 'resource_error']) {
+        for (let attempt = 0; attempt < 50 && !['error', 'unhandledrejection', 'resource_error'].every(kind => events.some(event => event.event_name === 'custom.performance.error' && event.properties?.error_kind === kind)); attempt++) await delay(100);
+        for (const kind of ['error', 'unhandledrejection', 'resource_error']) {
             assert.ok(events.some(event => event.event_name === 'custom.performance.error' && event.properties?.error_kind === kind && event.properties?.release_version === 'release-test'), kind);
         }
         await page.click('#name');
@@ -63,6 +64,38 @@ test('real Chromium exercises privacy-safe engagement, SPA navigation and withdr
         for (let attempt = 0; attempt < 50 && !expected.every(name => events.some(event => event.event_name === name)); attempt++) await delay(100);
         for (const name of expected) assert.ok(events.some(event => event.event_name === name), name);
         assert.ok(events.some(event => event.event_name === 'page_view' && event.path === '/next'));
+        const browserVitals = await page.evaluate(() => {
+            const navigation = performance.getEntriesByType('navigation')[0];
+            const paint = performance.getEntriesByName('first-contentful-paint')[0];
+            const expected = {
+                TTFB: Math.round(navigation.responseStart - navigation.startTime),
+                DOM_CONTENT_LOADED: Math.round(navigation.domContentLoadedEventEnd - navigation.startTime),
+                LOAD: Math.round(navigation.loadEventEnd - navigation.startTime),
+                FCP: Math.round(paint.startTime)
+            };
+            window.dispatchEvent(new Event('pagehide'));
+            return expected;
+        });
+        for (let attempt = 0; attempt < 50 && ![...Object.keys(browserVitals), 'CLS'].every(name => events.some(event => event.event_name === 'custom.performance.metric' && event.properties?.metric_name === name)); attempt++) await delay(100);
+        const navigationEvents = events.filter(event => event.event_name === 'custom.performance.metric');
+        for (const [name, value] of Object.entries(browserVitals)) {
+            const matches = navigationEvents.filter(event => event.properties?.metric_name === name);
+            assert.equal(matches.length, 1, name);
+            assert.equal(matches[0].properties.metric_value, value, name);
+            assert.equal(matches[0].properties.metric_unit, 'ms', name);
+        }
+        const cls = navigationEvents.filter(event => event.properties?.metric_name === 'CLS');
+        assert.equal(cls.length, 1);
+        assert.equal(cls[0].properties.metric_unit, 'cls_milli');
+        for (const event of navigationEvents) {
+            assert.equal(event.path, '/', 'navigation metrics retain the original path after SPA transitions');
+            assert.equal(event.properties.release_version, 'release-test');
+            assert.ok(Number.isSafeInteger(event.properties.metric_value) && event.properties.metric_value >= 0);
+        }
+        assert.equal(new Set(navigationEvents.map(event => event.properties.metric_name)).size, navigationEvents.length);
+        await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+        await delay(100);
+        assert.equal(events.filter(event => event.event_name === 'custom.performance.metric').length, navigationEvents.length);
         assert.ok(!JSON.stringify(events).includes('SECRET-'));
         assert.ok(!events.some(event => event.properties?.interaction_key === 'private'));
         const metrics = await page.evaluate(() => performance.getEntriesByName('signals-init').map(entry => entry.duration));
