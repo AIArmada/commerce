@@ -213,7 +213,7 @@ final class CrossTenantQuery
             ->where(fn (Builder $scope): Builder => $scope->whereNull('consent_id')->orWhere('consent_id', '!=', $consentId))
             ->exists();
 
-        if ($claimedElsewhere) {
+        if ($claimedElsewhere && ! self::identityQuery($property, $externalId)->where('consent_id', $consentId)->exists()) {
             throw new SignalConsentDenied;
         }
     }

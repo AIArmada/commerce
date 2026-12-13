@@ -94,7 +94,20 @@ final readonly class ManageSignalConsent implements ConsentAdministration
 
             $consent ??= new SignalConsent;
 
-            if ($consent->exists && ! in_array('identity_linkage', $purposes, true)) {
+            $previouslyActive = $consent->exists && $consent->allows('analytics', CarbonImmutable::now());
+            $previouslyLinked = $consent->exists && $consent->allows('identity_linkage', CarbonImmutable::now());
+            $nextLinked = $status === 'granted' && in_array('identity_linkage', $purposes, true);
+            $retireIdentity = $consent->exists && (! $previouslyActive || $status !== 'granted' || $previouslyLinked !== $nextLinked);
+
+            if ($retireIdentity) {
+                SignalIdentity::query()->forOwner()->where('tracked_property_id', $lockedProperty->id)
+                    ->where('consent_id', $consent->id)->update([
+                        'external_id' => null, 'anonymous_id' => null, 'anonymous_aliases' => null,
+                        'email' => null, 'traits' => null, 'auth_user_type' => null, 'auth_user_id' => null,
+                    ]);
+                SignalSession::query()->forOwner()->where('tracked_property_id', $lockedProperty->id)
+                    ->where('consent_id', $consent->id)->update(['session_identifier' => null]);
+            } elseif ($consent->exists && ! $nextLinked) {
                 SignalIdentity::query()->forOwner()->where('tracked_property_id', $lockedProperty->id)
                     ->where('consent_id', $consent->id)->update([
                         'external_id' => null, 'email' => null, 'traits' => null, 'anonymous_aliases' => null,
@@ -137,7 +150,7 @@ final readonly class ManageSignalConsent implements ConsentAdministration
             }
 
             if ($consent->exists) {
-                if ($status !== 'granted' || array_diff($consent->purposes ?? [], $purposes) !== []) {
+                if ($retireIdentity || $status !== 'granted' || array_diff($consent->purposes ?? [], $purposes) !== []) {
                     $this->exports->invalidate($lockedProperty->id);
                 }
 

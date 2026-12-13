@@ -849,7 +849,7 @@ final readonly class ProcessSignalInbox
         $consentId = (string) $state['consent_id'];
 
         if (is_string($state['external_id'])) {
-            $pool['by_external'][$state['external_id']] = $id;
+            $pool['by_external'][$consentId . "\0" . $state['external_id']] = $id;
         }
 
         if (is_string($state['anonymous_id'])) {
@@ -893,7 +893,7 @@ final readonly class ProcessSignalInbox
 
         if ($externalId !== null) {
             CrossTenantQuery::assertExternalIdentityAvailable($property, $grant->id, $externalId);
-            $identityId = $pool['by_external'][$externalId] ?? null;
+            $identityId = $pool['by_external'][$grant->id . "\0" . $externalId] ?? null;
 
             if ($identityId !== null && $pool['by_id'][$identityId]['consent_id'] !== $grant->id) {
                 throw new SignalConsentDenied;
