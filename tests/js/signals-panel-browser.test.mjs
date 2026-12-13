@@ -62,6 +62,7 @@ test('authenticated Signals reporting panel supports desktop and mobile decision
                 button.click();
             });
             await page.waitForFunction(() => document.body.innerText.includes('Previous equal-length calendar period'));
+            assert.ok(await page.evaluate(() => Array.from(document.styleSheets).some(sheet => sheet.href?.includes('signals-reporting.css'))), 'registered package CSS must load under the default theme');
             await capture(`${size}-explorer`);
 
             await visit('/signals-test/signals/data-health', 'Freshness timestamps');

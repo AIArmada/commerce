@@ -78,7 +78,7 @@ if (PHP_SAPI === 'cli-server') {
 }
 
 $password = getenv('SIGNALS_PANEL_PASSWORD');
-if (! is_string($password) || strlen($password) < 16) {
+if (! is_string($password) || mb_strlen($password) < 16) {
     throw new RuntimeException('A generated fixture password is required.');
 }
 

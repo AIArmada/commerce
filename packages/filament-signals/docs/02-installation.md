@@ -33,12 +33,10 @@ public function panel(Panel $panel): Panel
 
 The plugin depends on Signals models/services and underlying signals tables.
 
-## 5. Include report views in the panel theme
+## 5. Publish Filament assets
 
-Use Filament's custom theme setup and include the package's Blade views in the theme's Tailwind source paths. For a theme at `resources/css/filament/admin/theme.css`:
-
-```css
-@source '../../../../vendor/aiarmada/filament-signals/resources/views/**/*.blade.php';
+```bash
+php artisan filament:assets
 ```
 
-Build the host theme and register it using Filament's `viteTheme()` configuration. This ensures responsive grids, horizontal table scrolling, and report visualization utilities are included in the compiled CSS.
+The reporting stylesheet is registered with Filament's asset manager. It provides responsive report layouts with the default panel theme and does not require a custom Tailwind build. Run the normal Filament asset publication during deployment after updating the package.

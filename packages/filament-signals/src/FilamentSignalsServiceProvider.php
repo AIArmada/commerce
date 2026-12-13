@@ -6,6 +6,8 @@ namespace AIArmada\FilamentSignals;
 
 use AIArmada\FilamentSignals\Contracts\PageMarkupFetcher;
 use AIArmada\FilamentSignals\Drivers\PinnedPageMarkupFetcher;
+use Filament\Support\Assets\Css;
+use Filament\Support\Facades\FilamentAsset;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
@@ -17,6 +19,13 @@ final class FilamentSignalsServiceProvider extends PackageServiceProvider
             ->name('filament-signals')
             ->hasConfigFile()
             ->hasViews();
+    }
+
+    public function packageBooted(): void
+    {
+        FilamentAsset::register([
+            Css::make('signals-reporting', __DIR__ . '/../resources/css/reporting.css'),
+        ], 'aiarmada/filament-signals');
     }
 
     public function packageRegistered(): void

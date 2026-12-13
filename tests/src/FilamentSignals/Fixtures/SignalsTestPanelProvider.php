@@ -21,10 +21,6 @@ final class SignalsTestPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
-        if (getenv('SIGNALS_PANEL_BROWSER') === '1') {
-            $panel->theme('/signals-panel.css');
-        }
-
         return $panel->default()->id('signals-test')->path('signals-test')->login()
             ->middleware([
                 EncryptCookies::class,
