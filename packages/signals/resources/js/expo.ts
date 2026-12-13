@@ -129,17 +129,16 @@ export async function discardExpoSignals(writeKey: string): Promise<void> {
     let storage: ExpoQueueStorage | null = null;
     let removed = false;
     const discard = existing?.discard ?? (async () => {
-        const prior = await previous?.catch(() => null);
-        if (prior) {
-            await prior.client.revoke();
-        } else {
-            storage ??= await createExpoQueueStorage(writeKey);
-            if (!removed) {
-                await storage.removeItem('signals:mobile:' + writeKey);
-                removed = true;
-            }
-            await storage.close();
+        let prior = await previous?.catch(() => null);
+        const current = expoLeases.get(writeKey);
+        if (!prior && current && current !== previous) prior = await current.catch(() => null);
+        if (prior) await prior.client.revoke();
+        storage ??= await createExpoQueueStorage(writeKey);
+        if (!removed) {
+            await storage.removeItem('signals:mobile:' + writeKey);
+            removed = true;
         }
+        await storage.close();
     });
     const state = {
         failed: false,

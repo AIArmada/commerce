@@ -40,16 +40,7 @@ final class EventCatalog
                 throw new InvalidArgumentException('Invalid Signals event name or overlapping context properties.');
             }
 
-            $rules = [...$contextProperties, ...$properties];
-            ksort($rules, SORT_STRING);
-            foreach ($rules as $key => $rule) {
-                $this->assertRule($rule);
-                $rules[$key] = [
-                    'type' => $rule['type'],
-                    'sensitivity' => $rule['sensitivity'],
-                    'required' => $rule['required'] ?? false,
-                ];
-            }
+            $rules = $this->normalizeRules([...$contextProperties, ...$properties]);
 
             $definition = [
                 'producer' => $producer,
@@ -59,8 +50,26 @@ final class EventCatalog
             ];
             $this->propertyDefinitions($definition);
 
-            if (array_key_exists($name, $definitions) && $definitions[$name] !== $definition) {
-                throw new InvalidArgumentException('Conflicting Signals event declaration: ' . $name);
+            if (array_key_exists($name, $definitions)) {
+                $previous = $definitions[$name];
+
+                if (! is_array($previous) || ! is_array($previous['sources'] ?? null)
+                    || array_filter($previous['sources'], 'is_string') !== $previous['sources']) {
+                    throw new InvalidArgumentException('Conflicting Signals event declaration: ' . $name);
+                }
+
+                $previousSources = array_values(array_unique($previous['sources']));
+                sort($previousSources, SORT_STRING);
+                $previousDefinition = [
+                    'producer' => $previous['producer'] ?? null,
+                    'sources' => $previousSources,
+                    'properties' => $this->normalizeRules($this->propertyDefinitions($previous)),
+                    'closed' => $previous['closed'] ?? false,
+                ];
+
+                if ($previousDefinition !== $definition) {
+                    throw new InvalidArgumentException('Conflicting Signals event declaration: ' . $name);
+                }
             }
 
             $definitions[$name] = $definition;
@@ -242,6 +251,26 @@ final class EventCatalog
         }
 
         return $result;
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $rules
+     * @return array<string, array<string, mixed>>
+     */
+    private function normalizeRules(array $rules): array
+    {
+        ksort($rules, SORT_STRING);
+
+        foreach ($rules as $key => $rule) {
+            $this->assertRule($rule);
+            $rules[$key] = [
+                'type' => $rule['type'],
+                'sensitivity' => $rule['sensitivity'],
+                'required' => $rule['required'] ?? false,
+            ];
+        }
+
+        return $rules;
     }
 
     /** @param array<string, mixed> $rule */

@@ -104,6 +104,7 @@ jobs:
           path: |
             ${{ runner.temp }}/signals-expo/aiarmada-signals-*.tgz
             ${{ runner.temp }}/signals-expo/sdk-pack.json
+            ${{ runner.temp }}/signals-expo/sdk-build-lock.json
             ${{ runner.temp }}/signals-expo/sdk-source-revision.txt
             ${{ runner.temp }}/signals-expo/package-lock.json
           if-no-files-found: error
@@ -183,6 +184,7 @@ jobs:
           path: |
             ${{ runner.temp }}/signals-expo/aiarmada-signals-*.tgz
             ${{ runner.temp }}/signals-expo/sdk-pack.json
+            ${{ runner.temp }}/signals-expo/sdk-build-lock.json
             ${{ runner.temp }}/signals-expo/sdk-source-revision.txt
             ${{ runner.temp }}/signals-expo/package-lock.json
           if-no-files-found: error

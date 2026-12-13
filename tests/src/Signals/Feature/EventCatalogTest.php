@@ -177,3 +177,27 @@ it('accepts bounded mobile transport metadata independently of closed feature pr
     expect(fn () => $catalog->assertPayload('custom.feature.completed', 'browser', $metadata))->toThrow(InvalidArgumentException::class)
         ->and($catalog->clientTypes())->toContain('"custom.feature.completed": { "interaction_key"?: string; "result_count": number };');
 });
+
+it('treats equivalent config and runtime declarations as identical without widening source or requiredness', function (): void {
+    $definitions = config('signals.ingestion.event_definitions');
+    $definitions['custom.equivalent'] = [
+        'properties' => ['result_count' => ['sensitivity' => 'analytics', 'type' => 'integer']],
+        'closed' => true,
+        'sources' => ['trusted', 'browser'],
+        'producer' => 'feature',
+    ];
+    config(['signals.ingestion.event_definitions' => $definitions]);
+
+    $catalog = app(EventCatalog::class);
+    $catalog->register('feature', ['browser', 'trusted'], ['custom.equivalent' => [
+        'result_count' => ['type' => 'integer', 'sensitivity' => 'analytics', 'required' => false],
+    ]]);
+
+    expect($catalog->propertyKeys('custom.equivalent'))->toBe(['result_count'])
+        ->and(fn () => $catalog->register('feature', ['browser'], ['custom.equivalent' => [
+            'result_count' => ['type' => 'integer', 'sensitivity' => 'analytics'],
+        ]]))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $catalog->register('feature', ['browser', 'trusted'], ['custom.equivalent' => [
+            'result_count' => ['type' => 'integer', 'sensitivity' => 'analytics', 'required' => true],
+        ]]))->toThrow(InvalidArgumentException::class);
+});
