@@ -143,7 +143,7 @@ async function initializeMobileSignals(options: MobileSignalsOptions, endpoint: 
             event_name: name, event_category: category, occurred_at: new Date(now()).toISOString(),
             anonymous_id: options.anonymousId, session_identifier: sessionId,
             session_started_at: sessionStartedAt, os: options.platform, device_type: options.platform === 'ipados' ? 'tablet' : 'mobile',
-            properties: { ...properties, client_origin: 'mobile', client_platform: options.platform, app_version: options.appVersion, app_build: options.appBuild },
+            properties: { ...properties, client_origin: 'mobile', client_platform: options.platform, client_family: 'mobile', client_transport: 'api', app_version: options.appVersion, app_build: options.appBuild },
         });
         await persist();
         return queued;

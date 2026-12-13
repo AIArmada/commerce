@@ -34,12 +34,14 @@ for (const platform of ['ios', 'ipados', 'android']) {
         const initial = JSON.parse(stored);
         assert.equal(initial.queue.length, 3);
         assert.ok(initial.queue.every(item => item.event.os === platform && item.event.properties.client_platform === platform && item.event.device_type === (platform === 'ipados' ? 'tablet' : 'mobile')));
+        assert.ok(initial.queue.every(item => item.event.properties.client_origin === 'mobile' && item.event.properties.client_family === 'mobile' && item.event.properties.client_transport === 'api' && item.event.properties.app_version === '1.0.0' && item.event.properties.app_build === '42'));
         assert.ok(initial.queue.every(item => item.attempts === 0));
         // Simulate the original process being gone: it is offline and cannot transmit.
         const resumed = await createMobileSignals(options);
         online = true;
         await resumed.flush();
         assert.deepEqual(requests[0].events.map(event => event.idempotency_key), initial.queue.map(item => item.event.idempotency_key));
+        assert.ok(requests[0].events.every(event => event.properties.client_family === 'mobile' && event.properties.client_transport === 'api'));
         assert.equal(values.size, 0);
         let listener;
         const state = { currentState: 'active', addEventListener: (event, callback) => { listener = callback; return { remove: () => { listener = undefined; } }; } };
