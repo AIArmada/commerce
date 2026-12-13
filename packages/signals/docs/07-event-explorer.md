@@ -45,6 +45,28 @@ Customer-created and membership-application-approved telemetry are opt-in via `s
 
 Opt-in browser RUM measures TTFB, FCP, DOM content loaded, load completion, latest LCP, maximum CLS session window and bounded slow-interaction INP estimate when supported by Event Timing and `performance.interactionCount`. Final navigation metrics are emitted at first hide/pagehide, with the original page context. Visible documents with supported layout-shift observation report zero CLS when no qualifying shifts occur; unsupported observations are omitted. INP is an estimate from retained Event Timing entries, and is omitted when the required rank is not observed. Document metrics are not relabelled as SPA route vitals. Durations are integer milliseconds, and CLS is stored as thousandths (`cls_milli`); filter by metric name and unit before aggregating. No DOM entries, error stacks or raw resource URLs are retained. Set `signals.integrations.browser.performance.release` to a deployment-wide non-sensitive marker (1–64 ASCII letters, digits, dots, underscores or hyphens) to group by `release_version`. The canonical ingestion boundary accepts only the documented metric names, matching units and bounded nonnegative integer measurements; errors are limited to script errors, unhandled rejections and resource-load failures. No error messages, resource URLs or stacks are retained. Use `path`, device dimensions and `release_version` for breakdowns. This is a navigation-level observation, not a replacement for a full web-vitals library or SPA navigation performance instrumentation. For approved heatmap containers, scroll depth records 25/50/75/100 milestones under the same experience consent; query `custom.engagement.heatmap_scroll` with the `scroll_depth` dimension and `sessions` metric, exact path/version/viewport filters and no segment. The existing small-group suppression applies to both maps.
 
+For example, query the 95th percentile of LCP in milliseconds by path and release, without combining different metrics or units:
+
+```php
+$query = new AnalyticsQuery(
+    from: '2026-10-01',
+    until: '2026-10-31',
+    propertyId: $propertyId,
+    eventNames: ['custom.performance.metric'],
+    metric: 'percentile',
+    field: 'properties.metric_value',
+    dimensions: ['path', 'release_version'],
+    conditions: [
+        ['field' => 'properties.metric_name', 'operator' => 'equals', 'value' => 'LCP'],
+        ['field' => 'properties.metric_unit', 'operator' => 'equals', 'value' => 'ms'],
+    ],
+    percentile: 95,
+);
+$result = app(AnalyticsRead::class)->query($query);
+```
+
+Use the same settings for a saved Event Explorer report, a dashboard widget or the authenticated query API. Substitute `device_type` for `path` to compare devices; the two-dimension limit still applies. A missing group is not a zero-duration sample. For CLS use the corresponding metric name and `cls_milli` unit.
+
 ## Agent and authenticated API discovery
 
 Run `php artisan signals:catalog` to discover the configured schema, producer, source, sensitivity, required properties, unknown-event policy, supported analytics metrics, dimensions and operators as JSON. This command does not query observed telemetry or require Laravel Boost. Declare instrumentation in the producer's configuration and call the canonical ingestion API rather than writing analytics tables. Agents must use owner-resolved typed query contracts, not generate SQL. Enable `signals.http.analytics_enabled` only in hosts that define the `signal-report.view` authorization ability and resolve the authenticated user's owner context. POST JSON to `/api/signals/analytics/query` with `from`, `until`, optional UUID `property_id` and `segment_id`, and a `settings` object matching AnalyticsQuery. Authentication, explicit authorization, throttling, 32 KiB request limit, owner scope and existing query bounds apply. Responses are private/no-store and include truncation status. This is a bounded query endpoint, not an asynchronous export service. Monetary feature disabling applies at the shared read boundary. Experience consent removal strips previously stored heatmap coordinates and depth properties; cleared observations do not appear in the heatmap grid.

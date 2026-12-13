@@ -22,7 +22,7 @@ title: Troubleshooting
 ## Tracker Script Loads But No Data
 
 - Ensure script includes `data-write-key`.
-- If you rendered the script manually, also include `data-anonymous-id` and `data-session-id`.
+- If you rendered the script manually, include `data-anonymous-id`, `data-session-id` and the current consent revision emitted by the host. The write key alone does not authorize observations.
 - Confirm browser can reach `GET /api/signals/tracker.js`.
 - Verify CSP rules allow loading script and posting to ingestion endpoint.
 
@@ -78,7 +78,7 @@ php artisan signals:aggregate-daily --days=2
 ```
 
 - Ensure the scheduler is running `signals:process-inbox`, `signals:process-projections` and the retention commands; use `signals:health` to inspect lag, quarantined receipts and projection freshness. Reprocess an eligible quarantined receipt only with its original live consent revision. Do not rebuild finalized historical buckets from partially retained raw data.
-- Daily metrics are stamped with the tracked property's reporting currency and only sum event revenue in that currency. Legacy foreign-currency rows contribute zero instead of inflating the property total; fix the source events rather than converting the rollups.
+- Daily metrics are stamped with the tracked property's reporting currency and only sum event revenue in that currency. Rows in another currency contribute zero instead of inflating the property total; fix the source events rather than converting the rollups.
 
 ## Trusted Revenue Rejected For A Foreign Currency
 
@@ -106,10 +106,10 @@ php artisan signals:process-alerts --dry-run
 ```
 
 - Check `is_active`, threshold values, and cooldown windows on `SignalAlertRule`.
-- Revenue rules are currency-explicit. A property-scoped rule uses the property currency; a global revenue rule must set `event_filters.currency` and is rejected on save without it. A legacy rule with no resolvable currency evaluates to `0.0`, and events with a missing or different currency never match.
+- Revenue rules are currency-explicit. A property-scoped rule uses the property currency; a global revenue rule must set `event_filters.currency` and is rejected on save without it. Events with a missing or different currency never match; do not substitute a default reporting currency.
 - If you expected alerts during ingest, confirm `signals.features.alerts.evaluate_on_ingest.enabled` is turned on. On-ingest alert effects run after the outermost transaction commits; if the outer transaction rolls back, no alert job or log escapes.
 - Final delivery failures lock the delivery row inside a transaction and leave `sent` and `dead` rows terminal. Send success and transport-error completion use the same locked reread: a completion that arrives after a terminal transition, or after a newer claim took over, is dropped instead of regressing the row.
-- Never mix `sent_at` and `dead_at` on one delivery: exactly one terminal timestamp is ever set. If both appear, the send raced a final failure on an older build; current builds finalize under a row lock.
+- Never mix `sent_at` and `dead_at` on one delivery: exactly one terminal timestamp is ever set. If both appear, investigate the violated delivery invariant; finalization is serialized under a row lock.
 
 ## Running the Opt-In PostgreSQL Concurrency Tests
 

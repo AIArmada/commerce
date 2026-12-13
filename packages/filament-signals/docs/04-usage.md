@@ -29,8 +29,11 @@ Use the report pages for:
 - live activity
 - goals
 - devices and technology
+- Event Explorer (generic event aggregates, comparisons and exports)
+- Visitor and Session Explorers (separate subject-view authorization)
+- custom dashboards
 
-The acquisition, conversion-funnel, content-performance, journey, and retention pages can preload a compatible `SavedSignalReport`.
+The acquisition, conversion-funnel, content-performance, journey, retention, and Event Explorer pages can preload a compatible `SavedSignalReport`. Event Explorer settings also drive custom dashboard widgets.
 
 Saved-report ids, tracked-property ids, and segment ids are sanitized against the current owner scope before the page applies them. Page views are bounded to the page's sanitized date range, and acquisition campaign search uses the attributed campaign for the active attribution model.
 
@@ -115,7 +118,7 @@ Local source scans stop after 500 files, skip views larger than 256 KiB, and exc
 
 Visitor and Session Explorers are opt-in (`filament-signals.features.visitor_explorer` and `session_explorer`). Both require the `signal-report.view` and `signal-subject.view` abilities and an owner-resolved context. Select a property and calendar range, optionally a behavioural segment. Open a pseudonymous record's keyset-paginated timeline or navigate from a visitor to its sessions. No raw identity aliases, account IDs, contact details, traits, IP addresses, precise coordinates or raw property payloads are shown. This is a restricted subject-level reporting surface, not a customer profile or data export permission.
 
-Live Activity's account/session identifiers and anonymized IP columns also require the subject-view ability, not general report access alone.
+General Live Activity returns a bounded event projection without account/session identifiers, IP addresses or raw properties. Use the separately authorized subject explorers for linked histories.
 
 ### Custom dashboards
 

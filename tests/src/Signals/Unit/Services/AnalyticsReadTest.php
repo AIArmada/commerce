@@ -227,3 +227,41 @@ it('rejects malformed property identifiers and fails closed on malformed segment
         ->toThrow(InvalidArgumentException::class)
         ->and($read->query(new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $property->id, segmentId: 'malformed', dimensions: ['event_name']))['rows'])->toBe([]);
 });
+
+it('reopens a saved navigation metric query without mixing metrics, releases or units', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'RUM', 'slug' => 'rum', 'timezone' => 'UTC']);
+    $other = TrackedProperty::query()->create(['name' => 'Other RUM', 'slug' => 'other-rum']);
+
+    foreach ([[$property->id, 'LCP', 'ms', 100, 'v1'], [$property->id, 'LCP', 'ms', 300, 'v1'], [$property->id, 'LCP', 'ms', 500, 'v2'], [$property->id, 'CLS', 'cls_milli', 999, 'v1'], [$property->id, 'FCP', 'ms', 999, 'v1'], [$other->id, 'LCP', 'ms', 999, 'v1']] as [$id, $name, $unit, $value, $release]) {
+        SignalEvent::query()->create([
+            'tracked_property_id' => $id, 'event_name' => 'custom.performance.metric',
+            'event_category' => 'performance', 'occurred_at' => '2026-10-01T10:00:00Z', 'path' => '/catalog',
+            'properties' => ['metric_name' => $name, 'metric_unit' => $unit, 'metric_value' => $value, 'release_version' => $release],
+        ]);
+    }
+
+    $query = new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $property->id, eventNames: ['custom.performance.metric'], metric: 'percentile', field: 'properties.metric_value', dimensions: ['path', 'release_version'], conditions: [
+        ['field' => 'properties.metric_name', 'operator' => 'equals', 'value' => 'LCP'],
+        ['field' => 'properties.metric_unit', 'operator' => 'equals', 'value' => 'ms'],
+    ], percentile: 50);
+    $report = SavedSignalReport::query()->create([
+        'tracked_property_id' => $property->id, 'name' => 'LCP by release', 'slug' => 'lcp-by-release',
+        'report_type' => 'event_explorer', 'settings' => $query->settings(),
+    ]);
+    $saved = AnalyticsQuery::fromSettings($query->from, $query->until, $property->id, null, $report->normalizedSettings());
+    $read = app(AnalyticsRead::class);
+    $result = $read->query($saved);
+    $values = [];
+
+    foreach ($result['rows'] as $row) {
+        expect($row['dimensions']['path'])->toBe('/catalog');
+        $values[$row['dimensions']['release_version']] = (float) $row['value'];
+    }
+
+    expect($saved->settings())->toBe($query->settings())
+        ->and($result)->toBe($read->query($query))
+        ->and($values)->toHaveCount(2)
+        ->and($values['v1'])->toBe(200.0)
+        ->and($values['v2'])->toBe(500.0)
+        ->and($read->query($saved->previousPeriod())['rows'])->toBe([]);
+});
