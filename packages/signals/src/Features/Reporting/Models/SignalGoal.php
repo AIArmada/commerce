@@ -154,6 +154,10 @@ final class SignalGoal extends Model implements Auditable
                 throw new InvalidArgumentException("Invalid goal condition at index {$index}: operator [{$operator}] requires a numeric field.");
             }
 
+            if (SignalCondition::operatorRequiresNumericComparison($operator) && ! SignalCondition::numericComparisonValueIsValid($field, $value)) {
+                throw new InvalidArgumentException("Invalid goal condition at index {$index}: invalid numeric comparison value.");
+            }
+
             if ($operator === 'in' && array_values(array_filter(array_map('trim', explode(',', $value)), static fn (string $item): bool => $item !== '')) === []) {
                 throw new InvalidArgumentException("Invalid goal condition at index {$index}: in-list conditions require at least one value.");
             }

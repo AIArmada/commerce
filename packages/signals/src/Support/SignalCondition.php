@@ -53,6 +53,27 @@ final class SignalCondition
         return in_array($field, self::NUMERIC_DIRECT_FIELDS, true) || self::isPropertyField($field);
     }
 
+    public static function numericComparisonValueIsValid(string $field, string $value): bool
+    {
+        $value = mb_trim($value);
+
+        if (in_array($field, self::NUMERIC_DIRECT_FIELDS, true)) {
+            return filter_var($value, FILTER_VALIDATE_INT) !== false;
+        }
+
+        if (! self::isPropertyField($field) || mb_strlen($value, '8bit') > 1024 || ! is_numeric($value) || ! is_finite((float) $value)) {
+            return false;
+        }
+
+        if (preg_match('/[eE]([+-]?\d+)\z/', $value, $matches) === 1) {
+            $exponent = (int) $matches[1];
+
+            return $exponent >= -324 && $exponent <= 324;
+        }
+
+        return true;
+    }
+
     public static function isPropertyField(string $field): bool
     {
         return self::propertySegments($field) !== null;
@@ -164,7 +185,7 @@ final class SignalCondition
             return false;
         }
 
-        if (self::operatorRequiresNumericComparison($operator) && ! self::fieldSupportsNumericComparison($field)) {
+        if (self::operatorRequiresNumericComparison($operator) && ! self::numericComparisonValueIsValid($field, $value)) {
             return false;
         }
 
@@ -199,7 +220,7 @@ final class SignalCondition
         }
 
         if (self::operatorRequiresNumericComparison($operator)) {
-            if (! is_numeric($value) || ! is_numeric($actualValue)) {
+            if (! is_numeric($actualValue)) {
                 return false;
             }
 
@@ -279,7 +300,7 @@ final class SignalCondition
             return false;
         }
 
-        if (self::operatorRequiresNumericComparison($operator) && ! self::fieldSupportsNumericComparison($field)) {
+        if (self::operatorRequiresNumericComparison($operator) && ! self::numericComparisonValueIsValid($field, $value)) {
             return false;
         }
 
@@ -349,12 +370,6 @@ final class SignalCondition
      */
     private static function applyNumericProperty(Builder $query, array $propertySegments, string $sqlOperator, string $value): void
     {
-        if (! is_numeric($value)) {
-            self::failClosed($query);
-
-            return;
-        }
-
         [$typeExpression, $typeBindings] = self::jsonTextExpression('property_types', $propertySegments);
         $postgresPath = '{' . implode(',', $propertySegments) . '}';
         $jsonExpression = 'properties #> CAST(? AS text[])';

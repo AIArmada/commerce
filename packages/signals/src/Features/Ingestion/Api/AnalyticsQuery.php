@@ -84,7 +84,7 @@ final readonly class AnalyticsQuery
         foreach ($conditions as $condition) {
             if (mb_strlen($condition['field'], '8bit') > 255 || mb_substr_count($condition['field'], '.') > 8 || SignalCondition::isSupportedField($condition['field']) === false || SignalCondition::isSupportedOperator($condition['operator']) === false
                 || mb_trim($condition['value']) === '' || mb_strlen($condition['value'], '8bit') > 1024
-                || (SignalCondition::operatorRequiresNumericComparison($condition['operator']) && (SignalCondition::fieldSupportsNumericComparison($condition['field']) === false || is_numeric($condition['value']) === false))) {
+                || (SignalCondition::operatorRequiresNumericComparison($condition['operator']) && SignalCondition::numericComparisonValueIsValid($condition['field'], $condition['value']) === false)) {
                 throw new InvalidArgumentException('Unsupported analytics filter.');
             }
         }
