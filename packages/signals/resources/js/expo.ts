@@ -4,6 +4,7 @@ import * as SQLite from 'expo-sqlite';
 import * as Application from 'expo-application';
 import * as Network from 'expo-network';
 import { AppState, Platform } from 'react-native';
+import { fetch as expoFetch } from 'expo/fetch';
 import { attachMobileLifecycle, createMobileSignals, type MobileSignalsOptions, type SecureQueueStorage } from './mobile.js';
 
 const keyOptions = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
@@ -165,7 +166,7 @@ async function initializeExpoSignals(options: ExpoSignalsOptions, release: () =>
         const client = await createMobileSignals({
             ...options, platform, appVersion, appBuild, storage,
             identifier: () => Crypto.randomUUID(),
-            fetch: options.fetch ?? globalThis.fetch,
+            fetch: options.fetch ?? expoFetch,
             online: () => online,
             initialForegrounded: AppState.currentState !== 'background' && AppState.currentState !== 'inactive',
         });

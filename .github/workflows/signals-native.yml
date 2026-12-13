@@ -85,7 +85,18 @@ jobs:
           timeout 120 adb -s emulator-5554 wait-for-device
           test "$(adb -s emulator-5554 get-state)" = device
           test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb -s emulator-5554 reverse tcp:8765 tcp:8765
+          adb -s emulator-5554 reverse tcp:8766 tcp:8766
+          python3 tests/native/signals-expo/redirect-fixture.py > "$RUNNER_TEMP/signals-redirect.log" 2>&1 &
+          fixture_pid=$!
+          trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8765/state >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8765/state >/dev/null
           maestro --device emulator-5554 test tests/native/signals-expo/flow.yaml
+          curl -fsS http://127.0.0.1:8765/state | python3 -c 'import json,sys; state=json.load(sys.stdin); expected={"control:8765":1,"control:8766":1,"redirect:307":1,"redirect:308":1}; assert state == expected, state; print("Native redirect isolation verified:", state)'
       - name: Upload verified Android SDK artifact
         uses: actions/upload-artifact@v7
         with:
@@ -146,7 +157,17 @@ jobs:
           test -x "$RUNNER_TEMP/maestro/bin/maestro"
           echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
       - name: Exercise iOS process restart and lifecycle
-        run: maestro --device "$SIGNALS_SIMULATOR" test tests/native/signals-expo/flow.yaml
+        run: |
+          python3 tests/native/signals-expo/redirect-fixture.py > "$RUNNER_TEMP/signals-redirect.log" 2>&1 &
+          fixture_pid=$!
+          trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8765/state >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8765/state >/dev/null
+          maestro --device "$SIGNALS_SIMULATOR" test tests/native/signals-expo/flow.yaml
+          curl -fsS http://127.0.0.1:8765/state | python3 -c 'import json,sys; state=json.load(sys.stdin); expected={"control:8765":1,"control:8766":1,"redirect:307":1,"redirect:308":1}; assert state == expected, state; print("Native redirect isolation verified:", state)'
       - name: Upload verified iOS SDK artifact
         uses: actions/upload-artifact@v7
         with:

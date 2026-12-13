@@ -112,7 +112,7 @@ async function initializeMobileSignals(options: MobileSignalsOptions, endpoint: 
         fetch: (input, init) => {
             const headers = new Headers(init?.headers);
             headers.set('Origin', endpoint.origin);
-            return options.fetch(input, { ...init, headers });
+            return options.fetch(input, { ...init, credentials: 'omit', headers });
         },
         identifier: options.identifier, now,
         online: options.online,
