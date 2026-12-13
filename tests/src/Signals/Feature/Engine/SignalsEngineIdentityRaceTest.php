@@ -311,7 +311,8 @@ it('serializes explicit same-grant merges of an established anonymous identity',
 });
 
 it('associates independently authorized grants concurrently without merging their identities', function (): void {
-    $property = TrackedProperty::query()->create(['name' => 'Independent device race', 'slug' => 'independent-device-race']);
+    $this->useEngine();
+    $property = $this->engineProperty('Independent device race');
     $propertyId = $property->id;
     $consents = app(ManageSignalConsent::class);
     $first = $consents->grant($propertyId, 'independent-first', ['analytics', 'identity_linkage'], CarbonImmutable::now()->addDay());

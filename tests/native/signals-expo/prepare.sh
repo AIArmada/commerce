@@ -8,8 +8,10 @@ npm install
 npx expo install expo-sqlite expo-secure-store expo-crypto expo-application expo-network
 mkdir -p sdk-source
 cp "$root"/packages/signals/resources/js/{mobile.ts,transport.js,transport.d.ts,expo.ts,package.json,tsconfig.json,build.mjs} sdk-source/
-(cd sdk-source && npm pack --pack-destination "$target")
-npm install --no-audit --no-fund "$target/aiarmada-signals-0.1.0.tgz"
+(cd sdk-source && npm pack --json --pack-destination "$target") > sdk-pack.json
+git -C "$root" rev-parse HEAD > sdk-source-revision.txt
+package_file="$(node -p 'JSON.parse(require("node:fs").readFileSync("sdk-pack.json", "utf8"))[0].filename')"
+npm install --no-audit --no-fund "$target/$package_file"
 rm -rf sdk-source
 cp "$root/tests/native/signals-expo/App.tsx" App.tsx
 node <<'NODE'
