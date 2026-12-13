@@ -6,6 +6,7 @@ use AIArmada\Commerce\Tests\Signals\SignalsEngineTestCase;
 use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Actions\IdentifySignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Api\IdentityLinkAdministration;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
@@ -288,4 +289,23 @@ it('denies a concurrent account claim from another live consent grant without mu
         ->and($identity->anonymous_id)->toBe('first-device')
         ->and($identity->anonymous_aliases ?? [])->toBe([])
         ->and($property->identities()->where('consent_id', $secondGrant->id)->count())->toBe(0);
+});
+
+it('serializes explicit same-grant merges of an established anonymous identity', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Explicit identity merge race');
+    $propertyId = $property->id;
+    $token = app(ManageSignalConsent::class)->grant($propertyId, 'merge-race-subject', ['analytics', 'identity_linkage'], CarbonImmutable::now()->addDay());
+    $account = app(IdentityLinkAdministration::class)->link($propertyId, 'merge-race-subject', $token, 'merge-race-account', 'first-device');
+    app(IdentifySignalIdentity::class)->handle($property, ['anonymous_id' => 'second-device', 'consent_token' => $token]);
+
+    $results = EngineRace::run([
+        'first' => static fn (): string => app(IdentityLinkAdministration::class)->link($propertyId, 'merge-race-subject', $token, 'merge-race-account', 'second-device'),
+        'second' => static fn (): string => app(IdentityLinkAdministration::class)->link($propertyId, 'merge-race-subject', $token, 'merge-race-account', 'second-device'),
+    ]);
+
+    expect($results['first'])->toBe($account)
+        ->and($results['second'])->toBe($account)
+        ->and(SignalIdentity::query()->where('tracked_property_id', $propertyId)->count())->toBe(1)
+        ->and(SignalIdentity::query()->findOrFail($account)->anonymous_aliases)->toBe(['second-device']);
 });

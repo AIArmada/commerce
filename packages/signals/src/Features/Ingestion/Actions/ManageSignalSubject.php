@@ -12,9 +12,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\SignalOwnershipGuard;
 use AIArmada\Signals\Features\Reporting\Api\InvalidatePropertyExports;
-use AIArmada\Signals\Features\Reporting\Api\RecordProjectionWork;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 final readonly class ManageSignalSubject
@@ -79,7 +77,7 @@ final readonly class ManageSignalSubject
                 'decided_at' => CarbonImmutable::now(), 'expires_at' => null,
             ]);
 
-            $this->markAffectedBuckets($property, $consent->id);
+            app(MarkSubjectProjectionWork::class)->handle($property, $consent->id);
 
             SignalInbox::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consent->id)->delete();
             SignalEvent::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consent->id)->delete();
@@ -87,36 +85,5 @@ final readonly class ManageSignalSubject
             SignalIdentity::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consent->id)->delete();
             app(InvalidatePropertyExports::class)->invalidate($property->id);
         });
-    }
-
-    private function markAffectedBuckets(TrackedProperty $property, string $consentId): void
-    {
-        $work = app(RecordProjectionWork::class);
-        $events = SignalEvent::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consentId)
-            ->selectRaw('MIN(occurred_at) AS representative_at')
-            ->groupByRaw("date_trunc('hour', occurred_at AT TIME ZONE 'UTC'), (occurred_at AT TIME ZONE ?)::date", [$property->timezone])
-            ->toBase();
-        $sessions = SignalSession::query()->forOwner()->where('tracked_property_id', $property->id)->where('consent_id', $consentId)
-            ->selectRaw('MIN(started_at) AS representative_at')
-            ->groupByRaw("date_trunc('hour', started_at AT TIME ZONE 'UTC'), (started_at AT TIME ZONE ?)::date", [$property->timezone])
-            ->toBase();
-
-        $items = [];
-
-        foreach ($events->union($sessions)->cursor() as $bucket) {
-            $items[] = [
-                'eventId' => (string) Str::uuid7(),
-                'propertyId' => $property->id,
-                'ownerType' => $property->owner_type,
-                'ownerId' => $property->owner_id === null ? null : (string) $property->owner_id,
-                'occurredAt' => CarbonImmutable::parse((string) $bucket->representative_at),
-                'sessionStartedAt' => null,
-                'sessionDelta' => 0,
-                'bouncedDelta' => 0,
-                'workKind' => 'rebuild',
-            ];
-        }
-
-        $work->appendBatch($items);
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\Signals\Exceptions\SignalConsentDenied;
+use AIArmada\Signals\Features\Ingestion\Actions\IdentifySignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalSubject;
 use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
@@ -12,9 +13,13 @@ use AIArmada\Signals\Features\Ingestion\Api\IdentityLinkAdministration;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
+use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
+use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
+use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 uses(SignalsTestCase::class);
 
@@ -211,4 +216,73 @@ it('discards a conflicting session observation before creating or updating its i
         ->and(SignalIdentity::query()->sole()->external_id)->toBeNull()
         ->and(SignalEvent::query()->count())->toBe(2)
         ->and(SignalInbox::query()->where('idempotency_key', 'conflict')->sole()->failure_code)->toBe('consent_unavailable');
+});
+
+it('merges an already observed anonymous installation only through a trusted same-grant link and reconciles projections', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Merge property', 'slug' => 'merge-property', 'timezone' => 'UTC']);
+    $consents = app(ManageSignalConsent::class);
+    $links = app(IdentityLinkAdministration::class);
+    $token = $consents->grant($property->id, 'merge-subject', ['analytics', 'identity_linkage'], CarbonImmutable::now()->addDay());
+    $account = $links->link($property->id, 'merge-subject', $token, 'merge-account', 'merge-web');
+
+    $events = [
+        ['event_name' => 'page_view', 'event_category' => 'page_view', 'idempotency_key' => 'merge-web-event', 'anonymous_id' => 'merge-web', 'session_identifier' => 'merge-web-session', 'consent_token' => $token],
+        ['event_name' => 'page_view', 'event_category' => 'page_view', 'idempotency_key' => 'merge-native-event', 'anonymous_id' => 'merge-native', 'session_identifier' => 'merge-native-session', 'consent_token' => $token],
+    ];
+    $this->postJson('/api/signals/collect/browser-batch', ['write_key' => $property->write_key, 'events' => $events])->assertAccepted();
+    expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(2);
+    $projection = app(ProcessSignalProjections::class);
+    $projection->run();
+
+    $anonymous = SignalIdentity::query()->where('anonymous_id', 'merge-native')->sole();
+    $eventIds = SignalEvent::query()->orderBy('id')->pluck('id')->all();
+    $sessionIds = SignalSession::query()->orderBy('id')->pluck('id')->all();
+    expect(SignalDailyMetric::query()->sole()->unique_visitors)->toBe(2);
+
+    expect(fn () => app(IdentifySignalIdentity::class)->handle($property, ['anonymous_id' => 'merge-native', 'external_id' => 'merge-account', 'consent_token' => $token]))->toThrow(SignalConsentDenied::class)
+        ->and(SignalIdentity::query()->count())->toBe(2);
+
+    expect(fn () => DB::transaction(function () use ($links, $property, $token, $account): void {
+        expect($links->link($property->id, 'merge-subject', $token, 'merge-account', 'merge-native'))->toBe($account);
+        expect(SignalIdentity::query()->count())->toBe(1);
+
+        throw new RuntimeException('rollback identity merge');
+    }))->toThrow(RuntimeException::class, 'rollback identity merge');
+    expect(SignalIdentity::query()->count())->toBe(2)
+        ->and(SignalEvent::query()->where('signal_identity_id', $anonymous->id)->count())->toBe(1);
+
+    expect($links->link($property->id, 'merge-subject', $token, 'merge-account', 'merge-native'))->toBe($account)
+        ->and($links->link($property->id, 'merge-subject', $token, 'merge-account', 'merge-native'))->toBe($account)
+        ->and(SignalIdentity::query()->count())->toBe(1)
+        ->and(SignalIdentity::query()->findOrFail($account)->anonymous_aliases)->toBe(['merge-native'])
+        ->and(SignalEvent::query()->where('signal_identity_id', $account)->count())->toBe(2)
+        ->and(SignalSession::query()->where('signal_identity_id', $account)->count())->toBe(2)
+        ->and(SignalEvent::query()->orderBy('id')->pluck('id')->all())->toBe($eventIds)
+        ->and(SignalSession::query()->orderBy('id')->pluck('id')->all())->toBe($sessionIds);
+
+    $projection->run();
+    $metric = SignalDailyMetric::query()->sole();
+    expect($metric->unique_visitors)->toBe(1)
+        ->and($metric->events)->toBe(2)
+        ->and($metric->sessions)->toBe(2);
+
+    $other = $links->link($property->id, 'merge-subject', $token, 'other-account', 'other-device');
+    expect(fn () => $links->link($property->id, 'merge-subject', $token, 'merge-account', 'other-device'))->toThrow(SignalConsentDenied::class)
+        ->and(SignalIdentity::query()->findOrFail($other)->external_id)->toBe('other-account');
+});
+
+it('refuses trusted merge alias overflow without moving the original identity or its observations', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Bounded merge', 'slug' => 'bounded-merge']);
+    $token = app(ManageSignalConsent::class)->grant($property->id, 'bounded-subject', ['analytics', 'identity_linkage'], CarbonImmutable::now()->addDay());
+    $links = app(IdentityLinkAdministration::class);
+    $account = $links->link($property->id, 'bounded-subject', $token, 'bounded-account', 'first-installation');
+
+    $aliases = array_map(static fn (int $index): string => 'alias-' . $index, range(1, 32));
+    SignalIdentity::query()->findOrFail($account)->update(['anonymous_aliases' => $aliases]);
+
+    $anonymous = app(IdentifySignalIdentity::class)->handle($property, ['anonymous_id' => 'excess-device', 'consent_token' => $token]);
+    expect(fn () => $links->link($property->id, 'bounded-subject', $token, 'bounded-account', 'excess-device'))->toThrow(SignalConsentDenied::class)
+        ->and(SignalIdentity::query()->count())->toBe(2)
+        ->and(SignalIdentity::query()->findOrFail($account)->anonymous_aliases)->toBe($aliases)
+        ->and($anonymous->fresh()->external_id)->toBeNull();
 });
