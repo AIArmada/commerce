@@ -54,6 +54,26 @@ final readonly class ManageSignalConsent implements ConsentAdministration
         return $this->decide($propertyId, $subject, 'withdrawn', [], null, null);
     }
 
+    public function withdrawSubject(string $subject): int
+    {
+        $owner = SignalOwnershipGuard::resolveOwnerOrFail('withdraw signal consent');
+        $properties = TrackedProperty::query()->withoutOwnerScope()
+            ->where('owner_type', $owner?->getMorphClass())
+            ->where('owner_id', $owner?->getKey());
+
+        return $properties->getModel()->getConnection()->transaction(function () use ($properties, $subject): int {
+            $withdrawn = 0;
+
+            foreach ($properties->orderBy('id')->pluck('id') as $propertyId) {
+                if ($this->withdraw((string) $propertyId, $subject)) {
+                    $withdrawn++;
+                }
+            }
+
+            return $withdrawn;
+        });
+    }
+
     public function expire(string $propertyId, string $subject): void
     {
         $this->decide($propertyId, $subject, 'expired', [], null, null);

@@ -12,4 +12,6 @@ interface ConsentAdministration
     public function grant(string $propertyId, string $subject, array $purposes, CarbonImmutable $expiresAt): string;
 
     public function withdraw(string $propertyId, string $subject): bool;
+
+    public function withdrawSubject(string $subject): int;
 }

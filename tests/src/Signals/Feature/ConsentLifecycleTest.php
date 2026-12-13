@@ -385,3 +385,30 @@ it('withdraws an existing subject once without materializing absent grants and r
         ->and($read->revision($property->id, $second))->toBeString()
         ->and(SignalConsent::query()->count())->toBe(2);
 });
+
+it('withdraws a subject across active and inactive properties without touching other owners or creating grants', function (): void {
+    $first = consentProperty('withdraw-subject-first');
+    $second = consentProperty('withdraw-subject-second');
+    $empty = consentProperty('withdraw-subject-empty');
+    $admin = app(ConsentAdministration::class);
+    $read = app(ConsentRead::class);
+    $expires = CarbonImmutable::now()->addDay();
+    $firstToken = $admin->grant($first->id, 'device', ['analytics'], $expires);
+    $secondToken = $admin->grant($second->id, 'device', ['analytics'], $expires);
+    $peerToken = $admin->grant($first->id, 'peer', ['analytics'], $expires);
+    $second->update(['is_active' => false]);
+
+    $other = User::query()->create(['name' => 'Other', 'email' => 'withdraw-subject-other@example.test', 'password' => 'secret']);
+    OwnerContext::withOwner($other, function () use ($admin): void {
+        expect($admin->withdrawSubject('device'))->toBe(0);
+    });
+
+    expect($admin->withdrawSubject('device'))->toBe(2)
+        ->and($admin->withdrawSubject('device'))->toBe(0)
+        ->and(SignalConsent::query()->where('tracked_property_id', $empty->id)->count())->toBe(0)
+        ->and($read->revision($first->id, $firstToken))->toBeNull()
+        ->and($read->revision($first->id, $peerToken))->toBeString();
+    $second->update(['is_active' => true]);
+    expect($read->revision($second->id, $secondToken))->toBeNull()
+        ->and(SignalConsent::query()->where('status', 'withdrawn')->count())->toBe(2);
+});
