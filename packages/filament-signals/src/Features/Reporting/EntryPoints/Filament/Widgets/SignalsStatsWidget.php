@@ -27,12 +27,12 @@ final class SignalsStatsWidget extends StatsOverviewWidget
 
     protected int | string | array $columnSpan = 'full';
 
-    protected function getHeading(): ?string
+    protected function getHeading(): string
     {
         return 'Performance overview';
     }
 
-    protected function getDescription(): ?string
+    protected function getDescription(): string
     {
         $scope = DashboardScope::fromFilters($this->pageFilters);
 
@@ -76,7 +76,7 @@ final class SignalsStatsWidget extends StatsOverviewWidget
                 ->description('Sessions with a recorded bounce marker')
                 ->color('warning'),
             Stat::make('Engaged Sessions', number_format($summary['engaged_sessions']))
-                ->description(number_format($summary['engagement_rate'], 2) . '% engagement rate' . $this->change($summary['sessions'] > 0 ? $summary['engagement_rate'] : null, ($previous['sessions'] ?? 0) > 0 ? ($previous['engagement_rate'] ?? null) : null, $scope->compare, true))
+                ->description(number_format($summary['engagement_rate'], 2) . '% engagement rate' . $this->change($summary['sessions'] > 0 ? $summary['engagement_rate'] : null, ($previous['sessions'] ?? 0) > 0 ? $previous['engagement_rate'] : null, $scope->compare, true))
                 ->color('success'),
             Stat::make('Conversion Rate', $summary['conversion_rate'] === null ? 'Unavailable' : number_format($summary['conversion_rate'], 2) . '%')
                 ->description($summary['conversion_rate'] === null ? $distinctUnavailable : 'Distinct converted visitors divided by distinct visitors' . $this->change($summary['visitors'] === 0 ? null : $summary['conversion_rate'], ($previous['visitors'] ?? 0) > 0 ? ($previous['conversion_rate'] ?? null) : null, $scope->compare, true))

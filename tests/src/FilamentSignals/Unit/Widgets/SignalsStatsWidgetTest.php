@@ -21,6 +21,7 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyActor;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use Carbon\CarbonImmutable;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 uses(FilamentSignalsTestCase::class);
 
@@ -304,8 +305,7 @@ it('renders stats and chart data for the current owner', function (): void {
         ->and($comparison['datasets'][2]['data'])->toBe([null]);
 
     expect(fn () => DashboardScope::fromFilters(['property' => $propertyB->id]))
-        ->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
-
+        ->toThrow(HttpException::class);
 });
 
 it('registers the pending alerts widget on the dashboard', function (): void {
