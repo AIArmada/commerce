@@ -85,6 +85,7 @@ it('recognizes the paid amount once across started, completed, and paid', functi
     $owner = User::query()->firstOrFail();
     $property = revenueTestProperty();
     $session = revenueTestSession($owner, 24900);
+    $session->forceFill(['completed_at' => Carbon::now()])->save();
     $order = revenueTestOrder($owner, 24900);
 
     $started = app(CheckoutSignalRecorder::class)->recordStarted($session);

@@ -113,3 +113,22 @@ it('suppresses disabled order recordings before mandatory source reads without a
     expect(app(OrderSignalRecorder::class)->recordPaid($order, 'txn-suppressed-1', 'chip', 1000, now()->toIso8601String()))->toBeNull()
         ->and(app(OrderSignalRecorder::class)->recordRefunded($order, 'refund-suppressed-1', 1000, now()->toIso8601String()))->toBeNull();
 });
+
+it('requires the authoritative checkout occurrence timestamps instead of an update timestamp', function (): void {
+    $owner = User::query()->firstOrFail();
+    $property = recordingTestProperty();
+    $session = recordingTestSession($owner);
+    $recorder = app(CheckoutSignalRecorder::class);
+
+    expect(fn () => $recorder->recordCompleted($session))->toThrow(InvalidArgumentException::class)
+        ->and($property->events()->count())->toBe(0);
+
+    $completedAt = Carbon::now()->subMinute();
+    $session->forceFill(['completed_at' => $completedAt])->save();
+
+    $started = $recorder->recordStarted($session);
+    $completed = $recorder->recordCompleted($session);
+
+    expect($started?->occurred_at->getTimestamp())->toBe($session->created_at->getTimestamp())
+        ->and($completed?->occurred_at->getTimestamp())->toBe($completedAt->getTimestamp());
+});

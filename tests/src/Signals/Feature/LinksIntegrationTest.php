@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsLinksProducerTestCase;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Links\Actions\RecordLinkClick;
 use AIArmada\Links\Events\LinkClicked;
 use AIArmada\Links\Models\Link;
 use AIArmada\Links\Models\LinkClick;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\Recorders\LinkSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
@@ -155,4 +157,45 @@ it('records actual link clicks only with live consent and rolls back source and 
     $consent->withdraw($property->id, 'link-subject');
     $record->handle($link, ['user_agent' => 'Mozilla/5.0']);
     expect($link->clicks()->count())->toBe(3)->and($property->events()->count())->toBe(1);
+});
+
+it('rejects unrelated links, mismatched owners and modified click references before recording', function (): void {
+    $property = createLinksIntegrationProperty();
+    [$link, $click] = createLinksIntegrationClick();
+    [$otherLink] = createLinksIntegrationClick();
+    $otherOwner = User::query()->create([
+        'name' => 'Other Link Owner',
+        'email' => 'other-link-owner@example.com',
+        'password' => 'secret',
+    ]);
+
+    $otherOwnerLink = OwnerContext::withOwner($otherOwner, fn (): Link => Link::query()->create([
+        'name' => 'Other owner link',
+        'slug' => 'other-owner-link',
+        'destination_url' => 'https://merchant.example/catalog',
+        'owner_type' => $otherOwner->getMorphClass(),
+        'owner_id' => $otherOwner->getKey(),
+    ]));
+
+    Event::dispatch(new LinkClicked($otherLink, $click));
+    Event::dispatch(new LinkClicked($otherOwnerLink, $click));
+
+    expect($property->events()->count())->toBe(0);
+
+    $recorder = app(LinkSignalRecorder::class);
+    $changed = clone $click;
+    $changed->owner_id = $otherOwner->getKey();
+
+    expect(fn () => $recorder->recordClicked($link, $changed))->toThrow(InvalidArgumentException::class);
+
+    $changed = clone $click;
+    $changed->occurred_at = null;
+
+    expect(fn () => $recorder->recordClicked($link, $changed))->toThrow(InvalidArgumentException::class)
+        ->and($property->events()->count())->toBe(0);
+
+    Event::dispatch(new LinkClicked($link, $click));
+
+    expect($property->events()->sole()->source_event_id)->toBe($click->id)
+        ->and($property->events()->sole()->occurred_at->getTimestamp())->toBe($click->occurred_at->getTimestamp());
 });
