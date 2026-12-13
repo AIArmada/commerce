@@ -149,8 +149,7 @@ final readonly class ReadSubjectExplorer implements SubjectExplorerRead
      */
     private function events(Builder $query, AnalyticsQuery $scope): Builder
     {
-        return $this->segments->applyToEventQuery(ReportDateRange::apply($query, 'occurred_at', $scope->from, $scope->until)
-            ->whereNotIn('event_name', ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll']), $scope->segmentId);
+        return $this->segments->applyToEventQuery(ReportDateRange::apply($query, 'occurred_at', $scope->from, $scope->until), $scope->segmentId);
     }
 
     /**

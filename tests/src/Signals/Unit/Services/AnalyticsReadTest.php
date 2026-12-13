@@ -6,13 +6,17 @@ use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
+use AIArmada\Signals\Features\Ingestion\Api\EventMetric;
+use AIArmada\Signals\Features\Ingestion\Api\EventMetricQuery;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Queries\SignalSegmentReportFilter;
 use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
+use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
 use Carbon\CarbonImmutable;
 
 uses(SignalsTestCase::class);
@@ -264,4 +268,34 @@ it('reopens a saved navigation metric query without mixing metrics, releases or 
         ->and($values['v1'])->toBe(200.0)
         ->and($values['v2'])->toBe(500.0)
         ->and($read->query($saved->previousPeriod())['rows'])->toBe([]);
+});
+
+it('keeps experience observations out of ordinary report membership and alert metrics', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Private report membership', 'slug' => 'private-report-membership']);
+    $now = CarbonImmutable::now();
+    $identity = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'anonymous_id' => 'private-map-visitor', 'first_seen_at' => $now, 'last_seen_at' => $now]);
+    $session = SignalSession::query()->create(['tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id, 'session_identifier' => 'private-map-session', 'started_at' => $now]);
+
+    foreach (['custom.engagement.heatmap_click', 'page_view'] as $name) {
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id,
+            'signal_session_id' => $session->id, 'event_name' => $name, 'event_category' => 'engagement',
+            'occurred_at' => $now->subMinute(), 'path' => '/private-map',
+        ]);
+    }
+
+    $segment = SignalSegment::query()->create([
+        'name' => 'Private observation', 'slug' => 'private-observation',
+        'conditions' => [['field' => 'event_name', 'operator' => 'equals', 'value' => 'custom.engagement.heatmap_click']],
+    ]);
+
+    $filter = app(SignalSegmentReportFilter::class);
+    $metric = app(EventMetricQuery::class);
+
+    expect($filter->applyToEventQuery(SignalEvent::query(), null)->pluck('event_name')->all())->toBe(['page_view'])
+        ->and($filter->applyToEventQuery(SignalEvent::query(), $segment->id)->count())->toBe(0)
+        ->and($filter->applyToSessionQuery(SignalSession::query(), $segment->id)->count())->toBe(0)
+        ->and($filter->applyToIdentityQuery(SignalIdentity::query(), $segment->id)->count())->toBe(0)
+        ->and($metric->value(new EventMetric('event_count', $property->id, 10, ['event_names' => ['custom.engagement.heatmap_click']], null, $now)))->toBe(0.0)
+        ->and($metric->value(new EventMetric('event_count', $property->id, 10, [], null, $now)))->toBe(1.0);
 });

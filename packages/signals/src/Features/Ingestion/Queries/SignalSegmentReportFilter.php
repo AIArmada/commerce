@@ -26,6 +26,7 @@ final class SignalSegmentReportFilter
      */
     public function applyToEventQuery(Builder $query, ?string $signalSegmentId): Builder
     {
+        $query->whereNotIn('event_name', SignalEvent::EXPERIENCE_RECORDING_EVENTS);
         $segment = $this->configuration->segment($signalSegmentId);
 
         if ($signalSegmentId !== null && $signalSegmentId !== '' && $segment === null) {
@@ -64,7 +65,7 @@ final class SignalSegmentReportFilter
         }
 
         return $query->whereHas('events', function (Builder $eventQuery) use ($segment): void {
-            $this->conditionQueryService->apply($eventQuery, $segment->conditions, $segment->matchType);
+            $this->conditionQueryService->apply($eventQuery->whereNotIn('event_name', SignalEvent::EXPERIENCE_RECORDING_EVENTS), $segment->conditions, $segment->matchType);
         });
     }
 
@@ -89,7 +90,7 @@ final class SignalSegmentReportFilter
         }
 
         return $query->whereHas('events', function (Builder $eventQuery) use ($segment): void {
-            $this->conditionQueryService->apply($eventQuery, $segment->conditions, $segment->matchType);
+            $this->conditionQueryService->apply($eventQuery->whereNotIn('event_name', SignalEvent::EXPERIENCE_RECORDING_EVENTS), $segment->conditions, $segment->matchType);
         });
     }
 
@@ -107,7 +108,7 @@ final class SignalSegmentReportFilter
             SignalEvent::query()->forOwner()
                 ->where('occurred_at', '>=', $now->subDays($segment->lookbackDays)->toIso8601String())
                 ->where('occurred_at', '<', $now->toIso8601String())
-                ->whereNotIn('event_name', ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll']),
+                ->whereNotIn('event_name', SignalEvent::EXPERIENCE_RECORDING_EVENTS),
             $segment->conditions,
             $segment->matchType,
         )->select(['tracked_property_id', 'owner_type', 'owner_id', 'consent_id'])

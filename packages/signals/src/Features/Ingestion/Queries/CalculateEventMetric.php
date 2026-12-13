@@ -183,6 +183,7 @@ final readonly class CalculateEventMetric implements EventMetricQuery
 
         return SignalEvent::query()
             ->forOwner()
+            ->whereNotIn('event_name', SignalEvent::EXPERIENCE_RECORDING_EVENTS)
             ->when(
                 filled($rule->trackedPropertyId),
                 fn (Builder $query): Builder => $query->where('tracked_property_id', $rule->trackedPropertyId)

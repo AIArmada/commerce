@@ -48,16 +48,15 @@ final readonly class ReadAnalytics implements AnalyticsRead
         }
 
         $property = $specification->propertyId === null ? null : TrackedProperty::query()->forOwner()->whereKey($specification->propertyId)->firstOrFail();
-        $query = $this->segments->applyToEventQuery(SignalEvent::query()->forOwner(), $specification->segmentId);
+        $heatmap = in_array('heatmap_cell', $specification->dimensions, true) || in_array('scroll_depth', $specification->dimensions, true);
+        $query = SignalEvent::query()->forOwner();
+
+        if (! $heatmap) {
+            $query = $this->segments->applyToEventQuery($query, $specification->segmentId);
+        }
 
         if ($property !== null) {
             $query->where('tracked_property_id', $property->id);
-        }
-
-        $heatmap = in_array('heatmap_cell', $specification->dimensions, true) || in_array('scroll_depth', $specification->dimensions, true);
-
-        if (! $heatmap) {
-            $query->whereNotIn('event_name', ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll']);
         }
 
         if ($specification->eventNames !== []) {

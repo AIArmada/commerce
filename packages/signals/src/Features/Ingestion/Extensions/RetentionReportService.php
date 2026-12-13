@@ -148,6 +148,7 @@ final class RetentionReportService implements ReportInterface, RetentionReportRe
             );
 
         $events = SignalEvent::query()
+            ->whereNotIn('event_name', SignalEvent::EXPERIENCE_RECORDING_EVENTS)
             ->select(['signal_identity_id', 'tracked_property_id', 'owner_type', 'owner_id', 'occurred_at', 'event_name'])
             ->toBase();
 
