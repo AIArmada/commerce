@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Commerce\Tests\FilamentSignals;
 
+use AIArmada\Commerce\Tests\FilamentSignals\Fixtures\SignalsPanelUser;
 use AIArmada\Commerce\Tests\FilamentSignals\Fixtures\SignalsTestPanelProvider;
 use BladeUI\Heroicons\BladeHeroiconsServiceProvider;
 use BladeUI\Icons\BladeIconsServiceProvider;
@@ -13,6 +14,13 @@ use Filament\Widgets\WidgetsServiceProvider;
 
 abstract class FilamentSignalsPanelTestCase extends FilamentSignalsTestCase
 {
+    protected function defineEnvironment($app): void
+    {
+        parent::defineEnvironment($app);
+
+        $app['config']->set('auth.providers.users.model', SignalsPanelUser::class);
+    }
+
     protected function getPackageProviders($app): array
     {
         return [

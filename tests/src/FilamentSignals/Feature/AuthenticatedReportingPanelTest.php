@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\FilamentSignals\FilamentSignalsPanelTestCase;
-use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\Commerce\Tests\FilamentSignals\Fixtures\SignalsPanelUser;
+use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\DataHealth;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\EventExplorer;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\ReportOperations;
@@ -18,10 +20,12 @@ use Livewire\Livewire;
 uses(FilamentSignalsPanelTestCase::class);
 
 it('renders the authenticated reporting panel and guided data rather than only invoking page methods', function (): void {
-    $owner = User::query()->firstOrFail();
+    $owner = SignalsPanelUser::query()->firstOrFail();
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($owner));
     $this->actingAs($owner);
     Filament::setCurrentPanel(Filament::getPanel('signals-test'));
     Gate::define('signal-report.view', static fn (): bool => true);
+    Gate::define('tracked-property.viewAny', static fn (): bool => true);
     Gate::define('signal-report.export', static fn (): bool => true);
     Gate::define('signal-report.schedule', static fn (): bool => true);
     config()->set('signals.http.exports_enabled', true);
