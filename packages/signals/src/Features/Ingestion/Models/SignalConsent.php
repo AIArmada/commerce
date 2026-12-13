@@ -144,7 +144,7 @@ final class SignalConsent extends Model
             return $purposes;
         }
 
-        $purposes = $this->purposes;
+        $purposes = $this->getAttribute('purposes');
 
         return is_array($purposes) ? array_values(array_filter($purposes, 'is_string')) : [];
     }

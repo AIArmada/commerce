@@ -204,6 +204,7 @@ final readonly class ProcessSignalInbox
 
                 $owner = OwnerContext::fromTypeAndId($property->owner_type, $property->owner_id);
 
+                /** @var array{results: list<array{status: 'processed'|'discarded'|'quarantined'|'skipped'|'retried', receipt_id: string}>, contended_actors: array<string, array{consent_id: string, anonymous_id: string}>} $batchOutcome */
                 $batchOutcome = OwnerContext::withOwner($owner, function () use ($property, $proofs, $rows, &$candidate, &$createdEvents): array {
                     return LockedSignalContext::runDeferredBatch(
                         $this->consent,
@@ -217,7 +218,8 @@ final readonly class ProcessSignalInbox
                 });
 
                 return [
-                    ...$batchOutcome,
+                    'results' => $batchOutcome['results'],
+                    'contended_actors' => $batchOutcome['contended_actors'],
                     'exhausted' => $rows->count() < $limit,
                 ];
             }, 3);
@@ -631,9 +633,8 @@ final readonly class ProcessSignalInbox
                     $sessionWasBounced = ! $sessionCreatedNow && $sessionPool['by_id'][$sessionId]['bounced_at'] !== null;
                 }
 
-                $sessionState = $sessionId !== null ? $sessionPool['by_id'][$sessionId] : null;
-
-                if ($sessionState !== null && $sessionId !== null) {
+                if ($sessionId !== null) {
+                    $sessionState = $sessionPool['by_id'][$sessionId];
                     $isNonHeartbeat = $eventName !== 'custom.engagement.active';
 
                     if ($sessionCreatedNow) {
@@ -1503,7 +1504,7 @@ final readonly class ProcessSignalInbox
         }
 
         $columns = array_values(array_intersect(array_keys($columnTypes), [...array_keys($dirtyColumns), 'updated_at']));
-        $grammar = $connection->getQueryGrammar();
+        $grammar = $connection->table($table)->getGrammar();
         $quotedTable = $grammar->wrapTable($table);
         $valueTuples = [];
         $bindings = [];

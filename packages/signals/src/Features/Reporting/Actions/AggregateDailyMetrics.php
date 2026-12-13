@@ -763,7 +763,7 @@ final readonly class AggregateDailyMetrics
 
         if ($completed !== []) {
             SignalProjectionWork::query()->forOwner()
-                ->whereKey(array_map(static fn (object $row): string => (string) $row->id, $completed))
+                ->whereKey(array_column($completed, 'id'))
                 ->delete();
         }
     }
@@ -816,7 +816,7 @@ final readonly class AggregateDailyMetrics
 
         if ($completed !== []) {
             SignalProjectionWork::query()->forOwner()
-                ->whereKey(array_map(static fn (object $row): string => (string) $row->id, $completed))
+                ->whereKey(array_column($completed, 'id'))
                 ->delete();
         }
     }

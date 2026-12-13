@@ -151,7 +151,7 @@ final readonly class ReadSignalConsent implements ConsentRead
             if (! array_key_exists($proof->consentId, $resolvedById)) {
                 $grant = $rows->get($proof->consentId);
                 $revision = $grant instanceof SignalConsent && $grant->allows('analytics', $now) ? $grant->revision() : null;
-                $resolvedById[$proof->consentId] = $revision !== null && $grant instanceof SignalConsent ? [$grant, $revision] : null;
+                $resolvedById[$proof->consentId] = $revision !== null ? [$grant, $revision] : null;
             }
 
             $entry = $resolvedById[$proof->consentId];
