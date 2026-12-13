@@ -42,6 +42,20 @@ class Handler(BaseHTTPRequestHandler):
         if not valid:
             self.send_json(400, {})
             return
+        if self.path == "/seed-cookie" and port == 8765:
+            with lock:
+                hits["seed-cookie"] += 1
+            body = json.dumps({"ok": True}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Set-Cookie", "signals_probe=synthetic-cookie; Path=/; HttpOnly")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if self.headers.get("Cookie"):
+            with lock:
+                hits["cookie-leak"] += 1
         if self.path == "/control":
             with lock:
                 hits[f"control:{port}"] += 1

@@ -15,6 +15,8 @@ async function verifyNativeRedirectPolicy() {
     const source = 'http://127.0.0.1:8765';
     const target = 'http://127.0.0.1:8766';
     const request = { method: 'POST', credentials: 'omit' as const, redirect: 'error' as const, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ consent_token: 'synthetic-native-probe' }) };
+    const seeded = await expoFetch(source + '/seed-cookie', { ...request, credentials: 'include' });
+    assert(seeded.status === 200 && (await seeded.json()).ok === true, 'native cookie probe is reachable');
     for (const origin of [source, target]) {
         const response = await expoFetch(origin + '/control', request);
         assert(response.status === 200 && (await response.json()).ok === true, 'native redirect fixture is reachable');

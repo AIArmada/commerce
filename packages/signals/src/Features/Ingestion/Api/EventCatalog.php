@@ -91,6 +91,7 @@ final class EventCatalog
         $definitions = $this->definitions();
         ksort($definitions, SORT_STRING);
         $lines = ['export interface SignalsClientEvents {'];
+        $mobileLines = ['export interface SignalsMobileClientEvents {'];
 
         foreach ($definitions as $name => $definition) {
             if (! is_array($definition) || ! is_array($definition['sources'] ?? null) || ! in_array('browser', $definition['sources'], true)) {
@@ -123,12 +124,70 @@ final class EventCatalog
             }
 
             $lines[] = '    ' . json_encode($name, JSON_THROW_ON_ERROR) . ': ' . $fieldsType . ';';
+
+            if (($definition['closed'] ?? false) === true) {
+                $mobileType = $this->mobileClientType($name, $rules);
+                if ($mobileType !== null) {
+                    $mobileLines[] = '    ' . json_encode($name, JSON_THROW_ON_ERROR) . ': ' . $mobileType . ';';
+                }
+            }
         }
 
         $lines[] = '}';
         $lines[] = 'export type SignalsClientEventName = keyof SignalsClientEvents;';
+        $mobileLines[] = '}';
+        $mobileLines[] = 'export type SignalsMobileClientEventName = keyof SignalsMobileClientEvents;';
 
-        return implode("\n", $lines) . "\n";
+        return implode("\n", [...$lines, ...$mobileLines]) . "\n";
+    }
+
+    /** @param array<string, array<string, mixed>> $rules */
+    private function mobileClientType(string $name, array $rules): ?string
+    {
+        if (preg_match('/\Acustom\.[a-zA-Z0-9._-]{1,128}\z/', $name) !== 1
+            || str_starts_with($name, 'custom.mobile.') || str_starts_with($name, 'custom.engagement.') || str_starts_with($name, 'custom.performance.')) {
+            return null;
+        }
+
+        $fields = [];
+        $requiredCount = 0;
+
+        foreach ($rules as $key => $rule) {
+            $required = ($rule['required'] ?? false) === true;
+            if (in_array($key, ['client_origin', 'client_platform', 'client_family', 'client_transport', 'app_version', 'app_build'], true)) {
+                if (($rule['type'] ?? null) !== 'string' || ($rule['sensitivity'] ?? null) !== 'analytics') {
+                    return null;
+                }
+
+                continue;
+            }
+
+            $type = match ($rule['type'] ?? null) {
+                'string' => 'string',
+                'integer', 'number' => 'number',
+                'boolean' => 'boolean',
+                default => null,
+            };
+
+            if ($type === null || ($rule['sensitivity'] ?? null) === 'prohibited'
+                || preg_match('/\A[A-Za-z0-9._-]{1,64}\z/', $key) !== 1
+                || preg_match('/(?:password|secret|token|credential|email|phone|address|latitude|longitude|authorization|cookie|user.?id|account.?id|device.?id|advertis|search.?term|query|url)/i', $key) === 1) {
+                if ($required) {
+                    return null;
+                }
+
+                continue;
+            }
+
+            $requiredCount += $required ? 1 : 0;
+            $fields[] = json_encode($key, JSON_THROW_ON_ERROR) . ($required ? ': ' : '?: ') . $type;
+        }
+
+        if ($requiredCount > 16) {
+            return null;
+        }
+
+        return $fields === [] ? 'Record<string, never>' : '{ ' . implode('; ', $fields) . ' }';
     }
 
     /** @param array<string, mixed> $properties */

@@ -201,3 +201,26 @@ it('treats equivalent config and runtime declarations as identical without widen
             'result_count' => ['type' => 'integer', 'sensitivity' => 'analytics', 'required' => true],
         ]]))->toThrow(InvalidArgumentException::class);
 });
+
+it('generates a native custom-event type projection without advertising unsupported browser payloads', function (): void {
+    $catalog = app(EventCatalog::class);
+    $catalog->register('feature', ['browser'], [
+        'custom.supported' => [
+            'result_count' => ['type' => 'integer', 'sensitivity' => 'analytics', 'required' => true],
+            'details' => ['type' => 'object', 'sensitivity' => 'analytics'],
+            'query' => ['type' => 'string', 'sensitivity' => 'analytics'],
+        ],
+        'custom.unsupported' => ['details' => ['type' => 'object', 'sensitivity' => 'analytics', 'required' => true]],
+        'feature.browser' => [],
+        'custom.engagement.special' => [],
+    ]);
+
+    $types = $catalog->clientTypes();
+    $mobileTypes = explode('export interface SignalsMobileClientEvents {', $types)[1];
+    expect($types)->toContain('"custom.unsupported": { "details": Record<string, unknown> };')
+        ->and($mobileTypes)->toContain('"custom.supported": { "result_count": number };')
+        ->and($mobileTypes)->not->toContain('"custom.unsupported":')
+        ->and($mobileTypes)->not->toContain('"feature.browser":')
+        ->and($mobileTypes)->not->toContain('"custom.engagement.special":')
+        ->and($mobileTypes)->not->toContain('"query"');
+});

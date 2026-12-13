@@ -96,7 +96,7 @@ jobs:
           done
           curl -fsS http://127.0.0.1:8765/state >/dev/null
           maestro --device emulator-5554 test tests/native/signals-expo/flow.yaml
-          curl -fsS http://127.0.0.1:8765/state | python3 -c 'import json,sys; state=json.load(sys.stdin); expected={"control:8765":1,"control:8766":1,"redirect:301":1,"redirect:302":1,"redirect:303":1,"redirect:307":1,"redirect:308":1}; assert state == expected, state; print("Native redirect isolation verified:", state)'
+          curl -fsS http://127.0.0.1:8765/state | python3 -c 'import json,sys; state=json.load(sys.stdin); expected={"seed-cookie":1,"control:8765":1,"control:8766":1,"redirect:301":1,"redirect:302":1,"redirect:303":1,"redirect:307":1,"redirect:308":1}; assert state == expected, state; print("Native redirect isolation verified:", state)'
       - name: Upload verified Android SDK artifact
         uses: actions/upload-artifact@v7
         with:
@@ -176,7 +176,7 @@ jobs:
           done
           curl -fsS http://127.0.0.1:8765/state >/dev/null
           maestro --device "$SIGNALS_SIMULATOR" test tests/native/signals-expo/flow.yaml
-          curl -fsS http://127.0.0.1:8765/state | python3 -c 'import json,sys; state=json.load(sys.stdin); expected={"control:8765":1,"control:8766":1,"redirect:301":1,"redirect:302":1,"redirect:303":1,"redirect:307":1,"redirect:308":1}; assert state == expected, state; print("Native redirect isolation verified:", state)'
+          curl -fsS http://127.0.0.1:8765/state | python3 -c 'import json,sys; state=json.load(sys.stdin); expected={"seed-cookie":1,"control:8765":1,"control:8766":1,"redirect:301":1,"redirect:302":1,"redirect:303":1,"redirect:307":1,"redirect:308":1}; assert state == expected, state; print("Native redirect isolation verified:", state)'
       - name: Upload verified iOS SDK artifact
         uses: actions/upload-artifact@v7
         with:

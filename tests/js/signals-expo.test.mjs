@@ -72,6 +72,7 @@ const modules = {
 globalThis.__signalsExpoTestModules = modules;
 const hooks = registerHooks({
     resolve(specifier, context, nextResolve) {
+        if (specifier === './mobile.js' && context.parentURL?.endsWith('/packages/signals/resources/js/expo.ts')) return nextResolve('./mobile.ts', context);
         if (!Object.hasOwn(modules, specifier)) return nextResolve(specifier, context);
         const source = Object.keys(modules[specifier]).map(key =>
             'export const ' + key + ' = globalThis.__signalsExpoTestModules[' + JSON.stringify(specifier) + '][' + JSON.stringify(key) + '];'
