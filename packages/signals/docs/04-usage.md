@@ -41,7 +41,7 @@ Base path is `signals.http.prefix` (default `api/signals`).
 
 ### Durable batch ingestion
 
-Use POST /api/signals/collect/browser-batch for browser observations and POST /api/signals/collect/server-batch for signed trusted outcomes. The latter requires the same timestamp and HMAC authentication as the single trusted outcome endpoint. Sign the exact JSON request bytes; use a fresh timestamp/signature for transport retries, but preserve each event's original idempotency key and consent grant. Browser events cannot contribute monetary outcomes.
+Use POST /api/signals/collect/browser-batch for browser observations and POST /api/signals/collect/server-batch for signed trusted outcomes. The latter requires the same timestamp and HMAC authentication as the single trusted outcome endpoint. Send JSON without any query parameters. Sign the exact JSON request bytes; use a fresh timestamp/signature for transport retries, but preserve each event's original idempotency key and consent grant. Browser events cannot contribute monetary outcomes.
 
 Example browser body:
 
@@ -172,7 +172,7 @@ Collect limits live in `signals.ingestion.browser` (full table in `03-configurat
 
 `POST /api/signals/collect/server-outcome`
 
-Server outcomes require `X-Signals-Timestamp` and `X-Signals-Signature` headers. The signature is lowercase hexadecimal HMAC-SHA256 over `{timestamp}.{raw-json-body}` using `SIGNALS_INGESTION_SECRET` (the env var behind `signals.ingestion.trusted.secret`). Prefixing the signature with `sha256=` is supported. Timestamps outside the configured replay window and repeated signatures are rejected.
+Server outcomes require `X-Signals-Timestamp` and `X-Signals-Signature` headers. The signature is lowercase hexadecimal HMAC-SHA256 over `{timestamp}.{raw-json-body}` using `SIGNALS_INGESTION_SECRET` (the env var behind `signals.ingestion.trusted.secret`). Prefixing the signature with `sha256=` is supported. Timestamps outside the configured replay window and repeated signatures are rejected. Both trusted endpoints reject query parameters and non-JSON input before authentication; existing body-size bounds apply before signature hashing and replay reservation.
 
 ```json
 {

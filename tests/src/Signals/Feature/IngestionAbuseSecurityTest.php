@@ -188,7 +188,7 @@ it('applies the public abuse validator to identify and geolocation payloads', fu
 });
 
 it('puts all public collect endpoints behind the named throttle', function (): void {
-    foreach (['identify', 'browser-event', 'pageview', 'geo'] as $endpoint) {
+    foreach (['identify', 'browser-event', 'browser-batch', 'pageview', 'geo'] as $endpoint) {
         expect(Route::getRoutes()->getByName('signals.collect.' . $endpoint)?->gatherMiddleware())
             ->toContain('throttle:signals-collect');
     }
@@ -282,4 +282,47 @@ it('uses the default cache store when the limiter store is blank', function (): 
 
     expect($store->reserve($timestamp, $signature, 600))->toBeTrue()
         ->and($store->reserve($timestamp, $signature, 600))->toBeFalse();
+});
+
+it('rejects unsigned query parameters on both trusted routes before reserving their signature', function (): void {
+    $property = createSecureSignalsProperty($this, 'signed-body-only');
+    $secret = 'signed-body-only-secret';
+    config()->set('signals.ingestion.trusted.secret', $secret);
+    $event = [
+        'event_name' => 'order.paid', 'event_category' => 'conversion',
+        'idempotency_key' => 'signed-body-payment', 'transaction_id' => 'signed-body-payment',
+        'revenue_minor' => 100, 'currency' => 'MYR',
+    ];
+
+    foreach (['server-outcome', 'server-batch'] as $endpoint) {
+        $payload = $endpoint === 'server-batch'
+            ? ['write_key' => $property->write_key, 'events' => [$event]]
+            : ['write_key' => $property->write_key, ...$event];
+        $body = json_encode($payload, JSON_THROW_ON_ERROR);
+        $timestamp = (string) time();
+        $headers = [
+            'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_SIGNALS_TIMESTAMP' => $timestamp,
+            'HTTP_X_SIGNALS_SIGNATURE' => hash_hmac('sha256', $timestamp . '.' . $body, $secret),
+        ];
+        $uri = '/api/signals/collect/' . $endpoint;
+
+        $this->call('POST', $uri . '?revenue_minor=999999', [], [], [], $headers, $body)->assertUnprocessable();
+        $this->call('POST', $uri, [], [], [], $headers, $body)->assertAccepted();
+    }
+
+    expect(SignalEvent::query()->withoutOwnerScope()->sum('revenue_minor'))->toEqual(100);
+});
+
+it('rejects oversized trusted bodies before performing signature verification', function (): void {
+    config()->set('signals.ingestion.trusted.secret', 'body-limit-secret');
+    config()->set('signals.ingestion.trusted.max_bytes', 1024);
+    config()->set('signals.ingestion.batch.max_bytes', 1024);
+    $body = json_encode(['oversized' => str_repeat('x', 2048)], JSON_THROW_ON_ERROR);
+
+    foreach (['server-outcome', 'server-batch'] as $endpoint) {
+        $this->call('POST', '/api/signals/collect/' . $endpoint, [], [], [], [
+            'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json',
+        ], $body)->assertUnprocessable();
+    }
 });

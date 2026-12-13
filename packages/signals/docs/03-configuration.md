@@ -134,7 +134,7 @@ The four public collect routes (`identify`, `browser-event`, `pageview`, and `ge
 
 Browser payloads remain lenient at the parsing boundary because they are untrusted and may be sent by older clients. Trusted server-side commerce recorders use strict required-field extraction and throw when a required upstream field is absent, preventing silent zero-value metrics after an upstream contract changes.
 
-The `write_key` must travel in the JSON request body. Keys sent through the query string are rejected on every collect route so credentials never land in access logs.
+The `write_key` must travel in the JSON request body. Keys sent through the query string are rejected on every collect route. Trusted routes reject all query parameters: signature authentication covers the exact JSON body, not URL input. Clients must never put credentials in URLs, including rejected requests that a host may log.
 
 ## Reporting
 
