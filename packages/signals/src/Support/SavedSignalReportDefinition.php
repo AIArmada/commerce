@@ -600,7 +600,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param array<string, mixed> $settings
+     * @param  array<string, mixed>  $settings
      * @return array<string, mixed>
      */
     private static function normalizeExplorerSettings(array $settings): array

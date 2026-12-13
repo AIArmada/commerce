@@ -703,7 +703,7 @@ test('actual voucher application and removal preserve distinct consented source 
         'starts_at' => now()->subDay(),
         'expires_at' => now()->addMonth(),
     ]);
-    $cart = new \AIArmada\Cart\Cart((new InMemoryStorage)->withOwner($owner), 'voucher-producer', events: null);
+    $cart = new AIArmada\Cart\Cart((new InMemoryStorage)->withOwner($owner), 'voucher-producer', events: null);
     $cart->add('sku-voucher', 'Voucher item', 1000, 1);
     $consent = app(ManageSignalConsent::class);
 
