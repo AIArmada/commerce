@@ -11,11 +11,16 @@
                         @if (isset($widget['error']))
                             <p role="alert" class="text-sm text-warning-600">{{ $widget['error'] }}</p>
                         @else
+                            <p class="text-sm text-gray-500">{{ \AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerPresets::describe($widget['settings']) }}</p>
+                            @if ($widget['comparison'] !== null)
+                                <p class="my-2 text-sm font-medium">Observed change: {{ $widget['comparison']['delta'] > 0 ? '+' : '' }}{{ $widget['comparison']['delta'] }} (selected metric units)</p>
+                            @endif
                             @foreach (['current' => 'Current period', 'previous' => 'Previous period'] as $period => $label)
                                 @if ($widget[$period] !== null)
                                     @php($result = $widget[$period])
                                     <h4 class="mt-2 text-sm font-medium">{{ $label }} {{ $result['currency'] ? '(' . $result['currency'] . ')' : '' }}</h4>
                                     @if ($result['truncated'])<p class="text-xs text-warning-600">Group limit reached.</p>@endif
+                                    @include('filament-signals::partials.analytics-visualization', ['result' => $result])
                                     <div class="overflow-x-auto">
                                         <table class="w-full text-sm">
                                             @forelse ($result['rows'] as $row)

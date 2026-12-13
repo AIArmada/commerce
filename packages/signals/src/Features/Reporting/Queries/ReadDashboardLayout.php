@@ -10,6 +10,7 @@ use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Reporting\Api\DashboardLayoutRead;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Features\Reporting\Models\SignalDashboard;
+use AIArmada\Signals\Support\AnalyticsComparison;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -66,7 +67,15 @@ final readonly class ReadDashboardLayout implements DashboardLayoutRead
 
             try {
                 $query = AnalyticsQuery::fromSettings($from, $until, $row['property_id'], $row['segment_id'], $report->normalizedSettings());
-                $result[] = [...$row, 'current' => $this->analytics->query($query), 'previous' => $widget['compare'] ? $this->analytics->query($query->previousPeriod()) : null];
+                $current = $this->analytics->query($query);
+                $previous = $widget['compare'] ? $this->analytics->query($query->previousPeriod()) : null;
+                $result[] = [
+                    ...$row,
+                    'settings' => $query->settings(),
+                    'current' => $current,
+                    'previous' => $previous,
+                    'comparison' => $previous === null ? null : AnalyticsComparison::summarize($query, $current, $previous),
+                ];
             } catch (InvalidArgumentException | ModelNotFoundException) {
                 $result[] = [...$row, 'error' => 'This report cannot run with the current filters.'];
             }

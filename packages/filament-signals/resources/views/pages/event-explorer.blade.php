@@ -3,29 +3,17 @@
     <x-filament::section>
         <div class="space-y-4">
             <p class="text-sm text-gray-500">{{ $this->dateFrom }} – {{ $this->dateTo }}. Results use retained event observations.</p>
+            <p class="text-sm font-medium">{{ $this->metricDescription() }}@if ($result['currency']) · {{ $result['currency'] }} @endif</p>
+            @if ($this->presetDescription() !== null)
+                <p class="text-sm text-gray-500">{{ $this->presetDescription() }}</p>
+            @endif
             @if (isset($result['error']))
                 <p role="alert" class="text-sm text-danger-600">{{ $result['error'] }}</p>
             @else
                 @if ($result['truncated'])
                     <p role="status" class="text-sm text-warning-600">Only the configured number of groups is shown. Narrow the filters or raise the result limit.</p>
                 @endif
-                @if ($result['rows'] !== [] && array_keys($result['rows'][0]['dimensions']) === ['heatmap_cell'] && ! $result['truncated'])
-                    @php($cells = collect($result['rows'])->mapWithKeys(fn ($row) => [(int) $row['dimensions']['heatmap_cell'] => (int) $row['value']]))
-                    @php($maximum = max(1, $cells->max() ?? 0))
-                    <div class="space-y-2">
-                        <h3 class="font-medium">Viewport click distribution</h3>
-                        <p class="text-sm text-gray-500">Top-left to bottom-right. Blank cells have no publishable observations; each shown cell has at least five distinct currently consenting subjects.</p>
-                        <div class="grid grid-cols-10 gap-1" role="img" aria-label="10 by 10 viewport click distribution; exact counts in the table below">
-                            @foreach (range(0, 99) as $cell)
-                                @php($count = $cells->get($cell))
-                                <div class="flex aspect-square items-center justify-center rounded border border-gray-200 text-xs dark:border-gray-700"
-                                     style="background-color: rgba(14, 165, 233, {{ $count === null ? 0 : 0.15 + 0.85 * $count / $maximum }})"
-                                     title="Cell {{ $cell }}: {{ $count ?? 'not shown' }}">{{ $count ?? '' }}</div>
-                            @endforeach
-                        </div>
-                    </div>
-                @endif
-                @include('filament-signals::partials.explorer-breakdown', ['result' => $result])
+                @include('filament-signals::partials.analytics-visualization', ['result' => $result])
                 <div class="overflow-x-auto">
                     <table class="w-full divide-y divide-gray-200 text-sm dark:divide-white/10">
                         <thead><tr><th class="p-3 text-left">Breakdown</th><th class="p-3 text-right">Value</th></tr></thead>

@@ -6,6 +6,7 @@ namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages
 
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerFields;
+use AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerPresets;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
@@ -13,8 +14,10 @@ use AIArmada\Signals\Support\AnalyticsComparison;
 use AIArmada\Signals\Support\AnalyticsCsv;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
 use Filament\Support\Icons\Heroicon;
 use InvalidArgumentException;
+use Livewire\Attributes\Url;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class EventExplorer extends ReportPage
@@ -34,6 +37,29 @@ final class EventExplorer extends ReportPage
 
     public bool $comparePreviousPeriod = false;
 
+    #[Url]
+    public string $preset = '';
+
+    public function updatedSavedReportId(): void
+    {
+        $this->preset = '';
+        parent::updatedSavedReportId();
+    }
+
+    public function metricDescription(): string
+    {
+        return ExplorerPresets::describe($this->settings());
+    }
+
+    public function presetDescription(): ?string
+    {
+        if ($this->savedReportId !== '' || ExplorerPresets::settings($this->preset) === null) {
+            return null;
+        }
+
+        return ExplorerPresets::definitions()[$this->preset]['description'] ?? null;
+    }
+
     protected function savedReportType(): string
     {
         return 'event_explorer';
@@ -48,6 +74,18 @@ final class EventExplorer extends ReportPage
     {
         return [
             ...parent::getHeaderActions(),
+            Action::make('guidedReport')
+                ->label('Choose a guided report')
+                ->schema([Select::make('preset')->label('Business question')->options(ExplorerPresets::availableOptions())->searchable()->required()])
+                ->fillForm(['preset' => $this->preset])
+                ->action(function (array $data): void {
+                    abort_unless(static::canAccess(), 403);
+                    $preset = $data['preset'] ?? null;
+                    abort_unless(is_string($preset) && ExplorerPresets::settings($preset) !== null, 422);
+                    $this->savedReportId = '';
+                    $this->preset = $preset;
+                    $this->explorerSettings = [];
+                }),
             Action::make('comparePreviousPeriod')->label(fn (): string => $this->comparePreviousPeriod ? 'Hide comparison' : 'Compare previous period')->action(function (): void {
                 $this->comparePreviousPeriod = ! $this->comparePreviousPeriod;
             }),
@@ -59,6 +97,7 @@ final class EventExplorer extends ReportPage
                 ->fillForm($this->settings())
                 ->action(function (array $data): void {
                     $this->savedReportId = '';
+                    $this->preset = '';
                     $this->explorerSettings = $data;
                 }),
         ];
@@ -67,7 +106,7 @@ final class EventExplorer extends ReportPage
     /** @return array<string, mixed> */
     private function settings(): array
     {
-        return app(ReportConfiguration::class)->savedReport($this->savedReportType(), $this->savedReportId)->settings ?? $this->explorerSettings;
+        return app(ReportConfiguration::class)->savedReport($this->savedReportType(), $this->savedReportId)->settings ?? ExplorerPresets::settings($this->preset) ?? $this->explorerSettings;
     }
 
     /** @return array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null, error?: string} */

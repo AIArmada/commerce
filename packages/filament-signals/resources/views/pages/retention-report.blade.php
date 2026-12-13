@@ -42,6 +42,8 @@
             @endforeach
         </div>
 
+        @include('filament-signals::partials.retention-matrix', ['summary' => $summary, 'rows' => $rows])
+
         <x-filament::section>
             <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-gray-200 text-sm dark:divide-white/10">

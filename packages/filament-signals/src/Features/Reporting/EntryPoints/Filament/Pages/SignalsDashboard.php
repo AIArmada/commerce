@@ -8,9 +8,11 @@ use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentSignals\Features\Alerts\Api\AlertDashboardWidgets;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Widgets\EventTrendWidget;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Widgets\SignalsStatsWidget;
+use AIArmada\FilamentSignals\Features\Reporting\Support\DashboardScope;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use BackedEnum;
 use Carbon\CarbonImmutable;
+use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Toggle;
@@ -69,6 +71,37 @@ final class SignalsDashboard extends Dashboard
             DatePicker::make('to')->label('To')->default(fn (): string => CarbonImmutable::now()->toDateString())->required(),
             Toggle::make('compare')->label('Compare previous period')->default(true),
         ]);
+    }
+
+    protected function getHeaderActions(): array
+    {
+        $actions = [];
+
+        foreach ([
+            'conversion_funnel' => ['label' => 'Investigate conversion', 'page' => ConversionFunnelReport::class],
+            'acquisition' => ['label' => 'Investigate acquisition', 'page' => AcquisitionReport::class],
+            'retention' => ['label' => 'Investigate retention', 'page' => RetentionReport::class],
+            'event_explorer' => ['label' => 'Explore more metrics', 'page' => EventExplorer::class],
+        ] as $key => $report) {
+            if (! config('filament-signals.features.' . $key, true) || ! $report['page']::canAccess()) {
+                continue;
+            }
+
+            $actions[] = Action::make($key)
+                ->label($report['label'])
+                ->outlined()
+                ->url(function () use ($report): string {
+                    $scope = DashboardScope::fromFilters($this->filters);
+
+                    return $report['page']::getUrl([
+                        'trackedPropertyId' => $scope->property ?? '',
+                        'dateFrom' => $scope->from->toDateString(),
+                        'dateTo' => $scope->to->toDateString(),
+                    ]);
+                });
+        }
+
+        return $actions;
     }
 
     public function getColumns(): array

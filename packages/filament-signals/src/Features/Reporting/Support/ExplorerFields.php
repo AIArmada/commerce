@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Reporting\Support;
 
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
+use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
 use AIArmada\Signals\Support\SignalCondition;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -21,7 +22,7 @@ final class ExplorerFields
         $options = self::options(...);
 
         return [
-            TagsInput::make($prefix . 'event_names')->label('Event names')->helperText('Leave empty for all events. Event ratio: enter numerator event, then denominator event; omit event name/category breakdowns.'),
+            TagsInput::make($prefix . 'event_names')->label('Event names')->suggestions(fn (): array => array_keys(app(EventCatalog::class)->definitions()))->helperText('Leave empty for all events. Event ratio: enter numerator event, then denominator event; omit event name/category breakdowns.'),
             Select::make($prefix . 'metric')->options($options(AnalyticsQuery::METRICS))->default('count')->required()->helperText('Frequency is events per visitor. DAU/WAU and DAU/MAU require a single property, no breakdown, and exactly 7 or 30 days respectively.'),
             TextInput::make($prefix . 'field')->maxLength(255)->helperText('For distinct or numeric metrics only, e.g. properties.duration.'),
             Select::make($prefix . 'dimensions')->multiple()->options($options(AnalyticsQuery::DIMENSIONS))->default(['event_name'])->maxItems(2),

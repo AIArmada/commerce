@@ -125,3 +125,7 @@ General Live Activity returns a bounded event projection without account/session
 ### Custom dashboards
 
 Use Custom Dashboards to arrange existing saved Event Explorer reports, choose widget widths and comparisons, and apply a shared date/property/segment filter. The dashboard management actions require `signal-dashboard.manage` as well as `signal-report.view`; viewing uses `signal-report.view`. Each widget links to Event Explorer for deeper analysis. All persisted layouts are owner-scoped; source reports remain authoritative.
+
+### Guided analytics and visual reports
+
+Choose a guided report in Event Explorer for acquisition, content, commerce, mobile, performance, engagement, search or geography. Presets are validated AnalyticsQuery specifications, not additional calculators. The technical editor suggests declared event names from the catalog, and the existing saved-report editor remains available for reusable definitions. Descriptions identify observation counts, distinct-group caveats and metric units. The executive dashboard links to scoped reports with the active date/property selection. Funnel bars and the cohort matrix use the exact report values; unobservable retention remains unavailable. Custom dashboards render scalar KPIs, chronological daily trends, privacy-safe click grids or breakdown charts alongside exact values and supported additive comparisons. Missing daily observations are gaps rather than zero. Monetary numeric queries report minor units and retain currency boundaries.

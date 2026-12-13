@@ -50,6 +50,8 @@
             @endif
         </div>
 
+        @include('filament-signals::partials.funnel-visualization', ['stages' => $stages])
+
         <x-filament::section>
             <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-gray-200 text-sm dark:divide-white/10">
