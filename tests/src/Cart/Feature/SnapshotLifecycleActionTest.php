@@ -11,6 +11,7 @@ use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshotItem;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
 uses(RefreshDatabase::class);
@@ -105,4 +106,38 @@ it('rolls back snapshot item transfers when a later transfer is vetoed', functio
         ->toThrow(RuntimeException::class, 'Cart item transfer was cancelled.')
         ->and($first->fresh()->cart_id)->toBe($source->id)
         ->and($second->fresh()->cart_id)->toBe($source->id);
+});
+
+it('does not publish checkout or abandonment transitions rolled back by an outer transaction', function (): void {
+    config(['cart.owner.enabled' => false]);
+    Event::fake([CartCheckoutStarted::class, CartAbandoned::class]);
+
+    $pending = CartSnapshot::factory()->create(['checkout_started_at' => null]);
+    $stale = CartSnapshot::factory()->create([
+        'items_count' => 1,
+        'quantity' => 1,
+        'checkout_started_at' => now()->subHour(),
+        'checkout_abandoned_at' => null,
+        'last_activity_at' => now()->subHour(),
+    ]);
+    $cutoff = CarbonImmutable::now()->subMinutes(30);
+
+    expect(fn () => DB::transaction(function () use ($pending, $stale, $cutoff): void {
+        app(StartCartCheckout::class)->execute($pending);
+        expect(app(CartAbandonmentMarker::class)->execute((string) $stale->getKey(), $cutoff))->toBeTrue();
+        Event::assertNotDispatched(CartCheckoutStarted::class);
+        Event::assertNotDispatched(CartAbandoned::class);
+
+        throw new RuntimeException('rollback lifecycle transitions');
+    }))->toThrow(RuntimeException::class, 'rollback lifecycle transitions');
+
+    expect($pending->fresh()->checkout_started_at)->toBeNull()
+        ->and($stale->fresh()->checkout_abandoned_at)->toBeNull();
+    Event::assertNotDispatched(CartCheckoutStarted::class);
+    Event::assertNotDispatched(CartAbandoned::class);
+
+    app(StartCartCheckout::class)->execute($pending);
+    expect(app(CartAbandonmentMarker::class)->execute((string) $stale->getKey(), $cutoff))->toBeTrue();
+    Event::assertDispatchedTimes(CartCheckoutStarted::class, 1);
+    Event::assertDispatchedTimes(CartAbandoned::class, 1);
 });

@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\Cart\Events;
 
 use AIArmada\Cart\Data\CartSnapshotData;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-final readonly class CartAbandoned
+final readonly class CartAbandoned implements ShouldDispatchAfterCommit
 {
     public function __construct(
         public string $sourceEventId,
