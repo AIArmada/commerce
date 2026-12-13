@@ -10,6 +10,7 @@ use AIArmada\Orders\Contracts\OrderPaymentLifecycle;
 use AIArmada\Orders\Enums\PaymentStatus;
 use AIArmada\Orders\Events\OrderFulfillmentRequired;
 use AIArmada\Orders\Events\OrderPaid;
+use AIArmada\Orders\Events\OrderPaymentRecorded;
 use AIArmada\Orders\Events\OrderProcessingStarted;
 use AIArmada\Orders\Exceptions\OrderNotAwaitingPayment;
 use AIArmada\Orders\Exceptions\PaymentIdentityConflict;
@@ -136,6 +137,8 @@ final class PaymentConfirmed extends Transition
             $transactionId = $this->transactionId;
             $gateway = $this->gateway;
             $amount = $this->amount;
+
+            event(new OrderPaymentRecorded($order, $transactionId, $gateway, $amount, $paidAt->toIso8601String()));
 
             $this->afterCommitInOwner($order, static function () use ($order, $transactionId, $gateway, $amount, $paidAt, $outboxIds, $isSettlingPayment): void {
                 event(new OrderPaid($order, $transactionId, $gateway, $amount, $paidAt->toIso8601String(), $isSettlingPayment));

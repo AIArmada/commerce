@@ -8,6 +8,7 @@ use AIArmada\Orders\Contracts\OrderPaymentLifecycle;
 use AIArmada\Orders\Enums\PaymentStatus;
 use AIArmada\Orders\Enums\RefundStatus;
 use AIArmada\Orders\Events\OrderRefunded;
+use AIArmada\Orders\Events\OrderRefundRecorded;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Models\OrderRefund;
 use AIArmada\Orders\Support\AssertsOrderOwnerBoundary;
@@ -115,6 +116,8 @@ final class RefundCompleted extends Transition
                 app(OrderPaymentLifecycle::class)->markRefunded((string) $lockedOrder->getKey());
                 $lockedOrder->refresh();
             }
+
+            event(new OrderRefundRecorded($lockedOrder, $amount, $lockedRefund->reason, (string) $lockedRefund->getKey(), $refundedAt->toIso8601String()));
 
             $event = new OrderRefunded(
                 $lockedOrder,

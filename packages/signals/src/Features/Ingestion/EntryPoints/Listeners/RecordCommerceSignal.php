@@ -251,6 +251,10 @@ final class RecordCommerceSignal
             throw new InvalidArgumentException('Trusted financial signal requires an order model.');
         }
 
+        if ($value->getConnection() !== DB::connection()) {
+            throw new InvalidArgumentException('Transactional financial signals require the same database connection as the source order.');
+        }
+
         $attributes = $value->getAttributes();
         $eventAttributes = get_object_vars($event);
 

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Signals\SignalsEngineTestCase;
-use AIArmada\Orders\Events\OrderPaid;
+use AIArmada\Orders\Events\OrderPaymentRecorded;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Signals\Exceptions\CommerceSignalRecordingFailed;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -88,7 +88,7 @@ it('retries the host transaction when recording hits a serialization failure', f
 
     $laterRan = false;
 
-    Event::listen(OrderPaid::class, function () use (&$laterRan): void {
+    Event::listen(OrderPaymentRecorded::class, function () use (&$laterRan): void {
         $laterRan = true;
     });
 
@@ -106,7 +106,7 @@ it('retries the host transaction when recording hits a serialization failure', f
             ]);
         }
 
-        Event::dispatch(new OrderPaid($order, 'txn-engine-retry-1', 'stripe', 5000, now()->toIso8601String()));
+        Event::dispatch(new OrderPaymentRecorded($order, 'txn-engine-retry-1', 'stripe', 5000, now()->toIso8601String()));
     }, 3);
 
     $events = SignalEvent::query()->withoutOwnerScope()->where('tracked_property_id', $propertyId)->get();
@@ -170,11 +170,11 @@ it('reports once and continues when recording retries are exhausted without an o
 
     $laterRan = false;
 
-    Event::listen(OrderPaid::class, function () use (&$laterRan): void {
+    Event::listen(OrderPaymentRecorded::class, function () use (&$laterRan): void {
         $laterRan = true;
     });
 
-    Event::dispatch(new OrderPaid($order, 'txn-engine-exhaust-1', 'stripe', 5000, now()->toIso8601String()));
+    Event::dispatch(new OrderPaymentRecorded($order, 'txn-engine-exhaust-1', 'stripe', 5000, now()->toIso8601String()));
 
     $reported = app(ExceptionHandler::class)->reported;
 

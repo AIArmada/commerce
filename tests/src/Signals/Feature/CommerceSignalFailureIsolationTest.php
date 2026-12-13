@@ -17,7 +17,7 @@ use AIArmada\Commerce\Tests\Support\PostgresTestDatabase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
-use AIArmada\Orders\Events\OrderPaid;
+use AIArmada\Orders\Events\OrderPaymentRecorded;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Signals\Exceptions\CommerceSignalRecordingFailed;
 use AIArmada\Signals\Exceptions\CommerceSignalTransactionControlFailed;
@@ -366,11 +366,11 @@ function createFailingAlertRule(TrackedProperty $property): void
 it('reports mapping-phase failures without touching the recorder', function (): void {
     $laterRan = false;
 
-    Event::listen(OrderPaid::class, function () use (&$laterRan): void {
+    Event::listen(OrderPaymentRecorded::class, function () use (&$laterRan): void {
         $laterRan = true;
     });
 
-    Event::dispatch(new OrderPaid(new Order, '', 'stripe', 100, now()->toIso8601String()));
+    Event::dispatch(new OrderPaymentRecorded(new Order, '', 'stripe', 100, now()->toIso8601String()));
 
     $failures = reportedFailures();
 
@@ -378,7 +378,7 @@ it('reports mapping-phase failures without touching the recorder', function (): 
         ->and($failures)->toHaveCount(1)
         ->and($failures[0])->toBeInstanceOf(CommerceSignalRecordingFailed::class)
         ->and($failures[0]->context())->toMatchArray([
-            'source_event_class' => OrderPaid::class,
+            'source_event_class' => OrderPaymentRecorded::class,
             'recorder_method' => 'recordOrderPaid',
             'phase' => 'mapping',
             'integration' => 'orders',
@@ -563,7 +563,7 @@ it('rolls back recording-side writes and restores context when enrichment fails 
     $entryLevel = DB::transactionLevel();
     $laterRan = false;
 
-    Event::listen(OrderPaid::class, function () use (&$laterRan): void {
+    Event::listen(OrderPaymentRecorded::class, function () use (&$laterRan): void {
         $laterRan = true;
     });
 
@@ -574,7 +574,7 @@ it('rolls back recording-side writes and restores context when enrichment fails 
             'password' => 'secret',
         ]);
 
-        Event::dispatch(new OrderPaid($order, 'txn-marker-1', 'stripe', 5000, now()->toIso8601String()));
+        Event::dispatch(new OrderPaymentRecorded($order, 'txn-marker-1', 'stripe', 5000, now()->toIso8601String()));
     });
 
     $failures = reportedFailures();
@@ -629,13 +629,13 @@ it('refuses to swallow a failure after the connection is replaced mid-attempt', 
 
     try {
         DB::transaction(function () use ($order): void {
-            Event::dispatch(new OrderPaid($order, 'txn-disc-1', 'stripe', 5000, now()->toIso8601String()));
+            Event::dispatch(new OrderPaymentRecorded($order, 'txn-disc-1', 'stripe', 5000, now()->toIso8601String()));
         });
 
         $this->fail('The listener should have refused to swallow the failure.');
     } catch (CommerceSignalRecordingFailed $e) {
         expect($e->context())->toMatchArray([
-            'source_event_class' => OrderPaid::class,
+            'source_event_class' => OrderPaymentRecorded::class,
             'recorder_method' => 'recordOrderPaid',
             'phase' => 'recording',
         ])->and($e->context())->toHaveKeys([
@@ -772,7 +772,7 @@ it('propagates marked transaction-control failures unreported inside an outer tr
                 'password' => 'secret',
             ]);
 
-            Event::dispatch(new OrderPaid(isolationOrder(User::query()->firstOrFail()), 'txn-marker-outer-1', 'stripe', 5000, now()->toIso8601String()));
+            Event::dispatch(new OrderPaymentRecorded(isolationOrder(User::query()->firstOrFail()), 'txn-marker-outer-1', 'stripe', 5000, now()->toIso8601String()));
         });
 
         $this->fail('The marked failure should have propagated.');
@@ -816,12 +816,12 @@ it('propagates marked failures unreported without an outer transaction', functio
 
     $laterRan = false;
 
-    Event::listen(OrderPaid::class, function () use (&$laterRan): void {
+    Event::listen(OrderPaymentRecorded::class, function () use (&$laterRan): void {
         $laterRan = true;
     });
 
     try {
-        Event::dispatch(new OrderPaid(isolationOrder($owner), 'txn-marker-no-outer-1', 'stripe', 5000, now()->toIso8601String()));
+        Event::dispatch(new OrderPaymentRecorded(isolationOrder($owner), 'txn-marker-no-outer-1', 'stripe', 5000, now()->toIso8601String()));
 
         $this->fail('The marked failure should have propagated.');
     } catch (CommerceSignalTransactionControlFailed $e) {
@@ -866,7 +866,7 @@ it('retries the host transaction without intermediate reports on concurrency', f
 
     $laterRan = false;
 
-    Event::listen(OrderPaid::class, function () use (&$laterRan): void {
+    Event::listen(OrderPaymentRecorded::class, function () use (&$laterRan): void {
         $laterRan = true;
     });
 
@@ -875,7 +875,7 @@ it('retries the host transaction without intermediate reports on concurrency', f
     DB::transaction(function () use ($owner, &$attempts): void {
         $attempts++;
 
-        Event::dispatch(new OrderPaid(isolationOrder($owner), 'txn-conc-retry-1', 'stripe', 5000, now()->toIso8601String()));
+        Event::dispatch(new OrderPaymentRecorded(isolationOrder($owner), 'txn-conc-retry-1', 'stripe', 5000, now()->toIso8601String()));
     }, 3);
 
     expect($attempts)->toBe(2)
@@ -908,11 +908,11 @@ it('reports once and continues when no-outer retries are exhausted', function ()
 
     $laterRan = false;
 
-    Event::listen(OrderPaid::class, function () use (&$laterRan): void {
+    Event::listen(OrderPaymentRecorded::class, function () use (&$laterRan): void {
         $laterRan = true;
     });
 
-    Event::dispatch(new OrderPaid(isolationOrder($owner), 'txn-exhaust-1', 'stripe', 5000, now()->toIso8601String()));
+    Event::dispatch(new OrderPaymentRecorded(isolationOrder($owner), 'txn-exhaust-1', 'stripe', 5000, now()->toIso8601String()));
 
     $failures = reportedFailures();
 
@@ -953,7 +953,7 @@ it('marks deeper savepoint creation failures and propagates them unreported', fu
 
     try {
         DB::transaction(function () use ($owner): void {
-            Event::dispatch(new OrderPaid(isolationOrder($owner), 'txn-sp-create-1', 'stripe', 5000, now()->toIso8601String()));
+            Event::dispatch(new OrderPaymentRecorded(isolationOrder($owner), 'txn-sp-create-1', 'stripe', 5000, now()->toIso8601String()));
         });
 
         $this->fail('The savepoint failure should have propagated.');
@@ -990,7 +990,7 @@ it('marks recording commit failures when server state diverges', function (): vo
     });
 
     try {
-        Event::dispatch(new OrderPaid(isolationOrder($owner), 'txn-commit-diverge-1', 'stripe', 5000, now()->toIso8601String()));
+        Event::dispatch(new OrderPaymentRecorded(isolationOrder($owner), 'txn-commit-diverge-1', 'stripe', 5000, now()->toIso8601String()));
 
         $this->fail('The commit failure should have propagated.');
     } catch (CommerceSignalTransactionControlFailed $e) {
@@ -1039,7 +1039,7 @@ it('propagates listener rollback failures raw when the savepoint is gone', funct
 
     try {
         DB::transaction(function () use ($owner): void {
-            Event::dispatch(new OrderPaid(isolationOrder($owner), 'txn-rb-cascade-1', 'stripe', 5000, now()->toIso8601String()));
+            Event::dispatch(new OrderPaymentRecorded(isolationOrder($owner), 'txn-rb-cascade-1', 'stripe', 5000, now()->toIso8601String()));
         });
 
         $this->fail('The rollback failure should have propagated.');
@@ -1083,7 +1083,7 @@ it('propagates listener savepoint creation failures raw and unreported', functio
 
     try {
         DB::transaction(function () use ($owner): void {
-            Event::dispatch(new OrderPaid(isolationOrder($owner), 'txn-lsp-1', 'stripe', 5000, now()->toIso8601String()));
+            Event::dispatch(new OrderPaymentRecorded(isolationOrder($owner), 'txn-lsp-1', 'stripe', 5000, now()->toIso8601String()));
         });
 
         $this->fail('The savepoint failure should have propagated.');
@@ -1127,7 +1127,7 @@ it('propagates control-originated lost connections unreported without an outer t
     app()->instance('growth.signal_event_property_enricher', $probe);
 
     try {
-        Event::dispatch(new OrderPaid(isolationOrder($owner), 'txn-marker-lost-no-outer-1', 'stripe', 5000, now()->toIso8601String()));
+        Event::dispatch(new OrderPaymentRecorded(isolationOrder($owner), 'txn-marker-lost-no-outer-1', 'stripe', 5000, now()->toIso8601String()));
 
         $this->fail('The marked failure should have propagated.');
     } catch (CommerceSignalTransactionControlFailed $e) {
@@ -1223,7 +1223,7 @@ it('marks a lost connection thrown from rollback during ingestion', function ():
     DB::connection()->setPdo($spy);
 
     try {
-        Event::dispatch(new OrderPaid(isolationOrder($owner), 'txn-lost-rollback-1', 'stripe', 5000, now()->toIso8601String()));
+        Event::dispatch(new OrderPaymentRecorded(isolationOrder($owner), 'txn-lost-rollback-1', 'stripe', 5000, now()->toIso8601String()));
 
         $this->fail('The marked failure should have propagated.');
     } catch (CommerceSignalTransactionControlFailed $e) {
@@ -1359,12 +1359,12 @@ it('detects a released connection replaced with matching nesting and presence', 
             $order = isolationOrder($owner);
             $order->setRelation('owner', $owner);
 
-            OwnerContext::withOwner($owner, fn (): mixed => Event::dispatch(new OrderPaid($order, 'txn-replaced-conn-1', 'stripe', 5000, now()->toIso8601String())));
+            OwnerContext::withOwner($owner, fn (): mixed => Event::dispatch(new OrderPaymentRecorded($order, 'txn-replaced-conn-1', 'stripe', 5000, now()->toIso8601String())));
 
             $this->fail('The listener should have refused to swallow the failure.');
         } catch (CommerceSignalRecordingFailed $e) {
             expect($e->context())->toMatchArray([
-                'source_event_class' => OrderPaid::class,
+                'source_event_class' => OrderPaymentRecorded::class,
                 'recorder_method' => 'recordOrderPaid',
                 'phase' => 'recording',
                 'entry_transaction_level' => 0,
@@ -1447,12 +1447,12 @@ it('detects a replaced connection inside an outer transaction by instance', func
             $order = isolationOrder($owner);
             $order->setRelation('owner', $owner);
 
-            OwnerContext::withOwner($owner, fn (): mixed => Event::dispatch(new OrderPaid($order, 'txn-replaced-outer-conn-1', 'stripe', 5000, now()->toIso8601String())));
+            OwnerContext::withOwner($owner, fn (): mixed => Event::dispatch(new OrderPaymentRecorded($order, 'txn-replaced-outer-conn-1', 'stripe', 5000, now()->toIso8601String())));
 
             $this->fail('The listener should have refused to swallow the failure.');
         } catch (CommerceSignalRecordingFailed $e) {
             expect($e->context())->toMatchArray([
-                'source_event_class' => OrderPaid::class,
+                'source_event_class' => OrderPaymentRecorded::class,
                 'recorder_method' => 'recordOrderPaid',
                 'phase' => 'recording',
                 'entry_transaction_level' => 1,
@@ -1508,7 +1508,7 @@ it('propagates lost connections raw and unreported inside an outer transaction',
 
     try {
         DB::transaction(function () use ($owner): void {
-            Event::dispatch(new OrderPaid(isolationOrder($owner), 'txn-lost-1', 'stripe', 5000, now()->toIso8601String()));
+            Event::dispatch(new OrderPaymentRecorded(isolationOrder($owner), 'txn-lost-1', 'stripe', 5000, now()->toIso8601String()));
         });
 
         $this->fail('The lost connection should have propagated.');

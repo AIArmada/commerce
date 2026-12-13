@@ -127,7 +127,7 @@ final class SignalEventMap
                 'method' => 'recordCheckoutCompleted',
                 'arguments' => [['property' => 'session', 'type' => 'model']],
             ],
-            'AIArmada\\Orders\\Events\\OrderPaid' => [
+            'AIArmada\\Orders\\Events\\OrderPaymentRecorded' => [
                 'integration' => 'orders', 'enabled' => true, 'flag' => 'listen_for_paid', 'flag_default' => true,
                 'method' => 'recordOrderPaid',
                 'arguments' => [
@@ -138,7 +138,7 @@ final class SignalEventMap
                     ['property' => 'occurredAt', 'type' => 'required_scalar'],
                 ],
             ],
-            'AIArmada\\Orders\\Events\\OrderRefunded' => [
+            'AIArmada\\Orders\\Events\\OrderRefundRecorded' => [
                 'integration' => 'orders', 'enabled' => true, 'flag' => 'listen_for_refunded', 'flag_default' => true,
                 'method' => 'recordOrderRefunded',
                 'arguments' => [

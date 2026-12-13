@@ -17,7 +17,9 @@ use AIArmada\Commerce\Tests\Signals\SignalsCommerceTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Enums\PaymentStatus;
 use AIArmada\Orders\Events\OrderPaid;
+use AIArmada\Orders\Events\OrderPaymentRecorded;
 use AIArmada\Orders\Events\OrderRefunded;
+use AIArmada\Orders\Events\OrderRefundRecorded;
 use AIArmada\Orders\Features\Payments\Actions\RegisterOrderPayment;
 use AIArmada\Orders\Features\Payments\Actions\RegisterOrderRefund;
 use AIArmada\Orders\Models\Order;
@@ -197,7 +199,7 @@ it('records an order paid signal as a conversion for the matching owner property
         'owner_id' => $owner->getKey(),
     ])->save();
 
-    Event::dispatch(new OrderPaid($order, 'txn_1001', 'chip', 24900, now()->toIso8601String()));
+    Event::dispatch(new OrderPaymentRecorded($order, 'txn_1001', 'chip', 24900, now()->toIso8601String()));
 
     $event = SignalEvent::query()->withoutOwnerScope()->sole();
 
@@ -249,8 +251,8 @@ it('rejects payment and refund events whose order owner differs from the capture
 
         $listener = app(RecordCommerceSignal::class);
         $occurredAt = now()->toIso8601String();
-        $paid = new OrderPaid($order, 'forged-payment', 'manual', 1000, $occurredAt);
-        $refunded = new OrderRefunded($order, 500, 'Refund', 'forged-refund', $occurredAt);
+        $paid = new OrderPaymentRecorded($order, 'forged-payment', 'manual', 1000, $occurredAt);
+        $refunded = new OrderRefundRecorded($order, 500, 'Refund', 'forged-refund', $occurredAt);
         $paid->order = $otherOrder;
         $refunded->order = $otherOrder;
 
@@ -259,8 +261,8 @@ it('rejects payment and refund events whose order owner differs from the capture
 
         expect($property->events()->count())->toBe(0);
 
-        $listener->handle(new OrderPaid($otherOrder, 'valid-payment', 'manual', 1000, $occurredAt));
-        $listener->handle(new OrderRefunded($otherOrder, 500, 'Refund', 'valid-refund', $occurredAt));
+        $listener->handle(new OrderPaymentRecorded($otherOrder, 'valid-payment', 'manual', 1000, $occurredAt));
+        $listener->handle(new OrderRefundRecorded($otherOrder, 500, 'Refund', 'valid-refund', $occurredAt));
 
         expect($property->events()->count())->toBe(2)
             ->and((int) $property->events()->sum('revenue_minor'))->toBe(1000)
@@ -334,16 +336,28 @@ it('records actual committed payments and refunds once and excludes rolled-back 
     expect($order->payments()->count())->toBe(1)->and($property->events()->count())->toBe(0);
 
     request()->attributes->set('signals.consent_token', $consent->grant($property->id, 'order-subject', ['analytics'], CarbonImmutable::now()->addDay()));
-    expect(fn () => DB::transaction(function () use ($payment, $order): void {
+    $paidDispatched = 0;
+    $refundDispatched = 0;
+    Event::listen(OrderPaid::class, function () use (&$paidDispatched): void {
+        $paidDispatched++;
+    });
+    Event::listen(OrderRefunded::class, function () use (&$refundDispatched): void {
+        $refundDispatched++;
+    });
+    expect(fn () => DB::transaction(function () use ($payment, $order, $property, &$paidDispatched): void {
         $payment->execute($order, 'rolled-back', 'manual', 2000);
+        expect($property->events()->where('event_name', 'order.paid')->count())->toBe(1)
+            ->and($paidDispatched)->toBe(0);
 
         throw new RuntimeException('rollback payment');
     }))->toThrow(RuntimeException::class, 'rollback payment');
-    expect($order->payments()->count())->toBe(1)->and($property->events()->count())->toBe(0);
+    expect($order->payments()->count())->toBe(1)->and($property->events()->count())->toBe(0)
+        ->and($paidDispatched)->toBe(0);
 
     $payment->execute($order->refresh(), 'committed-payment', 'manual', 3000);
     $payment->execute($order->refresh(), 'committed-payment', 'manual', 3000);
-    expect($order->payments()->count())->toBe(2)
+    expect($paidDispatched)->toBe(1)
+        ->and($order->payments()->count())->toBe(2)
         ->and($property->events()->where('event_name', 'order.paid')->count())->toBe(1)
         ->and((int) $property->events()->sum('revenue_minor'))->toBe(3000)
         ->and($property->events()->where('event_name', 'order.paid')->sole()->occurred_at->getTimestamp())
@@ -368,9 +382,20 @@ it('records actual committed payments and refunds once and excludes rolled-back 
     ]);
     $returned->forceFill(['updated_at' => CarbonImmutable::now()->subDay()])->saveQuietly();
     $refund = new RegisterOrderRefund;
+    expect(fn () => DB::transaction(function () use ($refund, $returned, $property, &$refundDispatched): void {
+        $refund->execute($returned, 500, 'rolled-back-refund', 'Returned item');
+        expect($property->events()->where('event_name', 'order.refunded')->count())->toBe(1)
+            ->and($refundDispatched)->toBe(0);
+
+        throw new RuntimeException('rollback refund');
+    }))->toThrow(RuntimeException::class, 'rollback refund');
+    expect($returned->refunds()->count())->toBe(0)
+        ->and($property->events()->where('event_name', 'order.refunded')->count())->toBe(0)
+        ->and($refundDispatched)->toBe(0);
+    $refund->execute($returned->refresh(), 1000, 'committed-refund', 'Returned item');
     $refund->execute($returned, 1000, 'committed-refund', 'Returned item');
-    $refund->execute($returned, 1000, 'committed-refund', 'Returned item');
-    expect($returned->refunds()->count())->toBe(1)
+    expect($refundDispatched)->toBe(1)
+        ->and($returned->refunds()->count())->toBe(1)
         ->and($property->events()->where('event_name', 'order.refunded')->count())->toBe(1)
         ->and((int) $property->events()->sum('refunded_minor'))->toBe(1000)
         ->and($property->events()->where('event_name', 'order.refunded')->sole()->occurred_at->getTimestamp())
