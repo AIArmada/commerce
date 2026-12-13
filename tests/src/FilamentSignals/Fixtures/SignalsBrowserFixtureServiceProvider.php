@@ -23,6 +23,8 @@ final class SignalsBrowserFixtureServiceProvider extends ServiceProvider
 
         $this->app['config']->set([
             'auth.providers.users.model' => SignalsPanelUser::class,
+            'activitylog.enabled' => false,
+            'logging.default' => 'stderr',
             'signals.owner.enabled' => true,
             'signals.owner.include_global' => false,
             'signals.owner.auto_assign_on_create' => true,

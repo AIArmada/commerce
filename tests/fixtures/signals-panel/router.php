@@ -77,39 +77,45 @@ if (PHP_SAPI === 'cli-server') {
     return;
 }
 
-$password = getenv('SIGNALS_PANEL_PASSWORD');
-if (! is_string($password) || mb_strlen($password) < 16) {
-    throw new RuntimeException('A generated fixture password is required.');
-}
-
-$status = Artisan::call('migrate', [
-    '--path' => [$root . '/tests/database/migrations/fixtures/users', $root . '/packages/signals/database/migrations'],
-    '--realpath' => true,
-    '--force' => true,
-]);
-if ($status !== 0) {
-    throw new RuntimeException(Artisan::output());
-}
-
-$operator = SignalsPanelUser::query()->create(['name' => 'Reporting operator', 'email' => 'reporting-operator@example.test', 'password' => Hash::make($password)]);
-OwnerContext::withOwner($operator, function (): void {
-    $property = TrackedProperty::query()->create(['name' => 'Decision property', 'slug' => 'decision-property', 'currency' => 'MYR']);
-    $token = app(ManageSignalConsent::class)->grant($property->id, 'panel-subject', ['analytics'], CarbonImmutable::now()->addDay());
-
-    foreach (['/decision-evidence', '/pricing', '/checkout'] as $path) {
-        app(IngestSignalEvent::class)->handle($property, [
-            'consent_token' => $token,
-            'event_name' => 'page_view',
-            'event_category' => 'page_view',
-            'session_identifier' => 'panel-session',
-            'anonymous_id' => 'panel-subject',
-            'path' => $path,
-        ], false);
+try {
+    $password = getenv('SIGNALS_PANEL_PASSWORD');
+    if (! is_string($password) || mb_strlen($password) < 16) {
+        throw new RuntimeException('A generated fixture password is required.');
     }
 
-    app(ProcessSignalProjections::class)->run();
-});
+    $status = Artisan::call('migrate', [
+        '--path' => [$root . '/tests/database/migrations/fixtures/users', $root . '/packages/signals/database/migrations'],
+        '--realpath' => true,
+        '--force' => true,
+    ]);
+    if ($status !== 0) {
+        throw new RuntimeException(Artisan::output());
+    }
 
-if (Artisan::call('filament:assets') !== 0) {
-    throw new RuntimeException(Artisan::output());
+    $operator = SignalsPanelUser::query()->create(['name' => 'Reporting operator', 'email' => 'reporting-operator@example.test', 'password' => Hash::make($password)]);
+    OwnerContext::withOwner($operator, function (): void {
+        $property = TrackedProperty::query()->create(['name' => 'Decision property', 'slug' => 'decision-property', 'currency' => 'MYR']);
+        $token = app(ManageSignalConsent::class)->grant($property->id, 'panel-subject', ['analytics'], CarbonImmutable::now()->addDay());
+
+        foreach (['/decision-evidence', '/pricing', '/checkout'] as $path) {
+            app(IngestSignalEvent::class)->handle($property, [
+                'consent_token' => $token,
+                'event_name' => 'page_view',
+                'event_category' => 'page_view',
+                'session_identifier' => 'panel-session',
+                'anonymous_id' => 'panel-subject',
+                'path' => $path,
+            ], false);
+        }
+
+        app(ProcessSignalProjections::class)->run();
+    });
+
+    if (Artisan::call('filament:assets') !== 0) {
+        throw new RuntimeException(Artisan::output());
+    }
+} catch (Throwable $exception) {
+    fwrite(STDERR, (string) $exception . PHP_EOL);
+
+    exit(1);
 }
