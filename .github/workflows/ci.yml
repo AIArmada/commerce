@@ -885,6 +885,45 @@ jobs:
           SUITES
           run_group 2 "${concurrency[@]}" || status=1
           exit "$status"
+      - name: Verify authenticated Signals reporting panel on desktop and mobile
+        if: ${{ !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'signals') || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'filament-signals')) }}
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          DB_DATABASE: signals_panel_ci
+          DB_HOST: 127.0.0.1
+          SIGNALS_PANEL_BROWSER: '1'
+          SIGNALS_PANEL_URL: http://127.0.0.1:8788
+          APP_URL: http://127.0.0.1:8788
+          APP_ENV: testing
+          SESSION_DRIVER: file
+          CACHE_STORE: array
+        run: |
+          export APP_KEY="base64:$(openssl rand -base64 32)"
+          export SIGNALS_PANEL_PASSWORD="$(openssl rand -hex 24)"
+          export SIGNALS_PANEL_NODE_MODULES="$RUNNER_TEMP/signals-panel-node/node_modules"
+          export SIGNALS_PANEL_CHROME="$(command -v google-chrome)"
+          export SIGNALS_PANEL_SCREENSHOTS="$RUNNER_TEMP/signals-panel-screenshots"
+          docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d postgres -c 'CREATE DATABASE signals_panel_ci'
+          npm install --prefix "$RUNNER_TEMP/signals-panel-node" --ignore-scripts --no-save --package-lock=false puppeteer@24.31.0 tailwindcss@4.1.18 @tailwindcss/cli@4.1.18
+          ln -s "$SIGNALS_PANEL_NODE_MODULES" node_modules
+          public="vendor/orchestra/testbench-core/laravel/public"
+          "$SIGNALS_PANEL_NODE_MODULES/.bin/tailwindcss" -i tests/fixtures/signals-panel/theme.css -o "$public/signals-panel.css" --minify
+          php tests/fixtures/signals-panel/router.php
+          php -S 127.0.0.1:8788 -t "$public" tests/fixtures/signals-panel/router.php > "$RUNNER_TEMP/signals-panel-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; cat "$RUNNER_TEMP/signals-panel-server.log"; rm -f node_modules' EXIT
+          for attempt in {1..30}; do
+            if curl -fsS "$SIGNALS_PANEL_URL/signals-test/login" > /dev/null; then break; fi
+            sleep 1
+          done
+          node --test tests/js/signals-panel-browser.test.mjs
+      - name: Upload Signals reporting panel screenshots
+        if: ${{ always() && !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'signals') || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'filament-signals')) }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: signals-panel-screenshots
+          path: ${{ runner.temp }}/signals-panel-screenshots/
+          if-no-files-found: ignore
       - name: Verify Signals million-resident capacity
         if: ${{ !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'signals')) }}
         env:
