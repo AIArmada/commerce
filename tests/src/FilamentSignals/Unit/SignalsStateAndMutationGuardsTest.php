@@ -227,3 +227,17 @@ it('rejects malformed tracked property selections instead of removing their scop
     expect(fn () => app(TrackedPropertyMutationGuard::class)->sanitize(['tracked_property_id' => $id]))
         ->toThrow(ValidationException::class, 'Selected tracked property is not accessible.');
 })->with(['invalid-uuid', 123, true, [['forged']]]);
+
+it('rejects malformed mutation references instead of widening saved report scope', function (): void {
+    $guard = app(SavedSignalReportMutationGuard::class);
+
+    foreach (['not-a-uuid', ['not-a-uuid'], 123, false] as $invalid) {
+        expect(fn () => $guard->sanitize(['tracked_property_id' => $invalid]))
+            ->toThrow(ValidationException::class, 'Selected tracked property is not accessible.')
+            ->and(fn () => $guard->sanitize(['signal_segment_id' => $invalid]))
+            ->toThrow(ValidationException::class, 'Selected segment is not accessible.');
+    }
+
+    expect($guard->sanitize(['tracked_property_id' => null, 'signal_segment_id' => null]))
+        ->toBe(['tracked_property_id' => null, 'signal_segment_id' => null]);
+});

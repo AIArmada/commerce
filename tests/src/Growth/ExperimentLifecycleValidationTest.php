@@ -12,7 +12,13 @@ use AIArmada\Growth\Enums\ExperimentStatus;
 use AIArmada\Growth\Enums\VariantStatus;
 use AIArmada\Growth\Models\Experiment;
 use AIArmada\Growth\Models\Variant;
+use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Support\CommerceSignalsIntegrationRegistrar;
+use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -78,6 +84,47 @@ describe('Growth lifecycle rules', function (): void {
 
         expect((string) $experiment->owner_type)->toBe($owner->getMorphClass())
             ->and((string) $experiment->owner_id)->toBe((string) $owner->getKey());
+    });
+
+    it('records real experiment creation only for its explicitly consented property and rolls back with the producer', function (): void {
+        config()->set('signals.integrations.growth.enabled', true);
+        app()->instance(ConsentTokenResolver::class, new RequestConsentTokenResolver);
+        app(CommerceSignalsIntegrationRegistrar::class)->boot();
+        $owner = lifecycleOwner();
+        $property = lifecycleProperty($owner);
+        $other = lifecycleProperty($owner);
+
+        OwnerContext::withOwner($owner, function () use ($owner, $property, $other): void {
+            $consent = app(ManageSignalConsent::class);
+            lifecycleExperiment($owner, $property);
+            expect($property->events()->count())->toBe(0);
+
+            request()->attributes->set('signals.consent_token', $consent->grant($property->id, 'growth-producer', ['analytics'], CarbonImmutable::now()->addDay()));
+            lifecycleExperiment($owner, $other);
+            expect($other->events()->count())->toBe(0);
+
+            expect(fn () => DB::transaction(function () use ($owner, $property): void {
+                lifecycleExperiment($owner, $property);
+                expect($property->events()->where('event_name', 'growth.experiment.created')->count())->toBe(1);
+
+                throw new RuntimeException('rollback experiment and signal');
+            }))->toThrow(RuntimeException::class, 'rollback experiment and signal');
+            expect($property->events()->count())->toBe(0)
+                ->and(Experiment::query()->where('tracked_property_id', $property->id)->count())->toBe(1);
+
+            $experiment = lifecycleExperiment($owner, $property);
+            $signal = $property->events()->where('event_name', 'growth.experiment.created')->sole();
+            expect($signal->source_event_id)->toBe(hash('sha256', (string) $experiment->getKey()))
+                ->and($signal->owner_id)->toBe((string) $owner->getKey())
+                ->and($signal->owner_type)->toBe($owner->getMorphClass())
+                ->and($signal->revenue_minor)->toBe(0)
+                ->and($signal->properties)->toBeNull();
+
+            $consent->withdraw($property->id, 'growth-producer');
+            lifecycleExperiment($owner, $property);
+            expect($property->events()->count())->toBe(1)
+                ->and(Experiment::query()->where('tracked_property_id', $property->id)->count())->toBe(3);
+        });
     });
 
     it('rejects invalid experiment status input as validation errors', function (): void {

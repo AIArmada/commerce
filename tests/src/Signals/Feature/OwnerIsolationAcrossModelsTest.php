@@ -95,7 +95,7 @@ it('keeps telemetry rows isolated across the canonical HasOwner models', functio
             'signal_segment_id' => $segment->getKey(),
             'name' => 'Signals Isolation Report',
             'slug' => 'signals-isolation-report-' . Str::lower(Str::random(8)),
-            'report_type' => 'dashboard',
+            'report_type' => 'page_view',
             'is_shared' => false,
             'is_active' => true,
         ]);

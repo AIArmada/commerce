@@ -1,4 +1,4 @@
-<x-filament-panels::page>
+<x-filament-panels::page class="signals-report">
     @php
         $summary = $this->getSummary();
         $rows = $this->getRows();
@@ -7,6 +7,13 @@
     <div class="space-y-6">
         <div class="text-sm text-gray-500 dark:text-gray-400">
             {{ \Carbon\CarbonImmutable::parse($this->dateFrom)->format('M j, Y') }} - {{ \Carbon\CarbonImmutable::parse($this->dateTo)->format('M j, Y') }}
+        </div>
+
+        <div class="text-sm text-gray-500 dark:text-gray-400">
+            {{ \AIArmada\Signals\Support\SavedSignalReportDefinition::retentionModeOptions()[$summary['mode']] }}
+            @if ($summary['return_event_name'] !== null)
+                · {{ $summary['return_event_name'] }}
+            @endif
         </div>
 
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
@@ -29,11 +36,13 @@
                     <div class="text-center">
                         <div class="text-2xl font-bold text-success-600">{{ number_format($window['retained']) }}</div>
                         <div class="text-sm text-gray-500">Retained {{ $window['days'] }}d</div>
-                        <div class="text-xs text-gray-400">Avg {{ number_format($window['avg_retention_rate'], 2) }}%</div>
+                        <div class="text-xs text-gray-400">{{ $window['retention_rate'] === null ? 'Not yet observable' : number_format($window['retention_rate'], 2) . '%' }} · {{ number_format($window['eligible']) }} eligible</div>
                     </div>
                 </x-filament::section>
             @endforeach
         </div>
+
+        @include('filament-signals::partials.retention-matrix', ['summary' => $summary, 'rows' => $rows])
 
         <x-filament::section>
             <div class="overflow-x-auto">
@@ -55,7 +64,7 @@
                                 <td class="px-4 py-3">{{ number_format($row['cohort_size']) }}</td>
                                 @foreach ($row['windows'] as $window)
                                     <td class="px-4 py-3">{{ number_format($window['retained']) }}</td>
-                                    <td class="px-4 py-3">{{ number_format($window['retention_rate'], 2) }}%</td>
+                                    <td class="px-4 py-3">{{ $window['retention_rate'] === null ? '—' : number_format($window['retention_rate'], 2) . '%' }} ({{ number_format($window['eligible']) }} eligible)</td>
                                 @endforeach
                             </tr>
                         @empty

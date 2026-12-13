@@ -10,9 +10,11 @@ use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Extensions\ConversionFunnelReportService;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
+use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
+use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
 use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
 use Carbon\CarbonImmutable;
 
@@ -360,7 +362,7 @@ it('uses saved funnel definitions for custom conversion funnel reports', functio
         ->toBe([$savedReport->id => 'Signup Activation Funnel']);
 });
 
-it('requires sequential funnel progression and honors step windows', function (): void {
+it('requires sequential funnel progression and allows a later valid attempt within step windows', function (): void {
     /** @var User $owner */
     $owner = User::query()->create([
         'name' => 'Sequential Funnel Owner',
@@ -402,6 +404,9 @@ it('requires sequential funnel progression and honors step windows', function ()
         ['identity' => $identityExpired->id, 'event_name' => 'landing_viewed', 'event_category' => 'page_view', 'occurred_at' => '2026-03-10 10:00:00', 'revenue_minor' => 0],
         ['identity' => $identityExpired->id, 'event_name' => 'signup_started', 'event_category' => 'engagement', 'occurred_at' => '2026-03-10 11:10:00', 'revenue_minor' => 0],
         ['identity' => $identityExpired->id, 'event_name' => 'subscription_activated', 'event_category' => 'conversion', 'occurred_at' => '2026-03-10 11:15:00', 'revenue_minor' => 9900],
+        ['identity' => $identitySequential->id, 'event_name' => 'landing_viewed', 'event_category' => 'page_view', 'occurred_at' => '2026-03-10 07:00:00', 'revenue_minor' => 0],
+        ['identity' => $identitySequential->id, 'event_name' => 'signup_started', 'event_category' => 'engagement', 'occurred_at' => '2026-03-10 07:05:00', 'revenue_minor' => 0],
+        ['identity' => $identitySequential->id, 'event_name' => 'subscription_activated', 'event_category' => 'conversion', 'occurred_at' => '2026-03-10 09:12:00', 'revenue_minor' => 6100],
     ] as $eventData) {
         SignalEvent::query()->create([
             'tracked_property_id' => $property->id,
@@ -453,4 +458,191 @@ it('requires sequential funnel progression and honors step windows', function ()
         ->and($stages[1]['count'])->toBe(1)
         ->and($stages[2]['count'])->toBe(1)
         ->and($stages[2]['revenue_minor'])->toBe(5400);
+});
+
+it('supports optional intermediate steps, explicit actor scope and total conversion windows', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Funnel Modes', 'slug' => 'funnel-modes', 'write_key' => 'funnel-modes']);
+    $identity = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'visitor']);
+    $firstSession = SignalSession::query()->create(['tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id, 'started_at' => CarbonImmutable::parse('2026-03-10 09:00:00')]);
+    $secondSession = SignalSession::query()->create(['tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id, 'started_at' => CarbonImmutable::parse('2026-03-10 09:15:00')]);
+
+    foreach ([[$firstSession, 'landing', '09:00:00'], [$secondSession, 'outcome', '09:15:00']] as [$session, $event, $time]) {
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id,
+            'signal_identity_id' => $identity->id,
+            'signal_session_id' => $session->id,
+            'event_name' => $event,
+            'occurred_at' => CarbonImmutable::parse('2026-03-10 ' . $time),
+        ]);
+    }
+
+    $settings = [
+        'funnel_steps' => [
+            ['label' => 'Landing', 'event_name' => 'landing'],
+            ['label' => 'Optional', 'event_name' => 'optional', 'optional' => true],
+            ['label' => 'Outcome', 'event_name' => 'outcome'],
+        ],
+        'funnel_actor' => 'identity',
+        'conversion_window_minutes' => 20,
+    ];
+    $report = SavedSignalReport::query()->create([
+        'name' => 'Funnel Modes',
+        'slug' => 'funnel-modes',
+        'tracked_property_id' => $property->id,
+        'report_type' => 'conversion_funnel',
+        'settings' => $settings,
+    ]);
+    $service = app(ConversionFunnelReportService::class);
+    $stages = $service->stages(from: '2026-03-10', until: '2026-03-10', savedReportId: $report->id);
+
+    expect(array_column($stages, 'count'))->toBe([1, 1, 1])
+        ->and(array_column($stages, 'matched_count'))->toBe([1, 0, 1])
+        ->and($stages[2]['average_duration_seconds'])->toBe(900.0);
+
+    $report->update(['settings' => [...$settings, 'conversion_window_minutes' => 10]]);
+    expect($service->summary(from: '2026-03-10', until: '2026-03-10', savedReportId: $report->id)['paid'])->toBe(0);
+
+    $report->update(['settings' => [...$settings, 'funnel_actor' => 'session']]);
+    expect($service->summary(from: '2026-03-10', until: '2026-03-10', savedReportId: $report->id)['paid'])->toBe(0);
+});
+
+it('matches unordered funnel steps with distinct events inside the complete time span', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Unordered Funnel', 'slug' => 'unordered-funnel', 'write_key' => 'unordered-funnel']);
+    $identity = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'unordered-visitor']);
+
+    foreach ([['outcome', '09:00:00', 4000], ['visit', '09:10:00', 0], ['visit', '09:20:00', 0]] as [$event, $time, $revenue]) {
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id,
+            'signal_identity_id' => $identity->id,
+            'event_name' => $event,
+            'occurred_at' => CarbonImmutable::parse('2026-03-10 ' . $time),
+            'revenue_minor' => $revenue,
+        ]);
+    }
+
+    $settings = [
+        'funnel_order' => 'unordered',
+        'conversion_window_minutes' => 20,
+        'funnel_steps' => [
+            ['label' => 'First visit', 'event_name' => 'visit'],
+            ['label' => 'Optional', 'event_name' => 'optional', 'optional' => true],
+            ['label' => 'Second visit', 'event_name' => 'visit'],
+            ['label' => 'Outcome', 'event_name' => 'outcome'],
+        ],
+    ];
+    $report = SavedSignalReport::query()->create([
+        'tracked_property_id' => $property->id,
+        'name' => 'Unordered Funnel',
+        'slug' => 'unordered-funnel',
+        'report_type' => 'conversion_funnel',
+        'settings' => $settings,
+    ]);
+    $service = app(ConversionFunnelReportService::class);
+    $stages = $service->stages(from: '2026-03-10', until: '2026-03-10', savedReportId: $report->id);
+
+    expect(array_column($stages, 'count'))->toBe([1, 1, 1, 1])
+        ->and(array_column($stages, 'matched_count'))->toBe([1, 0, 1, 1])
+        ->and($stages[3]['average_duration_seconds'])->toBe(1200.0)
+        ->and($stages[3]['revenue_minor'])->toBe(4000);
+
+    $report->update(['settings' => [...$settings, 'conversion_window_minutes' => 19]]);
+    expect($service->summary(from: '2026-03-10', until: '2026-03-10', savedReportId: $report->id)['paid'])->toBe(0);
+
+    $report->update(['settings' => [...$settings, 'funnel_order' => 'ordered']]);
+    expect($service->summary(from: '2026-03-10', until: '2026-03-10', savedReportId: $report->id)['paid'])->toBe(0);
+
+    expect(fn (): bool => $report->update(['settings' => [...$settings, 'step_window_minutes' => 5]]))
+        ->toThrow(InvalidArgumentException::class, 'Unordered funnels support an overall conversion window');
+});
+
+it('keeps each actor in one entry breakdown and preserves zero-count groups', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Breakdown', 'slug' => 'breakdown', 'write_key' => 'breakdown']);
+    $converted = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'converted']);
+    $dropped = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'dropped']);
+
+    foreach ([
+        [$converted, 'visit', 'search', '09:00:00', 0],
+        [$converted, 'visit', 'email', '09:01:00', 0],
+        [$converted, 'purchase', 'email', '09:02:00', 7000],
+        [$dropped, 'visit', null, '09:00:00', 0],
+    ] as [$identity, $event, $source, $time, $revenue]) {
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id,
+            'signal_identity_id' => $identity->id,
+            'event_name' => $event,
+            'source' => $source,
+            'occurred_at' => CarbonImmutable::parse('2026-03-10 ' . $time),
+            'revenue_minor' => $revenue,
+        ]);
+    }
+
+    $report = SavedSignalReport::query()->create([
+        'tracked_property_id' => $property->id,
+        'name' => 'Breakdown',
+        'slug' => 'breakdown',
+        'report_type' => 'conversion_funnel',
+        'settings' => [
+            'funnel_breakdown' => 'source',
+            'funnel_steps' => [
+                ['label' => 'Visit', 'event_name' => 'visit'],
+                ['label' => 'Purchase', 'event_name' => 'purchase'],
+            ],
+        ],
+    ]);
+
+    $stages = app(ConversionFunnelReportService::class)->stages(from: '2026-03-10', until: '2026-03-10', savedReportId: $report->id);
+
+    expect(array_column($stages[0]['breakdown'], 'value'))->toBe([null, 'search'])
+        ->and(array_column($stages[0]['breakdown'], 'count'))->toBe([1, 1])
+        ->and(array_column($stages[1]['breakdown'], 'count'))->toBe([0, 1])
+        ->and(array_column($stages[1]['breakdown'], 'rate_from_start'))->toBe([0.0, 100.0])
+        ->and($stages[1]['breakdown'][1]['revenue'])->toBe(['MYR' => 7000])
+        ->and(array_sum(array_column($stages[1]['breakdown'], 'count')))->toBe($stages[1]['count']);
+});
+
+it('preserves unavailable required goal steps and restricts property-bound goals', function (): void {
+    $first = TrackedProperty::query()->create(['name' => 'First Funnel Site', 'slug' => 'first-funnel-site', 'write_key' => 'first-funnel-site']);
+    $second = TrackedProperty::query()->create(['name' => 'Second Funnel Site', 'slug' => 'second-funnel-site', 'write_key' => 'second-funnel-site']);
+    $goal = SignalGoal::query()->create([
+        'tracked_property_id' => $first->id,
+        'name' => 'First Site Goal',
+        'slug' => 'first-site-goal',
+        'goal_type' => 'conversion',
+        'event_name' => 'purchase',
+    ]);
+
+    foreach ([$first, $second] as $property) {
+        $identity = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'external_id' => 'visitor']);
+
+        foreach ([['visit', '09:00:00'], ['purchase', '09:01:00']] as [$event, $time]) {
+            SignalEvent::query()->create([
+                'tracked_property_id' => $property->id,
+                'signal_identity_id' => $identity->id,
+                'event_name' => $event,
+                'occurred_at' => CarbonImmutable::parse('2026-03-10 ' . $time),
+            ]);
+        }
+    }
+
+    $saved = SavedSignalReport::query()->create([
+        'name' => 'Property Goal Funnel',
+        'slug' => 'property-goal-funnel',
+        'report_type' => 'conversion_funnel',
+        'settings' => [
+            'funnel_steps' => [
+                ['label' => 'Visit', 'event_name' => 'visit'],
+                ['label' => 'Purchase', 'step_type' => 'goal', 'goal_slug' => $goal->slug],
+            ],
+        ],
+    ]);
+    $service = app(ConversionFunnelReportService::class);
+
+    expect(array_column($service->stages(from: '2026-03-10', until: '2026-03-10', savedReportId: $saved->id), 'count'))->toBe([2, 1]);
+
+    $goal->update(['is_active' => false]);
+    $stages = $service->stages(from: '2026-03-10', until: '2026-03-10', savedReportId: $saved->id);
+
+    expect(array_column($stages, 'count'))->toBe([2, 0])
+        ->and($stages[1]['label'])->toBe('Purchase')
+        ->and($stages[1]['event_name'])->toBe('(unavailable)');
 });

@@ -8,6 +8,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\EngineRace;
 
@@ -18,25 +19,28 @@ function engineIngestionRepeats(): int
     return 5;
 }
 
-/**
- * Child-local event-insert rendezvous: both workers must reach the event
- * creating hook before either proceeds to INSERT, forcing a genuine
- * idempotency-key collision instead of a start-barrier-only overlap claim.
- */
 function engineEventRendezvous(string $workdir, string $role, string $peer): void
 {
-    SignalEvent::creating(static function () use ($workdir, $role, $peer): bool {
+    DB::connection()->beforeExecuting(static function (string $query) use ($workdir, $role, $peer): void {
+        if (! str_contains($query, 'pg_advisory_xact_lock(hashtextextended(') || is_file($workdir . '/event-ready-' . $role)) {
+            return;
+        }
+
         file_put_contents($workdir . '/event-ready-' . $role, (string) getmypid());
 
         $deadline = microtime(true) + 60;
 
         while (! is_file($workdir . '/event-ready-' . $peer)) {
             if (microtime(true) > $deadline) {
-                throw new RuntimeException('event insert rendezvous timed out waiting for [' . $peer . '].');
+                throw new RuntimeException('event lock rendezvous timed out waiting for [' . $peer . '].');
             }
 
             usleep(1000);
         }
+    });
+
+    SignalEvent::creating(static function () use ($workdir, $role): bool {
+        file_put_contents($workdir . '/event-insert-' . $role, '1');
 
         return true;
     });
@@ -94,6 +98,7 @@ it('persists exactly one event under genuine duplicate concurrent ingestion', fu
                     'barrier' => [
                         'reached' => is_file($workdir . '/event-ready-a'),
                         'peer_seen' => is_file($workdir . '/event-ready-b'),
+                        'inserted' => is_file($workdir . '/event-insert-a'),
                     ],
                 ];
             },
@@ -111,13 +116,17 @@ it('persists exactly one event under genuine duplicate concurrent ingestion', fu
                     'barrier' => [
                         'reached' => is_file($workdir . '/event-ready-b'),
                         'peer_seen' => is_file($workdir . '/event-ready-a'),
+                        'inserted' => is_file($workdir . '/event-insert-b'),
                     ],
                 ];
             },
         ]);
 
-        expect($results['a']['barrier'])->toBe(['reached' => true, 'peer_seen' => true])
-            ->and($results['b']['barrier'])->toBe(['reached' => true, 'peer_seen' => true])
+        expect($results['a']['barrier']['reached'])->toBeTrue()
+            ->and($results['a']['barrier']['peer_seen'])->toBeTrue()
+            ->and($results['b']['barrier']['reached'])->toBeTrue()
+            ->and($results['b']['barrier']['peer_seen'])->toBeTrue()
+            ->and((int) $results['a']['barrier']['inserted'] + (int) $results['b']['barrier']['inserted'])->toBe(1)
             ->and($results['a']['event_id'])->toBe($results['b']['event_id']);
 
         $events = SignalEvent::query()->withoutOwnerScope()->where('tracked_property_id', $propertyId)->get();

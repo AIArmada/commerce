@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Cart\Events;
 
 use AIArmada\Cart\Data\CartSnapshotData;
-use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 final readonly class HighValueCartDetected
 {
@@ -27,8 +28,10 @@ final readonly class HighValueCartDetected
 
     public static function fromSnapshot(CartSnapshotData $cart): self
     {
+        $occurredAt = $cart->updatedAt ?? throw new InvalidArgumentException('Cart event requires a persisted occurrence timestamp.');
+
         return new self(
-            sourceEventId: sprintf('cart-high-value:%s:%s', $cart->id, $cart->updatedAt?->getTimestamp() ?? time()),
+            sourceEventId: (string) Str::uuid7(),
             cartId: (string) $cart->id,
             cartIdentifier: $cart->identifier,
             cartInstance: $cart->instance,
@@ -40,7 +43,7 @@ final readonly class HighValueCartDetected
             uniqueItemCount: $cart->itemsCount,
             itemCount: $cart->itemsCount,
             currency: $cart->currency,
-            occurredAt: CarbonImmutable::now()->toAtomString(),
+            occurredAt: $occurredAt->format(DATE_ATOM),
         );
     }
 }

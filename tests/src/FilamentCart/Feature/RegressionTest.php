@@ -166,6 +166,7 @@ describe('purchaser email validation', function (): void {
                 'total' => 1000,
                 'currency' => 'MYR',
                 'checkout_started_at' => now()->subHour(),
+                'checkout_abandoned_at' => now(),
             ]);
 
             CheckoutSession::create([

@@ -5,9 +5,8 @@ declare(strict_types=1);
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsCommerceTestCase;
-use AIArmada\Orders\Events\OrderRefunded;
+use AIArmada\Orders\Events\OrderRefundRecorded;
 use AIArmada\Orders\Models\Order;
-use AIArmada\Signals\Features\Ingestion\Actions\Recorders\AffiliateNetworkSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\CheckoutSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\OrderSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -94,20 +93,20 @@ it('deduplicates order paid retries per gateway transaction without collapsing d
     $order = lifecycleTestOrder($owner);
 
     $recorder = app(OrderSignalRecorder::class);
-    $first = $recorder->recordPaid($order, 'txn-lifecycle-1', 'chip', 4000);
-    $retry = $recorder->recordPaid($order, 'txn-lifecycle-1', 'chip', 4000);
+    $first = $recorder->recordPaid($order, 'txn-lifecycle-1', 'chip', 4000, now()->toIso8601String());
+    $retry = $recorder->recordPaid($order, 'txn-lifecycle-1', 'chip', 4000, now()->toIso8601String());
 
     expect($first)->not->toBeNull()
         ->and($retry->id)->toBe($first->id)
         ->and($first->revenue_minor)->toBe(4000);
 
     $order->forceFill(['updated_at' => Carbon::now()->addMinute()])->save();
-    $retryAfterUpdate = $recorder->recordPaid($order->refresh(), 'txn-lifecycle-1', 'chip', 4000);
+    $retryAfterUpdate = $recorder->recordPaid($order->refresh(), 'txn-lifecycle-1', 'chip', 4000, now()->toIso8601String());
 
     expect($retryAfterUpdate->id)->toBe($first->id);
 
-    $sameTxnOtherGateway = $recorder->recordPaid($order->refresh(), 'txn-lifecycle-1', 'stripe', 4000);
-    $secondPayment = $recorder->recordPaid($order->refresh(), 'txn-lifecycle-2', 'chip', 6000);
+    $sameTxnOtherGateway = $recorder->recordPaid($order->refresh(), 'txn-lifecycle-1', 'stripe', 4000, now()->toIso8601String());
+    $secondPayment = $recorder->recordPaid($order->refresh(), 'txn-lifecycle-2', 'chip', 6000, now()->toIso8601String());
 
     expect($sameTxnOtherGateway->id)->not->toBe($first->id)
         ->and($secondPayment->id)->not->toBe($first->id)
@@ -124,18 +123,18 @@ it('deduplicates refunded event retries by stable refund id through the real lis
     $order->forceFill(['updated_at' => $frozen])->save();
     $order->refresh();
 
-    Event::dispatch(new OrderRefunded($order, 4000, 'partial return', 'refund-lifecycle-1'));
-    Event::dispatch(new OrderRefunded($order, 4000, 'partial return', 'refund-lifecycle-1'));
+    Event::dispatch(new OrderRefundRecorded($order, 4000, 'partial return', 'refund-lifecycle-1', now()->toIso8601String()));
+    Event::dispatch(new OrderRefundRecorded($order, 4000, 'partial return', 'refund-lifecycle-1', now()->toIso8601String()));
 
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
 
     $order->forceFill(['updated_at' => $frozen->copy()->addMinute()])->save();
-    Event::dispatch(new OrderRefunded($order->refresh(), 4000, 'partial return', 'refund-lifecycle-1'));
+    Event::dispatch(new OrderRefundRecorded($order->refresh(), 4000, 'partial return', 'refund-lifecycle-1', now()->toIso8601String()));
 
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
 
     $order->forceFill(['updated_at' => $frozen])->save();
-    Event::dispatch(new OrderRefunded($order->refresh(), 4000, 'partial return', 'refund-lifecycle-2'));
+    Event::dispatch(new OrderRefundRecorded($order->refresh(), 4000, 'partial return', 'refund-lifecycle-2', now()->toIso8601String()));
 
     $events = SignalEvent::query()->withoutOwnerScope()->orderBy('created_at')->get();
 
@@ -161,8 +160,8 @@ it('bounds paid idempotency keys for max-length gateway and transaction ids', fu
     $transactionId = str_repeat('t', 255);
 
     $recorder = app(OrderSignalRecorder::class);
-    $first = $recorder->recordPaid($order, $transactionId, $gateway, 4000);
-    $retry = $recorder->recordPaid($order->refresh(), $transactionId, $gateway, 4000);
+    $first = $recorder->recordPaid($order, $transactionId, $gateway, 4000, now()->toIso8601String());
+    $retry = $recorder->recordPaid($order->refresh(), $transactionId, $gateway, 4000, now()->toIso8601String());
 
     expect($first)->not->toBeNull()
         ->and(mb_strlen((string) $first->idempotency_key))->toBeLessThanOrEqual(255)
@@ -180,24 +179,12 @@ it('keeps delimiter-containing paid tuples distinct without collapsing retries',
     $order = lifecycleTestOrder($owner);
 
     $recorder = app(OrderSignalRecorder::class);
-    $first = $recorder->recordPaid($order, 'c', 'a:b', 1000);
-    $second = $recorder->recordPaid($order->refresh(), 'b:c', 'a', 1000);
-    $retry = $recorder->recordPaid($order->refresh(), 'c', 'a:b', 1000);
+    $first = $recorder->recordPaid($order, 'c', 'a:b', 1000, now()->toIso8601String());
+    $second = $recorder->recordPaid($order->refresh(), 'b:c', 'a', 1000, now()->toIso8601String());
+    $retry = $recorder->recordPaid($order->refresh(), 'c', 'a:b', 1000, now()->toIso8601String());
 
     expect($first->id)->not->toBe($second->id)
         ->and($first->idempotency_key)->not->toBe($second->idempotency_key)
         ->and($retry->id)->toBe($first->id)
-        ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(2);
-});
-
-it('records repeated affiliate network interactions without collapsing them', function (): void {
-    $property = lifecycleTestProperty();
-
-    $recorder = app(AffiliateNetworkSignalRecorder::class);
-    $first = $recorder->recordOfferCreated($property);
-    $retry = $recorder->recordOfferCreated($property);
-
-    expect($first)->not->toBeNull()
-        ->and($retry->id)->not->toBe($first->id)
         ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(2);
 });

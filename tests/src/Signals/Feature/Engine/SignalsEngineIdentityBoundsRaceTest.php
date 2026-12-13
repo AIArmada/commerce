@@ -55,6 +55,7 @@ function engineIdentityBoundsStageWinner(
         DB::connection($connection)->table($model->getTable())->insert([
             'id' => $winner['id'],
             'tracked_property_id' => $propertyId,
+            'consent_id' => $model->consent_id,
             'owner_type' => $ownerType,
             'owner_id' => $ownerId,
             'external_id' => $externalId,

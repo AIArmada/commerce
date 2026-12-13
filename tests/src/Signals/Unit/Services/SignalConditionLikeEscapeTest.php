@@ -126,3 +126,38 @@ it('compares native JSONB numbers without casting mixed property values', functi
 
     expect($matches->pluck('id')->all())->toBe([$matching->id]);
 });
+
+it('uses exact integer predicates for direct telemetry fields and fails closed for invalid values', function (): void {
+    [$property, $matching] = seedLikeEscapeEvents();
+    $matching->update(['active_duration_milliseconds' => 12000]);
+
+    $conditions = [['field' => 'active_duration_milliseconds', 'operator' => 'greater_than', 'value' => '10000']];
+    $query = SignalEvent::query()->where('tracked_property_id', $property->id);
+
+    expect(SignalCondition::applyToQuery(clone $query, $conditions)->pluck('id')->all())->toBe([$matching->id])
+        ->and(SignalCondition::matches($matching->fresh()->toArray(), $conditions))->toBeTrue();
+
+    foreach ([['greater_than', 'invalid'], ['contains', '12'], ['in', '12,no'], ['equals', '999999999999999999999']] as [$operator, $value]) {
+        $conditions = [['field' => 'active_duration_milliseconds', 'operator' => $operator, 'value' => $value]];
+
+        expect(SignalCondition::applyToQuery(clone $query, $conditions)->count())->toBe(0)
+            ->and(SignalCondition::matches($matching->fresh()->toArray(), $conditions))->toBeFalse();
+    }
+});
+
+it('keeps direct and JSON text matching consistent between PostgreSQL and in-memory conditions', function (): void {
+    [$property, $matching] = seedLikeEscapeEvents();
+    $matching->update(['properties' => ['campaign-code' => 'PROMO_a']]);
+    $query = SignalEvent::query()->where('tracked_property_id', $property->id);
+
+    foreach ([['path', 'starts_with', '/SALE-100%'], ['path', 'ends_with', '100%-OFF'], ['source', 'contains', 'PROMO_A'], ['properties.campaign-code', 'contains', 'promo_a']] as [$field, $operator, $value]) {
+        $conditions = [['field' => $field, 'operator' => $operator, 'value' => $value]];
+
+        expect(SignalCondition::applyToQuery(clone $query, $conditions)->pluck('id')->all())->toBe([$matching->id])
+            ->and(SignalCondition::matches($matching->fresh()->toArray(), $conditions))->toBeTrue();
+    }
+
+    expect(SignalCondition::isSupportedField('properties.checkout..attempts'))->toBeFalse()
+        ->and(SignalCondition::isSupportedField('properties.checkout.'))->toBeFalse()
+        ->and(SignalCondition::matches(['properties' => ['attempts' => '12'], 'property_types' => ['attempts' => 'number']], [['field' => 'properties.attempts', 'operator' => 'greater_than', 'value' => '10']]))->toBeFalse();
+});

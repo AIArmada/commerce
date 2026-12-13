@@ -375,11 +375,11 @@ jobs:
               echo "No existing changed PHP files; skipping Pint."
               exit 0
             fi
-            vendor/bin/pint --test --parallel "${files[@]}"
+            vendor/bin/pint --test --parallel --verbose "${files[@]}"
             exit 0
           fi
           mkdir -p var/cache
-          vendor/bin/pint --test --parallel --cache-file=var/cache/pint.cache
+          vendor/bin/pint --test --parallel --verbose --cache-file=var/cache/pint.cache
       - name: Run Rector
         id: run-rector
         if: ${{ !cancelled() && steps.setup-php.outcome == 'success' }}
@@ -834,6 +834,8 @@ jobs:
           SIGNALS_ENGINE_PGSQL_PORT: 5432
           SIGNALS_ENGINE_PGSQL_USER: postgres
           SIGNALS_ENGINE_PGSQL_PASSWORD: postgres
+          SIGNALS_ENGINE_LOAD_SECONDS: '30'
+          SIGNALS_ENGINE_RESIDENT_EVENTS: '100000'
           REWARDS_ENGINE_PGSQL_PASSWORD: postgres
           CASH_POST_ENABLED: '1'
           ADDRESSING_RESEED_PG_HOST: 127.0.0.1
@@ -883,6 +885,27 @@ jobs:
           SUITES
           run_group 2 "${concurrency[@]}" || status=1
           exit "$status"
+      - name: Verify Signals million-resident capacity
+        if: ${{ !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'signals')) }}
+        env:
+          SIGNALS_ENGINE_PGSQL_DATABASE: sigeng_capacity_ci
+          SIGNALS_ENGINE_PGSQL_HOST: 127.0.0.1
+          SIGNALS_ENGINE_PGSQL_PORT: 5432
+          SIGNALS_ENGINE_PGSQL_USER: postgres
+          SIGNALS_ENGINE_PGSQL_PASSWORD: postgres
+          SIGNALS_ENGINE_LOAD_SECONDS: '30'
+          SIGNALS_ENGINE_RESIDENT_EVENTS: '1000000'
+          SIGNALS_ENGINE_HOT_RESIDENT_PERCENT: '10'
+          SIGNALS_ENGINE_BATCH_SIZE: '4'
+          SIGNALS_ENGINE_PROFILE_SQL: '1'
+          SIGNALS_ENGINE_REQUIRE_RATE: '1'
+        run: vendor/bin/pest --no-tia --fail-on-skipped --fail-on-risky tests/src/Signals/Feature/Engine/SignalsEngineLoadProfileTest.php
+      - name: Verify Signals browser transport
+        if: ${{ !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'signals')) }}
+        run: |
+          node --test tests/js/signals-transport.test.mjs tests/js/signals-mobile.test.mjs
+          npm install --prefix "$RUNNER_TEMP/signals-browser" --ignore-scripts --no-save --package-lock=false puppeteer@24.31.0
+          SIGNALS_BROWSER_NODE_MODULES="$RUNNER_TEMP/signals-browser/node_modules" SIGNALS_BROWSER_CHROME="$(command -v google-chrome)" node --test tests/js/signals-browser.test.mjs
       - name: Verify Events without optional Commerce packages
         if: ${{ !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'events')) }}
         run: bash .github/scripts/test-events-isolated.sh
@@ -969,9 +992,173 @@ jobs:
           vendor/bin/pest --no-tia --parallel --processes=1 --fail-on-skipped --fail-on-risky --group=affiliate-pdf tests/src/Affiliates/Unit/SpatieTaxWorksheetWriterTest.php
           vendor/bin/pest --no-tia --parallel --processes=1 --fail-on-skipped --fail-on-risky --group=affiliate-pdf tests/src/FilamentAffiliates/Unit/PayoutExportServiceTest.php
 
+  signals-reporting-panel:
+    name: Signals authenticated reporting panel
+    needs: [changes, dependencies]
+    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-full-suite')) && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests') || contains(github.event.pull_request.labels.*.name, 'run-full-suite')) && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'signals') || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'filament-signals'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:19-trixie
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: commerce_test
+          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=4096'
+        ports:
+          - 5432:5432
+          - 127.0.0.1:45432:5432
+        options: >-
+          --shm-size=512m
+          --health-cmd "pg_isready -U postgres -d commerce_test"
+          --health-interval 1s
+          --health-timeout 2s
+          --health-retries 15
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_DATABASE: commerce_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      AFFECTED_PACKAGES: ${{ needs.changes.outputs.affected_packages }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          extensions: 'intl, curl, json, mbstring, dom, pdo, pdo_pgsql, pgsql, zip, pcntl, posix'
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Verify PostgreSQL test configuration
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          POSTGRES_EXPECT_STORAGE: disk
+        run: bash .github/scripts/configure-postgres-tests.sh
+      - name: Verify authenticated Signals reporting panel on desktop and mobile
+        if: ${{ !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'signals') || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'filament-signals')) }}
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          DB_DATABASE: signals_panel_ci
+          DB_HOST: 127.0.0.1
+          SIGNALS_PANEL_BROWSER: '1'
+          SIGNALS_PANEL_URL: http://127.0.0.1:8788
+          APP_URL: http://127.0.0.1:8788
+          APP_ENV: testing
+          APP_DEBUG: 'true'
+          LOG_CHANNEL: stderr
+          SESSION_DRIVER: file
+          CACHE_STORE: array
+        run: |
+          APP_KEY="base64:$(openssl rand -base64 32)"
+          export APP_KEY
+          SIGNALS_PANEL_PASSWORD="$(openssl rand -hex 24)"
+          export SIGNALS_PANEL_PASSWORD
+          export SIGNALS_PANEL_NODE_MODULES="$RUNNER_TEMP/signals-panel-node/node_modules"
+          SIGNALS_PANEL_CHROME="$(command -v google-chrome)"
+          export SIGNALS_PANEL_CHROME
+          export SIGNALS_PANEL_SCREENSHOTS="$RUNNER_TEMP/signals-panel-screenshots"
+          docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d postgres -c 'CREATE DATABASE signals_panel_ci'
+          npm install --prefix "$RUNNER_TEMP/signals-panel-node" --ignore-scripts --no-save --package-lock=false puppeteer@24.31.0
+          public="vendor/orchestra/testbench-core/laravel/public"
+          php tests/fixtures/signals-panel/router.php
+          php -S 127.0.0.1:8788 -t "$public" tests/fixtures/signals-panel/router.php > "$RUNNER_TEMP/signals-panel-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; cat "$RUNNER_TEMP/signals-panel-server.log"' EXIT
+          ready=false
+          for attempt in {1..30}; do
+            echo "Checking reporting panel readiness ($attempt/30)"
+            if curl -fsS "$SIGNALS_PANEL_URL/signals-test/login" > /dev/null; then ready=true; break; fi
+            sleep 1
+          done
+          test "$ready" = true
+          node --test tests/js/signals-panel-browser.test.mjs
+      - name: Upload Signals reporting panel screenshots
+        if: ${{ always() && !cancelled() && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'signals') || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'filament-signals')) }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: signals-panel-screenshots
+          path: ${{ runner.temp }}/signals-panel-screenshots/
+          if-no-files-found: ignore
+
+  signals-capacity:
+    name: Signals 10M resident capacity - ${{ matrix.daily_rate }}/day
+    needs: [changes, dependencies]
+    if: always() && !cancelled() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-full-suite')) && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests') || contains(github.event.pull_request.labels.*.name, 'run-full-suite')) && (needs.changes.outputs.affected_packages == 'all' || contains(fromJSON(needs.changes.outputs.affected_packages == 'all' && '[]' || needs.changes.outputs.affected_packages), 'signals'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        daily_rate: [1000000, 10000000]
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:19-trixie
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: commerce_test
+          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=4096'
+        ports:
+          - 5432:5432
+          - 127.0.0.1:45432:5432
+        options: >-
+          --shm-size=512m
+          --health-cmd "pg_isready -U postgres -d commerce_test"
+          --health-interval 1s
+          --health-timeout 2s
+          --health-retries 15
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_DATABASE: commerce_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          extensions: 'intl, curl, json, mbstring, dom, pdo, pdo_pgsql, pgsql, zip, pcntl, posix'
+          composer-auth-username: ${{ secrets.COMPOSER_AUTH_USERNAME }}
+          composer-auth-password: ${{ secrets.COMPOSER_AUTH_PASSWORD }}
+          run-scripts: 'false'
+      - name: Verify PostgreSQL test configuration
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          POSTGRES_EXPECT_STORAGE: disk
+        run: bash .github/scripts/configure-postgres-tests.sh
+      - name: Verify resident capacity with retention pruning
+        env:
+          SIGNALS_ENGINE_PGSQL_DATABASE: sigeng_large_ci
+          SIGNALS_ENGINE_PGSQL_HOST: 127.0.0.1
+          SIGNALS_ENGINE_PGSQL_PORT: 5432
+          SIGNALS_ENGINE_PGSQL_USER: postgres
+          SIGNALS_ENGINE_PGSQL_PASSWORD: postgres
+          SIGNALS_ENGINE_LOAD_SECONDS: '120'
+          SIGNALS_ENGINE_DAILY_RATE: ${{ matrix.daily_rate }}
+          SIGNALS_ENGINE_RESIDENT_EVENTS: '10000000'
+          SIGNALS_ENGINE_HOT_RESIDENT_PERCENT: '10'
+          SIGNALS_ENGINE_BATCH_SIZE: '4'
+          SIGNALS_ENGINE_PRUNE_EVENTS: '1000'
+          SIGNALS_ENGINE_PROFILE_SQL: '1'
+          SIGNALS_ENGINE_REQUIRE_RATE: '1'
+        run: vendor/bin/pest --no-tia --fail-on-skipped --fail-on-risky tests/src/Signals/Feature/Engine/SignalsEngineLoadProfileTest.php
+
   ci:
     name: CI
-    needs: [changes, workflow-lint, dependencies, static-analysis, dune-architecture, dune-conformance, dune-consumer-proof, tests, affiliate-pdf, postgres-integration, geography-full-scale]
+    needs: [changes, workflow-lint, dependencies, static-analysis, dune-architecture, dune-conformance, dune-consumer-proof, tests, affiliate-pdf, postgres-integration, geography-full-scale, signals-capacity, signals-reporting-panel]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -3,69 +3,24 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
-use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
+use AIArmada\Commerce\Tests\Signals\SignalsLinksProducerTestCase;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Links\Actions\RecordLinkClick;
 use AIArmada\Links\Events\LinkClicked;
+use AIArmada\Links\Events\LinkClickRecorded;
 use AIArmada\Links\Models\Link;
 use AIArmada\Links\Models\LinkClick;
+use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
+use AIArmada\Signals\Features\Ingestion\Actions\Recorders\LinkSignalRecorder;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Schema;
 
-uses(SignalsTestCase::class);
-
-beforeEach(function (): void {
-    Schema::dropIfExists('tracked_link_clicks');
-    Schema::dropIfExists('tracked_links');
-
-    Schema::create('tracked_links', function (Blueprint $table): void {
-        $table->uuid('id')->primary();
-        $table->nullableUuidMorphs('owner');
-        $table->string('name');
-        $table->string('slug')->unique();
-        $table->text('destination_url');
-        $table->jsonb('utm_defaults')->nullable();
-        $table->nullableUuidMorphs('subject');
-        $table->jsonb('parameters')->nullable();
-        $table->boolean('require_signature')->default(false);
-        $table->unsignedInteger('max_clicks')->nullable();
-        $table->unsignedBigInteger('total_clicks')->default(0);
-        $table->unsignedBigInteger('human_clicks')->default(0);
-        $table->timestampTz('expires_at')->nullable();
-        $table->timestampTz('deactivated_at')->nullable();
-        $table->timestampTz('first_clicked_at')->nullable();
-        $table->timestampTz('last_clicked_at')->nullable();
-        $table->timestampsTz();
-    });
-
-    Schema::create('tracked_link_clicks', function (Blueprint $table): void {
-        $table->uuid('id')->primary();
-        $table->foreignUuid('link_id');
-        $table->nullableUuidMorphs('owner');
-        $table->nullableUuidMorphs('subject');
-        $table->timestampTz('occurred_at');
-        $table->string('ip_address')->nullable();
-        $table->text('user_agent')->nullable();
-        $table->string('device_type')->nullable();
-        $table->string('device_brand')->nullable();
-        $table->string('device_model')->nullable();
-        $table->string('browser')->nullable();
-        $table->string('browser_version', 50)->nullable();
-        $table->string('os')->nullable();
-        $table->string('os_version', 50)->nullable();
-        $table->boolean('is_bot')->default(false);
-        $table->text('referrer')->nullable();
-        $table->string('utm_source')->nullable();
-        $table->string('utm_medium')->nullable();
-        $table->string('utm_campaign')->nullable();
-        $table->string('utm_content')->nullable();
-        $table->string('utm_term')->nullable();
-        $table->jsonb('properties')->nullable();
-        $table->timestampsTz();
-    });
-});
+uses(SignalsLinksProducerTestCase::class);
 
 function createLinksIntegrationProperty(): TrackedProperty
 {
@@ -113,7 +68,7 @@ it('records a link click on the owner property and deduplicates replay', functio
     $property = createLinksIntegrationProperty();
     [$link, $click] = createLinksIntegrationClick();
 
-    Event::dispatch(new LinkClicked($link, $click));
+    Event::dispatch(new LinkClickRecorded($link, $click));
 
     $event = SignalEvent::query()->withoutOwnerScope()->sole();
 
@@ -136,7 +91,7 @@ it('records a link click on the owner property and deduplicates replay', functio
             'browser' => 'Chrome',
         ]);
 
-    Event::dispatch(new LinkClicked($link, $click));
+    Event::dispatch(new LinkClickRecorded($link, $click));
 
     expect(SignalEvent::query()->withoutOwnerScope()->sole()->getKey())->toBe($event->getKey());
 });
@@ -144,7 +99,7 @@ it('records a link click on the owner property and deduplicates replay', functio
 it('auto-creates a links tracked property when none exists', function (): void {
     [$link, $click] = createLinksIntegrationClick();
 
-    Event::dispatch(new LinkClicked($link, $click));
+    Event::dispatch(new LinkClickRecorded($link, $click));
 
     $property = TrackedProperty::query()->withoutOwnerScope()->sole();
 
@@ -157,7 +112,115 @@ it('records nothing when the owner has ambiguous properties', function (): void 
     createLinksIntegrationProperty();
     [$link, $click] = createLinksIntegrationClick();
 
-    Event::dispatch(new LinkClicked($link, $click));
+    Event::dispatch(new LinkClickRecorded($link, $click));
 
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0);
+});
+
+it('records actual link clicks only with live consent and rolls back source and signal together', function (): void {
+    app()->instance(ConsentTokenResolver::class, new RequestConsentTokenResolver);
+    $property = createLinksIntegrationProperty();
+    $owner = User::query()->firstOrFail();
+    $link = Link::query()->create([
+        'name' => 'Real click producer', 'slug' => 'real-click-producer',
+        'destination_url' => 'https://merchant.example/catalog',
+        'owner_type' => $owner->getMorphClass(), 'owner_id' => $owner->getKey(),
+    ]);
+    $record = app(RecordLinkClick::class);
+    $consent = app(ManageSignalConsent::class);
+
+    $record->handle($link, ['user_agent' => 'Mozilla/5.0']);
+    expect($link->clicks()->count())->toBe(1)->and($property->events()->count())->toBe(0);
+
+    request()->attributes->set('signals.consent_token', $consent->grant($property->id, 'link-subject', ['analytics'], CarbonImmutable::now()->addDay()));
+
+    expect(fn () => DB::transaction(function () use ($record, $link, $property): void {
+        $record->handle($link, ['user_agent' => 'Mozilla/5.0']);
+        expect($property->events()->count())->toBe(1);
+
+        throw new RuntimeException('rollback click and signal');
+    }))->toThrow(RuntimeException::class, 'rollback click and signal');
+
+    expect($link->clicks()->count())->toBe(1)
+        ->and($link->refresh()->total_clicks)->toBe(1)
+        ->and($property->events()->count())->toBe(0);
+
+    $transactionalObservations = 0;
+    $businessNotifications = 0;
+    $assertPublication = true;
+    Event::listen(LinkClickRecorded::class, function (LinkClickRecorded $event) use ($property, &$transactionalObservations, &$assertPublication): void {
+        if (! $assertPublication) {
+            return;
+        }
+
+        expect($event->click->getConnection()->transactionLevel())->toBeGreaterThan(0)
+            ->and($property->events()->where('source_event_id', $event->click->id)->count())->toBe(1);
+        $transactionalObservations++;
+    });
+    Event::listen(LinkClicked::class, function (LinkClicked $event) use ($property, &$businessNotifications, &$assertPublication): void {
+        if (! $assertPublication) {
+            return;
+        }
+
+        expect($property->events()->where('source_event_id', $event->click->id)->count())->toBe(1);
+        $businessNotifications++;
+    });
+
+    $click = $record->handle($link, ['user_agent' => 'Mozilla/5.0', 'ip_address' => '192.0.2.123', 'referrer' => 'https://example.com/?secret=private']);
+    expect($click)->not->toBeNull()
+        ->and($transactionalObservations)->toBe(1)
+        ->and($businessNotifications)->toBe(1);
+    $assertPublication = false;
+    $click = $link->clicks()->latest('id')->firstOrFail();
+    event(new LinkClickRecorded($link, $click));
+    $signal = $property->events()->sole();
+    expect($signal->source_event_id)->toBe($click->id)
+        ->and($signal->owner_id)->toBe($property->owner_id)
+        ->and($signal->idempotency_key)->toBe('link-click:' . $click->id)
+        ->and($signal->referrer)->toBeNull();
+
+    $consent->withdraw($property->id, 'link-subject');
+    $record->handle($link, ['user_agent' => 'Mozilla/5.0']);
+    expect($link->clicks()->count())->toBe(3)->and($property->events()->count())->toBe(1);
+});
+
+it('rejects unrelated links, mismatched owners and modified click references before recording', function (): void {
+    $property = createLinksIntegrationProperty();
+    [$link, $click] = createLinksIntegrationClick();
+    [$otherLink] = createLinksIntegrationClick();
+    $otherOwner = User::query()->create([
+        'name' => 'Other Link Owner',
+        'email' => 'other-link-owner@example.com',
+        'password' => 'secret',
+    ]);
+
+    $otherOwnerLink = OwnerContext::withOwner($otherOwner, fn (): Link => Link::query()->create([
+        'name' => 'Other owner link',
+        'slug' => 'other-owner-link',
+        'destination_url' => 'https://merchant.example/catalog',
+        'owner_type' => $otherOwner->getMorphClass(),
+        'owner_id' => $otherOwner->getKey(),
+    ]));
+
+    Event::dispatch(new LinkClickRecorded($otherLink, $click));
+    Event::dispatch(new LinkClickRecorded($otherOwnerLink, $click));
+
+    expect($property->events()->count())->toBe(0);
+
+    $recorder = app(LinkSignalRecorder::class);
+    $changed = clone $click;
+    $changed->owner_id = $otherOwner->getKey();
+
+    expect(fn () => $recorder->recordClicked($link, $changed))->toThrow(InvalidArgumentException::class);
+
+    $changed = clone $click;
+    $changed->occurred_at = null;
+
+    expect(fn () => $recorder->recordClicked($link, $changed))->toThrow(InvalidArgumentException::class)
+        ->and($property->events()->count())->toBe(0);
+
+    Event::dispatch(new LinkClickRecorded($link, $click));
+
+    expect($property->events()->sole()->source_event_id)->toBe($click->id)
+        ->and($property->events()->sole()->occurred_at->getTimestamp())->toBe($click->occurred_at->getTimestamp());
 });

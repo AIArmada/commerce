@@ -6,6 +6,9 @@ use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Actions\AggregateDailyMetrics;
+use AIArmada\Signals\Features\Reporting\Api\DashboardRead;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
 uses(SignalsTestCase::class);
@@ -84,7 +87,7 @@ it('does not mutate the session when a retry deduplicates', function (): void {
         ->and($after['exit_path'])->toBe($before['exit_path']);
 });
 
-it('keeps bounce semantics with monotonic session ends', function (): void {
+it('keeps engagement semantics with monotonic session ends', function (): void {
     $property = monotonicSessionProperty();
 
     $single = app(IngestSignalEvent::class)->handle($property, [
@@ -108,4 +111,43 @@ it('keeps bounce semantics with monotonic session ends', function (): void {
     expect($session->bounced_at)->toBeNull()
         ->and($session->ended_at->toAtomString())->toBe('2026-10-04T10:05:00+00:00')
         ->and($session->duration_milliseconds)->toBe(300000);
+});
+
+it('measures bounded activity separately from elapsed time and counts retries only once', function (): void {
+    $property = monotonicSessionProperty();
+    $day = CarbonImmutable::parse('2026-10-04');
+
+    $first = ingestMonotonicEvent($property, '2026-10-04T10:00:00Z', [
+        'idempotency_key' => 'active-1',
+        'active_duration_milliseconds' => 12000,
+    ]);
+    $retry = ingestMonotonicEvent($property, '2026-10-04T10:00:00Z', [
+        'idempotency_key' => 'active-1',
+        'active_duration_milliseconds' => 12000,
+    ]);
+    $session = $first->session->refresh();
+
+    expect($retry->id)->toBe($first->id)
+        ->and($session->duration_milliseconds)->toBe(0)
+        ->and($session->active_duration_milliseconds)->toBe(12000)
+        ->and($session->bounced_at)->toBeNull();
+
+    expect(fn () => ingestMonotonicEvent($property, '2026-10-04T10:01:00Z', [
+        'active_duration_milliseconds' => 1000,
+    ]))->toThrow(InvalidArgumentException::class);
+
+    expect(fn () => ingestMonotonicEvent($property, '2026-10-04T10:01:00Z', [
+        'idempotency_key' => 'bad-active',
+        'active_duration_milliseconds' => 60001,
+    ]))->toThrow(InvalidArgumentException::class);
+
+    $metric = app(AggregateDailyMetrics::class)->aggregateForDate($day, $property->id);
+    $summary = app(DashboardRead::class)->summary($property->id, $day, $day);
+
+    expect($metric->events)->toBe(1)
+        ->and($metric->active_duration_milliseconds)->toBe(12000)
+        ->and($summary['engaged_sessions'])->toBe(1)
+        ->and($summary['engagement_rate'])->toBe(100.0)
+        ->and($summary['bounce_rate'])->toBe(0.0)
+        ->and($summary['active_duration_milliseconds'])->toBe(12000);
 });

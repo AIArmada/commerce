@@ -12,8 +12,10 @@ title: Usage
 
 Depending on feature flags, it mounts:
 
-- `SignalsStatsWidget` — tracked properties, identities, sessions, events, outcomes, alerts, and monetary totals
-- `EventTrendWidget` — event and outcome trend lines
+- `SignalsStatsWidget` — tracked properties, observed identities, unique visitors, page views, screen views, sessions, bounced sessions, events, outcomes, alerts, and monetary totals
+- `EventTrendWidget` — event and outcome trend lines with an equal-length previous-period comparison when enabled. Missing projected daily rows remain gaps in the comparison chart.
+
+The dashboard filters select an accessible property and a bounded property-local calendar period. Comparison descriptions distinguish percentage-point changes in rates from relative changes in counts, and avoid computing relative change without a prior baseline. The pending-alert table is an owner-wide current queue, not a historical date-range report.
 - `PendingSignalAlertsWidget` — unread alerts table with quick mark-read actions
 
 ## Reports
@@ -29,8 +31,11 @@ Use the report pages for:
 - live activity
 - goals
 - devices and technology
+- Event Explorer (generic event aggregates, comparisons and exports)
+- Visitor and Session Explorers (separate subject-view authorization)
+- custom dashboards
 
-The acquisition, conversion-funnel, content-performance, journey, and retention pages can preload a compatible `SavedSignalReport`.
+The acquisition, conversion-funnel, content-performance, journey, retention, and Event Explorer pages can preload a compatible `SavedSignalReport`. Event Explorer settings also drive custom dashboard widgets.
 
 Saved-report ids, tracked-property ids, and segment ids are sanitized against the current owner scope before the page applies them. Page views are bounded to the page's sanitized date range, and acquisition campaign search uses the attributed campaign for the active attribution model.
 
@@ -110,3 +115,23 @@ The `dateFrom`/`dateTo` URL state accepts strict `Y-m-d` values only, is ordered
 ## Scanner bounds
 
 Local source scans stop after 500 files, skip views larger than 256 KiB, and exclude back-office route prefixes (`admin`, `filament`, `livewire`, `horizon`, `telescope`, `pulse`, `_debugbar`, `_ignition`, `sanctum`, `api`, `up`) from the route datalist. Bulk scan actions require the interaction-rule create permission and create rules transactionally.
+
+### Subject-level explorers
+
+Visitor and Session Explorers are opt-in (`filament-signals.features.visitor_explorer` and `session_explorer`). Both require the `signal-report.view` and `signal-subject.view` abilities and an owner-resolved context. Select a property and calendar range, optionally a behavioural segment. Open a pseudonymous record's keyset-paginated timeline or navigate from a visitor to its sessions. No raw identity aliases, account IDs, contact details, traits, IP addresses, precise coordinates or raw property payloads are shown. This is a restricted subject-level reporting surface, not a customer profile or data export permission.
+
+General Live Activity returns a bounded event projection without account/session identifiers, IP addresses or raw properties. Use the separately authorized subject explorers for linked histories.
+
+### Custom dashboards
+
+Use Custom Dashboards to arrange existing saved Event Explorer reports, choose widget widths and comparisons, and apply a shared date/property/segment filter. The dashboard management actions require `signal-dashboard.manage` as well as `signal-report.view`; viewing uses `signal-report.view`. Each widget links to Event Explorer for deeper analysis. All persisted layouts are owner-scoped; source reports remain authoritative.
+
+### Guided analytics and visual reports
+
+Choose a guided report in Event Explorer for acquisition, content, commerce, mobile, performance, engagement, search or geography. Presets are validated AnalyticsQuery specifications, not additional calculators. The technical editor suggests declared event names from the catalog, and the existing saved-report editor remains available for reusable definitions. Descriptions identify observation counts, distinct-group caveats and metric units. The executive dashboard links to scoped reports with the active date/property selection. Funnel bars and the cohort matrix use the exact report values; unobservable retention remains unavailable. Custom dashboards render scalar KPIs, chronological daily trends, privacy-safe click grids or breakdown charts alongside exact values and supported additive comparisons. Missing daily observations are gaps rather than zero. Monetary numeric queries report minor units and retain currency boundaries.
+
+### Data health and report delivery
+
+Analytics Data Health shows the current retained receipt counts, queue age, projection backlog, and recent processing/refresh timestamps for the selected property or all accessible properties. It is a manually refreshed operational snapshot rather than a date-range report. Pending work may make recent dashboard totals incomplete; no refresh is shown as no observation. It uses the same scoped ingestion health query as the CLI.
+
+When `signals.http.exports_enabled` is enabled, operators with both report-view and export permission can queue complete property-specific CSV/JSON exports in Event Explorer and download their own unexpired ready jobs in Report Exports and Schedules. Operators with schedule permission may create daily/weekly jobs from active property-bound saved Explorer reports, remove their own schedules, and optionally use named notification destinations authorized by the existing delivery contract. No new delivery engine or unscoped model access is introduced. Experience and precise geography exclusions, expiry, caps and permission rechecks remain enforced by Signals. Filament's native record export action operates on Eloquent queries and record keys; Event Explorer results are calculated, privacy-filtered aggregates, not records. Native Filament actions call the Signals-owned formatter and export contracts without synthetic models, a second export store, or a domain dependency on Filament.

@@ -109,7 +109,7 @@ it('revokes passes only after a full refund reaches the refunded state', functio
     $order = terminalRevocationOrder(1);
     terminalRevocationIssue($order);
 
-    event(new OrderRefundedEvent($order, 10000, 'Partial refund', 'refund-partial', [
+    event(new OrderRefundedEvent($order, 10000, 'Partial refund', 'refund-partial', now()->toIso8601String(), [
         'event_registration_scope' => 'selected',
     ]));
 
@@ -117,7 +117,7 @@ it('revokes passes only after a full refund reaches the refunded state', functio
 
     $refunded = terminalRevocationStatus($order, Refunded::$name);
 
-    event(new OrderRefundedEvent($refunded, 10000, 'Full refund', 'refund-full', [
+    event(new OrderRefundedEvent($refunded, 10000, 'Full refund', 'refund-full', now()->toIso8601String(), [
         'event_registration_scope' => 'full_order',
     ]));
 

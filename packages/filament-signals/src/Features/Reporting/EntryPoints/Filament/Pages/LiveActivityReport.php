@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages;
 
 use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
-use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
-use AIArmada\Signals\Features\Reporting\Api\SegmentOptions;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -28,6 +26,11 @@ final class LiveActivityReport extends ReportPage implements HasTable
     protected static ?string $slug = 'signals/live-activity';
 
     protected string $view = 'filament-signals::pages.live-activity-report';
+
+    protected function savedReportType(): string
+    {
+        return 'live_activity';
+    }
 
     public static function getNavigationSort(): int
     {
@@ -81,18 +84,6 @@ final class LiveActivityReport extends ReportPage implements HasTable
                     ->label('Path')
                     ->searchable()
                     ->toggleable(),
-                TextColumn::make('identity.external_id')
-                    ->label('Identity')
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('identity.auth_user_id')
-                    ->label('User ID')
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('identity.auth_user_type')
-                    ->label('User Type')
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('session.session_identifier')
-                    ->label('Session')
-                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('revenue_minor')
                     ->label($this->monetaryValueLabel())
                     ->formatStateUsing(fn (mixed $state, SignalEvent $record): string => $this->formatMoney((int) $state, $record->currency))
@@ -121,10 +112,6 @@ final class LiveActivityReport extends ReportPage implements HasTable
                 TextColumn::make('session.device_model')
                     ->label('Model')
                     ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('session.ip_address')
-                    ->label('IP Address')
-                    ->visible((bool) config('signals.features.ip_tracking.enabled', true))
-                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('session.country_code')
                     ->label('Country')
                     ->toggleable(isToggledHiddenByDefault: true),
@@ -132,28 +119,8 @@ final class LiveActivityReport extends ReportPage implements HasTable
                     ->label('Country Source')
                     ->badge()
                     ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('session.resolved_city')
-                    ->label('City')
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('session.resolved_state')
-                    ->label('State')
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('session.resolved_country_name')
-                    ->label('Country Name')
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('session.reverse_geocode_provider')
-                    ->label('Geocode Provider')
-                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->emptyStateHeading('No live activity recorded yet')
             ->emptyStateDescription('Recent events will appear here as soon as Signals starts capturing traffic and outcomes.');
-    }
-
-    protected function getHeaderActions(): array
-    {
-        return $this->getDateRangeHeaderActions(
-            app(TelemetryRead::class)->propertyOptions(),
-            app(SegmentOptions::class)->getSegmentOptions(),
-        );
     }
 }

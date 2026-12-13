@@ -78,9 +78,4 @@ trait FormatsSignalsReportValues
     {
         return SignalsUiConfig::monetaryValueLabel();
     }
-
-    public function averageOutcomeRateLabel(): string
-    {
-        return SignalsUiConfig::averageOutcomeRateLabel();
-    }
 }

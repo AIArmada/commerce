@@ -73,6 +73,12 @@ it('rejects financial values and transaction identifiers on the browser route', 
         ],
     ])->assertUnprocessable();
 
+    $this->postJson('/api/signals/collect/browser-event', [
+        'write_key' => 'browser-financial-key',
+        'event_name' => 'checkout_progressed',
+        'refunded_minor' => 100,
+    ])->assertUnprocessable();
+
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0);
 });
 
@@ -182,7 +188,7 @@ it('applies the public abuse validator to identify and geolocation payloads', fu
 });
 
 it('puts all public collect endpoints behind the named throttle', function (): void {
-    foreach (['identify', 'browser-event', 'pageview', 'geo'] as $endpoint) {
+    foreach (['identify', 'browser-event', 'browser-batch', 'pageview', 'geo'] as $endpoint) {
         expect(Route::getRoutes()->getByName('signals.collect.' . $endpoint)?->gatherMiddleware())
             ->toContain('throttle:signals-collect');
     }
@@ -233,10 +239,11 @@ it('deduplicates separately signed trusted retries by idempotency key', function
     $payload = [
         'write_key' => 'trusted-idempotency-key',
         'event_name' => 'order.refunded',
-        'event_category' => 'conversion',
+        'event_category' => 'refund',
         'idempotency_key' => 'refund-2002',
         'transaction_id' => 'refund-txn-2002',
-        'revenue_minor' => 9_900,
+        'revenue_minor' => 0,
+        'refunded_minor' => 9_900,
         'currency' => 'MYR',
     ];
 
@@ -244,7 +251,8 @@ it('deduplicates separately signed trusted retries by idempotency key', function
     postSignedSignalsOutcome($this, $payload, $secret, $timestamp)->assertAccepted();
     postSignedSignalsOutcome($this, $payload, $secret, $timestamp + 1)->assertAccepted();
 
-    expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
+    expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1)
+        ->and(SignalEvent::query()->withoutOwnerScope()->firstOrFail()->refunded_minor)->toBe(9_900);
 });
 
 it('rejects array write keys without failing in throttle middleware', function (): void {
@@ -274,4 +282,47 @@ it('uses the default cache store when the limiter store is blank', function (): 
 
     expect($store->reserve($timestamp, $signature, 600))->toBeTrue()
         ->and($store->reserve($timestamp, $signature, 600))->toBeFalse();
+});
+
+it('rejects unsigned query parameters on both trusted routes before reserving their signature', function (): void {
+    $property = createSecureSignalsProperty($this, 'signed-body-only');
+    $secret = 'signed-body-only-secret';
+    config()->set('signals.ingestion.trusted.secret', $secret);
+    $event = [
+        'event_name' => 'order.paid', 'event_category' => 'conversion',
+        'idempotency_key' => 'signed-body-payment', 'transaction_id' => 'signed-body-payment',
+        'revenue_minor' => 100, 'currency' => 'MYR',
+    ];
+
+    foreach (['server-outcome', 'server-batch'] as $endpoint) {
+        $payload = $endpoint === 'server-batch'
+            ? ['write_key' => $property->write_key, 'events' => [$event]]
+            : ['write_key' => $property->write_key, ...$event];
+        $body = json_encode($payload, JSON_THROW_ON_ERROR);
+        $timestamp = (string) time();
+        $headers = [
+            'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_SIGNALS_TIMESTAMP' => $timestamp,
+            'HTTP_X_SIGNALS_SIGNATURE' => hash_hmac('sha256', $timestamp . '.' . $body, $secret),
+        ];
+        $uri = '/api/signals/collect/' . $endpoint;
+
+        $this->call('POST', $uri . '?revenue_minor=999999', [], [], [], $headers, $body)->assertUnprocessable();
+        $this->call('POST', $uri, [], [], [], $headers, $body)->assertAccepted();
+    }
+
+    expect(SignalEvent::query()->withoutOwnerScope()->sum('revenue_minor'))->toEqual(100);
+});
+
+it('rejects oversized trusted bodies before performing signature verification', function (): void {
+    config()->set('signals.ingestion.trusted.secret', 'body-limit-secret');
+    config()->set('signals.ingestion.trusted.max_bytes', 1024);
+    config()->set('signals.ingestion.batch.max_bytes', 1024);
+    $body = json_encode(['oversized' => str_repeat('x', 2048)], JSON_THROW_ON_ERROR);
+
+    foreach (['server-outcome', 'server-batch'] as $endpoint) {
+        $this->call('POST', '/api/signals/collect/' . $endpoint, [], [], [], [
+            'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json',
+        ], $body)->assertUnprocessable();
+    }
 });

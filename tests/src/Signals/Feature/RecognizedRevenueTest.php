@@ -85,11 +85,12 @@ it('recognizes the paid amount once across started, completed, and paid', functi
     $owner = User::query()->firstOrFail();
     $property = revenueTestProperty();
     $session = revenueTestSession($owner, 24900);
+    $session->forceFill(['completed_at' => Carbon::now()])->save();
     $order = revenueTestOrder($owner, 24900);
 
     $started = app(CheckoutSignalRecorder::class)->recordStarted($session);
     $completed = app(CheckoutSignalRecorder::class)->recordCompleted($session);
-    $paid = app(OrderSignalRecorder::class)->recordPaid($order, 'txn-revenue-1', 'chip', 24900);
+    $paid = app(OrderSignalRecorder::class)->recordPaid($order, 'txn-revenue-1', 'chip', 24900, now()->toIso8601String());
 
     expect($started->revenue_minor)->toBe(0)
         ->and($completed->revenue_minor)->toBe(0)
@@ -110,10 +111,10 @@ it('totals two partial payments at actual amounts while retries deduplicate', fu
     $order = revenueTestOrder($owner, 24900);
 
     $recorder = app(OrderSignalRecorder::class);
-    $first = $recorder->recordPaid($order, 'txn-partial-1', 'chip', 10000);
-    $retry = $recorder->recordPaid($order, 'txn-partial-1', 'chip', 10000);
-    $second = $recorder->recordPaid($order, 'txn-partial-2', 'chip', 14900);
-    $otherGateway = $recorder->recordPaid($order, 'txn-partial-1', 'stripe', 10000);
+    $first = $recorder->recordPaid($order, 'txn-partial-1', 'chip', 10000, now()->toIso8601String());
+    $retry = $recorder->recordPaid($order, 'txn-partial-1', 'chip', 10000, now()->toIso8601String());
+    $second = $recorder->recordPaid($order, 'txn-partial-2', 'chip', 14900, now()->toIso8601String());
+    $otherGateway = $recorder->recordPaid($order, 'txn-partial-1', 'stripe', 10000, now()->toIso8601String());
 
     expect($retry->id)->toBe($first->id)
         ->and($second->id)->not->toBe($first->id)
@@ -127,23 +128,31 @@ it('totals two partial payments at actual amounts while retries deduplicate', fu
         ->and(SignalEvent::query()->withoutOwnerScope()->where('tracked_property_id', $property->id)->count())->toBe(3);
 });
 
-it('records refunds with zero recognized revenue and a refund amount property', function (): void {
+it('records refunds separately from gross revenue and deduplicates retries', function (): void {
     $owner = User::query()->firstOrFail();
     $property = revenueTestProperty();
     $order = revenueTestOrder($owner, 24900);
 
-    app(OrderSignalRecorder::class)->recordPaid($order, 'txn-revenue-2', 'chip', 24900);
-    $refund = app(OrderSignalRecorder::class)->recordRefunded($order, 'refund-revenue-1', 24900, 'customer request');
+    app(OrderSignalRecorder::class)->recordPaid($order, 'txn-revenue-2', 'chip', 24900, now()->toIso8601String());
+    $refund = app(OrderSignalRecorder::class)->recordRefunded($order, 'refund-revenue-1', 24900, now()->toIso8601String(), 'customer request');
 
     expect($refund)->not->toBeNull()
         ->and($refund->revenue_minor)->toBe(0)
-        ->and($refund->properties['refund_amount_minor'] ?? null)->toBe(24900)
+        ->and($refund->refunded_minor)->toBe(24900)
+        ->and($refund->properties)->not->toHaveKey('refund_amount_minor')
         ->and($refund->properties['refund_id'] ?? null)->toBe('refund-revenue-1')
         ->and($refund->properties['order_total_minor'] ?? null)->toBe(24900);
 
     $metric = app(AggregateDailyMetrics::class)->aggregateForDate(CarbonImmutable::now(), $property->id);
 
-    expect($metric->revenue_minor)->toBe(24900);
+    expect($metric->revenue_minor)->toBe(24900)
+        ->and($metric->refunded_minor)->toBe(24900);
+
+    $retry = app(OrderSignalRecorder::class)->recordRefunded($order, 'refund-revenue-1', 24900, now()->toIso8601String(), 'customer request');
+    expect($retry->id)->toBe($refund->id);
+
+    $metric = app(AggregateDailyMetrics::class)->aggregateForDate(CarbonImmutable::now(), $property->id);
+    expect($metric->refunded_minor)->toBe(24900);
 });
 
 it('keeps cart snapshot values out of recognized revenue', function (): void {
@@ -168,9 +177,35 @@ it('keeps cart snapshot values out of recognized revenue', function (): void {
         ) {}
     };
 
-    $recorded = app(FilamentCartSignalRecorder::class)->record($event, 'cart.high_value.detected');
+    $recorder = app(FilamentCartSignalRecorder::class);
+    $recorded = $recorder->record($event, 'cart.high_value.detected');
+    $replay = $recorder->record($event, 'cart.high_value.detected');
+    $event->sourceEventId = 'cart-evt-2';
+    $second = $recorder->record($event, 'cart.high_value.detected');
+    config()->set('signals.recording.events', ['cart.high_value.detected' => false]);
+    $event->sourceEventId = 'cart-evt-3';
 
     expect($recorded)->not->toBeNull()
         ->and($recorded->revenue_minor)->toBe(0)
-        ->and($recorded->properties['cart_total_minor'] ?? null)->toBe(50000);
+        ->and($recorded->properties['cart_total_minor'] ?? null)->toBe(50000)
+        ->and($replay?->id)->toBe($recorded->id)
+        ->and($second?->id)->not->toBe($recorded->id)
+        ->and($recorder->record($event, 'cart.high_value.detected'))->toBeNull()
+        ->and(SignalEvent::query()->withoutOwnerScope()->where('event_name', 'cart.high_value.detected')->count())->toBe(2);
+});
+
+it('rejects malformed financial occurrence timestamps without recording at the current time', function (): void {
+    $owner = User::query()->firstOrFail();
+    revenueTestProperty();
+    $order = revenueTestOrder($owner);
+    $recorder = app(OrderSignalRecorder::class);
+
+    foreach (['', 'tomorrow', '2026-02-30T12:00:00+00:00', '2026-12-01T12:00:00'] as $invalid) {
+        expect(fn () => $recorder->recordPaid($order, 'txn-invalid-date', 'chip', 1000, $invalid))
+            ->toThrow(InvalidArgumentException::class)
+            ->and(fn () => $recorder->recordRefunded($order, 'refund-invalid-date', 1000, $invalid))
+            ->toThrow(InvalidArgumentException::class);
+    }
+
+    expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0);
 });

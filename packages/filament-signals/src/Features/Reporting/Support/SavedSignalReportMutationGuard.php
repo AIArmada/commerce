@@ -5,17 +5,21 @@ declare(strict_types=1);
 namespace AIArmada\FilamentSignals\Features\Reporting\Support;
 
 use AIArmada\FilamentSignals\Platform\SignalsModelReferenceGuard;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\FilamentSignals\Platform\TrackedPropertyMutationGuard;
 use AIArmada\Signals\Features\Reporting\Models\SignalGoal;
 use AIArmada\Signals\Features\Reporting\Models\SignalSegment;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 final class SavedSignalReportMutationGuard
 {
-    public function __construct(private readonly SignalsModelReferenceGuard $referenceGuard) {}
+    public function __construct(
+        private readonly SignalsModelReferenceGuard $referenceGuard,
+        private readonly TrackedPropertyMutationGuard $propertyGuard,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data
@@ -23,7 +27,7 @@ final class SavedSignalReportMutationGuard
      */
     public function sanitize(array $data): array
     {
-        $data['tracked_property_id'] = $this->sanitizeTrackedPropertyId($data['tracked_property_id'] ?? null);
+        $data = $this->propertyGuard->sanitize($data);
         $data['signal_segment_id'] = $this->sanitizeSignalSegmentId($data['signal_segment_id'] ?? null);
 
         if (! is_array($data['settings'] ?? null)) {
@@ -79,32 +83,16 @@ final class SavedSignalReportMutationGuard
         return $data;
     }
 
-    private function sanitizeTrackedPropertyId(mixed $trackedPropertyId): ?string
-    {
-        if (! is_string($trackedPropertyId) || $trackedPropertyId === '') {
-            return null;
-        }
-
-        try {
-            $this->referenceGuard->findOrFail(
-                TrackedProperty::class,
-                $trackedPropertyId,
-                includeGlobal: false,
-                message: 'Selected tracked property is not accessible.',
-            );
-        } catch (AuthorizationException | InvalidArgumentException) {
-            throw ValidationException::withMessages([
-                'tracked_property_id' => 'Selected tracked property is not accessible.',
-            ]);
-        }
-
-        return $trackedPropertyId;
-    }
-
     private function sanitizeSignalSegmentId(mixed $signalSegmentId): ?string
     {
-        if (! is_string($signalSegmentId) || $signalSegmentId === '') {
+        if ($signalSegmentId === null || $signalSegmentId === '') {
             return null;
+        }
+
+        if (! is_string($signalSegmentId) || ! Str::isUuid($signalSegmentId)) {
+            throw ValidationException::withMessages([
+                'signal_segment_id' => 'Selected segment is not accessible.',
+            ]);
         }
 
         try {

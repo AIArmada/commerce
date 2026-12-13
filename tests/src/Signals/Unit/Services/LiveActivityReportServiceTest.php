@@ -6,6 +6,7 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
+use AIArmada\Signals\Features\Ingestion\Actions\IngestSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Ingestion\Extensions\LiveActivityReportService;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -94,4 +95,23 @@ it('builds an owner-safe live activity report', function (): void {
         ->and($firstRow?->event_name)->toBe('order.paid')
         ->and(app(TelemetryRead::class)->propertyOptions())
         ->toBe([$propertyA->id => 'Owner A Live Property']);
+});
+
+it('limits live activity table hydration to report-safe attributes', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Private activity', 'slug' => 'private-activity']);
+    app(IngestSignalEvent::class)->handle($property, [
+        'event_name' => 'custom.private', 'anonymous_id' => 'private-anonymous', 'external_id' => 'private-account',
+        'email' => 'private@example.test', 'session_identifier' => 'private-session',
+        'properties' => ['private_value' => 'secret'], 'occurred_at' => '2026-10-01T10:00:00Z',
+    ], true);
+
+    $row = SignalEvent::liveActivityRows($property->id)->sole();
+    expect($row->relationLoaded('identity'))->toBeFalse()
+        ->and($row->getAttributes())->not->toHaveKeys(['properties', 'signal_identity_id', 'consent_id'])
+        ->and($row->session?->getAttributes())->not->toHaveKeys(['ip_address', 'latitude', 'longitude', 'resolved_city', 'session_identifier'])
+        ->and($row->trackedProperty?->getAttributes())->not->toHaveKey('write_key')
+        ->and($row->trackedProperty?->name)->toBe('Private activity');
+
+    config()->set('signals.features.monetary.enabled', false);
+    expect(SignalEvent::liveActivityRows($property->id)->sole()->getAttributes())->not->toHaveKeys(['revenue_minor', 'currency']);
 });

@@ -7,6 +7,7 @@ namespace AIArmada\FilamentSignals\Platform;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 final class SignalsModelReferenceGuard
@@ -25,6 +26,10 @@ final class SignalsModelReferenceGuard
     ): Model {
         if (! method_exists($modelClass, 'ownerScopeConfig')) {
             throw new InvalidArgumentException(sprintf('%s does not expose owner scope configuration.', $modelClass));
+        }
+
+        if (! Str::isUuid($id)) {
+            throw new AuthorizationException($message ?? 'Referenced record is not accessible.');
         }
 
         $config = $modelClass::ownerScopeConfig();

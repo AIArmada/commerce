@@ -86,6 +86,46 @@ final class EngineRace
         }
     }
 
+    public static function awaitMarker(string $path): string
+    {
+        $deadline = microtime(true) + 20;
+
+        do {
+            if (is_file($path)) {
+                $value = file_get_contents($path);
+
+                if (is_string($value) && $value !== '') {
+                    return $value;
+                }
+            }
+
+            usleep(1000);
+        } while (microtime(true) < $deadline);
+
+        throw new RuntimeException('EngineRace timed out waiting for marker: ' . basename($path));
+    }
+
+    public static function publishDatabasePid(string $path): void
+    {
+        file_put_contents($path, (string) DB::connection()->scalar('SELECT pg_backend_pid()'));
+    }
+
+    public static function awaitBlockedPeer(string $path): void
+    {
+        $pid = (int) self::awaitMarker($path);
+        $deadline = microtime(true) + 20;
+
+        do {
+            if ((bool) DB::connection()->scalar('SELECT pg_backend_pid() = ANY(pg_blocking_pids(CAST(? AS integer)))', [$pid])) {
+                return;
+            }
+
+            usleep(1000);
+        } while (microtime(true) < $deadline);
+
+        throw new RuntimeException('EngineRace peer never blocked on the holder transaction: ' . basename($path));
+    }
+
     /**
      * @param  Closure(string $workdir): mixed  $work
      * @param  list<string>  $roles

@@ -12,6 +12,7 @@ use AIArmada\Feedback\Features\Analytics\Models\FeedbackFormAnalytics;
 use AIArmada\Feedback\Features\Forms\Actions\CreateFeedbackFormAction;
 use AIArmada\Feedback\Features\Forms\Models\FeedbackForm;
 use AIArmada\Feedback\Features\Responses\Models\FeedbackResponse;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Support\Facades\DB;
@@ -110,7 +111,7 @@ it('queues recalculation with the response owner tuple', function (): void {
         'is_anonymous' => true,
     ]));
 
-    event(new FeedbackResponseSubmitted($response->id, $response->feedback_form_id, $response->owner_type, $response->owner_id));
+    event(new FeedbackResponseSubmitted($response->id, $response->feedback_form_id, $response->owner_type, $response->owner_id, CarbonImmutable::now()));
 
     Queue::assertPushed(RecalculateFeedbackFormAnalyticsJob::class, function (RecalculateFeedbackFormAnalyticsJob $job) use ($form, $owner): bool {
         return $job->formId === $form->id
@@ -132,7 +133,7 @@ it('does not enqueue analytics for rolled back response changes', function (): v
     DB::beginTransaction();
 
     try {
-        event(new FeedbackResponseSubmitted('response-id', 'form-id', null, null));
+        event(new FeedbackResponseSubmitted('response-id', 'form-id', null, null, CarbonImmutable::now()));
 
         Queue::assertNothingPushed();
     } finally {
@@ -146,7 +147,7 @@ it('enqueues analytics only after response changes commit', function (): void {
     Queue::fake();
 
     DB::transaction(function (): void {
-        event(new FeedbackResponseSubmitted('response-id', 'form-id', null, null));
+        event(new FeedbackResponseSubmitted('response-id', 'form-id', null, null, CarbonImmutable::now()));
 
         Queue::assertNothingPushed();
     });

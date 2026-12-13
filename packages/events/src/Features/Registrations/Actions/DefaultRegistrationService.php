@@ -46,6 +46,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Notification;
 use InvalidArgumentException;
+use LogicException;
 use RuntimeException;
 
 final class DefaultRegistrationService implements RegistrationServiceInterface
@@ -64,7 +65,7 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
             throw new InvalidArgumentException('An event_id is required to create a registration.');
         }
 
-        $registration = $this->connection()->transaction(function () use ($data): EventRegistration {
+        $created = $this->connection()->transaction(function () use ($data): EventRegistrationCreated {
             $event = EventWriteGuard::findOrFail($data['event_id'], lockForUpdate: true);
 
             if ($event->getConnection() !== $this->connection()) {
@@ -191,17 +192,12 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
                 $this->bulkInsertChildren($registration->answers(), $answerRows);
             }
 
-            return $registration;
+            return $this->registrationCreated($registration, $event);
         });
 
-        event(new EventRegistrationCreated(
-            (string) $registration->getKey(),
-            (string) $registration->event_id,
-            $this->nullableString($registration->getAttribute('registrant_type')),
-            $this->nullableString($registration->getAttribute('registrant_id')),
-        ));
+        event($created);
 
-        return (string) $registration->getKey();
+        return $created->registrationId;
     }
 
     public function approve(string $registrationId, mixed $actor = null): void
@@ -453,12 +449,12 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
             throw new InvalidArgumentException('An event_id is required to create a registration.');
         }
 
-        EventWriteGuard::findOrFail($orderItemData['event_id']);
+        $event = EventWriteGuard::findOrFail($orderItemData['event_id']);
 
         $this->validateScopeLinkage($orderItemData);
         $this->validateOrderItemRegistration($orderItemData);
 
-        $this->connection()->transaction(function () use ($orderItemData): void {
+        $this->connection()->transaction(function () use ($orderItemData, $event): void {
             $registrationClass = ModelResolver::registrationClass();
             /** @var EventRegistration $registration */
             $registration = new $registrationClass;
@@ -477,15 +473,25 @@ final class DefaultRegistrationService implements RegistrationServiceInterface
                 'external_order_type' => $orderItemData['order_type'] ?? null,
             ]);
             $registration->initializeStatus(Pending::class);
-            $registration->save();
+            if (! $registration->save()) {
+                throw new RuntimeException('Registration creation was vetoed.');
+            }
 
-            event(new EventRegistrationCreated(
-                (string) $registration->getKey(),
-                (string) $registration->event_id,
-                $this->nullableString($registration->getAttribute('registrant_type')),
-                $this->nullableString($registration->getAttribute('registrant_id')),
-            ));
+            event($this->registrationCreated($registration, $event));
         });
+    }
+
+    private function registrationCreated(EventRegistration $registration, Model $event): EventRegistrationCreated
+    {
+        return new EventRegistrationCreated(
+            (string) $registration->getKey(),
+            (string) $registration->event_id,
+            $this->nullableString($registration->getAttribute('registrant_type')),
+            $this->nullableString($registration->getAttribute('registrant_id')),
+            $this->nullableString($event->getAttribute('owner_type')),
+            $this->nullableString($event->getAttribute('owner_id')),
+            CarbonImmutable::instance($registration->created_at ?? throw new LogicException('Registration creation timestamp is missing.')),
+        );
     }
 
     /**

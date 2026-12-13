@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Links\Contracts\BotDetectorInterface;
 use AIArmada\Links\Contracts\UserAgentParserInterface;
 use AIArmada\Links\Events\LinkClicked;
+use AIArmada\Links\Events\LinkClickRecorded;
 use AIArmada\Links\Exceptions\LinkUnavailableException;
 use AIArmada\Links\Models\Link;
 use AIArmada\Links\Models\LinkClick;
@@ -134,6 +135,8 @@ final class RecordLinkClick
                 if (! $locked->save()) {
                     throw new RuntimeException('Link click counter persistence was cancelled.');
                 }
+
+                event(new LinkClickRecorded($locked, $click));
 
                 $link->setRawAttributes($locked->getAttributes(), true);
             });

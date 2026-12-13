@@ -11,14 +11,17 @@ use AIArmada\FilamentSignals\Features\Alerts\EntryPoints\Filament\Widgets\Pendin
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\SignalsDashboard;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Widgets\EventTrendWidget;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Widgets\SignalsStatsWidget;
+use AIArmada\FilamentSignals\Features\Reporting\Support\DashboardScope;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertLog;
 use AIArmada\Signals\Features\Alerts\Models\SignalAlertRule;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Reporting\Models\SignalDailyActor;
 use AIArmada\Signals\Features\Reporting\Models\SignalDailyMetric;
 use Carbon\CarbonImmutable;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 uses(FilamentSignalsTestCase::class);
 
@@ -134,14 +137,28 @@ it('renders stats and chart data for the current owner', function (): void {
         'tracked_property_id' => $propertyA->id,
         'date' => CarbonImmutable::now()->toDateString(),
         'unique_identities' => 1,
+        'unique_visitors' => 1,
+        'converted_visitors' => 1,
         'sessions' => 1,
         'bounced_sessions' => 0,
         'page_views' => 0,
-        'events' => 1,
+        'screen_views' => 2,
+        'events' => 3,
         'conversions' => 1,
         'revenue_minor' => 5000,
+        'refunded_minor' => 1000,
+        'active_duration_milliseconds' => 12500,
     ]);
     $metricA->assignOwner($ownerA)->save();
+
+    $actorA = SignalDailyActor::query()->create([
+        'tracked_property_id' => $propertyA->id,
+        'date' => CarbonImmutable::now()->toDateString(),
+        'actor_kind' => 'identity',
+        'actor_id' => $identityA->id,
+        'converted' => true,
+    ]);
+    $actorA->assignOwner($ownerA)->save();
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerB));
 
@@ -149,14 +166,25 @@ it('renders stats and chart data for the current owner', function (): void {
         'tracked_property_id' => $propertyB->id,
         'date' => CarbonImmutable::now()->toDateString(),
         'unique_identities' => 1,
+        'unique_visitors' => 1,
         'sessions' => 1,
         'bounced_sessions' => 0,
         'page_views' => 1,
-        'events' => 1,
+        'screen_views' => 4,
+        'events' => 5,
         'conversions' => 0,
         'revenue_minor' => 0,
     ]);
     $metricB->assignOwner($ownerB)->save();
+
+    $actorB = SignalDailyActor::query()->create([
+        'tracked_property_id' => $propertyB->id,
+        'date' => CarbonImmutable::now()->toDateString(),
+        'actor_kind' => 'identity',
+        'actor_id' => $identityB->id,
+        'converted' => false,
+    ]);
+    $actorB->assignOwner($ownerB)->save();
 
     app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver($ownerA));
 
@@ -235,21 +263,49 @@ it('renders stats and chart data for the current owner', function (): void {
     $statsWidget = app(SignalsStatsWidget::class);
     $stats = filamentSignals_invokeProtected($statsWidget, 'getStats');
 
-    expect($stats)->toHaveCount(8)
-        ->and($stats[6]->getLabel())->toBe('Registrations')
-        ->and($stats[7]->getLabel())->toBe('Donations')
-        ->and($stats[0]->getValue())->toBe('1')
-        ->and($stats[1]->getValue())->toBe('1')
-        ->and($stats[2]->getValue())->toBe('1')
-        ->and($stats[7]->getValue())->toBe('MYR 50.00');
+    $values = collect($stats)->mapWithKeys(fn ($stat): array => [$stat->getLabel() => $stat->getValue()]);
+
+    expect($stats)->toHaveCount(17)
+        ->and($values['Tracked Properties'])->toBe('1')
+        ->and($values['Active Alert Rules'])->toBe('1')
+        ->and($values['Unread Alerts'])->toBe('1')
+        ->and($values['Identities'])->toBe('1')
+        ->and($values['Visitors'])->toBe('1')
+        ->and($values['Page Views'])->toBe('0')
+        ->and($values['Screen Views'])->toBe('2')
+        ->and($values['Bounced Sessions'])->toBe('0')
+        ->and($values['Registrations'])->toBe('1')
+        ->and($values['Donations'])->toBe('MYR 50.00')
+        ->and($values['Refunds'])->toBe('MYR 10.00')
+        ->and($values['Net Donations'])->toBe('MYR 40.00')
+        ->and($values['Engaged Sessions'])->toBe('1')
+        ->and($values['Conversion Rate'])->toBe('100.00%')
+        ->and($values['Active Duration'])->toBe('12.50 s');
 
     $chartWidget = app(EventTrendWidget::class);
     $data = filamentSignals_invokeProtected($chartWidget, 'getData');
 
-    expect($data['datasets'][0]['data'])->toBe([1])
+    expect($data['datasets'][0]['data'])->toBe([3])
         ->and($data['datasets'][1]['label'])->toBe('Registrations')
         ->and($data['datasets'][1]['data'])->toBe([1])
         ->and(filamentSignals_invokeProtected($chartWidget, 'getType'))->toBe('line');
+
+    $today = CarbonImmutable::now()->toDateString();
+    $filters = ['property' => $propertyA->id, 'from' => $today, 'to' => $today, 'compare' => true];
+    $statsWidget->pageFilters = $filters;
+    $filtered = filamentSignals_invokeProtected($statsWidget, 'getStats');
+    expect($filtered[0]->getLabel())->toBe('Visitors')
+        ->and($filtered[0]->getValue())->toBe('1')
+        ->and($filtered[0]->getDescription())->toContain('No prior baseline');
+
+    $chartWidget->pageFilters = $filters;
+    $comparison = filamentSignals_invokeProtected($chartWidget, 'getData');
+    expect($comparison['labels'])->toBe([$today])
+        ->and($comparison['datasets'][0]['data'])->toBe([3])
+        ->and($comparison['datasets'][2]['data'])->toBe([null]);
+
+    expect(fn () => DashboardScope::fromFilters(['property' => $propertyB->id]))
+        ->toThrow(HttpException::class);
 });
 
 it('registers the pending alerts widget on the dashboard', function (): void {

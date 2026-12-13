@@ -1,4 +1,4 @@
-<x-filament-panels::page>
+<x-filament-panels::page class="signals-report">
     @php
         $summary = $this->getSummary();
     @endphp

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentSignals\Platform;
 
+use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
 use Akaunting\Money\Currency;
 
 final class SignalFormOptionLists
@@ -42,6 +43,7 @@ final class SignalFormOptionLists
             'referrer',
             'event_name',
             'event_category',
+            'active_duration_milliseconds',
             'properties.conversion_type',
             'properties.goal_slug',
             'properties.method',
@@ -51,6 +53,7 @@ final class SignalFormOptionLists
         if (config('signals.features.monetary.enabled', true)) {
             $fields[] = 'currency';
             $fields[] = 'revenue_minor';
+            $fields[] = 'refunded_minor';
         }
 
         return $fields;
@@ -61,20 +64,10 @@ final class SignalFormOptionLists
      */
     public static function eventNames(): array
     {
-        return [
-            'page_view',
-            'affiliate.attributed',
-            'affiliate.conversion.recorded',
-            'auth.login',
-            'auth.registered',
-            'cart.snapshot.synced',
-            'cart.checkout.started',
-            'cart.abandoned',
-            'cart.high_value.detected',
-            'cart.item.added',
-            'cart.item.removed',
-            'cart.cleared',
-        ];
+        $names = array_keys(app(EventCatalog::class)->definitions());
+        sort($names, SORT_STRING);
+
+        return $names;
     }
 
     /**
@@ -89,11 +82,14 @@ final class SignalFormOptionLists
             'conversion',
             'cart',
             'engagement',
+            'page_view',
+            'screen_view',
             'promotion',
         ];
 
         if (config('signals.features.monetary.enabled', true)) {
             $categories[] = 'revenue';
+            $categories[] = 'refund';
         }
 
         return $categories;

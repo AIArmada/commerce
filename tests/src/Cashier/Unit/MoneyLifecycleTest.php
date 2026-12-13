@@ -193,9 +193,11 @@ describe('Credential and queue hygiene', function (): void {
         $payment->shouldNotReceive('metadata');
 
         $user = $this->createUser();
-        $restored = unserialize(serialize(new PaymentSucceeded($payment, 'stripe', $user)));
+        $event = new PaymentSucceeded($payment, 'stripe', $user);
+        $restored = unserialize(serialize($event));
 
         expect($restored->payment())->toBeInstanceOf(SnapshotPayment::class)
+            ->and($restored->occurredAt->format('U.u'))->toBe($event->occurredAt->format('U.u'))
             ->and($restored->payment()->id())->toBe('pi_test')
             ->and($restored->payment()->rawAmount())->toBe(5000)
             ->and($restored->payment()->metadata())->toBe([])

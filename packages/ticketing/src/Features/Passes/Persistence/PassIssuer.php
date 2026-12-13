@@ -93,7 +93,7 @@ final readonly class PassIssuer implements PassIssuerInterface
 
                     foreach ($passes as $pass) {
                         $passData = $this->mapPassData->handle($pass);
-                        $pass->getConnection()->afterCommit(fn () => event(new PassIssued($passData, $context->issuedAt)));
+                        $pass->getConnection()->afterCommit(fn () => event(new PassIssued($passData, $context->issuedAt, $pass->owner_type, $pass->owner_id === null ? null : (string) $pass->owner_id)));
                     }
 
                     return array_values(array_map(static fn (mixed $id): string => (string) $id, $passes->modelKeys()));

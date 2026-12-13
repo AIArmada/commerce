@@ -32,3 +32,11 @@ public function panel(Panel $panel): Panel
 ## 4. Ensure Signals Package Is Installed
 
 The plugin depends on Signals models/services and underlying signals tables.
+
+## 5. Publish Filament assets
+
+```bash
+php artisan filament:assets
+```
+
+The reporting stylesheet is registered with Filament's asset manager. It provides responsive report layouts with the default panel theme and does not require a custom Tailwind build. Run the normal Filament asset publication during deployment after updating the package.

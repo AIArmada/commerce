@@ -95,7 +95,8 @@ Event::listen(LinkClicked::class, SendClickToAnalytics::class);
 |---|---|
 | `LinkCreated` / `LinkUpdated` | Link saved via actions. |
 | `LinkDeactivated` / `LinkReactivated` | Lifecycle toggled (idempotent, no duplicate events). |
-| `LinkClicked` | Click persisted (carries both `Link` and `LinkClick`). Signals ships an optional listener that records it as a `link.clicked` engagement event. |
+| `LinkClickRecorded` | Click and counters persisted inside the source transaction (carries both `Link` and `LinkClick`). Signals optionally records a consented `link.clicked` observation on the shared database connection. |
+| `LinkClicked` | Click persisted, emitted after the source action's inner transaction; existing business consumers receive both models. |
 | `LinkExpired` | Redirect attempted on an expired link. May fire repeatedly; listeners should dedupe. |
 | `LinkClickLimitReached` | Redirect attempted on a maxed-out link. May fire repeatedly; listeners should dedupe. |
 

@@ -7,6 +7,7 @@ use AIArmada\Cart\Events\CartCheckoutStarted;
 use AIArmada\Cart\Events\CartSnapshotSynced;
 use AIArmada\Cart\Events\HighValueCartDetected;
 use AIArmada\Cart\Features\Snapshots\Models\CartSnapshot as Cart;
+use Illuminate\Support\Str;
 
 it('creates scalar payloads for cart operational events', function (string $eventClass): void {
     $cart = Cart::query()->create([
@@ -28,7 +29,9 @@ it('creates scalar payloads for cart operational events', function (string $even
         ->and($event->cartInstance)->toBe('default')
         ->and($event->totalMinor)->toBe(1500)
         ->and($event->currency)->toBe('MYR')
-        ->and($event->sourceEventId)->toBeString();
+        ->and(Str::isUuid($event->sourceEventId))->toBeTrue()
+        ->and(unserialize(serialize($event))->sourceEventId)->toBe($event->sourceEventId)
+        ->and($eventClass::fromSnapshot($cart->toSnapshotData())->sourceEventId)->not->toBe($event->sourceEventId);
 })->with([
     CartSnapshotSynced::class,
     CartCheckoutStarted::class,

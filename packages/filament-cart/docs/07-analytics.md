@@ -48,3 +48,5 @@ Use `filament-signals` pages and resources for:
 - alert rules,
 - alert logs,
 - destinations and notification channels.
+
+Each cart operational event carries a source-generated UUID v7 for its specific occurrence and a timestamp from the persisted snapshot or lifecycle transition. Re-deliver the original event payload (including its UUID) for retries; constructing a new event denotes a new occurrence. Signals scopes deduplication to the event name and source ID. Separate mutations within the same second are not collapsed, and cart telemetry never recognizes payment revenue.

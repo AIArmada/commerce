@@ -8,11 +8,22 @@ use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentSignals\Features\Alerts\Api\AlertDashboardWidgets;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Widgets\EventTrendWidget;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Widgets\SignalsStatsWidget;
+use AIArmada\FilamentSignals\Features\Reporting\Support\DashboardScope;
+use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use BackedEnum;
+use Carbon\CarbonImmutable;
+use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use Filament\Pages\Dashboard;
+use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
+use Filament\Schemas\Schema;
 
 final class SignalsDashboard extends Dashboard
 {
+    use HasFiltersForm;
+
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-chart-bar-square';
 
     protected static ?string $title = 'Signals Dashboard';
@@ -46,6 +57,56 @@ final class SignalsDashboard extends Dashboard
     {
         return (bool) config('filament-signals.features.dashboard', true)
             && static::canAccess();
+    }
+
+    public function filtersForm(Schema $schema): Schema
+    {
+        return $schema->components([
+            Select::make('property')
+                ->label('Tracked property')
+                ->options(fn (): array => app(TelemetryRead::class)->propertyOptions())
+                ->placeholder('All accessible properties')
+                ->searchable(),
+            DatePicker::make('from')->label('From')->default(fn (): string => CarbonImmutable::now()->subDays(29)->toDateString())->required(),
+            DatePicker::make('to')->label('To')->default(fn (): string => CarbonImmutable::now()->toDateString())->required(),
+            Toggle::make('compare')->label('Compare previous period')->default(true),
+        ]);
+    }
+
+    protected function getHeaderActions(): array
+    {
+        $actions = [];
+
+        foreach ([
+            'conversion_funnel' => ['label' => 'Investigate conversion', 'page' => ConversionFunnelReport::class],
+            'acquisition' => ['label' => 'Investigate acquisition', 'page' => AcquisitionReport::class],
+            'retention' => ['label' => 'Investigate retention', 'page' => RetentionReport::class],
+            'event_explorer' => ['label' => 'Explore more metrics', 'page' => EventExplorer::class],
+        ] as $key => $report) {
+            if (! config('filament-signals.features.' . $key, true) || ! $report['page']::canAccess()) {
+                continue;
+            }
+
+            $actions[] = Action::make($key)
+                ->label($report['label'])
+                ->outlined()
+                ->url(function () use ($report): string {
+                    $scope = DashboardScope::fromFilters($this->filters);
+
+                    return $report['page']::getUrl([
+                        'trackedPropertyId' => $scope->property ?? '',
+                        'dateFrom' => $scope->from->toDateString(),
+                        'dateTo' => $scope->to->toDateString(),
+                    ]);
+                });
+        }
+
+        if (DataHealth::canAccess()) {
+            $actions[] = Action::make('dataHealth')->label('Check data freshness')->outlined()
+                ->url(fn (): string => DataHealth::getUrl(['trackedPropertyId' => DashboardScope::fromFilters($this->filters)->property ?? '']));
+        }
+
+        return $actions;
     }
 
     public function getColumns(): array

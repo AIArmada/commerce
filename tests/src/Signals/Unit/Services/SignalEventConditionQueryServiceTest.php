@@ -6,10 +6,12 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
+use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalEventConditionMatcher;
 use AIArmada\Signals\Features\Ingestion\Queries\SignalEventConditionQueryService;
+use AIArmada\Signals\Support\SignalCondition;
 use Carbon\CarbonImmutable;
 
 uses(SignalsTestCase::class);
@@ -163,4 +165,19 @@ it('matches boolean properties consistently in SQL and in-memory evaluation', fu
 
     expect(app(SignalEventConditionQueryService::class)->apply(SignalEvent::query(), $conditions)->count())->toBe(1)
         ->and(app(SignalEventConditionMatcher::class)->matches($event, $conditions))->toBeTrue();
+});
+
+it('rejects extreme numeric comparisons before database casts and matches valid finite comparisons', function (): void {
+    foreach (['1e999999999', '1e-999999999', '1e309', 'not-a-number'] as $value) {
+        $condition = ['field' => 'properties.measurement', 'operator' => 'greater_than', 'value' => $value];
+
+        expect(SignalCondition::numericComparisonValueIsValid($condition['field'], $value))->toBeFalse()
+            ->and(SignalCondition::matches(['properties' => ['measurement' => 10], 'property_types' => ['measurement' => 'number']], [$condition]))->toBeFalse()
+            ->and(app(SignalEventConditionQueryService::class)->apply(SignalEvent::query(), [$condition])->count())->toBe(0)
+            ->and(fn () => new AnalyticsQuery('2026-10-01', '2026-10-01', conditions: [$condition]))->toThrow(InvalidArgumentException::class);
+    }
+
+    expect(SignalCondition::numericComparisonValueIsValid('properties.measurement', '1.25e-2'))->toBeTrue()
+        ->and(SignalCondition::numericComparisonValueIsValid('revenue_minor', '100'))->toBeTrue()
+        ->and(SignalCondition::numericComparisonValueIsValid('revenue_minor', '1.5'))->toBeFalse();
 });
