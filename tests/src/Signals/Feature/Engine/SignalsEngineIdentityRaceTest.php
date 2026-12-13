@@ -5,9 +5,11 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Signals\SignalsEngineTestCase;
 use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Actions\IdentifySignalIdentity;
+use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\EngineRace;
@@ -242,4 +244,48 @@ it('keeps an original anonymous identifier and resolves additional linked device
         ->and($identify->handle($property, ['anonymous_id' => 'second-device'])->id)->toBe($first->id)
         ->and(fn () => $identify->handle($property, ['external_id' => 'other-account', 'anonymous_id' => 'second-device']))->toThrow(SignalConsentDenied::class)
         ->and($property->identities()->count())->toBe(1);
+});
+
+it('denies a concurrent account claim from another live consent grant without mutating either identity', function (): void {
+    $this->useEngine();
+    $property = $this->engineProperty('Independent grants');
+    $propertyId = $property->id;
+    $account = 'external-' . Str::lower(Str::random(12));
+    $manage = app(ManageSignalConsent::class);
+    $expires = CarbonImmutable::now()->addDay();
+    $firstToken = $manage->grant($propertyId, 'independent-a', ['analytics', 'identity_linkage'], $expires);
+    $secondToken = $manage->grant($propertyId, 'independent-b', ['analytics', 'identity_linkage'], $expires);
+    $firstGrant = SignalConsent::query()->where('token_hash', hash('sha256', $firstToken))->sole();
+    $secondGrant = SignalConsent::query()->where('token_hash', hash('sha256', $secondToken))->sole();
+
+    $results = EngineRace::run([
+        'a' => static function (string $workdir) use ($propertyId, $account, $firstToken): string {
+            engineIdentityRendezvous($workdir, 'a', 'b', $account);
+
+            return app(IdentifySignalIdentity::class)->handle(TrackedProperty::query()->findOrFail($propertyId), [
+                'anonymous_id' => 'first-device', 'external_id' => $account, 'consent_token' => $firstToken,
+            ])->id;
+        },
+        'b' => static function (string $workdir) use ($propertyId, $account, $secondToken): bool {
+            engineIdentityRendezvous($workdir, 'b', 'a', $account);
+
+            try {
+                app(IdentifySignalIdentity::class)->handle(TrackedProperty::query()->findOrFail($propertyId), [
+                    'anonymous_id' => 'second-device', 'external_id' => $account, 'consent_token' => $secondToken,
+                ]);
+            } catch (SignalConsentDenied) {
+                return true;
+            }
+
+            return false;
+        },
+    ]);
+
+    $identity = $property->identities()->sole();
+    expect($results['b'])->toBeTrue()
+        ->and($identity->id)->toBe($results['a'])
+        ->and($identity->consent_id)->toBe($firstGrant->id)
+        ->and($identity->anonymous_id)->toBe('first-device')
+        ->and($identity->anonymous_aliases ?? [])->toBe([])
+        ->and($property->identities()->where('consent_id', $secondGrant->id)->count())->toBe(0);
 });
