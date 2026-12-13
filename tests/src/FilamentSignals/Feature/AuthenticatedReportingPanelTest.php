@@ -54,7 +54,9 @@ it('renders the authenticated reporting panel and guided data rather than only i
         'trackedPropertyId' => $property->id,
         'dateFrom' => $date,
         'dateTo' => $date,
-    ])->set('preset', 'content')->assertSee('/decision-evidence');
+    ])->set('preset', 'content')->assertSee('/decision-evidence')
+        ->callAction('exportCsv')->assertFileDownloaded('signals-explorer.csv')
+        ->callAction('exportJson')->assertFileDownloaded('signals-explorer.json');
 
     $this->get(DataHealth::getUrl(['trackedPropertyId' => $property->id]))->assertOk()
         ->assertSee('Panel property')->assertSee('Pending projection work')->assertSee('Freshness timestamps');

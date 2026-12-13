@@ -10,7 +10,7 @@ use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
 use AIArmada\Signals\Features\Reporting\Support\ReportRequester;
-use AIArmada\Signals\Support\AnalyticsCsv;
+use AIArmada\Signals\Support\AnalyticsExport;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -110,23 +110,15 @@ final readonly class ProcessReportExports
 
         $output = '';
 
-        if ($record->format === 'csv') {
-            foreach (AnalyticsCsv::lines($result['rows']) as $line) {
-                $output .= $line;
+        foreach (AnalyticsExport::chunks($result, $record->format) as $chunk) {
+            $output .= $chunk;
 
-                if (mb_strlen($output, '8bit') > 8388608) {
-                    throw new InvalidArgumentException('The report exceeds the export byte limit.');
-                }
+            if (mb_strlen($output, '8bit') > 8388608) {
+                throw new InvalidArgumentException('The report exceeds the export byte limit.');
             }
-        } else {
-            $output = json_encode($result, JSON_THROW_ON_ERROR);
         }
 
         $bytes = mb_strlen($output, '8bit');
-
-        if ($bytes > 8388608) {
-            throw new InvalidArgumentException('The report exceeds the export byte limit.');
-        }
 
         return ['output' => $output, 'row_count' => count($result['rows']), 'content_bytes' => $bytes];
     }

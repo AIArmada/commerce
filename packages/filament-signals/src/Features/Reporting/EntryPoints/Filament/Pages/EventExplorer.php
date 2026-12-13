@@ -13,7 +13,7 @@ use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
 use AIArmada\Signals\Features\Reporting\Api\ReportExportRequest;
 use AIArmada\Signals\Support\AnalyticsComparison;
-use AIArmada\Signals\Support\AnalyticsCsv;
+use AIArmada\Signals\Support\AnalyticsExport;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -171,15 +171,9 @@ final class EventExplorer extends ReportPage
         abort_if(isset($result['error']) || $result['truncated'], 422, 'Refine the query before exporting a complete result.');
 
         return response()->streamDownload(static function () use ($result, $format): void {
-            if ($format === 'json') {
-                echo json_encode($result, JSON_THROW_ON_ERROR);
-
-                return;
+            foreach (AnalyticsExport::chunks($result, $format) as $chunk) {
+                echo $chunk;
             }
-
-            foreach (AnalyticsCsv::lines($result['rows']) as $line) {
-                echo $line;
-            }
-        }, 'signals-explorer.' . $format, ['Content-Type' => $format === 'json' ? 'application/json' : 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
+        }, 'signals-explorer.' . $format, ['Content-Type' => $format === 'json' ? 'application/json' : 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 }

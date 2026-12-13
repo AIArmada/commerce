@@ -5,14 +5,38 @@ declare(strict_types=1);
 namespace AIArmada\Signals\Support;
 
 use Generator;
+use InvalidArgumentException;
 
-final class AnalyticsCsv
+final class AnalyticsExport
 {
+    /**
+     * @param  array{rows: list<array{dimensions: array<string, string|null>, value: string|null}>, truncated: bool, currency: string|null}  $result
+     * @return Generator<int, string>
+     */
+    public static function chunks(array $result, string $format): Generator
+    {
+        if ($result['truncated']) {
+            throw new InvalidArgumentException('Cannot export truncated analytics results.');
+        }
+
+        if ($format === 'json') {
+            yield json_encode($result, JSON_THROW_ON_ERROR);
+
+            return;
+        }
+
+        if ($format !== 'csv') {
+            throw new InvalidArgumentException('Unsupported analytics export format.');
+        }
+
+        yield from self::csvLines($result['rows']);
+    }
+
     /**
      * @param  list<array{dimensions: array<string, string|null>, value: string|null}>  $rows
      * @return Generator<int, string>
      */
-    public static function lines(array $rows): Generator
+    private static function csvLines(array $rows): Generator
     {
         $dimensions = array_keys($rows[0]['dimensions'] ?? []);
         yield self::line([...$dimensions, 'value']);
