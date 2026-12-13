@@ -117,7 +117,7 @@ final class SavedSignalReportForm
                                 ->required(),
                             Forms\Components\TextInput::make('settings.conversion_window_minutes')
                                 ->label('Overall conversion window (minutes)')
-                                ->numeric()
+                                ->integer()
                                 ->minValue(1),
                             Forms\Components\Repeater::make('settings.funnel_steps')
                                 ->label('Funnel steps')
@@ -262,7 +262,7 @@ final class SavedSignalReportForm
                                 ->addActionLabel('Add step')
                                 ->helperText('Each step is one milestone in the journey you want to measure. Leave this empty to use the starter funnel template.'),
                             Forms\Components\TextInput::make('settings.step_window_minutes')
-                                ->numeric()
+                                ->integer()
                                 ->minValue(1)
                                 ->visible(fn (Get $get): bool => $get('settings.funnel_order') !== 'unordered')
                                 ->dehydrated(fn (Get $get): bool => $get('settings.funnel_order') !== 'unordered')

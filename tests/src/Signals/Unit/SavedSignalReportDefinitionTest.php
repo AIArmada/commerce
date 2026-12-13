@@ -52,3 +52,21 @@ it('rejects non-string saved date filter values as domain validation failures', 
         ->and(fn () => SavedSignalReportDefinition::normalizeFilters([['key' => 'date_from', 'value' => ['2026-12-01']]]))
         ->toThrow(InvalidArgumentException::class);
 });
+
+it('rejects obsolete path shorthand and malformed funnel predicates', function (): void {
+    $step = ['label' => 'Viewed', 'step_type' => 'conditions', 'event_name' => 'page_view'];
+    $condition = ['field' => 'path', 'operator' => 'equals', 'value' => '/products'];
+
+    expect(fn () => SavedSignalReportDefinition::funnelSteps(['funnel_steps' => [[...$step, 'path_value' => '/products']]]))
+        ->toThrow(InvalidArgumentException::class, 'Funnel path matching requires a canonical condition.')
+        ->and(fn () => SavedSignalReportDefinition::funnelSteps(['funnel_steps' => [[...$step, 'conditions' => 'invalid']]]))
+        ->toThrow(InvalidArgumentException::class, 'Funnel conditions must be an array.')
+        ->and(fn () => SavedSignalReportDefinition::funnelSteps(['funnel_steps' => [[...$step, 'condition_match_type' => 'invalid']]]))
+        ->toThrow(InvalidArgumentException::class, 'Invalid funnel step condition matching or optional flag.')
+        ->and(fn () => SavedSignalReportDefinition::funnelSteps(['funnel_steps' => [[...$step, 'optional' => 'invalid']]]))
+        ->toThrow(InvalidArgumentException::class, 'Invalid funnel step condition matching or optional flag.')
+        ->and(fn () => SavedSignalReportDefinition::funnelSteps(['funnel_steps' => [[...$step, 'label' => ['invalid']]]]))
+        ->toThrow(InvalidArgumentException::class, 'Funnel step fields must be strings.')
+        ->and(SavedSignalReportDefinition::funnelSteps(['funnel_steps' => [[...$step, 'conditions' => [$condition]]]])[0]['conditions'])
+        ->toBe([$condition]);
+});

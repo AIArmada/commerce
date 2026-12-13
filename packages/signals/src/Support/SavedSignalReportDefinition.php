@@ -245,14 +245,27 @@ final class SavedSignalReportDefinition
                 continue;
             }
 
+            if (array_key_exists('path_operator', $step) || array_key_exists('path_value', $step)) {
+                throw new InvalidArgumentException('Funnel path matching requires a canonical condition.');
+            }
+
+            foreach (['label', 'step_type', 'event_name', 'event_category', 'goal_slug', 'route_name', 'condition_match_type'] as $field) {
+                if (isset($step[$field]) && ! is_string($step[$field])) {
+                    throw new InvalidArgumentException('Funnel step fields must be strings.');
+                }
+            }
+
             $label = mb_trim((string) ($step['label'] ?? ''));
             $stepType = mb_trim((string) ($step['step_type'] ?? ''));
             $eventName = mb_trim((string) ($step['event_name'] ?? ''));
             $goalSlug = mb_trim((string) ($step['goal_slug'] ?? ''));
             $routeName = mb_trim((string) ($step['route_name'] ?? ''));
             $conditionMatchType = mb_trim((string) ($step['condition_match_type'] ?? 'all'));
-            $pathOperator = mb_trim((string) ($step['path_operator'] ?? 'equals'));
-            $pathValue = mb_trim((string) ($step['path_value'] ?? ''));
+            $optional = filter_var($step['optional'] ?? false, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+
+            if (! in_array($conditionMatchType, ['all', 'any'], true) || $optional === null) {
+                throw new InvalidArgumentException('Invalid funnel step condition matching or optional flag.');
+            }
 
             if ($label === '') {
                 continue;
@@ -260,14 +273,6 @@ final class SavedSignalReportDefinition
 
             $eventCategory = mb_trim((string) ($step['event_category'] ?? ''));
             $conditions = self::normalizeFunnelConditions($step['conditions'] ?? null);
-
-            if ($pathValue !== '') {
-                $conditions[] = [
-                    'field' => 'path',
-                    'operator' => in_array($pathOperator, ['equals', 'contains', 'starts_with', 'ends_with'], true) ? $pathOperator : 'equals',
-                    'value' => $pathValue,
-                ];
-            }
 
             if ($stepType === '') {
                 $stepType = $goalSlug !== ''
@@ -308,12 +313,12 @@ final class SavedSignalReportDefinition
             $normalizedSteps[] = [
                 'label' => $label,
                 'step_type' => $stepType,
-                'optional' => filter_var($step['optional'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                'optional' => $optional,
                 'event_name' => $eventName !== '' ? $eventName : null,
                 'event_category' => $eventCategory !== '' ? $eventCategory : null,
                 'goal_slug' => $stepType === 'goal' ? $goalSlug : null,
                 'route_name' => $stepType === 'route' ? $routeName : null,
-                'condition_match_type' => in_array($conditionMatchType, ['all', 'any'], true) ? $conditionMatchType : 'all',
+                'condition_match_type' => $conditionMatchType,
                 'conditions' => $conditions !== [] ? $conditions : null,
             ];
         }
@@ -326,8 +331,12 @@ final class SavedSignalReportDefinition
      */
     private static function normalizeFunnelConditions(mixed $conditions): array
     {
-        if (! is_array($conditions)) {
+        if ($conditions === null) {
             return [];
+        }
+
+        if (! is_array($conditions)) {
+            throw new InvalidArgumentException('Funnel conditions must be an array.');
         }
 
         $normalizedConditions = [];
