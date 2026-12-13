@@ -275,7 +275,7 @@ final readonly class PrepareSignalEvent
         $version = $properties['app_version'] ?? null;
         $build = $properties['app_build'] ?? null;
 
-        if (($properties['client_origin'] ?? null) !== 'mobile' || ! in_array($platform, ['ios', 'android'], true)
+        if (($properties['client_origin'] ?? null) !== 'mobile' || ! in_array($platform, ['ios', 'ipados', 'android'], true)
             || ! is_string($version) || preg_match('/\\A[A-Za-z0-9._-]{1,64}\\z/', $version) !== 1
             || ! is_string($build) || preg_match('/\\A[A-Za-z0-9._-]{1,64}\\z/', $build) !== 1) {
             throw new InvalidArgumentException('Invalid mobile telemetry metadata.');

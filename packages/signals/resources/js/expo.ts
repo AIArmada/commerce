@@ -80,6 +80,7 @@ export async function createExpoQueueStorage(writeKey: string): Promise<ExpoQueu
 export type ExpoSignalsOptions = Omit<MobileSignalsOptions, 'platform' | 'appVersion' | 'appBuild' | 'storage' | 'identifier' | 'fetch' | 'online' | 'initialForegrounded'> & {
     fetch?: typeof fetch;
     onError: (error: unknown) => void;
+    observeNetwork?: boolean;
 };
 
 type ExpoLease = { client: Awaited<ReturnType<typeof initializeExpoSignals>>; retire: () => Promise<void> };
@@ -106,14 +107,25 @@ export async function createExpoSignals(options: ExpoSignalsOptions) {
 }
 
 async function initializeExpoSignals(options: ExpoSignalsOptions, release: () => void) {
-    const platform = Platform.OS;
+    const platform = Platform.OS === 'ios' && Platform.isPad ? 'ipados' : Platform.OS;
     const appVersion = Application.nativeApplicationVersion;
     const appBuild = Application.nativeBuildVersion;
-    if ((platform !== 'ios' && platform !== 'android') || !appVersion || !appBuild) throw new Error('Signals requires native application metadata.');
+    if ((platform !== 'ios' && platform !== 'ipados' && platform !== 'android') || !appVersion || !appBuild) throw new Error('Signals requires native application metadata.');
     const storage = await createExpoQueueStorage(options.writeKey);
     const connected = (state: Network.NetworkState) => state.isConnected === true && state.isInternetReachable !== false;
     try {
-        let online = connected(await Network.getNetworkStateAsync());
+        const initialNetwork = await Network.getNetworkStateAsync();
+        let online = connected(initialNetwork);
+        const networkKind = (state: Network.NetworkState): 'wifi' | 'cellular' | 'ethernet' | 'other' | 'unknown' => {
+            switch (String(state.type).toLowerCase()) {
+                case 'wifi': return 'wifi';
+                case 'cellular': return 'cellular';
+                case 'ethernet': return 'ethernet';
+                case 'unknown': case 'undefined': return 'unknown';
+                default: return 'other';
+            }
+        };
+        let previousKind = networkKind(initialNetwork);
         const client = await createMobileSignals({
             ...options, platform, appVersion, appBuild, storage,
             identifier: () => Crypto.randomUUID(),
@@ -123,6 +135,9 @@ async function initializeExpoSignals(options: ExpoSignalsOptions, release: () =>
         });
         const detach = attachMobileLifecycle(client, AppState, options.onError);
         const subscription = Network.addNetworkStateListener(state => {
+            const kind = networkKind(state);
+            if (options.observeNetwork && kind !== previousKind) void client.network(kind).catch(options.onError);
+            previousKind = kind;
             const wasOnline = online;
             online = connected(state);
             if (online && !wasOnline) void client.flush().catch(options.onError);

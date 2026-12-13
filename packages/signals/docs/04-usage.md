@@ -509,3 +509,5 @@ Use `AIArmada\Signals\Features\Ingestion\Api\IdentityLinkAdministration` from au
 ### Host-managed native consent
 
 `ConsentAdministration::withdraw($propertyId, $subject)` returns whether an existing grant was changed. Missing or already-withdrawn subjects are no-ops under the property lock; explicit rejection is a different decision. `ConsentRead::revision($propertyId, $token)` reads the active grant revision for an explicit token without changing request attributes. Invalid, expired, withdrawn or out-of-property tokens return null. Hosts must authorize the subject and serialize consent renewal with their own session revocation.
+
+Expo automatically classifies iPads as `ipados` and tablets. Set `observeNetwork: true` to record changes to coarse network categories only (no SSID, addresses or connection identifiers). The default does not emit network observations. Install, launch, screen and deep-link events remain explicit host calls, since SDK initialization is not proof of an installation or cold start.

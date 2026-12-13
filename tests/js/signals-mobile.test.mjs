@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createMobileSignals, attachMobileLifecycle, createMobileContextRetirement } from '../../packages/signals/resources/js/mobile.ts';
 
-for (const platform of ['ios', 'android']) {
+for (const platform of ['ios', 'ipados', 'android']) {
     test(platform + ' offline queue, session rotation, lifecycle, account switch and withdrawal', async () => {
         const values = new Map();
         const storage = {
@@ -33,6 +33,7 @@ for (const platform of ['ios', 'android']) {
         assert.ok(!stored.includes('sensitive') && !stored.includes('user@example.test') && !stored.includes('hidden') && !stored.includes(options.consentToken));
         const initial = JSON.parse(stored);
         assert.equal(initial.queue.length, 3);
+        assert.ok(initial.queue.every(item => item.event.os === platform && item.event.properties.client_platform === platform && item.event.device_type === (platform === 'ipados' ? 'tablet' : 'mobile')));
         assert.ok(initial.queue.every(item => item.attempts === 0));
         // Simulate the original process being gone: it is offline and cannot transmit.
         const resumed = await createMobileSignals(options);

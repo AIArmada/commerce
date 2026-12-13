@@ -14,7 +14,7 @@ export interface MobileSignalsOptions {
     anonymousId: string;
     sessionId: string;
     sessionStartedAt: string;
-    platform: 'ios' | 'android';
+    platform: 'ios' | 'ipados' | 'android';
     appVersion: string;
     appBuild: string;
     storage: SecureQueueStorage;
@@ -42,7 +42,7 @@ export async function createMobileSignals(options: MobileSignalsOptions) {
         !/^[a-f0-9]{64}$/.test(options.consentRevision) || !/^[a-f0-9]{64}$/.test(options.consentToken) ||
         !identifier.test(options.writeKey) || !identifier.test(options.anonymousId) || !identifier.test(options.sessionId) ||
         !Number.isFinite(Date.parse(options.sessionStartedAt)) || !marker.test(options.appVersion) || !marker.test(options.appBuild) ||
-        !['ios', 'android'].includes(options.platform)) {
+        !['ios', 'ipados', 'android'].includes(options.platform)) {
         throw new Error('Mobile telemetry requires HTTPS, valid host identifiers and an active consent grant.');
     }
 
@@ -142,7 +142,7 @@ async function initializeMobileSignals(options: MobileSignalsOptions, endpoint: 
         const queued = transport.enqueue({
             event_name: name, event_category: category, occurred_at: new Date(now()).toISOString(),
             anonymous_id: options.anonymousId, session_identifier: sessionId,
-            session_started_at: sessionStartedAt, os: options.platform, device_type: 'mobile',
+            session_started_at: sessionStartedAt, os: options.platform, device_type: options.platform === 'ipados' ? 'tablet' : 'mobile',
             properties: { ...properties, client_origin: 'mobile', client_platform: options.platform, app_version: options.appVersion, app_build: options.appBuild },
         });
         await persist();
