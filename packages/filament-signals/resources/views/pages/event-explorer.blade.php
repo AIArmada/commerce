@@ -1,4 +1,4 @@
-<x-filament-panels::page>
+<x-filament-panels::page class="signals-report">
     @php($result = $this->getResult())
     <x-filament::section>
         <div class="space-y-4">

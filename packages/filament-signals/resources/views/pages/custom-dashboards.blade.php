@@ -1,12 +1,12 @@
-<x-filament-panels::page>
+<x-filament-panels::page class="signals-report">
     @php($widgets = $this->getWidgets())
     @if ($this->dashboardId === '')
         <x-filament::section><p>Choose a dashboard or create a layout from saved Explorer reports.</p></x-filament::section>
     @else
         <p class="text-sm text-gray-500">{{ $this->dateFrom }} – {{ $this->dateTo }} · Retained event observations</p>
-        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div class="signals-dashboard-grid">
             @foreach ($widgets as $index => $widget)
-                <div wire:key="dashboard-widget-{{ $index }}" @class(['lg:col-span-2' => $widget['width'] === 2])>
+                <div wire:key="dashboard-widget-{{ $index }}" @class(['signals-full-width' => $widget['width'] === 2])>
                     <x-filament::section :heading="$widget['name']">
                         @if (isset($widget['error']))
                             <p role="alert" class="text-sm text-warning-600">{{ $widget['error'] }}</p>

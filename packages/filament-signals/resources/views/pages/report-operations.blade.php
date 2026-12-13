@@ -1,4 +1,4 @@
-<x-filament-panels::page>
+<x-filament-panels::page class="signals-report">
     @php($properties = $this->getPropertyOptions())
     <x-filament::section heading="Your recent exports">
         <p class="mb-4 text-sm text-gray-500">Queue a complete export from Event Explorer. Jobs are property- and requester-bound and expire automatically. Refresh status to see completed jobs.</p>
