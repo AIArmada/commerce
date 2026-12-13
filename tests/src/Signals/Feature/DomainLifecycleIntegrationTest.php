@@ -178,3 +178,26 @@ it('records each canonical lifecycle adapter with owner isolation, stable idempo
     expect($recorder->recordDomainLifecycle($foreign))->toBeNull()
         ->and($property->events()->count())->toBe(count($definitions));
 });
+
+it('uses one event map for registration and recording while preserving opt-in and per-event switches', function (): void {
+    $cartAdded = 'AIArmada\\Cart\\Events\\ItemAdded';
+    $networkCreated = 'AIArmada\\AffiliateNetwork\\Events\\OfferCreated';
+    $networkUpdated = 'AIArmada\\AffiliateNetwork\\Events\\OfferUpdated';
+    $feedback = FeedbackResponseSubmitted::class;
+
+    config()->set('signals.integrations.cart.enabled', true);
+    config()->set('signals.integrations.cart.listen_for_item_added', false);
+    config()->set('signals.integrations.affiliate_network.enabled', true);
+    config()->set('signals.integrations.affiliate_network.listen_for_offer_created', false);
+    config()->set('signals.integrations.affiliate_network.listen_for_offer_updated', true);
+    config()->set('signals.integrations.feedback.enabled', true);
+    $enabled = SignalEventMap::enabledEvents();
+
+    expect($enabled)->not->toContain($cartAdded, $networkCreated)
+        ->and($enabled)->toContain($networkUpdated, $feedback)
+        ->and(array_unique($enabled))->toBe($enabled);
+
+    foreach ($enabled as $class) {
+        expect(SignalEventMap::for($class))->not->toBeNull();
+    }
+});
