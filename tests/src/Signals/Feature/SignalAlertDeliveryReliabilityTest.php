@@ -187,7 +187,7 @@ it('rejects duplicate trusted signature headers before reserving a replay key', 
     $body = '{}';
     $timestamp = (string) time();
     $signature = hash_hmac('sha256', $timestamp . '.' . $body, 'test-secret');
-    $request = Request::create('/trusted', 'POST', content: $body);
+    $request = Request::create('/trusted', 'POST', server: ['CONTENT_TYPE' => 'application/json'], content: $body);
     $request->headers->set('X-Signals-Timestamp', [$timestamp, $timestamp]);
     $request->headers->set('X-Signals-Signature', $signature);
     $middleware = app(VerifyTrustedSignalSignature::class);
