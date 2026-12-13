@@ -14,7 +14,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use Carbon\CarbonImmutable;
 
-final class EloquentLedgerApi implements LedgerApi, ConversionSignalReader
+final class EloquentLedgerApi implements ConversionSignalReader, LedgerApi
 {
     public function __construct(
         private readonly CheckOfferCaps $caps,

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Features\Catalog;
 
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
-use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferSignalReader;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferNameQuery;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferSignalReader;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
