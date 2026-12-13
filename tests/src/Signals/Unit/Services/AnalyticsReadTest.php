@@ -51,6 +51,38 @@ it('runs bounded generic PostgreSQL analytics without mixing properties or numer
         ->and($result['truncated'])->toBeTrue();
 });
 
+it('reports canonical client classifications without exposing arbitrary origin or transport values', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Client dimensions', 'slug' => 'client-dimensions', 'timezone' => 'UTC']);
+
+    foreach ([
+        ['web', 'desktop', 'web'],
+        ['mobile', 'mobile', 'api'],
+        ['mobile', 'mobile', 'api'],
+        ['private-origin', 'private-family', 'private-transport'],
+    ] as [$origin, $family, $transport]) {
+        SignalEvent::query()->create([
+            'tracked_property_id' => $property->id,
+            'event_name' => 'custom.client',
+            'event_category' => 'engagement',
+            'occurred_at' => '2026-10-01T10:00:00Z',
+            'properties' => ['client_origin' => $origin, 'client_family' => $family, 'client_transport' => $transport],
+        ]);
+    }
+
+    $read = app(AnalyticsRead::class);
+    $query = new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $property->id, dimensions: ['client_origin', 'client_transport']);
+    $rows = $read->query($query)['rows'];
+
+    expect($rows)->toHaveCount(3)
+        ->and($rows[0])->toBe(['dimensions' => ['client_origin' => 'mobile', 'client_transport' => 'api'], 'value' => '2'])
+        ->and($rows)->toContain(['dimensions' => ['client_origin' => 'web', 'client_transport' => 'web'], 'value' => '1'])
+        ->and($rows)->toContain(['dimensions' => ['client_origin' => null, 'client_transport' => null], 'value' => '1']);
+
+    $family = $read->query(new AnalyticsQuery('2026-10-01', '2026-10-01', propertyId: $property->id, dimensions: ['client_family']))['rows'];
+    expect($family)->toContain(['dimensions' => ['client_family' => 'mobile'], 'value' => '2'])
+        ->and($family)->toContain(['dimensions' => ['client_family' => null], 'value' => '1']);
+});
+
 it('rejects arbitrary analytics expressions and ambiguous currency totals', function (): void {
     expect(fn () => new AnalyticsQuery('2026-10-01', '2026-10-02', dimensions: ['id; DROP TABLE signal_events']))
         ->toThrow(InvalidArgumentException::class)

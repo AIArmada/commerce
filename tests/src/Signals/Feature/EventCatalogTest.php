@@ -64,15 +64,16 @@ it('validates reserved mobile metadata and keeps only the declared lifecycle pro
     $property = TrackedProperty::query()->create(['name' => 'Mobile catalog', 'slug' => 'mobile-catalog', 'currency' => 'MYR']);
     $ingest = app(IngestSignalEvent::class);
     $metadata = ['client_origin' => 'mobile', 'client_platform' => 'ios', 'app_version' => '1.0.0', 'app_build' => '42'];
-    $screen = ['event_name' => 'custom.mobile.screen', 'event_category' => 'screen_view', 'properties' => [...$metadata, 'screen' => 'catalog', 'title' => 'private content']];
+    $screen = ['event_name' => 'custom.mobile.screen', 'event_category' => 'screen_view', 'properties' => [...$metadata, 'screen' => 'catalog', 'title' => 'private content', 'client_family' => 'forged', 'client_transport' => 'forged']];
+    $expected = [...$metadata, 'client_family' => 'mobile', 'client_transport' => 'api', 'screen' => 'catalog'];
 
-    expect($ingest->handle($property, $screen, false)->properties)->toEqual([...$metadata, 'screen' => 'catalog'])
+    expect($ingest->handle($property, $screen, false)->properties)->toEqual($expected)
         ->and(fn () => $ingest->handle($property, [...$screen, 'properties' => [...$metadata, 'screen' => 'https://example.test/user']], false))->toThrow(InvalidArgumentException::class)
         ->and(fn () => $ingest->handle($property, ['event_name' => 'custom.mobile.unregistered', 'properties' => $metadata], false))->toThrow(InvalidArgumentException::class)
         ->and(fn () => $ingest->handle($property, ['event_name' => 'custom.mobile.network', 'properties' => [...$metadata, 'network_type' => 'private-ssid']], false))->toThrow(InvalidArgumentException::class)
         ->and(app(AcceptSignalInbox::class)->accept($property, [...$screen, 'idempotency_key' => 'mobile-screen'], false)['status'])->toBe('pending')
         ->and(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1)
-        ->and($property->events()->where('idempotency_key', 'mobile-screen')->sole()->properties)->toEqual([...$metadata, 'screen' => 'catalog']);
+        ->and($property->events()->where('idempotency_key', 'mobile-screen')->sole()->properties)->toEqual($expected);
 });
 
 it('rejects consent-filtered events that cannot satisfy the catalog before durable acceptance', function (): void {

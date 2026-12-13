@@ -281,7 +281,7 @@ final readonly class PrepareSignalEvent
             throw new InvalidArgumentException('Invalid mobile telemetry metadata.');
         }
 
-        $result = ['client_origin' => 'mobile', 'client_platform' => $platform, 'app_version' => $version, 'app_build' => $build];
+        $result = ['client_origin' => 'mobile', 'client_platform' => $platform, 'client_family' => 'mobile', 'client_transport' => 'api', 'app_version' => $version, 'app_build' => $build];
         $field = match ($name) {
             'custom.mobile.install', 'custom.mobile.launch', 'custom.mobile.foreground', 'custom.mobile.background' => null,
             'custom.mobile.screen' => 'screen',
