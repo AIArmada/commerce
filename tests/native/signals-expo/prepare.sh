@@ -13,7 +13,11 @@ cp "$root"/packages/signals/resources/js/{mobile.ts,transport.js,transport.d.ts,
 cp "$sdk_source/package-lock.json" sdk-build-lock.json
 mkdir -p "$sdk_source/dist"
 touch "$sdk_source/dist/stale.js"
-(cd "$sdk_source" && npm pack --json --pack-destination "$target") > sdk-pack.json
+(cd "$sdk_source" && npm run build)
+if ! (cd "$sdk_source" && npm pack --json --pack-destination "$target") > sdk-pack.json; then
+    cat sdk-pack.json
+    exit 1
+fi
 test ! -e "$sdk_source/dist/stale.js"
 git -C "$root" rev-parse HEAD > sdk-source-revision.txt
 package_file="$(node -p 'JSON.parse(require("node:fs").readFileSync("sdk-pack.json", "utf8"))[0].filename')"

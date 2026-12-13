@@ -99,8 +99,7 @@ export async function createExpoSignals(options: ExpoSignalsOptions): Promise<Ex
         return createExpoSignals(options);
     }
     const previous = expoLeases.get(key);
-    const lease: Promise<ExpoLease> = (async () => {
-        const old = await previous?.catch(() => null);
+    const lease: Promise<ExpoLease> = Promise.resolve(previous).catch(() => null).then(async old => {
         try {
             await old?.retire();
         } catch (error) {
@@ -111,7 +110,7 @@ export async function createExpoSignals(options: ExpoSignalsOptions): Promise<Ex
             if (expoLeases.get(key) === lease) expoLeases.delete(key);
         });
         return { client, retire: client.suspend };
-    })();
+    });
     expoLeases.set(key, lease);
     try {
         return (await lease).client;
