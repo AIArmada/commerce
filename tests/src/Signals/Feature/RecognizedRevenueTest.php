@@ -181,7 +181,7 @@ it('keeps cart snapshot values out of recognized revenue', function (): void {
     $replay = $recorder->record($event, 'cart.high_value.detected');
     $event->sourceEventId = 'cart-evt-2';
     $second = $recorder->record($event, 'cart.high_value.detected');
-    config()->set('signals.recording.events.cart.high_value.detected', false);
+    config()->set('signals.recording.events', ['cart.high_value.detected' => false]);
     $event->sourceEventId = 'cart-evt-3';
 
     expect($recorded)->not->toBeNull()

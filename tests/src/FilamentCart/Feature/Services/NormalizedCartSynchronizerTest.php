@@ -624,4 +624,31 @@ describe('NormalizedCartSynchronizer', function (): void {
         Event::assertDispatched(CartSnapshotSynced::class);
         Event::assertDispatched(HighValueCartDetected::class);
     });
+
+    it('publishes distinct same-second material changes and threshold crossings with stable occurrence identifiers', function (): void {
+        config(['cart.events' => false, 'cart.owner.enabled' => false, 'cart.snapshots.analytics.high_value_threshold_minor' => 1000]);
+        $cart = new BaseCart(new DatabaseStorage(app('db')->connection(), 'carts'), 'same-second-occurrences', null, 'default');
+        Event::fake([CartSnapshotSynced::class, HighValueCartDetected::class]);
+
+        $cart->add('first', 'First', 1500, 1);
+        $this->synchronizer->syncFromCart($cart);
+        $cart->remove('first');
+        $cart->add('low', 'Low', 100, 1);
+        $this->synchronizer->syncFromCart($cart);
+        $cart->add('second', 'Second', 1500, 1);
+        $this->synchronizer->syncFromCart($cart);
+
+        $snapshots = Event::dispatched(CartSnapshotSynced::class)->map(fn (array $args): CartSnapshotSynced => $args[0]);
+        $highValues = Event::dispatched(HighValueCartDetected::class)->map(fn (array $args): HighValueCartDetected => $args[0]);
+        expect($snapshots)->toHaveCount(3)
+            ->and($snapshots->pluck('sourceEventId')->unique())->toHaveCount(3)
+            ->and($highValues)->toHaveCount(2)
+            ->and($highValues->pluck('sourceEventId')->unique())->toHaveCount(2)
+            ->and($snapshots->pluck('occurredAt')->unique())->toHaveCount(1)
+            ->and($highValues->pluck('occurredAt')->unique())->toHaveCount(1);
+
+        $this->synchronizer->syncFromCart($cart);
+        Event::assertDispatchedTimes(CartSnapshotSynced::class, 3);
+        Event::assertDispatchedTimes(HighValueCartDetected::class, 2);
+    });
 });
