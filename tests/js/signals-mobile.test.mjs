@@ -18,7 +18,7 @@ for (const platform of ['ios', 'android']) {
             anonymousId: 'visitor-a', sessionId: 'initial-session', sessionStartedAt: new Date(now).toISOString(),
             platform, appVersion: '1.0.0', appBuild: '42', storage, now: () => now,
             online: () => online, identifier: () => 'id-' + ++sequence, customPropertyKeys: ['category', 'email', 'password'],
-            fetch: async (url, init) => { const data = JSON.parse(init.body); requests.push(data); return { ok: true, json: async () => ({ receipts: data.events.map((event, index) => ({ index, status: 'pending' })) }) }; },
+            fetch: async (url, init) => { assert.equal(new Headers(init.headers).get('Origin'), 'https://example.test'); assert.equal(new Headers(init.headers).get('Content-Type'), 'application/json'); const data = JSON.parse(init.body); requests.push(data); return { ok: true, json: async () => ({ receipts: data.events.map((event, index) => ({ index, status: 'pending' })) }) }; },
         };
         const client = await createMobileSignals(options);
         assert.equal(await client.install(), true);

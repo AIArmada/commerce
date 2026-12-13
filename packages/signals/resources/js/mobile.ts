@@ -109,7 +109,12 @@ async function initializeMobileSignals(options: MobileSignalsOptions, endpoint: 
     const transport = createSignalsTransport({
         endpoint: endpoint.href, writeKey: options.writeKey, consentRevision: options.consentRevision,
         consentToken: () => active ? options.consentToken : null,
-        fetch: options.fetch, identifier: options.identifier, now,
+        fetch: (input, init) => {
+            const headers = new Headers(init?.headers);
+            headers.set('Origin', endpoint.origin);
+            return options.fetch(input, { ...init, headers });
+        },
+        identifier: options.identifier, now,
         online: options.online,
         schedule: setTimeout, cancel: clearTimeout,
         initialQueue, onQueueChanged: save, onConsentDenied: () => { active = false; save([]); },

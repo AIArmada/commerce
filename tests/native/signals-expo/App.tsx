@@ -31,6 +31,8 @@ export default function App() {
                 appVersion: '1.0.0', appBuild: '1', storage,
                 identifier: () => Crypto.randomUUID(), online: () => online,
                 fetch: (async (_url: unknown, init?: RequestInit) => {
+                    assert(new Headers(init?.headers).get('Origin') === 'https://example.invalid', 'native endpoint origin');
+                    assert(new Headers(init?.headers).get('Content-Type') === 'application/json', 'native JSON content type');
                     const body = JSON.parse(String(init?.body));
                     for (const event of body.events) received.push(event.idempotency_key);
                     return { ok: true, status: 202, json: async () => ({ receipts: body.events.map((_: unknown, index: number) => ({ index, status: 'pending' })) }) } as Response;
