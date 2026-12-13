@@ -401,7 +401,33 @@ it('records actual committed payments and refunds once and excludes rolled-back 
         ->and($property->events()->where('event_name', 'order.refunded')->sole()->occurred_at->getTimestamp())
         ->toBe($returned->refunds()->sole()->refunded_at?->getTimestamp());
 
+    [$pendingRefund] = $refund->createPending($returned->refresh(), 500, 'pending-refund', 'Provider return');
+    expect($pendingRefund->isPending())->toBeTrue()
+        ->and($property->events()->where('event_name', 'order.refunded')->count())->toBe(1);
+
+    expect(fn () => DB::transaction(function () use ($refund, $pendingRefund, $property, &$refundDispatched): void {
+        $refund->completePending($pendingRefund);
+        expect($property->events()->where('event_name', 'order.refunded')->count())->toBe(2)
+            ->and($refundDispatched)->toBe(1);
+
+        throw new RuntimeException('rollback provider refund');
+    }))->toThrow(RuntimeException::class, 'rollback provider refund');
+
+    expect($pendingRefund->refresh()->isPending())->toBeTrue()
+        ->and($property->events()->where('event_name', 'order.refunded')->count())->toBe(1)
+        ->and($refundDispatched)->toBe(1);
+
+    $refund->completePending($pendingRefund);
+    $refund->completePending($pendingRefund->refresh());
+
+    expect($pendingRefund->refresh()->isCompleted())->toBeTrue()
+        ->and($refundDispatched)->toBe(2)
+        ->and($property->events()->where('event_name', 'order.refunded')->count())->toBe(2)
+        ->and((int) $property->events()->sum('refunded_minor'))->toBe(1500)
+        ->and($property->events()->where('source_event_id', $pendingRefund->getKey())->sole()->occurred_at->getTimestamp())
+        ->toBe($pendingRefund->refunded_at?->getTimestamp());
+
     $consent->withdraw($property->id, 'order-subject');
     $payment->execute($order->refresh(), 'after-withdrawal', 'manual', 1000);
-    expect($order->payments()->count())->toBe(3)->and($property->events()->count())->toBe(2);
+    expect($order->payments()->count())->toBe(3)->and($property->events()->count())->toBe(3);
 });
