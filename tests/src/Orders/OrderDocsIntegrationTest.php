@@ -186,7 +186,7 @@ it('does not issue an invoice when the event order no longer matches its owner t
     $other = User::factory()->create();
     $order = OwnerContext::withOwner($owner, fn (): Order => Order::factory()->paid()->create());
     $otherOrder = OwnerContext::withOwner($other, fn (): Order => Order::factory()->paid()->create());
-    $event = new OrderPaid($order, 'txn_owner', 'chip', (int) $order->grand_total, settled: true);
+    $event = new OrderPaid($order, 'txn_owner', 'chip', (int) $order->grand_total, now()->toIso8601String(), settled: true);
     $event->order = $otherOrder;
 
     $documents = Mockery::mock(OrderDocuments::class);
@@ -200,7 +200,7 @@ it('does not issue an invoice for an order deleted after the event was created',
     config()->set('orders.owner.enabled', false);
 
     $order = Order::factory()->create();
-    $event = new OrderPaid($order, 'txn_deleted', 'chip', (int) $order->grand_total, settled: true);
+    $event = new OrderPaid($order, 'txn_deleted', 'chip', (int) $order->grand_total, now()->toIso8601String(), settled: true);
     $payload = serialize(new OrderPaymentSideEffectsRequired($event));
     $order->delete();
 
