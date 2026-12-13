@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsCommerceTestCase;
-use AIArmada\Orders\Events\OrderRefunded;
+use AIArmada\Orders\Events\OrderRefundRecorded;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\CheckoutSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\OrderSignalRecorder;
@@ -123,18 +123,18 @@ it('deduplicates refunded event retries by stable refund id through the real lis
     $order->forceFill(['updated_at' => $frozen])->save();
     $order->refresh();
 
-    Event::dispatch(new OrderRefunded($order, 4000, 'partial return', 'refund-lifecycle-1', now()->toIso8601String()));
-    Event::dispatch(new OrderRefunded($order, 4000, 'partial return', 'refund-lifecycle-1', now()->toIso8601String()));
+    Event::dispatch(new OrderRefundRecorded($order, 4000, 'partial return', 'refund-lifecycle-1', now()->toIso8601String()));
+    Event::dispatch(new OrderRefundRecorded($order, 4000, 'partial return', 'refund-lifecycle-1', now()->toIso8601String()));
 
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
 
     $order->forceFill(['updated_at' => $frozen->copy()->addMinute()])->save();
-    Event::dispatch(new OrderRefunded($order->refresh(), 4000, 'partial return', 'refund-lifecycle-1', now()->toIso8601String()));
+    Event::dispatch(new OrderRefundRecorded($order->refresh(), 4000, 'partial return', 'refund-lifecycle-1', now()->toIso8601String()));
 
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(1);
 
     $order->forceFill(['updated_at' => $frozen])->save();
-    Event::dispatch(new OrderRefunded($order->refresh(), 4000, 'partial return', 'refund-lifecycle-2', now()->toIso8601String()));
+    Event::dispatch(new OrderRefundRecorded($order->refresh(), 4000, 'partial return', 'refund-lifecycle-2', now()->toIso8601String()));
 
     $events = SignalEvent::query()->withoutOwnerScope()->orderBy('created_at')->get();
 

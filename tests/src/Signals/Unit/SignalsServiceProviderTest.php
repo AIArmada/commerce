@@ -96,7 +96,7 @@ it('registers optional checkout and order listeners', function (): void {
     Event::assertListening('AIArmada\\Cart\\Events\\CartCleared', RecordCommerceSignal::class);
     Event::assertListening('AIArmada\\Checkout\\Events\\CheckoutStarted', RecordCommerceSignal::class);
     Event::assertListening('AIArmada\\Checkout\\Events\\CheckoutCompleted', RecordCommerceSignal::class);
-    Event::assertListening('AIArmada\\Orders\\Events\\OrderPaid', RecordCommerceSignal::class);
+    Event::assertListening('AIArmada\\Orders\\Events\\OrderPaymentRecorded', RecordCommerceSignal::class);
     Event::assertListening('AIArmada\\Vouchers\\Events\\VoucherApplied', RecordCommerceSignal::class);
     Event::assertListening('AIArmada\\Vouchers\\Events\\VoucherRemoved', RecordCommerceSignal::class);
 });
@@ -122,8 +122,8 @@ it('keeps one explicit mapping for each commerce signal listener source', functi
         'AIArmada\\Cart\\Events\\HighValueCartDetected',
         'AIArmada\\Checkout\\Events\\CheckoutStarted',
         'AIArmada\\Checkout\\Events\\CheckoutCompleted',
-        'AIArmada\\Orders\\Events\\OrderPaid',
-        'AIArmada\\Orders\\Events\\OrderRefunded',
+        'AIArmada\\Orders\\Events\\OrderPaymentRecorded',
+        'AIArmada\\Orders\\Events\\OrderRefundRecorded',
         'AIArmada\\Vouchers\\Events\\VoucherApplied',
         'AIArmada\\Vouchers\\Events\\VoucherRemoved',
     ];
