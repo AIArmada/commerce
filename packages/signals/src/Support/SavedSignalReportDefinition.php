@@ -198,7 +198,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|null  $settings
+     * @param  array<array-key, mixed>|null  $settings
      * @return array<string, mixed>|null
      */
     public static function normalizeSettings(string $reportType, ?array $settings): ?array
@@ -225,7 +225,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|null  $settings
+     * @param  array<array-key, mixed>|null  $settings
      * @return list<array{label:string,step_type:string,optional:bool,event_name:string|null,event_category:string|null,goal_slug:string|null,route_name:string|null,condition_match_type:string,conditions:array<int, array<string, mixed>>|null}>
      */
     public static function funnelSteps(?array $settings): array
@@ -372,7 +372,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|null  $settings
+     * @param  array<array-key, mixed>|null  $settings
      */
     public static function attributionModel(?array $settings): string
     {
@@ -385,7 +385,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|null  $settings
+     * @param  array<array-key, mixed>|null  $settings
      */
     public static function attributionLookbackDays(?array $settings): int
     {
@@ -400,7 +400,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|null  $settings
+     * @param  array<array-key, mixed>|null  $settings
      */
     public static function conversionEventName(?array $settings): string
     {
@@ -420,7 +420,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|null  $settings
+     * @param  array<array-key, mixed>|null  $settings
      */
     public static function funnelActor(?array $settings): string
     {
@@ -434,7 +434,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|null  $settings
+     * @param  array<array-key, mixed>|null  $settings
      */
     public static function funnelBreakdown(?array $settings): string
     {
@@ -462,7 +462,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|null  $settings
+     * @param  array<array-key, mixed>|null  $settings
      */
     public static function funnelOrder(?array $settings): string
     {
@@ -476,7 +476,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|null  $settings
+     * @param  array<array-key, mixed>|null  $settings
      */
     public static function conversionWindowMinutes(?array $settings): ?int
     {
@@ -496,7 +496,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|null  $settings
+     * @param  array<array-key, mixed>|null  $settings
      */
     public static function stepWindowMinutes(?array $settings): ?int
     {
@@ -513,7 +513,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|null  $settings
+     * @param  array<array-key, mixed>|null  $settings
      */
     public static function journeyBreakdownDimension(?array $settings): string
     {
@@ -526,7 +526,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|null  $settings
+     * @param  array<array-key, mixed>|null  $settings
      */
     public static function contentBreakdownDimension(?array $settings): string
     {
@@ -539,7 +539,7 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|null  $settings
+     * @param  array<array-key, mixed>|null  $settings
      * @return list<int>
      */
     public static function retentionWindows(?array $settings): array
@@ -562,7 +562,7 @@ final class SavedSignalReportDefinition
         ];
     }
 
-    /** @param array<string, mixed>|null $settings */
+    /** @param array<array-key, mixed>|null $settings */
     public static function retentionMode(?array $settings): string
     {
         $mode = self::normalizeSettingsShape($settings)['retention_mode'] ?? 'rolling';
@@ -574,7 +574,7 @@ final class SavedSignalReportDefinition
         return $mode;
     }
 
-    /** @param array<string, mixed>|null $settings */
+    /** @param array<array-key, mixed>|null $settings */
     public static function retentionIntervalDays(?array $settings): int
     {
         $value = self::normalizeSettingsShape($settings)['retention_interval_days'] ?? 7;
@@ -587,7 +587,7 @@ final class SavedSignalReportDefinition
         return $days;
     }
 
-    /** @param array<string, mixed>|null $settings */
+    /** @param array<array-key, mixed>|null $settings */
     public static function retentionReturnEventName(?array $settings): ?string
     {
         $value = self::normalizeSettingsShape($settings)['return_event_name'] ?? null;
@@ -615,20 +615,22 @@ final class SavedSignalReportDefinition
     }
 
     /**
-     * @param  array<string, mixed>|null  $settings
+     * @param  array<array-key, mixed>|null  $settings
      * @return array<string, mixed>
      */
     private static function normalizeSettingsShape(?array $settings): array
     {
-        $settings ??= [];
+        $named = [];
 
-        foreach (array_keys($settings) as $key) {
+        foreach ($settings ?? [] as $key => $value) {
             if (! is_string($key)) {
                 throw new InvalidArgumentException('Saved report settings must be a named object.');
             }
+
+            $named[$key] = $value;
         }
 
-        return $settings;
+        return $named;
     }
 
     /**
