@@ -15,6 +15,8 @@ use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\PruneSignalTelemetry;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentAdministration;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentRead;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -357,4 +359,29 @@ it('binds a locked ingestion context to the transaction, property and original g
 it('rejects malformed subject pagination cursors before querying PostgreSQL', function (): void {
     expect(fn () => app(ManageSignalSubject::class)->export('invalid-property', 'subject', 'events', 'not-a-uuid'))
         ->toThrow(InvalidArgumentException::class, 'Invalid pagination cursor.');
+});
+
+it('withdraws an existing subject once without materializing absent grants and resolves explicit tokens', function (): void {
+    $property = consentProperty('native-lifecycle');
+    $other = consentProperty('native-other');
+    $admin = app(ConsentAdministration::class);
+    $read = app(ConsentRead::class);
+
+    expect($admin->withdraw($property->id, 'absent'))->toBeFalse()
+        ->and(SignalConsent::query()->count())->toBe(0);
+
+    $token = $admin->grant($property->id, 'device-a', ['analytics'], CarbonImmutable::now()->addDay());
+    $second = $admin->grant($property->id, 'device-b', ['analytics'], CarbonImmutable::now()->addDay());
+    $revision = $read->revision($property->id, $token);
+    expect($revision)->toBeString()
+        ->and($read->revision($other->id, $token))->toBeNull()
+        ->and($read->revision($property->id, 'invalid'))->toBeNull()
+        ->and($admin->withdraw($property->id, 'device-a'))->toBeTrue();
+
+    $decision = SignalConsent::query()->where('status', 'withdrawn')->sole()->decided_at;
+    expect($admin->withdraw($property->id, 'device-a'))->toBeFalse()
+        ->and(SignalConsent::query()->where('status', 'withdrawn')->sole()->decided_at)->toEqual($decision)
+        ->and($read->revision($property->id, $token))->toBeNull()
+        ->and($read->revision($property->id, $second))->toBeString()
+        ->and(SignalConsent::query()->count())->toBe(2);
 });

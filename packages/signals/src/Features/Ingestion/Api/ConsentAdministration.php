@@ -11,5 +11,5 @@ interface ConsentAdministration
     /** @param list<string> $purposes */
     public function grant(string $propertyId, string $subject, array $purposes, CarbonImmutable $expiresAt): string;
 
-    public function withdraw(string $propertyId, string $subject): void;
+    public function withdraw(string $propertyId, string $subject): bool;
 }

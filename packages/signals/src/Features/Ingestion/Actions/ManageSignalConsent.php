@@ -49,9 +49,9 @@ final readonly class ManageSignalConsent implements ConsentAdministration
         $this->decide($propertyId, $subject, 'rejected', [], null, null);
     }
 
-    public function withdraw(string $propertyId, string $subject): void
+    public function withdraw(string $propertyId, string $subject): bool
     {
-        $this->decide($propertyId, $subject, 'withdrawn', [], null, null);
+        return $this->decide($propertyId, $subject, 'withdrawn', [], null, null);
     }
 
     public function expire(string $propertyId, string $subject): void
@@ -75,18 +75,24 @@ final readonly class ManageSignalConsent implements ConsentAdministration
     }
 
     /** @param list<string> $purposes */
-    private function decide(string $propertyId, string $subject, string $status, array $purposes, ?CarbonImmutable $expiresAt, ?string $tokenHash): void
+    private function decide(string $propertyId, string $subject, string $status, array $purposes, ?CarbonImmutable $expiresAt, ?string $tokenHash): bool
     {
         $owner = SignalOwnershipGuard::resolveOwnerOrFail('manage signal consent');
         $property = SignalOwnershipGuard::findPropertyOrFail($propertyId, $owner);
 
-        $property->getConnection()->transaction(function () use ($property, $subject, $status, $purposes, $expiresAt, $tokenHash): void {
+        return $property->getConnection()->transaction(function () use ($property, $subject, $status, $purposes, $expiresAt, $tokenHash): bool {
             $lockedProperty = TrackedProperty::query()->forOwner()->whereKey($property->id)->lockForUpdate()->firstOrFail();
             $hash = $this->subjectHash((string) $lockedProperty->id, $subject);
             $consent = SignalConsent::query()->forOwner()
                 ->where('tracked_property_id', $lockedProperty->id)
                 ->where('subject_hash', $hash)
-                ->lockForUpdate()->first() ?? new SignalConsent;
+                ->lockForUpdate()->first();
+
+            if ($status === 'withdrawn' && ($consent === null || $consent->status === 'withdrawn')) {
+                return false;
+            }
+
+            $consent ??= new SignalConsent;
 
             if ($consent->exists && ! in_array('identity_linkage', $purposes, true)) {
                 SignalIdentity::query()->forOwner()->where('tracked_property_id', $lockedProperty->id)
@@ -152,6 +158,8 @@ final readonly class ManageSignalConsent implements ConsentAdministration
                 'decided_at' => CarbonImmutable::now(),
                 'expires_at' => $expiresAt,
             ])->save();
+
+            return true;
         });
     }
 

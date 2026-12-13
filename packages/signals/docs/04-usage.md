@@ -505,3 +505,7 @@ Use `AIArmada\Signals\Features\Ingestion\Api\IdentityLinkAdministration` from au
 ### Affiliate acquisition and conversion identity
 
 `affiliate.attributed` represents a canonical attribution record, not each refresh or touch of that record. Repeated delivery deduplicates by the attribution ID. Individual clicks remain link-click observations; do not infer click counts from attribution counts. Affiliate conversion observations deduplicate by conversion ID and carry zero recognized revenue; financial revenue remains owned by the order payment and refund source.
+
+### Host-managed native consent
+
+`ConsentAdministration::withdraw($propertyId, $subject)` returns whether an existing grant was changed. Missing or already-withdrawn subjects are no-ops under the property lock; explicit rejection is a different decision. `ConsentRead::revision($propertyId, $token)` reads the active grant revision for an explicit token without changing request attributes. Invalid, expired, withdrawn or out-of-property tokens return null. Hosts must authorize the subject and serialize consent renewal with their own session revocation.
