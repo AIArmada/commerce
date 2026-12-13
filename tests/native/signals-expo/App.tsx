@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Text, View, AppState, Platform } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import * as SQLite from 'expo-sqlite';
-import { createExpoQueueStorage, createExpoSignals } from '@aiarmada/signals/expo';
+import { createExpoQueueStorage, createExpoSignals, discardExpoSignals } from '@aiarmada/signals/expo';
 import * as Application from 'expo-application';
 import { createMobileSignals, attachMobileLifecycle } from '@aiarmada/signals';
 
@@ -96,7 +96,7 @@ export default function App() {
                     const wrapperStore = await createExpoQueueStorage(wrapperKey);
                     const persisted = JSON.parse((await wrapperStore.getItem(wrapperQueueKey))!);
                     const event = persisted.queue[0].event;
-                    assert(event.properties.client_platform === Platform.OS, 'native platform metadata');
+                    assert(event.properties.client_platform === (Platform.OS === 'ios' && Platform.isPad ? 'ipados' : Platform.OS), 'native platform metadata');
                     assert(event.properties.app_version === Application.nativeApplicationVersion, 'native app version metadata');
                     assert(event.properties.app_build === Application.nativeBuildVersion, 'native build metadata');
                     const next = await createExpoSignals({ ...wrapperOptions, anonymousId: 'wrapper-next', consentRevision: 'd'.repeat(64) });
@@ -105,8 +105,12 @@ export default function App() {
                     assert(await next.screen('next-screen'), 'new wrapper accepts screen');
                     const nextQueue = JSON.parse((await wrapperStore.getItem(wrapperQueueKey))!);
                     assert(nextQueue.anonymousId === 'wrapper-next' && nextQueue.queue.length === 1, 'wrapper account isolation');
-                    await next.revoke();
+                    await discardExpoSignals(wrapperKey);
+                    assert(await next.screen('after-discard') === false, 'discard disables active lease');
                     assert(await wrapperStore.getItem(wrapperQueueKey) === null, 'wrapper withdrawal removes queue');
+                    await wrapperStore.setItem(wrapperQueueKey, JSON.stringify({ queue: [{ event: { event_name: 'custom.mobile.launch' } }] }));
+                    await discardExpoSignals(wrapperKey);
+                    assert(await wrapperStore.getItem(wrapperQueueKey) === null, 'restart retirement removes queue without initializing a client');
                     await wrapperStore.close();
                     setStatus('SIGNALS_NATIVE_OK');
                 } catch (error) { clearInterval(timer); detach(); fail(error); }

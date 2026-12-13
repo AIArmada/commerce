@@ -84,7 +84,7 @@ export type ExpoSignalsOptions = Omit<MobileSignalsOptions, 'platform' | 'appVer
 };
 
 type ExpoLease = { client: Awaited<ReturnType<typeof initializeExpoSignals>>; retire: () => Promise<void> };
-const expoLeases = new Map<string, Promise<ExpoLease>>();
+const expoLeases = new Map<string, Promise<ExpoLease | null>>();
 
 export async function createExpoSignals(options: ExpoSignalsOptions) {
     const key = options.writeKey;
@@ -103,6 +103,34 @@ export async function createExpoSignals(options: ExpoSignalsOptions) {
     } catch (error) {
         if (expoLeases.get(key) === lease) expoLeases.delete(key);
         throw error;
+    }
+}
+
+export async function discardExpoSignals(writeKey: string): Promise<void> {
+    const previous = expoLeases.get(writeKey);
+    let prior: ExpoLease | null = null;
+    const operation = (async (): Promise<null> => {
+        prior = await previous?.catch(() => null) ?? null;
+        if (prior !== null) {
+            await prior.client.revoke();
+        } else {
+            const storage = await createExpoQueueStorage(writeKey);
+            try {
+                await storage.removeItem('signals:mobile:' + writeKey);
+            } finally {
+                await storage.close();
+            }
+        }
+        return null;
+    })();
+    expoLeases.set(writeKey, operation);
+    try {
+        await operation;
+    } catch (error) {
+        if (expoLeases.get(writeKey) === operation && prior !== null) expoLeases.set(writeKey, Promise.resolve(prior));
+        throw error;
+    } finally {
+        if (expoLeases.get(writeKey) === operation) expoLeases.delete(writeKey);
     }
 }
 
