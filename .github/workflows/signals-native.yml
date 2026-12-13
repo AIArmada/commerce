@@ -149,9 +149,11 @@ jobs:
           cd "$RUNNER_TEMP/signals-expo"
           npx expo prebuild --platform ios
           test -d ios/SignalsNative.xcworkspace
-          xcodebuild -workspace ios/SignalsNative.xcworkspace -scheme SignalsNative -configuration Release -destination "platform=iOS Simulator,id=$SIGNALS_SIMULATOR" -derivedDataPath "$RUNNER_TEMP/signals-ios-build" CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -workspace ios/SignalsNative.xcworkspace -scheme SignalsNative -configuration Release -destination "platform=iOS Simulator,id=$SIGNALS_SIMULATOR" -derivedDataPath "$RUNNER_TEMP/signals-ios-build" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- build
           app="$RUNNER_TEMP/signals-ios-build/Build/Products/Release-iphonesimulator/SignalsNative.app"
           test -d "$app"
+          codesign --verify --deep --strict "$app"
+          codesign -d --entitlements :- "$app"
           xcrun simctl install "$SIGNALS_SIMULATOR" "$app"
           xcrun simctl get_app_container "$SIGNALS_SIMULATOR" com.aiarmada.signals.nativecheck app
       - name: Install Maestro
@@ -189,6 +191,7 @@ jobs:
         run: |
           xcrun simctl io "$SIGNALS_SIMULATOR" screenshot "$RUNNER_TEMP/signals-ios-failure.png" || true
           xcrun simctl spawn "$SIGNALS_SIMULATOR" log show --last 15m --style compact --predicate 'process == "SignalsNative"' > "$RUNNER_TEMP/signals-ios-runtime.log" || true
+          grep -A 8 -B 2 -E 'SIGNALS_FAIL|ERR_KEY_CHAIN' "$RUNNER_TEMP/signals-ios-runtime.log" || true
           tail -n 250 "$RUNNER_TEMP/signals-ios-runtime.log"
       - name: Upload iOS test diagnostics
         if: failure()
