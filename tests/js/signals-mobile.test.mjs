@@ -113,3 +113,49 @@ test('context retirement still withdraws the server grant when local storage fai
     assert.equal(local, 2);
     assert.equal(server, 1);
 });
+
+test('context retirement still withdraws the server grant when revocation throws synchronously', async () => {
+    let local = 0, server = 0;
+    const retire = createMobileContextRetirement({ revoke: () => {
+        if (++local === 1) throw new Error('synchronous storage failure');
+        return Promise.resolve();
+    } }, async () => { server++; });
+    await assert.rejects(retire(), AggregateError);
+    assert.equal(server, 1);
+    await retire();
+    assert.equal(local, 2);
+    assert.equal(server, 1);
+});
+
+test('context retirement retries a failed real queue purge without admitting more events', async () => {
+    const values = new Map();
+    let failRemoval = false, withdrawals = 0, sequence = 0;
+    const client = await createMobileSignals({
+        endpoint: 'https://example.test/batch', writeKey: 'retirement-storage',
+        consentRevision: 'a'.repeat(64), consentToken: 'b'.repeat(64),
+        anonymousId: 'old-visitor', sessionId: 'old-session', sessionStartedAt: new Date().toISOString(),
+        platform: 'android', appVersion: '1.0.0', appBuild: '1', online: () => false,
+        identifier: () => 'event-' + ++sequence,
+        fetch: async () => { throw new Error('offline'); },
+        storage: {
+            getItem: async key => values.get(key) ?? null,
+            setItem: async (key, value) => { values.set(key, value); },
+            removeItem: async key => {
+                if (failRemoval) throw new Error('storage unavailable');
+                values.delete(key);
+            },
+        },
+    });
+    assert.equal(await client.screen('old-account'), true);
+    failRemoval = true;
+    const retire = createMobileContextRetirement(client, async () => { withdrawals++; });
+    await assert.rejects(retire(), AggregateError);
+    assert.equal(withdrawals, 1);
+    assert.equal(await client.screen('blocked'), false);
+    assert.equal(values.size, 1);
+    failRemoval = false;
+    await retire();
+    assert.equal(values.size, 0);
+    assert.equal(withdrawals, 1);
+    assert.equal(await client.screen('still-blocked'), false);
+});

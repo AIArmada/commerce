@@ -262,7 +262,12 @@ export function createMobileContextRetirement(client: Pick<MobileSignals, 'revok
 
     return () => {
         if (running !== null) return running;
-        const local = localCleared ? Promise.resolve() : client.revoke().then(() => { localCleared = true; });
+        let local: Promise<void>;
+        try {
+            local = localCleared ? Promise.resolve() : client.revoke().then(() => { localCleared = true; });
+        } catch (error) {
+            local = Promise.reject(error);
+        }
         const server = serverWithdrawn ? Promise.resolve() : Promise.resolve().then(withdraw).then(() => { serverWithdrawn = true; });
         running = Promise.allSettled([local, server]).then(results => {
             const errors = results.flatMap(result => result.status === 'rejected' ? [result.reason] : []);
