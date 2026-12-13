@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Ingestion\Queries;
 
+use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Exceptions\SignalRetentionExpired;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
@@ -178,6 +179,29 @@ final class CrossTenantQuery
         );
 
         return self::tryLockIdentities($property, $identities);
+    }
+
+    /** @param list<string> $externalIds */
+    public static function lockExternalIdentities(TrackedProperty $property, array $externalIds): void
+    {
+        $externalIds = array_values(array_unique($externalIds));
+        sort($externalIds, SORT_STRING);
+
+        foreach ($externalIds as $externalId) {
+            $key = json_encode(['signals:external', $property->id, $externalId], JSON_THROW_ON_ERROR);
+            $property->getConnection()->selectOne('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$key]);
+        }
+    }
+
+    public static function assertExternalIdentityAvailable(TrackedProperty $property, string $consentId, string $externalId): void
+    {
+        $claimedElsewhere = self::identityQuery($property, $externalId)
+            ->where(fn (Builder $scope): Builder => $scope->whereNull('consent_id')->orWhere('consent_id', '!=', $consentId))
+            ->exists();
+
+        if ($claimedElsewhere) {
+            throw new SignalConsentDenied;
+        }
     }
 
     public static function lockAnonymousIdentity(TrackedProperty $property, string $consentId, string $anonymousId, bool $wait = true): bool

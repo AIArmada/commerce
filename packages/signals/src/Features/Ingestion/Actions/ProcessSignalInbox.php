@@ -569,7 +569,9 @@ final readonly class ProcessSignalInbox
         }
 
         $consentIds = array_keys($neededConsentIds);
-        $identityPool = $this->prefetchIdentities($property, $consentIds, array_keys($neededExternalIds), array_keys($neededAnonymousIds));
+        $externalIds = array_map('strval', array_keys($neededExternalIds));
+        CrossTenantQuery::lockExternalIdentities($property, $externalIds);
+        $identityPool = $this->prefetchIdentities($property, $consentIds, $externalIds, array_keys($neededAnonymousIds));
         $sessionPool = $this->prefetchSessions($property, $consentIds, array_keys($neededSessionIds));
         $bouncedSessionIds = [];
 
@@ -610,6 +612,7 @@ final readonly class ProcessSignalInbox
                 $eventName = (string) $payload['event_name'];
                 $eventCategory = (string) ($payload['event_category'] ?? 'custom');
                 $sessionId = null;
+                $sessionState = null;
                 $sessionCreatedNow = false;
                 $sessionWasBounced = false;
                 $sessionDelta = 0;
@@ -834,7 +837,7 @@ final readonly class ProcessSignalInbox
         $consentId = (string) $state['consent_id'];
 
         if (is_string($state['external_id'])) {
-            $pool['by_external'][$consentId . "\0" . $state['external_id']] = $id;
+            $pool['by_external'][$state['external_id']] = $id;
         }
 
         if (is_string($state['anonymous_id'])) {
@@ -876,7 +879,12 @@ final readonly class ProcessSignalInbox
         $identityId = null;
 
         if ($externalId !== null) {
-            $identityId = $pool['by_external'][$grant->id . "\0" . $externalId] ?? null;
+            CrossTenantQuery::assertExternalIdentityAvailable($property, $grant->id, $externalId);
+            $identityId = $pool['by_external'][$externalId] ?? null;
+
+            if ($identityId !== null && $pool['by_id'][$identityId]['consent_id'] !== $grant->id) {
+                throw new SignalConsentDenied;
+            }
         }
 
         if ($identityId === null && $anonymousId !== null) {

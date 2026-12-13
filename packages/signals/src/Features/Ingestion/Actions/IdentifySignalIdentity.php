@@ -23,7 +23,6 @@ use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\DeadlockException;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
@@ -197,14 +196,8 @@ final readonly class IdentifySignalIdentity
         $query = CrossTenantQuery::identitiesForProperty($trackedProperty)->where('consent_id', $grant->id);
 
         if (($payload['external_id'] ?? null) !== null) {
-            $claimedElsewhere = CrossTenantQuery::identitiesForProperty($trackedProperty)
-                ->where('external_id', $payload['external_id'])
-                ->where(fn (Builder $scope): Builder => $scope->whereNull('consent_id')->orWhere('consent_id', '!=', $grant->id))
-                ->exists();
-
-            if ($claimedElsewhere) {
-                throw new SignalConsentDenied;
-            }
+            CrossTenantQuery::lockExternalIdentities($trackedProperty, [$payload['external_id']]);
+            CrossTenantQuery::assertExternalIdentityAvailable($trackedProperty, $grant->id, $payload['external_id']);
 
             $existing = (clone $query)->where('external_id', $payload['external_id'])->lockForUpdate()->first();
 

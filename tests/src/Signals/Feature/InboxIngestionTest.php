@@ -124,7 +124,67 @@ it('links host-authorized browser and native installations under one live subjec
 
     $consents->withdraw($property->id, 'subject-a');
     expect(fn () => $links->link($property->id, 'subject-a', $token, 'account-a', 'native-c'))->toThrow(SignalConsentDenied::class)
-        ->and(SignalIdentity::query()->findOrFail($identity)->anonymous_aliases)->toBeNull();
+        ->and(SignalIdentity::query()->findOrFail($identity)->anonymous_aliases)->toBeNull()
+        ->and(SignalIdentity::query()->findOrFail($identity)->external_id)->toBeNull();
     $this->postJson('/api/signals/collect/browser-batch', ['write_key' => $property->write_key, 'events' => [[...$native, 'idempotency_key' => 'cross-platform-revoked']]])->assertAccepted()
         ->assertJsonPath('receipts.0.code', 'consent_denied');
+
+    $replacement = $consents->grant($property->id, 'replacement-subject', ['analytics', 'identity_linkage'], $expires);
+    $replacementIdentity = $links->link($property->id, 'replacement-subject', $replacement, 'account-a', 'replacement-installation');
+    expect($replacementIdentity)->not->toBe($identity)
+        ->and(SignalEvent::query()->where('signal_identity_id', $identity)->count())->toBe(2)
+        ->and(SignalEvent::query()->where('signal_identity_id', $replacementIdentity)->count())->toBe(0);
+});
+
+it('discards a deferred cross-grant account claim without changing an existing anonymous identity or its peers', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Deferred identity', 'slug' => 'deferred-identity']);
+    $consents = app(ManageSignalConsent::class);
+    $expires = CarbonImmutable::now()->addDay();
+    $first = $consents->grant($property->id, 'first', ['analytics', 'identity_linkage'], $expires);
+    $second = $consents->grant($property->id, 'second', ['analytics', 'identity_linkage'], $expires);
+    $identity = app(IdentityLinkAdministration::class)->link($property->id, 'first', $first, 'account-a', 'first-device');
+    $anonymous = ['event_name' => 'custom.batch', 'idempotency_key' => 'anonymous-second', 'consent_token' => $second, 'anonymous_id' => 'second-device'];
+
+    $this->postJson('/api/signals/collect/browser-batch', ['write_key' => $property->write_key, 'events' => [$anonymous]])->assertAccepted()
+        ->assertJsonPath('receipts.0.status', 'pending');
+    expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(1);
+    $secondIdentity = SignalIdentity::query()->where('anonymous_id', 'second-device')->sole();
+
+    config()->set('signals.ingestion.trusted.secret', 'test-secret');
+    $conflict = [...$anonymous, 'idempotency_key' => 'conflicting-account', 'external_id' => 'account-a'];
+    $valid = [...$anonymous, 'idempotency_key' => 'valid-account', 'external_id' => 'account-b'];
+    $body = json_encode(['write_key' => $property->write_key, 'events' => [$conflict, $valid]], JSON_THROW_ON_ERROR);
+    $timestamp = (string) time();
+    $signature = hash_hmac('sha256', $timestamp . '.' . $body, 'test-secret');
+
+    $this->call('POST', '/api/signals/collect/server-batch', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_SIGNALS_TIMESTAMP' => $timestamp, 'HTTP_X_SIGNALS_SIGNATURE' => $signature], $body)
+        ->assertAccepted()->assertJsonPath('receipts.0.status', 'pending')->assertJsonPath('receipts.1.status', 'pending');
+
+    $counts = app(ProcessSignalInbox::class)->run();
+    expect($counts['discarded'])->toBe(1)
+        ->and($counts['processed'])->toBe(1)
+        ->and(SignalInbox::query()->where('idempotency_key', 'conflicting-account')->sole()->failure_code)->toBe('consent_unavailable')
+        ->and(SignalIdentity::query()->findOrFail($identity)->external_id)->toBe('account-a')
+        ->and($secondIdentity->fresh()->external_id)->toBe('account-b')
+        ->and(SignalIdentity::query()->count())->toBe(2)
+        ->and(SignalEvent::query()->where('idempotency_key', 'conflicting-account')->count())->toBe(0);
+});
+
+it('does not inherit marketing attribution from a preceding deferred event without a shared session', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Batch attribution', 'slug' => 'batch-attribution']);
+    $consents = app(ManageSignalConsent::class);
+    $expires = CarbonImmutable::now()->addDay();
+    $first = $consents->grant($property->id, 'first', ['analytics', 'marketing'], $expires);
+    $second = $consents->grant($property->id, 'second', ['analytics', 'marketing'], $expires);
+    $withSession = ['event_name' => 'custom.batch', 'idempotency_key' => 'with-session', 'consent_token' => $first, 'session_identifier' => 'first-session', 'utm_source' => 'first-source'];
+    $withoutSession = ['event_name' => 'custom.batch', 'idempotency_key' => 'without-session', 'consent_token' => $second];
+
+    $this->postJson('/api/signals/collect/browser-batch', ['write_key' => $property->write_key, 'events' => [$withSession, $withoutSession]])->assertAccepted()
+        ->assertJsonPath('receipts.0.status', 'pending')->assertJsonPath('receipts.1.status', 'pending');
+    SignalInbox::query()->where('idempotency_key', 'with-session')->update(['available_at' => CarbonImmutable::now()->subMinute()]);
+
+    expect(app(ProcessSignalInbox::class)->run()['processed'])->toBe(2)
+        ->and(SignalEvent::query()->where('idempotency_key', 'with-session')->sole()->source)->toBe('first-source')
+        ->and(SignalEvent::query()->where('idempotency_key', 'without-session')->sole()->source)->toBeNull()
+        ->and(SignalEvent::query()->where('idempotency_key', 'without-session')->sole()->signal_session_id)->toBeNull();
 });
