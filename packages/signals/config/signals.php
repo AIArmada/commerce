@@ -357,6 +357,11 @@ return [
     'ingestion' => [
         'unknown_event_policy' => 'allow',
         'event_definitions' => [
+            'offer.created' => ['producer' => 'affiliate-network', 'sources' => ['trusted'], 'properties' => []],
+            'offer.updated' => ['producer' => 'affiliate-network', 'sources' => ['trusted'], 'properties' => []],
+            'application.submitted' => ['producer' => 'affiliate-network', 'sources' => ['trusted'], 'properties' => []],
+            'application.approved' => ['producer' => 'affiliate-network', 'sources' => ['trusted'], 'properties' => []],
+            'network.conversion.recorded' => ['producer' => 'affiliate-network', 'sources' => ['trusted'], 'properties' => []],
             'customer.created' => ['producer' => 'customers', 'sources' => ['trusted'], 'properties' => []],
             'membership.application.approved' => ['producer' => 'membership', 'sources' => ['trusted'], 'properties' => []],
             'product.created' => ['producer' => 'products', 'sources' => ['trusted'], 'properties' => []],

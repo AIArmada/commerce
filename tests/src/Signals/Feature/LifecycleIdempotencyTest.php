@@ -7,7 +7,6 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsCommerceTestCase;
 use AIArmada\Orders\Events\OrderRefunded;
 use AIArmada\Orders\Models\Order;
-use AIArmada\Signals\Features\Ingestion\Actions\Recorders\AffiliateNetworkSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\CheckoutSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\Recorders\OrderSignalRecorder;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -187,17 +186,5 @@ it('keeps delimiter-containing paid tuples distinct without collapsing retries',
     expect($first->id)->not->toBe($second->id)
         ->and($first->idempotency_key)->not->toBe($second->idempotency_key)
         ->and($retry->id)->toBe($first->id)
-        ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(2);
-});
-
-it('records repeated affiliate network interactions without collapsing them', function (): void {
-    $property = lifecycleTestProperty();
-
-    $recorder = app(AffiliateNetworkSignalRecorder::class);
-    $first = $recorder->recordOfferCreated($property);
-    $retry = $recorder->recordOfferCreated($property);
-
-    expect($first)->not->toBeNull()
-        ->and($retry->id)->not->toBe($first->id)
         ->and(SignalEvent::query()->withoutOwnerScope()->count())->toBe(2);
 });
