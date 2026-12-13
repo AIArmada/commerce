@@ -6,6 +6,7 @@ use AIArmada\Commerce\Tests\Signals\SignalsEngineTestCase;
 use AIArmada\Signals\Features\Ingestion\Actions\AcceptSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
+use AIArmada\Signals\Features\Ingestion\Actions\PruneSignalTelemetry;
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
@@ -33,9 +34,15 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
     $hotPercent = max(0, min(100, (int) (getenv('SIGNALS_ENGINE_HOT_RESIDENT_PERCENT') ?: 0)));
     $hotResident = (int) floor($resident * $hotPercent / 100);
     $batchSize = max(1, min(100, (int) (getenv('SIGNALS_ENGINE_BATCH_SIZE') ?: 1)));
+    $pruneEvents = max(0, min(10000, (int) (getenv('SIGNALS_ENGINE_PRUNE_EVENTS') ?: 0)));
+    $expiredHour = CarbonImmutable::now()->utc()->subDays(3)->startOfHour();
     $fixtureStarted = hrtime(true);
 
-    if ($resident > 0) {
+    if ($pruneEvents > 0) {
+        config()->set('signals.retention.days.events', 2);
+    }
+
+    if ($resident > 0 || $pruneEvents > 0) {
         $hour = CarbonImmutable::now()->utc()->subDay()->startOfHour();
         $table = DB::connection()->getQueryGrammar()->wrapTable((new SignalEvent)->getTable());
         $consentId = SignalConsent::query()->forOwner()->where('tracked_property_id', $propertyId)->where('status', 'granted')->where('subject_hash', app(ManageSignalConsent::class)->subjectHash($propertyId, 'load-profile-subject'))->sole()->id;
@@ -43,7 +50,7 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
         $offset = 0;
         $metrics = app(AggregateDailyMetrics::class);
 
-        foreach ([[$hour, $resident - $hotResident], [$hour->addDay(), $hotResident]] as [$fixtureHour, $size]) {
+        foreach ([[$expiredHour, $pruneEvents], [$hour, $resident - $hotResident], [$hour->addDay(), $hotResident]] as [$fixtureHour, $size]) {
             if ($size === 0) {
                 continue;
             }
@@ -241,6 +248,36 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
         return ['uncached_ms' => $uncached, 'warm_ms' => $warm, 'sql' => $sql()];
     };
 
+    if ($pruneEvents > 0) {
+        $workers['pruner'] = static function (string $dir) use ($propertyId, $expiredHour, $seconds, $profileSql): array {
+            $sql = $profileSql();
+            $removed = 0;
+            $passes = 0;
+            $latencies = [];
+            $deadline = microtime(true) + $seconds + 120;
+
+            do {
+                $start = hrtime(true);
+                $removed += app(PruneSignalTelemetry::class)->run(500);
+                $latencies[] = (hrtime(true) - $start) / 1_000_000;
+                $passes++;
+
+                $remaining = SignalEvent::query()->forOwner()->where('tracked_property_id', $propertyId)
+                    ->where('occurred_at', '<', $expiredHour->addHour())->exists();
+
+                if (microtime(true) > $deadline) {
+                    throw new RuntimeException('Retention pruning failed to drain within the load profile deadline.');
+                }
+
+                if (! is_file($dir . '/projection.done') || $remaining) {
+                    usleep(1000000);
+                }
+            } while (! is_file($dir . '/projection.done') || $remaining);
+
+            return ['removed' => $removed, 'passes' => $passes, 'latencies_ms' => $latencies, 'sql' => $sql()];
+        };
+    }
+
     $profileStarted = hrtime(true);
     $results = EngineRace::run($workers, $seconds + 150);
     $profileElapsed = (hrtime(true) - $profileStarted) / 1_000_000_000;
@@ -291,6 +328,11 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
         'consumers' => 2,
         'projection_workers' => 1,
         'dashboard_readers' => 1,
+        'pruning_workers' => $pruneEvents > 0 ? 1 : 0,
+        'expired_fixture_events' => $pruneEvents,
+        'pruned_records' => $results['pruner']['removed'] ?? 0,
+        'pruning_passes' => $results['pruner']['passes'] ?? 0,
+        'pruning_p95_ms' => $pruneEvents > 0 ? $p95($results['pruner']['latencies_ms']) : null,
         'burst_events' => $burstPerProducer * $producers,
         'accepted_events' => $total,
         'resident_fixture_events' => $resident,
@@ -323,7 +365,7 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
     ];
     fwrite(STDOUT, 'SIGNALS_LOAD_PROFILE ' . json_encode($profile, JSON_THROW_ON_ERROR) . PHP_EOL);
 
-    expect($counts)->toBe(['receipts' => $total, 'processed' => $total, 'events' => $total + $resident, 'daily' => $total + $resident, 'hourly' => $total + $resident])
+    expect($counts)->toBe(['receipts' => $total, 'processed' => $total, 'events' => $total + $resident, 'daily' => $total + $resident + $pruneEvents, 'hourly' => $total + $resident + $pruneEvents])
         ->and($results['consumer-0']['processed'] + $results['consumer-1']['processed'])->toBe($total)
         ->and($results['projection']['processed'])->toBe($total)
         ->and($pending())->toBeFalse()
@@ -333,7 +375,20 @@ it('measures concurrent durable acceptance and reporting at daily arrival-rate p
         ->and($profile['acceptance_p95_ms'])->toBeLessThanOrEqual(100.0)
         ->and($profile['dashboard_uncached_p95_ms'])->toBeLessThanOrEqual(500.0);
 
+    if ($pruneEvents > 0) {
+        expect($results['pruner']['removed'])->toBe($pruneEvents)
+            ->and($results['pruner']['passes'])->toBeGreaterThan(0)
+            ->and($property->fresh()->raw_pruned_before)->not->toBeNull()
+            ->and(SignalEvent::query()->forOwner()->where('tracked_property_id', $propertyId)
+                ->where('occurred_at', '<', $expiredHour->addHour())->exists())->toBeFalse();
+    }
+
     if (getenv('SIGNALS_ENGINE_REQUIRE_RATE') === '1') {
         expect($profile['arrival_and_drain_rate_met'])->toBeTrue();
     }
-})->with([1000000, 10000000]);
+})->with(match (getenv('SIGNALS_ENGINE_DAILY_RATE') ?: '') {
+    '' => [1000000, 10000000],
+    '1000000' => [1000000],
+    '10000000' => [10000000],
+    default => throw new InvalidArgumentException('Unsupported Signals daily rate profile.'),
+});
