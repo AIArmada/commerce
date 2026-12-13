@@ -70,7 +70,7 @@ final readonly class PrepareSignalEvent
             $this->catalog->assertPayload($name, $ingestionSource, $properties ?? []);
         }
 
-        if (in_array($name, ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll'], true)) {
+        if (in_array($name, SignalEvent::EXPERIENCE_RECORDING_EVENTS, true)) {
             $scroll = $name === 'custom.engagement.heatmap_scroll';
             $field = $scroll ? 'depth_percent' : 'heatmap_cell';
             $cell = $properties[$field] ?? null;
@@ -118,7 +118,7 @@ final readonly class PrepareSignalEvent
     {
         $now ??= CarbonImmutable::now();
 
-        if (in_array($payload['event_name'] ?? null, ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll'], true) && (! config('signals.integrations.browser.heatmaps.enabled', false) || ! $grant->allows('experience_recording', $now))) {
+        if (in_array($payload['event_name'] ?? null, SignalEvent::EXPERIENCE_RECORDING_EVENTS, true) && (! config('signals.integrations.browser.heatmaps.enabled', false) || ! $grant->allows('experience_recording', $now))) {
             throw new SignalConsentDenied;
         }
 

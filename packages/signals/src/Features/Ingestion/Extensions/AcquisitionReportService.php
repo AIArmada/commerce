@@ -176,6 +176,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
     {
         $table = $query->getModel()->getTable();
         $outcomes = SignalEvent::query()->where('event_name', $conversionEventName)
+            ->whereNotIn('event_name', SignalEvent::EXPERIENCE_RECORDING_EVENTS)
             ->when(filled($trackedPropertyId), fn (Builder $history): Builder => $history->where('tracked_property_id', $trackedPropertyId))
             ->when(filled($from) || filled($until), fn (Builder $history): Builder => ReportDateRange::apply($history, 'occurred_at', $from, $until))
             ->select($table . '.*')
@@ -183,6 +184,7 @@ final class AcquisitionReportService implements AcquisitionReportRead, ReportInt
 
         $direction = $attributionModel === SavedSignalReportDefinition::ATTRIBUTION_MODEL_FIRST_TOUCH ? 'asc' : 'desc';
         $touch = SignalEvent::query()->select(['id', 'occurred_at', ...self::DIMENSIONS])
+            ->whereNotIn('event_name', SignalEvent::EXPERIENCE_RECORDING_EVENTS)
             ->whereColumn('tracked_property_id', 'outcome.tracked_property_id')
             ->whereRaw('owner_type IS NOT DISTINCT FROM outcome.owner_type')
             ->whereRaw('owner_id IS NOT DISTINCT FROM outcome.owner_id')

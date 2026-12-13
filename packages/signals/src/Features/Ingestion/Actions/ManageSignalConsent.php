@@ -122,7 +122,7 @@ final readonly class ManageSignalConsent implements ConsentAdministration
             if ($consent->exists && ! in_array('experience_recording', $purposes, true)) {
                 SignalEvent::query()->forOwner()->where('tracked_property_id', $lockedProperty->id)
                     ->where('consent_id', $consent->id)
-                    ->whereIn('event_name', ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll'])
+                    ->whereIn('event_name', SignalEvent::EXPERIENCE_RECORDING_EVENTS)
                     ->update(['properties' => null, 'property_types' => null, 'marketing_property_keys' => null]);
             }
 

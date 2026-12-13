@@ -276,7 +276,7 @@ it('keeps experience observations out of ordinary report membership and alert me
     $identity = SignalIdentity::query()->create(['tracked_property_id' => $property->id, 'anonymous_id' => 'private-map-visitor', 'first_seen_at' => $now, 'last_seen_at' => $now]);
     $session = SignalSession::query()->create(['tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id, 'session_identifier' => 'private-map-session', 'started_at' => $now]);
 
-    foreach (['custom.engagement.heatmap_click', 'page_view'] as $name) {
+    foreach (['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll', 'page_view'] as $name) {
         SignalEvent::query()->create([
             'tracked_property_id' => $property->id, 'signal_identity_id' => $identity->id,
             'signal_session_id' => $session->id, 'event_name' => $name, 'event_category' => 'engagement',
@@ -296,6 +296,6 @@ it('keeps experience observations out of ordinary report membership and alert me
         ->and($filter->applyToEventQuery(SignalEvent::query(), $segment->id)->count())->toBe(0)
         ->and($filter->applyToSessionQuery(SignalSession::query(), $segment->id)->count())->toBe(0)
         ->and($filter->applyToIdentityQuery(SignalIdentity::query(), $segment->id)->count())->toBe(0)
-        ->and($metric->value(new EventMetric('event_count', $property->id, 10, ['event_names' => ['custom.engagement.heatmap_click']], null, $now)))->toBe(0.0)
+        ->and($metric->value(new EventMetric('event_count', $property->id, 10, ['event_names' => ['custom.engagement.heatmap_click', 'custom.engagement.heatmap_scroll']], null, $now)))->toBe(0.0)
         ->and($metric->value(new EventMetric('event_count', $property->id, 10, [], null, $now)))->toBe(1.0);
 });
