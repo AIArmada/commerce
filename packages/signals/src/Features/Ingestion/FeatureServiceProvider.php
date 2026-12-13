@@ -33,6 +33,7 @@ use AIArmada\Signals\Features\Ingestion\Api\EventMetricQuery;
 use AIArmada\Signals\Features\Ingestion\Api\EventPropertyLookup;
 use AIArmada\Signals\Features\Ingestion\Api\GoalsReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\IdentityLinkAdministration;
+use AIArmada\Signals\Features\Ingestion\Api\IngestionHealthRead;
 use AIArmada\Signals\Features\Ingestion\Api\InteractionRuleAdministration;
 use AIArmada\Signals\Features\Ingestion\Api\JourneyReportRead;
 use AIArmada\Signals\Features\Ingestion\Api\LiveActivityReportRead;
@@ -57,6 +58,7 @@ use AIArmada\Signals\Features\Ingestion\Queries\CalculateEventMetric;
 use AIArmada\Signals\Features\Ingestion\Queries\FindEventProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadAnalytics;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadDailyTelemetry;
+use AIArmada\Signals\Features\Ingestion\Queries\ReadIngestionHealth;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSubjectExplorer;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadTelemetry;
@@ -77,6 +79,7 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(ConsentAdministration::class, ManageSignalConsent::class);
         $app->bind(IdentityLinkAdministration::class, LinkSignalIdentity::class);
         $app->bind(AnalyticsRead::class, ReadAnalytics::class);
+        $app->bind(IngestionHealthRead::class, ReadIngestionHealth::class);
         $app->bind(SubjectExplorerRead::class, ReadSubjectExplorer::class);
         $app->bind(TrustedSignalAcceptance::class, IngestSignal::class);
 

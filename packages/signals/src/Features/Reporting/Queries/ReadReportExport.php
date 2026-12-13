@@ -6,13 +6,14 @@ namespace AIArmada\Signals\Features\Reporting\Queries;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
+use AIArmada\Signals\Features\Reporting\Api\ReportExportRead;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 
-final readonly class ReadReportExport
+final readonly class ReadReportExport implements ReportExportRead
 {
     public function __construct(private TelemetryRead $telemetry) {}
 

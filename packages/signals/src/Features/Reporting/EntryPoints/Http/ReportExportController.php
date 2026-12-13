@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace AIArmada\Signals\Features\Reporting\EntryPoints\Http;
 
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
-use AIArmada\Signals\Features\Reporting\Actions\RequestReportExport;
-use AIArmada\Signals\Features\Reporting\Queries\ReadReportExport;
+use AIArmada\Signals\Features\Reporting\Api\ReportExportRead;
+use AIArmada\Signals\Features\Reporting\Api\ReportExportRequest;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,12 +17,12 @@ use InvalidArgumentException;
 
 final class ReportExportController
 {
-    public function index(Request $request, ReadReportExport $exports): JsonResponse
+    public function index(Request $request, ReportExportRead $exports): JsonResponse
     {
         return response()->json(['exports' => $exports->recent($this->authorize($request))])->header('Cache-Control', 'private, no-store');
     }
 
-    public function create(Request $request, RequestReportExport $exports): JsonResponse
+    public function create(Request $request, ReportExportRequest $exports): JsonResponse
     {
         $requester = $this->authorize($request);
         abort_if(mb_strlen($request->getContent(), '8bit') > 32768, 413);
@@ -45,12 +45,12 @@ final class ReportExportController
         return response()->json(['id' => $id, 'status' => 'pending'], 202)->header('Cache-Control', 'private, no-store');
     }
 
-    public function status(Request $request, string $export, ReadReportExport $exports): JsonResponse
+    public function status(Request $request, string $export, ReportExportRead $exports): JsonResponse
     {
         return response()->json($exports->status($export, $this->authorize($request)))->header('Cache-Control', 'private, no-store');
     }
 
-    public function download(Request $request, string $export, ReadReportExport $exports): Response
+    public function download(Request $request, string $export, ReportExportRead $exports): Response
     {
         $result = $exports->download($export, $this->authorize($request));
 

@@ -101,6 +101,11 @@ final class SignalsDashboard extends Dashboard
                 });
         }
 
+        if (DataHealth::canAccess()) {
+            $actions[] = Action::make('dataHealth')->label('Check data freshness')->outlined()
+                ->url(fn (): string => DataHealth::getUrl(['trackedPropertyId' => DashboardScope::fromFilters($this->filters)->property ?? '']));
+        }
+
         return $actions;
     }
 

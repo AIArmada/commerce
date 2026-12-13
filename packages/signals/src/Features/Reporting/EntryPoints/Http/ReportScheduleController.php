@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Signals\Features\Reporting\EntryPoints\Http;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Signals\Features\Reporting\Actions\AdministerReportSchedule;
-use AIArmada\Signals\Features\Reporting\Models\SignalReportSchedule;
+use AIArmada\Signals\Features\Reporting\Api\ReportScheduleAdministration;
+use AIArmada\Signals\Features\Reporting\Api\ReportScheduleRead;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,18 +16,12 @@ use InvalidArgumentException;
 
 final class ReportScheduleController
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, ReportScheduleRead $schedules): JsonResponse
     {
-        $requester = $this->authorize($request);
-        OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Report scheduling requires an owner context.');
-        $rows = SignalReportSchedule::query()->forOwner()->where('requester_type', $requester->getMorphClass())
-            ->where('requester_id', (string) $requester->getKey())->orderBy('id')->limit(10)
-            ->get(['id', 'saved_report_id', 'tracked_property_id', 'cadence', 'format', 'notification_channel', 'notification_destination', 'next_at', 'is_active', 'last_export_id', 'failure_code']);
-
-        return response()->json(['schedules' => $rows])->header('Cache-Control', 'private, no-store');
+        return response()->json(['schedules' => $schedules->recent($this->authorize($request))])->header('Cache-Control', 'private, no-store');
     }
 
-    public function create(Request $request, AdministerReportSchedule $schedules): JsonResponse
+    public function create(Request $request, ReportScheduleAdministration $schedules): JsonResponse
     {
         $requester = $this->authorize($request);
         $data = $request->validate(['report_id' => ['required', 'uuid'], 'cadence' => ['required', 'in:daily,weekly'], 'format' => ['required', 'in:csv,json'],
@@ -45,7 +38,7 @@ final class ReportScheduleController
         return response()->json(['id' => $id], 201)->header('Cache-Control', 'private, no-store');
     }
 
-    public function delete(Request $request, string $schedule, AdministerReportSchedule $schedules): Response
+    public function delete(Request $request, string $schedule, ReportScheduleAdministration $schedules): Response
     {
         $schedules->delete($this->authorize($request), $schedule);
 

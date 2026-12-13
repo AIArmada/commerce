@@ -8,13 +8,14 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
+use AIArmada\Signals\Features\Reporting\Api\ReportExportRequest;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportExport;
 use AIArmada\Signals\Features\Reporting\Support\ReportNotificationDestination;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-final readonly class RequestReportExport
+final readonly class RequestReportExport implements ReportExportRequest
 {
     public function __construct(private TelemetryRead $telemetry, private ReportConfiguration $configuration) {}
 

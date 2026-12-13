@@ -7,6 +7,7 @@ namespace AIArmada\Signals\Features\Reporting\Actions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\TelemetryRead;
+use AIArmada\Signals\Features\Reporting\Api\ReportScheduleAdministration;
 use AIArmada\Signals\Features\Reporting\Api\ReportScheduleClock;
 use AIArmada\Signals\Features\Reporting\Models\SavedSignalReport;
 use AIArmada\Signals\Features\Reporting\Models\SignalReportSchedule;
@@ -15,7 +16,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-final readonly class AdministerReportSchedule
+final readonly class AdministerReportSchedule implements ReportScheduleAdministration
 {
     public function __construct(private TelemetryRead $telemetry) {}
 

@@ -7,14 +7,17 @@ namespace AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages
 use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerFields;
 use AIArmada\FilamentSignals\Features\Reporting\Support\ExplorerPresets;
+use AIArmada\FilamentSignals\Features\Reporting\Support\ReportOperationsAccess;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Reporting\Api\ReportConfiguration;
+use AIArmada\Signals\Features\Reporting\Api\ReportExportRequest;
 use AIArmada\Signals\Support\AnalyticsComparison;
 use AIArmada\Signals\Support\AnalyticsCsv;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use InvalidArgumentException;
 use Livewire\Attributes\Url;
@@ -91,6 +94,26 @@ final class EventExplorer extends ReportPage
             }),
             Action::make('exportCsv')->label('Export CSV')->visible(fn (): bool => FilamentPermission::hasAbility('signal-report.export'))->action(fn (): StreamedResponse => $this->export('csv')),
             Action::make('exportJson')->label('Export JSON')->visible(fn (): bool => FilamentPermission::hasAbility('signal-report.export'))->action(fn (): StreamedResponse => $this->export('json')),
+            Action::make('queueExport')
+                ->label('Queue complete export')
+                ->visible(fn (): bool => ReportOperations::canAccess())
+                ->schema([Select::make('format')->options(['csv' => 'CSV', 'json' => 'JSON'])->default('csv')->required()])
+                ->action(function (array $data): void {
+                    abort_unless(static::canAccess() && ReportOperations::canAccess(), 403);
+                    $requester = ReportOperationsAccess::authorize();
+
+                    try {
+                        $query = AnalyticsQuery::fromSettings($this->dateFrom, $this->dateTo, $this->trackedPropertyId ?: null, $this->signalSegmentId ?: null, $this->settings());
+                        app(ReportExportRequest::class)->run($query, (string) $data['format'], $requester);
+                    } catch (InvalidArgumentException $exception) {
+                        Notification::make()->title($exception->getMessage())->danger()->send();
+
+                        return;
+                    }
+
+                    Notification::make()->title('Export queued')->body('Open Report Exports and Schedules to check status and download.')->success()->send();
+                }),
+            Action::make('reportOperations')->label('Export status')->visible(fn (): bool => ReportOperations::canAccess())->url(fn (): string => ReportOperations::getUrl()),
             Action::make('configureQuery')
                 ->label('Configure query')
                 ->schema(ExplorerFields::schema())
