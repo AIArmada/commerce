@@ -476,7 +476,7 @@ Use this file for cross-cutting judgment, planning, and change execution.
 
 ## Baseline
 
-- Level 6.
+- Level 8.
 - Analyse per package, for example `packages/<pkg>/src`, not repo-wide.
 
 ## Rules
@@ -491,7 +491,7 @@ Use this file for cross-cutting judgment, planning, and change execution.
 
 ## Verification
 
-- Example: `./vendor/bin/phpstan analyse packages/<pkg>/src --level=6`
+- Example: `./vendor/bin/phpstan analyse packages/<pkg>/src --level=8`
 
 === .ai/spatie rules ===
 
