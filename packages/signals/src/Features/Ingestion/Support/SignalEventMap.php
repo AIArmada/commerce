@@ -167,7 +167,7 @@ final class SignalEventMap
                     ['property' => null, 'type' => 'event'],
                 ],
             ],
-            'AIArmada\\Links\\Events\\LinkClicked' => [
+            'AIArmada\\Links\\Events\\LinkClickRecorded' => [
                 'integration' => 'links', 'enabled' => true, 'flag' => 'listen_for_clicked', 'flag_default' => true,
                 'method' => 'recordLinkClicked',
                 'arguments' => [

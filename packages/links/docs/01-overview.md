@@ -28,7 +28,7 @@ The `aiarmada/links` package is generic tracked-link management for Laravel. It 
 
 - [`aiarmada/filament-links`](../../filament-links/docs/01-overview.md) — Filament link management UI
 - [`aiarmada/affiliate-network`](../../affiliate-network/docs/01-overview.md) — rides on tracked links for offer redirects
-- [`aiarmada/signals`](../../signals/docs/01-overview.md) — optional analytics sink for `LinkClicked` events
+- [`aiarmada/signals`](../../signals/docs/01-overview.md) — optional analytics sink for transactional `LinkClickRecorded` observations
 - [`aiarmada/commerce-support`](../../commerce-support/docs/01-overview.md) — owner scoping and shared utilities
 
 ## Main models services or surfaces
@@ -36,7 +36,7 @@ The `aiarmada/links` package is generic tracked-link management for Laravel. It 
 - **Models** — `Link`, `LinkClick`
 - **Actions** — `CreateLink`, `CreatePublicLink`, `UpdateLink`, `DeactivateLink`, `ReactivateLink`, `ResolveLink`, `RecordLinkClick`, `BuildLinkDestination`, `GenerateLinkUrl`, `DeleteLink`, `DeleteLinkForSubject`, `PruneLinkClicks`
 - **HTTP entry point** — `RedirectToLinkController` serves the public redirect routes and is not a domain action
-- **Events** — `LinkCreated`, `LinkUpdated`, `LinkDeactivated`, `LinkReactivated`, `LinkClicked`, `LinkExpired`, `LinkClickLimitReached`, `LinkBlocked`
+- **Events** — `LinkCreated`, `LinkUpdated`, `LinkDeactivated`, `LinkReactivated`, `LinkClickRecorded`, `LinkClicked`, `LinkExpired`, `LinkClickLimitReached`, `LinkBlocked`
 - **Contracts** — `SlugGeneratorInterface`, `BotDetectorInterface`, `UserAgentParserInterface`, `LinkGateInterface`, each with a swappable default
 - **HTTP surface** — `GET /go/{slug}` redirect route (prefix, domain, and middleware are configurable); per-link signed URLs via `GenerateLinkUrl`
 - **Console** — `links:prune-clicks` retention command

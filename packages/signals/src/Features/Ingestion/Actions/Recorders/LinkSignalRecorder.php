@@ -6,6 +6,7 @@ namespace AIArmada\Signals\Features\Ingestion\Actions\Recorders;
 
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 final class LinkSignalRecorder
@@ -14,6 +15,10 @@ final class LinkSignalRecorder
 
     public function recordClicked(Model $link, Model $click): ?SignalEvent
     {
+        if ($link->getConnection() !== DB::connection() || $click->getConnection() !== DB::connection()) {
+            throw new InvalidArgumentException('Transactional link signals require the same database connection as the source click.');
+        }
+
         $linkAttributes = $link->getAttributes();
         $clickAttributes = $click->getAttributes();
         $linkId = (string) $link->getKey();

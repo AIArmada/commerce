@@ -7,6 +7,7 @@ use AIArmada\Commerce\Tests\Signals\SignalsLinksProducerTestCase;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Links\Actions\RecordLinkClick;
 use AIArmada\Links\Events\LinkClicked;
+use AIArmada\Links\Events\LinkClickRecorded;
 use AIArmada\Links\Models\Link;
 use AIArmada\Links\Models\LinkClick;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
@@ -67,7 +68,7 @@ it('records a link click on the owner property and deduplicates replay', functio
     $property = createLinksIntegrationProperty();
     [$link, $click] = createLinksIntegrationClick();
 
-    Event::dispatch(new LinkClicked($link, $click));
+    Event::dispatch(new LinkClickRecorded($link, $click));
 
     $event = SignalEvent::query()->withoutOwnerScope()->sole();
 
@@ -90,7 +91,7 @@ it('records a link click on the owner property and deduplicates replay', functio
             'browser' => 'Chrome',
         ]);
 
-    Event::dispatch(new LinkClicked($link, $click));
+    Event::dispatch(new LinkClickRecorded($link, $click));
 
     expect(SignalEvent::query()->withoutOwnerScope()->sole()->getKey())->toBe($event->getKey());
 });
@@ -98,7 +99,7 @@ it('records a link click on the owner property and deduplicates replay', functio
 it('auto-creates a links tracked property when none exists', function (): void {
     [$link, $click] = createLinksIntegrationClick();
 
-    Event::dispatch(new LinkClicked($link, $click));
+    Event::dispatch(new LinkClickRecorded($link, $click));
 
     $property = TrackedProperty::query()->withoutOwnerScope()->sole();
 
@@ -111,7 +112,7 @@ it('records nothing when the owner has ambiguous properties', function (): void 
     createLinksIntegrationProperty();
     [$link, $click] = createLinksIntegrationClick();
 
-    Event::dispatch(new LinkClicked($link, $click));
+    Event::dispatch(new LinkClickRecorded($link, $click));
 
     expect(SignalEvent::query()->withoutOwnerScope()->count())->toBe(0);
 });
@@ -144,10 +145,34 @@ it('records actual link clicks only with live consent and rolls back source and 
         ->and($link->refresh()->total_clicks)->toBe(1)
         ->and($property->events()->count())->toBe(0);
 
+    $transactionalObservations = 0;
+    $businessNotifications = 0;
+    $assertPublication = true;
+    Event::listen(LinkClickRecorded::class, function (LinkClickRecorded $event) use ($property, &$transactionalObservations, &$assertPublication): void {
+        if (! $assertPublication) {
+            return;
+        }
+
+        expect($event->click->getConnection()->transactionLevel())->toBeGreaterThan(0)
+            ->and($property->events()->where('source_event_id', $event->click->id)->count())->toBe(1);
+        $transactionalObservations++;
+    });
+    Event::listen(LinkClicked::class, function (LinkClicked $event) use ($property, &$businessNotifications, &$assertPublication): void {
+        if (! $assertPublication) {
+            return;
+        }
+
+        expect($property->events()->where('source_event_id', $event->click->id)->count())->toBe(1);
+        $businessNotifications++;
+    });
+
     $click = $record->handle($link, ['user_agent' => 'Mozilla/5.0', 'ip_address' => '192.0.2.123', 'referrer' => 'https://example.com/?secret=private']);
-    expect($click)->not->toBeNull();
+    expect($click)->not->toBeNull()
+        ->and($transactionalObservations)->toBe(1)
+        ->and($businessNotifications)->toBe(1);
+    $assertPublication = false;
     $click = $link->clicks()->latest('id')->firstOrFail();
-    event(new LinkClicked($link, $click));
+    event(new LinkClickRecorded($link, $click));
     $signal = $property->events()->sole();
     expect($signal->source_event_id)->toBe($click->id)
         ->and($signal->owner_id)->toBe($property->owner_id)
@@ -177,8 +202,8 @@ it('rejects unrelated links, mismatched owners and modified click references bef
         'owner_id' => $otherOwner->getKey(),
     ]));
 
-    Event::dispatch(new LinkClicked($otherLink, $click));
-    Event::dispatch(new LinkClicked($otherOwnerLink, $click));
+    Event::dispatch(new LinkClickRecorded($otherLink, $click));
+    Event::dispatch(new LinkClickRecorded($otherOwnerLink, $click));
 
     expect($property->events()->count())->toBe(0);
 
@@ -194,7 +219,7 @@ it('rejects unrelated links, mismatched owners and modified click references bef
     expect(fn () => $recorder->recordClicked($link, $changed))->toThrow(InvalidArgumentException::class)
         ->and($property->events()->count())->toBe(0);
 
-    Event::dispatch(new LinkClicked($link, $click));
+    Event::dispatch(new LinkClickRecorded($link, $click));
 
     expect($property->events()->sole()->source_event_id)->toBe($click->id)
         ->and($property->events()->sole()->occurred_at->getTimestamp())->toBe($click->occurred_at->getTimestamp());
