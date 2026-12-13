@@ -133,8 +133,8 @@ final class SavedSignalReportDefinition
         $normalized = [];
 
         foreach ($filters as $index => $filter) {
-            $key = mb_trim((string) ($filter['key'] ?? ''));
-            $value = mb_trim((string) ($filter['value'] ?? ''));
+            $key = is_string($filter['key'] ?? null) ? mb_trim($filter['key']) : '';
+            $value = is_string($filter['value'] ?? null) ? mb_trim($filter['value']) : '';
 
             if ($key === '' || ! array_key_exists($key, self::FILTER_FIELDS)) {
                 throw new InvalidArgumentException("Invalid saved report filter at index {$index}: unsupported key [{$key}].");
@@ -377,11 +377,13 @@ final class SavedSignalReportDefinition
     public static function attributionModel(?array $settings): string
     {
         $structuredSettings = self::normalizeSettingsShape($settings);
-        $model = (string) ($structuredSettings['attribution_model'] ?? self::ATTRIBUTION_MODEL_EVENT);
+        $model = $structuredSettings['attribution_model'] ?? self::ATTRIBUTION_MODEL_EVENT;
 
-        return array_key_exists($model, self::ATTRIBUTION_MODELS)
-            ? $model
-            : self::ATTRIBUTION_MODEL_EVENT;
+        if (! is_string($model) || ! array_key_exists($model, self::ATTRIBUTION_MODELS)) {
+            throw new InvalidArgumentException('Invalid attribution model.');
+        }
+
+        return $model;
     }
 
     /**
@@ -486,7 +488,9 @@ final class SavedSignalReportDefinition
             return null;
         }
 
-        $minutes = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $minutes = is_int($value) || is_string($value)
+            ? filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+            : false;
 
         if ($minutes === false) {
             throw new InvalidArgumentException('Invalid funnel conversion window.');
@@ -507,9 +511,15 @@ final class SavedSignalReportDefinition
             return null;
         }
 
-        $minutes = (int) $value;
+        $minutes = is_int($value) || is_string($value)
+            ? filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+            : false;
 
-        return $minutes > 0 ? $minutes : null;
+        if ($minutes === false) {
+            throw new InvalidArgumentException('Invalid funnel step window.');
+        }
+
+        return $minutes;
     }
 
     /**
@@ -518,11 +528,13 @@ final class SavedSignalReportDefinition
     public static function journeyBreakdownDimension(?array $settings): string
     {
         $structuredSettings = self::normalizeSettingsShape($settings);
-        $dimension = (string) ($structuredSettings['breakdown_dimension'] ?? 'path_pair');
+        $dimension = $structuredSettings['breakdown_dimension'] ?? 'path_pair';
 
-        return array_key_exists($dimension, self::JOURNEY_BREAKDOWN_DIMENSIONS)
-            ? $dimension
-            : 'path_pair';
+        if (! is_string($dimension) || ! array_key_exists($dimension, self::JOURNEY_BREAKDOWN_DIMENSIONS)) {
+            throw new InvalidArgumentException('Invalid journey breakdown dimension.');
+        }
+
+        return $dimension;
     }
 
     /**
@@ -531,11 +543,13 @@ final class SavedSignalReportDefinition
     public static function contentBreakdownDimension(?array $settings): string
     {
         $structuredSettings = self::normalizeSettingsShape($settings);
-        $dimension = (string) ($structuredSettings['breakdown_dimension'] ?? 'path');
+        $dimension = $structuredSettings['breakdown_dimension'] ?? 'path';
 
-        return array_key_exists($dimension, self::CONTENT_BREAKDOWN_DIMENSIONS)
-            ? $dimension
-            : 'path';
+        if (! is_string($dimension) || ! array_key_exists($dimension, self::CONTENT_BREAKDOWN_DIMENSIONS)) {
+            throw new InvalidArgumentException('Invalid content breakdown dimension.');
+        }
+
+        return $dimension;
     }
 
     /**
