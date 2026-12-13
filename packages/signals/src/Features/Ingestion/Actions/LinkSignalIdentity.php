@@ -17,6 +17,7 @@ use AIArmada\Signals\Features\Reporting\Api\InvalidatePropertyExports;
 use AIArmada\Signals\Support\RecordingTransaction;
 use AIArmada\Signals\Support\SignalIdentifier;
 use InvalidArgumentException;
+use RuntimeException;
 
 final readonly class LinkSignalIdentity implements IdentityLinkAdministration
 {
@@ -101,7 +102,9 @@ final readonly class LinkSignalIdentity implements IdentityLinkAdministration
         CrossTenantQuery::sessionsForProperty($property)->where('consent_id', $grant->id)
             ->where('signal_identity_id', $anonymous->id)->update(['signal_identity_id' => $account->id]);
 
-        (clone $identities)->whereKey($anonymous->id)->delete();
+        if ((clone $identities)->whereKey($anonymous->id)->delete() !== 1) {
+            throw new RuntimeException('Anonymous identity removal failed.');
+        }
 
         $account->anonymous_id = $primary;
         $account->anonymous_aliases = $aliases === [] ? null : $aliases;
@@ -114,7 +117,9 @@ final readonly class LinkSignalIdentity implements IdentityLinkAdministration
             $account->last_seen_at = $anonymous->last_seen_at;
         }
 
-        $account->save();
+        if (! $account->save()) {
+            throw new RuntimeException('Merged identity persistence was cancelled.');
+        }
 
         app(InvalidatePropertyExports::class)->invalidate($property->id);
     }

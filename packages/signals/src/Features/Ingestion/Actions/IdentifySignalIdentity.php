@@ -26,6 +26,7 @@ use Illuminate\Database\DeadlockException;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
+use RuntimeException;
 
 final readonly class IdentifySignalIdentity
 {
@@ -183,8 +184,8 @@ final readonly class IdentifySignalIdentity
         }
 
         $this->syncOwnerFromProperty($identity, $trackedProperty);
-        if (! $identity->exists || $identity->isDirty()) {
-            $identity->save();
+        if ((! $identity->exists || $identity->isDirty()) && ! $identity->save()) {
+            throw new RuntimeException('Signal identity persistence was cancelled.');
         }
     }
 

@@ -286,3 +286,19 @@ it('refuses trusted merge alias overflow without moving the original identity or
         ->and(SignalIdentity::query()->findOrFail($account)->anonymous_aliases)->toBe($aliases)
         ->and($anonymous->fresh()->external_id)->toBeNull();
 });
+
+it('rolls back the entire explicit merge when saving the surviving identity is cancelled', function (): void {
+    $property = TrackedProperty::query()->create(['name' => 'Cancelled merge', 'slug' => 'cancelled-merge']);
+    $token = app(ManageSignalConsent::class)->grant($property->id, 'cancelled-subject', ['analytics', 'identity_linkage'], CarbonImmutable::now()->addDay());
+    $links = app(IdentityLinkAdministration::class);
+    $account = $links->link($property->id, 'cancelled-subject', $token, 'cancelled-account', 'first-device');
+    $anonymous = app(IdentifySignalIdentity::class)->handle($property, ['anonymous_id' => 'second-device', 'consent_token' => $token]);
+
+    SignalIdentity::saving(static fn (SignalIdentity $identity): bool => $identity->id !== $account || ! $identity->isDirty('anonymous_aliases'));
+
+    expect(fn () => $links->link($property->id, 'cancelled-subject', $token, 'cancelled-account', 'second-device'))
+        ->toThrow(RuntimeException::class, 'Merged identity persistence was cancelled.')
+        ->and(SignalIdentity::query()->count())->toBe(2)
+        ->and(SignalIdentity::query()->findOrFail($account)->anonymous_aliases)->toBeNull()
+        ->and(SignalIdentity::query()->findOrFail($anonymous->id)->external_id)->toBeNull();
+});
