@@ -194,7 +194,12 @@ it('records an affiliate attributed signal for the matching owner property', fun
             'subject_instance' => 'share-link',
             'voucher_code' => 'DAKWAH10',
         ])
-        ->and($event->properties)->not->toHaveKey('cookie_value');
+        ->and($event->properties)->not->toHaveKey('cookie_value')
+        ->and($event->idempotency_key)->toBe('affiliate-attributed:' . $attribution->id)
+        ->and($event->source_event_id)->toBe($attribution->id);
+
+    Event::dispatch($source);
+    expect(SignalEvent::query()->withoutOwnerScope()->sole()->id)->toBe($event->id);
 });
 
 it('records an affiliate conversion signal for the matching owner property', function (): void {
