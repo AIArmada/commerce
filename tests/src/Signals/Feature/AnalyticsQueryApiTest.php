@@ -5,8 +5,11 @@ declare(strict_types=1);
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\Commerce\Tests\Signals\SignalsTestCase;
 use AIArmada\CommerceSupport\Contracts\OwnerResolverInterface;
+use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Tests\OwnerResolvers\FixedOwnerResolver;
 use AIArmada\Signals\Features\Ingestion\Api\AnalyticsQuery;
+use AIArmada\Signals\Features\Ingestion\Api\AnalyticsRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Illuminate\Support\Facades\Gate;
@@ -42,4 +45,15 @@ it('rejects non-list analytics query constructor inputs', function (): void {
     expect(fn (): AnalyticsQuery => new AnalyticsQuery('2026-10-01', '2026-10-02', dimensions: ['dimension' => 'path']))->toThrow(InvalidArgumentException::class);
     expect(fn (): AnalyticsQuery => new AnalyticsQuery('2026-10-01', '2026-10-02', eventNames: ['event' => 'custom.api']))->toThrow(InvalidArgumentException::class);
     expect(fn (): AnalyticsQuery => new AnalyticsQuery('2026-10-01', '2026-10-02', conditions: ['condition' => ['field' => 'path', 'operator' => 'equals', 'value' => '/']]))->toThrow(InvalidArgumentException::class);
+});
+
+it('requires explicit global reporting authorization even with owner scoping disabled', function (): void {
+    config()->set('signals.owner.enabled', false);
+    app()->instance(OwnerResolverInterface::class, new FixedOwnerResolver(null));
+    $query = new AnalyticsQuery('2026-10-01', '2026-10-02');
+    $analytics = app(AnalyticsRead::class);
+
+    expect(fn () => $analytics->query($query))->toThrow(NoCurrentOwnerException::class);
+    $result = OwnerContext::withOwner(null, fn (): array => $analytics->query($query));
+    expect($result['rows'][0]['value'])->toBe('0');
 });

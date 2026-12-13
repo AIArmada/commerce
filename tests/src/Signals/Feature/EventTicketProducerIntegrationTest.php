@@ -69,7 +69,9 @@ it('records actual event registration and pass issuance with distinct transactio
             ->and($property->events()->count())->toBe(0);
 
         [$registration, $pass] = $produce();
-        expect($property->events()->count())->toBe(2);
+        expect($property->events()->count())->toBe(2)
+            ->and($property->events()->where('event_name', 'event.registration.created')->count())->toBe(1)
+            ->and($property->events()->where('event_name', 'ticket.pass.issued')->count())->toBe(1);
         event(new EventRegistrationCreated($registration->id, $event->id, null, null, $property->owner_type, $property->owner_id, CarbonImmutable::instance($registration->created_at)));
         event(new PassIssued(app(MapPassData::class)->handle($pass), CarbonImmutable::instance($pass->issued_at), $property->owner_type, $property->owner_id));
 

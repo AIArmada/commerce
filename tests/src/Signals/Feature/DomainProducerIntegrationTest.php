@@ -78,6 +78,9 @@ it('records actual catalog, promotion and feedback producers without double coun
         ->and($property->events()->count())->toBe(0);
 
     [$product, $promotion, $response] = $produce('consented');
+    expect($property->events()->where('event_name', 'product.created')->count())->toBe(1)
+        ->and($property->events()->where('event_name', 'promotion.created')->count())->toBe(1)
+        ->and($property->events()->where('event_name', 'feedback.response.submitted')->count())->toBe(1);
     event(new ProductCreated($product));
     event(new PromotionCreated($promotion));
     FeedbackResponseSubmitted::dispatch($response->id, $response->feedback_form_id, $response->owner_type, $response->owner_id, $response->submitted_at);

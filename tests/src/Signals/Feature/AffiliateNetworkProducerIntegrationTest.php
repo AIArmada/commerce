@@ -63,6 +63,7 @@ it('records real merchant network producers with canonical source ownership and 
         }
 
         $offer = $create->execute($site->toRecord(), [...$data, 'name' => 'Consented offer']);
+        expect($property->events()->where('event_name', 'offer.created')->count())->toBe(1);
         $recorder = app(AffiliateNetworkSignalRecorder::class);
         $created = $observed[0];
         expect($created)->toBeInstanceOf(OfferCreated::class)
@@ -76,6 +77,7 @@ it('records real merchant network producers with canonical source ownership and 
         $updates = array_values(array_filter($observed, fn (object $event): bool => $event instanceof OfferUpdated));
         expect($updates)->toHaveCount(2)
             ->and($updates[0]->occurrenceId)->not->toBe($updates[1]->occurrenceId);
+        expect($property->events()->where('event_name', 'offer.updated')->count())->toBe(2);
         $recorder->recordOfferUpdated($updates[1]);
 
         $affiliate = Affiliate::forceCreate([
@@ -86,6 +88,9 @@ it('records real merchant network producers with canonical source ownership and 
         $application = app(ApplyToOffer::class)->execute($offer->id, $affiliate->id);
         $leg = app(RecordNetworkConversion::class)->execute($offer->id, $affiliate->id, 10000, 'MYR', 'signals-network-conversion');
         app(RecordNetworkConversion::class)->execute($offer->id, $affiliate->id, 10000, 'MYR', 'signals-network-conversion');
+        expect($property->events()->where('event_name', 'application.submitted')->count())->toBe(1)
+            ->and($property->events()->where('event_name', 'application.approved')->count())->toBe(1)
+            ->and($property->events()->where('event_name', 'network.conversion.recorded')->count())->toBe(1);
         $conversion = new NetworkConversionRecorded($leg->toSnapshot(), 999999, 'USD');
         expect($recorder->recordNetworkConversion($conversion)?->source_event_id)->toBe($leg->id);
 

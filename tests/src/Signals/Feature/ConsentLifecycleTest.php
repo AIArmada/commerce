@@ -22,6 +22,8 @@ use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Queries\ReadSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Support\LockedSignalContext;
 use AIArmada\Signals\Features\Ingestion\Support\RequestConsentTokenResolver;
+use AIArmada\Signals\Features\Ingestion\Support\SignalOwnershipGuard;
+use AIArmada\Signals\Features\Ingestion\Support\VerifiedSignalContexts;
 use AIArmada\Signals\Features\Reporting\Actions\ProcessSignalProjections;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -332,10 +334,24 @@ it('binds a locked ingestion context to the transaction, property and original g
             ->and(fn () => $reader->grantFromContext($context, $property, ['consent_token' => $second], null))->toThrow(SignalConsentDenied::class)
             ->and(fn () => $context->grantFor($other))->toThrow(SignalConsentDenied::class);
 
+        $stack = app(VerifiedSignalContexts::class);
+        expect($stack->current())->toBeNull();
+        SignalOwnershipGuard::withVerifiedContext($context, function () use ($context, $stack): void {
+            expect($stack->current())->toBe($context);
+            expect(fn () => SignalOwnershipGuard::withVerifiedContext($context, static fn () => throw new RuntimeException('nested failure')))
+                ->toThrow(RuntimeException::class, 'nested failure');
+            expect($stack->current())->toBe($context);
+        });
+        expect($stack->current())->toBeNull();
+
         return $context;
     }));
 
     expect(fn () => $expired->grantFor($property))->toThrow(SignalConsentDenied::class);
+    $previousScope = app(VerifiedSignalContexts::class);
+    app()->forgetScopedInstances();
+    expect(app(VerifiedSignalContexts::class))->not->toBe($previousScope)
+        ->and(app(VerifiedSignalContexts::class)->current())->toBeNull();
 });
 
 it('rejects malformed subject pagination cursors before querying PostgreSQL', function (): void {
