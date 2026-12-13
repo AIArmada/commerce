@@ -44,7 +44,7 @@ uses(SignalsTestCase::class);
 it('registers opt-in lifecycle events and records stable nonmonetary observations in the host transaction', function (): void {
     $owner = User::query()->firstOrFail();
     $property = TrackedProperty::query()->create(['name' => 'Lifecycle', 'slug' => 'lifecycle']);
-    $event = new FeedbackResponseSubmitted((string) Str::uuid7(), (string) Str::uuid7(), $owner->getMorphClass(), (string) $owner->getKey());
+    $event = new FeedbackResponseSubmitted((string) Str::uuid7(), (string) Str::uuid7(), $owner->getMorphClass(), (string) $owner->getKey(), CarbonImmutable::now()->subMinute());
     $recorder = app(CommerceSignalsRecorder::class);
 
     expect($recorder->recordDomainLifecycle($event))->toBeNull();
@@ -56,10 +56,11 @@ it('registers opt-in lifecycle events and records stable nonmonetary observation
     event($event);
     $row = $property->events()->where('event_name', 'feedback.response.submitted')->sole();
     expect($row->source_event_id)->toBe(hash('sha256', $event->responseId))
+        ->and($row->occurred_at->getTimestamp())->toBe($event->occurredAt->getTimestamp())
         ->and($row->revenue_minor)->toBe(0)
         ->and($row->properties)->toBeNull();
 
-    $delivery = new DeliveryDelivered((string) Str::uuid7(), (string) Str::uuid7(), $owner->getMorphClass(), (string) $owner->getKey());
+    $delivery = new DeliveryDelivered((string) Str::uuid7(), (string) Str::uuid7(), $owner->getMorphClass(), (string) $owner->getKey(), CarbonImmutable::now()->subMinute());
     expect(fn () => DB::transaction(function () use ($delivery): void {
         event($delivery);
 
@@ -88,7 +89,7 @@ it('maps each registered lifecycle source to a distinct trusted event definition
 it('never redirects a configured lifecycle source to a different tracked property', function (): void {
     $owner = User::query()->firstOrFail();
     $property = TrackedProperty::query()->create(['name' => 'Allowed property', 'slug' => 'allowed-property']);
-    $event = new FeedbackResponseSubmitted((string) Str::uuid7(), (string) Str::uuid7(), $owner->getMorphClass(), (string) $owner->getKey());
+    $event = new FeedbackResponseSubmitted((string) Str::uuid7(), (string) Str::uuid7(), $owner->getMorphClass(), (string) $owner->getKey(), CarbonImmutable::now()->subMinute());
     $recorder = app(CommerceSignalsRecorder::class);
     config()->set('signals.integrations.feedback.enabled', true);
     foreach ([(string) Str::uuid7(), 'not-a-uuid', '', 123, []] as $invalidId) {
@@ -122,6 +123,7 @@ it('records each canonical lifecycle adapter with owner isolation, stable idempo
     $payment->shouldReceive('id')->andReturn($id);
     $customer = (new Customer)->setRawAttributes([...$attributes, 'created_at' => $at->toDateTimeString()]);
     $application = (new MembershipApplication)->setRawAttributes([...$attributes, 'reviewed_at' => $at->toDateTimeString()]);
+    $bookmark = new BookmarkCreated($id, $ownerType, $ownerId, Product::class, $id, $ownerType, $ownerId, $at);
     $sources = [
         [new CustomerCreated($customer), $id],
         [new MembershipApplicationApproved($application), $id],
@@ -130,13 +132,13 @@ it('records each canonical lifecycle adapter with owner isolation, stable idempo
         [new InventoryReceived($product, new InventoryLevel, $movement), $id],
         [new ShipmentDelivered($shipment), $id],
         [new ReferralQualified($invite, []), $id],
-        [new DeliveryDelivered($id, $id, $ownerType, $ownerId), $id],
-        [new BookmarkCreated($id, $ownerType, $ownerId, Product::class, $id, $ownerType, $ownerId), $id],
-        [new FeedbackResponseSubmitted($id, $id, $ownerType, $ownerId), $id],
+        [new DeliveryDelivered($id, $id, $ownerType, $ownerId, $at), $id],
+        [$bookmark, $bookmark->occurrenceId],
+        [new FeedbackResponseSubmitted($id, $id, $ownerType, $ownerId, $at), $id],
         [new EventRegistrationCreated($id, $id, null, null, $ownerType, $ownerId, $at), $id],
         [new PassIssued(new PassData('test-pass', id: $id), $at, $ownerType, $ownerId), $id],
-        [new PaymentSucceeded($payment, 'test-gateway', $product), 'test-gateway:' . $id],
-        [new PaymentFailed($payment, 'test-gateway', $product), 'test-gateway:' . $id],
+        [new PaymentSucceeded($payment, 'test-gateway', $product), json_encode(['test-gateway', $id], JSON_THROW_ON_ERROR)],
+        [new PaymentFailed($payment, 'test-gateway', $product), json_encode(['test-gateway', $id], JSON_THROW_ON_ERROR)],
         [new RewardProgramVersionPublished($id, $ownerType, $ownerId, $at), $id],
         [new ExperimentCreated($id, $property->id, $ownerType, $ownerId, $at), $id],
     ];

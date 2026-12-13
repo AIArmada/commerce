@@ -3,14 +3,17 @@
 declare(strict_types=1);
 
 use AIArmada\Commerce\Tests\Signals\SignalsEngagementTestCase;
+use AIArmada\Engagement\Events\BookmarkCreated;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageBookmarksAction;
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use AIArmada\Engagement\Tests\Fixtures\EngagementActor;
 use AIArmada\Engagement\Tests\Fixtures\EngagementSubject;
+use AIArmada\Signals\Features\Ingestion\Actions\CommerceSignalsRecorder;
 use AIArmada\Signals\Features\Ingestion\Actions\ManageSignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 
 uses(SignalsEngagementTestCase::class);
 
@@ -41,19 +44,36 @@ it('records an actual bookmark producer only with property consent and preserves
     expect(Bookmark::query()->forOwner()->count())->toBe(1)
         ->and($property->events()->count())->toBe(0);
 
+    $observations = [];
+    Event::listen(BookmarkCreated::class, static function (BookmarkCreated $event) use (&$observations): void {
+        $observations[] = $event;
+    });
     $bookmark = $manager->bookmark($actor, $other);
     expect($manager->bookmark($actor, $other)->id)->toBe($bookmark->id)
         ->and(Bookmark::query()->forOwner()->count())->toBe(2);
     $signal = $property->events()->where('event_name', 'engagement.bookmark.created')->sole();
-    expect($signal->source_event_id)->toBe(hash('sha256', $bookmark->id))
+    expect($observations)->toHaveCount(1)
+        ->and($signal->source_event_id)->toBe(hash('sha256', $observations[0]->occurrenceId))
+        ->and($signal->occurred_at->getTimestamp())->toBe($bookmark->bookmarked_at->getTimestamp())
         ->and($signal->owner_id)->toBe($property->owner_id)
         ->and($signal->owner_type)->toBe($property->owner_type)
         ->and($signal->revenue_minor)->toBe(0)
         ->and($signal->properties)->toBeNull();
 
+    $recorder = app(CommerceSignalsRecorder::class);
+    $recorder->recordDomainLifecycle($observations[0]);
+    expect($property->events()->count())->toBe(1);
+    $manager->archiveBookmark($actor, $other);
+    expect($manager->bookmark($actor, $other)->id)->toBe($bookmark->id)
+        ->and($observations)->toHaveCount(2)
+        ->and($observations[1]->occurrenceId)->not->toBe($observations[0]->occurrenceId)
+        ->and($property->events()->count())->toBe(2);
+    $recorder->recordDomainLifecycle($observations[1]);
+    expect($property->events()->count())->toBe(2);
+
     $consent->withdraw($property->id, 'bookmark-subject');
     $third = EngagementSubject::query()->create(['name' => 'Third subject', 'email' => 'signals-bookmark-third@example.test', 'password' => 'secret']);
     expect($manager->bookmark($actor, $third)->exists)->toBeTrue()
         ->and(Bookmark::query()->forOwner()->count())->toBe(3)
-        ->and($property->events()->where('event_name', 'engagement.bookmark.created')->count())->toBe(1);
+        ->and($property->events()->where('event_name', 'engagement.bookmark.created')->count())->toBe(2);
 });

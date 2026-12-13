@@ -85,7 +85,7 @@ it('observes actual payment success and failure without counting revenue or auth
 
         foreach (['cashier.payment.succeeded' => 'allowed', 'cashier.payment.failed' => 'failed'] as $name => $id) {
             $signal = $property->events()->where('event_name', $name)->sole();
-            expect($signal->source_event_id)->toBe(hash('sha256', 'test-gateway:' . $id))
+            expect($signal->source_event_id)->toBe(hash('sha256', json_encode(['test-gateway', $id], JSON_THROW_ON_ERROR)))
                 ->and($signal->owner_id)->toBe($property->owner_id)
                 ->and($signal->owner_type)->toBe($property->owner_type)
                 ->and($signal->properties)->toBeNull()

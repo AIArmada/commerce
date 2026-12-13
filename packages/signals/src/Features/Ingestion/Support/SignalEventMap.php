@@ -200,7 +200,7 @@ final class SignalEventMap
         return $events;
     }
 
-    /** @return array<string, array{integration: string, name: string, kind: string, subject: string, timestamp: string|null}> */
+    /** @return array<string, array{integration: string, name: string, kind: string, subject: string, timestamp: string}> */
     public static function lifecycle(): array
     {
         return [
@@ -211,13 +211,13 @@ final class SignalEventMap
             'AIArmada\\Inventory\\Features\\Stock\\Events\\InventoryReceived' => ['integration' => 'inventory', 'name' => 'inventory.received', 'kind' => 'model', 'subject' => 'movement', 'timestamp' => 'occurred_at'],
             'AIArmada\\Shipping\\Features\\Shipments\\Events\\ShipmentDelivered' => ['integration' => 'shipping', 'name' => 'shipment.delivered', 'kind' => 'model', 'subject' => 'shipment', 'timestamp' => 'delivered_at'],
             'AIArmada\\Referrals\\Events\\ReferralQualified' => ['integration' => 'referrals', 'name' => 'referral.qualified', 'kind' => 'referral', 'subject' => 'invite', 'timestamp' => 'qualified_at'],
-            'AIArmada\\Communications\\Events\\DeliveryDelivered' => ['integration' => 'communications', 'name' => 'communication.delivery.delivered', 'kind' => 'reference', 'subject' => 'deliveryId', 'timestamp' => null],
-            'AIArmada\\Engagement\\Events\\BookmarkCreated' => ['integration' => 'engagement', 'name' => 'engagement.bookmark.created', 'kind' => 'reference', 'subject' => 'bookmarkId', 'timestamp' => null],
-            'AIArmada\\Feedback\\Events\\FeedbackResponseSubmitted' => ['integration' => 'feedback', 'name' => 'feedback.response.submitted', 'kind' => 'reference', 'subject' => 'responseId', 'timestamp' => null],
+            'AIArmada\\Communications\\Events\\DeliveryDelivered' => ['integration' => 'communications', 'name' => 'communication.delivery.delivered', 'kind' => 'reference', 'subject' => 'deliveryId', 'timestamp' => 'occurredAt'],
+            'AIArmada\\Engagement\\Events\\BookmarkCreated' => ['integration' => 'engagement', 'name' => 'engagement.bookmark.created', 'kind' => 'reference', 'subject' => 'occurrenceId', 'timestamp' => 'occurredAt'],
+            'AIArmada\\Feedback\\Events\\FeedbackResponseSubmitted' => ['integration' => 'feedback', 'name' => 'feedback.response.submitted', 'kind' => 'reference', 'subject' => 'responseId', 'timestamp' => 'occurredAt'],
             'AIArmada\\Events\\Events\\EventRegistrationCreated' => ['integration' => 'events', 'name' => 'event.registration.created', 'kind' => 'reference', 'subject' => 'registrationId', 'timestamp' => 'occurredAt'],
             'AIArmada\\Ticketing\\Events\\PassIssued' => ['integration' => 'ticketing', 'name' => 'ticket.pass.issued', 'kind' => 'pass', 'subject' => 'pass', 'timestamp' => 'issuedAt'],
-            'AIArmada\\Cashier\\Events\\PaymentSucceeded' => ['integration' => 'cashier', 'name' => 'cashier.payment.succeeded', 'kind' => 'payment', 'subject' => 'payment', 'timestamp' => null],
-            'AIArmada\\Cashier\\Events\\PaymentFailed' => ['integration' => 'cashier', 'name' => 'cashier.payment.failed', 'kind' => 'payment', 'subject' => 'payment', 'timestamp' => null],
+            'AIArmada\\Cashier\\Events\\PaymentSucceeded' => ['integration' => 'cashier', 'name' => 'cashier.payment.succeeded', 'kind' => 'payment', 'subject' => 'payment', 'timestamp' => 'occurredAt'],
+            'AIArmada\\Cashier\\Events\\PaymentFailed' => ['integration' => 'cashier', 'name' => 'cashier.payment.failed', 'kind' => 'payment', 'subject' => 'payment', 'timestamp' => 'occurredAt'],
             'AIArmada\\Rewards\\Events\\RewardProgramVersionPublished' => ['integration' => 'rewards', 'name' => 'reward.program.version.published', 'kind' => 'reference', 'subject' => 'versionId', 'timestamp' => 'occurredAt'],
             'AIArmada\\Growth\\Events\\ExperimentCreated' => ['integration' => 'growth', 'name' => 'growth.experiment.created', 'kind' => 'reference', 'subject' => 'experimentId', 'timestamp' => 'occurredAt'],
         ];

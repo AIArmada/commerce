@@ -7,7 +7,6 @@ namespace AIArmada\Signals\Features\Ingestion\Actions\Recorders;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\SignalEventMap;
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
@@ -30,7 +29,7 @@ final readonly class DomainLifecycleSignalRecorder
         $propertyId = null;
 
         if ($kind === 'model' || $kind === 'referral') {
-            if (! $subject instanceof Model || $timestamp === null) {
+            if (! $subject instanceof Model) {
                 return null;
             }
 
@@ -64,8 +63,8 @@ final readonly class DomainLifecycleSignalRecorder
                 return null;
             }
 
-            $id = $this->support->requiredPublicScalar($event, 'gateway') . ':' . $this->support->requiredStringMethod($subject, 'id');
-            $at = CarbonImmutable::now()->toIso8601String();
+            $id = json_encode([$this->support->requiredPublicScalar($event, 'gateway'), $this->support->requiredStringMethod($subject, 'id')], JSON_THROW_ON_ERROR);
+            $at = $this->support->timestampValue($event->{$timestamp} ?? null);
         } else {
             if (! property_exists($event, 'ownerType') || ! property_exists($event, 'ownerId')) {
                 return null;
@@ -74,7 +73,7 @@ final readonly class DomainLifecycleSignalRecorder
             $ownerType = $event->ownerType;
             $ownerId = $event->ownerId;
             $id = $kind === 'pass' && is_object($subject) ? $this->support->optionalPublicScalar($subject, 'id') : $this->support->stringValue($subject);
-            $at = $timestamp === null ? CarbonImmutable::now()->toIso8601String() : $this->support->timestampValue($event->{$timestamp} ?? null);
+            $at = $this->support->timestampValue($event->{$timestamp} ?? null);
             $propertyId = $definition['integration'] === 'growth' ? $this->support->requiredPublicScalar($event, 'propertyId') : null;
         }
 

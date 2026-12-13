@@ -143,7 +143,7 @@ final class SubmitFeedbackResponseAction
                         $this->extractTestimonial->execute($response->id);
                     }
 
-                    FeedbackResponseSubmitted::dispatch($response->id, $response->feedback_form_id, $response->owner_type, $response->owner_id);
+                    FeedbackResponseSubmitted::dispatch($response->id, $response->feedback_form_id, $response->owner_type, $response->owner_id, $response->submitted_at ?? throw new RuntimeException('Submitted feedback requires a timestamp.'));
 
                     return $response;
                 }, 5);

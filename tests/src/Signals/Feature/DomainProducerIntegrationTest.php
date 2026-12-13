@@ -80,7 +80,7 @@ it('records actual catalog, promotion and feedback producers without double coun
     [$product, $promotion, $response] = $produce('consented');
     event(new ProductCreated($product));
     event(new PromotionCreated($promotion));
-    FeedbackResponseSubmitted::dispatch($response->id, $response->feedback_form_id, $response->owner_type, $response->owner_id);
+    FeedbackResponseSubmitted::dispatch($response->id, $response->feedback_form_id, $response->owner_type, $response->owner_id, $response->submitted_at);
 
     foreach (['product.created' => $product, 'promotion.created' => $promotion, 'feedback.response.submitted' => $response] as $name => $record) {
         $signal = $property->events()->where('event_name', $name)->sole();

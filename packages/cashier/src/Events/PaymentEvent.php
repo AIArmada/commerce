@@ -6,8 +6,10 @@ namespace AIArmada\Cashier\Events;
 
 use AIArmada\Cashier\Contracts\PaymentContract;
 use AIArmada\Cashier\Data\SnapshotPayment;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
+use UnexpectedValueException;
 
 /**
  * Base event for payment-related events with gateway support.
@@ -21,11 +23,15 @@ abstract class PaymentEvent
     use Dispatchable;
     use SerializesModels;
 
+    public readonly CarbonImmutable $occurredAt;
+
     public function __construct(
         public readonly PaymentContract $payment,
         public readonly string $gateway,
         public readonly mixed $billable = null,
-    ) {}
+    ) {
+        $this->occurredAt = CarbonImmutable::now();
+    }
 
     /**
      * @return array<string, mixed>
@@ -35,6 +41,7 @@ abstract class PaymentEvent
         return [
             'payment' => SnapshotPayment::capture($this->payment),
             'gateway' => $this->gateway,
+            'occurredAt' => $this->occurredAt,
             'billable' => $this->getSerializedPropertyValue($this->billable),
         ];
     }
@@ -46,6 +53,13 @@ abstract class PaymentEvent
     {
         $this->payment = SnapshotPayment::fromSnapshot((array) ($values['payment'] ?? []));
         $this->gateway = (string) ($values['gateway'] ?? '');
+        $occurredAt = $values['occurredAt'] ?? null;
+
+        if (! $occurredAt instanceof CarbonImmutable) {
+            throw new UnexpectedValueException('Payment observation requires its original occurrence time.');
+        }
+
+        $this->occurredAt = $occurredAt;
         $this->billable = $this->getRestoredPropertyValue($values['billable'] ?? null);
     }
 

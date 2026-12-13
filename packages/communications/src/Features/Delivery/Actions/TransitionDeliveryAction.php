@@ -259,6 +259,7 @@ final class TransitionDeliveryAction
                 communicationId: $delivery->communication_id,
                 ownerType: $delivery->owner_type,
                 ownerId: $delivery->owner_id,
+                occurredAt: $delivery->delivered_at ?? throw new RuntimeException('Delivered observation requires a timestamp.'),
             );
         } elseif ($eventClass === DeliveryRead::class) {
             $event = new DeliveryRead(

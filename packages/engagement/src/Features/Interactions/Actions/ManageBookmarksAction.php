@@ -78,6 +78,7 @@ final readonly class ManageBookmarksAction
                         $existing->bookmarkable_id,
                         $existing->owner_type,
                         $existing->owner_id,
+                        $existing->bookmarked_at ?? throw new RuntimeException('Bookmark observation requires a timestamp.'),
                     ));
 
                     return $existing;
@@ -107,6 +108,7 @@ final readonly class ManageBookmarksAction
                     $bookmark->bookmarkable_id,
                     $bookmark->owner_type,
                     $bookmark->owner_id,
+                    $bookmark->bookmarked_at ?? throw new RuntimeException('Bookmark observation requires a timestamp.'),
                 ));
 
                 return $bookmark;

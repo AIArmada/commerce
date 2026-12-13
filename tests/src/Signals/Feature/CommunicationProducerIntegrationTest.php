@@ -76,10 +76,11 @@ it('records actual committed delivery transitions only with property consent and
 
         $deliver($allowed);
         expect($property->events()->where('event_name', 'communication.delivery.delivered')->count())->toBe(1);
-        event(new DeliveryDelivered($allowed->id, $communication->id, $property->owner_type, $property->owner_id));
+        event(new DeliveryDelivered($allowed->id, $communication->id, $property->owner_type, $property->owner_id, $allowed->fresh()->delivered_at));
 
         $signal = $property->events()->where('event_name', 'communication.delivery.delivered')->sole();
         expect($signal->source_event_id)->toBe(hash('sha256', $allowed->id))
+            ->and($signal->occurred_at->getTimestamp())->toBe($allowed->fresh()->delivered_at->getTimestamp())
             ->and($signal->owner_id)->toBe($property->owner_id)
             ->and($signal->owner_type)->toBe($property->owner_type)
             ->and($signal->properties)->toBeNull()
