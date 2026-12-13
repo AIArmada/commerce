@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Signals\Features\Ingestion\Queries;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Signals\Features\Ingestion\Api\IngestionHealthRead;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
@@ -20,7 +21,7 @@ final readonly class ReadIngestionHealth implements IngestionHealthRead
     /** @return array<string, mixed> */
     public function snapshot(?string $propertyId = null): array
     {
-        if (config('signals.owner.enabled', false)) {
+        if (OwnerScopeConfigFactory::forModelClass(SignalInbox::class)->enabled) {
             OwnerContext::assertResolvedOrExplicitGlobal(OwnerContext::resolve(), 'Signals health requires an owner context.');
         }
 
