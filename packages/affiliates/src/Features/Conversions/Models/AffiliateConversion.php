@@ -223,7 +223,7 @@ class AffiliateConversion extends Model
     protected static function booted(): void
     {
         static::updating(function (self $conversion): void {
-            if ($conversion->isDirty(['participation_grant_id', 'accepted_external_leg_id']) || ($conversion->participation_grant_id !== null && $conversion->isDirty(['affiliate_id', 'affiliate_program_id', 'affiliate_link_id', 'affiliate_promotion_code_id', 'source_scope', 'source_ref', 'external_reference', 'event_type', 'origin', 'idempotency_key', 'owner_id', 'owner_type', 'occurred_at']))) {
+            if ($conversion->isDirty(['participation_grant_id', 'accepted_external_leg_id']) || ($conversion->accepted_external_leg_id !== null && $conversion->isDirty(['affiliate_id', 'affiliate_program_id', 'affiliate_link_id', 'affiliate_promotion_code_id', 'source_scope', 'source_ref', 'external_reference', 'event_type', 'origin', 'idempotency_key', 'owner_id', 'owner_type', 'occurred_at']))) {
                 throw new LogicException('Accepted external participation identity is immutable.');
             }
         });

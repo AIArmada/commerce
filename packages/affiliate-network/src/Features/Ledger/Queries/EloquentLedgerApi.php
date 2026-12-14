@@ -30,7 +30,7 @@ final class EloquentLedgerApi implements ConversionSignalReader, LedgerApi
         return $this->caps->checkReason($offerId, $affiliateId, $proposedPayoutMinor);
     }
 
-    public function lockAcceptedParticipationLeg(string $legId, int $connectionIdentity): ?NetworkLegSnapshot
+    public function lockAcceptedManagedLeg(string $legId, int $connectionIdentity): ?NetworkLegSnapshot
     {
         $connection = (new NetworkConversionLeg)->getConnection();
 
@@ -45,10 +45,10 @@ final class EloquentLedgerApi implements ConversionSignalReader, LedgerApi
         $leg = NetworkConversionLeg::query()->withoutGlobalScopes()->whereKey($legId)
             ->whereNull('parent_leg_id')->where('status', LegStatus::Posted)
             ->where('payout_operator', PayoutOperator::AffiliateLedger)
-            ->whereNotNull('participation_grant_id')->whereNotNull('participation_accepted_at')
+            ->whereNotNull('managed_program_id')
             ->lockForUpdate()->first();
 
-        if ($leg === null || $leg->site_id === null || $leg->locked_at === null
+        if ($leg === null || ($leg->participation_grant_id !== null && $leg->participation_accepted_at === null) || $leg->site_id === null || $leg->locked_at === null
             || $leg->locked_at->gt(CarbonImmutable::now()) || ($leg->locks_at !== null && $leg->locks_at->gt(CarbonImmutable::now()))) {
             return null;
         }
@@ -68,6 +68,56 @@ final class EloquentLedgerApi implements ConversionSignalReader, LedgerApi
         }
 
         return $leg->toSnapshot();
+    }
+
+    public function lockManagedCorrection(string $legId, string $affiliateId, ?string $adjustmentReference, int $connectionIdentity): ?NetworkLegSnapshot
+    {
+        $connection = (new NetworkConversionLeg)->getConnection();
+
+        if (spl_object_id($connection) !== $connectionIdentity || $connection->transactionLevel() === 0 || (new MerchantStatement)->getConnection() !== $connection) {
+            throw new LogicException('Managed correction requires a shared active transaction.');
+        }
+
+        $root = NetworkConversionLeg::query()->withoutGlobalScopes()->whereKey($legId)
+            ->whereNull('parent_leg_id')->where('affiliate_id', $affiliateId)
+            ->whereNotNull('managed_program_id')->where('payout_operator', PayoutOperator::AffiliateLedger)
+            ->lockForUpdate()->first();
+
+        if ($root === null || $root->site_id === null || $root->fulfilled_at === null
+            || $root->status !== ($adjustmentReference === null ? LegStatus::Reversed : LegStatus::Posted)) {
+            return null;
+        }
+
+        $key = $adjustmentReference === null ? 'rev:' . $root->getKey() : 'adj:' . $root->getKey() . ':' . $adjustmentReference;
+        $correction = NetworkConversionLeg::query()->withoutGlobalScopes()
+            ->where('parent_leg_id', $root->getKey())->where('idempotency_key', $key)
+            ->where('status', $adjustmentReference === null ? LegStatus::Reversed : LegStatus::Posted)
+            ->lockForUpdate()->first();
+
+        if ($correction === null || $correction->affiliate_id !== $root->affiliate_id
+            || $correction->site_id !== $root->site_id || $correction->managed_program_id !== $root->managed_program_id
+            || $correction->commission_currency !== $root->commission_currency
+            || $correction->payout_operator !== $root->payout_operator
+            || ($root->source_event_key !== null && ($correction->source_event_key === null || ! isset($correction->metadata['source_correction_evidence'])))) {
+            return null;
+        }
+
+        if ($adjustmentReference !== null && $correction->payout_minor > 0) {
+            $site = $this->sites->lockSiteUnscoped($root->site_id, $connectionIdentity);
+            if ($site === null || ! $site->isVerified()) {
+                return null;
+            }
+
+            if ($site->requireSettledForPayout) {
+                $statement = $correction->statement_id === null ? null : MerchantStatement::query()->withoutGlobalScopes()->whereKey($correction->statement_id)->sharedLock()->first();
+
+                if ($statement === null || $statement->site_id !== $root->site_id || $statement->currency !== $correction->commission_currency || ! $statement->hasConfirmedPayment()) {
+                    return null;
+                }
+            }
+        }
+
+        return $correction->toSnapshot();
     }
 
     public function findLegByIdempotencyKeyUnscoped(string $idempotencyKey): ?NetworkLegSnapshot

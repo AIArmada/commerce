@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Conversions\Actions;
 
 use AIArmada\Affiliates\Events\AffiliateConversionReversed;
+use AIArmada\Affiliates\Features\Conversions\Api\AcceptedExternalConversionAuthorization;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
@@ -51,6 +52,14 @@ final readonly class VoidAffiliateConversion
 
             if ($locked->status->equals(PaidConversion::class)) {
                 return $this->reverser->handle($locked, $reason);
+            }
+
+            if ($locked->accepted_external_leg_id !== null) {
+                if (! app()->bound(AcceptedExternalConversionAuthorization::class)) {
+                    throw new InvalidArgumentException('Accepted external correction authority is not configured.');
+                }
+
+                app(AcceptedExternalConversionAuthorization::class)->assertReversal($locked->accepted_external_leg_id, (string) $locked->affiliate_id, spl_object_id($locked->getConnection()));
             }
 
             $previousStatus = $locked->status;

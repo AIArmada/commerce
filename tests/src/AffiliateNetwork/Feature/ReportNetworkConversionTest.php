@@ -19,6 +19,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
+use AIArmada\Affiliates\Contracts\MerchantLedger;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantCorrectionEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
@@ -26,6 +27,8 @@ use AIArmada\Affiliates\Features\Attribution\Api\PromotionRedemptionVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantCorrection;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedPromotionRedemption;
+use AIArmada\Affiliates\Features\Conversions\Actions\ReverseAffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\Actions\VoidAffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
@@ -741,6 +744,18 @@ test('managed promotion passes accept one verified event and never make a scan p
         ->and(reportConversion([...$payload, 'external_reference' => 'MANAGED-PASS-2', 'redemption_reference' => 'pass-proof-2'], 'site-secret')->getStatusCode())->toBe(422)
         ->and(NetworkConversionLeg::query()->count())->toBe(1)
         ->and(AffiliateConversion::query()->count())->toBe(1);
+
+    $posting = AffiliateConversion::query()->sole();
+    $acceptedLeg = NetworkConversionLeg::query()->sole();
+    $initialStatus = $posting->status::class;
+
+    expect($posting->accepted_external_leg_id)->toBe($acceptedLeg->id)
+        ->and(fn () => app(VoidAffiliateConversion::class)->handle($posting, 'unverified refund'))->toThrow(InvalidArgumentException::class, 'Managed reversal requires an accepted commercial correction.')
+        ->and(fn () => app(ReverseAffiliateConversion::class)->handle($posting, 'unverified refund'))->toThrow(InvalidArgumentException::class, 'Managed reversal requires an accepted commercial correction.')
+        ->and(fn () => app(MerchantLedger::class)->adjustPosted('marketplace', $site->id, 'MANAGED-PASS', 'FORGED', -500, -50, 'unverified adjustment'))->toThrow(InvalidArgumentException::class, 'Managed adjustment requires an accepted commercial correction.')
+        ->and($posting->fresh()->status::class)->toBe($initialStatus)
+        ->and(AffiliateConversion::query()->count())->toBe(1)
+        ->and(NetworkConversionLeg::query()->count())->toBe(1);
 
     $correction = [
         'site' => $site->domain,

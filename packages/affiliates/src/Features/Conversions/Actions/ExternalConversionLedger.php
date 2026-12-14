@@ -54,7 +54,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
 
     public function postExternalConversion(ExternalConversion $draft): ?PostedConversion
     {
-        if (($draft->participationGrantId === null) !== ($draft->acceptedLegId === null)) {
+        if ($draft->participationGrantId !== null && $draft->acceptedLegId === null) {
             throw new InvalidArgumentException('Accepted external participation requires both grant and obligation identities.');
         }
 
@@ -125,13 +125,15 @@ final readonly class ExternalConversionLedger implements MerchantLedger
                 throw new RuntimeException('External conversion affiliate identity or owner changed.');
             }
 
-            if ($draft->participationGrantId !== null) {
+            if ($draft->acceptedLegId !== null) {
                 if (! app()->bound(AcceptedExternalConversionAuthorization::class)) {
                     throw new InvalidArgumentException('Accepted external participation authority is not configured.');
                 }
 
                 app(AcceptedExternalConversionAuthorization::class)->assertAccepted($draft, $reference, spl_object_id($connection));
-            } elseif (is_string($attributes['affiliate_program_id'])) {
+            }
+
+            if ($draft->participationGrantId === null && is_string($attributes['affiliate_program_id'])) {
                 $programs = app(ProgramReferenceReader::class);
                 $programs->assertSharedConnection(spl_object_id($connection));
                 $programs->assertReadable($attributes['affiliate_program_id']);
@@ -265,6 +267,15 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             }
 
             $locked->assertNotReservedByOpenPayout();
+
+            if ($locked->accepted_external_leg_id !== null) {
+                if (! app()->bound(AcceptedExternalConversionAuthorization::class)) {
+                    throw new InvalidArgumentException('Accepted external correction authority is not configured.');
+                }
+
+                app(AcceptedExternalConversionAuthorization::class)->assertAdjustment($locked->accepted_external_leg_id, (string) $locked->affiliate_id, $adjustmentReference, $deltaRevenueMinor, $deltaCommissionMinor, spl_object_id($locked->getConnection()));
+            }
+
             $children = AffiliateConversion::query()->where('parent_conversion_id', $locked->getKey())
                 ->where('conversion_type', 'adjustment')->lockForUpdate()->get();
 
