@@ -7,7 +7,7 @@ namespace AIArmada\FilamentAffiliateNetwork\Features\Sites\EntryPoints\Filament\
 use AIArmada\AffiliateNetwork\Contracts\MerchantPaymentVerifier;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
-use AIArmada\AffiliateNetwork\Features\Ledger\Actions\MarkMerchantStatementPaid;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordMerchantPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
@@ -65,6 +65,11 @@ final class StatementsRelationManager extends RelationManager
                     ->formatStateUsing(fn (MerchantStatement $record): string => MoneyFormatter::formatMinor($record->fee_minor, $record->currency))
                     ->toggleable(),
 
+                TextColumn::make('received_minor')
+                    ->label('Verified receipts')
+                    ->formatStateUsing(fn (MerchantStatement $record): string => MoneyFormatter::formatMinor($record->received_minor, $record->currency))
+                    ->sortable(),
+
                 TextColumn::make('payout_minor')
                     ->label('Payout')
                     ->formatStateUsing(fn (MerchantStatement $record): string => MoneyFormatter::formatMinor($record->payout_minor, $record->currency))
@@ -108,11 +113,11 @@ final class StatementsRelationManager extends RelationManager
                             ->send();
                     }),
 
-                Action::make('mark_paid')
-                    ->label('Verify Payment')
+                Action::make('record_payment')
+                    ->label('Record Verified Payment')
                     ->icon('heroicon-o-banknotes')
                     ->color('success')
-                    ->visible(fn (MerchantStatement $record): bool => $record->status === SettlementStatus::Issued && app()->bound(MerchantPaymentVerifier::class))
+                    ->visible(fn (MerchantStatement $record): bool => $record->status === SettlementStatus::Issued && $record->commission_minor > $record->received_minor && app()->bound(MerchantPaymentVerifier::class))
                     ->form([
                         TextInput::make('payment_reference')
                             ->label('Payment reference')
@@ -124,10 +129,10 @@ final class StatementsRelationManager extends RelationManager
                             ? $data['payment_reference']
                             : '';
 
-                        app(MarkMerchantStatementPaid::class)->execute((string) $record->getKey(), $reference);
+                        $result = app(RecordMerchantPayment::class)->execute((string) $record->getKey(), $reference);
 
                         Notification::make()
-                            ->title('Merchant payment verified')
+                            ->title($result->status === SettlementStatus::Paid ? 'Merchant statement settled' : 'Partial merchant payment verified')
                             ->success()
                             ->send();
                     }),
@@ -137,7 +142,7 @@ final class StatementsRelationManager extends RelationManager
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->visible(fn (MerchantStatement $record): bool => in_array($record->status, [SettlementStatus::Draft, SettlementStatus::Issued], true))
+                    ->visible(fn (MerchantStatement $record): bool => in_array($record->status, [SettlementStatus::Draft, SettlementStatus::Issued], true) && $record->received_minor === 0)
                     ->action(function (MerchantStatement $record): void {
                         app(VoidMerchantStatement::class)->execute((string) $record->getKey());
 

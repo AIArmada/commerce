@@ -112,7 +112,7 @@ The monorepo root's `vendor/bin/dune architecture` enforces those boundaries mec
 ## The nine marketplace capabilities
 
 1. **Validation locking window** — `Offer::locking_days`, `Site::default_locking_days`, or `locking.default_days` turn a posted conversion into a pending leg with a `locks_at` deadline; `LockMaturedLegs` matures it.
-2. **Merchant statements & prepaid/spend caps** — period statements (`GenerateMerchantStatement` → `IssueMerchantStatement` → `MarkMerchantStatementPaid`/`VoidMerchantStatement`) plus `Site::prepaid_balance_minor` and `monthly_spend_cap_minor`.
+2. **Merchant statements & prepaid/spend caps** — period statements (`GenerateMerchantStatement` → `IssueMerchantStatement` → `RecordMerchantPayment`/`VoidMerchantStatement`) plus `Site::prepaid_balance_minor` and `monthly_spend_cap_minor`.
 3. **Private/unlisted invitations & per-affiliate deals** — `InviteAffiliateToOffer` issues tokens; `UpsertOfferDeal` overrides rates/fees per creator.
 4. **Linkless promo coupons** — `AssignOfferCoupon` produces site-unique codes resolved by `AttributionApi::resolveCouponForSite` and attributed through `coupon_code`.
 5. **Outbound creator S2S postbacks & sub IDs** — `ConfigureCreatorPostback` + `EnqueueCreatorPostbacks` deliver signed events with `sub1`/`sub2`/`sub3`.

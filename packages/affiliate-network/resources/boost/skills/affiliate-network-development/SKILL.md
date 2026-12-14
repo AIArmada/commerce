@@ -36,7 +36,7 @@ composer test:phpstan
 | `Catalog` | `CreateOffer`, `SubmitOffer`, `UpdateOffer`, `PublishOffer`, `ArchiveOffer`, `DeleteOffer`, `ArchiveExpiredOffers`, `SyncSiteOffers`, `SyncOfferCreatives`, `CreateCategory`, `UpdateCategory`, `DeleteCategory`, `CreateCreative`, `UpdateCreative`, `DeleteCreative` | `CatalogApi`, `OfferDiscoveryQuery`, `OfferMetricsQuery`, `EvaluateOfferRestrictions`, `EvaluateActivePromotion`, `ResolvePublicOfferQuery` |
 | `Enrollment` | `ApplyToOffer`, `ApproveApplication`, `RejectApplication`, `RevokeApplication`, `InviteAffiliateToOffer`, `AcceptOfferInvitation`, `RevokeOfferInvitation`, `UpsertOfferDeal`, `RevokeOfferDeal`, `DeleteOfferEnrollments` | `EnrollmentApi`, `ApplicationStatusQuery` |
 | `Attribution` | `CreateOfferLink`, `CreateCreativeLink`, `AssignOfferCoupon`, `RevokeOfferCoupon`, `DeactivateOfferLink`, `SynchronizeLinkClicks`, `RecordLinkCounters`, `RecountLinkCounters`, `DeleteOfferLinks` | `AttributionApi`, `CreativePayloadQuery`, `LinkStatsQuery`, `ResolveOfferLinkQuery`, `ResolveOfferCouponQuery` |
-| `Ledger` | `RecordNetworkConversion`, `PostConversionLeg`, `ConfirmConversionLeg`, `SupersedeConversionLeg`, `LockMaturedLegs`, `ReverseConversionLeg`, `AdjustConversionLeg`, `FulfillConversionLeg`, `CheckOfferCaps`, `GenerateMerchantStatement`, `IssueMerchantStatement`, `MarkMerchantStatementPaid`, `VoidMerchantStatement`, `ReconcileOfferLedger`, `RecordOrderAttribution` | `LedgerApi`, `CreatorCommercialSummaryQuery`, `LedgerReconciliationQuery`, `MerchantReceivablesQuery`, `ResolveLegOwnerQuery` |
+| `Ledger` | `RecordNetworkConversion`, `PostConversionLeg`, `ConfirmConversionLeg`, `SupersedeConversionLeg`, `LockMaturedLegs`, `ReverseConversionLeg`, `AdjustConversionLeg`, `FulfillConversionLeg`, `CheckOfferCaps`, `GenerateMerchantStatement`, `IssueMerchantStatement`, `RecordMerchantPayment`, `VoidMerchantStatement`, `ReconcileOfferLedger`, `RecordOrderAttribution` | `LedgerApi`, `CreatorCommercialSummaryQuery`, `LedgerReconciliationQuery`, `MerchantReceivablesQuery`, `ResolveLegOwnerQuery` |
 | `Postbacks` | `ConfigureCreatorPostback`, `DeleteCreatorPostback`, `EnqueueCreatorPostbacks`, `DeliverCreatorPostback` | `PostbacksApi` |
 
 ## Canonical write patterns
@@ -75,7 +75,7 @@ $leg = app(RecordNetworkConversion::class)->execute(
 ## The nine power features
 
 1. **Locking window** — set `offer.locking_days` or `site.default_locking_days`; `LockMaturedLegs::execute()` matures `pending`→`posted`.
-2. **Statements + prepaid/spend caps** — `GenerateMerchantStatement` → `IssueMerchantStatement` → `MarkMerchantStatementPaid`/`VoidMerchantStatement`; `CheckOfferCaps` enforces site balance/caps.
+2. **Statements + prepaid/spend caps** — `GenerateMerchantStatement` → `IssueMerchantStatement` → `RecordMerchantPayment`/`VoidMerchantStatement`; `CheckOfferCaps` enforces site balance/caps.
 3. **Private/unlisted invitations + deals** — `InviteAffiliateToOffer`, `AcceptOfferInvitation`, `UpsertOfferDeal`.
 4. **Linkless coupons** — `AssignOfferCoupon`, `AttributionApi::resolveCouponForSite`, pass `couponCode` to conversions.
 5. **Outbound creator postbacks + sub IDs** — `ConfigureCreatorPostback`, `EnqueueCreatorPostbacks`; `{sub1}`/`{sub2}`/`{sub3}` macros and HMAC-SHA256 signatures.

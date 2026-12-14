@@ -554,7 +554,7 @@ Precedence for the window: `offer.locking_days` →
 ```php
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
-use AIArmada\AffiliateNetwork\Features\Ledger\Actions\MarkMerchantStatementPaid;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordMerchantPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
 use Carbon\CarbonImmutable;
 
@@ -569,7 +569,7 @@ $statement = app(GenerateMerchantStatement::class)->execute(
 $statement = app(IssueMerchantStatement::class)->execute((string) $statement->getKey());
 // draft -> issued, stamps issued_at + due_at (statements.due_days)
 
-$statement = app(MarkMerchantStatementPaid::class)->execute(
+$statement = app(RecordMerchantPayment::class)->execute(
     (string) $statement->getKey(),
     'BANK-REF-778',
 );
@@ -579,7 +579,7 @@ $statement = app(VoidMerchantStatement::class)->execute((string) $statement->get
 
 - Only `posted` legs with no `statement_id` and no `parent_leg_id` attach to a
   statement.
-- `MarkMerchantStatementPaid` fulfils attached legs only when the site has
+- `RecordMerchantPayment` fulfils attached legs only after full verified settlement and when the site has
   `require_settled_for_payout = true` (pay-when-paid gate).
 - Paid or void statements cannot be voided.
 

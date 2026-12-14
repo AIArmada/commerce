@@ -3,12 +3,13 @@
   "name": "Ledger",
   "owns": [
     "table:affiliate_network_conversion_legs",
-    "table:affiliate_network_merchant_statements"
+    "table:affiliate_network_merchant_statements",
+    "table:affiliate_network_merchant_payments"
   ],
   "exports": [
     "Actions/GenerateMerchantStatement.php",
     "Actions/IssueMerchantStatement.php",
-    "Actions/MarkMerchantStatementPaid.php",
+    "Actions/RecordMerchantPayment.php",
     "Actions/VoidMerchantStatement.php",
     "FeatureServiceProvider.php",
     "Models/MerchantStatement.php",

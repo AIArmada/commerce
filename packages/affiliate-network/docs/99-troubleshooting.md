@@ -84,7 +84,7 @@ click instant, not the report time.
 ### Pay-when-paid holds
 
 With `site.require_settled_for_payout = true`, automatic fulfillment is skipped.
-Posted legs stay `payable` until `MarkMerchantStatementPaid` fulfils them. This
+Posted legs stay `payable` until `RecordMerchantPayment` records enough independently verified receipts to settle the statement and fulfil them. This
 is expected, not a bug.
 
 ## Tracking links

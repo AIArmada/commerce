@@ -70,7 +70,7 @@ companion leg.
   balance.
 - **Statements:** `GenerateMerchantStatement` aggregates posted, unstated
   non-companion legs per site/currency/period; `IssueMerchantStatement` sets
-  `issued_at`/`due_at`; `MarkMerchantStatementPaid` settles (and fulfils when
+  `issued_at`/`due_at`; `RecordMerchantPayment` settles (and fulfils when
   `require_settled_for_payout`); `VoidMerchantStatement` detaches legs.
 - **Outbound postbacks:** `ConfigureCreatorPostback` + `EnqueueCreatorPostbacks`
   deliver signed (`HMAC-SHA256`) events for recorded/locked/reversed/adjusted
@@ -116,7 +116,7 @@ Cross-feature calls use `Api\*`; writes go through `Actions`; reads use
     promotions, restrictions, and six relation tabs: creatives, links, legs
     (adjust/lock/reverse), invitations, deals, coupons.
   - **Categories** and **Applications** (approve/reject/revoke + bulk approve).
-  - **Merchant statements** (admin-only: generate/issue/mark paid/void).
+  - **Merchant statements** (admin-only: generate/issue/record verified payment/void).
   - **Merchant dashboard** (owner-scoped) and network stats/top-offers widgets
     (network-wide, 30s cache).
 

@@ -15,7 +15,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
-use AIArmada\AffiliateNetwork\Features\Ledger\Actions\MarkMerchantStatementPaid;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordMerchantPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordNetworkConversion;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
@@ -301,7 +301,7 @@ describe('network ledger bridge', function (): void {
         $statement->forceFill(['currency' => 'MYR'])->save();
         app(IssueMerchantStatement::class)->execute((string) $statement->getKey());
 
-        expect(fn () => app(MarkMerchantStatementPaid::class)->execute((string) $statement->getKey(), 'CURRENCY-GATE'))
+        expect(fn () => app(RecordMerchantPayment::class)->execute((string) $statement->getKey(), 'CURRENCY-GATE'))
             ->toThrow(RuntimeException::class, 'Pay-when-paid')
             ->and(fn () => app(FulfillConversionLeg::class)->execute((string) $leg->getKey()))
             ->toThrow(RuntimeException::class, 'Pay-when-paid')
@@ -437,7 +437,7 @@ describe('network ledger bridge', function (): void {
             ->and($statement->payout_minor)->toBe(600);
 
         app(IssueMerchantStatement::class)->execute((string) $statement->getKey());
-        app(MarkMerchantStatementPaid::class)->execute((string) $statement->getKey(), 'SETTLEMENT');
+        app(RecordMerchantPayment::class)->execute((string) $statement->getKey(), 'SETTLEMENT');
 
         expect($leg->fresh()->fulfilled_at)->not->toBeNull()
             ->and($adjustment->fresh()->fulfilled_at)->not->toBeNull()
@@ -450,7 +450,7 @@ describe('network ledger bridge', function (): void {
         $this->site->update(['require_settled_for_payout' => true]);
         $leg = recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-TWO-STATEMENTS');
         $generate = app(GenerateMerchantStatement::class);
-        $pay = app(MarkMerchantStatementPaid::class);
+        $pay = app(RecordMerchantPayment::class);
         $statementOne = $generate->execute((string) $this->site->getKey(), 'USD', CarbonImmutable::now()->subDay(), CarbonImmutable::now()->addDay());
         app(IssueMerchantStatement::class)->execute((string) $statementOne->getKey());
 

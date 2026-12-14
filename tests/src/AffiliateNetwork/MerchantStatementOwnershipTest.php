@@ -6,7 +6,7 @@ use AIArmada\AffiliateNetwork\Data\SettlementStatus;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
-use AIArmada\AffiliateNetwork\Features\Ledger\Actions\MarkMerchantStatementPaid;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordMerchantPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Api\MerchantReceivables;
@@ -33,18 +33,17 @@ it('restricts merchant statement transitions to the actual statement owner', fun
         $factory = MerchantStatement::factory()->forSite($site)->forOwner($merchant);
 
         if ($initial === SettlementStatus::Paid) {
-            $factory = $factory->paid();
+            $factory = $factory->paid('WIRE-OWNER');
         }
 
         return $factory->create([
             'status' => $initial,
             'commission_minor' => 1000,
-            'payment_reference' => $initial === SettlementStatus::Paid ? 'WIRE-OWNER' : null,
         ]);
     });
     $id = (string) $statement->getKey();
 
-    $arguments = $action === MarkMerchantStatementPaid::class ? [$id, 'WIRE-OWNER'] : [$id];
+    $arguments = $action === RecordMerchantPayment::class ? [$id, 'WIRE-OWNER'] : [$id];
 
     expect(fn () => OwnerContext::withOwner($other, fn () => app($action)->execute(...$arguments)))
         ->toThrow(AuthorizationException::class)
@@ -58,8 +57,8 @@ it('restricts merchant statement transitions to the actual statement owner', fun
 })->with([
     [IssueMerchantStatement::class, SettlementStatus::Draft, SettlementStatus::Issued],
     [IssueMerchantStatement::class, SettlementStatus::Issued, SettlementStatus::Issued],
-    [MarkMerchantStatementPaid::class, SettlementStatus::Issued, SettlementStatus::Paid],
-    [MarkMerchantStatementPaid::class, SettlementStatus::Paid, SettlementStatus::Paid],
+    [RecordMerchantPayment::class, SettlementStatus::Issued, SettlementStatus::Paid],
+    [RecordMerchantPayment::class, SettlementStatus::Paid, SettlementStatus::Paid],
     [VoidMerchantStatement::class, SettlementStatus::Draft, SettlementStatus::Void],
 ]);
 

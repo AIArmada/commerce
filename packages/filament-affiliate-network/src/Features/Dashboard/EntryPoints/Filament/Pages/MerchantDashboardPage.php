@@ -132,7 +132,7 @@ final class MerchantDashboardPage extends Page
             ->get();
     }
 
-    /** @return array<string, array{unbilled_minor: int, outstanding_minor: int, outstanding_fee_minor: int, outstanding_creator_share_minor: int}> */
+    /** @return array<string, array{unbilled_minor: int, outstanding_minor: int, issued_fee_minor: int, issued_creator_share_minor: int}> */
     public function getReceivableTotals(): array
     {
         $receivables = app(MerchantReceivables::class)->execute();
@@ -140,16 +140,16 @@ final class MerchantDashboardPage extends Page
 
         foreach ($receivables['unbilled'] as $row) {
             $currency = $row['currency'];
-            $totals[$currency] ??= ['unbilled_minor' => 0, 'outstanding_minor' => 0, 'outstanding_fee_minor' => 0, 'outstanding_creator_share_minor' => 0];
+            $totals[$currency] ??= ['unbilled_minor' => 0, 'outstanding_minor' => 0, 'issued_fee_minor' => 0, 'issued_creator_share_minor' => 0];
             $totals[$currency]['unbilled_minor'] += $row['commission_minor'];
         }
 
         foreach ($receivables['outstanding'] as $row) {
             $currency = $row['currency'];
-            $totals[$currency] ??= ['unbilled_minor' => 0, 'outstanding_minor' => 0, 'outstanding_fee_minor' => 0, 'outstanding_creator_share_minor' => 0];
-            $totals[$currency]['outstanding_minor'] += $row['commission_minor'];
-            $totals[$currency]['outstanding_fee_minor'] += $row['fee_minor'];
-            $totals[$currency]['outstanding_creator_share_minor'] += $row['payout_minor'];
+            $totals[$currency] ??= ['unbilled_minor' => 0, 'outstanding_minor' => 0, 'issued_fee_minor' => 0, 'issued_creator_share_minor' => 0];
+            $totals[$currency]['outstanding_minor'] += $row['outstanding_minor'];
+            $totals[$currency]['issued_fee_minor'] += $row['fee_minor'];
+            $totals[$currency]['issued_creator_share_minor'] += $row['payout_minor'];
         }
 
         ksort($totals);

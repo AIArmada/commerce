@@ -41,12 +41,12 @@
                     <p class="font-semibold">{{ \AIArmada\CommerceSupport\Support\MoneyFormatter::formatMinor($totals['outstanding_minor'], $currency) }}</p>
                 </div>
                 <div>
-                    <p class="text-sm text-gray-500 dark:text-gray-400">Included network fee</p>
-                    <p class="font-semibold">{{ \AIArmada\CommerceSupport\Support\MoneyFormatter::formatMinor($totals['outstanding_fee_minor'], $currency) }}</p>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Issued network fee</p>
+                    <p class="font-semibold">{{ \AIArmada\CommerceSupport\Support\MoneyFormatter::formatMinor($totals['issued_fee_minor'], $currency) }}</p>
                 </div>
                 <div>
-                    <p class="text-sm text-gray-500 dark:text-gray-400">Included creator share</p>
-                    <p class="font-semibold">{{ \AIArmada\CommerceSupport\Support\MoneyFormatter::formatMinor($totals['outstanding_creator_share_minor'], $currency) }}</p>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Issued creator share</p>
+                    <p class="font-semibold">{{ \AIArmada\CommerceSupport\Support\MoneyFormatter::formatMinor($totals['issued_creator_share_minor'], $currency) }}</p>
                 </div>
             </div>
         @empty

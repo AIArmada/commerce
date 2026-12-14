@@ -6,7 +6,9 @@ use AIArmada\AffiliateNetwork\Contracts\MerchantPaymentVerifier;
 use AIArmada\AffiliateNetwork\Data\MerchantStatementSummary;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
 use AIArmada\AffiliateNetwork\Data\VerifiedMerchantPayment;
-use AIArmada\AffiliateNetwork\Features\Ledger\Actions\MarkMerchantStatementPaid;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordMerchantPayment;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use Carbon\CarbonImmutable;
 
@@ -14,13 +16,13 @@ test('an operator reference alone cannot settle an issued merchant statement', f
     app()->forgetInstance(MerchantPaymentVerifier::class);
     $statement = MerchantStatement::factory()->issued()->create(['commission_minor' => 1000]);
 
-    expect(fn () => app(MarkMerchantStatementPaid::class)->execute((string) $statement->getKey(), 'WIRE'))
+    expect(fn () => app(RecordMerchantPayment::class)->execute((string) $statement->getKey(), 'WIRE'))
         ->toThrow(InvalidArgumentException::class, 'Independent payment confirmation')
         ->and($statement->fresh()->status)->toBe(SettlementStatus::Issued)
         ->and($statement->fresh()->hasConfirmedPayment())->toBeFalse();
 });
 
-test('payment evidence must cover the precise statement, site, currency and amount', function (string $mismatch): void {
+test('payment evidence must cover the precise statement, site and currency without overpayment', function (string $mismatch): void {
     $statement = MerchantStatement::factory()->issued()->create(['commission_minor' => 1000]);
     app()->instance(MerchantPaymentVerifier::class, new class($mismatch) implements MerchantPaymentVerifier
     {
@@ -34,14 +36,14 @@ test('payment evidence must cover the precise statement, site, currency and amou
                 'provider',
                 'transaction',
                 $reference,
-                $this->mismatch === 'amount' ? 999 : $statement->commissionMinor,
+                $this->mismatch === 'amount' ? 1001 : $statement->commissionMinor,
                 $this->mismatch === 'currency' ? 'USD' : $statement->currency,
                 CarbonImmutable::now()->startOfSecond(),
             );
         }
     });
 
-    expect(fn () => app(MarkMerchantStatementPaid::class)->execute((string) $statement->getKey(), 'WIRE'))
+    expect(fn () => app(RecordMerchantPayment::class)->execute((string) $statement->getKey(), 'WIRE'))
         ->toThrow(InvalidArgumentException::class, 'Independent payment confirmation')
         ->and($statement->fresh()->status)->toBe(SettlementStatus::Issued);
 })->with(['statement', 'site', 'amount', 'currency']);
@@ -50,12 +52,12 @@ test('verified payment is durable and cannot settle another statement', function
     $first = MerchantStatement::factory()->issued()->create(['commission_minor' => 1000]);
     $second = MerchantStatement::factory()->issued()->create(['commission_minor' => 1000]);
 
-    $action = app(MarkMerchantStatementPaid::class);
+    $action = app(RecordMerchantPayment::class);
     $paid = $action->execute((string) $first->getKey(), 'WIRE');
 
     expect($paid->hasConfirmedPayment())->toBeTrue()
-        ->and($paid->payment_provider)->toBe('test-provider')
-        ->and($action->execute((string) $first->getKey(), 'WIRE')->payment_confirmation_key)->toBe($paid->payment_confirmation_key)
+        ->and($paid->payments()->sole()->provider)->toBe('test-provider')
+        ->and($action->execute((string) $first->getKey(), 'WIRE')->payments()->sole()->confirmation_key)->toBe($paid->payments()->sole()->confirmation_key)
         ->and(fn () => $action->execute((string) $second->getKey(), 'WIRE'))
         ->toThrow(InvalidArgumentException::class, 'already allocated')
         ->and($second->fresh()->status)->toBe(SettlementStatus::Issued);
@@ -67,22 +69,66 @@ test('issued statement terms and verified settlement evidence cannot be rewritte
     expect(fn () => $statement->forceFill(['commission_minor' => 1])->save())
         ->toThrow(LogicException::class, 'Issued merchant statement terms are immutable.');
 
-    $paid = app(MarkMerchantStatementPaid::class)->execute((string) $statement->getKey(), 'WIRE-IMMUTABLE');
+    $paid = app(RecordMerchantPayment::class)->execute((string) $statement->getKey(), 'WIRE-IMMUTABLE');
 
     expect($paid->hasConfirmedPayment())->toBeTrue()
-        ->and(fn () => $paid->forceFill(['payment_transaction_id' => 'rewritten'])->save())
-        ->toThrow(LogicException::class, 'Terminal merchant statement settlement evidence is immutable.');
+        ->and(fn () => $paid->payments()->sole()->forceFill(['transaction_id' => 'rewritten'])->save())
+        ->toThrow(LogicException::class, 'Verified merchant payment evidence is immutable.');
 
-    MerchantStatement::query()->whereKey($paid->getKey())->update(['payment_confirmation_key' => str_repeat('0', 64)]);
+    MerchantPayment::query()->where('statement_id', $paid->id)->update(['confirmation_key' => str_repeat('0', 64)]);
 
     expect($paid->fresh()->hasConfirmedPayment())->toBeFalse()
-        ->and(fn () => app(MarkMerchantStatementPaid::class)->execute((string) $paid->getKey(), 'WIRE-IMMUTABLE'))
+        ->and(fn () => app(RecordMerchantPayment::class)->execute((string) $paid->getKey(), 'WIRE-IMMUTABLE'))
         ->toThrow(InvalidArgumentException::class, 'Recorded settlement lacks independent payment confirmation.');
 });
 
 test('paid fixtures allocate distinct valid confirmation identities per statement', function (): void {
     $statements = MerchantStatement::factory()->paid()->count(2)->create(['commission_minor' => 1000]);
 
-    expect($statements->pluck('payment_confirmation_key')->unique()->count())->toBe(2)
+    expect(MerchantPayment::query()->whereIn('statement_id', $statements->modelKeys())->distinct()->count('confirmation_key'))->toBe(2)
         ->and($statements->every(fn (MerchantStatement $statement): bool => $statement->hasConfirmedPayment()))->toBeTrue();
+});
+
+test('verified partial receipts are allocated once and settle only the exact outstanding amount', function (): void {
+    $statement = MerchantStatement::factory()->issued()->create(['commission_minor' => 1000]);
+    app()->instance(MerchantPaymentVerifier::class, new class implements MerchantPaymentVerifier
+    {
+        public function verify(MerchantStatementSummary $statement, string $reference): ?VerifiedMerchantPayment
+        {
+            return new VerifiedMerchantPayment(
+                $statement->id,
+                $statement->siteId,
+                'provider',
+                $reference,
+                $reference,
+                $reference === 'FIRST' ? 400 : ($reference === 'EXCESS' ? 601 : 600),
+                $statement->currency,
+                CarbonImmutable::now()->startOfSecond(),
+            );
+        }
+    });
+
+    $action = app(RecordMerchantPayment::class);
+    $partial = $action->execute($statement->id, 'FIRST');
+
+    expect($partial->status)->toBe(SettlementStatus::Issued)
+        ->and($partial->received_minor)->toBe(400)
+        ->and($partial->hasConfirmedPayment())->toBeFalse()
+        ->and($partial->paid_at)->toBeNull()
+        ->and($action->execute($statement->id, 'FIRST')->received_minor)->toBe(400)
+        ->and(fn () => app(VoidMerchantStatement::class)->execute($statement->id))
+        ->toThrow(InvalidArgumentException::class, 'verified payments')
+        ->and(fn () => $action->execute($statement->id, 'EXCESS'))
+        ->toThrow(InvalidArgumentException::class, 'Independent payment confirmation')
+        ->and($statement->fresh()->received_minor)->toBe(400)
+        ->and($statement->payments()->count())->toBe(1);
+
+    $paid = $action->execute($statement->id, 'SECOND');
+
+    expect($paid->status)->toBe(SettlementStatus::Paid)
+        ->and($paid->received_minor)->toBe(1000)
+        ->and($paid->hasConfirmedPayment())->toBeTrue()
+        ->and($paid->payments()->count())->toBe(2)
+        ->and($action->execute($statement->id, 'FIRST')->received_minor)->toBe(1000)
+        ->and($action->execute($statement->id, 'SECOND')->received_minor)->toBe(1000);
 });

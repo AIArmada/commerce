@@ -76,7 +76,7 @@ describe('MerchantStatementResource', function (): void {
             ->and($table->getColumn('payout_minor'))->not->toBeNull()
             ->and($table->getColumn('status'))->not->toBeNull()
             ->and($table->getAction('issue'))->not->toBeNull()
-            ->and($table->getAction('mark_paid'))->not->toBeNull()
+            ->and($table->getAction('record_payment'))->not->toBeNull()
             ->and($table->getAction('void'))->not->toBeNull();
     });
 
@@ -106,13 +106,13 @@ describe('MerchantStatementResource', function (): void {
         $statement = MerchantStatement::factory()->forSite(phasefourSite())->issued()->create(['commission_minor' => 1000]);
 
         $host = new PhasefourHostComponent;
-        $action = MerchantStatementsTable::configure(Table::make($host))->getAction('mark_paid');
+        $action = MerchantStatementsTable::configure(Table::make($host))->getAction('record_payment');
         $action->livewire($host);
         $action->record($statement);
         $action->call(['data' => ['payment_reference' => 'WIRE-9001']]);
 
         expect($statement->fresh()->status)->toBe(SettlementStatus::Paid)
-            ->and($statement->fresh()->payment_reference)->toBe('WIRE-9001');
+            ->and($statement->fresh()->payments()->sole()->reference)->toBe('WIRE-9001');
     });
 
     test('void action retracts a draft statement', function (): void {

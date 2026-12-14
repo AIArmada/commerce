@@ -265,7 +265,7 @@ Properties: `id`, `owner_type`, `owner_id`, `site_id`, `statement_number`
 (unique), `status` (`SettlementStatus`), `currency`, `period_start`,
 `period_end`, `leg_count`, `gross_revenue_minor`, `commission_minor`,
 `fee_minor`, `payout_minor`, `issued_at`, `due_at`, `paid_at`,
-`payment_reference`, `metadata`.
+`received_minor`, `metadata`. The associated merchant payment rows retain the immutable provider, transaction identity, reference, currency, amount and confirmation timestamp.
 
 Relations: `site()`, `legs()` (HasMany `NetworkConversionLeg` via `statement_id`).
 

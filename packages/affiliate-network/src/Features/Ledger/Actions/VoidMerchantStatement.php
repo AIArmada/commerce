@@ -30,6 +30,10 @@ final class VoidMerchantStatement
                 throw new InvalidArgumentException('Paid or void statements cannot be voided.');
             }
 
+            if ($statement->received_minor !== 0 || $statement->payments()->withoutOwnerScope()->exists()) {
+                throw new InvalidArgumentException('A statement with verified payments cannot be voided.');
+            }
+
             NetworkConversionLeg::query()
                 ->withoutGlobalScopes()
                 ->where('statement_id', $statement->getKey())
@@ -41,6 +45,6 @@ final class VoidMerchantStatement
             }
 
             return $statement;
-        });
+        }, attempts: 3);
     }
 }

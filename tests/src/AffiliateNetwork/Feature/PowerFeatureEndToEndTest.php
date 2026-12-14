@@ -21,7 +21,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\LockMaturedLegs;
-use AIArmada\AffiliateNetwork\Features\Ledger\Actions\MarkMerchantStatementPaid;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordMerchantPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
@@ -170,22 +170,22 @@ describe('power feature: merchant billing and statements', function (): void {
             ->and($statement->leg_count)->toBe(1)
             ->and($leg->fresh()->statement_id)->toBe($statement->getKey());
 
-        expect(fn () => app(MarkMerchantStatementPaid::class)->execute((string) $statement->getKey(), 'WIRE-1'))
+        expect(fn () => app(RecordMerchantPayment::class)->execute((string) $statement->getKey(), 'WIRE-1'))
             ->toThrow(InvalidArgumentException::class, 'Only issued statements');
 
         $issued = app(IssueMerchantStatement::class)->execute((string) $statement->getKey());
         expect($issued->status)->toBe(SettlementStatus::Issued)
             ->and($issued->due_at)->not->toBeNull();
 
-        expect(fn () => app(MarkMerchantStatementPaid::class)->execute((string) $statement->getKey(), '  '))
+        expect(fn () => app(RecordMerchantPayment::class)->execute((string) $statement->getKey(), '  '))
             ->toThrow(InvalidArgumentException::class, 'nonempty payment reference');
 
-        $paid = app(MarkMerchantStatementPaid::class)->execute((string) $statement->getKey(), 'WIRE-1');
+        $paid = app(RecordMerchantPayment::class)->execute((string) $statement->getKey(), 'WIRE-1');
         expect($paid->status)->toBe(SettlementStatus::Paid)
-            ->and($paid->payment_reference)->toBe('WIRE-1');
+            ->and($paid->payments()->sole()->reference)->toBe('WIRE-1');
 
-        expect(app(MarkMerchantStatementPaid::class)->execute((string) $statement->getKey(), 'WIRE-1')->paid_at->equalTo($paid->paid_at))->toBeTrue()
-            ->and(fn () => app(MarkMerchantStatementPaid::class)->execute((string) $statement->getKey(), 'WIRE-2'))
+        expect(app(RecordMerchantPayment::class)->execute((string) $statement->getKey(), 'WIRE-1')->paid_at->equalTo($paid->paid_at))->toBeTrue()
+            ->and(fn () => app(RecordMerchantPayment::class)->execute((string) $statement->getKey(), 'WIRE-2'))
             ->toThrow(InvalidArgumentException::class, 'conflicts');
 
         $second = powerPost($offer, powerAffiliate(), 'STMT-2', 10000);
@@ -219,7 +219,7 @@ describe('power feature: merchant billing and statements', function (): void {
             ->toThrow(RuntimeException::class, 'Pay-when-paid');
 
         app(IssueMerchantStatement::class)->execute((string) $statement->getKey());
-        app(MarkMerchantStatementPaid::class)->execute((string) $statement->getKey(), 'WIRE-HOLD');
+        app(RecordMerchantPayment::class)->execute((string) $statement->getKey(), 'WIRE-HOLD');
 
         $fulfilled = app(FulfillConversionLeg::class)->execute((string) $leg->getKey());
 

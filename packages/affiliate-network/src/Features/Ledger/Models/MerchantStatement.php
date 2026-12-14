@@ -6,7 +6,6 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Models;
 
 use AIArmada\AffiliateNetwork\Data\MerchantStatementSummary;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
-use AIArmada\AffiliateNetwork\Data\VerifiedMerchantPayment;
 use AIArmada\AffiliateNetwork\Database\Factories\MerchantStatementFactory;
 use AIArmada\AffiliateNetwork\Platform\RelatedModelResolver;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
@@ -40,10 +39,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property CarbonImmutable|null $issued_at
  * @property CarbonImmutable|null $due_at
  * @property CarbonImmutable|null $paid_at
- * @property string|null $payment_reference
- * @property string|null $payment_confirmation_key
- * @property string|null $payment_provider
- * @property string|null $payment_transaction_id
+ * @property int $received_minor
  * @property array<string, mixed>|null $metadata
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
@@ -64,6 +60,8 @@ class MerchantStatement extends Model implements Auditable
         return MerchantStatementFactory::new();
     }
 
+    protected $attributes = ['received_minor' => 0];
+
     protected $fillable = [
         'owner_type',
         'owner_id',
@@ -81,7 +79,7 @@ class MerchantStatement extends Model implements Auditable
         'issued_at',
         'due_at',
         'paid_at',
-        'payment_reference',
+        'received_minor',
         'metadata',
     ];
 
@@ -109,6 +107,12 @@ class MerchantStatement extends Model implements Auditable
         return $this->hasMany(NetworkConversionLeg::class, 'statement_id');
     }
 
+    /** @return HasMany<MerchantPayment, $this> */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(MerchantPayment::class, 'statement_id');
+    }
+
     protected static function booted(): void
     {
         static::updating(function (self $statement): void {
@@ -118,8 +122,12 @@ class MerchantStatement extends Model implements Auditable
                 throw new LogicException('Issued merchant statement terms are immutable.');
             }
 
-            if (in_array($previous, [SettlementStatus::Paid, SettlementStatus::Void], true) && $statement->isDirty(['status', 'paid_at', 'payment_reference', 'payment_confirmation_key', 'payment_provider', 'payment_transaction_id'])) {
+            if (in_array($previous, [SettlementStatus::Paid, SettlementStatus::Void], true) && $statement->isDirty(['status', 'paid_at', 'received_minor'])) {
                 throw new LogicException('Terminal merchant statement settlement evidence is immutable.');
+            }
+
+            if ($statement->isDirty('received_minor') && $statement->verifiedReceiptTotal() !== $statement->received_minor) {
+                throw new LogicException('Merchant statement received amount must equal verified receipts.');
             }
 
             if ($statement->status === SettlementStatus::Paid && $previous !== SettlementStatus::Paid
@@ -139,6 +147,7 @@ class MerchantStatement extends Model implements Auditable
             'due_at' => 'immutable_datetime',
             'paid_at' => 'immutable_datetime',
             'leg_count' => 'integer',
+            'received_minor' => 'integer',
             'gross_revenue_minor' => 'integer',
             'commission_minor' => 'integer',
             'fee_minor' => 'integer',
@@ -149,28 +158,29 @@ class MerchantStatement extends Model implements Auditable
         ];
     }
 
-    public function hasConfirmedPayment(): bool
+    public function verifiedReceiptTotal(): ?int
     {
-        if ($this->status !== SettlementStatus::Paid || $this->payment_confirmation_key === null
-            || $this->payment_provider === null || mb_trim($this->payment_provider) === ''
-            || $this->payment_transaction_id === null || mb_trim($this->payment_transaction_id) === ''
-            || $this->payment_reference === null || mb_trim($this->payment_reference) === ''
-            || $this->paid_at === null || $this->paid_at->isAfter(CarbonImmutable::now())) {
-            return false;
+        $total = 0;
+
+        foreach ($this->payments()->withoutOwnerScope()->cursor() as $payment) {
+            if (! $payment->matchesStatement($this)) {
+                return null;
+            }
+
+            $total += $payment->amount_minor;
         }
 
-        $payment = new VerifiedMerchantPayment(
-            (string) $this->getKey(),
-            $this->site_id,
-            $this->payment_provider,
-            $this->payment_transaction_id,
-            $this->payment_reference,
-            $this->commission_minor,
-            $this->currency,
-            $this->paid_at,
-        );
+        return $total;
+    }
 
-        return hash_equals($payment->key(), $this->payment_confirmation_key);
+    public function hasConfirmedPayment(): bool
+    {
+        return $this->status === SettlementStatus::Paid
+            && $this->commission_minor > 0
+            && $this->received_minor === $this->commission_minor
+            && $this->paid_at !== null
+            && ! $this->paid_at->isAfter(CarbonImmutable::now())
+            && $this->verifiedReceiptTotal() === $this->received_minor;
     }
 
     public function toSummary(): MerchantStatementSummary
@@ -189,6 +199,7 @@ class MerchantStatement extends Model implements Auditable
             issuedAt: $this->issued_at,
             dueAt: $this->due_at,
             paidAt: $this->paid_at,
+            receivedMinor: $this->received_minor,
         );
     }
 }

@@ -13,7 +13,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 final class MerchantReceivablesQuery implements MerchantReceivables
 {
     /**
-     * @return array{unbilled: array<string, array{site_id: string, currency: string, legs: int, commission_minor: int, fee_minor: int, payout_minor: int}>, outstanding: array<string, array{site_id: string, currency: string, statements: int, commission_minor: int, fee_minor: int, payout_minor: int}>}
+     * @return array{unbilled: array<string, array{site_id: string, currency: string, legs: int, commission_minor: int, fee_minor: int, payout_minor: int}>, outstanding: array<string, array{site_id: string, currency: string, statements: int, commission_minor: int, fee_minor: int, payout_minor: int, received_minor: int, outstanding_minor: int}>}
      */
     public function execute(): array
     {
@@ -21,7 +21,7 @@ final class MerchantReceivablesQuery implements MerchantReceivables
     }
 
     /**
-     * @return array{unbilled: array<string, array{site_id: string, currency: string, legs: int, commission_minor: int, fee_minor: int, payout_minor: int}>, outstanding: array<string, array{site_id: string, currency: string, statements: int, commission_minor: int, fee_minor: int, payout_minor: int}>}
+     * @return array{unbilled: array<string, array{site_id: string, currency: string, legs: int, commission_minor: int, fee_minor: int, payout_minor: int}>, outstanding: array<string, array{site_id: string, currency: string, statements: int, commission_minor: int, fee_minor: int, payout_minor: int, received_minor: int, outstanding_minor: int}>}
      */
     private function read(): array
     {
@@ -54,17 +54,19 @@ final class MerchantReceivablesQuery implements MerchantReceivables
         $statements = MerchantStatement::query()
             ->whereHas('site')
             ->where('status', SettlementStatus::Issued)
-            ->selectRaw('site_id, currency, COUNT(*) as statements, SUM(commission_minor) as commission_minor, SUM(fee_minor) as fee_minor, SUM(payout_minor) as payout_minor')
+            ->selectRaw('site_id, currency, COUNT(*) as statements, SUM(commission_minor) as commission_minor, SUM(fee_minor) as fee_minor, SUM(payout_minor) as payout_minor, SUM(received_minor) as received_minor, SUM(commission_minor - received_minor) as outstanding_minor')
             ->groupBy('site_id', 'currency')
             ->get();
 
         foreach ($statements as $row) {
-            /** @var array{site_id: string, currency: string, statements: int|string, commission_minor: int|string, fee_minor: int|string, payout_minor: int|string} $row */
+            /** @var array{site_id: string, currency: string, statements: int|string, commission_minor: int|string, fee_minor: int|string, payout_minor: int|string, received_minor: int|string, outstanding_minor: int|string} $row */
             $key = (string) $row['site_id'] . '|' . mb_strtoupper((string) $row['currency']);
             $outstanding[$key] = [
                 'site_id' => (string) $row['site_id'],
                 'currency' => mb_strtoupper((string) $row['currency']),
                 'statements' => (int) $row['statements'],
+                'received_minor' => (int) $row['received_minor'],
+                'outstanding_minor' => (int) $row['outstanding_minor'],
                 'commission_minor' => (int) $row['commission_minor'],
                 'fee_minor' => (int) $row['fee_minor'],
                 'payout_minor' => (int) $row['payout_minor'],

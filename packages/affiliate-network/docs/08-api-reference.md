@@ -195,7 +195,7 @@ app(AdjustConversionLeg::class)->execute(string $legId, string $adjustmentRefere
 app(FulfillConversionLeg::class)->execute(string $legId, ?string $reference = null): NetworkConversionLeg
 app(GenerateMerchantStatement::class)->execute(string $siteId, string $currency, CarbonImmutable $periodStart, CarbonImmutable $periodEnd): MerchantStatement
 app(IssueMerchantStatement::class)->execute(string $statementId): MerchantStatement
-app(MarkMerchantStatementPaid::class)->execute(string $statementId, string $paymentReference): MerchantStatement
+app(RecordMerchantPayment::class)->execute(string $statementId, string $paymentReference): MerchantStatement
 app(VoidMerchantStatement::class)->execute(string $statementId): MerchantStatement
 app(ReconcileOfferLedger::class)->execute(string $offerId, bool $repairCounters = false): array
 

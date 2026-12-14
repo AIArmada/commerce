@@ -112,7 +112,7 @@ $site = app(\AIArmada\AffiliateNetwork\Features\Sites\Actions\UpdateSite::class)
 ```
 
 - `default_locking_days` — the fallback lock window; `offer.locking_days` overrides it, then `locking.default_days`.
-- `require_settled_for_payout` — the pay-when-paid gate. When true, `MarkMerchantStatementPaid` fulfils attached legs and automatic conversion fulfillment is skipped.
+- `require_settled_for_payout` — the pay-when-paid gate. When true, `RecordMerchantPayment` fulfils attached legs only after verified receipts fully settle the statement and automatic conversion fulfillment is skipped.
 - `prepaid_balance_minor` — debited by posted conversions and adjustments; a nil balance means unlimited. `CheckOfferCaps` blocks when the balance cannot cover the proposed payout.
 - `monthly_spend_cap_minor` — blocks new commissions once the site's month-to-date spend is reached.
 - `budget_currency` — fallback pricing currency when an offer has none.
@@ -130,7 +130,7 @@ $balance = app(AdjustMerchantPrepaidBalance::class)->execute($siteId, 100_000);
 ```php
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
-use AIArmada\AffiliateNetwork\Features\Ledger\Actions\MarkMerchantStatementPaid;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordMerchantPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
 
 $statement = app(GenerateMerchantStatement::class)->execute(
@@ -138,15 +138,15 @@ $statement = app(GenerateMerchantStatement::class)->execute(
 ); // draft
 
 $statement = app(IssueMerchantStatement::class)->execute((string) $statement->getKey());
-$statement = app(MarkMerchantStatementPaid::class)->execute((string) $statement->getKey(), 'BANK-REF');
+$statement = app(RecordMerchantPayment::class)->execute((string) $statement->getKey(), 'BANK-REF');
 $statement = app(VoidMerchantStatement::class)->execute((string) $statement->getKey());
 ```
 
 | Status | Meaning | Allowed next |
 |---|---|---|
-| `draft` | Aggregated legs, not sent | issue, void, mark paid |
-| `issued` | Sent, `due_at` stamped | void, mark paid |
-| `paid` | Settled, `payment_reference` stored | terminal |
+| `draft` | Aggregated legs, not sent | issue, void |
+| `issued` | Sent, `due_at` stamped; verified partial receipts allowed | record verified payment; void only without receipts |
+| `paid` | Fully settled by immutable verified receipts | terminal |
 | `void` | Cancelled, legs detached | terminal |
 
 Only posted, unstated, non-companion legs attach to a statement. Issuing stamps

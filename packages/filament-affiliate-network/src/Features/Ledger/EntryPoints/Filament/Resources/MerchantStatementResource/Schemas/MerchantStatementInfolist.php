@@ -7,6 +7,7 @@ namespace AIArmada\FilamentAffiliateNetwork\Features\Ledger\EntryPoints\Filament
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
+use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -82,9 +83,23 @@ final class MerchantStatementInfolist
                             ->dateTime()
                             ->placeholder('—'),
 
-                        TextEntry::make('payment_reference')
-                            ->label('Payment reference')
-                            ->placeholder('—'),
+                        TextEntry::make('received_minor')
+                            ->label('Verified receipts')
+                            ->formatStateUsing(fn (MerchantStatement $record): string => MoneyFormatter::formatMinor($record->received_minor, $record->currency)),
+                        TextEntry::make('outstanding_minor')
+                            ->label('Outstanding amount')
+                            ->state(fn (MerchantStatement $record): string => MoneyFormatter::formatMinor($record->commission_minor - $record->received_minor, $record->currency)),
+                        RepeatableEntry::make('payments')
+                            ->label('Payment evidence')
+                            ->schema([
+                                TextEntry::make('reference'),
+                                TextEntry::make('provider'),
+                                TextEntry::make('transaction_id'),
+                                TextEntry::make('amount_minor')->label('Amount (minor units)'),
+                                TextEntry::make('currency'),
+                                TextEntry::make('confirmed_at')->dateTime(),
+                            ])
+                            ->columnSpanFull(),
                     ])
                     ->columns(2),
             ]);

@@ -112,7 +112,7 @@ OwnerContext::withOwner($owner, function (): void {
 | `RecordNetworkConversion` | affiliate identity's owner (fallback: null) |
 | `AdjustConversionLeg`, `LockMaturedLegs` | `ResolveLegOwnerQuery::forLeg($leg)` |
 | `GenerateMerchantStatement`, `VoidMerchantStatement` | site owner |
-| `MarkMerchantStatementPaid` | statement's own row (already owner scoped) |
+| `RecordMerchantPayment` | statement's own row (already owner scoped) |
 | `AdjustMerchantPrepaidBalance` | site owner |
 | `RegisterSite` | the passed `$owner` |
 

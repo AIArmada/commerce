@@ -576,7 +576,7 @@ describe('affiliate site power actions', function (): void {
             ->and($table->getColumn('status'))->not->toBeNull()
             ->and($table->getAction('view'))->not->toBeNull()
             ->and($table->getAction('issue'))->not->toBeNull()
-            ->and($table->getAction('mark_paid'))->not->toBeNull()
+            ->and($table->getAction('record_payment'))->not->toBeNull()
             ->and($table->getAction('void'))->not->toBeNull();
 
         $host = new PowerFeatureHostComponent;
@@ -586,7 +586,7 @@ describe('affiliate site power actions', function (): void {
         $issue->record($draft);
         $issue->call();
 
-        $markPaid = $table->getAction('mark_paid');
+        $markPaid = $table->getAction('record_payment');
         $markPaid->livewire($host);
         $markPaid->record($issued);
         $markPaid->call(['data' => ['payment_reference' => 'POWER-REF']]);
@@ -599,7 +599,7 @@ describe('affiliate site power actions', function (): void {
 
         expect($draft->fresh()->status)->toBe(SettlementStatus::Issued)
             ->and($issued->fresh()->status)->toBe(SettlementStatus::Paid)
-            ->and($issued->fresh()->payment_reference)->toBe('POWER-REF')
+            ->and($issued->fresh()->payments()->sole()->reference)->toBe('POWER-REF')
             ->and($toVoid->fresh()->status)->toBe(SettlementStatus::Void);
     });
 });
