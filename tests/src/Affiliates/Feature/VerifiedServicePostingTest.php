@@ -57,7 +57,15 @@ test('standalone verified service posting calculates native program commission a
         expect(fn () => $posting->postVerifiedService('merchant-1', 'payment-1', 'installment_paid'))->toThrow(InvalidArgumentException::class);
 
         $event = new VerifiedMerchantEvent(
-            'pos', 'event-1', 'merchant-1', 'payment-1', 'installment_paid', 4000, 'MYR', $at, $touch,
+            'pos',
+            'event-1',
+            'merchant-1',
+            'payment-1',
+            'installment_paid',
+            4000,
+            'MYR',
+            $at,
+            $touch,
             invoiceAllocation: new VerifiedInvoiceAllocation('invoice-1', 'line-1', 'payment-1', 4000, 4000, 10000),
             engineAttributionId: $attribution->id,
         );
