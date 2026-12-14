@@ -202,6 +202,18 @@ class NetworkConversionLeg extends Model implements Auditable
                 throw new LogicException('Verified source evidence is immutable.');
             }
 
+            $originalLocalEvidence = $originalMetadata['local_attribution_evidence'] ?? null;
+            $localEvidence = $leg->metadata['local_attribution_evidence'] ?? null;
+
+            if (($originalLocalEvidence !== null && ($originalLocalEvidence !== $localEvidence
+                    || ($originalMetadata['attribution_winner'] ?? null) !== ($leg->metadata['attribution_winner'] ?? null)
+                    || ($originalMetadata['attribution_decision_reason'] ?? null) !== ($leg->metadata['attribution_decision_reason'] ?? null)))
+                || ($originalLocalEvidence === null && $localEvidence !== null
+                    && ($leg->local_order_id === null || $leg->getOriginal('status') !== LegStatus::Provisional
+                        || ! in_array($leg->status, [LegStatus::Posted, LegStatus::Pending, LegStatus::Superseded], true)))) {
+                throw new LogicException('Finalized native attribution evidence is immutable.');
+            }
+
             if ($leg->isDirty(['payout_operator', 'participation_grant_id', 'canonical_tracking_link_id', 'local_order_id', 'source_event_key', 'verified_click_id', 'verified_clicked_at', 'canonical_promotion_code_id', 'redemption_evidence_key', 'redemption_reference'])) {
                 throw new LogicException('A conversion cannot change its payout operator, order binding or canonical promotion evidence.');
             }

@@ -434,7 +434,12 @@ describe('attribution decision', function (): void {
 
         expect($leg->fresh()->status)->toBe(LegStatus::Posted)
             ->and($leg->fresh()->metadata['attribution_decision_reason'])->toBe('engine_unattributed')
+            ->and($leg->fresh()->metadata['local_attribution_evidence']['engine_touch_at'])->toBeNull()
             ->and(AffiliateConversion::query()->count())->toBe(1);
+
+        $finalized = $leg->fresh();
+        expect(fn () => $finalized->update(['metadata' => array_merge($finalized->metadata, ['attribution_winner' => 'engine'])]))->toThrow(LogicException::class)
+            ->and($finalized->fresh()->metadata['attribution_winner'])->toBe('network');
     });
 
     test('finalizer supersedes the leg when the engine wins', function (): void {

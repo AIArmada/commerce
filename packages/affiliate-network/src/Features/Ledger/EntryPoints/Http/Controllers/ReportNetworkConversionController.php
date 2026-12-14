@@ -199,6 +199,10 @@ final class ReportNetworkConversionController extends Controller
                     return response()->json(['message' => 'Native order correlation is unverified or its attribution is not finalized.'], 409);
                 }
 
+                if ($existing->localOrderId !== null && ! $source->matchesNativeAttribution($existing)) {
+                    return response()->json(['message' => 'Verified event conflicts with finalized native attribution evidence.'], 409);
+                }
+
                 if ($existing->localOrderId === null && ! $source->matchesRecorded($existing->metadata['source_event_evidence'] ?? null)) {
                     return response()->json(['message' => 'Managed source event evidence conflicts with the recorded conversion.'], 409);
                 }
@@ -299,7 +303,8 @@ final class ReportNetworkConversionController extends Controller
                         || $local->verifiedClickId !== $verifiedClickId
                         || $local->redemptionReference !== $redemption?->evidenceReference
                         || $local->revenueMinor !== (int) $validated['revenue_minor']
-                        || $local->revenueCurrency !== $currency || ! $local->occurredAt?->equalTo($occurredAt)) {
+                        || $local->revenueCurrency !== $currency || ! $local->occurredAt?->equalTo($occurredAt)
+                        || ! $sourceEvidence->matchesNativeAttribution($local)) {
                         return response()->json(['message' => 'Native order attribution is pending or conflicts with the verified commercial event.'], 409);
                     }
 

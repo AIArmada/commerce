@@ -48,6 +48,19 @@ final readonly class VerifiedManagedEvent
         }
     }
 
+    public function matchesNativeAttribution(NetworkLegSnapshot $leg): bool
+    {
+        $evidence = $leg->metadata['local_attribution_evidence'] ?? null;
+
+        return $this->localOrderId !== null
+            && $this->localOrderId === $leg->localOrderId
+            && $leg->verifiedClickedAt !== null
+            && is_array($evidence)
+            && array_key_exists('engine_touch_at', $evidence)
+            && $evidence['engine_touch_at'] === $this->engineTouchAt?->utc()->startOfSecond()->toIso8601String()
+            && ($evidence['network_touch_at'] ?? null) === $leg->verifiedClickedAt->utc()->startOfSecond()->toIso8601String();
+    }
+
     public function matchesRecorded(mixed $recorded): bool
     {
         if (! is_array($recorded)) {

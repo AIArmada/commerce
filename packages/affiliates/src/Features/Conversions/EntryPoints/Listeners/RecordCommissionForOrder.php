@@ -101,7 +101,7 @@ final readonly class RecordCommissionForOrder implements OrderCommissionPipeline
                 return;
             }
 
-            $engineTouch = $this->recordAffiliateConversion->attributionTouchFor($cart);
+            $engineTouch = $this->recordAffiliateConversion->attributionTouchFor($cart)?->startOfSecond();
 
             $decision = AttributionDecision::resolve($engineTouch, $networkTouch, $networkPresent);
             $this->writeDecision($order, $engineTouch, $decision->winner, $decision->reason);

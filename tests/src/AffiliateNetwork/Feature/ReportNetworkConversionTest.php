@@ -259,18 +259,20 @@ describe('ReportNetworkConversionController', function (): void {
         ];
         $localOrderId = (string) $order->getKey();
         $verifiedOrderId = $localOrderId;
+        $verifiedEngineTouch = $clickedAt;
+        $providerEventId = 'native-economic-event';
         $verifier = Mockery::mock(MerchantEventEvidenceVerifier::class);
-        $verifier->shouldReceive('verify')->andReturnUsing(function (string $scope, string $reference, string $type) use ($order, $click, $clickedAt, &$verifiedOrderId): VerifiedMerchantEvent {
+        $verifier->shouldReceive('verify')->andReturnUsing(function (string $scope, string $reference, string $type) use ($order, $click, &$verifiedOrderId, &$verifiedEngineTouch, &$providerEventId): VerifiedMerchantEvent {
             return new VerifiedMerchantEvent(
                 provider: 'test-source',
-                providerEventId: 'native-economic-event',
+                providerEventId: $providerEventId,
                 scopeReference: $scope,
                 externalReference: $reference,
                 eventType: $type,
                 revenueMinor: (int) $order->grand_total,
                 currency: $order->currency,
                 occurredAt: CarbonImmutable::instance($order->paid_at),
-                engineTouchAt: $clickedAt,
+                engineTouchAt: $verifiedEngineTouch,
                 networkClickId: $click->id,
                 localOrderId: $verifiedOrderId,
             );
@@ -304,6 +306,15 @@ describe('ReportNetworkConversionController', function (): void {
         expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(409);
 
         $verifiedOrderId = $localOrderId;
+        $providerEventId = 'contradictory-source-event';
+        $verifiedEngineTouch = $clickedAt->addSecond();
+
+        expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(409)
+            ->and(reportConversion([...$payload, 'external_reference' => 'CHECKOUT-LEG-ALIAS'], 'site-secret')->getStatusCode())->toBe(409)
+            ->and(NetworkConversionLeg::query()->count())->toBe(1);
+
+        $providerEventId = 'native-economic-event';
+        $verifiedEngineTouch = $clickedAt;
         $duplicate = reportConversion($payload, 'site-secret')->getData(true);
         $alias = reportConversion([...$payload, 'external_reference' => 'CHECKOUT-LEG-ALIAS'], 'site-secret')->getData(true);
 

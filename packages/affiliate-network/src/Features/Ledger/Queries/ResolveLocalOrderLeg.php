@@ -57,7 +57,7 @@ final class ResolveLocalOrderLeg
         }
     }
 
-    /** @return array{attribution_winner: string, attribution_decision_reason: string} */
+    /** @return array{attribution_winner: string, attribution_decision_reason: string, local_attribution_evidence: array{engine_touch_at: string|null, network_touch_at: string}} */
     public function assertDecision(Order $order, NetworkConversionLeg $leg, string $winner): array
     {
         $this->assertEligible($order);
@@ -79,18 +79,21 @@ final class ResolveLocalOrderLeg
         }
 
         try {
-            $engineTouch = $engine === null ? null : CarbonImmutable::parse($engine);
+            $engineTouch = $engine === null ? null : CarbonImmutable::parse($engine)->startOfSecond();
         } catch (Throwable $exception) {
             throw new CommercialEventConflict('Native order engine touch is invalid.', previous: $exception);
         }
 
-        $decision = app(ProgramAttributionAuthority::class)->decide($engineTouch, $touch, null, null, true);
+        $decision = app(ProgramAttributionAuthority::class)->decide($engineTouch, $touch->startOfSecond(), null, null, true);
 
         if ($decision['attribution_winner'] !== $winner || ($metadata['attribution_decision_reason'] ?? null) !== $decision['attribution_decision_reason']) {
             throw new CommercialEventConflict('Native order decision conflicts with authoritative attribution.');
         }
 
-        return $decision;
+        return [...$decision, 'local_attribution_evidence' => [
+            'engine_touch_at' => $engineTouch?->utc()->toIso8601String(),
+            'network_touch_at' => $touch->utc()->startOfSecond()->toIso8601String(),
+        ]];
     }
 
     private function assertEligible(Order $order): void
