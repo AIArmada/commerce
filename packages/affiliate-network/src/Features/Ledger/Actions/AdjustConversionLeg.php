@@ -6,8 +6,8 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 
 use AIArmada\AffiliateNetwork\Contracts\ManagedProgramCommission;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
-use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Events\ConversionAdjusted;
+use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLegOwnerQuery;
@@ -30,6 +30,8 @@ final class AdjustConversionLeg
         ?int $deltaRevenueMinor,
         string $reason,
         ?int $newRevenueMinor = null,
+        ?int $newCommissionMinor = null,
+        ?string $commissionEvidenceReference = null,
     ): NetworkConversionLeg {
         if (mb_trim($adjustmentReference) === '') {
             throw new InvalidArgumentException('Adjustments require a non-empty adjustment reference.');
@@ -38,6 +40,8 @@ final class AdjustConversionLeg
         if (($deltaRevenueMinor === null) === ($newRevenueMinor === null)) {
             throw new InvalidArgumentException('Provide exactly one revenue delta or new revenue amount.');
         }
+
+        $commissionEvidenceReference = $commissionEvidenceReference === null ? null : mb_trim($commissionEvidenceReference);
 
         $preview = NetworkConversionLeg::query()
             ->withoutGlobalScopes()
@@ -52,6 +56,8 @@ final class AdjustConversionLeg
             $deltaRevenueMinor,
             $reason,
             $newRevenueMinor,
+            $newCommissionMinor,
+            $commissionEvidenceReference,
         ));
     }
 
@@ -61,9 +67,11 @@ final class AdjustConversionLeg
         ?int $deltaRevenueMinor,
         string $reason,
         ?int $newRevenueMinor,
+        ?int $newCommissionMinor,
+        ?string $commissionEvidenceReference,
     ): NetworkConversionLeg {
         $connection = (new NetworkConversionLeg)->getConnection();
-        [$adjustment, $original] = $connection->transaction(function () use ($legId, $adjustmentReference, $deltaRevenueMinor, $reason, $newRevenueMinor, $connection): array {
+        [$adjustment, $original] = $connection->transaction(function () use ($legId, $adjustmentReference, $deltaRevenueMinor, $reason, $newRevenueMinor, $newCommissionMinor, $commissionEvidenceReference, $connection): array {
             $original = NetworkConversionLeg::query()
                 ->withoutGlobalScopes()
                 ->whereKey($legId)
@@ -72,6 +80,14 @@ final class AdjustConversionLeg
 
             if ($original->parent_leg_id !== null) {
                 throw new InvalidArgumentException('Companion legs cannot be adjusted.');
+            }
+
+            if ($original->managed_program_id !== null) {
+                if ($newCommissionMinor !== null || $commissionEvidenceReference !== null) {
+                    throw new InvalidArgumentException('Managed commission corrections are calculated by the canonical program.');
+                }
+            } elseif ($newCommissionMinor === null || $newCommissionMinor < 0 || $commissionEvidenceReference === null || $commissionEvidenceReference === '' || mb_strlen($commissionEvidenceReference) > 120) {
+                throw new InvalidArgumentException('External commission corrections require a non-negative new commission total and a merchant evidence reference.');
             }
 
             $idempotencyKey = 'adj:' . $original->getKey() . ':' . $adjustmentReference;
@@ -83,7 +99,9 @@ final class AdjustConversionLeg
 
             if ($existing instanceof NetworkConversionLeg) {
                 if (($existing->metadata['requested_delta_revenue_minor'] ?? null) !== $deltaRevenueMinor
-                    || ($existing->metadata['requested_new_revenue_minor'] ?? null) !== $newRevenueMinor) {
+                    || ($existing->metadata['requested_new_revenue_minor'] ?? null) !== $newRevenueMinor
+                    || ($existing->metadata['requested_new_commission_minor'] ?? null) !== $newCommissionMinor
+                    || ($existing->metadata['commission_evidence_reference'] ?? null) !== $commissionEvidenceReference) {
                     throw new InvalidArgumentException('Adjustment reference conflicts with an existing request.');
                 }
 
@@ -125,14 +143,13 @@ final class AdjustConversionLeg
                 }
 
                 $targetCommission = app(ManagedProgramCommission::class)->reprice($schedule, $targetRevenue);
-                $targetFee = min($targetCommission, (int) round($targetCommission * $original->fee_bp / 10000));
-                $deltaCommission = $targetCommission - $currentCommission;
-                $deltaFee = $targetFee - $currentFee;
             } else {
-                $ratio = (int) $original->revenue_minor === 0 ? null : $targetRevenue / (int) $original->revenue_minor;
-                $deltaCommission = $ratio === null ? 0 : (int) round((int) $original->commission_minor * $ratio) - $currentCommission;
-                $deltaFee = $ratio === null ? 0 : (int) round((int) $original->fee_minor * $ratio) - $currentFee;
+                $targetCommission = $newCommissionMinor ?? throw new InvalidArgumentException('External commission total is required.');
             }
+
+            $targetFee = min($targetCommission, (int) round($targetCommission * $original->fee_bp / 10000));
+            $deltaCommission = $targetCommission - $currentCommission;
+            $deltaFee = $targetFee - $currentFee;
             $deltaPayout = $deltaCommission - $deltaFee;
             $occurredAt = CarbonImmutable::now();
 
@@ -178,6 +195,8 @@ final class AdjustConversionLeg
                     'adjustment_reason' => $reason,
                     'requested_delta_revenue_minor' => $deltaRevenueMinor,
                     'requested_new_revenue_minor' => $newRevenueMinor,
+                    'requested_new_commission_minor' => $newCommissionMinor,
+                    'commission_evidence_reference' => $commissionEvidenceReference,
                 ],
                 'occurred_at' => $occurredAt,
             ]);

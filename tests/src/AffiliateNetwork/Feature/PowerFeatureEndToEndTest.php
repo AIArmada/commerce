@@ -272,13 +272,15 @@ describe('power feature: partial refund and multi-event CPA', function (): void 
         $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) $affiliate->getKey())->create();
         $leg = powerPost($offer, $affiliate, 'ADJ-1', 100000, ['link_id' => (string) $link->getKey(), 'link_code' => $link->link->slug]);
 
-        $adjustment = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'ADJ-REF-1', -50000, 'partial refund');
+        expect(fn () => app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'NO-EVIDENCE', -50000, 'partial refund'))->toThrow(InvalidArgumentException::class);
+
+        $adjustment = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'ADJ-REF-1', -50000, 'partial refund', newCommissionMinor: 5000, commissionEvidenceReference: 'EVID-ADJ-REF-1');
 
         expect($adjustment->revenue_minor)->toBe(-50000)
             ->and($adjustment->commission_minor)->toBe(-5000)
             ->and($adjustment->parent_leg_id)->toBe((string) $leg->getKey());
 
-        $again = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'ADJ-REF-1', -50000, 'retry');
+        $again = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'ADJ-REF-1', -50000, 'retry', newCommissionMinor: 5000, commissionEvidenceReference: 'EVID-ADJ-REF-1');
 
         expect($again->getKey())->toBe($adjustment->getKey())
             ->and(NetworkConversionLeg::query()->where('parent_leg_id', $leg->getKey())->count())->toBe(1);
@@ -291,22 +293,22 @@ describe('power feature: partial refund and multi-event CPA', function (): void 
         $leg = powerPost($offer, powerAffiliate(), 'FUNDED-ADJ', 10000);
         $action = app(AdjustConversionLeg::class);
 
-        $first = $action->execute((string) $leg->getKey(), 'UP-1', 5000, 'price correction');
+        $first = $action->execute((string) $leg->getKey(), 'UP-1', 5000, 'price correction', newCommissionMinor: 1500, commissionEvidenceReference: 'EVID-UP-1');
         expect($first->commission_minor)->toBe(500)
             ->and($site->fresh()->prepaid_balance_minor)->toBe(300);
 
-        expect(fn () => $action->execute((string) $leg->getKey(), 'UP-2', 4000, 'price correction'))
+        expect(fn () => $action->execute((string) $leg->getKey(), 'UP-2', 4000, 'price correction', newCommissionMinor: 1900, commissionEvidenceReference: 'EVID-UP-2'))
             ->toThrow(CapExceededException::class)
             ->and($site->fresh()->prepaid_balance_minor)->toBe(300)
             ->and(NetworkConversionLeg::query()->where('parent_leg_id', $leg->getKey())->count())->toBe(1);
 
         $site->update(['prepaid_balance_minor' => 1000]);
-        expect(fn () => $action->execute((string) $leg->getKey(), 'UP-3', 6000, 'price correction'))
+        expect(fn () => $action->execute((string) $leg->getKey(), 'UP-3', 6000, 'price correction', newCommissionMinor: 2100, commissionEvidenceReference: 'EVID-UP-3'))
             ->toThrow(CapExceededException::class)
             ->and($site->fresh()->prepaid_balance_minor)->toBe(1000)
             ->and(NetworkConversionLeg::query()->where('parent_leg_id', $leg->getKey())->count())->toBe(1);
 
-        $refund = $action->execute((string) $leg->getKey(), 'DOWN-1', -5000, 'refund');
+        $refund = $action->execute((string) $leg->getKey(), 'DOWN-1', -5000, 'refund', newCommissionMinor: 1000, commissionEvidenceReference: 'EVID-DOWN-1');
         expect($refund->commission_minor)->toBe(-500)
             ->and($site->fresh()->prepaid_balance_minor)->toBe(1500);
     });

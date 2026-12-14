@@ -185,7 +185,7 @@ describe('bug fix regressions', function (): void {
         $legA = NetworkConversionLeg::query()->where('external_reference', 'RECON-MIXED-A')->firstOrFail();
         $legB = NetworkConversionLeg::query()->where('external_reference', 'RECON-MIXED-B')->firstOrFail();
 
-        app(AdjustConversionLeg::class)->execute((string) $legA->getKey(), 'ADJ-1', 5000, 'price correction');
+        app(AdjustConversionLeg::class)->execute((string) $legA->getKey(), 'ADJ-1', 5000, 'price correction', newCommissionMinor: 1500, commissionEvidenceReference: 'EVID-ADJ-1');
         app(ReverseConversionLeg::class)->execute((string) $legB->getKey(), 'refund');
 
         $query = new LedgerReconciliationQuery(app(AttributionApi::class), null);
@@ -279,7 +279,7 @@ describe('bug fix regressions', function (): void {
             ->and($reported->duplicate)->toBeFalse()
             ->and($reported->body)->not->toBeNull();
 
-        $adjusted = $gateway->adjustConversion($code, 'SDK-ORDER', 'SDK-ADJUST', deltaRevenueMinor: -2000);
+        $adjusted = $gateway->adjustConversion($code, 'SDK-ORDER', 'SDK-ADJUST', deltaRevenueMinor: -2000, newCommissionMinor: 800, commissionEvidenceReference: 'EVID-SDK-ADJUST');
 
         expect($adjusted->ok)->toBeTrue()
             ->and($adjusted->legStatus)->toBe('posted');

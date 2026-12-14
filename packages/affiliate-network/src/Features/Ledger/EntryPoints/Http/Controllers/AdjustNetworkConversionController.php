@@ -49,6 +49,8 @@ final class AdjustNetworkConversionController extends Controller
             'delta_revenue_minor' => ['required_without:new_revenue_minor', 'prohibits:new_revenue_minor', 'nullable', 'integer'],
             'new_revenue_minor' => ['required_without:delta_revenue_minor', 'nullable', 'integer', 'min:0'],
             'reason' => ['nullable', 'string', 'max:120'],
+            'new_commission_minor' => ['nullable', 'integer', 'min:0'],
+            'commission_evidence_reference' => ['nullable', 'string', 'max:120'],
         ]);
 
         $eventType = is_string($validated['event_type'] ?? null) && $validated['event_type'] !== ''
@@ -100,6 +102,8 @@ final class AdjustNetworkConversionController extends Controller
                 $delta,
                 $reason,
                 $newRevenue,
+                isset($validated['new_commission_minor']) ? (int) $validated['new_commission_minor'] : null,
+                $validated['commission_evidence_reference'] ?? null,
             );
         } catch (CapExceededException | InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);

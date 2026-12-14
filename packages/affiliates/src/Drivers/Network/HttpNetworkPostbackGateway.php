@@ -120,6 +120,8 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
         ?string $reason = null,
         ?string $couponCode = null,
         string $eventType = 'purchase',
+        ?int $newCommissionMinor = null,
+        ?string $commissionEvidenceReference = null,
     ): NetworkPostbackResult {
         if (! $this->hasAttribution($linkCode, $couponCode)) {
             return new NetworkPostbackResult(false, error: 'no network attribution');
@@ -150,6 +152,8 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
                     'adjustment_reference' => $adjustmentReference,
                     'delta_revenue_minor' => $deltaRevenueMinor,
                     'new_revenue_minor' => $newRevenueMinor,
+                    'new_commission_minor' => $newCommissionMinor,
+                    'commission_evidence_reference' => $commissionEvidenceReference,
                     'reason' => $reason,
                 ], static fn (mixed $value): bool => $value !== null));
 

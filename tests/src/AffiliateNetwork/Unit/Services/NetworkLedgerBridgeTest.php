@@ -213,9 +213,9 @@ describe('network ledger bridge', function (): void {
         }
 
         $action = app(AdjustConversionLeg::class);
-        $down = $action->execute((string) $leg->getKey(), 'REFUND', -4000, 'partial refund');
-        $up = $action->execute((string) $leg->getKey(), 'CORRECTION', null, 'price correction', 7000);
-        $retry = $action->execute((string) $leg->getKey(), 'CORRECTION', null, 'retry', 7000);
+        $down = $action->execute((string) $leg->getKey(), 'REFUND', -4000, 'partial refund', newCommissionMinor: 600, commissionEvidenceReference: 'EVID-REFUND');
+        $up = $action->execute((string) $leg->getKey(), 'CORRECTION', null, 'price correction', 7000, newCommissionMinor: 700, commissionEvidenceReference: 'EVID-CORRECTION');
+        $retry = $action->execute((string) $leg->getKey(), 'CORRECTION', null, 'retry', 7000, newCommissionMinor: 700, commissionEvidenceReference: 'EVID-CORRECTION');
 
         expect($down->fulfilled_at)->not->toBeNull()
             ->and($up->fulfilled_at)->not->toBeNull()
@@ -226,8 +226,8 @@ describe('network ledger bridge', function (): void {
             ->and($balance->fresh()->lifetime_earnings_minor)->toBe(700)
             ->and(app(LedgerReconciliationQuery::class)->reconcileLink((string) $this->link->getKey())['match'])->toBeTrue();
 
-        expect(fn () => $action->execute((string) $leg->getKey(), 'CORRECTION', null, 'changed replay', 7100))->toThrow(InvalidArgumentException::class)
-            ->and(fn () => $action->execute((string) $leg->getKey(), 'OVER-REFUND', -7001, 'over refund'))->toThrow(InvalidArgumentException::class);
+        expect(fn () => $action->execute((string) $leg->getKey(), 'CORRECTION', null, 'changed replay', 7100, newCommissionMinor: 710, commissionEvidenceReference: 'EVID-CORRECTION'))->toThrow(InvalidArgumentException::class)
+            ->and(fn () => $action->execute((string) $leg->getKey(), 'OVER-REFUND', -7001, 'over refund', newCommissionMinor: 0, commissionEvidenceReference: 'EVID-OVER'))->toThrow(InvalidArgumentException::class);
 
         if ($initialStatus === 'pending') {
             expect($balance->fresh()->holding_minor)->toBe(700);
@@ -258,7 +258,7 @@ describe('network ledger bridge', function (): void {
     test('adjustments before merchant settlement are fulfilled with the root at its net payout', function (): void {
         $this->site->update(['require_settled_for_payout' => true]);
         $leg = recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-DEFERRED');
-        $adjustment = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'DEFERRED-REFUND', -4000, 'partial refund');
+        $adjustment = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'DEFERRED-REFUND', -4000, 'partial refund', newCommissionMinor: 600, commissionEvidenceReference: 'EVID-DEFERRED');
 
         expect($leg->fresh()->fulfilled_at)->toBeNull()
             ->and($adjustment->fulfilled_at)->toBeNull()
@@ -292,7 +292,7 @@ describe('network ledger bridge', function (): void {
         $statementOne = $generate->execute((string) $this->site->getKey(), 'USD', CarbonImmutable::now()->subDay(), CarbonImmutable::now()->addDay());
         app(IssueMerchantStatement::class)->execute((string) $statementOne->getKey());
 
-        $adjustment = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'UP', 2000, 'price correction');
+        $adjustment = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'UP', 2000, 'price correction', newCommissionMinor: 1200, commissionEvidenceReference: 'EVID-UP');
         $statementTwo = $generate->execute((string) $this->site->getKey(), 'USD', CarbonImmutable::now()->subDay(), CarbonImmutable::now()->addDay());
 
         expect($statementTwo->leg_count)->toBe(0)
@@ -310,8 +310,8 @@ describe('network ledger bridge', function (): void {
         expect($leg->fresh()->fulfilled_at)->not->toBeNull()
             ->and($adjustment->fresh()->fulfilled_at)->not->toBeNull();
 
-        $after = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'AFTER', 1000, 'after settlement');
-        $refund = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'REFUND', -1000, 'refund');
+        $after = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'AFTER', 1000, 'after settlement', newCommissionMinor: 1300, commissionEvidenceReference: 'EVID-AFTER');
+        $refund = app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'REFUND', -1000, 'refund', newCommissionMinor: 1200, commissionEvidenceReference: 'EVID-REFUND');
 
         expect($after->fresh()->fulfilled_at)->toBeNull()
             ->and($refund->fresh()->fulfilled_at)->not->toBeNull()
@@ -327,7 +327,7 @@ describe('network ledger bridge', function (): void {
 
     test('reporting counts root conversions and pending locks without losing adjustment amounts', function (): void {
         $leg = recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-REPORT');
-        app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'REFUND', -4000, 'partial refund');
+        app(AdjustConversionLeg::class)->execute((string) $leg->getKey(), 'REFUND', -4000, 'partial refund', newCommissionMinor: 600, commissionEvidenceReference: 'EVID-REFUND');
 
         $statistics = app(ConversionStatisticsReader::class);
         $id = (string) $this->affiliate->getKey();
@@ -350,7 +350,7 @@ describe('network ledger bridge', function (): void {
 
         $this->offer->update(['locking_days' => 7]);
         $pending = recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-PENDING-COUNT');
-        app(AdjustConversionLeg::class)->execute((string) $pending->getKey(), 'REFUND', -1000, 'partial refund');
+        app(AdjustConversionLeg::class)->execute((string) $pending->getKey(), 'REFUND', -1000, 'partial refund', newCommissionMinor: 900, commissionEvidenceReference: 'EVID-PENDING');
 
         expect($pending->status)->toBe(LegStatus::Pending)
             ->and(app(LedgerApi::class)->countPendingLegsUnscoped())->toBe(1);

@@ -159,6 +159,17 @@ final class LegsRelationManager extends RelationManager
                             ->label('Revenue delta (minor)')
                             ->rule('integer')
                             ->required(),
+                        TextInput::make('new_commission_minor')
+                            ->label('New external commission total (minor)')
+                            ->rule('integer')
+                            ->minValue(0)
+                            ->visible(fn (NetworkConversionLeg $record): bool => $record->managed_program_id === null)
+                            ->required(fn (NetworkConversionLeg $record): bool => $record->managed_program_id === null),
+                        TextInput::make('commission_evidence_reference')
+                            ->label('Merchant commission evidence reference')
+                            ->maxLength(120)
+                            ->visible(fn (NetworkConversionLeg $record): bool => $record->managed_program_id === null)
+                            ->required(fn (NetworkConversionLeg $record): bool => $record->managed_program_id === null),
                         TextInput::make('reason')
                             ->label('Reason')
                             ->required()
@@ -171,6 +182,8 @@ final class LegsRelationManager extends RelationManager
                                 (string) $data['adjustment_reference'],
                                 (int) $data['delta_revenue_minor'],
                                 (string) $data['reason'],
+                                newCommissionMinor: isset($data['new_commission_minor']) ? (int) $data['new_commission_minor'] : null,
+                                commissionEvidenceReference: $data['commission_evidence_reference'] ?? null,
                             );
                         } catch (CapExceededException | InvalidArgumentException $exception) {
                             throw ValidationException::withMessages(['delta_revenue_minor' => $exception->getMessage()]);

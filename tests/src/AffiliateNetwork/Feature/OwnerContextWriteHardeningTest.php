@@ -94,7 +94,7 @@ describe('owner-context write hardening', function (): void {
         $leg = OwnerContext::withOwner($creator, fn () => writeOwnerLeg($offer, $affiliate, 'WH-ADJ', ['link_id' => (string) $link->getKey(), 'link_code' => $link->link->slug]));
 
         $adjustment = OwnerContext::withOwner(User::factory()->create(), fn () => app(AdjustConversionLeg::class)
-            ->execute((string) $leg->getKey(), 'WH-ADJ-REF', -2000, 'refund'));
+            ->execute((string) $leg->getKey(), 'WH-ADJ-REF', -2000, 'refund', newCommissionMinor: 800, commissionEvidenceReference: 'EVID-WH-ADJ'));
 
         expect($adjustment->parent_leg_id)->toBe((string) $leg->getKey())
             ->and($adjustment->revenue_minor)->toBe(-2000);
