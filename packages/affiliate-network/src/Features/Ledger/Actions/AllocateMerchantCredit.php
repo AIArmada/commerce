@@ -79,7 +79,8 @@ final readonly class AllocateMerchantCredit
 
                 $this->assertTerms($credit, $statement);
 
-                if (! $authorized || $credit->toSummary() != $creditPreview || $statement->toSummary() != $statementPreview
+                if (! $authorized || json_encode($credit->toSummary(), JSON_THROW_ON_ERROR) !== json_encode($creditPreview, JSON_THROW_ON_ERROR)
+                    || json_encode($statement->toSummary(), JSON_THROW_ON_ERROR) !== json_encode($statementPreview, JSON_THROW_ON_ERROR)
                     || [$credit->owner_type, $credit->owner_id] !== $creditOwner
                     || [$statement->owner_type, $statement->owner_id] !== $statementOwner) {
                     throw new InvalidArgumentException('Merchant credit authorization no longer matches the locked statements.');
