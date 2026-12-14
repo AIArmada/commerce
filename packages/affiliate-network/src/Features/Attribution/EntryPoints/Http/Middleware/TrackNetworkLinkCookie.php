@@ -52,7 +52,11 @@ final class TrackNetworkLinkCookie
 
         if ($offer?->managedProgramId !== null) {
             $candidate = $request->query('an_click');
-            $verified = is_string($candidate) ? $this->attribution->verifiedManagedLinkTouch($link, $candidate) : null;
+            if (! is_string($candidate)) {
+                return $next($request);
+            }
+
+            $verified = $this->attribution->verifiedManagedLinkTouch($link, $candidate);
 
             if ($verified === null || ! $this->validManagedTouch($link, $verified)) {
                 return $next($request);

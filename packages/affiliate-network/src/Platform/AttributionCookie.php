@@ -95,6 +95,22 @@ final class AttributionCookie
     {
         $signature = $snapshot['signature'] ?? null;
 
-        return is_string($signature) && hash_equals(self::signature($snapshot), $signature);
+        if (! is_string($signature)) {
+            return false;
+        }
+
+        foreach (['link_code', 'affiliate_id', 'offer_id', 'clicked_at'] as $field) {
+            if (! is_string($snapshot[$field] ?? null) || $snapshot[$field] === '') {
+                return false;
+            }
+        }
+
+        foreach (['site_id', 'click_id', 'sub1', 'sub2', 'sub3'] as $field) {
+            if (isset($snapshot[$field]) && ! is_string($snapshot[$field])) {
+                return false;
+            }
+        }
+
+        return hash_equals(self::signature($snapshot), $signature);
     }
 }

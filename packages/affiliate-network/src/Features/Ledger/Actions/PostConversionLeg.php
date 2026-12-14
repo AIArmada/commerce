@@ -126,7 +126,11 @@ final class PostConversionLeg
                     if ($verifiedClickId !== null) {
                         $verifiedTouch = $this->attribution->verifiedManagedLinkTouch($promotion, $verifiedClickId);
 
-                        if ($verifiedTouch === null || $verifiedTouch->startOfSecond()->gt($occurredAt)) {
+                        $ttlMinutes = $offer->cookieDays !== null ? $offer->cookieDays * 1440 : (int) config('affiliate-network.cookies.ttl_minutes', 43200);
+
+                        if ($verifiedTouch === null || $verifiedTouch->startOfSecond()->gt($occurredAt)
+                            || ($ttlMinutes > 0 && $verifiedTouch->addMinutes($ttlMinutes)->lt($occurredAt))
+                            || ! $this->catalog->wasOfferActiveAt($offerId, $verifiedTouch)) {
                             throw new InvalidArgumentException('Managed conversion click evidence is invalid.');
                         }
                     }

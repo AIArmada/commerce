@@ -194,6 +194,10 @@ final class ReportNetworkConversionController extends Controller
 
         if ($offer->managedProgramId !== null) {
             $clickId = $validated['network_click_id'] ?? null;
+            if ($clickId !== null && ! $link instanceof OfferLinkRecord) {
+                return response()->json(['message' => 'Click evidence requires a managed promotion link.'], 422);
+            }
+
             $verifiedTouch = $link instanceof OfferLinkRecord && is_string($clickId)
                 ? $attribution->verifiedManagedLinkTouch($link, $clickId)
                 : null;
