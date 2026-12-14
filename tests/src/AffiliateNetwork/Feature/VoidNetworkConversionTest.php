@@ -12,6 +12,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\VoidN
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
@@ -55,7 +56,7 @@ function voidFixtures(string $domain, int $rateBp = 1500): array
 function reportForVoid(AffiliateOfferLink $link, string $reference, ?CarbonImmutable $engineTouchAt = null): void
 {
     $clickedAt = CarbonImmutable::now()->subMinutes(10);
-    $decision = \AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision::resolve($engineTouchAt, $clickedAt, true);
+    $decision = AttributionDecision::resolve($engineTouchAt, $clickedAt, true);
     $request = Request::create('/api/affiliate-network/conversions', 'POST', [
         'site' => $link->site->domain,
         'link_code' => $link->link->slug,

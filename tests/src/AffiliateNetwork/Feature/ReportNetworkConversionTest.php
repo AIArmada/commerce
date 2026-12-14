@@ -12,6 +12,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
+use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
@@ -31,7 +32,7 @@ function postbackRequest(array $payload, ?string $token): Request
         'network_clicked_at' => CarbonImmutable::now()->subMinute()->toIso8601String(),
     ], $payload);
 
-    $decision = \AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision::resolve(
+    $decision = AttributionDecision::resolve(
         isset($payload['engine_touch_at']) ? CarbonImmutable::parse($payload['engine_touch_at']) : null,
         CarbonImmutable::parse($payload['network_clicked_at']),
         true,
