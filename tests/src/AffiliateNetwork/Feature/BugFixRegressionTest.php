@@ -228,6 +228,8 @@ describe('bug fix regressions', function (): void {
         $base = [
             'site' => 'coupon-key.example',
             'external_reference' => 'COUPON-DUP-REF',
+            'occurred_at' => CarbonImmutable::now()->toIso8601String(),
+            'network_clicked_at' => CarbonImmutable::now()->subMinute()->toIso8601String(),
             'revenue_minor' => 10000,
             'currency' => 'MYR',
         ];
@@ -239,8 +241,11 @@ describe('bug fix regressions', function (): void {
             ->and($first->getData(true)['duplicate'])->toBeFalse()
             ->and($second->getStatusCode())->toBe(409);
 
+        $replay = bugFixReport(array_merge($base, ['coupon_code' => 'SAVE10A']));
+
         expect(NetworkConversionLeg::query()->count())->toBe(1)
-            ->and(bugFixReport(array_merge($base, ['coupon_code' => 'SAVE10A']))->getData(true)['duplicate'])->toBeTrue()
+            ->and($replay->getStatusCode())->toBe(200)
+            ->and($replay->getData(true)['duplicate'])->toBeTrue()
             ->and(bugFixReport(array_merge($base, ['coupon_code' => 'SAVE10B']))->getStatusCode())->toBe(409);
     });
 
