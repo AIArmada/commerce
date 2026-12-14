@@ -15,7 +15,7 @@ use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionRegistration;
 use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RegisterOrderCommissionListener;
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Application;
+use Illuminate\Contracts\Foundation\Application;
 
 test('installing affiliates does not enable the network integration', function (): void {
     expect(app(AffiliateIdentityResolver::class))->toBeInstanceOf(UserKeyIdentityDriver::class)
@@ -27,7 +27,10 @@ test('installing affiliates does not enable the network integration', function (
 });
 
 test('explicit integration fails closed without the engine contracts', function (): void {
-    expect(fn () => AffiliatesIntegration::register(new Application))
+    $application = mock(Application::class);
+    $application->shouldReceive('bound')->andReturnFalse();
+
+    expect(fn () => AffiliatesIntegration::register($application))
         ->toThrow(AffiliatesNotInstalled::class);
 });
 

@@ -140,21 +140,18 @@ describe('ledger leg actions', function (): void {
             ->and(NetworkConversionLeg::query()->count())->toBe(1);
     });
 
-    test('a missing offer yields zero commission in the requested currency', function (): void {
+    test('a missing offer cannot create a commercial obligation', function (): void {
         $link = booksFixtures();
-        $leg = postBooksLeg($link, 10000, 'MYR', 'BOOKS-MISSING-OFFER');
 
-        $leg = app(PostConversionLeg::class)->execute(
+        expect(fn () => app(PostConversionLeg::class)->execute(
             offerId: (string) Str::uuid(),
             affiliateId: (string) $link->affiliate_id,
             revenueMinor: 10000,
             currency: 'MYR',
-            externalReference: 'BOOKS-MISSING-OFFER-2',
+            externalReference: 'BOOKS-MISSING-OFFER',
             linkId: (string) $link->getKey(),
-        );
-
-        expect($leg->commission_minor)->toBe(0)
-            ->and($leg->commission_currency)->toBe('MYR');
+        ))->toThrow(InvalidArgumentException::class)
+            ->and(NetworkConversionLeg::query()->count())->toBe(0);
     });
 
     test('fixed rate wins over tiers and base', function (): void {

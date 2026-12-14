@@ -54,15 +54,12 @@ final class ConfirmConversionLeg
             }
 
             $offer = $this->catalog->lockOfferUnscoped((string) $locked->offer_id, spl_object_id($connection));
-            $site = $locked->site_id === null ? null : $this->sites->lockSiteUnscoped((string) $locked->site_id, spl_object_id($connection));
+            $siteId = $locked->site_id ?? throw new InvalidArgumentException('Conversion confirmation requires a merchant site.');
+            $site = $this->sites->lockSiteUnscoped($siteId, spl_object_id($connection));
 
             $lockingDays = $this->lockingDays($offer?->lockingDays, $site?->defaultLockingDays);
             $occurredAt = $locked->occurred_at ?? CarbonImmutable::now();
             $metadata = array_merge($locked->metadata ?? [], $decisionMetadata);
-
-            if ($locked->site_id === null) {
-                throw new InvalidArgumentException('Conversion confirmation requires a merchant site.');
-            }
 
             if ($offer === null || $offer->managedProgramId !== $locked->managed_program_id) {
                 throw new InvalidArgumentException('The conversion program authority no longer matches its offer.');
@@ -95,7 +92,7 @@ final class ConfirmConversionLeg
             $this->funding->execute(
                 (string) $locked->offer_id,
                 (string) $locked->affiliate_id,
-                $locked->site_id,
+                $siteId,
                 $locked->commission_minor,
                 $locked->payout_minor,
                 $occurredAt,

@@ -76,7 +76,7 @@ final readonly class ReadLinkConversions implements LinkConversionReader
         }
 
         if ($until !== null) {
-            $query->where('occurred_at', '<', $until);
+            $query->where('occurred_at', '<=', $until);
         }
 
         if ($approvedOnly) {

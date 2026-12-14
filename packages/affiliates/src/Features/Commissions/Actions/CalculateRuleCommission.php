@@ -181,7 +181,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         } else {
             $folded = [];
 
-            foreach ($this->statistics->totals($affiliate->reference->id, $reference, spl_object_id((new AffiliateCommissionPromotion)->getConnection()), $since, $occurredAt) as $row) {
+            foreach ($this->statistics->totals($affiliate->reference->id, $reference, spl_object_id((new AffiliateCommissionPromotion)->getConnection()), $since, $occurredAt, inclusiveUntil: true) as $row) {
                 $folded[$row->currency] = $row->revenueMinor;
             }
         }

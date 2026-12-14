@@ -140,9 +140,16 @@ it('uses the explicit checkout idempotency key for frozen commercial conversions
         'currency' => 'MYR',
     ]);
 
+    $program = AffiliateProgram::create([
+        'name' => 'Frozen attribution program',
+        'status' => ProgramStatus::Active,
+        'commission_type' => 'percentage',
+        'default_commission_rate_basis_points' => 1000,
+        'currency' => 'MYR',
+    ]);
     $cart = app('cart')->getCurrentCart();
     app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart, [
-        'affiliate_program_id' => (string) Str::uuid(),
+        'affiliate_program_id' => $program->id,
     ]);
     $cart->add('frozen-item', 'Ticket registration', 100.00, 1);
     $attribution = AffiliateAttribution::query()

@@ -24,7 +24,7 @@ final readonly class ResolveManagedCommission
 
         $commission = app(ManagedProgramCommission::class)->resolve($offer, $site, $affiliateId, $revenueMinor, $currency, $eventType, $occurredAt, $commit, $connectionIdentity);
         $deal = $this->enrollments->activeDealFor($offer->id, $affiliateId, $occurredAt);
-        $feeBp = max(0, min(10000, $deal?->networkFeeBp ?? $offer->networkFeeBp ?? (int) config('affiliate-network.fees.default_bp', 0)));
+        $feeBp = max(0, min(10000, $deal->networkFeeBp ?? $offer->networkFeeBp ?? (int) config('affiliate-network.fees.default_bp', 0)));
         $fee = min($commission, (int) round($commission * $feeBp / 10000));
 
         return ['commission' => $commission, 'feeBp' => $feeBp, 'fee' => $fee, 'payout' => $commission - $fee];
