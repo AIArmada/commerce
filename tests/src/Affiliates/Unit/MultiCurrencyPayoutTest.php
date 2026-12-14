@@ -98,11 +98,11 @@ describe('Multi-currency payouts', function (): void {
         recordApprovedConversion($affiliate, 'USD', 6000);
         $myr = recordApprovedConversion($affiliate, 'MYR', 8000);
 
-        $usdOperation = ClaimScheduledPayout::run((string) $affiliate->id, 5000, 'USD');
+        $usdOperation = ClaimScheduledPayout::run((string) $affiliate->id, 5000, 'test-payer', 'USD');
         expect($myr->fresh()->affiliate_payout_id)->toBeNull()
-            ->and(ClaimScheduledPayout::run((string) $affiliate->id, 5000, 'USD'))->toBeNull();
+            ->and(ClaimScheduledPayout::run((string) $affiliate->id, 5000, 'test-payer', 'USD'))->toBeNull();
 
-        $myrOperation = ClaimScheduledPayout::run((string) $affiliate->id, 5000, 'MYR');
+        $myrOperation = ClaimScheduledPayout::run((string) $affiliate->id, 5000, 'test-payer', 'MYR');
 
         expect($usdOperation->currency)->toBe('USD')
             ->and($usdOperation->amount_minor)->toBe(6000)
@@ -118,9 +118,9 @@ test('scheduled claims default to the affiliate currency when omitted', function
     $affiliate = createPayoutTestAffiliate();
     recordApprovedConversion($affiliate, 'USD', 6000);
 
-    $operation = ClaimScheduledPayout::run((string) $affiliate->id, 5000);
+    $operation = ClaimScheduledPayout::run((string) $affiliate->id, 5000, 'test-payer');
 
     expect($operation)->not->toBeNull()
         ->and(balanceFor($affiliate, 'USD')->available_minor)->toBe(0);
-    expect(ClaimScheduledPayout::make()->isEligibleSnapshot((string) $affiliate->id, 5000))->toBeFalse();
+    expect(ClaimScheduledPayout::make()->isEligibleSnapshot((string) $affiliate->id, 5000, 'test-payer'))->toBeFalse();
 });

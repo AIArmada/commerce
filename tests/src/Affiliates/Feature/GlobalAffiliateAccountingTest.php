@@ -196,7 +196,7 @@ test('scheduled payout claim for a global affiliate runs in explicit global cont
     ]));
     OwnerContext::withOwner(null, fn () => app(ApplyConversionAccounting::class)->handle($conversion));
 
-    $operation = OwnerContext::withOwner($owner, fn () => app(ClaimScheduledPayout::class)->handle((string) $affiliate->getKey(), 0, 'USD'));
+    $operation = OwnerContext::withOwner($owner, fn () => app(ClaimScheduledPayout::class)->handle((string) $affiliate->getKey(), 0, 'test-payer', 'USD'));
 
     expect($operation)->not->toBeNull()
         ->and($operation->owner_type)->toBeNull()

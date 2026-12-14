@@ -79,7 +79,7 @@ function createReversalLeasePayout(): AffiliatePayout
         'currency' => 'USD',
     ]);
 
-    AffiliatePayoutMethod::create([
+    $method = AffiliatePayoutMethod::create([
         'affiliate_id' => $affiliate->getKey(),
         'type' => PayoutMethodType::StripeConnect,
         'details' => ['stripe_account_id' => 'acct_123456'],
@@ -90,6 +90,9 @@ function createReversalLeasePayout(): AffiliatePayout
         'affiliate_id' => $affiliate->getKey(),
         'operation_key' => 'reversal:' . uniqid(),
         'status' => 'submitted',
+        'provider_method_type' => 'stripe_connect',
+        'provider_route_reference' => 'single-payer',
+        'provider_method_fingerprint' => hash('sha256', json_encode([$method->getKey(), $method->details], JSON_THROW_ON_ERROR)),
         'amount_minor' => 10000,
         'currency' => 'USD',
         'claimed_at' => now(),

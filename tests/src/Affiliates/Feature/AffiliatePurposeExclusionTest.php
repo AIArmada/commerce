@@ -113,8 +113,8 @@ test('scheduled payout claims refuse purpose-tagged affiliates', function (): vo
 
     $claim = app(ClaimScheduledPayout::class);
 
-    expect($claim->isEligibleSnapshot((string) $tagged->getKey(), 0, 'USD'))->toBeFalse()
-        ->and($claim->handle((string) $tagged->getKey(), 0, 'USD'))->toBeNull();
+    expect($claim->isEligibleSnapshot((string) $tagged->getKey(), 0, 'test-payer', 'USD'))->toBeFalse()
+        ->and($claim->handle((string) $tagged->getKey(), 0, 'test-payer', 'USD'))->toBeNull();
 });
 
 test('manual payout creation refuses approved conversions for purpose-tagged affiliates', function (): void {

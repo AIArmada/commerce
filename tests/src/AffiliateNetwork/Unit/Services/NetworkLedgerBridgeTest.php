@@ -255,7 +255,7 @@ describe('network ledger bridge', function (): void {
             expect($balance->fresh()->holding_minor)->toBe(0)
                 ->and($balance->fresh()->available_minor)->toBe(700);
 
-            $allocation = app(PayoutConversionSelection::class)->scheduled((string) $this->affiliate->getKey(), 700, 'USD', false, spl_object_id($root->getConnection()));
+            $allocation = app(PayoutConversionSelection::class)->scheduled((string) $this->affiliate->getKey(), 700, 'USD', 'test-payer', false, spl_object_id($root->getConnection()));
             expect($allocation->amountMinor)->toBe(700)
                 ->and($allocation->conversionIds)->toHaveCount(3);
         } else {

@@ -109,6 +109,16 @@ function createProcessPayout(Affiliate $affiliate, array $attributes = []): Affi
     return app(CreatePayout::class)->handle([$conversion->id], $attributes);
 }
 
+function claimProcessPayoutRoute(AffiliatePayout $payout): void
+{
+    $method = AffiliatePayoutMethod::query()->where('affiliate_id', $payout->payee_id)->where('is_default', true)->firstOrFail();
+    AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id)->forceFill([
+        'provider_method_type' => $method->type->value,
+        'provider_route_reference' => 'single-payer',
+        'provider_method_fingerprint' => hash('sha256', json_encode([$method->getKey(), $method->details], JSON_THROW_ON_ERROR)),
+    ])->save();
+}
+
 function useFakeSuccessProcessor(): void
 {
     $factory = new PayoutProcessorFactory;
@@ -211,6 +221,7 @@ test('corrupt conversion links never reach a provider submission', function (boo
 
     if ($retry) {
         $payout->forceFill(['status' => ProcessingPayout::class])->save();
+        claimProcessPayoutRoute($payout);
         AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id)->update(['status' => 'unknown', 'lease_expires_at' => null]);
     }
 
@@ -365,8 +376,10 @@ test('missing payout method does not release funds after provider submission', f
     $payout = createProcessPayout($affiliate);
     $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
 
+    claimProcessPayoutRoute($payout);
     AffiliatePayoutMethod::query()->where('affiliate_id', $affiliate->getKey())->delete();
     $payout->forceFill(['status' => ProcessingPayout::class])->save();
+    $operation->refresh();
     $operation->forceFill([
         'status' => 'submitted',
         'provider_reference' => 'provider-ref-submitted',
@@ -388,6 +401,8 @@ test('status lookup failures persist the canonical provider reference', function
     $payout = createProcessPayout($affiliate);
     $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
     $payout->forceFill(['status' => ProcessingPayout::class])->save();
+    claimProcessPayoutRoute($payout);
+    $operation->refresh();
     $operation->forceFill([
         'status' => 'submitted',
         'provider_reference' => null,
@@ -412,6 +427,8 @@ test('completion-blocked reconciliation keeps the known provider reference', fun
     $payout = createProcessPayout($affiliate);
     $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
     $payout->forceFill(['status' => ProcessingPayout::class, 'external_reference' => null])->save();
+    claimProcessPayoutRoute($payout);
+    $operation->refresh();
     $operation->forceFill([
         'status' => 'submitted',
         'provider_reference' => 'provider-ref-known',
@@ -442,7 +459,8 @@ test('provider completion without a provider reference cannot mark conversions p
 
     if ($reconcile) {
         $payout->forceFill(['status' => ProcessingPayout::class])->save();
-        $operation->forceFill(['status' => 'unknown', 'lease_expires_at' => null])->save();
+        claimProcessPayoutRoute($payout);
+        $operation->refresh()->forceFill(['status' => 'unknown', 'lease_expires_at' => null])->save();
         $processor->shouldReceive('getStatus')->once()->andReturn(new PayoutStatusResult('completed'));
         $processor->shouldNotReceive('process');
     } else {
@@ -465,6 +483,8 @@ test('conflicting or missing provider lookup cannot settle or resubmit a known p
     $payout = createProcessPayout($affiliate);
     $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
     $payout->forceFill(['status' => ProcessingPayout::class, 'external_reference' => 'original-reference'])->save();
+    claimProcessPayoutRoute($payout);
+    $operation->refresh();
     $operation->forceFill([
         'status' => 'submitted',
         'provider_reference' => 'original-reference',

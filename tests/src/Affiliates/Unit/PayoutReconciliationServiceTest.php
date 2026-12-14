@@ -432,7 +432,7 @@ describe('PayoutReconciliationQueries', function (): void {
             ]);
             $operation?->update(['affiliate_payout_id' => $payout->id]);
 
-            $audit = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD');
+            $audit = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD', 'test-payer');
 
             expect($audit['paid_out_minor'])->toBe(0)
                 ->and($audit['pending_payouts_minor'])->toBe(0)
@@ -457,7 +457,7 @@ describe('PayoutReconciliationQueries', function (): void {
                 'payee_id' => $alternatePayee ? $payee->id : $payout->payee_id,
             ]);
 
-            $audit = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD');
+            $audit = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD', 'test-payer');
 
             expect($audit[$complete ? 'paid_out_minor' : 'pending_payouts_minor'])->toBe(10000)
                 ->and($audit['expected_available_minor'])->toBe(0)
@@ -478,7 +478,7 @@ describe('PayoutReconciliationQueries', function (): void {
             $conversion->update(['affiliate_payout_id' => $payout->id]);
 
             app(UpdatePayoutStatus::class)->handle($payout, CompletedPayout::value());
-            $audit = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD');
+            $audit = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD', 'test-payer');
 
             expect($audit['paid_out_minor'])->toBe(0)
                 ->and($audit['completed_payout_conversions_minor'])->toBe(10000)
@@ -493,7 +493,7 @@ describe('PayoutReconciliationQueries', function (): void {
 
             app(UpdatePayoutStatus::class)->handle($payout, CompletedPayout::value());
 
-            $audit = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD');
+            $audit = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD', 'test-payer');
 
             expect($conversion->fresh()->status->equals(PaidConversion::class))->toBeTrue()
                 ->and($audit['approved_commissions_minor'])->toBe(0)
@@ -511,7 +511,7 @@ describe('PayoutReconciliationQueries', function (): void {
             app(UpdatePayoutStatus::class)->handle($payout, FailedPayout::value());
             app(UpdatePayoutStatus::class)->handle($payout, FailedPayout::value());
 
-            $audit = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD');
+            $audit = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD', 'test-payer');
 
             expect($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue()
                 ->and($conversion->fresh()->affiliate_payout_id)->toBeNull()
@@ -524,7 +524,7 @@ describe('PayoutReconciliationQueries', function (): void {
             $conversion = reconciliationAuditConversion($this->affiliate);
             markReconciliationConversionPaidDirectly($conversion);
 
-            $audit = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD');
+            $audit = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD', 'test-payer');
 
             expect($conversion->fresh()->affiliate_payout_id)->toBeNull()
                 ->and($audit['completed_payout_conversions_minor'])->toBe(0)
@@ -541,7 +541,7 @@ describe('PayoutReconciliationQueries', function (): void {
 
             app(ReverseAffiliateConversion::class)->handle($conversion->fresh(), 'refund');
 
-            $audit = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD');
+            $audit = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD', 'test-payer');
 
             expect($conversion->fresh()->reversed_at)->not->toBeNull()
                 ->and($audit['completed_payout_conversions_minor'])->toBe(0)
@@ -557,7 +557,7 @@ describe('PayoutReconciliationQueries', function (): void {
 
             app(ReverseAffiliateConversion::class)->handle($conversion->fresh(), 'refund');
 
-            $audit = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD');
+            $audit = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD', 'test-payer');
 
             expect($audit['direct_paid_clawbacks_minor'])->toBe(10000)
                 ->and($audit['expected_available_minor'])->toBe(-10000)
@@ -582,7 +582,7 @@ describe('PayoutReconciliationQueries', function (): void {
                 'available_minor' => 5000,
             ]);
 
-            $result = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD');
+            $result = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD', 'test-payer');
 
             expect($result)->toHaveKeys([
                 'affiliate_id',
@@ -603,7 +603,7 @@ describe('PayoutReconciliationQueries', function (): void {
         });
 
         test('handles affiliate without balance', function (): void {
-            $result = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD');
+            $result = $this->service->auditAffiliateBalance((string) $this->affiliate->getKey(), 'USD', 'test-payer');
 
             expect($result['actual_available_minor'])->toBe(0);
         });

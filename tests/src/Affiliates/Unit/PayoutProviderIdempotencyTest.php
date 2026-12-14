@@ -29,7 +29,7 @@ function createProviderPayout(PayoutMethodType $type, array $details, int $amoun
         'currency' => 'USD',
     ]);
 
-    AffiliatePayoutMethod::query()->create([
+    $method = AffiliatePayoutMethod::query()->create([
         'affiliate_id' => $affiliate->id,
         'type' => $type,
         'details' => $details,
@@ -40,6 +40,9 @@ function createProviderPayout(PayoutMethodType $type, array $details, int $amoun
         'affiliate_id' => $affiliate->id,
         'operation_key' => 'provider:' . uniqid(),
         'status' => 'submitting',
+        'provider_method_type' => $type->value,
+        'provider_route_reference' => 'single-payer',
+        'provider_method_fingerprint' => hash('sha256', json_encode([$method->getKey(), $method->details], JSON_THROW_ON_ERROR)),
         'amount_minor' => $amountMinor,
         'currency' => 'USD',
         'claimed_at' => now(),

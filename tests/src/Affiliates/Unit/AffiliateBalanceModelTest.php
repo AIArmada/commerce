@@ -247,11 +247,11 @@ it('exposes immutable currency balances through the conversions reader', functio
     ]);
 
     $reader = app(BalanceReader::class);
-    $snapshot = $reader->find((string) $affiliate->getKey(), 'usd');
+    $snapshot = $reader->find((string) $affiliate->getKey(), 'usd', 'test-payer');
 
     expect($snapshot)->toBeInstanceOf(BalanceSnapshot::class)
         ->and($snapshot->availableMinor)->toBe(2500)
-        ->and($reader->find((string) $affiliate->getKey(), 'MYR'))->toBeNull()
+        ->and($reader->find((string) $affiliate->getKey(), 'MYR', 'test-payer'))->toBeNull()
         ->and($reader->canRequestPayout((string) $affiliate->getKey(), 'USD'))->toBeTrue();
 });
 

@@ -84,7 +84,7 @@ test('allocation skips other currencies and zero commissions before the payable 
 
     f05InsertConversions($affiliate, $specs, $base);
 
-    $operation = app(ClaimScheduledPayout::class)->handle((string) $affiliate->id, 5_000, 'USD');
+    $operation = app(ClaimScheduledPayout::class)->handle((string) $affiliate->id, 5_000, 'test-payer', 'USD');
 
     expect($operation?->amount_minor)->toBe(6_000)
         ->and($operation?->payout?->conversion_count)->toBe(2)
@@ -102,7 +102,7 @@ test('allocation stops at the first unfundable conversion and excludes later che
         [1_000, 'USD'],
     ], $base);
 
-    $operation = app(ClaimScheduledPayout::class)->handle((string) $affiliate->id, 5_000, 'USD');
+    $operation = app(ClaimScheduledPayout::class)->handle((string) $affiliate->id, 5_000, 'test-payer', 'USD');
 
     $linked = AffiliateConversion::query()
         ->where('affiliate_id', $affiliate->id)
@@ -125,9 +125,9 @@ test('allocation normalizes commission currency case', function (): void {
     ], $base);
 
     $claim = app(ClaimScheduledPayout::class);
-    expect($claim->isEligibleSnapshot((string) $affiliate->id, 5_000, 'USD'))->toBeTrue();
+    expect($claim->isEligibleSnapshot((string) $affiliate->id, 5_000, 'test-payer', 'USD'))->toBeTrue();
 
-    $operation = $claim->handle((string) $affiliate->id, 5_000, 'USD');
+    $operation = $claim->handle((string) $affiliate->id, 5_000, 'test-payer', 'USD');
 
     expect($operation?->amount_minor)->toBe(6_000)
         ->and($balance->refresh()->available_minor)->toBe(4_000)
@@ -154,7 +154,7 @@ test('allocation hydrates at most one batch when the prefix breaks early', funct
     });
 
     try {
-        $operation = app(ClaimScheduledPayout::class)->handle((string) $affiliate->id, 5_000, 'USD');
+        $operation = app(ClaimScheduledPayout::class)->handle((string) $affiliate->id, 5_000, 'test-payer', 'USD');
     } finally {
         $counting = false;
     }
@@ -188,7 +188,7 @@ test('allocation pages large scans in fixed-size batches', function (): void {
     });
 
     try {
-        app(ClaimScheduledPayout::class)->isEligibleSnapshot((string) $affiliate->id, 5_000, 'USD');
+        app(ClaimScheduledPayout::class)->isEligibleSnapshot((string) $affiliate->id, 5_000, 'test-payer', 'USD');
     } finally {
         $listening = false;
     }
@@ -206,8 +206,8 @@ test('direct scheduled claims reject paused and deactivated affiliates without r
 
         $claim = app(ClaimScheduledPayout::class);
 
-        expect($claim->isEligibleSnapshot((string) $affiliate->id, 5_000, 'USD'))->toBeFalse()
-            ->and($claim->handle((string) $affiliate->id, 5_000, 'USD'))->toBeNull()
+        expect($claim->isEligibleSnapshot((string) $affiliate->id, 5_000, 'test-payer', 'USD'))->toBeFalse()
+            ->and($claim->handle((string) $affiliate->id, 5_000, 'test-payer', 'USD'))->toBeNull()
             ->and($balance->refresh()->available_minor)->toBe(10_000)
             ->and(AffiliateConversion::query()->where('affiliate_id', $affiliate->id)->whereNotNull('affiliate_payout_id')->count())->toBe(0);
     }
@@ -233,7 +233,7 @@ test('cancelled scheduled payout writes roll back the claim and permit an exact 
     });
 
     $claim = app(ClaimScheduledPayout::class);
-    expect(fn () => $claim->handle((string) $affiliate->id, 5_000, 'USD'))->toThrow(LogicException::class)
+    expect(fn () => $claim->handle((string) $affiliate->id, 5_000, 'test-payer', 'USD'))->toThrow(LogicException::class)
         ->and($balance->refresh()->available_minor)->toBe(10_000)
         ->and($balance->payout_sequence)->toBe(0)
         ->and(AffiliatePayoutOperation::query()->where('affiliate_id', $affiliate->id)->count())->toBe(0)
@@ -241,7 +241,7 @@ test('cancelled scheduled payout writes roll back the claim and permit an exact 
         ->and(AffiliateConversion::query()->where('affiliate_id', $affiliate->id)->whereNotNull('affiliate_payout_id')->count())->toBe(0);
 
     $cancel = false;
-    $operation = $claim->handle((string) $affiliate->id, 5_000, 'USD');
+    $operation = $claim->handle((string) $affiliate->id, 5_000, 'test-payer', 'USD');
 
     expect($operation?->status)->toBe('reserved')
         ->and($operation?->amount_minor)->toBe(6_000)
