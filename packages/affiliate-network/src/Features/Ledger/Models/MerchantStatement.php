@@ -160,6 +160,12 @@ class MerchantStatement extends Model implements Auditable
                 throw new LogicException('Merchant credit note must equal authorized allocations.');
             }
 
+            if ($statement->status === SettlementStatus::Void && $previous !== SettlementStatus::Void
+                && ($statement->credit_applied_minor !== 0 || $statement->credit_allocated_minor !== 0
+                    || $statement->appliedCredits()->withoutOwnerScope()->exists() || $statement->allocatedCredits()->withoutOwnerScope()->exists())) {
+                throw new LogicException('Merchant statements with allocated credits cannot be voided.');
+            }
+
             if ($statement->status === SettlementStatus::CreditSettled && $previous !== SettlementStatus::CreditSettled
                 && ($previous !== SettlementStatus::Issued || ! $statement->hasConfirmedCreditSettlement())) {
                 throw new LogicException('Credit settlement requires issued terms and authorized allocations.');

@@ -12,8 +12,8 @@ use AIArmada\Affiliates\Features\Conversions\States\QualifiedConversion;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use Carbon\CarbonImmutable;
-use LogicException;
 use Illuminate\Support\Str;
+use LogicException;
 
 final readonly class ProcessConversionMaturity implements ConversionMaturity
 {
