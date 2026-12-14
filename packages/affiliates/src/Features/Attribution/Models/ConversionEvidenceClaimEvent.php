@@ -27,6 +27,7 @@ use LogicException;
  * @property int|null $verified_revenue_minor
  * @property string|null $verified_evidence_hash
  * @property CarbonImmutable|null $appeal_deadline
+ * @property CarbonImmutable $created_at
  */
 final class ConversionEvidenceClaimEvent extends Model
 {
@@ -64,6 +65,7 @@ final class ConversionEvidenceClaimEvent extends Model
             'version' => 'integer',
             'verified_revenue_minor' => 'integer',
             'appeal_deadline' => 'immutable_datetime',
+            'created_at' => 'immutable_datetime',
         ];
     }
 

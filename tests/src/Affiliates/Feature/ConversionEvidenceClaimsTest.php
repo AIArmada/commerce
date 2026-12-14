@@ -8,9 +8,11 @@ use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaims;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 it('keeps customer evidence and merchant assertions separate from independent corroboration and financial posting', function (): void {
     OwnerContext::withOwner(null, function (): void {
@@ -29,7 +31,12 @@ it('keeps customer evidence and merchant assertions separate from independent co
 
         $claim = $submit();
         expect($claim->status)->toBe('pending')
+            ->and($claim->actorReference)->toBe('customer-1')
+            ->and($claim->evidenceReference)->toBe('receipt-1')
             ->and($submit()->id)->toBe($claim->id);
+
+        expect(fn () => $claims->submit('merchant-1', 'invoice-1', 'service_paid', 5001, 'MYR', 'receipt-1', 'submission-1', $deadline))->toThrow(InvalidArgumentException::class);
+        expect(fn () => $claims->read('merchant-2', $claim->id))->toThrow(ModelNotFoundException::class);
 
         expect(fn () => $claims->transition('merchant-1', $claim->id, ConversionEvidenceClaimAction::Reject, 'self-review', 1, reasonCode: 'invalid', appealDeadline: $deadline))->toThrow(AuthorizationException::class);
 
@@ -41,6 +48,7 @@ it('keeps customer evidence and merchant assertions separate from independent co
         expect(fn () => $claims->transition('merchant-1', $claim->id, ConversionEvidenceClaimAction::Reject, 'merchant-review', 2, reasonCode: 'invalid', appealDeadline: $deadline))->toThrow(AuthorizationException::class);
 
         $actor = 'independent-reviewer';
+        expect(fn () => $claims->transition('merchant-1', $claim->id, ConversionEvidenceClaimAction::RequestEvidence, 'stale', 1, reasonCode: 'need_receipt'))->toThrow(InvalidArgumentException::class);
         expect(fn () => $claims->transition('merchant-1', $claim->id, ConversionEvidenceClaimAction::Corroborate, 'review', 2, reasonCode: 'verified', appealDeadline: $deadline))->toThrow(AuthorizationException::class);
 
         $verifier = Mockery::mock(MerchantEventEvidenceVerifier::class);
@@ -57,7 +65,36 @@ it('keeps customer evidence and merchant assertions separate from independent co
         $actor = 'customer-1';
         $appeal = $claims->transition('merchant-1', $claim->id, ConversionEvidenceClaimAction::Appeal, 'appeal', 3, 'receipt-2', 'amount_disputed');
         expect($appeal->status)->toBe('appealed')
+            ->and($submit()->version)->toBe(1)
             ->and($claims->history('merchant-1', $claim->id))->toHaveCount(4)
+            ->and($claims->history('merchant-1', $claim->id)[2]->actorReference)->toBe('independent-reviewer')
+            ->and($claims->history('merchant-1', $claim->id)[2]->reasonCode)->toBe('verified')
             ->and(AffiliateConversion::query()->count())->toBe(0);
+    });
+});
+
+it('does not expose global or another owner evidence through a permitted merchant scope', function (): void {
+    config()->set('affiliates.owner.enabled', true);
+    config()->set('affiliates.owner.include_global', true);
+    $ownerA = User::factory()->create();
+    $ownerB = User::factory()->create();
+    $access = Mockery::mock(ConversionEvidenceClaimAccess::class);
+    $access->shouldReceive('actorReference')->andReturn('customer-1');
+    app()->instance(ConversionEvidenceClaimAccess::class, $access);
+    $claims = app(ConversionEvidenceClaims::class);
+    $deadline = CarbonImmutable::now()->addDay();
+    $submit = fn () => $claims->submit('merchant-1', 'invoice-1', 'service_paid', 5000, 'MYR', 'receipt-1', 'submission-1', $deadline);
+
+    $global = OwnerContext::withOwner(null, $submit);
+    $ownedA = OwnerContext::withOwner($ownerA, $submit);
+    $ownedB = OwnerContext::withOwner($ownerB, $submit);
+
+    expect($ownedA->id)->not->toBe($global->id)
+        ->and($ownedA->id)->not->toBe($ownedB->id);
+
+    OwnerContext::withOwner($ownerB, function () use ($claims, $global, $ownedA, $ownedB): void {
+        expect(fn () => $claims->read('merchant-1', $ownedA->id))->toThrow(ModelNotFoundException::class);
+        expect(fn () => $claims->history('merchant-1', $global->id))->toThrow(ModelNotFoundException::class);
+        expect($claims->read('merchant-1', $ownedB->id)->id)->toBe($ownedB->id);
     });
 });

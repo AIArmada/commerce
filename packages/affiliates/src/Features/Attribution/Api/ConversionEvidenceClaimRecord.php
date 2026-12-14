@@ -21,5 +21,10 @@ final readonly class ConversionEvidenceClaimRecord
         public ?CarbonImmutable $appealDeadline,
         public ?int $verifiedRevenueMinor,
         public ?string $verifiedEvidenceHash,
+        public string $action,
+        public string $actorReference,
+        public ?string $evidenceReference,
+        public ?string $reasonCode,
+        public CarbonImmutable $recordedAt,
     ) {}
 }

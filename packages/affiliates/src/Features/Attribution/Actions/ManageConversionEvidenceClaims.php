@@ -70,7 +70,9 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
                 $this->append($claim, 1, 'submit', $key, $terms, $actor, 'pending', $evidenceReference);
             }
 
-            return $this->record($claim, $this->latest($claim));
+            $submission = $this->events($claim)->where('version', 1)->firstOrFail();
+
+            return $this->record($claim, $submission);
         });
     }
 
@@ -94,6 +96,11 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
     {
         $claim = $this->find($scopeReference, $claimId);
         $actor = $this->actor($scopeReference, $action->value, $claim->claimant_reference);
+
+        if ($expectedVersion < 1) {
+            throw new InvalidArgumentException('Claim version must be positive.');
+        }
+
         $this->reference($actionReference);
         if ($evidenceReference !== null) {
             $this->reference($evidenceReference);
@@ -109,7 +116,7 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
         $verifiedHash = null;
 
         if ($action === ConversionEvidenceClaimAction::Corroborate && ! $this->events($claim)->where('action_reference', $key)->exists()) {
-            if ($actor === $claim->claimant_reference || ! app()->bound(MerchantEventEvidenceVerifier::class)) {
+            if ($actor === $claim->claimant_reference || $this->events($claim)->where('actor_reference', $actor)->whereIn('action', ['merchant_confirm', 'merchant_dispute'])->exists() || ! app()->bound(MerchantEventEvidenceVerifier::class)) {
                 throw new AuthorizationException('Independent evidence review is unavailable.');
             }
 
@@ -242,7 +249,25 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
 
     private function record(ConversionEvidenceClaim $claim, ConversionEvidenceClaimEvent $event): ConversionEvidenceClaimRecord
     {
-        return new ConversionEvidenceClaimRecord($claim->id, $claim->scope_reference, $claim->external_reference, $claim->event_type, $claim->reported_minor, $claim->currency, $event->status, $event->version, $claim->response_deadline, $event->appeal_deadline, $event->verified_revenue_minor, $event->verified_evidence_hash);
+        return new ConversionEvidenceClaimRecord(
+            $claim->id,
+            $claim->scope_reference,
+            $claim->external_reference,
+            $claim->event_type,
+            $claim->reported_minor,
+            $claim->currency,
+            $event->status,
+            $event->version,
+            $claim->response_deadline,
+            $event->appeal_deadline,
+            $event->verified_revenue_minor,
+            $event->verified_evidence_hash,
+            $event->action,
+            $event->actor_reference,
+            $event->evidence_reference,
+            $event->reason_code,
+            $event->created_at,
+        );
     }
 
     private function latest(ConversionEvidenceClaim $claim): ConversionEvidenceClaimEvent
