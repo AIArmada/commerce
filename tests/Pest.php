@@ -10,6 +10,7 @@ if (! class_exists('Facades\\Livewire\\Features\\SupportFileUploads\\GenerateSig
 
 use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\Affiliates\Contracts\PayoutSettlementVerifier;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Enums\ProgramStatus;
@@ -63,6 +64,7 @@ use AIArmada\Commerce\Tests\Promotions\PromotionsTestCase;
 use AIArmada\Commerce\Tests\Rewards\RewardsTestCase;
 use AIArmada\Commerce\Tests\Seating\SeatingTestCase;
 use AIArmada\Commerce\Tests\Shipping\ShippingTestCase;
+use AIArmada\Commerce\Tests\Support\FixturePayoutSettlementVerifier;
 use AIArmada\Commerce\Tests\Support\LazyDefaultOwnerResolver;
 use AIArmada\Commerce\Tests\Tax\TaxContainerTestCase;
 use AIArmada\Commerce\Tests\Tax\TaxTestCase;
@@ -309,8 +311,17 @@ pest()->extend(AffiliatesTestCase::class)->in(
 
 pest()->extend(AffiliatesEngineTestCase::class)->in('src/Affiliates/Engine');
 
-pest()->in('src/Affiliates/Feature', 'src/Affiliates/Unit', 'src/Affiliates/Integration', 'src/Affiliates/Engine', 'src/FilamentAffiliates', 'src/AffiliateNetwork', 'src/FilamentAffiliateNetwork', 'src/AffiliateCashPosting', 'src/Rewards')->beforeEach(function (): void {
-    app()->instance(\AIArmada\Affiliates\Contracts\PayoutSettlementVerifier::class, new \AIArmada\Commerce\Tests\Support\FixturePayoutSettlementVerifier);
+pest()->in(
+    'src/Affiliates/Feature/PayoutCompletionGuardsTest.php',
+    'src/Affiliates/Feature/PayoutReconciliationLeaseTest.php',
+    'src/Affiliates/Unit/PayoutHomogeneityTest.php',
+    'src/Affiliates/Unit/PayoutReconciliationServiceTest.php',
+    'src/Affiliates/Unit/PayoutStatusGateTest.php',
+    'src/Affiliates/Unit/RegressionTest.php',
+    'src/FilamentAffiliates/Unit/AffiliatePayoutsTableTest.php',
+    'src/FilamentAffiliates/Unit/CreateAffiliatePayoutPageTest.php',
+)->beforeEach(function (): void {
+    app()->instance(PayoutSettlementVerifier::class, new FixturePayoutSettlementVerifier);
 });
 
 pest()->extend(FilamentAffiliateNetworkTestCase::class)->in('src/FilamentAffiliateNetwork');

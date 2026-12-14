@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Contracts\PayoutSettlementVerifier;
+use AIArmada\Affiliates\Data\PayoutSettlementSubject;
+use AIArmada\Affiliates\Data\VerifiedPayoutSettlement;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Exceptions\PayoutCompletionBlockedException;
 use AIArmada\Affiliates\Features\Conversions\Actions\ApplyConversionAccounting;
@@ -30,6 +33,7 @@ use AIArmada\Affiliates\States\Active;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentAffiliates\Features\Conversions\EntryPoints\Filament\Resources\AffiliateConversionResource\Tables\AffiliateConversionsTable;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -805,7 +809,7 @@ test('a cancelled payout completion write preserves the reservation for retry', 
 
 
 test('an operator assertion cannot settle a native payout without independent evidence', function (): void {
-    app()->forgetInstance(\AIArmada\Affiliates\Contracts\PayoutSettlementVerifier::class);
+    app()->forgetInstance(PayoutSettlementVerifier::class);
 
     $affiliate = createCompletionGuardAffiliate();
     $conversion = recordCompletionGuardConversion($affiliate);
@@ -833,4 +837,40 @@ test('verified native payout settlement records immutable evidence and rejects i
         ->and($conversion->fresh()->status->equals(PaidConversion::class))->toBeTrue()
         ->and(fn (): bool => $completed->forceFill(['settlement_confirmation_key' => null])->save())
         ->toThrow(LogicException::class, 'settlement evidence is immutable');
+});
+
+test('native settlement rejects proof of a stale obligation snapshot', function (): void {
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+    $verifier = Mockery::mock(PayoutSettlementVerifier::class);
+    $verifier->shouldReceive('verify')->once()->andReturnUsing(function (PayoutSettlementSubject $subject, string $outcome, ?string $reference) use ($payout): VerifiedPayoutSettlement {
+        DB::table($payout->getTable())->where('id', $payout->id)->update(['external_reference' => 'changed-after-verification']);
+
+        return new VerifiedPayoutSettlement($subject, $outcome, 'fixture', 'verified-tx', $reference ?? 'verified-reference', CarbonImmutable::now());
+    });
+    app()->instance(PayoutSettlementVerifier::class, $verifier);
+
+    expect(fn (): object => app(UpdatePayoutStatus::class)->handle($payout, 'completed'))
+        ->toThrow(PayoutCompletionBlockedException::class, 'Independent payout settlement evidence')
+        ->and($payout->fresh()->status->equals(PendingPayout::class))->toBeTrue()
+        ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue();
+});
+
+test('the same independent transaction cannot settle two payouts', function (): void {
+    $affiliate = createCompletionGuardAffiliate();
+    $first = recordCompletionGuardConversion($affiliate);
+    $second = recordCompletionGuardConversion($affiliate);
+    $payoutA = app(CreatePayout::class)->handle([$first->id]);
+    $payoutB = app(CreatePayout::class)->handle([$second->id]);
+    $verifier = Mockery::mock(PayoutSettlementVerifier::class);
+    $verifier->shouldReceive('verify')->twice()->andReturnUsing(fn (PayoutSettlementSubject $subject, string $outcome, ?string $reference): VerifiedPayoutSettlement => new VerifiedPayoutSettlement($subject, $outcome, 'fixture', 'same-transaction', $reference ?? 'verified-reference', CarbonImmutable::now()));
+    app()->instance(PayoutSettlementVerifier::class, $verifier);
+
+    app(UpdatePayoutStatus::class)->handle($payoutA, 'completed');
+
+    expect(fn (): object => app(UpdatePayoutStatus::class)->handle($payoutB, 'completed'))
+        ->toThrow(PayoutCompletionBlockedException::class, 'already allocated')
+        ->and($first->fresh()->status->equals(PaidConversion::class))->toBeTrue()
+        ->and($second->fresh()->status->equals(ApprovedConversion::class))->toBeTrue();
 });

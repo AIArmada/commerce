@@ -168,3 +168,7 @@ Asset links in admin tables, the creative portal, and joined program details com
 Affiliate forms and tables expose the public handle. Link creation offers Short
 and Branded styles and a campaign name; the issued tracking URL is read-only on
 edit. Core validation enforces handle policy and uniqueness beyond the UI.
+
+### Verify payout settlement
+
+The payout row action **Verify Settlement** invokes the native Affiliates settlement verifier. Supply an optional payment lookup reference for externally reported outcomes; a previously recorded provider reference is reused when present. The action does not mark a payout paid based on a reference or operator confirmation alone. An unresolved provider lease or missing independent evidence prevents completion. The payout detail page displays the legal payer, provider reference and independently recorded evidence when available.

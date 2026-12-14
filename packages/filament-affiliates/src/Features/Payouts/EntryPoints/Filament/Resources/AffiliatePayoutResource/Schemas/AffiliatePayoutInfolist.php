@@ -46,6 +46,15 @@ final class AffiliatePayoutInfolist
                         TextEntry::make('paid_at')->label('Paid')->dateTime(),
                     ]),
                 ]),
+            Section::make('Settlement evidence')
+                ->schema([
+                    TextEntry::make('payer_reference')->label('Legal payer'),
+                    TextEntry::make('external_reference')->label('Provider reference')->placeholder('Not recorded'),
+                    TextEntry::make('settlement_evidence.provider')->label('Independent verifier provider')->placeholder('Not recorded'),
+                    TextEntry::make('settlement_evidence.reference')->label('Verified lookup reference')->placeholder('Not recorded'),
+                    TextEntry::make('settlement_evidence.confirmed_at')->label('Confirmed at')->dateTime()->placeholder('Not recorded'),
+                ])
+                ->columns(2),
             Section::make('Metadata')
                 ->schema([
                     KeyValueEntry::make('metadata')

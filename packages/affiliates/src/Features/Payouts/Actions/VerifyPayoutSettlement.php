@@ -24,6 +24,7 @@ final class VerifyPayoutSettlement
         $operation = PayoutOperationQuery::forPayout($payout, $payout->owner)->first();
 
         if (! PayoutOperationQuery::matchesPayout($payout, $operation)
+            || ($payout->external_reference !== null && $operation?->provider_reference !== null && $payout->external_reference !== $operation->provider_reference)
             || ! $payout->status->canTransitionTo(PayoutStatus::resolveStateClassFor($outcome, $payout))
             || $operation?->lease_expires_at?->isFuture()) {
             return null;
@@ -34,7 +35,8 @@ final class VerifyPayoutSettlement
 
     public function record(AffiliatePayout $payout, ?AffiliatePayoutOperation $operation, ?VerifiedPayoutSettlement $proof, string $outcome, ?string $reference): void
     {
-        if ($proof === null || ! $proof->matches($this->subject($payout, $operation), $outcome, $reference)) {
+        if ($proof === null || ! $proof->matches($this->subject($payout, $operation), $outcome, $reference)
+            || ($payout->external_reference !== null && $operation?->provider_reference !== null && $payout->external_reference !== $operation->provider_reference)) {
             throw new PayoutCompletionBlockedException('Independent payout settlement evidence matching the current obligation is required.');
         }
 
@@ -47,7 +49,8 @@ final class VerifyPayoutSettlement
         $payout->forceFill([
             'settlement_confirmation_key' => $proof->key(),
             'settlement_evidence' => [
-                'subject' => $proof->subject->fingerprint(),
+                'subject_fingerprint' => $proof->subject->fingerprint(),
+                'subject' => get_object_vars($proof->subject),
                 'outcome' => $proof->outcome,
                 'provider' => $proof->provider,
                 'transaction_id' => $proof->transactionId,
