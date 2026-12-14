@@ -155,6 +155,7 @@ it('preserves an outstanding independent evidence request when a merchant respon
         expect($requested->status)->toBe('evidence_requested');
 
         $actor = 'merchant';
+        expect(fn () => $claims->transition('merchant-1', $claim->id, ConversionEvidenceClaimAction::MerchantConfirm, 'confirm', 2, 'merchant-receipt', appealDeadline: CarbonImmutable::now()->addDay()))->toThrow(InvalidArgumentException::class);
         $confirmed = $claims->transition('merchant-1', $claim->id, ConversionEvidenceClaimAction::MerchantConfirm, 'confirm', 2, 'merchant-receipt');
         expect($confirmed->status)->toBe('evidence_requested')
             ->and($confirmed->action)->toBe('merchant_confirm');

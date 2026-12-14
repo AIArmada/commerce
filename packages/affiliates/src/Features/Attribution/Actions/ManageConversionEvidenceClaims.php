@@ -233,16 +233,16 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
             throw new InvalidArgumentException('Merchant response requires evidence within the response period.');
         }
 
-        if ($merchant && $current->status === 'evidence_requested') {
-            return 'evidence_requested';
-        }
-
         if (in_array($action, [ConversionEvidenceClaimAction::Corroborate, ConversionEvidenceClaimAction::Reject], true)) {
             if ($deadline === null || $deadline <= $now || $reason === null || ($action === ConversionEvidenceClaimAction::Corroborate && $verifiedHash === null)) {
                 throw new InvalidArgumentException('Resolution requires a reason, future appeal deadline and independent evidence for corroboration.');
             }
         } elseif ($deadline !== null) {
             throw new InvalidArgumentException('Only a resolution may set an appeal deadline.');
+        }
+
+        if ($merchant && in_array($current->status, ['evidence_requested', 'appealed'], true)) {
+            return $current->status;
         }
 
         if ($action === ConversionEvidenceClaimAction::ProvideEvidence && ($current->status !== 'evidence_requested' || $evidence === null)) {
