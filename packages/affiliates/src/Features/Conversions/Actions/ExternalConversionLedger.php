@@ -8,10 +8,16 @@ use AIArmada\Affiliates\Contracts\MerchantLedger;
 use AIArmada\Affiliates\Data\ExternalConversion;
 use AIArmada\Affiliates\Data\PostedConversion;
 use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
+use AIArmada\Affiliates\Features\Attribution\Api\AttributionConversionReader;
+use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
+use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityClaims;
 use AIArmada\Affiliates\Features\Attribution\Api\PromotionCodeAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
+use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
+use AIArmada\Affiliates\Features\Commissions\Api\CommissionSchedule;
 use AIArmada\Affiliates\Features\Conversions\Api\AcceptedExternalConversionAuthorization;
+use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
@@ -22,10 +28,12 @@ use AIArmada\Affiliates\Features\Fraud\Api\FraudApi;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,7 +48,7 @@ use RuntimeException;
  * the row, runs fraud and accounting, and emits the conversion event.
  * Posting is idempotent on (source, source scope, external reference, event type).
  */
-final readonly class ExternalConversionLedger implements MerchantLedger
+final readonly class ExternalConversionLedger implements MerchantLedger, VerifiedServicePosting
 {
     /** @var list<string> */
     private const ACTIVE_POSTING_STATUSES = ['pending', 'approved', 'qualified', 'paid'];
@@ -52,7 +60,139 @@ final readonly class ExternalConversionLedger implements MerchantLedger
         private VoidAffiliateConversion $void,
     ) {}
 
+    public function postVerifiedService(string $scopeReference, string $externalReference, string $eventType): PostedConversion
+    {
+        foreach ([$scopeReference, $externalReference] as $reference) {
+            if ($reference === '' || $reference !== mb_trim($reference) || mb_strlen($reference) > 120 || str_contains($reference, "\0")) {
+                throw new InvalidArgumentException('Verified service posting requires bounded commercial references.');
+            }
+        }
+
+        if (! in_array($eventType, ['service_paid', 'invoice_line_paid', 'deposit_paid', 'installment_paid', 'milestone_paid'], true)
+            || ! app()->bound(MerchantEventEvidenceVerifier::class)) {
+            throw new InvalidArgumentException('Verified service posting requires a supported paid event and independent source verifier.');
+        }
+
+        $evidence = app(MerchantEventEvidenceVerifier::class)->verify($scopeReference, $externalReference, $eventType);
+
+        if ($evidence === null || $evidence->scopeReference !== $scopeReference || $evidence->externalReference !== $externalReference
+            || $evidence->eventType !== $eventType || $evidence->revenueMinor <= 0 || $evidence->engineAttributionId === null
+            || $evidence->engineTouchAt === null || $evidence->engineTouchAt > $evidence->occurredAt
+            || $evidence->occurredAt > CarbonImmutable::now() || $evidence->localOrderId !== null
+            || $evidence->networkClickId !== null || $evidence->redemptionReference !== null
+            || mb_trim($evidence->provider) === '' || mb_trim($evidence->providerEventId) === ''
+            || preg_match('/^[A-Z]{3}$/D', $evidence->currency) !== 1) {
+            throw new InvalidArgumentException('Service posting requires independently verified engine-only attribution and payment terms.');
+        }
+
+        $evidence->assertAllocation();
+        $attributionId = $evidence->engineAttributionId;
+        $engineTouch = $evidence->engineTouchAt;
+        $owner = OwnerContext::resolveConfigured(OwnerScopeConfigFactory::fromConfig('affiliates.owner'));
+        OwnerContext::assertResolvedOrExplicitGlobal($owner);
+
+        $connection = (new AffiliateConversion)->getConnection();
+        $connectionIdentity = spl_object_id($connection);
+
+        return $connection->transaction(function () use ($evidence, $owner, $connectionIdentity, $attributionId, $engineTouch): PostedConversion {
+            $attribution = app(AttributionConversionReader::class)->forOutcome($attributionId, $connectionIdentity);
+            $profile = app(AffiliateProfileReader::class)->lock($attribution->affiliateId, $connectionIdentity);
+
+            if ($profile === null || $attribution->ownerType !== $owner?->getMorphClass()
+                || $attribution->ownerId !== ($owner === null ? null : (string) $owner->getKey())
+                || $profile->reference->ownerType !== $attribution->ownerType || $profile->reference->ownerId !== $attribution->ownerId
+                || $attribution->lastReferredAt === null || ! $attribution->lastReferredAt->equalTo($engineTouch)
+                || $attribution->affiliateProgramId === null) {
+                throw new InvalidArgumentException('Verified service attribution does not match the canonical affiliate and merchant context.');
+            }
+
+            $claims = app(MerchantEventIdentityClaims::class);
+            $claims->assertOrClaim($evidence);
+            $claims->bindPosting($evidence, 'engine', $connectionIdentity);
+
+            $existing = $this->queryPosted(VerifiedServicePosting::SOURCE, $evidence->scopeReference, $evidence->externalReference, $evidence->eventType)->first();
+
+            if ($existing !== null) {
+                if ($existing->affiliate_id !== $attribution->affiliateId || $existing->affiliate_program_id !== $attribution->affiliateProgramId
+                    || $existing->owner_type !== $attribution->ownerType || $existing->owner_id !== $attribution->ownerId
+                    || $existing->source_ref !== $evidence->identityKey()
+                    || ($existing->metadata['verified_service_terms'] ?? null) !== $evidence->identityTermsHash()) {
+                    throw new InvalidArgumentException('Verified service posting conflicts with an existing obligation.');
+                }
+
+                return self::toPostedConversion($existing);
+            }
+
+            if (! $profile->commercial || ! $profile->canBeAttributed) {
+                throw new InvalidArgumentException('Service posting requires an attributable commercial affiliate.');
+            }
+
+            $programs = app(ProgramReferenceReader::class);
+            $programId = $attribution->affiliateProgramId;
+            $terms = $programs->commissionTerms($programId, $connectionIdentity, $evidence->occurredAt);
+            $membership = app(ProgramMembershipReader::class)->lockForEligibility($attribution->affiliateId, $programId, $connectionIdentity);
+
+            if (! $programs->existsForOwner($programId, $attribution->ownerType, $attribution->ownerId, $connectionIdentity)
+                || ! $terms->active || $terms->currency !== $evidence->currency || $membership === null || ! $membership->active
+                || $membership->approvedAt === null || CarbonImmutable::parse($membership->approvedAt) > $evidence->occurredAt) {
+                throw new InvalidArgumentException('Service posting requires an active matching program and approved membership.');
+            }
+
+            $context = [
+                'program_id' => $programId,
+                'event_type' => $evidence->eventType,
+                'subject_type' => $attribution->subjectType,
+                'subject_key' => $attribution->subjectKey,
+            ];
+
+            if ($attribution->subjectType === 'product') {
+                $context['product_id'] = $attribution->subjectKey;
+            } elseif ($attribution->subjectType === 'category') {
+                $context['category_id'] = $attribution->subjectKey;
+            }
+
+            $calculation = app(CommissionRuleCalculation::class)->calculate($attribution->affiliateId, $evidence->revenueMinor, $context, $evidence->occurredAt);
+            $schedule = $calculation->metadata['schedule'] ?? null;
+
+            if (! is_array($schedule)) {
+                throw new RuntimeException('Verified service commission calculation did not return accepted terms.');
+            }
+
+            return $this->post(new ExternalConversion(
+                source: VerifiedServicePosting::SOURCE,
+                sourceScope: $evidence->scopeReference,
+                sourceRef: $evidence->identityKey(),
+                affiliateId: $attribution->affiliateId,
+                revenueMinor: $evidence->revenueMinor,
+                currency: $evidence->currency,
+                externalReference: $evidence->externalReference,
+                commissionMinor: $calculation->finalCommissionMinor,
+                occurredAt: $evidence->occurredAt,
+                metadata: [
+                    'subject_type' => $attribution->subjectType ?? 'service',
+                    'verified_service_terms' => $evidence->identityTermsHash(),
+                    'verified_service_attribution' => $attribution->id,
+                    'verified_service_provider' => $evidence->provider,
+                    'verified_service_provider_event_id' => $evidence->providerEventId,
+                    'verified_service_schedule' => CommissionSchedule::fromArray($schedule)->toArray(),
+                ],
+                eventType: $evidence->eventType,
+                programId: $programId,
+                affiliateLinkId: $attribution->affiliateLinkId,
+            )) ?? throw new RuntimeException('Verified service conversion could not be posted.');
+        }, attempts: 3);
+    }
+
     public function postExternalConversion(ExternalConversion $draft): ?PostedConversion
+    {
+        if ($draft->source === VerifiedServicePosting::SOURCE) {
+            throw new InvalidArgumentException('Verified service events must use the canonical independently verified posting API.');
+        }
+
+        return $this->post($draft);
+    }
+
+    private function post(ExternalConversion $draft): ?PostedConversion
     {
         if ($draft->participationGrantId !== null && $draft->acceptedLegId === null) {
             throw new InvalidArgumentException('Accepted external participation requires both grant and obligation identities.');

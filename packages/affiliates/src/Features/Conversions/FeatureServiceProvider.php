@@ -40,6 +40,7 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(Api\PayoutReservation::class, Actions\ReservePayoutFunds::class);
         $app->bind(Api\PayoutConversionSettlement::class, Actions\SettlePayoutConversions::class);
         $app->scoped(MerchantLedger::class, Actions\ExternalConversionLedger::class);
+        $app->bind(Api\VerifiedServicePosting::class, Actions\ExternalConversionLedger::class);
     }
 
     public function boot(): void

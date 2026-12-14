@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Conversions\Models;
 use AIArmada\Affiliates\Data\AffiliateConversionData;
 use AIArmada\Affiliates\Data\CommissionPayerContext;
 use AIArmada\Affiliates\Exceptions\OpenPayoutReservationException;
+use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
@@ -227,6 +228,20 @@ class AffiliateConversion extends Model
     protected static function booted(): void
     {
         static::updating(function (self $conversion): void {
+            if ($conversion->getOriginal('origin') === VerifiedServicePosting::SOURCE && $conversion->getOriginal('conversion_type') === 'external') {
+                if ($conversion->isDirty(['affiliate_id', 'affiliate_program_id', 'affiliate_link_id', 'source_scope', 'source_ref', 'external_reference', 'event_type', 'origin', 'conversion_type', 'idempotency_key', 'owner_id', 'owner_type', 'occurred_at', 'value_minor', 'subtotal_minor', 'commission_minor', 'commission_currency'])) {
+                    throw new LogicException('Verified service posting identity and original financial terms are immutable.');
+                }
+
+                $original = $conversion->getOriginal('metadata');
+
+                foreach (['verified_service_terms', 'verified_service_attribution', 'verified_service_provider', 'verified_service_provider_event_id', 'verified_service_schedule'] as $key) {
+                    if (($conversion->metadata[$key] ?? null) !== ($original[$key] ?? null)) {
+                        throw new LogicException('Verified service evidence and accepted commission schedule are immutable.');
+                    }
+                }
+            }
+
             if ($conversion->isDirty('payer_reference')) {
                 throw new LogicException('Conversion legal payer is immutable.');
             }
