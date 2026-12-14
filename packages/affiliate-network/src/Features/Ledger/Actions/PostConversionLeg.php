@@ -320,7 +320,7 @@ final class PostConversionLeg
                 ];
 
                 if (in_array($effectiveStatus, [LegStatus::Pending, LegStatus::Posted], true)) {
-                    $this->funding->execute($offerId, $affiliateId, $siteId, $commission, $payout, $occurredAt, spl_object_id($connection));
+                    $this->funding->execute($offerId, $affiliateId, $siteId, $commission, $payout, $resolvedCurrency, $occurredAt, spl_object_id($connection));
                 }
 
                 $created = NetworkConversionLeg::create($attributes);

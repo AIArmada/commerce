@@ -122,6 +122,7 @@ final class ConfirmConversionLeg
                 $siteId,
                 $locked->commission_minor,
                 $locked->payout_minor,
+                $locked->commission_currency,
                 $occurredAt,
                 spl_object_id($connection),
             );

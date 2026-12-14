@@ -18,13 +18,17 @@ final readonly class ReserveConversionFunding
         private CheckOfferCaps $caps,
     ) {}
 
-    public function execute(string $offerId, string $affiliateId, string $siteId, int $commissionMinor, int $payoutMinor, CarbonImmutable $occurredAt, int $connectionIdentity): void
+    public function execute(string $offerId, string $affiliateId, string $siteId, int $commissionMinor, int $payoutMinor, string $commissionCurrency, CarbonImmutable $occurredAt, int $connectionIdentity): void
     {
         $offer = $this->catalog->lockOfferUnscoped($offerId, $connectionIdentity);
         $site = $this->sites->lockSiteUnscoped($siteId, $connectionIdentity);
 
         if ($offer === null || $offer->siteId !== $siteId || $site === null || ! $site->isVerified()) {
             throw new InvalidArgumentException('Commercial funding requires a verified merchant site and matching offer.');
+        }
+
+        if ($commissionMinor !== 0 && $site->budgetCurrency !== null && mb_strtoupper($site->budgetCurrency) !== $commissionCurrency) {
+            throw new InvalidArgumentException('Commission currency does not match merchant funding currency.');
         }
 
         $this->caps->check($offerId, $affiliateId, $payoutMinor, $occurredAt, $commissionMinor);
@@ -40,13 +44,17 @@ final readonly class ReserveConversionFunding
         $this->sites->adjustPrepaidBalance($siteId, -$commissionMinor);
     }
 
-    public function adjust(string $offerId, string $siteId, int $commissionDelta, int $payoutDelta, CarbonImmutable $at, int $connectionIdentity): void
+    public function adjust(string $offerId, string $siteId, int $commissionDelta, int $payoutDelta, string $commissionCurrency, CarbonImmutable $at, int $connectionIdentity): void
     {
         $offer = $this->catalog->lockOfferUnscoped($offerId, $connectionIdentity);
         $site = $this->sites->lockSiteUnscoped($siteId, $connectionIdentity);
 
         if ($offer === null || $offer->siteId !== $siteId || $site === null) {
             throw new InvalidArgumentException('Commercial adjustment requires an existing merchant site and matching offer.');
+        }
+
+        if ($commissionDelta !== 0 && $site->budgetCurrency !== null && mb_strtoupper($site->budgetCurrency) !== $commissionCurrency) {
+            throw new InvalidArgumentException('Commission currency does not match merchant funding currency.');
         }
 
         if ($commissionDelta > 0 || $payoutDelta > 0) {

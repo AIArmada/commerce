@@ -185,6 +185,7 @@ final class AdjustConversionLeg
                 $original->site_id ?? throw new InvalidArgumentException('Commercial adjustment requires a merchant site.'),
                 $deltaCommission,
                 $deltaPayout,
+                $original->commission_currency,
                 $occurredAt,
                 spl_object_id($connection),
             );

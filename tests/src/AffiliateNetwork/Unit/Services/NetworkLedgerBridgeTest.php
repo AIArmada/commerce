@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
 use AIArmada\AffiliateNetwork\Events\MerchantStatementIssued;
@@ -583,6 +584,44 @@ describe('network ledger bridge', function (): void {
         app(VoidAffiliateConversion::class)->handle($conversion->fresh(), 'merchant cancellation');
 
         expect($leg->fresh()->status)->toBe(LegStatus::Reversed);
+    });
+
+    test('missing creator reversal receipt rolls back the commercial reversal', function (): void {
+        $leg = recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-MISSING-REVERSAL');
+        $ledger = app(NetworkLedger::class);
+        $missing = mock(NetworkLedger::class);
+        $missing->shouldReceive('voidPosting')->once()->andReturnNull();
+        app()->instance(NetworkLedger::class, $missing);
+
+        expect(fn () => app(ReverseConversionLeg::class)->execute($leg->id, 'refund'))
+            ->toThrow(RuntimeException::class, 'Merchant ledger failed to reverse the fulfilled conversion.')
+            ->and($leg->fresh()->status)->toBe(LegStatus::Posted)
+            ->and(NetworkConversionLeg::query()->where('parent_leg_id', $leg->id)->count())->toBe(0)
+            ->and($this->link->fresh()->conversions)->toBe(1);
+
+        app()->instance(NetworkLedger::class, $ledger);
+        app(ReverseConversionLeg::class)->execute($leg->id, 'refund');
+
+        expect($leg->fresh()->status)->toBe(LegStatus::Reversed);
+    });
+
+    test('corrections cannot credit or debit a different merchant funding currency', function (): void {
+        $this->site->update(['prepaid_balance_minor' => 5000, 'budget_currency' => 'USD']);
+        $leg = recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-FUNDING-CURRENCY');
+        $this->site->update(['budget_currency' => 'MYR']);
+
+        expect(fn () => app(AdjustConversionLeg::class)->execute($leg->id, 'REFUND', -4000, 'partial refund', newCommissionMinor: 600, commissionEvidenceReference: 'EVID-FX'))
+            ->toThrow(InvalidArgumentException::class, 'Commission currency does not match merchant funding currency.')
+            ->and(fn () => app(ReverseConversionLeg::class)->execute($leg->id, 'refund'))
+            ->toThrow(InvalidArgumentException::class, 'Commission currency does not match merchant funding currency.')
+            ->and($leg->fresh()->status)->toBe(LegStatus::Posted)
+            ->and(NetworkConversionLeg::query()->where('parent_leg_id', $leg->id)->count())->toBe(0)
+            ->and($this->site->fresh()->prepaid_balance_minor)->toBe(4000);
+
+        $this->site->update(['budget_currency' => 'USD']);
+        app(ReverseConversionLeg::class)->execute($leg->id, 'refund');
+
+        expect($this->site->fresh()->prepaid_balance_minor)->toBe(5000);
     });
 
     test('merchant void mirrors a non-paid network posting reversal', function (): void {

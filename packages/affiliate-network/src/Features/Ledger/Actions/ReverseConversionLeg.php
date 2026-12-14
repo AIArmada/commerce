@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 
-use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
@@ -13,6 +12,7 @@ use AIArmada\AffiliateNetwork\Events\ConversionReversed;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLegOwnerQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
@@ -24,7 +24,7 @@ final class ReverseConversionLeg
     public function __construct(
         private readonly SitesApi $sites,
         private readonly AttributionApi $attribution,
-        private readonly AffiliateIdentityResolver $identities,
+        private readonly ResolveLegOwnerQuery $owners,
         private readonly ?NetworkLedger $ledger = null,
     ) {}
 
@@ -35,10 +35,7 @@ final class ReverseConversionLeg
             ->whereKey($legId)
             ->firstOrFail();
 
-        $identity = $this->identities->find((string) $preview->affiliate_id);
-        $owner = $identity === null
-            ? null
-            : OwnerContext::fromTypeAndId($identity->ownerType, $identity->ownerId);
+        $owner = $this->owners->forLeg($preview);
 
         return OwnerContext::withOwner($owner, fn (): NetworkConversionLeg => $this->reverse($legId, $reason, $sourceCorrection, $remote));
     }
@@ -154,10 +151,14 @@ final class ReverseConversionLeg
                 $this->attribution->recordLinkCounters((string) $locked->link_id, -$netRevenue, -1);
             }
 
-            $site = $locked->site_id === null ? null : $this->sites->findByIdUnscoped((string) $locked->site_id);
+            $site = $locked->site_id === null ? null : $this->sites->lockSiteUnscoped($locked->site_id, spl_object_id($locked->getConnection()));
 
             if ($site !== null && $site->prepaidBalanceMinor !== null && $netCommission > 0) {
-                $this->sites->adjustPrepaidBalance((string) $site->id, $netCommission);
+                if ($site->budgetCurrency !== null && mb_strtoupper($site->budgetCurrency) !== $locked->commission_currency) {
+                    throw new InvalidArgumentException('Commission currency does not match merchant funding currency.');
+                }
+
+                $this->sites->adjustPrepaidBalance($site->id, $netCommission);
             }
 
             $this->voidLedgerPosting($locked, $reason);
@@ -190,6 +191,16 @@ final class ReverseConversionLeg
 
         $siteId = $leg->site_id ?? throw new InvalidArgumentException('A commercial event requires a merchant site.');
 
-        $ledger->voidPosting($siteId, (string) $leg->external_reference, $reason, (string) $leg->event_type);
+        $posted = $ledger->voidPosting($siteId, $leg->external_reference, $reason, $leg->event_type);
+
+        if ($leg->fulfilled_at !== null) {
+            $receipt = $leg->metadata['fulfilled'] ?? null;
+
+            if ($posted === null || ! is_array($receipt) || ($receipt['reference'] ?? null) !== $posted->id
+                || $posted->commissionMinor !== $leg->payout_minor || $posted->commissionCurrency !== $leg->commission_currency
+                || ! in_array($posted->status, ['rejected', 'reversed'], true)) {
+                throw new RuntimeException('Merchant ledger failed to reverse the fulfilled conversion.');
+            }
+        }
     }
 }
