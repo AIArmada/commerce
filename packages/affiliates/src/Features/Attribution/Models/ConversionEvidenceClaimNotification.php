@@ -58,7 +58,7 @@ final class ConversionEvidenceClaimNotification extends Model
     protected static function booted(): void
     {
         static::updating(static function (self $notification): void {
-            if ($notification->isDirty(['event_id', 'claim_id', 'owner_type', 'owner_id', 'scope_reference', 'version', 'action', 'status'])
+            if ($notification->isDirty(['id', 'event_id', 'claim_id', 'owner_type', 'owner_id', 'scope_reference', 'version', 'action', 'status'])
                 || ($notification->getOriginal('acknowledged_at') !== null && $notification->isDirty('acknowledged_at'))) {
                 throw new LogicException('Claim notification identity and acknowledgment are immutable.');
             }

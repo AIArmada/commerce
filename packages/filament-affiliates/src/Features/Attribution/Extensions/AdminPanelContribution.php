@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\FilamentAffiliates\Features\Attribution\Extensions;
 
 use AIArmada\FilamentAffiliates\Contracts\AdminPanelContribution as ContributionContract;
+use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Pages\ConversionEvidenceReviewPage;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateLinkResource;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateTouchpointResource;
 
@@ -25,7 +26,7 @@ final class AdminPanelContribution implements ContributionContract
 
     public function pages(array $features): array
     {
-        return [];
+        return ($features['attribution'] ?? false) ? [ConversionEvidenceReviewPage::class] : [];
     }
 
     public function widgets(array $features): array
