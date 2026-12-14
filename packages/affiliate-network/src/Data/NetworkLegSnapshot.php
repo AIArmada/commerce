@@ -40,5 +40,6 @@ final readonly class NetworkLegSnapshot
         public ?string $subId3,
         public array $metadata = [],
         public ?CarbonImmutable $occurredAt = null,
+        public ?string $managedProgramId = null,
     ) {}
 }

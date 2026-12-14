@@ -18,6 +18,7 @@ use AIArmada\Affiliates\Features\Fraud\Api\FraudApi;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -83,6 +84,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
         $attributes = [
             'idempotency_key' => $idempotencyKey,
             'affiliate_id' => $reference->id,
+            'affiliate_program_id' => $draft->programId,
             'affiliate_code' => $affiliate->code,
             'source_ref' => $draft->sourceRef,
             'subject_type' => $draft->metadata['subject_type'] ?? 'external_order',
@@ -108,6 +110,12 @@ final readonly class ExternalConversionLedger implements MerchantLedger
 
             if ($current === null || ! $current->reference->matches($reference)) {
                 throw new RuntimeException('External conversion affiliate identity or owner changed.');
+            }
+
+            if (is_string($attributes['affiliate_program_id'])) {
+                $programs = app(ProgramReferenceReader::class);
+                $programs->assertSharedConnection(spl_object_id($connection));
+                $programs->assertReadable($attributes['affiliate_program_id']);
             }
 
             $attributes['affiliate_code'] = $current->code;
@@ -237,6 +245,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             $adjustment = $this->createIdempotent([
                 'idempotency_key' => $key,
                 'affiliate_id' => $locked->affiliate_id,
+                'affiliate_program_id' => $locked->affiliate_program_id,
                 'affiliate_code' => $locked->affiliate_code,
                 'parent_conversion_id' => $locked->getKey(),
                 'conversion_type' => 'adjustment',
@@ -359,7 +368,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             throw new InvalidArgumentException('External conversion occurrence time conflicts with an existing posting.');
         }
 
-        foreach (['origin', 'source_ref', 'external_reference', 'affiliate_id', 'conversion_type', 'event_type', 'owner_type', 'owner_id', 'value_minor', 'commission_minor', 'commission_currency'] as $field) {
+        foreach (['origin', 'source_ref', 'external_reference', 'affiliate_id', 'affiliate_program_id', 'conversion_type', 'event_type', 'owner_type', 'owner_id', 'value_minor', 'commission_minor', 'commission_currency'] as $field) {
             if ((string) $conversion->getAttribute($field) !== (string) $attributes[$field]) {
                 throw new InvalidArgumentException('External conversion idempotency key conflicts with an existing posting.');
             }

@@ -9,6 +9,7 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLegOwnerQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
+use AIArmada\AffiliateNetwork\Platform\AffiliateProfileGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
@@ -22,6 +23,7 @@ final class ConfirmConversionLeg
         private readonly ResolveLegOwnerQuery $owners,
         private readonly ReserveConversionFunding $funding,
         private readonly ResolveManagedCommission $managed,
+        private readonly AffiliateProfileGuard $profiles,
     ) {}
 
     /**
@@ -40,6 +42,7 @@ final class ConfirmConversionLeg
         $connection = $leg->getConnection();
 
         return $connection->transaction(function () use ($leg, $decisionMetadata, $connection): NetworkConversionLeg {
+            $this->profiles->lockForWrite($leg->affiliate_id, spl_object_id($connection));
             $locked = NetworkConversionLeg::query()
                 ->withoutGlobalScopes()
                 ->whereKey($leg->getKey())
@@ -61,7 +64,11 @@ final class ConfirmConversionLeg
                 throw new InvalidArgumentException('Conversion confirmation requires a merchant site.');
             }
 
-            if ($offer?->managedProgramId !== null) {
+            if ($offer === null || $offer->managedProgramId !== $locked->managed_program_id) {
+                throw new InvalidArgumentException('The conversion program authority no longer matches its offer.');
+            }
+
+            if ($locked->managed_program_id !== null) {
                 if ($site === null) {
                     throw new InvalidArgumentException('Managed conversion requires a merchant site.');
                 }
@@ -118,7 +125,7 @@ final class ConfirmConversionLeg
             }
 
             return $locked;
-        });
+        }, attempts: 3);
     }
 
     private function lockingDays(?int $offerLockingDays, ?int $siteLockingDays): int

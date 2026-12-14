@@ -16,6 +16,7 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->foreignUuid('link_id')->nullable()->index();
             $table->foreignUuid('offer_id')->index();
+            $table->uuid('managed_program_id')->nullable()->index();
             $table->foreignUuid('site_id')->nullable()->index();
             $table->string('affiliate_id')->index();
             $table->string('link_code', 64)->nullable();

@@ -61,8 +61,14 @@ final readonly class ReadLinkConversions implements LinkConversionReader
             $query->where('owner_type', $affiliate->ownerType)->where('owner_id', $affiliate->ownerId);
         }
 
-        $query->where(function (Builder $query) use ($links, $attributions): void {
-            $query->whereIn('affiliate_link_id', $links)->orWhereIn('affiliate_attribution_id', $attributions);
+        $query->where(function (Builder $query) use ($programId, $links, $attributions): void {
+            $query->where('affiliate_program_id', $programId)
+                ->orWhere(function (Builder $linked) use ($links, $attributions): void {
+                    $linked->whereNull('affiliate_program_id')
+                        ->where(function (Builder $reference) use ($links, $attributions): void {
+                            $reference->whereIn('affiliate_link_id', $links)->orWhereIn('affiliate_attribution_id', $attributions);
+                        });
+                });
         });
 
         if ($since !== null) {

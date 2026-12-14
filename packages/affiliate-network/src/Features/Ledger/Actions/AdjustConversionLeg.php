@@ -120,6 +120,7 @@ final class AdjustConversionLeg
             $adjustment = NetworkConversionLeg::create([
                 'link_id' => $original->link_id,
                 'offer_id' => $original->offer_id,
+                'managed_program_id' => $original->managed_program_id,
                 'site_id' => $original->site_id,
                 'affiliate_id' => $original->affiliate_id,
                 'link_code' => $original->link_code,

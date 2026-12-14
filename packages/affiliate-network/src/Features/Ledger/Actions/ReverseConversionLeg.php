@@ -87,6 +87,7 @@ final class ReverseConversionLeg
             $companion = NetworkConversionLeg::create([
                 'link_id' => $locked->link_id,
                 'offer_id' => $locked->offer_id,
+                'managed_program_id' => $locked->managed_program_id,
                 'site_id' => $locked->site_id,
                 'affiliate_id' => $locked->affiliate_id,
                 'link_code' => $locked->link_code,

@@ -99,7 +99,10 @@ final class PostConversionLeg
                 $pricingCurrency = $this->pricingCurrency($offer, $site?->budgetCurrency);
                 $resolvedCurrency = mb_strtoupper((string) ($currency ?? $pricingCurrency ?? config('affiliate-network.currency.default', 'MYR')));
 
-                if ($offer->managedProgramId !== null) {
+                if ($offer->managedProgramId !== null && $status === LegStatus::Superseded) {
+                    $commission = $feeBp = $fee = $payout = 0;
+                    $tierRateBp = $tierMinVolume = null;
+                } elseif ($offer->managedProgramId !== null) {
                     if ($site === null) {
                         throw new InvalidArgumentException('Managed conversion requires a merchant site.');
                     }
@@ -141,6 +144,7 @@ final class PostConversionLeg
                 $attributes = [
                     'link_id' => $linkId,
                     'offer_id' => $offerId,
+                    'managed_program_id' => $offer->managedProgramId,
                     'site_id' => $siteId,
                     'affiliate_id' => $affiliateId,
                     'link_code' => $linkCode,

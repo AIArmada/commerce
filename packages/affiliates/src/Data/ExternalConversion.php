@@ -26,5 +26,6 @@ final readonly class ExternalConversion
         /** @var array<string, mixed> */
         public array $metadata = [],
         public string $eventType = 'purchase',
+        public ?string $programId = null,
     ) {}
 }

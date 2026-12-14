@@ -30,6 +30,7 @@ final class AffiliatesLedgerDriver implements NetworkLedger
             externalReference: $draft->externalReference,
             commissionMinor: $draft->commissionMinor,
             eventType: $draft->eventType,
+            programId: $draft->managedProgramId,
             occurredAt: $draft->occurredAt,
             metadata: array_merge($draft->metadata, [
                 'offer_id' => $draft->offerId,

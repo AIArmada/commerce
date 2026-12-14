@@ -22,6 +22,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property string $id
  * @property string|null $link_id
  * @property string $offer_id
+ * @property string|null $managed_program_id
  * @property string|null $site_id
  * @property string $affiliate_id
  * @property string|null $link_code
@@ -89,6 +90,7 @@ class NetworkConversionLeg extends Model implements Auditable
     protected $fillable = [
         'link_id',
         'offer_id',
+        'managed_program_id',
         'site_id',
         'affiliate_id',
         'link_code',
@@ -178,6 +180,7 @@ class NetworkConversionLeg extends Model implements Auditable
             id: (string) $this->getKey(),
             linkId: $this->link_id,
             offerId: (string) $this->offer_id,
+            managedProgramId: $this->managed_program_id,
             siteId: $this->site_id,
             affiliateId: (string) $this->affiliate_id,
             linkCode: $this->link_code,
