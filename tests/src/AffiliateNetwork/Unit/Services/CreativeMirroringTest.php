@@ -19,9 +19,12 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Actions\SyncSiteOffers;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\UpdateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ConfirmConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
-use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\RecordProvisionalNetworkConversion;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
 use AIArmada\Affiliates\Enums\CommissionRuleType;
 use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Enums\ProgramStatus;
@@ -42,6 +45,9 @@ use AIArmada\Links\Actions\GenerateLinkUrl;
 use AIArmada\Links\Actions\RecordLinkClick;
 use AIArmada\Links\Data\LinkGateContext;
 use AIArmada\Links\Events\LinkClicked;
+use AIArmada\Orders\Events\CommissionAttributionRequired;
+use AIArmada\Orders\Models\Order;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -181,14 +187,29 @@ test('canonical promotion identity is persisted in the native conversion ledger'
     $offer = app(PublishOffer::class)->execute($offer);
     $affiliateId = (string) $this->affiliate->getKey();
     $link = app(CreateOfferLink::class)->execute((string) $offer->getKey(), $affiliateId);
-    $posting = app(PostConversionLeg::class)->execute(
-        (string) $offer->getKey(),
-        $affiliateId,
-        10000,
-        $offer->currency,
-        'CANONICAL-PROMOTION',
-        linkId: (string) $link->getKey(),
-    );
+    config(['affiliate-network.checkout.enabled' => true]);
+    $click = RecordLinkClick::run($link->link, ['user_agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36']);
+    $order = Order::factory()->paid()->create([
+        'order_number' => 'CANONICAL-PROMOTION',
+        'grand_total' => 10000,
+        'currency' => $offer->currency,
+        'metadata' => ['network_attribution' => AttributionCookie::sign([
+            'link_code' => (string) $link->trackedSlug(),
+            'affiliate_id' => $affiliateId,
+            'offer_id' => $offer->id,
+            'site_id' => $this->site->id,
+            'click_id' => $click->id,
+            'clicked_at' => CarbonImmutable::instance($click->occurred_at)->toIso8601String(),
+        ])],
+    ]);
+    app(RecordProvisionalNetworkConversion::class)->handle(new CommissionAttributionRequired($order));
+    $posting = NetworkConversionLeg::query()->sole();
+    $metadata = $order->fresh()->metadata;
+    $metadata['engine_touch_at'] = null;
+    $metadata['attribution_winner'] = 'network';
+    $metadata['attribution_decision_reason'] = 'engine_unattributed';
+    $order->update(['metadata' => $metadata]);
+    $posting = app(ConfirmConversionLeg::class)->execute($posting);
 
     expect($posting->canonical_tracking_link_id)->toBe($link->canonical_tracking_link_id);
     app(FulfillConversionLeg::class)->execute((string) $posting->getKey());

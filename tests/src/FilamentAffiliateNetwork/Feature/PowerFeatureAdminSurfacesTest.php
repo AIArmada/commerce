@@ -266,6 +266,35 @@ describe('structured offer editors', function (): void {
 });
 
 describe('offer form livewire saves', function (): void {
+    test('managed offer edit preserves canonical terms while updating commercial allocation', function (): void {
+        $site = powerFeatureSite();
+        $offer = AffiliateOffer::factory()->forSite($site)->create([
+            'rate_base_bp' => 1200,
+            'cookie_days' => 30,
+            'network_fee_bp' => 100,
+        ]);
+        manageNetworkOffer($offer, powerFeatureAffiliate());
+        $offer->refresh();
+        $original = $offer->only(['managed_program_id', 'site_id', 'source', ...AffiliateOffer::rateBlockColumns(), 'event_rates']);
+
+        Livewire::test(EditAffiliateOffer::class, ['record' => $offer->getRouteKey()])
+            ->assertFormFieldIsDisabled('rate_base_bp')
+            ->assertFormFieldIsDisabled('event_rates')
+            ->assertFormFieldIsDisabled('site_id')
+            ->fillForm([
+                'name' => 'Updated managed offer',
+                'network_fee_bp' => 350,
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $offer->refresh();
+
+        expect($offer->only(array_keys($original)))->toEqual($original)
+            ->and($offer->name)->toBe('Updated managed offer')
+            ->and($offer->network_fee_bp)->toBe(350);
+    });
+
     test('create page preserves event rate keys and defaults a blank locking period', function (): void {
         $site = powerFeatureSite();
 

@@ -44,6 +44,7 @@ final class AffiliateOfferForm
                 Section::make('Offer Details')
                     ->schema([
                         Select::make('site_id')
+                            ->disabled(fn (?AffiliateOffer $record): bool => $record?->managed_program_id !== null)
                             ->label('Site')
                             ->relationship('site', 'name', modifyQueryUsing: self::siteOptions(...))
                             ->required()
@@ -82,9 +83,16 @@ final class AffiliateOfferForm
                     ])
                     ->columns(2),
 
-                Section::make('Commission')
+                Section::make('Commission terms & commercial allocation')
                     ->schema([
+                        TextInput::make('managed_program_id')
+                            ->label('Canonical affiliate program')
+                            ->visible(fn (?AffiliateOffer $record): bool => $record?->managed_program_id !== null)
+                            ->disabled()
+                            ->helperText('Managed commission terms are controlled by the Affiliates program, not the marketplace.'),
+
                         TextInput::make('rate_base_bp')
+                            ->disabled(fn (?AffiliateOffer $record): bool => $record?->managed_program_id !== null)
                             ->label('Base rate (basis points)')
                             ->rule('integer')
                             ->minValue(0)
@@ -92,19 +100,22 @@ final class AffiliateOfferForm
                             ->helperText('Percentage in basis points (1000 = 10%). Leave empty for fixed-only offers.'),
 
                         TextInput::make('rate_fixed_minor')
+                            ->disabled(fn (?AffiliateOffer $record): bool => $record?->managed_program_id !== null)
                             ->label('Fixed amount (minor units)')
                             ->rule('integer')
                             ->minValue(0)
                             ->nullable()
-                            ->helperText('Fixed payout per conversion. Takes precedence for display when set.'),
+                            ->helperText('Externally agreed fixed commission snapshot; actual external commission must be reported by its authority.'),
 
                         TextInput::make('currency')
+                            ->disabled(fn (?AffiliateOffer $record): bool => $record?->managed_program_id !== null)
                             ->length(3)
                             ->alpha()
                             ->nullable()
                             ->placeholder('MYR'),
 
                         TextInput::make('cookie_days')
+                            ->disabled(fn (?AffiliateOffer $record): bool => $record?->managed_program_id !== null)
                             ->label('Cookie Duration (days)')
                             ->rule('integer')
                             ->minValue(0)
@@ -112,6 +123,7 @@ final class AffiliateOfferForm
                             ->placeholder('30'),
 
                         Select::make('source')
+                            ->disabled(fn (?AffiliateOffer $record): bool => $record?->managed_program_id !== null)
                             ->label('Source')
                             ->options(self::sourceOptions())
                             ->default(OfferSource::Manual->value)
@@ -137,6 +149,7 @@ final class AffiliateOfferForm
                             ->helperText('Marketplace take-rate in basis points. Empty uses the configured default.'),
 
                         Repeater::make('volume_tiers')
+                            ->disabled(fn (?AffiliateOffer $record): bool => $record?->managed_program_id !== null)
                             ->label('Volume tiers')
                             ->schema([
                                 TextInput::make('min_volume_minor')
@@ -162,7 +175,7 @@ final class AffiliateOfferForm
                             ->columnSpanFull()
                             ->collapsible()
                             ->defaultItems(0)
-                            ->helperText('Higher-volume affiliates earn these rates once they clear each floor.'),
+                            ->helperText('Advertised volume-based commission terms; the external authority supplies the actual commission.'),
                     ])
                     ->columns(4),
 
@@ -272,6 +285,7 @@ final class AffiliateOfferForm
                 Section::make('Advanced')
                     ->schema([
                         Repeater::make('event_rates')
+                            ->disabled(fn (?AffiliateOffer $record): bool => $record?->managed_program_id !== null)
                             ->label('Event rates')
                             ->schema([
                                 TextInput::make('event_type')
@@ -296,9 +310,10 @@ final class AffiliateOfferForm
                             ->formatStateUsing(fn (mixed $state): array => self::hydrateEventRates($state))
                             ->dehydrateStateUsing(fn (mixed $state): ?array => self::dehydrateEventRates($state))
                             ->mutateDehydratedStateUsing(fn (mixed $state): ?array => self::dehydrateEventRates($state))
-                            ->helperText('Per-event CPA overrides. Leave empty to use the offer rate.'),
+                            ->helperText('Advertised per-event commission terms; the external authority supplies the actual commission.'),
 
                         Repeater::make('active_promotions')
+                            ->disabled(fn (?AffiliateOffer $record): bool => $record?->managed_program_id !== null)
                             ->label('Active promotions')
                             ->schema([
                                 TextInput::make('name')
