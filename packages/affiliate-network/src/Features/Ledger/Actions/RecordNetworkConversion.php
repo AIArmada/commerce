@@ -8,6 +8,7 @@ use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\Fulfillment;
 use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\VerifiedManagedEvent;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedRedemption;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
@@ -54,6 +55,7 @@ final class RecordNetworkConversion
         ?VerifiedManagedRedemption $redemption = null,
         ?string $verifiedClickId = null,
         ?string $localOrderId = null,
+        ?VerifiedManagedEvent $sourceEvidence = null,
     ): NetworkConversionLeg {
         if (mb_trim($externalReference) === '') {
             throw new InvalidArgumentException('Network conversions require a non-empty external reference.');
@@ -87,6 +89,7 @@ final class RecordNetworkConversion
             redemption: $redemption,
             verifiedClickId: $verifiedClickId,
             localOrderId: $localOrderId,
+            sourceEvidence: $sourceEvidence,
         ));
     }
 
@@ -116,6 +119,7 @@ final class RecordNetworkConversion
         ?VerifiedManagedRedemption $redemption,
         ?string $verifiedClickId,
         ?string $localOrderId,
+        ?VerifiedManagedEvent $sourceEvidence,
     ): NetworkConversionLeg {
         $leg = (new NetworkConversionLeg)->getConnection()->transaction(function () use (
             $offerId,
@@ -140,6 +144,7 @@ final class RecordNetworkConversion
             $redemption,
             $verifiedClickId,
             $localOrderId,
+            $sourceEvidence,
         ): NetworkConversionLeg {
             $leg = $this->postConversionLeg->execute(
                 offerId: $offerId,
@@ -164,6 +169,7 @@ final class RecordNetworkConversion
                 redemption: $redemption,
                 verifiedClickId: $verifiedClickId,
                 localOrderId: $localOrderId,
+                sourceEvidence: $sourceEvidence,
             );
 
             if ($linkId !== null && $linkId !== '' && $leg->wasRecentlyCreated) {

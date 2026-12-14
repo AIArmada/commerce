@@ -51,7 +51,7 @@ function postbackRequest(array $payload, ?string $token): Request
         'attribution_decision_reason' => $decision->reason,
     ];
 
-    if (! in_array($payload['external_reference'] ?? '', ['MANAGED-TIE', 'CHECKOUT-LEG-DUPLICATE', 'MISSING-EXTERNAL-EVIDENCE', 'MANAGED-REDEMPTION', 'MANAGED-REDEMPTION-2'], true)) {
+    if (! in_array($payload['external_reference'] ?? '', ['MANAGED-TIE', 'MANAGED-TIE-2', 'CHECKOUT-LEG-DUPLICATE', 'MISSING-EXTERNAL-EVIDENCE', 'MANAGED-REDEMPTION', 'MANAGED-REDEMPTION-2'], true)) {
         $payload += [
             'commission_minor' => (int) round(($payload['revenue_minor'] ?? 0) * 0.15),
             'commission_currency' => 'MYR',
@@ -377,6 +377,18 @@ describe('ReportNetworkConversionController', function (): void {
         );
         $verifier = Mockery::mock(MerchantEventEvidenceVerifier::class);
         $verifier->shouldReceive('verify')->with($site->id, 'MANAGED-TIE', 'purchase')->times(3)->andReturn($evidence);
+        $verifier->shouldReceive('verify')->with($site->id, 'MANAGED-TIE-2', 'purchase')->once()->andReturn(new VerifiedMerchantEvent(
+            provider: $evidence->provider,
+            providerEventId: $evidence->providerEventId,
+            scopeReference: $site->id,
+            externalReference: 'MANAGED-TIE-2',
+            eventType: 'purchase',
+            revenueMinor: 5000,
+            currency: 'MYR',
+            occurredAt: $occurredAt,
+            engineTouchAt: CarbonImmutable::parse($touch),
+            networkClickId: $click->id,
+        ));
         app()->instance(MerchantEventEvidenceVerifier::class, $verifier);
 
         expect(reportConversion([...$payload, 'network_click_id' => $click->id, 'revenue_minor' => 5001], 'site-secret')->getStatusCode())->toBe(422)
@@ -401,8 +413,13 @@ describe('ReportNetworkConversionController', function (): void {
             ])
             ->and(NetworkConversionLeg::query()->sole()->status)->toBe(LegStatus::Superseded)
             ->and(NetworkConversionLeg::query()->sole()->verified_click_id)->toBe($click->id)
+            ->and(NetworkConversionLeg::query()->sole()->source_event_key)->not->toBeNull()
             ->and(NetworkConversionLeg::query()->sole()->metadata['source_event_evidence']['provider_event_id'])->toBe('merchant-event-tie')
             ->and(AffiliateConversion::query()->exists())->toBeFalse();
+
+        expect(reportConversion([...$payload, 'network_click_id' => $click->id], 'site-secret')->getData(true)['duplicate'])->toBeTrue()
+            ->and(reportConversion([...$payload, 'network_click_id' => $click->id, 'external_reference' => 'MANAGED-TIE-2'], 'site-secret')->getStatusCode())->toBe(409)
+            ->and(NetworkConversionLeg::query()->count())->toBe(1);
     });
 
     test('engine wins ties and supersedes the network leg without payable balance or fulfillment', function (): void {

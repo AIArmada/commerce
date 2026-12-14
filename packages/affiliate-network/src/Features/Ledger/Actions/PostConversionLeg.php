@@ -10,6 +10,7 @@ use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Data\RestrictionContext;
+use AIArmada\AffiliateNetwork\Data\VerifiedManagedEvent;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedRedemption;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Exceptions\RestrictionViolatedException;
@@ -63,6 +64,7 @@ final class PostConversionLeg
         ?VerifiedManagedRedemption $redemption = null,
         ?string $verifiedClickId = null,
         ?string $localOrderId = null,
+        ?VerifiedManagedEvent $sourceEvidence = null,
     ): NetworkConversionLeg {
         if ($localOrderId !== null && ($status !== LegStatus::Provisional || $verifiedClickId === null || $occurredAt === null)) {
             throw new InvalidArgumentException('Local checkout requires a provisional conversion with verified click and payment occurrence.');
@@ -84,7 +86,7 @@ final class PostConversionLeg
         $existing = $this->findByIdempotencyKey($idempotencyKey);
 
         if ($existing instanceof NetworkConversionLeg) {
-            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption, $verifiedClickId, $localOrderId);
+            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption, $verifiedClickId, $localOrderId, $sourceEvidence);
 
             return $existing;
         }
@@ -93,7 +95,7 @@ final class PostConversionLeg
         $connection = (new NetworkConversionLeg)->getConnection();
 
         try {
-            $leg = $connection->transaction(function () use ($affiliateId, $connection, $offerId, $idempotencyKey, $siteId, $revenueMinor, $currency, $externalReference, $eventType, $status, $linkId, $couponCode, $linkCode, $subId, $subId2, $subId3, $metadata, $occurredAt, $reportedOccurrence, $country, $channel, $device, $externalCommission, $redemption, $verifiedClickId, $localOrderId): NetworkConversionLeg {
+            $leg = $connection->transaction(function () use ($affiliateId, $connection, $offerId, $idempotencyKey, $siteId, $revenueMinor, $currency, $externalReference, $eventType, $status, $linkId, $couponCode, $linkCode, $subId, $subId2, $subId3, $metadata, $occurredAt, $reportedOccurrence, $country, $channel, $device, $externalCommission, $redemption, $verifiedClickId, $localOrderId, $sourceEvidence): NetworkConversionLeg {
                 $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
                 $offer = $this->catalog->lockOfferUnscoped($offerId, spl_object_id($connection));
 
@@ -110,9 +112,21 @@ final class PostConversionLeg
                 $existing = $this->findByIdempotencyKey($idempotencyKey);
 
                 if ($existing instanceof NetworkConversionLeg) {
-                    $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption, $verifiedClickId, $localOrderId);
+                    $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption, $verifiedClickId, $localOrderId, $sourceEvidence);
 
                     return $existing;
+                }
+
+                if ($sourceEvidence !== null) {
+                    if ($offer->managedProgramId === null || $localOrderId !== null || $reportedOccurrence === null) {
+                        throw new InvalidArgumentException('Source event evidence requires a remote managed conversion.');
+                    }
+
+                    $sourceEvidence->assertMatches($siteId, $externalReference, $eventType, $revenueMinor, $currency, $reportedOccurrence, $verifiedClickId, $redemption?->evidenceReference);
+
+                    if (NetworkConversionLeg::query()->withoutGlobalScopes()->where('source_event_key', $sourceEvidence->key())->exists()) {
+                        throw new InvalidArgumentException('Source event evidence has already been consumed.');
+                    }
                 }
 
                 $canonicalTrackingLinkId = null;
@@ -168,7 +182,11 @@ final class PostConversionLeg
                 $pricingCurrency = $this->pricingCurrency($offer, $site?->budgetCurrency);
                 $resolvedCurrency = mb_strtoupper((string) ($currency ?? $pricingCurrency ?? config('affiliate-network.currency.default', 'MYR')));
 
-                unset($metadata['managed_commission_schedule'], $metadata['external_commission_outcome'], $metadata['fulfilled'], $metadata['unfulfillable'], $metadata['reconciliation_required'], $metadata['adjustment_reference'], $metadata['adjustment_reason'], $metadata['reverses_id'], $metadata['superseded_reason']);
+                unset($metadata['source_event_evidence'], $metadata['managed_commission_schedule'], $metadata['external_commission_outcome'], $metadata['fulfilled'], $metadata['unfulfillable'], $metadata['reconciliation_required'], $metadata['adjustment_reference'], $metadata['adjustment_reason'], $metadata['reverses_id'], $metadata['superseded_reason']);
+
+                if ($sourceEvidence !== null) {
+                    $metadata['source_event_evidence'] = $sourceEvidence->toArray();
+                }
 
                 if ($offer->managedProgramId !== null && $externalCommission !== null) {
                     throw new InvalidArgumentException('Managed programs cannot accept externally supplied commission amounts.');
@@ -233,6 +251,7 @@ final class PostConversionLeg
                     'canonical_tracking_link_id' => $canonicalTrackingLinkId,
                     'verified_click_id' => $verifiedClickId,
                     'local_order_id' => $localOrderId,
+                    'source_event_key' => $sourceEvidence?->key(),
                     'verified_clicked_at' => $verifiedTouch,
                     'canonical_promotion_code_id' => $canonicalPromotionCodeId,
                     'redemption_evidence_key' => $redemption?->key(),
@@ -284,6 +303,10 @@ final class PostConversionLeg
                     throw new InvalidArgumentException('Promotion redemption evidence has already been consumed.', previous: $exception);
                 }
 
+                if ($sourceEvidence !== null && NetworkConversionLeg::query()->withoutGlobalScopes()->where('source_event_key', $sourceEvidence->key())->exists()) {
+                    throw new InvalidArgumentException('Source event evidence has already been consumed.', previous: $exception);
+                }
+
                 if ($localOrderId !== null && NetworkConversionLeg::query()->withoutGlobalScopes()->where('local_order_id', $localOrderId)->exists()) {
                     throw new InvalidArgumentException('Local order is already bound to a different commercial conversion.', previous: $exception);
                 }
@@ -291,7 +314,7 @@ final class PostConversionLeg
                 throw $exception;
             }
 
-            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption, $verifiedClickId, $localOrderId);
+            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption, $verifiedClickId, $localOrderId, $sourceEvidence);
 
             return $existing;
         }
@@ -299,7 +322,7 @@ final class PostConversionLeg
         return $leg;
     }
 
-    private function assertReplayMatches(NetworkConversionLeg $existing, string $affiliateId, string $offerId, ?string $siteId, string $eventType, int $revenueMinor, ?string $currency, ?string $linkId, ?string $couponCode, ?CarbonImmutable $reportedOccurrence, ?ExternalCommissionOutcome $externalCommission, ?VerifiedManagedRedemption $redemption, ?string $verifiedClickId, ?string $localOrderId): void
+    private function assertReplayMatches(NetworkConversionLeg $existing, string $affiliateId, string $offerId, ?string $siteId, string $eventType, int $revenueMinor, ?string $currency, ?string $linkId, ?string $couponCode, ?CarbonImmutable $reportedOccurrence, ?ExternalCommissionOutcome $externalCommission, ?VerifiedManagedRedemption $redemption, ?string $verifiedClickId, ?string $localOrderId, ?VerifiedManagedEvent $sourceEvidence): void
     {
         if ($existing->affiliate_id !== $affiliateId
             || $existing->offer_id !== $offerId
@@ -308,6 +331,7 @@ final class PostConversionLeg
             || $existing->link_id !== $linkId
             || $existing->verified_click_id !== $verifiedClickId
             || ($localOrderId !== null && $existing->local_order_id !== $localOrderId)
+            || ($sourceEvidence !== null && $existing->source_event_key !== $sourceEvidence->key())
             || ($reportedOccurrence !== null && ! $existing->occurred_at->equalTo($reportedOccurrence))
             || $existing->coupon_code !== $couponCode
             || $existing->redemption_evidence_key !== $redemption?->key()

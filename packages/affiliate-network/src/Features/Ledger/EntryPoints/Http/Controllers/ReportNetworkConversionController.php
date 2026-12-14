@@ -270,7 +270,7 @@ final class ReportNetworkConversionController extends Controller
                     $redemption?->evidenceReference,
                 );
 
-                $engineTouchAt = $sourceEvidence['engineTouch'];
+                $engineTouchAt = $sourceEvidence->engineTouchAt;
             }
 
             $decision = $authority->decide(
@@ -282,16 +282,6 @@ final class ReportNetworkConversionController extends Controller
             );
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
-        }
-
-        $metadata = $decision;
-
-        if ($sourceEvidence !== null) {
-            $metadata['source_event_evidence'] = [
-                'provider' => $sourceEvidence['provider'],
-                'provider_event_id' => $sourceEvidence['providerEventId'],
-                'engine_touch_at' => $sourceEvidence['engineTouch']?->toIso8601String(),
-            ];
         }
 
         $status = $decision['attribution_winner'] === 'engine' ? LegStatus::Superseded : LegStatus::Posted;
@@ -315,7 +305,7 @@ final class ReportNetworkConversionController extends Controller
                 subId: $validated['sub_id'] ?? null,
                 subId2: $validated['sub_id_2'] ?? null,
                 subId3: $validated['sub_id_3'] ?? null,
-                metadata: $metadata,
+                metadata: $decision,
                 country: $validated['country'] ?? null,
                 channel: $validated['channel'] ?? null,
                 device: $validated['device'] ?? null,
@@ -323,6 +313,7 @@ final class ReportNetworkConversionController extends Controller
                 externalCommission: $externalCommission,
                 redemption: $redemption,
                 verifiedClickId: $verifiedClickId,
+                sourceEvidence: $sourceEvidence,
             );
         } catch (AffiliateProfileRequired $exception) {
             return response()->json([
