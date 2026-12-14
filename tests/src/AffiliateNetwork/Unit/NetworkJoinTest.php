@@ -74,7 +74,7 @@ describe('network identity join', function (): void {
             ->toThrow(ModelNotFoundException::class);
     });
 
-    test('ledger does not infer a payee from a network user's email', function (): void {
+    test('ledger does not infer a payee from the network account email', function (): void {
         $user = User::factory()->create(['email' => 'linked-' . uniqid() . '@example.com']);
         $affiliate = createTestAffiliate();
         $affiliate->addContactMethod(new ContactMethodData(
