@@ -695,7 +695,6 @@ test('completion refuses a reservation whose operation no longer points to its p
         ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue();
 });
 
-
 test('a cancelled payout reservation write rolls back the operation and funds and can retry', function (string $stage): void {
     $affiliate = createCompletionGuardAffiliate();
     $conversion = recordCompletionGuardConversion($affiliate);
