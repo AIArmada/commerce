@@ -35,14 +35,14 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         private ConversionStatisticsReader $statistics,
     ) {}
 
-    public function quote(string $affiliateId, int $orderAmountMinor, array $context = []): CommissionCalculationResult
+    public function quote(string $affiliateId, int $orderAmountMinor, array $context = [], ?CarbonImmutable $occurredAt = null): CommissionCalculationResult
     {
-        return $this->evaluate($affiliateId, $orderAmountMinor, $context, false);
+        return $this->evaluate($affiliateId, $orderAmountMinor, $context, false, $occurredAt ?? CarbonImmutable::now());
     }
 
-    public function calculate(string $affiliateId, int $orderAmountMinor, array $context = []): CommissionCalculationResult
+    public function calculate(string $affiliateId, int $orderAmountMinor, array $context = [], ?CarbonImmutable $occurredAt = null): CommissionCalculationResult
     {
-        return $this->evaluate($affiliateId, $orderAmountMinor, $context, true);
+        return $this->evaluate($affiliateId, $orderAmountMinor, $context, true, $occurredAt ?? CarbonImmutable::now());
     }
 
     /** @param array<string, mixed> $context */
@@ -51,6 +51,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         int $orderAmountMinor,
         array $context,
         bool $consumePromotions,
+        CarbonImmutable $occurredAt,
     ): CommissionCalculationResult {
         $connection = (new AffiliateCommissionPromotion)->getConnection();
         app(AffiliateAccessGuard::class)->assertConnection(spl_object_id($connection));
@@ -63,16 +64,16 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
 
         $this->statistics->assertConnection(spl_object_id($connection));
 
-        return $connection->transaction(function () use ($affiliateId, $orderAmountMinor, $context, $connection, $consumePromotions): CommissionCalculationResult {
+        return $connection->transaction(function () use ($affiliateId, $orderAmountMinor, $context, $connection, $consumePromotions, $occurredAt): CommissionCalculationResult {
             $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id($connection))
                 ?? throw new ModelNotFoundException('Affiliate not found.');
 
-            return $this->calculateForAffiliate($affiliate, $orderAmountMinor, $context, $consumePromotions);
+            return $this->calculateForAffiliate($affiliate, $orderAmountMinor, $context, $consumePromotions, $occurredAt);
         });
     }
 
     /** @param array<string, mixed> $context */
-    private function calculateForAffiliate(AffiliateProfile $affiliate, int $orderAmountMinor, array $context, bool $consumePromotions): CommissionCalculationResult
+    private function calculateForAffiliate(AffiliateProfile $affiliate, int $orderAmountMinor, array $context, bool $consumePromotions, CarbonImmutable $occurredAt): CommissionCalculationResult
     {
         $context = array_merge($context, [
             'affiliate_id' => $affiliate->reference->id,
@@ -80,13 +81,13 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         ]);
 
         $defaultCommission = $this->defaultCommission($orderAmountMinor, $context);
-        $rules = $this->rules->matchingRules($context);
+        $rules = $this->rules->matchingRules($context, $occurredAt);
 
         $baseCommission = $rules->first()?->calculateCommission($orderAmountMinor) ?? $defaultCommission;
 
-        $volumeBonus = $this->calculateVolumeBonus($affiliate, $orderAmountMinor, $context, $defaultCommission);
+        $volumeBonus = $this->calculateVolumeBonus($affiliate, $orderAmountMinor, $context, $defaultCommission, $occurredAt);
 
-        $promotionBonus = $this->calculatePromotionBonus($affiliate, $baseCommission, $context, $consumePromotions);
+        $promotionBonus = $this->calculatePromotionBonus($affiliate, $baseCommission, $context, $consumePromotions, $occurredAt);
 
         $finalCommission = $this->pricing->clamp($baseCommission + $volumeBonus + $promotionBonus);
 
@@ -98,6 +99,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
             appliedRules: $rules->pluck('id')->all(),
             metadata: [
                 'order_amount_minor' => $orderAmountMinor,
+                'occurred_at' => $occurredAt->toIso8601String(),
                 'context' => $context,
             ]
         );
@@ -123,10 +125,10 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
     /**
      * @return Collection<int, AffiliateCommissionPromotion>
      */
-    private function promotionsForProgram(mixed $programId): Collection
+    private function promotionsForProgram(mixed $programId, CarbonImmutable $occurredAt): Collection
     {
         return AffiliateCommissionPromotion::query()
-            ->active()
+            ->active($occurredAt)
             ->when(
                 $programId,
                 fn (Builder $query) => $query->where(function (Builder $inner) use ($programId): void {
@@ -162,24 +164,24 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
     }
 
     /** @param array<string, mixed> $context */
-    private function calculateVolumeBonus(AffiliateProfile $affiliate, int $orderAmountMinor, array $context, int $defaultCommission): int
+    private function calculateVolumeBonus(AffiliateProfile $affiliate, int $orderAmountMinor, array $context, int $defaultCommission, CarbonImmutable $occurredAt): int
     {
         $programId = $context['program_id'] ?? null;
 
         $reference = $affiliate->currency !== null && mb_trim($affiliate->currency) !== ''
             ? mb_strtoupper(mb_trim($affiliate->currency)) : RevenueVolume::default();
-        $since = CarbonImmutable::now()->startOfMonth();
+        $since = $occurredAt->startOfMonth();
 
         if ($programId !== null && $programId !== '') {
             if (! is_string($programId)) {
                 throw new LogicException('A program ID must be a UUID string.');
             }
 
-            $folded = app(TrackingLinkReader::class)->programVolume($affiliate->reference->id, $programId, $reference, $since)->byCurrency;
+            $folded = app(TrackingLinkReader::class)->programVolume($affiliate->reference->id, $programId, $reference, $since, until: $occurredAt)->byCurrency;
         } else {
             $folded = [];
 
-            foreach ($this->statistics->totals($affiliate->reference->id, $reference, spl_object_id((new AffiliateCommissionPromotion)->getConnection()), $since) as $row) {
+            foreach ($this->statistics->totals($affiliate->reference->id, $reference, spl_object_id((new AffiliateCommissionPromotion)->getConnection()), $since, $occurredAt) as $row) {
                 $folded[$row->currency] = $row->revenueMinor;
             }
         }
@@ -223,17 +225,17 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
     }
 
     /** @param array<string, mixed> $context */
-    private function calculatePromotionBonus(AffiliateProfile $affiliate, int $baseCommission, array $context, bool $consumePromotions): int
+    private function calculatePromotionBonus(AffiliateProfile $affiliate, int $baseCommission, array $context, bool $consumePromotions, CarbonImmutable $occurredAt): int
     {
         $programId = $context['program_id'] ?? null;
 
-        $promotions = $this->promotionsForProgram($programId)
-            ->filter(fn (AffiliateCommissionPromotion $promo) => $promo->appliesToAffiliate($affiliate->reference->id));
+        $promotions = $this->promotionsForProgram($programId, $occurredAt)
+            ->filter(fn (AffiliateCommissionPromotion $promo) => $promo->appliesToAffiliate($affiliate->reference->id, $occurredAt));
 
         $totalBonus = 0;
 
         foreach ($promotions as $promotion) {
-            if (! $consumePromotions || $this->promotionUsage->consume((string) $promotion->getKey())) {
+            if (! $consumePromotions || $this->promotionUsage->consume((string) $promotion->getKey(), $occurredAt)) {
                 $totalBonus += $promotion->calculateBonus($baseCommission);
             }
         }

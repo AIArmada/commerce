@@ -14,5 +14,5 @@ interface TrackingLinkReader
 
     public function latestForDestination(string $affiliateId, string $destination): ?string;
 
-    public function programVolume(string $affiliateId, string $programId, string $fallbackCurrency, ?DateTimeImmutable $since = null, bool $approvedOnly = false): ProgramLinkVolume;
+    public function programVolume(string $affiliateId, string $programId, string $fallbackCurrency, ?DateTimeImmutable $since = null, bool $approvedOnly = false, ?DateTimeImmutable $until = null): ProgramLinkVolume;
 }

@@ -39,7 +39,7 @@ final readonly class ReadLinkConversions implements LinkConversionReader
             })->exists();
     }
 
-    public function programVolume(string $affiliateId, string $programId, string $fallbackCurrency, int $connectionIdentity, ?DateTimeImmutable $since = null, bool $approvedOnly = false): ProgramLinkVolume
+    public function programVolume(string $affiliateId, string $programId, string $fallbackCurrency, int $connectionIdentity, ?DateTimeImmutable $since = null, bool $approvedOnly = false, ?DateTimeImmutable $until = null): ProgramLinkVolume
     {
         $connection = $this->connection($connectionIdentity);
 
@@ -67,6 +67,10 @@ final readonly class ReadLinkConversions implements LinkConversionReader
 
         if ($since !== null) {
             $query->where('occurred_at', '>=', $since);
+        }
+
+        if ($until !== null) {
+            $query->where('occurred_at', '<', $until);
         }
 
         if ($approvedOnly) {

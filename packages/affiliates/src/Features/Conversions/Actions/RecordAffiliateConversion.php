@@ -26,6 +26,7 @@ use AIArmada\Affiliates\Features\Webhooks\Api\WebhookApi;
 use AIArmada\Cart\Cart;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
@@ -384,9 +385,14 @@ final readonly class RecordAffiliateConversion implements CartConversionRecordin
         $programId = $payload['affiliate_program_id'] ?? $attribution?->affiliateProgramId;
 
         if ($programId) {
+            $at = $payload['occurred_at'] ?? null;
+            $occurredAt = $at instanceof DateTimeInterface
+                ? CarbonImmutable::instance($at)
+                : (is_string($at) ? CarbonImmutable::parse($at) : CarbonImmutable::now());
+
             $result = $this->ruleEngine->calculate((string) $affiliate->reference->id, $baseAmount, [
                 'program_id' => $programId,
-            ]);
+            ], $occurredAt);
 
             return $result->finalCommissionMinor;
         }

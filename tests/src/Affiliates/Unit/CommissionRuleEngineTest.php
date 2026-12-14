@@ -14,6 +14,7 @@ use AIArmada\Affiliates\Features\Conversions\States\QualifiedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\States\Active;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 
@@ -65,7 +66,7 @@ test('CommissionRuleCalculation uses neutral revenue for volume tiers', function
         'commission_minor' => 500,
         'commission_currency' => 'USD',
         'status' => QualifiedConversion::class,
-        'occurred_at' => now()->startOfMonth()->addDay(),
+        'occurred_at' => now()->startOfMonth(),
     ]);
 
     $result = $engine->calculate((string) $affiliate->getKey(), 10000);
@@ -192,4 +193,47 @@ test('program quotes use canonical program terms instead of the global default',
 
     expect(fn () => $engine->quote($id, 10000, ['program_id' => (string) Str::uuid()]))
         ->toThrow(ModelNotFoundException::class);
+});
+
+test('late conversion quotes use occurrence-time rules and promotions', function (): void {
+    $affiliate = Affiliate::create([
+        'code' => 'ENGINE-LATE',
+        'name' => 'Late Event Test',
+        'status' => Active::class,
+        'commission_type' => CommissionType::Percentage,
+        'commission_rate' => 1000,
+        'currency' => 'USD',
+    ]);
+
+    $at = CarbonImmutable::now()->subWeek();
+    AffiliateCommissionRule::create([
+        'name' => 'Historical rule',
+        'conditions' => [],
+        'rule_type' => 'product',
+        'commission_type' => 'percentage',
+        'commission_value' => 2500,
+        'is_active' => true,
+        'priority' => 10,
+        'starts_at' => $at->subDay(),
+        'ends_at' => $at->addDay(),
+    ]);
+
+    $promotion = AffiliateCommissionPromotion::create([
+        'name' => 'Historical bonus',
+        'bonus_type' => 'flat',
+        'bonus_value' => 200,
+        'starts_at' => $at->subDay(),
+        'ends_at' => $at->addDay(),
+        'max_uses' => 1,
+        'current_uses' => 0,
+    ]);
+
+    $engine = app(CommissionRuleCalculation::class);
+    $id = (string) $affiliate->getKey();
+
+    expect($engine->quote($id, 10000, occurredAt: $at)->finalCommissionMinor)->toBe(2700)
+        ->and($promotion->fresh()->current_uses)->toBe(0)
+        ->and($engine->calculate($id, 10000, occurredAt: $at)->finalCommissionMinor)->toBe(2700)
+        ->and($promotion->fresh()->current_uses)->toBe(1)
+        ->and($engine->quote($id, 10000)->finalCommissionMinor)->toBe(1000);
 });

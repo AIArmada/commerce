@@ -78,7 +78,7 @@ final readonly class ReadTrackingLinks implements TrackingLinkReader
         return is_string($value) ? $value : null;
     }
 
-    public function programVolume(string $affiliateId, string $programId, string $fallbackCurrency, ?DateTimeImmutable $since = null, bool $approvedOnly = false): ProgramLinkVolume
+    public function programVolume(string $affiliateId, string $programId, string $fallbackCurrency, ?DateTimeImmutable $since = null, bool $approvedOnly = false, ?DateTimeImmutable $until = null): ProgramLinkVolume
     {
         if (! Str::isUuid($affiliateId) || ! Str::isUuid($programId)) {
             return new ProgramLinkVolume(0, []);
@@ -90,6 +90,6 @@ final readonly class ReadTrackingLinks implements TrackingLinkReader
             throw new LogicException('Program link volume requires a shared database connection.');
         }
 
-        return $this->conversions->programVolume($affiliateId, $programId, $fallbackCurrency, spl_object_id($connection), $since, $approvedOnly);
+        return $this->conversions->programVolume($affiliateId, $programId, $fallbackCurrency, spl_object_id($connection), $since, $approvedOnly, $until);
     }
 }
