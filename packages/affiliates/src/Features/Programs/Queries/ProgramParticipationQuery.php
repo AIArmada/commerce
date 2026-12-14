@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\Affiliates\Features\Programs\Queries;
+
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReference;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramParticipationGrant;
+use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
+use LogicException;
+
+final readonly class ProgramParticipationQuery
+{
+    /** @return array{AffiliateProgramParticipationGrant, AffiliateProgram} */
+    public function lockForCreator(AffiliateLifecycleReference $affiliate, string $programId, ProgramParticipationScope $scope, int $connectionIdentity): array
+    {
+        $connection = (new AffiliateProgramParticipationGrant)->getConnection();
+
+        if (spl_object_id($connection) !== $connectionIdentity || $connection !== (new AffiliateProgram)->getConnection() || $connection->transactionLevel() === 0) {
+            throw new LogicException('Program participation requires a shared active transaction.');
+        }
+
+        if ($affiliate->ownerType === null || $affiliate->ownerId === null) {
+            throw new AuthorizationException('Delegated participation requires an owned affiliate.');
+        }
+
+        $program = AffiliateProgram::query()->withoutOwnerScope()->whereKey($programId)->sharedLock()->first();
+
+        if ($program === null || $program->owner_type === null || $program->owner_id === null) {
+            throw new AuthorizationException('Program participation requires an owned program.');
+        }
+
+        $grant = AffiliateProgramParticipationGrant::query()->withoutGlobalScope('program_owner')
+            ->where('program_id', $programId)
+            ->where('affiliate_id', $affiliate->id)
+            ->where('affiliate_owner_type', $affiliate->ownerType)
+            ->where('affiliate_owner_id', $affiliate->ownerId)
+            ->where('scope_reference', $scope->scopeReference)
+            ->where('agreement_reference', $scope->agreementReference)
+            ->where('operator_reference', $scope->operatorReference)
+            ->whereNull('revoked_at')
+            ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', CarbonImmutable::now()))
+            ->sharedLock()->first();
+
+        if ($grant === null) {
+            throw new AuthorizationException('No active grant authorizes this commercial program participation.');
+        }
+
+        return [$grant, $program];
+    }
+}

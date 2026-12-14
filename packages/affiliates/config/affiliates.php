@@ -24,6 +24,7 @@ $tables = [
     'programs' => $tablePrefix . 'programs',
     'program_tiers' => $tablePrefix . 'program_tiers',
     'program_memberships' => $tablePrefix . 'program_memberships',
+    'program_participation_grants' => $tablePrefix . 'program_participation_grants',
     'program_creatives' => $tablePrefix . 'program_creatives',
     'creative_asset_cleanups' => $tablePrefix . 'creative_asset_cleanups',
     'links' => $tablePrefix . 'links',

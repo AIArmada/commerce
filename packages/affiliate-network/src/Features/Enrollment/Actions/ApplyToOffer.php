@@ -244,6 +244,9 @@ final class ApplyToOffer
             $affiliateId,
             $lockedSite->ownerType,
             $lockedSite->ownerId,
+            $lockedSite->id,
+            $lockedOffer->id,
+            $lockedOffer->payoutOperator->value,
             $connectionIdentity,
         ));
     }

@@ -22,6 +22,8 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(Api\MembershipAdministration::class, Actions\AdministerProgramMembership::class);
         $app->bind(Api\MembershipReviewApi::class, Actions\ReviewProgramMembership::class);
         $app->bind(Api\ProgramEnrollment::class, Actions\ManageProgramEnrollment::class);
+        $app->bind(Api\ProgramParticipationAdministration::class, Actions\AdministerProgramParticipation::class);
+        $app->scoped(Support\ProgramParticipationContext::class);
         $app->bind(Api\ProgramMembershipReader::class, Queries\ProgramMembershipQuery::class);
         $app->bind(Api\ProgramJoinReader::class, Queries\ProgramJoinQuery::class);
         $app->bind(Api\ProgramTierManagement::class, Actions\UpgradeProgramTier::class);
