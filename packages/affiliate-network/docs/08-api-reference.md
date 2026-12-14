@@ -91,7 +91,7 @@ new NetworkLegSnapshot(
 );
 ```
 
-Other DTOs: `NetworkConversionDraft`, `NetworkPostedConversion`,
+Other DTOs: `NetworkConversionDraft` (merchant site ID plus separate tracking reference), `NetworkPostedConversion`,
 `CreatorPostbackResponse`, `FulfillmentReceipt`,
 `FulfillmentResult`, `NotificationPayload`, `SiteCatalogEndpoint`,
 `SiteVerificationTarget`.

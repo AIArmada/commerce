@@ -107,11 +107,35 @@ describe('merchant seam', function (): void {
         ]);
         $collision = merchantSeamDraft((string) $affiliate->getKey(), [
             'source' => 'marketplace', 'sourceScope' => 'site-a', 'sourceRef' => 'link-b', 'externalReference' => 'order-a',
+            'occurredAt' => $first->occurredAt,
         ]);
 
         expect($ledger->postExternalConversion($first))->not->toBeNull();
         expect(fn () => $ledger->postExternalConversion($collision))->toThrow(InvalidArgumentException::class);
         expect(AffiliateConversion::query()->count())->toBe(1);
+    });
+
+    test('ledger isolates identical references and event types by merchant scope', function (): void {
+        $affiliate = createTestAffiliate();
+        $ledger = app(MerchantLedger::class);
+        $first = merchantSeamDraft((string) $affiliate->getKey(), [
+            'sourceScope' => 'site-a', 'sourceRef' => 'link-a', 'externalReference' => 'shared-order',
+        ]);
+        $second = merchantSeamDraft((string) $affiliate->getKey(), [
+            'sourceScope' => 'site-b', 'sourceRef' => 'link-b', 'externalReference' => 'shared-order',
+            'occurredAt' => $first->occurredAt,
+        ]);
+
+        $firstPosting = $ledger->postExternalConversion($first);
+        $secondPosting = $ledger->postExternalConversion($second);
+
+        expect($firstPosting)->not->toBeNull()
+            ->and($secondPosting)->not->toBeNull()
+            ->and($firstPosting->id)->not->toBe($secondPosting->id)
+            ->and($ledger->findPosting('marketplace', 'site-a', 'shared-order')?->id)->toBe($firstPosting->id)
+            ->and($ledger->findPosting('marketplace', 'site-b', 'shared-order')?->id)->toBe($secondPosting->id)
+            ->and(AffiliateConversion::query()->where('source_scope', 'site-a')->count())->toBe(1)
+            ->and(AffiliateConversion::query()->where('source_scope', 'site-b')->count())->toBe(1);
     });
 
     test('ledger rolls back the conversion when accounting fails', function (): void {

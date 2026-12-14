@@ -10,7 +10,7 @@ use AIArmada\AffiliateNetwork\Data\NetworkPostedConversion;
 /**
  * Persist network conversions to the system of record for money.
  *
- * Posting is idempotent on (network link or coupon, external reference, event type):
+ * Posting is idempotent on (merchant site, external reference, event type):
  * redeliveries return the existing posting. A null return means the
  * draft references an unknown affiliate and nothing was posted.
  */

@@ -53,7 +53,7 @@ interface MerchantLedger
      * Active postings sharing one external reference, across all origins.
      *
      * Feeds the dual-reporting collision report: the same sale posted
-     * by two origins (or two source refs) means two systems paid it.
+     * by multiple authorities within the same business scope warrants reconciliation.
      *
      * @return array<int, array{origin: string|null, source_scope: string|null, source_ref: string|null, commission_currency: string|null, commission_minor: int, event_type: string}>
      */

@@ -210,7 +210,7 @@ use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksApi;
 | Contract | Methods |
 |---|---|
 | `AffiliateIdentityResolver` | `find(string): ?NetworkAffiliate`, `findAccessible(string): ?NetworkAffiliate`, `lockForWrite(string): void`, `requiresMerchantProfile(): bool`, `hasMerchantProfile(string): bool` |
-| `NetworkLedger` | `post(NetworkConversionDraft): ?NetworkPostedConversion`, `findPosted(string, string, string $eventType): ?NetworkPostedConversion`, `voidPosting(string, string, string, string $eventType): ?NetworkPostedConversion`, `adjustPosting(sourceRef, externalReference, adjustmentReference, deltaRevenueMinor, deltaCommissionMinor, reason, eventType): ?NetworkPostedConversion`, `rowsForLink(string): array`, `postingsForExternalReference(string): array` |
+| `NetworkLedger` | `post(NetworkConversionDraft): ?NetworkPostedConversion`, `findPosted(siteId, externalReference, eventType): ?NetworkPostedConversion`, `voidPosting(siteId, externalReference, reason, eventType): ?NetworkPostedConversion`, `adjustPosting(siteId, externalReference, adjustmentReference, deltaRevenueMinor, deltaCommissionMinor, reason, eventType): ?NetworkPostedConversion`, `rowsForLink(string): array`, `postingsForExternalReference(string): array` |
 | `Fulfillment` | `fulfillsAutomatically(): bool`, `fulfill(NetworkLegSnapshot, ?string $reference = null): FulfillmentResult` |
 | `CatalogReader` | `snapshot(SiteCatalogEndpoint, string $programId): array`, `programIds(SiteCatalogEndpoint): array` |
 | `DnsResolver` | `getTxtRecords(string $hostname): array` |
@@ -258,7 +258,7 @@ are dispatched through `NotificationDispatcher` when
 `Data\*` ships 11 backed enums (`ApplicationStatus`, `CreativeType`, `LegStatus`,
 `OfferSource`, `OfferStatus`, `OfferVisibility`, `PostbackDeliveryStatus`,
 `PostbackEventType`, `SettlementStatus`, `SiteStatus`, `SiteSyncStatus`) plus
-`final readonly` DTOs: `NetworkAffiliate`, `NetworkConversionDraft`,
+`final readonly` DTOs: `NetworkAffiliate`, `NetworkConversionDraft` (required merchant site ID and separate tracking reference),
 `NetworkLegSnapshot`, `NetworkPostedConversion`, `CreatorCommercialSummary`, `CreatorPostbackResponse`, `FulfillmentReceipt`,
 `FulfillmentResult`, `MerchantStatementSummary`, `NotificationPayload`,
 `OfferDiscoveryFilter`, `OfferPerformanceMetrics`, `RestrictionContext`,

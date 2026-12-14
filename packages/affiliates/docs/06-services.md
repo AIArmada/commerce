@@ -371,7 +371,7 @@ The network talks to merchants only through merchant-vocabulary seams in
 source key:
 
 - `MerchantLedger` — post externally-attributed conversions into merchant
-  books. Idempotent on (source, source ref, external reference, event type).
+  books. Idempotent on (source, source scope, external reference, event type). The source scope identifies the merchant or other originating business; `source_ref` is tracking context, not financial identity.
   `adjustPosted()` records an idempotent signed revenue and commission delta
   under the root posting, with exact owner-scoped accounting. Approval and
   reversal process the group atomically. `postingsForExternalReference`
