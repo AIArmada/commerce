@@ -450,6 +450,12 @@ test('cross-owner participation requires an exact merchant grant and preserves b
         ->and(fn () => $join(new ProgramParticipationScope('merchant-site', 'commercial-offer', 'host-manual')))->toThrow(AuthorizationException::class);
 
     $membership = $join($scope);
+    $otherScope = new ProgramParticipationScope('merchant-site', 'second-offer', 'affiliate-ledger');
+    $otherGrant = OwnerContext::withOwner($merchant, fn (): string => $grants->issue($program->id, $affiliate->id, $otherScope));
+
+    expect(fn () => $join($otherScope))->toThrow(AuthorizationException::class)
+        ->and(fn () => OwnerContext::withOwner($merchant, fn (): bool => $grants->review($otherGrant, true)))->toThrow(ModelNotFoundException::class);
+
     expect($membership->isPending())->toBeTrue()
         ->and($join($scope)->id)->toBe($membership->id)
         ->and(OwnerContext::withOwner($creator, fn (): bool => AffiliateProgram::query()->whereKey($program->id)->exists()))->toBeFalse()
@@ -461,5 +467,10 @@ test('cross-owner participation requires an exact merchant grant and preserves b
         ->and(OwnerContext::withOwner($merchant, fn (): bool => $grants->revoke($grant)))->toBeTrue()
         ->and(OwnerContext::withOwner($merchant, fn (): bool => $grants->revoke($grant)))->toBeFalse()
         ->and(fn () => $join($scope))->toThrow(AuthorizationException::class)
+        ->and(fn () => $join($otherScope))->toThrow(AuthorizationException::class)
         ->and(OwnerContext::withOwner($creator, fn (): bool => $enrollment->leave($affiliate->id, $program->id)))->toBeTrue();
+
+    $replacement = $join($otherScope);
+    expect($replacement->id)->not->toBe($membership->id)
+        ->and($replacement->isPending())->toBeTrue();
 });
