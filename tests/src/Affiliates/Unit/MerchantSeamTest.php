@@ -59,6 +59,7 @@ function merchantSeamDraft(string $affiliateId, array $overrides = []): External
         'currency' => 'MYR',
         'externalReference' => 'ORDER-SEAM-' . uniqid(),
         'commissionMinor' => 13485,
+        'occurredAt' => CarbonImmutable::now()->subDay()->startOfSecond(),
     ], $overrides));
 }
 
@@ -153,7 +154,6 @@ describe('merchant seam', function (): void {
             }
         }]);
         $ledger = new ExternalConversionLedger(
-            app(MerchantIdentity::class),
             app(ApplyConversionAccounting::class),
             $fraud,
             Event::getFacadeRoot(),
@@ -169,24 +169,35 @@ describe('merchant seam', function (): void {
         Event::assertNotDispatched(AffiliateConversionRecorded::class);
     });
 
-    test('ledger maps unknown ids to the email-linked affiliate', function (): void {
-        $email = 'seam-linked-' . uniqid() . '@example.com';
-        $affiliate = merchantSeamVerifiedAffiliate($email);
-        $draft = merchantSeamDraft((string) Str::uuid(), ['affiliateEmail' => $email]);
-
-        $posted = app(MerchantLedger::class)->postExternalConversion($draft);
-
-        expect($posted)->not->toBeNull()
-            ->and($posted->affiliateCode)->toBe($affiliate->code);
-    });
-
-    test('ledger handles malformed external affiliate identifiers without an invalid UUID query', function (): void {
-        $email = 'malformed-' . uniqid() . '@example.com';
-        $affiliate = merchantSeamVerifiedAffiliate($email);
+    test('ledger requires the canonical affiliate identifier and does not infer an email mapping', function (): void {
+        $affiliate = merchantSeamVerifiedAffiliate('seam-linked-' . uniqid() . '@example.com');
         $ledger = app(MerchantLedger::class);
 
-        expect($ledger->postExternalConversion(merchantSeamDraft('not-a-uuid')))->toBeNull()
-            ->and($ledger->postExternalConversion(merchantSeamDraft('not-a-uuid', ['affiliateEmail' => $email]))?->affiliateCode)->toBe($affiliate->code);
+        expect($ledger->postExternalConversion(merchantSeamDraft((string) Str::uuid())))->toBeNull()
+            ->and($ledger->postExternalConversion(merchantSeamDraft('not-a-uuid')))->toBeNull()
+            ->and($ledger->postExternalConversion(merchantSeamDraft((string) $affiliate->getKey()))?->affiliateCode)->toBe($affiliate->code);
+    });
+
+    test('external posting preserves occurrence time and rejects conflicting amounts', function (): void {
+        $affiliate = createTestAffiliate();
+        $draft = merchantSeamDraft((string) $affiliate->getKey());
+        $ledger = app(MerchantLedger::class);
+        $ledger->postExternalConversion($draft);
+
+        expect(AffiliateConversion::query()->sole()->occurred_at->equalTo($draft->occurredAt))->toBeTrue();
+
+        $conflict = new ExternalConversion(
+            source: $draft->source,
+            sourceRef: $draft->sourceRef,
+            affiliateId: $draft->affiliateId,
+            revenueMinor: $draft->revenueMinor,
+            currency: $draft->currency,
+            externalReference: $draft->externalReference,
+            commissionMinor: $draft->commissionMinor + 1,
+            occurredAt: $draft->occurredAt,
+        );
+
+        expect(fn () => $ledger->postExternalConversion($conflict))->toThrow(InvalidArgumentException::class);
     });
 
     test('ledger posts nothing for unresolvable affiliates', function (): void {
@@ -295,11 +306,7 @@ describe('merchant seam', function (): void {
         merchantSeamVerifiedAffiliate($email);
         merchantSeamVerifiedAffiliate($email);
 
-        expect(app(MerchantIdentity::class)->findIdForEmail($email))->toBeNull()
-            ->and(app(MerchantLedger::class)->postExternalConversion(merchantSeamDraft(
-                (string) Str::uuid(),
-                ['affiliateEmail' => $email],
-            )))->toBeNull();
+        expect(app(MerchantIdentity::class)->findIdForEmail($email))->toBeNull();
     });
 
     test('catalog snapshots programs for mirrors', function (): void {

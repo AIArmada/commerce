@@ -408,6 +408,7 @@ describe('Network seam', function (): void {
             currency: 'MYR',
             externalReference: 'ORDER-4',
             commissionMinor: $leg->payout_minor,
+            occurredAt: $leg->occurred_at,
         ));
 
         $report = (new LedgerReconciliationQuery(app(AttributionApi::class), $ledger))

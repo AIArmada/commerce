@@ -406,6 +406,7 @@ describe('network ledger bridge', function (): void {
             currency: 'CAD',
             externalReference: 'BRIDGE-ORPHAN-1',
             commissionMinor: 500,
+            occurredAt: CarbonImmutable::now(),
         ));
 
         $report = app(LedgerReconciliationQuery::class)->reconcileLink((string) $this->link->getKey());

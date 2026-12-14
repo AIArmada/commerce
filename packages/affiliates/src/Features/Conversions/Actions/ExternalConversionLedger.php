@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Conversions\Actions;
 
-use AIArmada\Affiliates\Contracts\MerchantIdentity;
 use AIArmada\Affiliates\Contracts\MerchantLedger;
 use AIArmada\Affiliates\Data\ExternalConversion;
 use AIArmada\Affiliates\Data\PostedConversion;
@@ -18,7 +17,6 @@ use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudApi;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReader;
-use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleRecord;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\EloquentRecordReference;
@@ -43,7 +41,6 @@ final readonly class ExternalConversionLedger implements MerchantLedger
     private const ACTIVE_POSTING_STATUSES = ['pending', 'approved', 'qualified', 'paid'];
 
     public function __construct(
-        private MerchantIdentity $identities,
         private ApplyConversionAccounting $accounting,
         private FraudApi $fraud,
         private Dispatcher $events,
@@ -56,7 +53,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             throw new InvalidArgumentException('External conversion commission must not be negative.');
         }
 
-        $affiliate = $this->resolveAffiliate($draft);
+        $affiliate = app(AffiliateLifecycleReader::class)->findById($draft->affiliateId);
 
         if ($affiliate === null) {
             return null;
@@ -100,7 +97,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             'status' => $autoApprove ? ApprovedConversion::class : config('affiliates.commissions.default_status', 'pending'),
             'origin' => $draft->source,
             'metadata' => $draft->metadata,
-            'occurred_at' => CarbonImmutable::now(),
+            'occurred_at' => $draft->occurredAt,
             'approved_at' => $autoApprove ? CarbonImmutable::now() : null,
             'owner_type' => $reference->ownerType,
             'owner_id' => $reference->ownerId,
@@ -308,24 +305,6 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             ->all();
     }
 
-    private function resolveAffiliate(ExternalConversion $draft): ?AffiliateLifecycleRecord
-    {
-        $reader = app(AffiliateLifecycleReader::class);
-        $affiliate = $reader->findById($draft->affiliateId);
-
-        if ($affiliate !== null) {
-            return $affiliate;
-        }
-
-        if (! is_string($draft->affiliateEmail) || $draft->affiliateEmail === '') {
-            return null;
-        }
-
-        $id = $this->identities->findIdForEmail($draft->affiliateEmail);
-
-        return $id === null ? null : $reader->findById($id);
-    }
-
     /**
      * @param  array<string, mixed>  $attributes
      */
@@ -376,7 +355,11 @@ final readonly class ExternalConversionLedger implements MerchantLedger
     /** @param array<string, mixed> $attributes */
     private function assertPostingIdentity(AffiliateConversion $conversion, array $attributes): void
     {
-        foreach (['origin', 'source_ref', 'external_reference', 'affiliate_id', 'conversion_type', 'event_type', 'owner_type', 'owner_id'] as $field) {
+        if (! $conversion->occurred_at->equalTo($attributes['occurred_at'])) {
+            throw new InvalidArgumentException('External conversion occurrence time conflicts with an existing posting.');
+        }
+
+        foreach (['origin', 'source_ref', 'external_reference', 'affiliate_id', 'conversion_type', 'event_type', 'owner_type', 'owner_id', 'value_minor', 'commission_minor', 'commission_currency'] as $field) {
             if ((string) $conversion->getAttribute($field) !== (string) $attributes[$field]) {
                 throw new InvalidArgumentException('External conversion idempotency key conflicts with an existing posting.');
             }

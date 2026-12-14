@@ -4,12 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Data;
 
-/**
- * A network conversion ready to post, with network-owned math resolved.
- *
- * Commission and currency are computed by the network (which owns offer
- * rates); the ledger adapter only persists, guards, and accounts.
- */
+use Carbon\CarbonImmutable;
+
 final readonly class NetworkConversionDraft
 {
     public function __construct(
@@ -22,6 +18,7 @@ final readonly class NetworkConversionDraft
         public string $currency,
         public string $externalReference,
         public int $commissionMinor,
+        public CarbonImmutable $occurredAt,
         /** @var array<string, mixed> */
         public array $metadata = [],
         public string $eventType = 'purchase',

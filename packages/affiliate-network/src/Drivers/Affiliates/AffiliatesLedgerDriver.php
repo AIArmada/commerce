@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Drivers\Affiliates;
 
-use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Data\NetworkConversionDraft;
 use AIArmada\AffiliateNetwork\Data\NetworkPostedConversion;
@@ -18,7 +17,6 @@ final class AffiliatesLedgerDriver implements NetworkLedger
 
     public function __construct(
         private readonly MerchantLedger $merchants,
-        private readonly AffiliateIdentityResolver $identities,
     ) {}
 
     public function post(NetworkConversionDraft $draft): ?NetworkPostedConversion
@@ -32,7 +30,7 @@ final class AffiliatesLedgerDriver implements NetworkLedger
             externalReference: $draft->externalReference,
             commissionMinor: $draft->commissionMinor,
             eventType: $draft->eventType,
-            affiliateEmail: $this->identities->find($draft->affiliateId)?->email,
+            occurredAt: $draft->occurredAt,
             metadata: array_merge($draft->metadata, [
                 'offer_id' => $draft->offerId,
                 'link_code' => $draft->linkCode,

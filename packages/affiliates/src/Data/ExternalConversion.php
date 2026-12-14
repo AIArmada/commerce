@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Data;
 
+use Carbon\CarbonImmutable;
+
 /**
  * An externally-attributed conversion awaiting merchant books.
  *
@@ -20,7 +22,7 @@ final readonly class ExternalConversion
         public string $currency,
         public string $externalReference,
         public int $commissionMinor,
-        public ?string $affiliateEmail = null,
+        public CarbonImmutable $occurredAt,
         /** @var array<string, mixed> */
         public array $metadata = [],
         public string $eventType = 'purchase',

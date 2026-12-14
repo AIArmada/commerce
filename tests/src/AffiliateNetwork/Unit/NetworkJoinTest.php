@@ -74,7 +74,7 @@ describe('network identity join', function (): void {
             ->toThrow(ModelNotFoundException::class);
     });
 
-    test('ledger posts a network user conversion to the email-linked affiliate', function (): void {
+    test('ledger does not infer a payee from a network user's email', function (): void {
         $user = User::factory()->create(['email' => 'linked-' . uniqid() . '@example.com']);
         $affiliate = createTestAffiliate();
         $affiliate->addContactMethod(new ContactMethodData(
@@ -96,11 +96,11 @@ describe('network identity join', function (): void {
             currency: 'MYR',
             externalReference: 'ORDER-JOIN-1',
             commissionMinor: 13485,
+            occurredAt: CarbonImmutable::now(),
         ));
 
-        expect($posted)->not->toBeNull()
-            ->and($posted->affiliateCode)->toBe($affiliate->code)
-            ->and(AffiliateConversion::query()->where('affiliate_id', $affiliate->getKey())->exists())->toBeTrue();
+        expect($posted)->toBeNull()
+            ->and(AffiliateConversion::query()->where('affiliate_id', $affiliate->getKey())->exists())->toBeFalse();
     });
 
     test('ledger posts nothing for users without a linked affiliate', function (): void {
@@ -116,6 +116,7 @@ describe('network identity join', function (): void {
             currency: 'MYR',
             externalReference: 'ORDER-JOIN-2',
             commissionMinor: 13485,
+            occurredAt: CarbonImmutable::now(),
         ));
 
         expect($posted)->toBeNull()

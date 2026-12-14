@@ -53,6 +53,7 @@ final class AffiliateLedgerFulfillmentDriver implements Fulfillment
             currency: $leg->commissionCurrency,
             externalReference: $leg->externalReference,
             commissionMinor: $leg->payoutMinor,
+            occurredAt: $leg->occurredAt ?? throw new RuntimeException('A commercial event requires an occurrence time.'),
             eventType: $leg->eventType,
             metadata: [
                 'gross_commission_minor' => $leg->commissionMinor,
