@@ -18,6 +18,7 @@ use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApplyToOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApproveApplication;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordNetworkConversion;
+use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
 
 $site = app(SitesApi::class)->findById($siteId);        // ?SiteRecord
 
@@ -49,6 +50,7 @@ $leg = app(RecordNetworkConversion::class)->execute(
     5999,          // $59.99 in minor units
     'USD',
     'ORDER-123',
+    externalCommission: new ExternalCommissionOutcome($site->id, 'ORDER-123', 'purchase', 600, 'USD', 'MERCHANT-EVIDENCE-123'),
 );
 ```
 
@@ -449,6 +451,7 @@ $stats = app(AttributionApi::class)->linkStats($linkId);
 
 ```php
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordNetworkConversion;
+use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 
 $leg = app(RecordNetworkConversion::class)->execute(
@@ -466,17 +469,15 @@ $leg = app(RecordNetworkConversion::class)->execute(
     subId2: 'sidebar',
     subId3: 'banner-728x90',
     metadata: [],
+    externalCommission: new ExternalCommissionOutcome($siteId, 'ORDER-123', 'purchase', 600, 'USD', 'MERCHANT-EVIDENCE-123'),
 );
 ```
 
 - A non-empty `externalReference` is required.
-- Idempotent on `(link|coupon, reference, event_type)`; replays return the
-  existing leg with no counter update or event.
-- On a currency mismatch the conversion is counted but commission/fee/payout are
-  zero; the leg keeps reported revenue for audit.
-- Commission precedence: active deal → `event_rates[eventType]` → fixed rate →
-  volume tier → base rate. The fee is basis points on commission; payout is
-  commission minus fee.
+- Idempotent on `(site, reference, event_type)`; matching replays return the existing leg, and conflicting evidence is rejected.
+- Managed offers delegate commission to Affiliates. External offers require an authoritative `ExternalCommissionOutcome`; offer rate, tier and promotion fields are informational, not a calculation engine.
+- External commission currency must match the agreed commercial currency. Positive commission must match the site's funding currency when configured. Revenue is recorded separately.
+- Network calculates only its contractual fee and the remaining payout.
 - A non-zero locking window turns `Posted` into `Pending` with `locks_at`.
 - Automatic engine fulfillment runs only when the site does not require
   settlement; standalone installs stay unfulfilled until the host records a run.
@@ -485,6 +486,7 @@ $leg = app(RecordNetworkConversion::class)->execute(
 
 ```php
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
+use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
 
 $leg = app(PostConversionLeg::class)->execute(
     offerId: $offerId,
@@ -504,6 +506,7 @@ $leg = app(PostConversionLeg::class)->execute(
     subId3: null,
     metadata: [],
     occurredAt: null,
+    externalCommission: new ExternalCommissionOutcome($siteId, 'ORDER-1001', 'purchase', 8990, 'MYR', 'MERCHANT-EVIDENCE-1001'),
 );
 ```
 
@@ -599,14 +602,17 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ConfirmConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\SupersedeConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
 
-// Partial refund / price correction: -$10.00 revenue, proportional money split
+// External partial refund: provide the authoritative corrected total commission
 $adjustment = app(AdjustConversionLeg::class)->execute(
     (string) $leg->getKey(),
     'ADJ-1',            // adjustment reference (idempotency)
     -1000,              // delta revenue in minor units (non-zero)
     'partial refund',
+    newCommissionMinor: 500,
+    commissionEvidenceReference: 'MERCHANT-ADJ-EVIDENCE-1',
 );
 
+// Managed adjustments omit both external commission arguments; Affiliates reprices the original accepted schedule.
 // Full reversal posts a negated companion leg; reversed legs never pay
 $reversed = app(ReverseConversionLeg::class)->execute((string) $leg->getKey(), 'refund');
 

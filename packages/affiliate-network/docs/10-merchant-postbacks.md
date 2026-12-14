@@ -60,6 +60,9 @@ Each request is authenticated with `$sites->matchesCatalogToken($site->id, $requ
   "external_reference": "ORDER-1001",
   "revenue_minor": 89900,
   "currency": "MYR",
+  "commission_minor": 8990,
+  "commission_currency": "MYR",
+  "commission_evidence_reference": "MERCHANT-COMMISSION-1001",
   "event_type": "purchase",
   "sub_id": "blog-post-1",
   "sub_id_2": "sidebar",
@@ -75,6 +78,7 @@ Each request is authenticated with `$sites->matchesCatalogToken($site->id, $requ
 }
 ```
 
+- For external programs, a network-winning conversion requires `commission_minor`, `commission_currency` and `commission_evidence_reference` from the authorized external commission operator. Site-token authentication establishes the submitting site, not independent verification of payment. Managed programs must omit these fields because Affiliates owns commission calculation.
 - `site` accepts the site ID or domain.
 - `link_code` / `coupon_code`: one is required.
 - `event_type` defaults to `purchase`; it participates in the idempotency key,
@@ -170,6 +174,8 @@ Correct a previously reported conversion (partial refund, price fix).
   "adjustment_reference": "ADJ-1",
   "delta_revenue_minor": -1000,
   "new_revenue_minor": null,
+  "new_commission_minor": 8890,
+  "commission_evidence_reference": "MERCHANT-ADJ-1",
   "reason": "partial refund"
 }
 ```
@@ -181,10 +187,7 @@ Correct a previously reported conversion (partial refund, price fix).
   against the current net revenue, not the original gross amount.
 - Only `pending` or `posted` original legs may be adjusted; companion legs and
   terminal legs return `422`.
-- The adjustment posts a companion leg with proportional commission/fee/payout,
-  updates link counters, and adjusts site prepaid balance when one is set.
-  The cumulative target cannot be negative; repeated proportional changes
-  compute against the original rate with cumulative rounding. Fulfilled roots propagate signed adjustments to merchant books. On
+- External adjustments require the authoritative new total commission and evidence reference; managed adjustments omit them and reprice the original accepted Affiliates schedule. The adjustment posts the difference in commission and contractual fee/payout, updates link counters, and adjusts site prepaid balance when one is set. The cumulative target cannot be negative. Fulfilled roots propagate signed adjustments to merchant books. On
   pay-when-paid sites, positive payout adjustments wait for their own paid
   statement, even when the root was already settled. Negative adjustments
   propagate without waiting for settlement when the posted root has sufficient
@@ -285,6 +288,9 @@ $result = $client->report(
     couponCode: null,
     eventType: 'purchase',
     subIds: ['sub1' => 'blog', 'sub2' => 'sidebar'],
+    commissionMinor: $approvedCommissionMinor,
+    commissionCurrency: 'MYR',
+    commissionEvidenceReference: $commissionEvidenceReference,
 );
 
 $result->ok;        // bool
@@ -296,6 +302,8 @@ $client->adjustConversion(
     adjustmentReference: 'ADJ-1',
     deltaRevenueMinor: -1000,
     reason: 'partial refund',
+    newCommissionMinor: $correctedCommissionMinor,
+    commissionEvidenceReference: $adjustmentEvidenceReference,
 );
 
 $client->voidConversion(
