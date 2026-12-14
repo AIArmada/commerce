@@ -33,15 +33,22 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         private ConversionStatisticsReader $statistics,
     ) {}
 
-    /**
-     * Calculate the commission for a conversion.
-     *
-     * @param  array<string, mixed>  $context
-     */
-    public function calculate(
+    public function quote(string $affiliateId, int $orderAmountMinor, array $context = []): CommissionCalculationResult
+    {
+        return $this->evaluate($affiliateId, $orderAmountMinor, $context, false);
+    }
+
+    public function calculate(string $affiliateId, int $orderAmountMinor, array $context = []): CommissionCalculationResult
+    {
+        return $this->evaluate($affiliateId, $orderAmountMinor, $context, true);
+    }
+
+    /** @param array<string, mixed> $context */
+    private function evaluate(
         string $affiliateId,
         int $orderAmountMinor,
-        array $context = []
+        array $context,
+        bool $consumePromotions,
     ): CommissionCalculationResult {
         $connection = (new AffiliateCommissionPromotion)->getConnection();
         app(AffiliateAccessGuard::class)->assertConnection(spl_object_id($connection));
@@ -54,16 +61,16 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
 
         $this->statistics->assertConnection(spl_object_id($connection));
 
-        return $connection->transaction(function () use ($affiliateId, $orderAmountMinor, $context, $connection): CommissionCalculationResult {
+        return $connection->transaction(function () use ($affiliateId, $orderAmountMinor, $context, $connection, $consumePromotions): CommissionCalculationResult {
             $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id($connection))
                 ?? throw new ModelNotFoundException('Affiliate not found.');
 
-            return $this->calculateForAffiliate($affiliate, $orderAmountMinor, $context);
+            return $this->calculateForAffiliate($affiliate, $orderAmountMinor, $context, $consumePromotions);
         });
     }
 
     /** @param array<string, mixed> $context */
-    private function calculateForAffiliate(AffiliateProfile $affiliate, int $orderAmountMinor, array $context): CommissionCalculationResult
+    private function calculateForAffiliate(AffiliateProfile $affiliate, int $orderAmountMinor, array $context, bool $consumePromotions): CommissionCalculationResult
     {
         $context = array_merge($context, [
             'affiliate_id' => $affiliate->reference->id,
@@ -76,7 +83,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
 
         $volumeBonus = $this->calculateVolumeBonus($affiliate, $orderAmountMinor, $context);
 
-        $promotionBonus = $this->calculatePromotionBonus($affiliate, $baseCommission, $context);
+        $promotionBonus = $this->calculatePromotionBonus($affiliate, $baseCommission, $context, $consumePromotions);
 
         $finalCommission = $this->pricing->clamp($baseCommission + $volumeBonus + $promotionBonus);
 
@@ -207,7 +214,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
     }
 
     /** @param array<string, mixed> $context */
-    private function calculatePromotionBonus(AffiliateProfile $affiliate, int $baseCommission, array $context): int
+    private function calculatePromotionBonus(AffiliateProfile $affiliate, int $baseCommission, array $context, bool $consumePromotions): int
     {
         $programId = $context['program_id'] ?? null;
 
@@ -217,7 +224,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         $totalBonus = 0;
 
         foreach ($promotions as $promotion) {
-            if ($this->promotionUsage->consume((string) $promotion->getKey())) {
+            if (! $consumePromotions || $this->promotionUsage->consume((string) $promotion->getKey())) {
                 $totalBonus += $promotion->calculateBonus($baseCommission);
             }
         }

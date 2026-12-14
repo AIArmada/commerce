@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionCalculationResult;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
+use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionPromotion;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
 use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -118,4 +119,35 @@ test('CommissionRuleCalculation getApplicableRules filters rules and always read
     ]);
 
     expect($engine->calculate((string) $affiliate->getKey(), 10000)->appliedRules)->toHaveCount(2);
+});
+
+test('commission quotes do not consume promotion usage', function (): void {
+    $affiliate = Affiliate::create([
+        'code' => 'ENGINE-QUOTE',
+        'name' => 'Quote Test',
+        'status' => Active::class,
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'USD',
+    ]);
+
+    $promotion = AffiliateCommissionPromotion::create([
+        'name' => 'Single-use bonus',
+        'bonus_type' => 'flat',
+        'bonus_value' => 200,
+        'starts_at' => now()->subDay(),
+        'ends_at' => now()->addDay(),
+        'max_uses' => 1,
+        'current_uses' => 0,
+    ]);
+
+    $engine = app(CommissionRuleCalculation::class);
+    $id = (string) $affiliate->getKey();
+
+    expect($engine->quote($id, 10000)->promotionBonusMinor)->toBe(200)
+        ->and($engine->quote($id, 10000)->promotionBonusMinor)->toBe(200)
+        ->and($promotion->fresh()->current_uses)->toBe(0)
+        ->and($engine->calculate($id, 10000)->promotionBonusMinor)->toBe(200)
+        ->and($promotion->fresh()->current_uses)->toBe(1)
+        ->and($engine->quote($id, 10000)->promotionBonusMinor)->toBe(0);
 });

@@ -97,7 +97,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             'status' => $autoApprove ? ApprovedConversion::class : config('affiliates.commissions.default_status', 'pending'),
             'origin' => $draft->source,
             'metadata' => $draft->metadata,
-            'occurred_at' => $draft->occurredAt,
+            'occurred_at' => $draft->occurredAt->startOfSecond(),
             'approved_at' => $autoApprove ? CarbonImmutable::now() : null,
             'owner_type' => $reference->ownerType,
             'owner_id' => $reference->ownerId,
@@ -355,7 +355,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
     /** @param array<string, mixed> $attributes */
     private function assertPostingIdentity(AffiliateConversion $conversion, array $attributes): void
     {
-        if (! $conversion->occurred_at->equalTo($attributes['occurred_at'])) {
+        if ($conversion->occurred_at === null || ! $conversion->occurred_at->equalTo($attributes['occurred_at'])) {
             throw new InvalidArgumentException('External conversion occurrence time conflicts with an existing posting.');
         }
 
