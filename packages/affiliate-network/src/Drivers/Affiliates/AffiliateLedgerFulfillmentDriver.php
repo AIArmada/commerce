@@ -15,7 +15,7 @@ use AIArmada\AffiliateNetwork\Platform\LedgerSourceRef;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 
-final class EnginePayoutFulfillmentDriver implements Fulfillment
+final class AffiliateLedgerFulfillmentDriver implements Fulfillment
 {
     public function __construct(
         private readonly NetworkLedger $ledger,
@@ -37,7 +37,7 @@ final class EnginePayoutFulfillmentDriver implements Fulfillment
         if (is_array($existing) && isset($existing['fulfilled_at'])) {
             return new FulfillmentResult(receipt: new FulfillmentReceipt(
                 legId: $leg->id,
-                adapter: (string) ($existing['adapter'] ?? 'engine-payouts'),
+                adapter: (string) ($existing['adapter'] ?? 'affiliate-ledger'),
                 reference: isset($existing['reference']) ? (string) $existing['reference'] : null,
                 fulfilledAt: CarbonImmutable::parse((string) $existing['fulfilled_at']),
             ));
@@ -80,7 +80,7 @@ final class EnginePayoutFulfillmentDriver implements Fulfillment
 
         return new FulfillmentResult(receipt: new FulfillmentReceipt(
             legId: $leg->id,
-            adapter: 'engine-payouts',
+            adapter: 'affiliate-ledger',
             reference: $posted->id,
             fulfilledAt: CarbonImmutable::now(),
         ));

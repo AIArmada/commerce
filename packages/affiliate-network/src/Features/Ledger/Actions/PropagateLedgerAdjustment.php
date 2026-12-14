@@ -86,7 +86,7 @@ final readonly class PropagateLedgerAdjustment
 
         $receipt = new FulfillmentReceipt(
             legId: (string) $adjustment->getKey(),
-            adapter: 'engine-payouts',
+            adapter: 'affiliate-ledger',
             reference: $posted->id,
             fulfilledAt: CarbonImmutable::now(),
         );

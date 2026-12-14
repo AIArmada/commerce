@@ -17,7 +17,7 @@ use AIArmada\AffiliateNetwork\Data\SiteCatalogEndpoint;
 use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesCatalogDriver;
 use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesIdentityDriver;
 use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesLedgerDriver;
-use AIArmada\AffiliateNetwork\Drivers\Affiliates\EnginePayoutFulfillmentDriver;
+use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliateLedgerFulfillmentDriver;
 use AIArmada\AffiliateNetwork\Drivers\RemoteCatalogHttpDriver;
 use AIArmada\AffiliateNetwork\Drivers\UserKeyIdentityDriver;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
@@ -520,7 +520,7 @@ describe('Network seam', function (): void {
         expect(app()->bound(AffiliateIdentityResolver::class))->toBeTrue()
             ->and(app(AffiliateIdentityResolver::class))->toBeInstanceOf(AffiliatesIdentityDriver::class)
             ->and(app(NetworkLedger::class))->toBeInstanceOf(AffiliatesLedgerDriver::class)
-            ->and(app(Fulfillment::class))->toBeInstanceOf(EnginePayoutFulfillmentDriver::class)
+            ->and(app(Fulfillment::class))->toBeInstanceOf(AffiliateLedgerFulfillmentDriver::class)
             ->and(app()->bound(AffiliateNetworkServiceProvider::LOCAL_READER_KEY))->toBeTrue()
             ->and(app(AffiliateNetworkServiceProvider::LOCAL_READER_KEY))->toBeInstanceOf(AffiliatesCatalogDriver::class)
             ->and(app(AffiliateIdentityResolver::class)->ownerTable()?->table)->toBe((new Affiliate)->getTable());

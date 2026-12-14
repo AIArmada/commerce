@@ -6,7 +6,7 @@ use AIArmada\AffiliateNetwork\Contracts\Fulfillment;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\NetworkPostedConversion;
-use AIArmada\AffiliateNetwork\Drivers\Affiliates\EnginePayoutFulfillmentDriver;
+use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliateLedgerFulfillmentDriver;
 use AIArmada\AffiliateNetwork\Drivers\HostManualFulfillmentDriver;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
@@ -136,7 +136,7 @@ describe('fulfillment', function (): void {
             ->where('external_reference', 'FUL-2')
             ->firstOrFail();
 
-        expect($result->receipt?->adapter)->toBe('engine-payouts')
+        expect($result->receipt?->adapter)->toBe('affiliate-ledger')
             ->and($conversion->commission_minor)->toBe(800)
             ->and($conversion->metadata['gross_commission_minor'])->toBe(1000)
             ->and($conversion->metadata['network_fee_minor'])->toBe(200);
@@ -190,7 +190,7 @@ describe('fulfillment', function (): void {
             $ledger = mock(NetworkLedger::class);
             $ledger->shouldReceive('post')->once()->andReturn($case['response']);
 
-            app()->instance(Fulfillment::class, new EnginePayoutFulfillmentDriver($ledger));
+            app()->instance(Fulfillment::class, new AffiliateLedgerFulfillmentDriver($ledger));
 
             $leg = app(FulfillConversionLeg::class)->execute((string) $leg->getKey());
             $metadata = $leg->metadata;
@@ -213,7 +213,7 @@ describe('fulfillment', function (): void {
     })->throws(RuntimeException::class);
 
     test('suite binds the engine fulfillment adapter', function (): void {
-        expect(app(Fulfillment::class))->toBeInstanceOf(EnginePayoutFulfillmentDriver::class);
+        expect(app(Fulfillment::class))->toBeInstanceOf(AffiliateLedgerFulfillmentDriver::class);
     });
 });
 

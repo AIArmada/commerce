@@ -219,7 +219,7 @@ use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksApi;
 
 ## Drivers
 
-- `Drivers/Affiliates\{AffiliatesIdentityDriver, AffiliatesLedgerDriver, AffiliatesCatalogDriver, EnginePayoutFulfillmentDriver}` — bound when the affiliates engine is active.
+- `Drivers/Affiliates\{AffiliatesIdentityDriver, AffiliatesLedgerDriver, AffiliatesCatalogDriver, AffiliateLedgerFulfillmentDriver}` — bound when the affiliates engine is active.
 - `Drivers/UserKeyIdentityDriver` — standalone identity fallback (stable `creator-{hash}` handles).
 - `Drivers/HttpCreatorPostbackDriver` — SSRF-guarded outbound creator callbacks.
 - `Drivers/HttpSiteContentDriver`, `Drivers/NativeDnsDriver`, `Drivers/RemoteCatalogHttpDriver` — verification and catalog HTTP/DNS.

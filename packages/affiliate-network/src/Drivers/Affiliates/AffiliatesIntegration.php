@@ -43,7 +43,7 @@ final class AffiliatesIntegration
 
         $app->bind(AffiliateIdentityResolver::class, AffiliatesIdentityDriver::class);
         $app->bind(NetworkLedger::class, AffiliatesLedgerDriver::class);
-        $app->bind(Fulfillment::class, EnginePayoutFulfillmentDriver::class);
+        $app->bind(Fulfillment::class, AffiliateLedgerFulfillmentDriver::class);
         $app->bind(AffiliateNetworkServiceProvider::LOCAL_READER_KEY, AffiliatesCatalogDriver::class);
         $app->tag([NetworkAffiliateRemovalGuard::class], AffiliateRemovalGuard::class);
 
