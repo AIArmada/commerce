@@ -163,7 +163,21 @@ final class ReportNetworkConversionController extends Controller
         $existing = $ledger->findLegByIdempotencyKeyUnscoped($idempotencyKey);
 
         if ($existing !== null) {
-            if ($existing->localOrderId !== null) {
+            if ($existing->offerId !== $offerId
+                || $existing->affiliateId !== $affiliateId
+                || $existing->siteId !== $site->id
+                || $existing->linkId !== ($link instanceof OfferLinkRecord ? $link->id : null)
+                || $existing->couponCode !== ($coupon instanceof OfferCouponRecord ? $coupon->code : null)
+                || $existing->revenueMinor !== (int) $validated['revenue_minor']
+                || ! $existing->occurredAt?->equalTo($occurredAt)
+                || $existing->revenueCurrency !== $currency
+                || $existing->redemptionReference !== ($validated['redemption_reference'] ?? null)
+                || $existing->verifiedClickId !== ($validated['network_click_id'] ?? null)
+                || ($existing->status !== LegStatus::Superseded && ! ExternalCommissionOutcome::matchesRecorded($existing->metadata['external_commission_outcome'] ?? null, $externalCommission))) {
+                return response()->json(['message' => 'Commercial event already has different recorded terms.'], 409);
+            }
+
+            if ($existing->localOrderId !== null || $existing->managedProgramId !== null) {
                 try {
                     $source = $authority->verifyManagedEvent(
                         $site->id,
@@ -184,20 +198,10 @@ final class ReportNetworkConversionController extends Controller
                 if ($source->localOrderId !== $existing->localOrderId || $existing->status === LegStatus::Provisional) {
                     return response()->json(['message' => 'Native order correlation is unverified or its attribution is not finalized.'], 409);
                 }
-            }
 
-            if ($existing->offerId !== $offerId
-                || $existing->affiliateId !== $affiliateId
-                || $existing->siteId !== $site->id
-                || $existing->linkId !== ($link instanceof OfferLinkRecord ? $link->id : null)
-                || $existing->couponCode !== ($coupon instanceof OfferCouponRecord ? $coupon->code : null)
-                || $existing->revenueMinor !== (int) $validated['revenue_minor']
-                || ! $existing->occurredAt?->equalTo($occurredAt)
-                || $existing->revenueCurrency !== $currency
-                || $existing->redemptionReference !== ($validated['redemption_reference'] ?? null)
-                || $existing->verifiedClickId !== ($validated['network_click_id'] ?? null)
-                || ($existing->status !== LegStatus::Superseded && ! ExternalCommissionOutcome::matchesRecorded($existing->metadata['external_commission_outcome'] ?? null, $externalCommission))) {
-                return response()->json(['message' => 'Commercial event already has different recorded terms.'], 409);
+                if ($existing->localOrderId === null && ! $source->matchesRecorded($existing->metadata['source_event_evidence'] ?? null)) {
+                    return response()->json(['message' => 'Managed source event evidence conflicts with the recorded conversion.'], 409);
+                }
             }
 
             return $this->duplicateResponse($existing, $link, $attribution);
