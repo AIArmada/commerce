@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\VerifiedPromotionRedemption;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliatePromotionCode;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use Carbon\CarbonImmutable;
@@ -32,12 +33,12 @@ final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, Prom
         private ProgramMembershipReader $memberships,
     ) {}
 
-    public function issue(string $affiliateId, string $programId, string $scopeReference, string $code, ?CarbonImmutable $startsAt = null, ?CarbonImmutable $endsAt = null): string
+    public function issue(string $affiliateId, string $programId, string $scopeReference, string $code, ?CarbonImmutable $startsAt = null, ?CarbonImmutable $endsAt = null, ?string $grantId = null): string
     {
-        return $this->issueCode($affiliateId, $programId, $scopeReference, $code, $startsAt, $endsAt, false)->id;
+        return $this->issueCode($affiliateId, $programId, $scopeReference, $code, $startsAt, $endsAt, false, $grantId)->id;
     }
 
-    public function issuePass(string $affiliateId, string $programId, string $scopeReference, CarbonImmutable $expiresAt): PromotionPass
+    public function issuePass(string $affiliateId, string $programId, string $scopeReference, CarbonImmutable $expiresAt, ?string $grantId = null): PromotionPass
     {
         $now = CarbonImmutable::now()->startOfSecond();
         $expiresAt = $expiresAt->startOfSecond();
@@ -46,7 +47,7 @@ final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, Prom
             throw new InvalidArgumentException('Promotion passes require a future expiration.');
         }
 
-        $promotion = $this->issueCode($affiliateId, $programId, $scopeReference, mb_strtoupper(bin2hex(random_bytes(24))), $now, $expiresAt, true);
+        $promotion = $this->issueCode($affiliateId, $programId, $scopeReference, mb_strtoupper(bin2hex(random_bytes(24))), $now, $expiresAt, true, $grantId);
 
         return $this->projectPass($promotion);
     }
@@ -60,14 +61,14 @@ final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, Prom
         $promotion = AffiliatePromotionCode::query()->where('program_id', $programId)
             ->where('scope_reference', $scopeReference)->where('code', $token)->where('single_use', true)->first();
 
-        if ($promotion === null || ! $this->isActive($promotion->id, $promotion->affiliate_id, $programId, $scopeReference, $token, $at)) {
+        if ($promotion === null || ! $this->isActive($promotion->id, $promotion->affiliate_id, $programId, $scopeReference, $token, $at, $promotion->participation_grant_id)) {
             return null;
         }
 
         return $this->projectPass($promotion);
     }
 
-    private function issueCode(string $affiliateId, string $programId, string $scopeReference, string $code, ?CarbonImmutable $startsAt, ?CarbonImmutable $endsAt, bool $singleUse): AffiliatePromotionCode
+    private function issueCode(string $affiliateId, string $programId, string $scopeReference, string $code, ?CarbonImmutable $startsAt, ?CarbonImmutable $endsAt, bool $singleUse, ?string $grantId): AffiliatePromotionCode
     {
         $normalized = mb_strtoupper(mb_trim($code));
 
@@ -80,9 +81,9 @@ final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, Prom
 
         $connection = (new AffiliatePromotionCode)->getConnection();
 
-        return $connection->transaction(function () use ($affiliateId, $programId, $scopeReference, $normalized, $startsAt, $endsAt, $singleUse, $connection): AffiliatePromotionCode {
+        return $connection->transaction(function () use ($affiliateId, $programId, $scopeReference, $normalized, $startsAt, $endsAt, $singleUse, $connection, $grantId): AffiliatePromotionCode {
             $identity = spl_object_id($connection);
-            $this->assertEligible($affiliateId, $programId, $identity);
+            $this->assertEligible($affiliateId, $programId, $identity, $grantId, $scopeReference, CarbonImmutable::now());
 
             if (AffiliatePromotionCode::query()->withoutGlobalScope('affiliate_owner')->where('scope_reference', $scopeReference)->where('code', $normalized)->exists()) {
                 throw new InvalidArgumentException('Promotion code is already assigned in this scope.');
@@ -97,6 +98,8 @@ final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, Prom
                 'starts_at' => $startsAt,
                 'ends_at' => $endsAt,
             ]);
+
+            $promotion->forceFill(['participation_grant_id' => $grantId]);
 
             if (! $promotion->save()) {
                 throw new RuntimeException('Promotion code issuance was cancelled.');
@@ -140,11 +143,16 @@ final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, Prom
             throw new InvalidArgumentException('Promotion redemption requires verified event identity and a shared active transaction.');
         }
 
-        $this->assertEligible($evidence->affiliateId, $evidence->programId, $connectionIdentity);
+        $query = AffiliatePromotionCode::query()->where('affiliate_id', $evidence->affiliateId)
+            ->where('program_id', $evidence->programId)->where('scope_reference', $evidence->scopeReference);
+        $preview = (clone $query)->findOrFail($evidence->promotionCodeId);
+        $this->assertEligible($evidence->affiliateId, $evidence->programId, $connectionIdentity, $preview->participation_grant_id, $evidence->scopeReference, $evidence->redeemedAt);
 
-        $promotion = AffiliatePromotionCode::query()->where('affiliate_id', $evidence->affiliateId)
-            ->where('program_id', $evidence->programId)->where('scope_reference', $evidence->scopeReference)
-            ->lockForUpdate()->findOrFail($evidence->promotionCodeId);
+        $promotion = $query->lockForUpdate()->findOrFail($evidence->promotionCodeId);
+
+        if ($promotion->participation_grant_id !== $preview->participation_grant_id) {
+            throw new InvalidArgumentException('Promotion code issuing grant changed.');
+        }
 
         if (! $promotion->single_use) {
             if (! $promotion->isActiveAt($evidence->redeemedAt)) {
@@ -250,7 +258,7 @@ final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, Prom
         );
     }
 
-    public function isActive(string $id, string $affiliateId, string $programId, string $scopeReference, string $code, CarbonImmutable $at): bool
+    public function isActive(string $id, string $affiliateId, string $programId, string $scopeReference, string $code, CarbonImmutable $at, ?string $grantId = null): bool
     {
         if (! Str::isUuid($id) || ! Str::isUuid($affiliateId) || ! Str::isUuid($programId)) {
             return false;
@@ -259,11 +267,11 @@ final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, Prom
         $connection = (new AffiliatePromotionCode)->getConnection();
 
         try {
-            return $connection->transaction(function () use ($id, $affiliateId, $programId, $scopeReference, $code, $at, $connection): bool {
-                $this->assertEligible($affiliateId, $programId, spl_object_id($connection));
+            return $connection->transaction(function () use ($id, $affiliateId, $programId, $scopeReference, $code, $at, $connection, $grantId): bool {
+                $this->assertEligible($affiliateId, $programId, spl_object_id($connection), $grantId, $scopeReference, $at);
                 $promotion = AffiliatePromotionCode::query()->where('affiliate_id', $affiliateId)
                     ->where('program_id', $programId)->where('scope_reference', $scopeReference)
-                    ->where('code', mb_strtoupper(mb_trim($code)))->sharedLock()->find($id);
+                    ->where('code', mb_strtoupper(mb_trim($code)))->where('participation_grant_id', $grantId)->sharedLock()->find($id);
 
                 return $promotion !== null && $promotion->isActiveAt($at);
             });
@@ -297,8 +305,18 @@ final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, Prom
         }
     }
 
-    private function assertEligible(string $affiliateId, string $programId, int $connectionIdentity): void
+    private function assertEligible(string $affiliateId, string $programId, int $connectionIdentity, ?string $grantId, string $scopeReference, CarbonImmutable $at): void
     {
+        if ($grantId !== null) {
+            $eligible = app(ProgramParticipationReader::class)->lockIssued($grantId, $affiliateId, $programId, $at, $connectionIdentity);
+
+            if ($eligible->scope->scopeReference !== $scopeReference) {
+                throw new AuthorizationException('Promotion code scope does not match the active grant.');
+            }
+
+            return;
+        }
+
         $now = CarbonImmutable::now();
         $profile = $this->profiles->lock($affiliateId, $connectionIdentity);
         $this->programs->lockForTracking($programId, $connectionIdentity);

@@ -62,6 +62,7 @@ final readonly class ProgramParticipationQuery implements ProgramParticipationRe
             $grant->program_owner_id,
             $terms,
             app(ProgramMembershipQuery::class)->project($membership),
+            $scope,
         );
     }
 

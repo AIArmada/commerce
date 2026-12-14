@@ -99,16 +99,16 @@ final class AssignOfferCoupon
                     throw AffiliatesNotInstalled::forFeature('managed promotion');
                 }
 
-                app(ManagedProgramCommission::class)->assertEligible($offer->managedProgramId, $lockedSite->ownerType, $lockedSite->ownerId, $affiliateId, $offer->currency, CarbonImmutable::now(), spl_object_id($connection), $offer->siteId, $offer->id, $offer->payoutOperator->value);
+                $grantId = app(ManagedProgramCommission::class)->assertEligible($offer->managedProgramId, $lockedSite->ownerType, $lockedSite->ownerId, $affiliateId, $offer->currency, CarbonImmutable::now(), spl_object_id($connection), $offer->siteId, $offer->id, $offer->payoutOperator->value);
                 $canonicalProgramId = $offer->managedProgramId;
                 $codes = app(ManagedPromotionCodes::class);
 
                 if ($singleUse) {
-                    $pass = $codes->issuePass($affiliateId, $canonicalProgramId, $offer->siteId, $endsAt ?? throw new RuntimeException('Pass expiration is required.'), spl_object_id($connection));
+                    $pass = $codes->issuePass($affiliateId, $canonicalProgramId, $offer->siteId, $endsAt ?? throw new RuntimeException('Pass expiration is required.'), spl_object_id($connection), $grantId);
                     $canonicalPromotionCodeId = $pass['id'];
                     $normalized = $pass['code'];
                 } else {
-                    $canonicalPromotionCodeId = $codes->issue($affiliateId, $canonicalProgramId, $offer->siteId, $normalized, $startsAt, $endsAt, spl_object_id($connection));
+                    $canonicalPromotionCodeId = $codes->issue($affiliateId, $canonicalProgramId, $offer->siteId, $normalized, $startsAt, $endsAt, spl_object_id($connection), $grantId);
                 }
             }
 
@@ -122,7 +122,7 @@ final class AssignOfferCoupon
                 throw new RuntimeException('Coupon code is already assigned for this site.');
             }
 
-            return AffiliateOfferCoupon::create([
+            $coupon = AffiliateOfferCoupon::create([
                 'offer_id' => $offer->id,
                 'site_id' => $offer->siteId,
                 'affiliate_id' => $affiliateId,
@@ -134,6 +134,12 @@ final class AssignOfferCoupon
                 'ends_at' => $endsAt,
                 'metadata' => $metadata,
             ]);
+
+            if (! $coupon->exists) {
+                throw new RuntimeException('Offer coupon persistence was cancelled.');
+            }
+
+            return $coupon;
         });
     }
 }

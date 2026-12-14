@@ -9,10 +9,10 @@ use Carbon\CarbonImmutable;
 
 interface ManagedPromotionCodes
 {
-    public function issue(string $affiliateId, string $programId, string $siteId, string $code, ?CarbonImmutable $startsAt, ?CarbonImmutable $endsAt, int $connectionIdentity): string;
+    public function issue(string $affiliateId, string $programId, string $siteId, string $code, ?CarbonImmutable $startsAt, ?CarbonImmutable $endsAt, int $connectionIdentity, ?string $grantId): string;
 
     /** @return array{id: string, code: string} */
-    public function issuePass(string $affiliateId, string $programId, string $siteId, CarbonImmutable $expiresAt, int $connectionIdentity): array;
+    public function issuePass(string $affiliateId, string $programId, string $siteId, CarbonImmutable $expiresAt, int $connectionIdentity, ?string $grantId): array;
 
     public function claimRedemption(VerifiedManagedRedemption $redemption, int $connectionIdentity): void;
 
@@ -20,5 +20,5 @@ interface ManagedPromotionCodes
 
     public function verifyRedemption(string $siteId, string $evidenceReference): ?VerifiedManagedRedemption;
 
-    public function isActive(string $id, string $affiliateId, string $programId, string $siteId, string $code, CarbonImmutable $at): bool;
+    public function isActive(string $id, string $affiliateId, string $programId, string $siteId, string $code, CarbonImmutable $at, ?string $grantId): bool;
 }

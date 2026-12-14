@@ -14,5 +14,6 @@ final readonly class ProgramParticipationEligibility
         public string $programOwnerId,
         public ProgramCommissionTerms $terms,
         public MembershipRecord $membership,
+        public ProgramParticipationScope $scope,
     ) {}
 }

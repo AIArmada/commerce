@@ -14,6 +14,7 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->uuid('affiliate_id')->index();
             $table->uuid('program_id')->index();
+            $table->uuid('participation_grant_id')->nullable()->index();
             $table->string('scope_reference', 120);
             $table->string('code', 64);
             $table->boolean('single_use')->default(false);

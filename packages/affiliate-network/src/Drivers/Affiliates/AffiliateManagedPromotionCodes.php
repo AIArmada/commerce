@@ -25,18 +25,18 @@ final readonly class AffiliateManagedPromotionCodes implements ManagedPromotionC
         private AffiliateIdentityResolver $identities,
     ) {}
 
-    public function issue(string $affiliateId, string $programId, string $siteId, string $code, ?CarbonImmutable $startsAt, ?CarbonImmutable $endsAt, int $connectionIdentity): string
+    public function issue(string $affiliateId, string $programId, string $siteId, string $code, ?CarbonImmutable $startsAt, ?CarbonImmutable $endsAt, int $connectionIdentity, ?string $grantId): string
     {
         $this->access->assertConnection($connectionIdentity);
 
-        return $this->codes->issue($affiliateId, $programId, $siteId, $code, $startsAt, $endsAt);
+        return $this->codes->issue($affiliateId, $programId, $siteId, $code, $startsAt, $endsAt, $grantId);
     }
 
     /** @return array{id: string, code: string} */
-    public function issuePass(string $affiliateId, string $programId, string $siteId, CarbonImmutable $expiresAt, int $connectionIdentity): array
+    public function issuePass(string $affiliateId, string $programId, string $siteId, CarbonImmutable $expiresAt, int $connectionIdentity, ?string $grantId): array
     {
         $this->access->assertConnection($connectionIdentity);
-        $pass = $this->codes->issuePass($affiliateId, $programId, $siteId, $expiresAt);
+        $pass = $this->codes->issuePass($affiliateId, $programId, $siteId, $expiresAt, $grantId);
 
         return ['id' => $pass->id, 'code' => $pass->token];
     }
@@ -96,7 +96,7 @@ final readonly class AffiliateManagedPromotionCodes implements ManagedPromotionC
         );
     }
 
-    public function isActive(string $id, string $affiliateId, string $programId, string $siteId, string $code, CarbonImmutable $at): bool
+    public function isActive(string $id, string $affiliateId, string $programId, string $siteId, string $code, CarbonImmutable $at, ?string $grantId): bool
     {
         $identity = $this->identities->find($affiliateId);
 
@@ -107,7 +107,7 @@ final readonly class AffiliateManagedPromotionCodes implements ManagedPromotionC
         try {
             $owner = OwnerContext::fromTypeAndIdOrFail($identity->ownerType, $identity->ownerId);
 
-            return OwnerContext::withOwner($owner, fn (): bool => $this->codes->isActive($id, $affiliateId, $programId, $siteId, $code, $at));
+            return OwnerContext::withOwner($owner, fn (): bool => $this->codes->isActive($id, $affiliateId, $programId, $siteId, $code, $at, $grantId));
         } catch (AuthorizationException | InvalidArgumentException | ModelNotFoundException) {
             return false;
         }

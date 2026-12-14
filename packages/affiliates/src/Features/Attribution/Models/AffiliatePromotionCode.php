@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Attribution\Models;
 
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationReader;
 use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use AIArmada\Affiliates\Models\Concerns\ScopesByAffiliateOwner;
 use Carbon\CarbonImmutable;
@@ -15,6 +16,7 @@ use LogicException;
  * @property string $id
  * @property string $affiliate_id
  * @property string $program_id
+ * @property string|null $participation_grant_id
  * @property string $scope_reference
  * @property string $code
  * @property bool $single_use
@@ -44,11 +46,21 @@ final class AffiliatePromotionCode extends Model
     protected static function booted(): void
     {
         static::creating(function (self $code): void {
+            if ($code->participation_grant_id !== null) {
+                $eligible = app(ProgramParticipationReader::class)->lockIssued($code->participation_grant_id, $code->affiliate_id, $code->program_id, CarbonImmutable::now(), spl_object_id($code->getConnection()));
+
+                if ($eligible->scope->scopeReference !== $code->scope_reference) {
+                    throw new LogicException('Promotion code scope does not match its issuing grant.');
+                }
+
+                return;
+            }
+
             app(TrackingProgramGuard::class)->assertReference($code->program_id, spl_object_id($code->getConnection()));
         });
 
         static::updating(function (self $code): void {
-            if ($code->isDirty(['affiliate_id', 'program_id', 'scope_reference', 'code', 'starts_at', 'ends_at', 'single_use'])
+            if ($code->isDirty(['affiliate_id', 'program_id', 'participation_grant_id', 'scope_reference', 'code', 'starts_at', 'ends_at', 'single_use'])
                 || ($code->getOriginal('revoked_at') !== null && $code->isDirty('revoked_at'))
                 || ($code->getOriginal('claimed_event_key') !== null && $code->isDirty(['claimed_event_key', 'claimed_redemption_key', 'claimed_terms']))
                 || ($code->getOriginal('posting_key') !== null && $code->isDirty('posting_key'))) {

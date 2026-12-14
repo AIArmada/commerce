@@ -8,9 +8,9 @@ use Carbon\CarbonImmutable;
 
 interface PromotionCodeAdministration
 {
-    public function issue(string $affiliateId, string $programId, string $scopeReference, string $code, ?CarbonImmutable $startsAt = null, ?CarbonImmutable $endsAt = null): string;
+    public function issue(string $affiliateId, string $programId, string $scopeReference, string $code, ?CarbonImmutable $startsAt = null, ?CarbonImmutable $endsAt = null, ?string $grantId = null): string;
 
-    public function issuePass(string $affiliateId, string $programId, string $scopeReference, CarbonImmutable $expiresAt): PromotionPass;
+    public function issuePass(string $affiliateId, string $programId, string $scopeReference, CarbonImmutable $expiresAt, ?string $grantId = null): PromotionPass;
 
     public function resolvePass(string $programId, string $scopeReference, string $token, CarbonImmutable $at): ?PromotionPass;
 
@@ -22,5 +22,5 @@ interface PromotionCodeAdministration
 
     public function lockForConversion(string $id, string $affiliateId, string $programId, string $scopeReference, string $externalReference, string $eventType, int $revenueMinor, string $currency, CarbonImmutable $occurredAt, string $postingKey, int $connectionIdentity): bool;
 
-    public function isActive(string $id, string $affiliateId, string $programId, string $scopeReference, string $code, CarbonImmutable $at): bool;
+    public function isActive(string $id, string $affiliateId, string $programId, string $scopeReference, string $code, CarbonImmutable $at, ?string $grantId = null): bool;
 }
