@@ -27,6 +27,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantCorrectionEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\PromotionRedemptionVerifier;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedInvoiceAllocation;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantCorrection;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedPromotionRedemption;
@@ -1054,4 +1055,77 @@ test('managed promotion passes accept one verified event and never make a scan p
     expect(fn () => app(ReverseConversionLeg::class)->execute($root->id, 'retry', $changedReversal))
         ->toThrow(InvalidArgumentException::class, 'Replay conflicts with recorded correction evidence.')
         ->and(NetworkConversionLeg::query()->count())->toBe(3);
+});
+
+test('managed invoice installments preserve the independently verified allocation cap', function (): void {
+    [$site, $offer, $affiliate] = postbackFixtures('managed-invoice.example');
+    $offer->update(['requires_approval' => false]);
+    manageNetworkOffer($offer, $affiliate);
+    $link = app(CreateOfferLink::class)->execute($offer->id, $affiliate->id);
+    $touch = CarbonImmutable::now()->subMinute()->startOfSecond();
+    $at = CarbonImmutable::now()->startOfSecond();
+    $click = LinkClick::create([
+        'link_id' => $link->link_id,
+        'subject_type' => $link->link->subject_type,
+        'subject_id' => $link->canonical_tracking_link_id,
+        'occurred_at' => $touch,
+        'is_bot' => false,
+    ]);
+
+    $events = [
+        'INVOICE-DEPOSIT' => ['provider-a', 'deposit', 'allocation-1', 3000],
+        'INVOICE-BALANCE' => ['provider-b', 'balance', 'allocation-2', 7000],
+        'INVOICE-ALIAS' => ['provider-b', 'alias', 'allocation-1', 3000],
+        'INVOICE-EXCESS' => ['provider-a', 'excess', 'allocation-3', 1],
+    ];
+
+    $verifier = Mockery::mock(MerchantEventEvidenceVerifier::class);
+
+    foreach ($events as $reference => [$provider, $eventId, $allocation, $amount]) {
+        $verifier->shouldReceive('verify')->with($site->id, $reference, 'installment_paid')->andReturn(new VerifiedMerchantEvent(
+            provider: $provider,
+            providerEventId: $eventId,
+            scopeReference: $site->id,
+            externalReference: $reference,
+            eventType: 'installment_paid',
+            revenueMinor: $amount,
+            currency: 'MYR',
+            occurredAt: $at,
+            engineTouchAt: null,
+            networkClickId: $click->id,
+            invoiceAllocation: new VerifiedInvoiceAllocation('invoice-1', 'line-1', $allocation, $amount, $amount, 10000),
+        ));
+    }
+
+    app()->instance(MerchantEventEvidenceVerifier::class, $verifier);
+
+    $report = fn (string $reference, int $amount): JsonResponse => reportConversion([
+        'site' => $site->domain,
+        'link_code' => $link->link->slug,
+        'network_click_id' => $click->id,
+        'external_reference' => $reference,
+        'event_type' => 'installment_paid',
+        'revenue_minor' => $amount,
+        'currency' => 'MYR',
+        'network_clicked_at' => $touch->toIso8601String(),
+        'occurred_at' => $at->toIso8601String(),
+        'commission_minor' => null,
+        'commission_currency' => null,
+        'commission_evidence_reference' => null,
+    ], 'site-secret');
+
+    expect($report('INVOICE-DEPOSIT', 3000)->getStatusCode())->toBe(200)
+        ->and($report('INVOICE-DEPOSIT', 3000)->getData(true)['duplicate'])->toBeTrue()
+        ->and($report('INVOICE-ALIAS', 3000)->getStatusCode())->toBe(409)
+        ->and($report('INVOICE-BALANCE', 7000)->getStatusCode())->toBe(200)
+        ->and($report('INVOICE-EXCESS', 1)->getStatusCode())->toBe(409)
+        ->and(NetworkConversionLeg::query()->count())->toBe(2)
+        ->and((int) NetworkConversionLeg::query()->sum('revenue_minor'))->toBe(10000)
+        ->and(AffiliateConversion::query()->count())->toBe(2);
+
+    foreach (NetworkConversionLeg::query()->get() as $leg) {
+        expect($leg->status)->toBe(LegStatus::Posted)
+            ->and($leg->metadata['source_event_evidence']['invoice_allocation_hash'])->toBeString()
+            ->and(AffiliateConversion::query()->where('accepted_external_leg_id', $leg->id)->count())->toBe(1);
+    }
 });
