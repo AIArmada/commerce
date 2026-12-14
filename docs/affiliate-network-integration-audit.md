@@ -415,3 +415,10 @@ Cross-owner promotion, commission, earnings and payout authorization remain open
 - `570d4232`: integrated regression for accepted coupon conversion, forged amount/source rejection, revocation, historical fulfillment and replay. Current exact-head verification remains required; implementation is not yet certified complete.
 
 Remaining: review all delegated confirmation and correction paths, cross-authority event arbitration and duplicate prevention across ingress, reporting and both Filament adapters, payer-specific credit and real source/redemption/correction/settlement verifier bindings, actual payout reconciliation, all consumer/mode proofs, RIZQ activation and verified upstream pin. Q09 legal payer/custody/provider and Q10 deployed financial data remain external gates. No provider selection, production activation, compatibility or backfill.
+
+### Remote correction authority and operator audit visibility (2026-12-14)
+
+- Commerce #130 `44059fa8`: format integrated obligation regression; static analysis passed in run [49274318990](https://github.com/AIArmada/commerce/actions/runs/49274318990), superseded before runtime certification.
+- `c7ed28d6`: reject future delegated conversion acceptance and retain issuing-grant identity for independently verified losing attribution. A superseded event has zero payout and no accepted timestamp; the verified redemption remains bound to that event.
+- `6c1ee366`: require independently verified correction for a managed remote source event across action callers, including the Network Filament correction actions. Both Filament adapters display read-only obligation provenance; Network shows payout operator and ledger handoff, which is not payment.
+- Current implementation CI: [49274814256](https://github.com/AIArmada/commerce/actions/runs/49274814256). Exact-head runtime, all-ingress correction and duplicate arbitration proof, real verifier and payer-specific settlement/reconciliation, reporting/consumer modes and RIZQ pin remain open. No legal authority or deployed-data decision inferred; Q09/Q10 remain activation gates.
