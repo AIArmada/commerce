@@ -57,7 +57,9 @@ final class RecordMerchantPayment
                 $received = $statement->verifiedReceiptTotal();
 
                 if ($received === null || $received !== $statement->received_minor
-                    || ($statement->status === SettlementStatus::Paid && ! $statement->hasConfirmedPayment())) {
+                    || $statement->verifiedCreditTotal() !== $statement->credit_applied_minor
+                    || ($statement->status === SettlementStatus::Paid && ! $statement->hasConfirmedPayment())
+                    || ($statement->status === SettlementStatus::CreditSettled && ! $statement->hasConfirmedCreditSettlement())) {
                     throw new InvalidArgumentException('Recorded settlement lacks independent payment confirmation.');
                 }
 
@@ -77,7 +79,7 @@ final class RecordMerchantPayment
                     return $statement;
                 }
 
-                if ($statement->status === SettlementStatus::Paid) {
+                if (in_array($statement->status, [SettlementStatus::Paid, SettlementStatus::CreditSettled], true)) {
                     throw new InvalidArgumentException('Payment reference conflicts with the recorded settlement.');
                 }
 
@@ -91,7 +93,7 @@ final class RecordMerchantPayment
                     || $payment->reference !== $paymentReference
                     || $payment->currency !== $statement->currency
                     || $payment->amountMinor <= 0
-                    || $payment->amountMinor > $statement->commission_minor - $received
+                    || $payment->amountMinor > $statement->outstandingMinor()
                     || mb_trim($payment->provider) === ''
                     || mb_strlen($payment->provider) > 255
                     || mb_trim($payment->transactionId) === ''
@@ -121,12 +123,14 @@ final class RecordMerchantPayment
                 }
 
                 $received += $payment->amountMinor;
-                $settled = $received === $statement->commission_minor;
+                $settled = $received + $statement->credit_applied_minor === $statement->commission_minor;
+                $paid = $settled && $statement->credit_applied_minor === 0;
 
                 if (! $statement->forceFill([
                     'received_minor' => $received,
-                    'status' => $settled ? SettlementStatus::Paid : SettlementStatus::Issued,
-                    'paid_at' => $settled ? $statement->payments()->withoutOwnerScope()->orderByDesc('confirmed_at')->firstOrFail()->confirmed_at : null,
+                    'status' => $paid ? SettlementStatus::Paid : ($settled ? SettlementStatus::CreditSettled : SettlementStatus::Issued),
+                    'paid_at' => $paid ? $statement->payments()->withoutOwnerScope()->orderByDesc('confirmed_at')->firstOrFail()->confirmed_at : null,
+                    'credit_settled_at' => $settled && ! $paid ? CarbonImmutable::now() : null,
                 ])->save()) {
                     throw new LogicException('Payment confirmation persistence was cancelled.');
                 }

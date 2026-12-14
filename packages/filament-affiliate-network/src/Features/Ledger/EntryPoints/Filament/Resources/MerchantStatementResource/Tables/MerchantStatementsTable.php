@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Ledger\EntryPoints\Filament\Resources\MerchantStatementResource\Tables;
 
+use AIArmada\AffiliateNetwork\Contracts\MerchantCreditAuthorization;
 use AIArmada\AffiliateNetwork\Contracts\MerchantPaymentVerifier;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AllocateMerchantCredit;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordMerchantPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
@@ -59,6 +61,16 @@ final class MerchantStatementsTable
                 TextColumn::make('received_minor')
                     ->label('Verified receipts')
                     ->formatStateUsing(fn (MerchantStatement $record): string => MoneyFormatter::formatMinor($record->received_minor, $record->currency))
+                    ->sortable(),
+
+                TextColumn::make('credit_applied_minor')
+                    ->label('Applied credits')
+                    ->formatStateUsing(fn (MerchantStatement $record): string => MoneyFormatter::formatMinor($record->credit_applied_minor, $record->currency))
+                    ->sortable(),
+
+                TextColumn::make('credit_allocated_minor')
+                    ->label('Allocated credit')
+                    ->formatStateUsing(fn (MerchantStatement $record): string => MoneyFormatter::formatMinor($record->credit_allocated_minor, $record->currency))
                     ->sortable(),
 
                 TextColumn::make('payout_minor')
@@ -117,7 +129,7 @@ final class MerchantStatementsTable
                     ->label('Record Verified Payment')
                     ->icon('heroicon-o-banknotes')
                     ->color('success')
-                    ->visible(fn (MerchantStatement $record): bool => $record->status === SettlementStatus::Issued && $record->commission_minor > $record->received_minor && app()->bound(MerchantPaymentVerifier::class))
+                    ->visible(fn (MerchantStatement $record): bool => $record->status === SettlementStatus::Issued && $record->outstandingMinor() > 0 && app()->bound(MerchantPaymentVerifier::class))
                     ->form([
                         TextInput::make('payment_reference')
                             ->label('Payment reference')
@@ -132,7 +144,29 @@ final class MerchantStatementsTable
                         $result = app(RecordMerchantPayment::class)->execute((string) $record->getKey(), $reference);
 
                         Notification::make()
-                            ->title($result->status === SettlementStatus::Paid ? 'Merchant statement settled' : 'Partial merchant payment verified')
+                            ->title(in_array($result->status, [SettlementStatus::Paid, SettlementStatus::CreditSettled], true) ? 'Merchant statement settled' : 'Partial merchant payment verified')
+                            ->success()
+                            ->send();
+                    }),
+                Actions\Action::make('allocate_credit')
+                    ->label('Allocate authorized credit')
+                    ->icon('heroicon-o-document-minus')
+                    ->visible(fn (MerchantStatement $record): bool => $record->status === SettlementStatus::Issued && $record->outstandingMinor() > 0 && app()->bound(MerchantCreditAuthorization::class))
+                    ->form([
+                        TextInput::make('credit_statement_id')->label('Credit statement ID')->required(),
+                        TextInput::make('amount_minor')->label('Amount (minor units)')->integer()->minValue(1)->required(),
+                        TextInput::make('reference')->label('Authorization reference')->maxLength(255)->required(),
+                    ])
+                    ->action(function (MerchantStatement $record, array $data): void {
+                        $result = app(AllocateMerchantCredit::class)->execute(
+                            (string) $data['credit_statement_id'],
+                            $record->id,
+                            (int) $data['amount_minor'],
+                            (string) $data['reference'],
+                        );
+
+                        Notification::make()
+                            ->title($result->status === SettlementStatus::CreditSettled ? 'Merchant receivable settled by credit' : 'Merchant credit allocated')
                             ->success()
                             ->send();
                     }),
@@ -141,7 +175,7 @@ final class MerchantStatementsTable
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->visible(fn (MerchantStatement $record): bool => in_array($record->status, [SettlementStatus::Draft, SettlementStatus::Issued], true) && $record->received_minor === 0)
+                    ->visible(fn (MerchantStatement $record): bool => in_array($record->status, [SettlementStatus::Draft, SettlementStatus::Issued], true) && $record->received_minor === 0 && $record->credit_applied_minor === 0 && $record->credit_allocated_minor === 0)
                     ->action(function (MerchantStatement $record): void {
                         app(VoidMerchantStatement::class)->execute((string) $record->getKey());
 

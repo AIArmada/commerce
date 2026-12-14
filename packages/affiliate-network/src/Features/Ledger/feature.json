@@ -4,7 +4,8 @@
   "owns": [
     "table:affiliate_network_conversion_legs",
     "table:affiliate_network_merchant_statements",
-    "table:affiliate_network_merchant_payments"
+    "table:affiliate_network_merchant_payments",
+    "table:affiliate_network_merchant_credit_allocations"
   ],
   "exports": [
     "Actions/GenerateMerchantStatement.php",
@@ -22,6 +23,7 @@
     "Actions/AdjustConversionLeg.php",
     "Actions/LockMaturedLegs.php",
     "Actions/ReverseConversionLeg.php",
-    "Queries/LedgerReconciliationQuery.php"
+    "Queries/LedgerReconciliationQuery.php",
+    "Actions/AllocateMerchantCredit.php"
   ]
 }

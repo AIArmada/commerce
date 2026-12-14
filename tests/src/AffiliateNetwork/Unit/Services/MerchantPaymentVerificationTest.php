@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\Contracts\MerchantCreditAuthorization;
 use AIArmada\AffiliateNetwork\Contracts\MerchantPaymentVerifier;
 use AIArmada\AffiliateNetwork\Data\MerchantStatementSummary;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
 use AIArmada\AffiliateNetwork\Data\VerifiedMerchantPayment;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AllocateMerchantCredit;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordMerchantPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantCreditAllocation;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use Carbon\CarbonImmutable;
@@ -177,3 +180,98 @@ test('merchant payment verification occurs outside the allocation transaction an
     expect($action->execute($statement->id, 'WIRE')->hasConfirmedPayment())->toBeTrue()
         ->and($statement->payments()->count())->toBe(1);
 })->with([false, true]);
+
+test('authorized credit allocations remain separate from cash receipts and cannot be allocated twice', function (): void {
+    $credit = MerchantStatement::factory()->issued()->create(['commission_minor' => -600]);
+    $statement = MerchantStatement::factory()->issued()->create(['site_id' => $credit->site_id, 'commission_minor' => 1000]);
+
+    $action = app(AllocateMerchantCredit::class);
+    expect(fn () => $action->execute($credit->id, $statement->id, 400, 'AUTH-1'))
+        ->toThrow(InvalidArgumentException::class, 'independent authorization');
+
+    app()->instance(MerchantCreditAuthorization::class, new class implements MerchantCreditAuthorization
+    {
+        public function authorize(MerchantStatementSummary $credit, MerchantStatementSummary $statement, int $amountMinor, string $reference): bool
+        {
+            return true;
+        }
+    });
+    $action = app(AllocateMerchantCredit::class);
+
+    $partial = $action->execute($credit->id, $statement->id, 400, 'AUTH-1');
+    expect($partial->status)->toBe(SettlementStatus::Issued)
+        ->and($partial->outstandingMinor())->toBe(600)
+        ->and($credit->fresh()->availableCreditMinor())->toBe(200)
+        ->and($partial->received_minor)->toBe(0)
+        ->and($action->execute($credit->id, $statement->id, 400, 'AUTH-1')->credit_applied_minor)->toBe(400)
+        ->and(MerchantCreditAllocation::query()->count())->toBe(1)
+        ->and(fn () => $action->execute($credit->id, $statement->id, 401, 'AUTH-1'))->toThrow(InvalidArgumentException::class, 'conflicts')
+        ->and(fn () => $action->execute($credit->id, $statement->id, 201, 'AUTH-2'))->toThrow(InvalidArgumentException::class, 'exceeds');
+
+    app()->instance(MerchantPaymentVerifier::class, new class implements MerchantPaymentVerifier
+    {
+        public function verify(MerchantStatementSummary $statement, string $reference): ?VerifiedMerchantPayment
+        {
+            return new VerifiedMerchantPayment(
+                $statement->id,
+                $statement->siteId,
+                'provider',
+                $reference,
+                $reference,
+                600,
+                $statement->currency,
+                CarbonImmutable::now()->startOfSecond(),
+            );
+        }
+    });
+
+    $settled = app(RecordMerchantPayment::class)->execute($statement->id, 'WIRE-CREDIT');
+
+    expect($settled->status)->toBe(SettlementStatus::CreditSettled)
+        ->and($settled->hasConfirmedCreditSettlement())->toBeTrue()
+        ->and($settled->hasConfirmedPayment())->toBeFalse()
+        ->and($settled->paid_at)->toBeNull()
+        ->and($settled->received_minor)->toBe(600)
+        ->and($settled->credit_applied_minor)->toBe(400)
+        ->and($settled->outstandingMinor())->toBe(0)
+        ->and(fn () => app(VoidMerchantStatement::class)->execute($credit->id))->toThrow(InvalidArgumentException::class, 'allocated credits');
+});
+
+test('authorized credit allocation rejects cross merchant and currency and rolls back cancelled writes', function (): void {
+    app()->instance(MerchantCreditAuthorization::class, new class implements MerchantCreditAuthorization
+    {
+        public function authorize(MerchantStatementSummary $credit, MerchantStatementSummary $statement, int $amountMinor, string $reference): bool
+        {
+            return true;
+        }
+    });
+
+    $credit = MerchantStatement::factory()->issued()->create(['commission_minor' => -1000]);
+    $otherSite = MerchantStatement::factory()->issued()->create(['commission_minor' => 1000]);
+    $otherCurrency = MerchantStatement::factory()->issued()->create(['site_id' => $credit->site_id, 'commission_minor' => 1000, 'currency' => 'USD']);
+    $statement = MerchantStatement::factory()->issued()->create(['site_id' => $credit->site_id, 'commission_minor' => 1000]);
+
+    $action = app(AllocateMerchantCredit::class);
+    expect(fn () => $action->execute($credit->id, $otherSite->id, 1000, 'WRONG-SITE'))->toThrow(InvalidArgumentException::class, 'same merchant')
+        ->and(fn () => $action->execute($credit->id, $otherCurrency->id, 1000, 'WRONG-CURRENCY'))->toThrow(InvalidArgumentException::class, 'same merchant');
+
+    $veto = true;
+    MerchantStatement::saving(static function (MerchantStatement $candidate) use ($statement, &$veto): bool {
+        return ! ($veto && $candidate->id === $statement->id && $candidate->isDirty('credit_applied_minor'));
+    });
+
+    expect(fn () => $action->execute($credit->id, $statement->id, 1000, 'FULL-CREDIT'))->toThrow(LogicException::class, 'cancelled')
+        ->and($credit->fresh()->credit_allocated_minor)->toBe(0)
+        ->and($statement->fresh()->credit_applied_minor)->toBe(0)
+        ->and(MerchantCreditAllocation::query()->count())->toBe(0);
+
+    $veto = false;
+    $settled = $action->execute($credit->id, $statement->id, 1000, 'FULL-CREDIT');
+
+    expect($settled->status)->toBe(SettlementStatus::CreditSettled)
+        ->and($settled->hasConfirmedCreditSettlement())->toBeTrue()
+        ->and($settled->hasConfirmedPayment())->toBeFalse()
+        ->and($settled->received_minor)->toBe(0)
+        ->and($credit->fresh()->availableCreditMinor())->toBe(0)
+        ->and($action->execute($credit->id, $statement->id, 1000, 'FULL-CREDIT')->status)->toBe(SettlementStatus::CreditSettled);
+});

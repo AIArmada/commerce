@@ -26,12 +26,17 @@ final class VoidMerchantStatement
                 ? OwnerWriteGuard::findOrFailForOwner(MerchantStatement::class, $statementId, lockForUpdate: true)
                 : MerchantStatement::query()->whereKey($statementId)->lockForUpdate()->firstOrFail();
 
-            if (in_array($statement->status, [SettlementStatus::Paid, SettlementStatus::Void], true)) {
+            if (in_array($statement->status, [SettlementStatus::Paid, SettlementStatus::CreditSettled, SettlementStatus::Void], true)) {
                 throw new InvalidArgumentException('Paid or void statements cannot be voided.');
             }
 
             if ($statement->received_minor !== 0 || $statement->payments()->withoutOwnerScope()->exists()) {
                 throw new InvalidArgumentException('A statement with verified payments cannot be voided.');
+            }
+
+            if ($statement->credit_applied_minor !== 0 || $statement->credit_allocated_minor !== 0
+                || $statement->appliedCredits()->withoutOwnerScope()->exists() || $statement->allocatedCredits()->withoutOwnerScope()->exists()) {
+                throw new InvalidArgumentException('A statement with allocated credits cannot be voided.');
             }
 
             NetworkConversionLeg::query()

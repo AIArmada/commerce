@@ -41,6 +41,10 @@
                     <p class="font-semibold">{{ \AIArmada\CommerceSupport\Support\MoneyFormatter::formatMinor($totals['outstanding_minor'], $currency) }}</p>
                 </div>
                 <div>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Available merchant credits</p>
+                    <p class="font-semibold">{{ \AIArmada\CommerceSupport\Support\MoneyFormatter::formatMinor($totals['available_credit_minor'], $currency) }}</p>
+                </div>
+                <div>
                     <p class="text-sm text-gray-500 dark:text-gray-400">Issued network fee</p>
                     <p class="font-semibold">{{ \AIArmada\CommerceSupport\Support\MoneyFormatter::formatMinor($totals['issued_fee_minor'], $currency) }}</p>
                 </div>

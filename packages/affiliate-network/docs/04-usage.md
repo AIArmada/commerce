@@ -732,3 +732,7 @@ php artisan affiliate-network:generate-statements [--period-start=...] [--period
 ```
 
 Without an explicit period start, statement generation includes eligible, previously unbilled legs from earlier periods through the selected cutoff. Each merchant/currency statement records the earliest eligible occurrence month as its period start. Late-posted legs appear on a subsequent statement; issued statements are never reopened or rewritten. An explicit start restricts the selection to the requested window.
+
+### Authorized merchant credit allocation
+
+Issued negative merchant statements are credit notes. A host must bind `MerchantCreditAuthorization` before an operator can explicitly allocate a positive amount from a credit note to an issued receivable of the same merchant, owner and currency. Call `AllocateMerchantCredit::execute($creditStatementId, $statementId, $amountMinor, $authorizationReference)`. The reference is immutable and replay-safe; allocation cannot exceed the remaining credit or receivable. The Filament statement screens expose this operation only when the authorization contract is bound. Credit notes are not cash receipts. A receivable closed wholly or partly by credits becomes `credit_settled`, not `paid`; the verified-cash creator fulfillment gate remains closed. There is no automatic cash refund, netting of independent statements, or provider activation. Actual treasury and funding decisions remain host responsibilities.

@@ -18,6 +18,7 @@ $tables = [
     'postback_deliveries' => $tablePrefix . 'postback_deliveries',
     'merchant_statements' => $tablePrefix . 'merchant_statements',
     'merchant_payments' => $tablePrefix . 'merchant_payments',
+    'merchant_credit_allocations' => $tablePrefix . 'merchant_credit_allocations',
 ];
 
 return [
