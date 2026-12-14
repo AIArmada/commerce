@@ -410,7 +410,7 @@ test('completion refuses extra same-affiliate conversions that were never reserv
     $extra->update(['affiliate_payout_id' => $payout->id]);
 
     expect(fn (): mixed => $reconcile
-        ? app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'completed')
+        ? app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'completed', ['reference' => 'provider-reconciliation'])
         : app(UpdatePayoutStatus::class)->handle($payout, 'completed'))
         ->toThrow(PayoutCompletionBlockedException::class, 'reservation');
 
@@ -529,7 +529,7 @@ test('a missing reserved balance rolls back payout failure without unlinking con
     AffiliateBalance::query()->where('affiliate_id', $affiliate->getKey())->delete();
 
     expect(fn (): mixed => $reconcile
-        ? app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'failed')
+        ? app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'failed', ['reference' => 'provider-reconciliation'])
         : app(UpdatePayoutStatus::class)->handle($payout, 'failed'))
         ->toThrow(PayoutCompletionBlockedException::class, 'reserved balance is missing');
 
@@ -546,7 +546,7 @@ test('payout failure refuses to resurrect a conversion changed outside settlemen
     $conversion->newQuery()->whereKey($conversion->id)->update(['status' => 'rejected']);
 
     expect(fn (): mixed => $reconcile
-        ? app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'failed')
+        ? app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'failed', ['reference' => 'provider-reconciliation'])
         : app(UpdatePayoutStatus::class)->handle($payout, 'failed'))
         ->toThrow(PayoutCompletionBlockedException::class, 'no longer approved');
 
@@ -605,7 +605,7 @@ test('a hold placed after reservation blocks submission and completion until rel
         ->toThrow(PayoutCompletionBlockedException::class, 'active payout hold')
         ->and(fn (): object => app(UpdatePayoutStatus::class)->handle($payout, 'completed'))
         ->toThrow(PayoutCompletionBlockedException::class, 'active payout hold')
-        ->and(fn (): bool => app(PayoutReconciliation::class)->reconcile($payout->id, 'completed'))
+        ->and(fn (): bool => app(PayoutReconciliation::class)->reconcile($payout->id, 'completed', ['reference' => 'provider-reconciliation']))
         ->toThrow(PayoutCompletionBlockedException::class, 'active payout hold')
         ->and($payout->fresh()->status->equals(PendingPayout::class))->toBeTrue()
         ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue();

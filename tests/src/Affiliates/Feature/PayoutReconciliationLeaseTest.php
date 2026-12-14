@@ -59,7 +59,7 @@ test('reconciliation ignores a payout with an active processing lease', function
         'lease_expires_at' => CarbonImmutable::now()->addMinutes(5),
     ])->save();
 
-    $changed = app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'completed');
+    $changed = app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'completed', ['reference' => 'provider-reconciliation']);
 
     expect($changed)->toBeFalse()
         ->and($payout->fresh()->status->equals(ProcessingPayout::class))->toBeTrue()
@@ -76,7 +76,7 @@ test('reconciliation proceeds once the processing lease has expired', function (
         'lease_expires_at' => CarbonImmutable::now()->subMinute(),
     ])->save();
 
-    $changed = app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'completed');
+    $changed = app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'completed', ['reference' => 'provider-reconciliation']);
 
     expect($changed)->toBeTrue()
         ->and($payout->fresh()->status->equals(CompletedPayout::class))->toBeTrue();
@@ -99,3 +99,26 @@ test('the reconciliation queue excludes active processing leases', function (): 
 
     expect(app(PayoutReconciliationQueries::class)->payoutIdsNeedingReconciliation())->toContain($payout->getKey());
 });
+
+test('terminal provider reconciliation requires matching reference evidence', function (string $status): void {
+    $payout = createLeaseReconciliationPayout();
+    $operation = leaseReconciliationOperation($payout);
+    $payout->forceFill(['status' => ProcessingPayout::class, 'external_reference' => 'original-reference'])->save();
+    $operation->forceFill([
+        'status' => 'submitted',
+        'provider_reference' => 'original-reference',
+        'lease_expires_at' => null,
+    ])->save();
+
+    $reconciliation = app(PayoutReconciliation::class);
+    expect($reconciliation->reconcile($payout->id, $status))->toBeFalse()
+        ->and($reconciliation->reconcile($payout->id, $status, ['reference' => '   ']))->toBeFalse()
+        ->and($reconciliation->reconcile($payout->id, $status, ['reference' => 'unrelated-reference']))->toBeFalse()
+        ->and($payout->fresh()->status->equals(ProcessingPayout::class))->toBeTrue()
+        ->and($operation->fresh()->status)->toBe('submitted')
+        ->and($operation->fresh()->funds_released_at)->toBeNull();
+
+    expect($reconciliation->reconcile($payout->id, $status, ['reference' => 'original-reference']))->toBeTrue()
+        ->and($payout->fresh()->external_reference)->toBe('original-reference')
+        ->and($operation->fresh()->provider_reference)->toBe('original-reference');
+})->with(['completed', 'failed', 'cancelled']);

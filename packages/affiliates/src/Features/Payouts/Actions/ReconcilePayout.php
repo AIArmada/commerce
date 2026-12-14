@@ -75,8 +75,28 @@ final readonly class ReconcilePayout implements PayoutReconciliation
 
             $fromStatus = $locked->status->getValue();
             $reference = isset($externalData['reference']) && is_string($externalData['reference'])
-                ? mb_trim($externalData['reference'])
+                ? $externalData['reference']
                 : null;
+            if ($reference !== null && mb_trim($reference) === '') {
+                $reference = null;
+            }
+
+            $operationReference = $operation?->provider_reference;
+            $storedReference = $locked->external_reference ?? $operationReference;
+
+            if (($locked->external_reference !== null && $operationReference !== null
+                    && $locked->external_reference !== $operationReference)
+                || ($reference !== null && $storedReference !== null && $reference !== $storedReference)) {
+                return false;
+            }
+
+            if (in_array($statusClass, [CompletedPayout::class, FailedPayout::class, CancelledPayout::class], true)
+                && $reference === null) {
+                return false;
+            }
+
+            $reference = $storedReference ?? $reference;
+
             $providerStatus = isset($externalData['status']) && is_string($externalData['status'])
                 ? mb_substr($externalData['status'], 0, 64)
                 : mb_strtolower($externalStatus);
@@ -106,6 +126,7 @@ final readonly class ReconcilePayout implements PayoutReconciliation
                 'paid_at' => $newStatus->equals(CompletedPayout::class) ? CarbonImmutable::now() : $locked->paid_at,
                 'failed_at' => $newStatus->equals(FailedPayout::class) ? CarbonImmutable::now() : $locked->failed_at,
                 'cancelled_at' => $newStatus->equals(CancelledPayout::class) ? CarbonImmutable::now() : $locked->cancelled_at,
+                'external_reference' => $reference,
                 'metadata' => $metadata,
             ])->save()) {
                 throw new LogicException('Payout reconciliation write was cancelled.');
@@ -119,7 +140,7 @@ final readonly class ReconcilePayout implements PayoutReconciliation
                         $newStatus->equals(CancelledPayout::class) => 'cancelled',
                         default => 'submitted',
                     },
-                    'provider_reference' => $reference ?: $operation->provider_reference,
+                    'provider_reference' => $reference,
                     'last_error_code' => $newStatus->equals(FailedPayout::class) ? 'PROVIDER_RECONCILED_FAILURE' : null,
                     'completed_at' => $newStatus->equals(CompletedPayout::class) || $newStatus->equals(FailedPayout::class) || $newStatus->equals(CancelledPayout::class) ? CarbonImmutable::now() : null,
                     'lease_expires_at' => null,

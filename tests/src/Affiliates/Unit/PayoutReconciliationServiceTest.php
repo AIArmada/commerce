@@ -98,7 +98,7 @@ describe('PayoutReconciliationQueries', function (): void {
                 'method' => 'bank_transfer',
             ]);
 
-            $result = app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'completed');
+            $result = app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'completed', ['reference' => 'provider-reconciliation']);
 
             expect($result)->toBeFalse();
         });
@@ -114,7 +114,7 @@ describe('PayoutReconciliationQueries', function (): void {
                 'method' => 'bank_transfer',
             ]);
 
-            $result = app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'completed');
+            $result = app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'completed', ['reference' => 'provider-reconciliation']);
 
             expect($result)->toBeTrue();
 
@@ -136,6 +136,7 @@ describe('PayoutReconciliationQueries', function (): void {
             ]);
 
             app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'completed', [
+                'reference' => 'provider-reconciliation',
                 'processor' => 'stripe',
                 'fee' => 250,
             ]);
@@ -158,7 +159,7 @@ describe('PayoutReconciliationQueries', function (): void {
                 'method' => 'bank_transfer',
             ]);
 
-            $result = app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'COMPLETED');
+            $result = app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'COMPLETED', ['reference' => 'provider-reconciliation']);
 
             expect($result)->toBeTrue();
 

@@ -160,7 +160,7 @@ test('reconcile completion marks conversions paid like status update', function 
     $conversion = makeApprovedConversionFor($this->affiliate, 2000);
     $payout = app(CreatePayout::class)->handle([$conversion->id]);
 
-    $changed = app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'completed');
+    $changed = app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'completed', ['reference' => 'provider-reconciliation']);
 
     expect($changed)->toBeTrue()
         ->and($payout->fresh()->status)->toBeInstanceOf(CompletedPayout::class)
@@ -176,7 +176,7 @@ test('reconcile ignores provider events that would illegally regress a terminal 
     $payout = app(CreatePayout::class)->handle([$conversion->id]);
     app(UpdatePayoutStatus::class)->handle($payout, CompletedPayout::class);
 
-    $changed = app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'failed');
+    $changed = app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'failed', ['reference' => 'provider-reconciliation']);
 
     expect($changed)->toBeFalse()
         ->and($payout->fresh()->status)->toBeInstanceOf(CompletedPayout::class)
@@ -190,7 +190,7 @@ test('reconcile failure releases reserved funds and unlinks conversions', functi
     $conversion = makeApprovedConversionFor($this->affiliate, 2000);
     $payout = app(CreatePayout::class)->handle([$conversion->id]);
 
-    $changed = app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'failed');
+    $changed = app(PayoutReconciliation::class)->reconcile((string) $payout->getKey(), 'failed', ['reference' => 'provider-reconciliation']);
 
     expect($changed)->toBeTrue()
         ->and($payout->fresh()->failed_at)->not->toBeNull()
