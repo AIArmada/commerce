@@ -11,6 +11,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Queries\MerchantReceivablesQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
@@ -94,6 +95,7 @@ it('voids only the authorized statement while preserving unrelated creator legs'
                 'currency' => 'MYR',
                 'requires_approval' => false,
                 'locking_days' => 0,
+                'network_fee_bp' => 2000,
             ]);
         });
 
@@ -135,4 +137,20 @@ it('voids only the authorized statement while preserving unrelated creator legs'
         ->and($leg->fresh()->statement_id)->toBeNull()
         ->and($otherStatement->fresh()->status)->toBe(SettlementStatus::Draft)
         ->and($otherLeg->fresh()->statement_id)->toBe($otherStatement->getKey());
+
+    OwnerContext::withOwner($other, fn () => app(IssueMerchantStatement::class)->execute((string) $otherStatement->getKey()));
+
+    $merchantReceivables = OwnerContext::withOwner($merchant, fn (): array => app(MerchantReceivablesQuery::class)->execute());
+    $otherReceivables = OwnerContext::withOwner($other, fn (): array => app(MerchantReceivablesQuery::class)->execute());
+    $creatorReceivables = OwnerContext::withOwner($creator, fn (): array => app(MerchantReceivablesQuery::class)->execute());
+
+    expect($merchantReceivables['unbilled'])->toHaveCount(1)
+        ->and($merchantReceivables['unbilled'][$statement->site_id . '|MYR']['commission_minor'])->toBe(1000)
+        ->and($merchantReceivables['outstanding'])->toBe([])
+        ->and($otherReceivables['unbilled'])->toBe([])
+        ->and($otherReceivables['outstanding'])->toHaveCount(1)
+        ->and($otherReceivables['outstanding'][$otherStatement->site_id . '|MYR']['commission_minor'])->toBe(1000)
+        ->and($otherReceivables['outstanding'][$otherStatement->site_id . '|MYR']['fee_minor'])->toBe(200)
+        ->and($otherReceivables['outstanding'][$otherStatement->site_id . '|MYR']['payout_minor'])->toBe(800)
+        ->and($creatorReceivables)->toBe(['unbilled' => [], 'outstanding' => []]);
 });

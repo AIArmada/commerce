@@ -27,6 +27,33 @@
         @endforeach
     </div>
 
+    <x-filament::section>
+        <x-slot name="heading">Merchant receivables</x-slot>
+        <x-slot name="description">Commercial amounts owed by merchants, separated by currency. Creator share is not a confirmed creator payment.</x-slot>
+        @forelse ($this->getReceivableTotals() as $currency => $totals)
+            <div class="grid grid-cols-1 gap-4 border-b border-gray-200 py-3 dark:border-gray-700 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Unbilled gross</p>
+                    <p class="font-semibold">{{ \AIArmada\CommerceSupport\Support\MoneyFormatter::formatMinor($totals['unbilled_minor'], $currency) }}</p>
+                </div>
+                <div>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Issued and unpaid</p>
+                    <p class="font-semibold">{{ \AIArmada\CommerceSupport\Support\MoneyFormatter::formatMinor($totals['outstanding_minor'], $currency) }}</p>
+                </div>
+                <div>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Included network fee</p>
+                    <p class="font-semibold">{{ \AIArmada\CommerceSupport\Support\MoneyFormatter::formatMinor($totals['outstanding_fee_minor'], $currency) }}</p>
+                </div>
+                <div>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Included creator share</p>
+                    <p class="font-semibold">{{ \AIArmada\CommerceSupport\Support\MoneyFormatter::formatMinor($totals['outstanding_creator_share_minor'], $currency) }}</p>
+                </div>
+            </div>
+        @empty
+            <p class="text-sm text-gray-500 dark:text-gray-400">No unbilled or issued unpaid commercial amounts.</p>
+        @endforelse
+    </x-filament::section>
+
     <div class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
         {{-- Recent Applications --}}
         <x-filament::section>
