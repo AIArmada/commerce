@@ -55,6 +55,7 @@ final readonly class PropagateLedgerAdjustment
         if ($site?->requireSettledForPayout === true && $adjustment->payout_minor > 0) {
             if ($adjustment->statement_id === null || ! MerchantStatement::query()->withoutGlobalScopes()
                 ->whereKey($adjustment->statement_id)->where('site_id', $root->site_id)
+                ->where('currency', $adjustment->commission_currency)
                 ->where('status', SettlementStatus::Paid)
                 ->whereNotNull('payment_confirmation_key')->whereNotNull('payment_provider')
                 ->whereNotNull('payment_transaction_id')->whereNotNull('paid_at')->exists()) {
@@ -107,9 +108,11 @@ final readonly class PropagateLedgerAdjustment
         $metadata = $adjustment->metadata ?? [];
         $metadata['fulfilled'] = $receipt->toArray();
 
-        $adjustment->forceFill([
+        if (! $adjustment->forceFill([
             'fulfilled_at' => $receipt->fulfilledAt,
             'metadata' => $metadata,
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Adjustment fulfillment receipt persistence was cancelled.');
+        }
     }
 }

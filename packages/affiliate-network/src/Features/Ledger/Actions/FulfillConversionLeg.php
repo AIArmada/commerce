@@ -120,7 +120,8 @@ final class FulfillConversionLeg
             ? null
             : MerchantStatement::query()->withoutGlobalScopes()->whereKey($leg->statement_id)->first();
 
-        return $statement instanceof MerchantStatement && $statement->site_id === $leg->site_id && $statement->hasConfirmedPayment();
+        return $statement instanceof MerchantStatement && $statement->site_id === $leg->site_id
+            && $statement->currency === $leg->commission_currency && $statement->hasConfirmedPayment();
     }
 
     private function persistOutcome(NetworkConversionLeg $leg, FulfillmentResult $result): void

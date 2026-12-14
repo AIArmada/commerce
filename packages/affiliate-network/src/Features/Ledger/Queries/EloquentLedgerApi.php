@@ -62,7 +62,7 @@ final class EloquentLedgerApi implements ConversionSignalReader, LedgerApi
         if ($site->requireSettledForPayout) {
             $statement = $leg->statement_id === null ? null : MerchantStatement::query()->withoutGlobalScopes()->whereKey($leg->statement_id)->sharedLock()->first();
 
-            if ($statement === null || $statement->site_id !== $leg->site_id || ! $statement->hasConfirmedPayment()) {
+            if ($statement === null || $statement->site_id !== $leg->site_id || $statement->currency !== $leg->commission_currency || ! $statement->hasConfirmedPayment()) {
                 return null;
             }
         }

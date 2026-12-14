@@ -9,6 +9,7 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RecordLinkCounters;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\MarkMerchantStatementPaid;
@@ -256,6 +257,51 @@ describe('network ledger bridge', function (): void {
             ->and($up->fresh()->status)->toBe(LegStatus::Reversed)
             ->and(app(LedgerReconciliationQuery::class)->reconcileLink((string) $this->link->getKey())['match'])->toBeTrue();
     })->with(['pending', 'approved', 'paid']);
+
+    test('a cancelled adjustment receipt rolls back both ledgers and permits an exact retry', function (): void {
+        $leg = recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-ADJUST-VETO');
+        $root = AffiliateConversion::query()->where('external_reference', 'BRIDGE-ADJUST-VETO')->firstOrFail();
+        $balance = AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->firstOrFail();
+        $veto = true;
+        NetworkConversionLeg::saving(static function (NetworkConversionLeg $candidate) use (&$veto): bool {
+            return ! ($veto && $candidate->adjustment_sequence !== null && $candidate->isDirty('fulfilled_at'));
+        });
+
+        $action = app(AdjustConversionLeg::class);
+
+        expect(fn () => $action->execute((string) $leg->getKey(), 'VETO', -4000, 'partial refund', newCommissionMinor: 600, commissionEvidenceReference: 'EVID-VETO'))
+            ->toThrow(RuntimeException::class, 'Adjustment fulfillment receipt persistence was cancelled.')
+            ->and(NetworkConversionLeg::query()->where('parent_leg_id', $leg->getKey())->count())->toBe(0)
+            ->and(AffiliateConversion::query()->where('parent_conversion_id', $root->getKey())->count())->toBe(0)
+            ->and($balance->fresh()->holding_minor)->toBe(1000);
+
+        $veto = false;
+        $adjustment = $action->execute((string) $leg->getKey(), 'VETO', -4000, 'partial refund', newCommissionMinor: 600, commissionEvidenceReference: 'EVID-VETO');
+
+        expect($adjustment->fulfilled_at)->not->toBeNull()
+            ->and($balance->fresh()->holding_minor)->toBe(600)
+            ->and(AffiliateConversion::query()->where('parent_conversion_id', $root->getKey())->count())->toBe(1);
+    });
+
+    test('a paid statement in another currency cannot authorize creator fulfillment', function (): void {
+        $this->site->update(['require_settled_for_payout' => true]);
+        $leg = recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-CURRENCY-GATE');
+        $statement = app(GenerateMerchantStatement::class)->execute(
+            (string) $this->site->getKey(),
+            'USD',
+            CarbonImmutable::now()->subDay(),
+            CarbonImmutable::now()->addDay(),
+        );
+        $statement->forceFill(['currency' => 'MYR'])->save();
+        app(IssueMerchantStatement::class)->execute((string) $statement->getKey());
+
+        expect(fn () => app(MarkMerchantStatementPaid::class)->execute((string) $statement->getKey(), 'CURRENCY-GATE'))
+            ->toThrow(RuntimeException::class, 'Pay-when-paid')
+            ->and(fn () => app(FulfillConversionLeg::class)->execute((string) $leg->getKey()))
+            ->toThrow(RuntimeException::class, 'Pay-when-paid')
+            ->and($leg->fresh()->fulfilled_at)->toBeNull()
+            ->and(AffiliateConversion::query()->where('external_reference', 'BRIDGE-CURRENCY-GATE')->count())->toBe(0);
+    });
 
     test('adjustments before merchant settlement are fulfilled with the root at its net payout', function (): void {
         $this->site->update(['require_settled_for_payout' => true]);
