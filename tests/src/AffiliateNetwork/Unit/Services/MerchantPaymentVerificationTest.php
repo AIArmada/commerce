@@ -11,6 +11,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 test('an operator reference alone cannot settle an issued merchant statement', function (): void {
     app()->forgetInstance(MerchantPaymentVerifier::class);
@@ -132,3 +133,47 @@ test('verified partial receipts are allocated once and settle only the exact out
         ->and($action->execute($statement->id, 'FIRST')->received_minor)->toBe(1000)
         ->and($action->execute($statement->id, 'SECOND')->received_minor)->toBe(1000);
 });
+
+test('merchant payment verification occurs outside the allocation transaction and rechecks current state', function (bool $voidDuringVerification): void {
+    $statement = MerchantStatement::factory()->issued()->create(['commission_minor' => 1000]);
+    $baseline = DB::transactionLevel();
+
+    app()->instance(MerchantPaymentVerifier::class, new class($baseline, $voidDuringVerification) implements MerchantPaymentVerifier
+    {
+        public function __construct(private readonly int $baseline, private readonly bool $voidDuringVerification) {}
+
+        public function verify(MerchantStatementSummary $statement, string $reference): ?VerifiedMerchantPayment
+        {
+            expect(DB::transactionLevel())->toBe($this->baseline);
+
+            if ($this->voidDuringVerification) {
+                app(VoidMerchantStatement::class)->execute($statement->id);
+            }
+
+            return new VerifiedMerchantPayment(
+                $statement->id,
+                $statement->siteId,
+                'provider',
+                'outside-lock-transaction',
+                $reference,
+                $statement->commissionMinor,
+                $statement->currency,
+                CarbonImmutable::now()->startOfSecond(),
+            );
+        }
+    });
+
+    $action = app(RecordMerchantPayment::class);
+    if ($voidDuringVerification) {
+        expect(fn () => $action->execute($statement->id, 'WIRE'))
+            ->toThrow(InvalidArgumentException::class, 'Only issued statements')
+            ->and($statement->fresh()->status)->toBe(SettlementStatus::Void)
+            ->and($statement->payments()->count())->toBe(0)
+            ->and($statement->fresh()->received_minor)->toBe(0);
+
+        return;
+    }
+
+    expect($action->execute($statement->id, 'WIRE')->hasConfirmedPayment())->toBeTrue()
+        ->and($statement->payments()->count())->toBe(1);
+})->with([false, true]);

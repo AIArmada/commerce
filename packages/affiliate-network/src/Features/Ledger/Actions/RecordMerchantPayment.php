@@ -40,8 +40,16 @@ final class RecordMerchantPayment
             throw new LogicException('Merchant statement operations require a shared database connection.');
         }
 
+        $preview = MerchantStatement::ownerScopeConfig()->enabled
+            ? OwnerWriteGuard::findOrFailForOwner(MerchantStatement::class, $statementId)
+            : MerchantStatement::query()->findOrFail($statementId);
+        $payment = $preview->status === SettlementStatus::Issued
+            && ! $preview->payments()->withoutOwnerScope()->where('reference', $paymentReference)->exists()
+            ? $this->verifier?->verify($preview->toSummary(), $paymentReference)
+            : null;
+
         try {
-            $statement = $connection->transaction(function () use ($statementId, $paymentReference): MerchantStatement {
+            $statement = $connection->transaction(function () use ($statementId, $paymentReference, $payment): MerchantStatement {
                 $statement = MerchantStatement::ownerScopeConfig()->enabled
                     ? OwnerWriteGuard::findOrFailForOwner(MerchantStatement::class, $statementId, lockForUpdate: true)
                     : MerchantStatement::query()->whereKey($statementId)->lockForUpdate()->firstOrFail();
@@ -56,6 +64,16 @@ final class RecordMerchantPayment
                 $existing = $statement->payments()->withoutOwnerScope()->where('reference', $paymentReference)->first();
 
                 if ($existing !== null) {
+                    if ($payment !== null && ($payment->statementId !== $statement->id
+                        || $payment->siteId !== $statement->site_id
+                        || $payment->reference !== $existing->reference
+                        || $payment->currency !== $existing->currency
+                        || $payment->amountMinor !== $existing->amount_minor
+                        || ! hash_equals($payment->key(), $existing->confirmation_key)
+                        || $payment->confirmedAt->timestamp !== $existing->confirmed_at->timestamp)) {
+                        throw new InvalidArgumentException('Payment reference conflicts with the recorded settlement.');
+                    }
+
                     return $statement;
                 }
 
@@ -66,8 +84,6 @@ final class RecordMerchantPayment
                 if ($statement->status !== SettlementStatus::Issued) {
                     throw new InvalidArgumentException('Only issued statements can receive payments.');
                 }
-
-                $payment = $this->verifier?->verify($statement->toSummary(), $paymentReference);
 
                 if ($payment === null
                     || $payment->statementId !== $statement->id
