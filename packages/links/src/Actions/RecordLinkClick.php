@@ -89,6 +89,7 @@ final class RecordLinkClick
                 if ($locked->slug !== $link->slug
                     || $locked->slug_prefix !== $link->slug_prefix
                     || $locked->require_signature !== $link->require_signature
+                    || $locked->click_reference_parameter !== $link->click_reference_parameter
                     || ! $this->sameIdentity($locked->subject_type, $link->subject_type)
                     || ! $this->sameIdentity($locked->subject_id, $link->subject_id)) {
                     throw new LinkUnavailableException('link_changed');

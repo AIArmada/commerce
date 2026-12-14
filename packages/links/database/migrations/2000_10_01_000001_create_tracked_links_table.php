@@ -20,6 +20,7 @@ return new class extends Migration
             $table->jsonb('utm_defaults')->nullable();
             $table->nullableUuidMorphs('subject');
             $table->jsonb('parameters')->nullable();
+            $table->string('click_reference_parameter', 64)->nullable();
             $table->boolean('require_signature')->default(false);
             $table->unsignedInteger('max_clicks')->nullable();
             $table->unsignedBigInteger('total_clicks')->default(0);

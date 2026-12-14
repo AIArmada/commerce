@@ -28,6 +28,7 @@ use RuntimeException;
  * @property string $destination_url
  * @property array<array-key, mixed>|null $utm_defaults
  * @property array<array-key, mixed>|null $parameters
+ * @property string|null $click_reference_parameter
  * @property bool $require_signature
  * @property int|null $max_clicks
  * @property int $total_clicks
@@ -55,6 +56,7 @@ final class Link extends Model
         'destination_url',
         'utm_defaults',
         'parameters',
+        'click_reference_parameter',
         'require_signature',
         'subject_type',
         'subject_id',

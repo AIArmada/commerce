@@ -58,10 +58,10 @@ final readonly class CreateTrackingLink
             }
 
             $directParameters = ['aff_link', ...(array) config('affiliates.cookies.query_parameters', ['aff'])];
-            $reserved = [...$directParameters, $externalParameter];
+            $reserved = [...$directParameters, $externalParameter, 'an_click'];
             parse_str((string) parse_url($destinationUrl, PHP_URL_QUERY), $destinationParameters);
 
-            if (in_array($externalParameter, $directParameters, true)
+            if ($externalParameter === 'an_click' || in_array($externalParameter, $directParameters, true)
                 || array_intersect(array_keys($params), $reserved) !== []
                 || array_intersect(array_keys($destinationParameters), $reserved) !== []) {
                 throw new InvalidArgumentException('External referrals cannot include conflicting attribution parameters.');
@@ -127,6 +127,7 @@ final readonly class CreateTrackingLink
                     'name' => $attributes['campaign'] ?? $affiliate->name,
                     'destination_url' => $destinationUrl,
                     'parameters' => $externalParameter === null ? array_merge($params, ['aff_link' => (string) $affiliateLink->getKey()]) : $params,
+                    'click_reference_parameter' => $externalParameter === null ? null : 'an_click',
                     'subject_type' => $affiliateLink->getMorphClass(),
                     'subject_id' => (string) $affiliateLink->getKey(),
                     'expires_at' => $attributes['expires_at'] ?? null,
