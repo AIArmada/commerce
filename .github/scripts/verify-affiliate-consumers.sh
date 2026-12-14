@@ -75,7 +75,25 @@ if (Composer\InstalledVersions::isInstalled('aiarmada/affiliates') !== $affiliat
 }
 
 $app = require 'bootstrap/app.php';
-$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+try {
+    $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+} catch (AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled $exception) {
+    if ($mode === 'network' && $enabled) {
+        echo 'PASS: explicit activation without Affiliates fails closed'.PHP_EOL;
+        exit(0);
+    }
+
+    fwrite(STDERR, $exception->getMessage().PHP_EOL);
+    exit(1);
+} catch (Throwable $exception) {
+    fwrite(STDERR, $exception->getMessage().PHP_EOL);
+    exit(1);
+}
+
+if ($mode === 'network' && $enabled) {
+    fwrite(STDERR, 'FAIL: explicit integration booted without Affiliates'.PHP_EOL);
+    exit(1);
+}
 
 if ($affiliates) {
     if (! $app->bound(AIArmada\Affiliates\Contracts\MerchantLedger::class)
@@ -135,17 +153,7 @@ PHP
     if [[ "$mode" == network || "$mode" == both ]]; then
       mkdir -p config
       printf '%s\n' '<?php return ["integrations" => ["affiliates" => ["enabled" => true]]];' > config/affiliate-network.php
-      if [[ "$mode" == both ]]; then
-        php affiliate-proof.php --enabled
-      else
-        if php affiliate-proof.php --enabled > missing-affiliates.txt 2>&1; then
-          echo 'FAIL: explicit integration booted without Affiliates'
-          exit 1
-        fi
-        cat missing-affiliates.txt
-        grep -Fq 'AffiliatesNotInstalled' missing-affiliates.txt
-        echo 'PASS: explicit activation without Affiliates fails closed'
-      fi
+      php affiliate-proof.php --enabled
     fi
   ) 2>&1 | tee "$evidence_dir/consumer-$mode.txt"
   status=$?
