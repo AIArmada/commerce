@@ -436,3 +436,9 @@ Inspected RIZQ main at `e251427347db3387f53c59dcf53038bef8040550`. `composer.jso
 
 Q07/Q08/Q12 source hardening is not final runtime certification. Payer-specific credit, actual provider-backed settlement and creator payment reconciliation, cross-authority arbitration, all consumer modes and RIZQ native adoption remain outstanding. Q09 and Q10 require approved legal/provider and deployed-data evidence. No compatibility aliases, backfills, live payment activation or destructive rollout.
 
+### Independent consumer proof (2026-12-14)
+
+- `a55f100f`: add an independent required CI job that installs Affiliates alone, Network alone and both from their exact monorepo package sources in clean Laravel consumers. Verify native registration, explicit activation, absence of silent integration, standalone external attribution and operator behavior. This is bootstrap proof, not complete merchant runtime or RIZQ acceptance.
+- [Run 49279091470](https://github.com/AIArmada/commerce/actions/runs/49279091470): all positive install/activation modes passed; the missing-dependency negative case failed its process-exit assertion. `ee7efb01` explicitly catches the expected typed bootstrap exception, rejects an unexpected successful boot and fails on other exceptions. Exact-head verification remains required.
+
+The existing Dune consumer job alone does not establish affiliate package independence. Q15 runtime merchant-only, remote/same-runtime, cross-authority arbitration, payer and provider reconciliation and native RIZQ adoption remain open.
