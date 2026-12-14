@@ -30,16 +30,13 @@ use AIArmada\Affiliates\Features\Attribution\EntryPoints\Listeners\VoucherIntegr
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\CaptureAffiliateReferralFromPath;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\HydratePublicAffiliateReferralContext;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\TrackAffiliateCookie;
-use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RunOrderCommissionPipeline;
 use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\AutoApproveOpenAffiliate;
 use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\NotifyConversionRecorded;
 use AIArmada\Affiliates\Features\Identity\EntryPoints\Listeners\NotifyProgramJoined;
 use AIArmada\Affiliates\Support\Integrations\CartBridge;
 use AIArmada\Cart\Conditions\ConditionProviderRegistry;
-use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Cart\Runtime\ConditionProviderInterface;
 use AIArmada\CommerceSupport\Support\SettingsMigrationPath;
-use AIArmada\Orders\Events\CommissionAttributionRequired;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Routing\Router;
@@ -121,14 +118,6 @@ final class AffiliatesServiceProvider extends PackageServiceProvider
         ) {
             $this->app->make(ConditionProviderRegistry::class)
                 ->register(AffiliateDiscountConditionProvider::class);
-        }
-
-        if (
-            config('affiliates.features.commission_tracking.enabled', true)
-            && \class_exists(CommissionAttributionRequired::class)
-            && \interface_exists(CartManagerInterface::class)
-        ) {
-            Event::listen(CommissionAttributionRequired::class, RunOrderCommissionPipeline::class);
         }
 
         Event::listen(AffiliateProgramJoined::class, NotifyProgramJoined::class);

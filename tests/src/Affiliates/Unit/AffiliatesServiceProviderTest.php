@@ -23,6 +23,7 @@ use AIArmada\Affiliates\Features\Commissions\Models\AffiliateVolumeTier;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionPipeline;
 use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RecordCommissionForOrder;
 use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RunOrderCommissionPipeline;
+use AIArmada\Affiliates\Features\Conversions\FeatureServiceProvider as ConversionsFeatureServiceProvider;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
@@ -195,6 +196,7 @@ it('registers the commission listener only when commission tracking is enabled',
 
     $provider = new AffiliatesServiceProvider(app());
     $provider->packageBooted();
+    (new ConversionsFeatureServiceProvider(app()))->boot();
 });
 
 it('does not register the commission listener when commission tracking is disabled', function (): void {
@@ -215,6 +217,7 @@ it('does not register the commission listener when commission tracking is disabl
 
     $provider = new AffiliatesServiceProvider(app());
     $provider->packageBooted();
+    (new ConversionsFeatureServiceProvider(app()))->boot();
 });
 
 it('registers one engine conversion listener across affiliate-network checkout gates', function (): void {
@@ -240,7 +243,7 @@ it('registers one engine conversion listener across affiliate-network checkout g
         config()->set('affiliate-network.checkout.listen_for_orders', $case['listen']);
         config()->set('affiliates.features.commission_tracking.enabled', $case['tracking']);
 
-        (new AffiliatesServiceProvider(app()))->packageBooted();
+        (new ConversionsFeatureServiceProvider(app()))->boot();
 
         $listeners = Event::getRawListeners()[CommissionAttributionRequired::class] ?? [];
         $engineListeners = array_values(array_filter(

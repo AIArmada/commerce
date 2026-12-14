@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Conversions;
 
 use AIArmada\Affiliates\Contracts\MerchantLedger;
+use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RunOrderCommissionPipeline;
+use AIArmada\Cart\Runtime\CartManagerInterface;
+use AIArmada\Orders\Events\CommissionAttributionRequired;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 final class FeatureServiceProvider extends ServiceProvider
@@ -40,6 +44,14 @@ final class FeatureServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if (
+            config('affiliates.features.commission_tracking.enabled', true)
+            && \class_exists(CommissionAttributionRequired::class)
+            && \interface_exists(CartManagerInterface::class)
+        ) {
+            Event::listen(CommissionAttributionRequired::class, RunOrderCommissionPipeline::class);
+        }
+
         Relation::morphMap([
             'affiliate_balance' => Models\AffiliateBalance::class,
             'affiliate_conversion' => Models\AffiliateConversion::class,
