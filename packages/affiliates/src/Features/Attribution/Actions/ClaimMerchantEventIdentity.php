@@ -93,6 +93,32 @@ final class ClaimMerchantEventIdentity implements MerchantEventIdentityClaims
 
     public function bindPosting(VerifiedMerchantEvent $event, string $route, int $connectionIdentity): void
     {
+        $this->assertPostingTransaction($event, $route, $connectionIdentity);
+        $this->assertClaimed($event);
+
+        OwnerContext::withOwner(null, static function () use ($event, $route): void {
+            $posting = MerchantEventPosting::query()->firstOrCreate(
+                ['commercial_key' => self::commercialKey($event)],
+                ['identity_key' => $event->identityKey(), 'route' => $route],
+            );
+
+            self::assertRoute($posting, $event, $route);
+        });
+    }
+
+    public function assertPostingRoute(VerifiedMerchantEvent $event, string $route, int $connectionIdentity): void
+    {
+        $this->assertPostingTransaction($event, $route, $connectionIdentity);
+        $this->assertClaimed($event);
+
+        OwnerContext::withOwner(null, static function () use ($event, $route): void {
+            $posting = MerchantEventPosting::query()->where('commercial_key', self::commercialKey($event))->first();
+            self::assertRoute($posting, $event, $route);
+        });
+    }
+
+    private function assertPostingTransaction(VerifiedMerchantEvent $event, string $route, int $connectionIdentity): void
+    {
         if ($event->localOrderId !== null || ! in_array($route, ['engine', 'network'], true)) {
             throw new InvalidArgumentException('Remote posting requires a canonical attribution route.');
         }
@@ -103,19 +129,17 @@ final class ClaimMerchantEventIdentity implements MerchantEventIdentityClaims
             || $connection->transactionLevel() === 0) {
             throw new RuntimeException('Merchant event posting requires the shared acceptance transaction.');
         }
+    }
 
-        $this->assertClaimed($event);
+    private static function commercialKey(VerifiedMerchantEvent $event): string
+    {
+        return hash('sha256', json_encode([$event->scopeReference, $event->externalReference, $event->eventType], JSON_THROW_ON_ERROR));
+    }
 
-        OwnerContext::withOwner(null, static function () use ($event, $route): void {
-            $commercialKey = hash('sha256', json_encode([$event->scopeReference, $event->externalReference, $event->eventType], JSON_THROW_ON_ERROR));
-            $posting = MerchantEventPosting::query()->firstOrCreate(
-                ['commercial_key' => $commercialKey],
-                ['identity_key' => $event->identityKey(), 'route' => $route],
-            );
-
-            if (! $posting->exists || $posting->identity_key !== $event->identityKey() || $posting->route !== $route) {
-                throw new MerchantEventIdentityConflict('Verified commercial event already has a different source or financial posting route.');
-            }
-        });
+    private static function assertRoute(?MerchantEventPosting $posting, VerifiedMerchantEvent $event, string $route): void
+    {
+        if ($posting === null || ! $posting->exists || $posting->identity_key !== $event->identityKey() || $posting->route !== $route) {
+            throw new MerchantEventIdentityConflict('Verified commercial event has no matching financial posting route.');
+        }
     }
 }

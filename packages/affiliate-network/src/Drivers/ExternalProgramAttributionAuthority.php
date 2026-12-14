@@ -23,7 +23,7 @@ final class ExternalProgramAttributionAuthority implements ProgramAttributionAut
         throw AffiliatesNotInstalled::forFeature('managed source event verification');
     }
 
-    public function bindManagedPosting(VerifiedManagedEvent $event, int $connectionIdentity): void
+    public function bindManagedDecision(VerifiedManagedEvent $event, string $winner, int $connectionIdentity): void
     {
         throw AffiliatesNotInstalled::forFeature('managed source event posting');
     }

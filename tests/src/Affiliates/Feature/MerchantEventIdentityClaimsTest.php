@@ -132,8 +132,11 @@ test('verified remote economic events bind one immutable financial route within 
     $connection = (new MerchantEventPosting)->getConnection();
 
     $connection->transaction(function () use ($claims, $event, $connection): void {
+        expect(fn () => $claims->assertPostingRoute($event, 'engine', spl_object_id($connection)))->toThrow(MerchantEventIdentityConflict::class);
         $claims->bindPosting($event, 'engine', spl_object_id($connection));
         $claims->bindPosting($event, 'engine', spl_object_id($connection));
+        $claims->assertPostingRoute($event, 'engine', spl_object_id($connection));
+        expect(fn () => $claims->assertPostingRoute($event, 'network', spl_object_id($connection)))->toThrow(MerchantEventIdentityConflict::class);
 
         expect(fn () => $claims->bindPosting($event, 'network', spl_object_id($connection)))->toThrow(MerchantEventIdentityConflict::class);
     });

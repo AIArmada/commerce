@@ -247,9 +247,7 @@ final class PostConversionLeg
                         throw new InvalidArgumentException('Managed conversion status conflicts with the authoritative attribution decision.');
                     }
 
-                    if ($expectedStatus === LegStatus::Posted) {
-                        app(ProgramAttributionAuthority::class)->bindManagedPosting($sourceEvidence, spl_object_id($connection));
-                    }
+                    app(ProgramAttributionAuthority::class)->bindManagedDecision($sourceEvidence, $decision['attribution_winner'], spl_object_id($connection));
 
                     $metadata = array_merge($metadata, $decision);
                 }

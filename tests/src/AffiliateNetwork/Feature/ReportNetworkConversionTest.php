@@ -31,6 +31,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\VerifiedInvoiceAllocation;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantCorrection;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedPromotionRedemption;
+use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventPosting;
 use AIArmada\Affiliates\Features\Conversions\Actions\ReverseAffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Actions\VoidAffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -585,6 +586,7 @@ describe('ReportNetworkConversionController', function (): void {
             ->and(NetworkConversionLeg::query()->sole()->verified_click_id)->toBe($click->id)
             ->and(NetworkConversionLeg::query()->sole()->source_event_key)->not->toBeNull()
             ->and(NetworkConversionLeg::query()->sole()->metadata['source_event_evidence']['provider_event_id'])->toBe('merchant-event-tie')
+            ->and(MerchantEventPosting::query()->sole()->route)->toBe('engine')
             ->and(AffiliateConversion::query()->exists())->toBeFalse();
 
         expect(reportConversion([...$payload, 'network_click_id' => $click->id], 'site-secret')->getData(true)['duplicate'])->toBeTrue()

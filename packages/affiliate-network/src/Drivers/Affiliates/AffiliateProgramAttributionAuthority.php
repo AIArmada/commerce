@@ -73,10 +73,10 @@ final class AffiliateProgramAttributionAuthority implements ProgramAttributionAu
         }
     }
 
-    public function bindManagedPosting(VerifiedManagedEvent $event, int $connectionIdentity): void
+    public function bindManagedDecision(VerifiedManagedEvent $event, string $winner, int $connectionIdentity): void
     {
         try {
-            app(MerchantEventIdentityClaims::class)->bindPosting($this->sourceEvent($event), 'network', $connectionIdentity);
+            app(MerchantEventIdentityClaims::class)->bindPosting($this->sourceEvent($event), $winner, $connectionIdentity);
         } catch (MerchantEventIdentityConflict $exception) {
             throw new CommercialEventConflict($exception->getMessage(), previous: $exception);
         }

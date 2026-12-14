@@ -81,10 +81,9 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
             || $evidence->eventType !== $eventType || $evidence->revenueMinor <= 0 || $evidence->engineAttributionId === null
             || $evidence->engineTouchAt === null || $evidence->engineTouchAt > $evidence->occurredAt
             || $evidence->occurredAt > CarbonImmutable::now() || $evidence->localOrderId !== null
-            || $evidence->networkClickId !== null || $evidence->redemptionReference !== null
             || mb_trim($evidence->provider) === '' || mb_trim($evidence->providerEventId) === ''
             || preg_match('/^[A-Z]{3}$/D', $evidence->currency) !== 1) {
-            throw new InvalidArgumentException('Service posting requires independently verified engine-only attribution and payment terms.');
+            throw new InvalidArgumentException('Service posting requires independently verified engine attribution and payment terms.');
         }
 
         $evidence->assertAllocation();
@@ -109,8 +108,12 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
             }
 
             $claims = app(MerchantEventIdentityClaims::class);
-            $claims->assertOrClaim($evidence);
-            $claims->bindPosting($evidence, 'engine', $connectionIdentity);
+            if ($evidence->networkClickId !== null || $evidence->redemptionReference !== null) {
+                $claims->assertPostingRoute($evidence, 'engine', $connectionIdentity);
+            } else {
+                $claims->assertOrClaim($evidence);
+                $claims->bindPosting($evidence, 'engine', $connectionIdentity);
+            }
 
             $existing = $this->queryPosted(VerifiedServicePosting::SOURCE, $evidence->scopeReference, $evidence->externalReference, $evidence->eventType)->first();
 

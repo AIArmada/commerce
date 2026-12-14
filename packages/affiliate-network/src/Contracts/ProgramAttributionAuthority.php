@@ -14,7 +14,7 @@ interface ProgramAttributionAuthority
 
     public function assertManagedEventClaim(VerifiedManagedEvent $event): void;
 
-    public function bindManagedPosting(VerifiedManagedEvent $event, int $connectionIdentity): void;
+    public function bindManagedDecision(VerifiedManagedEvent $event, string $winner, int $connectionIdentity): void;
 
     public function verifyManagedCorrection(string $siteId, string $externalReference, string $eventType, string $correctionReference, string $operation): VerifiedManagedCorrection;
 

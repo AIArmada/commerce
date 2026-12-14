@@ -11,4 +11,6 @@ interface MerchantEventIdentityClaims
     public function assertClaimed(VerifiedMerchantEvent $event): void;
 
     public function bindPosting(VerifiedMerchantEvent $event, string $route, int $connectionIdentity): void;
+
+    public function assertPostingRoute(VerifiedMerchantEvent $event, string $route, int $connectionIdentity): void;
 }
