@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
+use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\FinalizeNetworkAttribution;
@@ -71,13 +72,10 @@ describe('attribution decision', function (): void {
         config(['affiliate-network.checkout.enabled' => true]);
 
         $this->site = AffiliateSite::factory()->verified()->create();
-        $this->offer = AffiliateOffer::factory()->published()->forSite($this->site)->create();
+        $this->offer = AffiliateOffer::factory()->published()->autoApprove()->forSite($this->site)->create();
         $this->affiliate = createTestAffiliate();
         manageNetworkOffer($this->offer, $this->affiliate);
-        $this->link = AffiliateOfferLink::factory()
-            ->forOffer($this->offer)
-            ->forAffiliateId((string) $this->affiliate->getKey())
-            ->create();
+        $this->link = app(CreateOfferLink::class)->execute((string) $this->offer->getKey(), (string) $this->affiliate->getKey());
     });
 
     test('provisional records a leg and stamps the touch once', function (): void {
@@ -416,12 +414,9 @@ describe('attribution decision', function (): void {
                 $site = AffiliateSite::factory()->verified()->forOwner($creator)->create([
                     'domain' => 'owner-finalizer-' . $winner . '.example',
                 ]);
-                $offer = AffiliateOffer::factory()->published()->forSite($site)->create();
+                $offer = AffiliateOffer::factory()->published()->autoApprove()->forSite($site)->create();
                 manageNetworkOffer($offer, $affiliate);
-                $link = AffiliateOfferLink::factory()
-                    ->forOffer($offer)
-                    ->forAffiliateId((string) $affiliate->getKey())
-                    ->create();
+                $link = app(CreateOfferLink::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey());
 
                 return [$affiliate, $link];
             });

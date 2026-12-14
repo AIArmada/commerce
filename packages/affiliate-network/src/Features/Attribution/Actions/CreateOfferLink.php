@@ -94,11 +94,12 @@ final class CreateOfferLink
                     throw new RuntimeException('Affiliate is not approved for this offer.');
                 }
 
+                $programId = $lockedOffer->managedProgramId;
                 $offer = $lockedOffer;
                 $verifiedHost = $lockedSite->domain;
                 $targetUrl = $this->resolveTargetUrl($offer, $verifiedHost, $options);
 
-                app(ManagedProgramCommission::class)->assertEligible($offer->managedProgramId, $lockedSite->ownerType, $lockedSite->ownerId, $affiliateId, $lockedOffer->currency, CarbonImmutable::now(), spl_object_id($connection));
+                app(ManagedProgramCommission::class)->assertEligible($programId, $lockedSite->ownerType, $lockedSite->ownerId, $affiliateId, $lockedOffer->currency, CarbonImmutable::now(), spl_object_id($connection));
             }
 
             $offerLink = AffiliateOfferLink::create([

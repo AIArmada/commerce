@@ -520,7 +520,7 @@ it('commits canonical managed commission and reserves funding atomically only on
         'currency' => 'MYR',
         'network_fee_bp' => 2000,
     ]);
-    $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) $affiliate->getKey())->create();
+    $link = app(CreateOfferLink::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey());
 
     $leg = postBooksLeg($link, 10000, 'MYR', 'MANAGED-ATOMIC', LegStatus::Provisional);
 
