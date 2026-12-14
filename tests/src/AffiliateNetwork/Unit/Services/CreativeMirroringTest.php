@@ -33,6 +33,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Spatie\MediaLibrary\MediaLibraryServiceProvider;
 
 beforeEach(function (): void {
@@ -190,19 +191,20 @@ test('program visibility and cross-owner creative reads and writes fail closed',
         ->toThrow(OfferNotFoundException::class);
 });
 
-test('file-less text links and documents mirror without losing types and rate locks preserve creative updates', function (): void {
+test('file-less text links and documents mirror without losing types and canonical rate updates preserve creatives', function (): void {
     $text = AffiliateProgramCreative::query()->create(['program_id' => $this->program->id, 'type' => 'text_link', 'name' => 'Text', 'tracking_code' => 'text']);
     AffiliateProgramCreative::query()->create(['program_id' => $this->program->id, 'type' => 'document', 'name' => 'Document', 'tracking_code' => 'doc']);
     $this->importer->execute($this->site->toRecord(), $this->program->id);
     $offer = AffiliateOffer::firstOrFail();
     expect($offer->creatives()->where('external_creative_id', $text->id)->firstOrFail()->type)->toBe(CreativeType::Text)
         ->and($offer->creatives()->where('type', CreativeType::Document)->firstOrFail()->getAssetUrl())->toBeNull();
-    app(UpdateOffer::class)->execute($offer, ['rate_base_bp' => 9000]);
-    $this->creative->update(['name' => 'Locked rate hero']);
+    expect(fn () => app(UpdateOffer::class)->execute($offer, ['rate_base_bp' => 9000]))
+        ->toThrow(ValidationException::class);
+    $this->creative->update(['name' => 'Updated hero']);
     AffiliateCommissionRule::query()->update(['commission_value' => 2200]);
-    expect($this->importer->execute($this->site->toRecord(), $this->program->id)['locked'])->toBe(1)
-        ->and($offer->fresh()->rate_base_bp)->toBe(9000)
-        ->and($offer->creatives()->where('external_creative_id', $this->creative->id)->firstOrFail()->name)->toBe('Locked rate hero');
+    expect($this->importer->execute($this->site->toRecord(), $this->program->id)['updated'])->toBe(2)
+        ->and($offer->fresh()->rate_base_bp)->toBe(2200)
+        ->and($offer->creatives()->where('external_creative_id', $this->creative->id)->firstOrFail()->name)->toBe('Updated hero');
 });
 
 test('remote catalogs mirror public asset URLs without downloading files', function (): void {
