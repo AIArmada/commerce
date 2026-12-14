@@ -6,6 +6,7 @@ use AIArmada\AffiliateNetwork\Contracts\MerchantCreditAuthorization;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\MerchantStatementSummary;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
+use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferDeal;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferInvitation;
@@ -13,7 +14,10 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\States\Active;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\CouponsRelationManager;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\DealsRelationManager;
 use AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers\InvitationsRelationManager;
@@ -189,6 +193,47 @@ describe('offer marketplace relation managers', function (): void {
 
         expect($deal->rate_base_bp)->toBe(2200)
             ->and($deal->affiliate_id)->toBe('aff-deal-1');
+    });
+
+    test('network administrator assigns and revokes a coupon across merchant and creator ownership', function (): void {
+        config(['affiliate-network.owner.enabled' => true, 'affiliates.owner.enabled' => true]);
+        $merchant = User::factory()->create();
+        $creator = User::factory()->create();
+        $site = OwnerContext::withOwner($merchant, fn (): AffiliateSite => AffiliateSite::factory()->verified()->forOwner($merchant)->create());
+        $offer = OwnerContext::withOwner($merchant, fn (): AffiliateOffer => AffiliateOffer::factory()->published()->forSite($site)->create(['requires_approval' => false, 'visibility' => 'public']));
+        $affiliate = OwnerContext::withOwner($creator, fn (): Affiliate => Affiliate::create([
+            'code' => 'ADMIN-COUPON-CREATOR',
+            'name' => 'Coupon Creator',
+            'status' => Active::class,
+            'commission_type' => 'percentage',
+            'commission_rate' => 1000,
+            'currency' => 'USD',
+            'contact_email' => 'admin-coupon-creator@example.com',
+        ]));
+
+        $manager = new CouponsRelationManager;
+        $manager->ownerRecord = $offer;
+        $host = new PhasefourHostComponent;
+        $table = $manager->table(Table::make($host));
+        $assign = $table->getHeaderActions()[0];
+        $assign->livewire($host);
+        $assign->record(null);
+        $assign->call(['data' => ['affiliate_id' => $affiliate->id, 'code' => 'ADMIN-COUPON']]);
+
+        $coupon = OwnerContext::withOwner($merchant, fn (): AffiliateOfferCoupon => AffiliateOfferCoupon::query()->where('offer_id', $offer->id)->sole());
+
+        expect($coupon->site_id)->toBe($site->id)
+            ->and($coupon->affiliate_id)->toBe($affiliate->id)
+            ->and($coupon->code)->toBe('ADMIN-COUPON')
+            ->and($coupon->is_active)->toBeTrue()
+            ->and(OwnerContext::withOwner($creator, fn (): bool => AffiliateOfferCoupon::query()->whereKey($coupon->id)->exists()))->toBeFalse();
+
+        $revoke = $table->getAction('revoke');
+        $revoke->livewire($host);
+        $revoke->record($coupon);
+        $revoke->call();
+
+        expect(OwnerContext::withOwner($merchant, fn (): bool => $coupon->fresh()->is_active))->toBeFalse();
     });
 
     test('coupons relation manager exposes assign and revoke', function (): void {
