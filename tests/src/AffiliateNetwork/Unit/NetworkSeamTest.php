@@ -13,6 +13,7 @@ use AIArmada\AffiliateNetwork\Data\NetworkAffiliate;
 use AIArmada\AffiliateNetwork\Data\NetworkConversionDraft;
 use AIArmada\AffiliateNetwork\Data\NetworkPostedConversion;
 use AIArmada\AffiliateNetwork\Data\OfferVisibility;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Data\SiteCatalogEndpoint;
 use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesCatalogDriver;
 use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesIdentityDriver;
@@ -365,6 +366,7 @@ describe('Network seam', function (): void {
 
     test('reconciliation runs standalone on legs', function (): void {
         [, $offer] = seamFixtures('seam-reconcile.example');
+        $offer->update(['payout_operator' => PayoutOperator::HostManual]);
 
         app()->instance(AffiliateIdentityResolver::class, new FakeAffiliateIdentities([
             'aff-1' => new NetworkAffiliate(id: 'aff-1', code: 'SEAM1', handle: 'seam-one'),
