@@ -62,7 +62,9 @@ final readonly class ReverseAffiliateConversion
 
             $reversal = $this->findOrCreateLeg($locked, $reason, $netCommission);
 
-            $locked->update(['status' => ReversedConversion::class]);
+            if (! $locked->update(['status' => ReversedConversion::class])) {
+                throw new RuntimeException('Conversion reversal was cancelled.');
+            }
 
             $this->accounting->handle($locked, $previousStatus);
             $this->dispatchReversed($locked, $reason);
@@ -86,7 +88,7 @@ final readonly class ReverseAffiliateConversion
         }
 
         $reversal = new AffiliateConversion;
-        $reversal->forceFill([
+        if (! $reversal->forceFill([
             'idempotency_key' => $idempotencyKey,
             'affiliate_id' => $conversion->affiliate_id,
             'affiliate_code' => $conversion->affiliate_code,
@@ -110,7 +112,9 @@ final readonly class ReverseAffiliateConversion
             'owner_type' => $conversion->owner_type,
             'owner_id' => $conversion->owner_id,
             'occurred_at' => CarbonImmutable::now(),
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Conversion reversal companion creation was cancelled.');
+        }
 
         return $reversal;
     }

@@ -532,6 +532,59 @@ describe('network ledger bridge', function (): void {
             ->and($balance->lifetime_earnings_minor)->toBe(0);
     });
 
+    test('cancelled native reversal writes leave both ledgers and creator balance unchanged', function (bool $cancelCompanion): void {
+        $leg = recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-NATIVE-REVERSAL-CANCEL');
+        $conversion = AffiliateConversion::query()->where('external_reference', 'BRIDGE-NATIVE-REVERSAL-CANCEL')->firstOrFail();
+        $initial = $conversion->status::class;
+        $cancel = true;
+
+        AffiliateConversion::saving(static function (AffiliateConversion $row) use (&$cancel, $cancelCompanion, $conversion): ?bool {
+            if ($cancel && ($cancelCompanion ? $row->conversion_type === 'reversal' : $row->getKey() === $conversion->getKey() && $row->isDirty('status'))) {
+                return false;
+            }
+
+            return null;
+        });
+
+        expect(fn () => app(ReverseAffiliateConversion::class)->handle($conversion, 'merchant refund'))
+            ->toThrow(RuntimeException::class, $cancelCompanion ? 'Conversion reversal companion creation was cancelled.' : 'Conversion reversal was cancelled.')
+            ->and($conversion->fresh()->status::class)->toBe($initial)
+            ->and($leg->fresh()->status)->toBe(LegStatus::Posted)
+            ->and(AffiliateConversion::query()->where('parent_conversion_id', $conversion->getKey())->count())->toBe(0)
+            ->and(AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->firstOrFail()->holding_minor)->toBe(1000);
+
+        $cancel = false;
+        app(ReverseAffiliateConversion::class)->handle($conversion->fresh(), 'merchant refund');
+
+        expect($leg->fresh()->status)->toBe(LegStatus::Reversed);
+    })->with([false, true]);
+
+    test('cancelled native void cannot change either ledger or creator balance', function (): void {
+        $leg = recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-NATIVE-VOID-CANCEL');
+        $conversion = AffiliateConversion::query()->where('external_reference', 'BRIDGE-NATIVE-VOID-CANCEL')->firstOrFail();
+        $initial = $conversion->status::class;
+        $cancel = true;
+
+        AffiliateConversion::saving(static function (AffiliateConversion $row) use (&$cancel, $conversion): ?bool {
+            if ($cancel && $row->getKey() === $conversion->getKey() && $row->isDirty('status')) {
+                return false;
+            }
+
+            return null;
+        });
+
+        expect(fn () => app(VoidAffiliateConversion::class)->handle($conversion, 'merchant cancellation'))
+            ->toThrow(RuntimeException::class, 'Conversion void was cancelled.')
+            ->and($conversion->fresh()->status::class)->toBe($initial)
+            ->and($leg->fresh()->status)->toBe(LegStatus::Posted)
+            ->and(AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->firstOrFail()->holding_minor)->toBe(1000);
+
+        $cancel = false;
+        app(VoidAffiliateConversion::class)->handle($conversion->fresh(), 'merchant cancellation');
+
+        expect($leg->fresh()->status)->toBe(LegStatus::Reversed);
+    });
+
     test('merchant void mirrors a non-paid network posting reversal', function (): void {
         recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-VOID-1');
 

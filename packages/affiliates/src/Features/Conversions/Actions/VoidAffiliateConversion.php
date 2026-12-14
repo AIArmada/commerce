@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Conversions\States\PaidConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Settle a conversion as not payable, with correct money movement.
@@ -53,7 +54,9 @@ final readonly class VoidAffiliateConversion
             }
 
             $previousStatus = $locked->status;
-            $locked->update(['status' => RejectedConversion::class]);
+            if (! $locked->update(['status' => RejectedConversion::class])) {
+                throw new RuntimeException('Conversion void was cancelled.');
+            }
 
             $this->accounting->handle($locked, $previousStatus);
             $locked->getConnection()->afterCommit(function () use ($locked, $reason): void {
