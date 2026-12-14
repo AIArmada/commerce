@@ -277,8 +277,16 @@ test('managed promotion assets retain the issuing grant across merchant and crea
     $redemption = new VerifiedManagedRedemption('test-provider', 'delegated-redemption-1', 'delegated-evidence-1', $coupon->canonical_promotion_code_id, $site->id, $program->id, $affiliate->id, 'DELEGATED-ORDER-1', 'purchase', 10000, 'MYR', $occurredAt, $occurredAt);
     $event = new VerifiedManagedEvent('test-source', 'delegated-event-1', $site->id, 'DELEGATED-ORDER-1', 'purchase', 10000, 'MYR', $occurredAt, null, null, $redemption->evidenceReference);
     $leg = OwnerContext::withOwner($creator, fn () => app(PostConversionLeg::class)->execute(
-        $offer->id, $affiliate->id, 10000, 'MYR', 'DELEGATED-ORDER-1',
-        couponCode: $coupon->code, siteId: $site->id, occurredAt: $occurredAt, redemption: $redemption, sourceEvidence: $event,
+        $offer->id,
+        $affiliate->id,
+        10000,
+        'MYR',
+        'DELEGATED-ORDER-1',
+        couponCode: $coupon->code,
+        siteId: $site->id,
+        occurredAt: $occurredAt,
+        redemption: $redemption,
+        sourceEvidence: $event,
     ));
 
     expect($leg->participation_grant_id)->toBe($grant)
@@ -286,11 +294,19 @@ test('managed promotion assets retain the issuing grant across merchant and crea
         ->and($leg->status)->toBe(LegStatus::Posted);
 
     expect(fn () => app(MerchantLedger::class)->postExternalConversion(new ExternalConversion(
-        source: 'marketplace', sourceScope: $site->id, sourceRef: 'forged', affiliateId: $affiliate->id,
-        revenueMinor: 10000, currency: 'MYR', externalReference: 'DELEGATED-ORDER-1',
-        commissionMinor: $leg->payout_minor + 1, occurredAt: $occurredAt,
-        programId: $program->id, affiliatePromotionCodeId: $coupon->canonical_promotion_code_id,
-        participationGrantId: $grant, acceptedLegId: $leg->id,
+        source: 'marketplace',
+        sourceScope: $site->id,
+        sourceRef: 'forged',
+        affiliateId: $affiliate->id,
+        revenueMinor: 10000,
+        currency: 'MYR',
+        externalReference: 'DELEGATED-ORDER-1',
+        commissionMinor: $leg->payout_minor + 1,
+        occurredAt: $occurredAt,
+        programId: $program->id,
+        affiliatePromotionCodeId: $coupon->canonical_promotion_code_id,
+        participationGrantId: $grant,
+        acceptedLegId: $leg->id,
     )))->toThrow(InvalidArgumentException::class);
 
     expect(OwnerContext::withOwner($merchant, fn (): bool => $grants->revoke($grant)))->toBeTrue()
