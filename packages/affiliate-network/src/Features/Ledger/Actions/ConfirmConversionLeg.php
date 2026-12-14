@@ -81,6 +81,7 @@ final class ConfirmConversionLeg
                     true,
                     spl_object_id($connection),
                 );
+                $metadata['managed_commission_schedule'] = $allocation['schedule'];
                 $locked->forceFill([
                     'commission_minor' => $allocation['commission'],
                     'fee_minor' => $allocation['fee'],

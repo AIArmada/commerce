@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 
+use AIArmada\AffiliateNetwork\Contracts\ManagedProgramCommission;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Events\ConversionAdjusted;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
@@ -111,9 +113,26 @@ final class AdjustConversionLeg
 
             $currentCommission = (int) $original->commission_minor + (int) $companions->sum('commission_minor');
             $currentFee = (int) $original->fee_minor + (int) $companions->sum('fee_minor');
-            $ratio = (int) $original->revenue_minor === 0 ? null : $targetRevenue / (int) $original->revenue_minor;
-            $deltaCommission = $ratio === null ? 0 : (int) round((int) $original->commission_minor * $ratio) - $currentCommission;
-            $deltaFee = $ratio === null ? 0 : (int) round((int) $original->fee_minor * $ratio) - $currentFee;
+            if ($original->managed_program_id !== null) {
+                $schedule = $original->metadata['managed_commission_schedule'] ?? null;
+
+                if (! is_array($schedule)) {
+                    throw new InvalidArgumentException('Managed adjustment requires the originally accepted commission terms.');
+                }
+
+                if (! app()->bound(ManagedProgramCommission::class)) {
+                    throw AffiliatesNotInstalled::forFeature('managed commission adjustment');
+                }
+
+                $targetCommission = app(ManagedProgramCommission::class)->reprice($schedule, $targetRevenue);
+                $targetFee = min($targetCommission, (int) round($targetCommission * $original->fee_bp / 10000));
+                $deltaCommission = $targetCommission - $currentCommission;
+                $deltaFee = $targetFee - $currentFee;
+            } else {
+                $ratio = (int) $original->revenue_minor === 0 ? null : $targetRevenue / (int) $original->revenue_minor;
+                $deltaCommission = $ratio === null ? 0 : (int) round((int) $original->commission_minor * $ratio) - $currentCommission;
+                $deltaFee = $ratio === null ? 0 : (int) round((int) $original->fee_minor * $ratio) - $currentFee;
+            }
             $deltaPayout = $deltaCommission - $deltaFee;
             $occurredAt = CarbonImmutable::now();
 

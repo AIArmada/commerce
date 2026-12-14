@@ -16,7 +16,7 @@ final readonly class ResolveManagedCommission
 {
     public function __construct(private EnrollmentApi $enrollments) {}
 
-    /** @return array{commission: int, feeBp: int, fee: int, payout: int} */
+    /** @return array{commission: int, feeBp: int, fee: int, payout: int, schedule: array<string, mixed>} */
     public function execute(OfferRecord $offer, SiteRecord $site, string $affiliateId, int $revenueMinor, string $currency, string $eventType, CarbonImmutable $occurredAt, bool $commit, int $connectionIdentity): array
     {
         if (! app()->bound(ManagedProgramCommission::class)) {
@@ -24,11 +24,12 @@ final readonly class ResolveManagedCommission
         }
 
         $programId = $offer->managedProgramId ?? throw new InvalidArgumentException('A managed program reference is required.');
-        $commission = app(ManagedProgramCommission::class)->resolve($programId, $site->ownerType, $site->ownerId, $offer->subjectType, $offer->subjectKey, $affiliateId, $revenueMinor, $currency, $eventType, $occurredAt, $commit, $connectionIdentity);
+        $outcome = app(ManagedProgramCommission::class)->resolve($programId, $site->ownerType, $site->ownerId, $offer->subjectType, $offer->subjectKey, $affiliateId, $revenueMinor, $currency, $eventType, $occurredAt, $commit, $connectionIdentity);
+        $commission = $outcome['commission'];
         $deal = $this->enrollments->activeDealFor($offer->id, $affiliateId, $occurredAt);
         $feeBp = max(0, min(10000, $deal->networkFeeBp ?? $offer->networkFeeBp ?? (int) config('affiliate-network.fees.default_bp', 0)));
         $fee = min($commission, (int) round($commission * $feeBp / 10000));
 
-        return ['commission' => $commission, 'feeBp' => $feeBp, 'fee' => $fee, 'payout' => $commission - $fee];
+        return ['commission' => $commission, 'feeBp' => $feeBp, 'fee' => $fee, 'payout' => $commission - $fee, 'schedule' => $outcome['schedule']];
     }
 }

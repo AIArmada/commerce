@@ -39,6 +39,9 @@ final class SupersedeConversionLeg
                 return $locked;
             }
 
+            $metadata = array_merge($locked->metadata ?? [], ['superseded_reason' => $reason], $decisionMetadata);
+            unset($metadata['managed_commission_schedule']);
+
             $locked->forceFill([
                 'status' => LegStatus::Superseded,
                 'commission_minor' => 0,
@@ -47,11 +50,7 @@ final class SupersedeConversionLeg
                 'payout_minor' => 0,
                 'tier_rate_bp' => null,
                 'tier_min_volume_minor' => null,
-                'metadata' => array_merge(
-                    $locked->metadata ?? [],
-                    ['superseded_reason' => $reason],
-                    $decisionMetadata,
-                ),
+                'metadata' => $metadata,
             ])->save();
 
             return $locked;

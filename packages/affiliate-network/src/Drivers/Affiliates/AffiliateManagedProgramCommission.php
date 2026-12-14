@@ -6,6 +6,7 @@ namespace AIArmada\AffiliateNetwork\Drivers\Affiliates;
 
 use AIArmada\AffiliateNetwork\Contracts\ManagedProgramCommission;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
+use AIArmada\Affiliates\Features\Commissions\Api\CommissionSchedule;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use Carbon\CarbonImmutable;
@@ -26,7 +27,8 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
         }
     }
 
-    public function resolve(string $programId, ?string $ownerType, string | int | null $ownerId, ?string $subjectType, ?string $subjectKey, string $affiliateId, int $revenueMinor, string $currency, string $eventType, CarbonImmutable $occurredAt, bool $commit, int $connectionIdentity): int
+    /** @return array{commission: int, schedule: array<string, mixed>} */
+    public function resolve(string $programId, ?string $ownerType, string | int | null $ownerId, ?string $subjectType, ?string $subjectKey, string $affiliateId, int $revenueMinor, string $currency, string $eventType, CarbonImmutable $occurredAt, bool $commit, int $connectionIdentity): array
     {
         $this->assertProgram($programId, $ownerType, $ownerId, $connectionIdentity);
 
@@ -56,6 +58,18 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
             ? $this->commissions->calculate($affiliateId, $revenueMinor, $context, $occurredAt)
             : $this->commissions->quote($affiliateId, $revenueMinor, $context, $occurredAt);
 
-        return $result->finalCommissionMinor;
+        $schedule = $result->metadata['schedule'] ?? null;
+
+        if (! is_array($schedule)) {
+            throw new InvalidArgumentException('Managed commission calculation did not return accepted terms.');
+        }
+
+        return ['commission' => $result->finalCommissionMinor, 'schedule' => CommissionSchedule::fromArray($schedule)->toArray()];
+    }
+
+    /** @param array<string, mixed> $schedule */
+    public function reprice(array $schedule, int $revenueMinor): int
+    {
+        return CommissionSchedule::fromArray($schedule)->evaluate($revenueMinor)['final'];
     }
 }

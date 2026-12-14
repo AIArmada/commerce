@@ -100,6 +100,8 @@ final class PostConversionLeg
                 $pricingCurrency = $this->pricingCurrency($offer, $site?->budgetCurrency);
                 $resolvedCurrency = mb_strtoupper((string) ($currency ?? $pricingCurrency ?? config('affiliate-network.currency.default', 'MYR')));
 
+                unset($metadata['managed_commission_schedule']);
+
                 if ($status === LegStatus::Superseded) {
                     $commission = $feeBp = $fee = $payout = 0;
                     $tierRateBp = $tierMinVolume = null;
@@ -123,6 +125,7 @@ final class PostConversionLeg
                     $feeBp = $allocation['feeBp'];
                     $fee = $allocation['fee'];
                     $payout = $allocation['payout'];
+                    $metadata['managed_commission_schedule'] = $allocation['schedule'];
                     $tierRateBp = $tierMinVolume = null;
                 } else {
                     [$commission, $feeBp, $tierRateBp, $tierMinVolume] = $this->resolveCommission(
