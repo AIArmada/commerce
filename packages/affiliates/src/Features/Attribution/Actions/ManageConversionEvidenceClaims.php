@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Attribution\Actions;
 
+use AIArmada\Affiliates\Events\ConversionEvidenceClaimChanged;
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimAccess;
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimAction;
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimRecord;
@@ -82,6 +83,43 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
         $this->actor($scopeReference, 'read', $claim->claimant_reference);
 
         return $this->record($claim, $this->latest($claim));
+    }
+
+    public function listOwn(string $scopeReference, ?string $afterId = null, int $limit = 50): array
+    {
+        $actor = $this->actor($scopeReference, 'list_own', null);
+
+        return $this->page($this->claims($this->owner(), $scopeReference)->where('claimant_reference', $actor), $scopeReference, $afterId, $limit);
+    }
+
+    public function listForScope(string $scopeReference, ?string $afterId = null, int $limit = 50): array
+    {
+        $this->actor($scopeReference, 'list_scope', null);
+
+        return $this->page($this->claims($this->owner(), $scopeReference), $scopeReference, $afterId, $limit);
+    }
+
+    /**
+     * @param Builder<ConversionEvidenceClaim> $query
+     * @return list<ConversionEvidenceClaimRecord>
+     */
+    private function page(Builder $query, string $scope, ?string $afterId, int $limit): array
+    {
+        if ($limit < 1 || $limit > 100 || ($afterId !== null && ! \Illuminate\Support\Str::isUuid($afterId))) {
+            throw new InvalidArgumentException('Invalid claim page.');
+        }
+
+        if ($afterId !== null) {
+            $query->where('id', '>', $afterId);
+        }
+
+        $records = [];
+        foreach ($query->orderBy('id')->limit($limit)->get() as $claim) {
+            $this->actor($scope, 'read', $claim->claimant_reference);
+            $records[] = $this->record($claim, $this->latest($claim));
+        }
+
+        return $records;
     }
 
     public function history(string $scopeReference, string $claimId): array
@@ -242,6 +280,16 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
         if (! $event->exists) {
             throw new RuntimeException('Claim evidence event was cancelled.');
         }
+
+        ConversionEvidenceClaimChanged::dispatch(
+            $claim->id,
+            $claim->owner_type,
+            $claim->owner_id,
+            $claim->scope_reference,
+            $version,
+            $action,
+            $status,
+        );
 
         return $event;
     }

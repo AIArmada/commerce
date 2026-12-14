@@ -15,5 +15,11 @@ interface ConversionEvidenceClaims
     public function transition(string $scopeReference, string $claimId, ConversionEvidenceClaimAction $action, string $actionReference, int $expectedVersion, ?string $evidenceReference = null, ?string $reasonCode = null, ?CarbonImmutable $appealDeadline = null): ConversionEvidenceClaimRecord;
 
     /** @return list<ConversionEvidenceClaimRecord> */
+    public function listOwn(string $scopeReference, ?string $afterId = null, int $limit = 50): array;
+
+    /** @return list<ConversionEvidenceClaimRecord> */
+    public function listForScope(string $scopeReference, ?string $afterId = null, int $limit = 50): array;
+
+    /** @return list<ConversionEvidenceClaimRecord> */
     public function history(string $scopeReference, string $claimId): array;
 }

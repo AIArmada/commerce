@@ -98,3 +98,43 @@ it('does not expose global or another owner evidence through a permitted merchan
         expect($claims->read('merchant-1', $ownedB->id)->id)->toBe($ownedB->id);
     });
 });
+
+it('paginates only host-authorized claims without exposing another claimant or scope', function (): void {
+    OwnerContext::withOwner(null, function (): void {
+        $actor = 'customer-1';
+        $access = Mockery::mock(ConversionEvidenceClaimAccess::class);
+        $access->shouldReceive('actorReference')->andReturnUsing(function (string $scope, string $operation, ?string $claimant) use (&$actor): ?string {
+            if ($scope !== 'merchant-1') {
+                return null;
+            }
+
+            return match ($operation) {
+                'submit', 'list_own' => $actor,
+                'list_scope' => $actor === 'merchant-staff' ? $actor : null,
+                'read' => $claimant === $actor || $actor === 'merchant-staff' ? $actor : null,
+                default => null,
+            };
+        });
+        app()->instance(ConversionEvidenceClaimAccess::class, $access);
+        $claims = app(ConversionEvidenceClaims::class);
+        $deadline = CarbonImmutable::now()->addDay();
+        $first = $claims->submit('merchant-1', 'invoice-1', 'service_paid', 5000, 'MYR', 'receipt-1', 'submission-1', $deadline);
+        $second = $claims->submit('merchant-1', 'invoice-2', 'service_paid', 6000, 'MYR', 'receipt-2', 'submission-2', $deadline);
+        $actor = 'customer-2';
+        $other = $claims->submit('merchant-1', 'invoice-3', 'service_paid', 7000, 'MYR', 'receipt-3', 'submission-3', $deadline);
+
+        expect(array_column($claims->listOwn('merchant-1'), 'id'))->toBe([$other->id]);
+        expect(fn () => $claims->listForScope('merchant-1'))->toThrow(AuthorizationException::class);
+        expect(fn () => $claims->listOwn('merchant-2'))->toThrow(AuthorizationException::class);
+
+        $actor = 'customer-1';
+        $ids = [$first->id, $second->id];
+        sort($ids);
+        expect(array_column($claims->listOwn('merchant-1', limit: 1), 'id'))->toBe([$ids[0]])
+            ->and(array_column($claims->listOwn('merchant-1', $ids[0], 1), 'id'))->toBe([$ids[1]]);
+        expect(fn () => $claims->listOwn('merchant-1', limit: 101))->toThrow(InvalidArgumentException::class);
+
+        $actor = 'merchant-staff';
+        expect($claims->listForScope('merchant-1'))->toHaveCount(3);
+    });
+});

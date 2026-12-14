@@ -23,6 +23,8 @@ return new class extends Migration
             $table->string('terms_hash', 64);
             $table->timestampTz('response_deadline');
             $table->timestampsTz();
+            $table->index(['owner_type', 'owner_id', 'scope_reference', 'id'], 'affiliate_cec_scope_page_idx');
+            $table->index(['owner_type', 'owner_id', 'scope_reference', 'claimant_reference', 'id'], 'affiliate_cec_claimant_page_idx');
         });
     }
 };
