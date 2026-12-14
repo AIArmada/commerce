@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
@@ -169,7 +170,7 @@ describe('bug fix regressions', function (): void {
 
     test('reconciliation counts primaries once and folds adjustments after a void', function (): void {
         $site = bugFixSite('reconcile-mixed.example');
-        $offer = bugFixOffer($site, ['rate_base_bp' => 1000, 'network_fee_bp' => 0]);
+        $offer = bugFixOffer($site, ['rate_base_bp' => 1000, 'network_fee_bp' => 0, 'payout_operator' => PayoutOperator::HostManual]);
         $affiliate = bugFixAffiliate();
         $link = AffiliateOfferLink::factory()
             ->forOffer($offer)
