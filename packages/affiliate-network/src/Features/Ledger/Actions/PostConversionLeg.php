@@ -8,6 +8,7 @@ use AIArmada\AffiliateNetwork\Contracts\ManagedProgramCommission;
 use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionCodes;
 use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionLinks;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
+use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Data\CommercialEventIdentity;
 use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
@@ -205,6 +206,27 @@ final class PostConversionLeg
                     throw new InvalidArgumentException('Redemption evidence requires a managed coupon conversion.');
                 }
 
+                if ($sourceEvidence !== null) {
+                    $networkTouch = $verifiedTouch;
+
+                    if ($redemption !== null && ($networkTouch === null || $redemption->redeemedAt->gt($networkTouch))) {
+                        $networkTouch = $redemption->redeemedAt;
+                    }
+
+                    if ($networkTouch === null || ! app()->bound(ProgramAttributionAuthority::class)) {
+                        throw new InvalidArgumentException('Verified managed events require canonical attribution authority and promotion evidence.');
+                    }
+
+                    $decision = app(ProgramAttributionAuthority::class)->decide($sourceEvidence->engineTouchAt, $networkTouch, null, null, true);
+                    $expectedStatus = $decision['attribution_winner'] === 'engine' ? LegStatus::Superseded : LegStatus::Posted;
+
+                    if ($status !== $expectedStatus) {
+                        throw new InvalidArgumentException('Managed conversion status conflicts with the authoritative attribution decision.');
+                    }
+
+                    $metadata = array_merge($metadata, $decision);
+                }
+
                 $this->assertRestrictions($offer, $revenueMinor, $currency, $country, $channel, $device);
 
                 $pricingCurrency = $this->pricingCurrency($offer, $site?->budgetCurrency);
@@ -372,7 +394,8 @@ final class PostConversionLeg
             || $existing->verified_click_id !== $verifiedClickId
             || ($existing->participation_grant_id !== null && ($existing->local_order_id !== $localOrderId || $existing->source_event_key !== $sourceEvidence?->key()))
             || ($localOrderId !== null && $existing->local_order_id !== $localOrderId)
-            || ($sourceEvidence !== null && $existing->source_event_key !== $sourceEvidence->key())
+            || $existing->source_event_key !== $sourceEvidence?->key()
+            || ($sourceEvidence !== null && ($existing->metadata['source_event_evidence'] ?? null) != $sourceEvidence->toArray())
             || ($reportedOccurrence !== null && ! $existing->occurred_at->equalTo($reportedOccurrence))
             || $existing->coupon_code !== $couponCode
             || $existing->redemption_evidence_key !== $redemption?->key()

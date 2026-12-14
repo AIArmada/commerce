@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedCorrection;
+use AIArmada\AffiliateNetwork\Data\VerifiedManagedEvent;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordNetworkConversion;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\AdjustNetworkConversionController;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\ReportNetworkConversionController;
@@ -413,6 +415,35 @@ describe('ReportNetworkConversionController', function (): void {
         ]);
         expect(reportConversion([...$payload, 'network_click_id' => $otherClick->id], 'site-secret')->getStatusCode())->toBe(422)
             ->and(NetworkConversionLeg::query()->exists())->toBeFalse();
+
+        $sourceEvidence = new VerifiedManagedEvent(
+            $evidence->provider,
+            $evidence->providerEventId,
+            $site->id,
+            'MANAGED-TIE',
+            'purchase',
+            5000,
+            'MYR',
+            $occurredAt,
+            CarbonImmutable::parse($touch),
+            $click->id,
+            null,
+        );
+
+        expect(fn () => app(RecordNetworkConversion::class)->execute(
+            offerId: $offer->id,
+            affiliateId: $affiliate->id,
+            revenueMinor: 5000,
+            currency: 'MYR',
+            externalReference: 'MANAGED-TIE',
+            status: LegStatus::Posted,
+            linkId: $link->id,
+            occurredAt: $occurredAt,
+            verifiedClickId: $click->id,
+            sourceEvidence: $sourceEvidence,
+        ))->toThrow(InvalidArgumentException::class, 'Managed conversion status conflicts with the authoritative attribution decision.')
+            ->and(NetworkConversionLeg::query()->exists())->toBeFalse()
+            ->and(AffiliateConversion::query()->exists())->toBeFalse();
 
         $response = reportConversion([...$payload, 'network_click_id' => $click->id, 'engine_touch_at' => null], 'site-secret');
 
