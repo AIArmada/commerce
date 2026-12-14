@@ -108,6 +108,10 @@ final readonly class ReverseStripePayout implements PayoutReversal
                     return false;
                 }
 
+                if ($operation->payer_reference !== $payout->payer_reference || $operation->provider_method_type !== 'stripe_connect' || $operation->provider_route_reference === null) {
+                    return false;
+                }
+
                 if ($operation->status === 'reversed') {
                     return true;
                 }

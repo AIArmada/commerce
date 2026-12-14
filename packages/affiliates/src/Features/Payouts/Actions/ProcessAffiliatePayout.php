@@ -206,7 +206,6 @@ final readonly class ProcessAffiliatePayout
 
                     return [
                         'payout' => $locked->fresh(),
-                        'processor_type' => $method->type->value,
                         'request' => PayoutRequestQuery::fromPayout($locked, $method->details),
                         'reconcile' => $needsReconciliation,
                         'lease_expires_at' => $leaseExpiresAt,

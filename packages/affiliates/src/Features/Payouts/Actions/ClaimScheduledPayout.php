@@ -64,7 +64,8 @@ final class ClaimScheduledPayout
         }
 
         if (AffiliatePayout::query()->forOwner()->where('payee_type', $affiliate->awardRecipient->morphType)->where('payee_id', $affiliateId)
-            ->where('currency', $currency)->where('payer_reference', $payerReference)
+            ->where('currency', $currency)
+            ->where('payer_reference', $payerReference)
             ->whereIn('status', [PendingPayout::value(), ProcessingPayout::value()])
             ->exists()) {
             return false;

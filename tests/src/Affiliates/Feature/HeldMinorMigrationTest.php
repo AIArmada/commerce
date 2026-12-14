@@ -17,6 +17,7 @@ it('creates conversions with held_minor defaulting to zero', function (): void {
         'id' => $id,
         'affiliate_id' => (string) Str::uuid(),
         'affiliate_code' => 'TESTCODE',
+        'payer_reference' => 'test-payer',
         'commission_currency' => 'USD',
     ]);
 

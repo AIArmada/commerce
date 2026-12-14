@@ -435,3 +435,7 @@ $methods = app(PayoutMethodAdministration::class);
 $methods->verify($affiliateId, $methodId);
 $methods->selectDefault($affiliateId, $methodId);
 ```
+
+## Legal payer isolation
+
+Configure `AFFILIATES_SINGLE_PAYER_REFERENCE` only when one approved legal entity owns every commission obligation and provider account in the installation. Multi-payer hosts must bind `CommissionPayerResolver` and `PayerPayoutRouter` to explicitly approved payer identities and provider routes. No default payer is inferred from affiliate, merchant, owner or currency. The resolver must be local and deterministic; the router's `routeReference` must not perform external I/O. The router's `processor` must resolve the specific immutable provider route, not a current default account. Changing an already claimed method or route refuses retry. Balance reads and scheduled claims require a payer reference, and audits identify each payer/currency pair. The available sum across payers is reporting only, never a shared spendable balance. Actual payer approval and provider onboarding remain host responsibilities.
