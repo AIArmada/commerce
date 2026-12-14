@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 final class ResolveOfferLinkQuery
 {
+    public function __construct(private readonly ManagedPromotionEligibility $managedEligibility) {}
+
     public function byIdUnscoped(string $linkId): ?AffiliateOfferLink
     {
         return AffiliateOfferLink::query()
@@ -21,9 +23,7 @@ final class ResolveOfferLinkQuery
 
     public function bySlug(string $slug): ?AffiliateOfferLink
     {
-        return OwnerContext::withOwner(null, fn (): ?AffiliateOfferLink => $this->slugQuery($slug)
-            ->where('is_active', true)
-            ->first());
+        return OwnerContext::withOwner(null, fn (): ?AffiliateOfferLink => $this->bySlugUnscoped($slug, true));
     }
 
     public function bySlugUnscoped(string $slug, bool $requireActive = false): ?AffiliateOfferLink
@@ -34,7 +34,13 @@ final class ResolveOfferLinkQuery
             $query->where('is_active', true);
         }
 
-        return $query->first();
+        $link = $query->first();
+
+        if ($requireActive && $link !== null && ! $this->managedEligibility->allows($link->offer_id, $link->affiliate_id)) {
+            return null;
+        }
+
+        return $link;
     }
 
     /**

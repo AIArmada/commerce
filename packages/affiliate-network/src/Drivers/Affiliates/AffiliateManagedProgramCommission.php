@@ -7,6 +7,7 @@ namespace AIArmada\AffiliateNetwork\Drivers\Affiliates;
 use AIArmada\AffiliateNetwork\Contracts\ManagedProgramCommission;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionSchedule;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use Carbon\CarbonImmutable;
@@ -18,6 +19,7 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
         private ProgramReferenceReader $programs,
         private ProgramMembershipReader $memberships,
         private CommissionRuleCalculation $commissions,
+        private AffiliateProfileReader $profiles,
     ) {}
 
     public function assertProgram(string $programId, ?string $ownerType, string | int | null $ownerId, int $connectionIdentity): void
@@ -29,10 +31,16 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
 
     public function assertEligible(string $programId, ?string $ownerType, string | int | null $ownerId, string $affiliateId, ?string $currency, CarbonImmutable $occurredAt, int $connectionIdentity): void
     {
+        $profile = $this->profiles->lock($affiliateId, $connectionIdentity);
+
+        if ($profile === null || ! $profile->canBeAttributed) {
+            throw new InvalidArgumentException('Managed promotion requires an attributable affiliate profile.');
+        }
+
         $this->assertProgram($programId, $ownerType, $ownerId, $connectionIdentity);
 
         $terms = $this->programs->commissionTerms($programId, $connectionIdentity, $occurredAt);
-        $membership = $this->memberships->find($affiliateId, $programId);
+        $membership = $this->memberships->lockForEligibility($affiliateId, $programId, $connectionIdentity);
 
         if (! $terms->active || ($currency !== null && $terms->currency !== mb_strtoupper($currency))
             || $membership === null || ! $membership->active || $membership->approvedAt === null

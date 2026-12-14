@@ -10,6 +10,8 @@ interface ProgramMembershipReader
 
     public function find(string $affiliateId, string $programId): ?MembershipRecord;
 
+    public function lockForEligibility(string $affiliateId, string $programId, int $connectionIdentity): ?MembershipRecord;
+
     /** @return list<string> */
     public function programIds(string $affiliateId): array;
 }

@@ -9,6 +9,8 @@ use Carbon\CarbonImmutable;
 
 final class ResolveOfferCouponQuery
 {
+    public function __construct(private readonly ManagedPromotionEligibility $managedEligibility) {}
+
     public function forSite(string $siteId, string $code, ?CarbonImmutable $at = null): ?AffiliateOfferCoupon
     {
         $at ??= CarbonImmutable::now();
@@ -20,7 +22,7 @@ final class ResolveOfferCouponQuery
             ->where('is_active', true)
             ->first();
 
-        if (! $coupon instanceof AffiliateOfferCoupon || ! $coupon->isActiveAt($at)) {
+        if (! $coupon instanceof AffiliateOfferCoupon || ! $coupon->isActiveAt($at) || ! $this->managedEligibility->allows($coupon->offer_id, $coupon->affiliate_id)) {
             return null;
         }
 

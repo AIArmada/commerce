@@ -188,6 +188,10 @@ final class ReportNetworkConversionController extends Controller
             ]);
         }
 
+        if ($link instanceof OfferLinkRecord && (! $link->isActive || $link->isExpired)) {
+            return response()->json(['message' => 'Link is no longer active.'], 410);
+        }
+
         try {
             $decision = $authority->decide(
                 $engineTouchAt,

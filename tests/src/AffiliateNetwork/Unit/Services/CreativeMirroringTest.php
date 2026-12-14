@@ -6,8 +6,13 @@ use AIArmada\AffiliateNetwork\Contracts\CatalogReader;
 use AIArmada\AffiliateNetwork\Data\CreativeType;
 use AIArmada\AffiliateNetwork\Drivers\RemoteCatalogHttpDriver;
 use AIArmada\AffiliateNetwork\Exceptions\OfferNotFoundException;
+use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateCreativeLink;
+use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
+use AIArmada\AffiliateNetwork\Features\Attribution\Extensions\OfferLinkGate;
 use AIArmada\AffiliateNetwork\Features\Attribution\Queries\CreativePayloadQuery;
+use AIArmada\AffiliateNetwork\Features\Attribution\Queries\ResolveOfferCouponQuery;
+use AIArmada\AffiliateNetwork\Features\Attribution\Queries\ResolveOfferLinkQuery;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\PublishOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\SyncOfferCreatives;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\SyncSiteOffers;
@@ -30,6 +35,7 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
 use AIArmada\Links\Actions\GenerateLinkUrl;
+use AIArmada\Links\Data\LinkGateContext;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -141,6 +147,29 @@ test('creative links use the network tracker and the creative destination', func
         ->and(app(CreativePayloadQuery::class)->execute((string) $creative->getKey(), (string) $link->getKey())['embed_code'])->toContain(htmlspecialchars($url, ENT_QUOTES, 'UTF-8'));
     $creative->update(['is_active' => false]);
     expect(fn () => app(CreateCreativeLink::class)->execute((string) $creative->getKey(), (string) $this->affiliate->getKey()))->toThrow(RuntimeException::class);
+});
+
+test('revoking managed program membership blocks existing promotion links and coupons', function (): void {
+    $this->importer->execute($this->site->toRecord(), $this->program->id);
+    $offer = AffiliateOffer::firstOrFail();
+    $offer->update(['requires_approval' => false]);
+    $offer = app(PublishOffer::class)->execute($offer);
+    $affiliateId = (string) $this->affiliate->getKey();
+    $link = app(CreateOfferLink::class)->execute((string) $offer->getKey(), $affiliateId);
+    $coupon = app(AssignOfferCoupon::class)->execute((string) $offer->getKey(), $affiliateId, 'MEMBER');
+    $tracked = $link->link;
+    $context = new LinkGateContext((string) $tracked->getKey(), $tracked->slug, $tracked->subject_type, $tracked->subject_id);
+
+    expect(app(OfferLinkGate::class)->blockedReason($context))->toBeNull()
+        ->and(app(ResolveOfferLinkQuery::class)->bySlugUnscoped($tracked->slug, true))->not->toBeNull()
+        ->and(app(ResolveOfferCouponQuery::class)->forSite($coupon->site_id, $coupon->code))->not->toBeNull();
+
+    AffiliateProgramMembership::query()->where('program_id', $this->program->getKey())
+        ->where('affiliate_id', $affiliateId)->update(['status' => MembershipStatus::Suspended]);
+
+    expect(app(OfferLinkGate::class)->blockedReason($context))->toBe('not_approved')
+        ->and(app(ResolveOfferLinkQuery::class)->bySlugUnscoped($tracked->slug, true))->toBeNull()
+        ->and(app(ResolveOfferCouponQuery::class)->forSite($coupon->site_id, $coupon->code))->toBeNull();
 });
 
 test('a creative write failure rolls back offer rates and sync markers', function (): void {

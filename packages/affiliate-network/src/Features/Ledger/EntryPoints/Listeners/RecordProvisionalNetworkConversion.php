@@ -50,7 +50,7 @@ final class RecordProvisionalNetworkConversion
             return;
         }
 
-        $link = $this->attribution->findLinkBySlugUnscoped($attribution['code']);
+        $link = $this->attribution->findLinkBySlugUnscoped($attribution['code'], true);
 
         if (! $link instanceof OfferLinkRecord
             || $link->isExpired

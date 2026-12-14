@@ -8,6 +8,7 @@ use AIArmada\AffiliateNetwork\Data\RestrictionContext;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\OfferLinkRecord;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
+use AIArmada\AffiliateNetwork\Features\Attribution\Queries\ManagedPromotionEligibility;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
@@ -26,6 +27,7 @@ final class OfferLinkGate implements FallbackRedirectGateInterface, LinkGateInte
         private readonly SitesApi $sites,
         private readonly EnrollmentApi $enrollments,
         private readonly LedgerApi $ledger,
+        private readonly ManagedPromotionEligibility $managedEligibility,
     ) {}
 
     public function blockedReason(LinkGateContext $link): ?string
@@ -59,6 +61,10 @@ final class OfferLinkGate implements FallbackRedirectGateInterface, LinkGateInte
         }
 
         if ($offer->requiresApproval && ! $this->enrollments->isApprovedForOfferUnscoped($offer->id, $offerLink->affiliateId)) {
+            return 'not_approved';
+        }
+
+        if (! $this->managedEligibility->allows($offer->id, $offerLink->affiliateId)) {
             return 'not_approved';
         }
 
