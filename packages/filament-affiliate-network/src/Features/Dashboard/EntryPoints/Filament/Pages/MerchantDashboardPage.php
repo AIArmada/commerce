@@ -13,9 +13,9 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\RecentApplication;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
+use AIArmada\AffiliateNetwork\Features\Ledger\Api\MerchantReceivables;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
-use AIArmada\AffiliateNetwork\Features\Ledger\Queries\MerchantReceivablesQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
@@ -135,7 +135,7 @@ final class MerchantDashboardPage extends Page
     /** @return array<string, array{unbilled_minor: int, outstanding_minor: int, outstanding_fee_minor: int, outstanding_creator_share_minor: int}> */
     public function getReceivableTotals(): array
     {
-        $receivables = app(MerchantReceivablesQuery::class)->execute();
+        $receivables = app(MerchantReceivables::class)->execute();
         $totals = [];
 
         foreach ($receivables['unbilled'] as $row) {

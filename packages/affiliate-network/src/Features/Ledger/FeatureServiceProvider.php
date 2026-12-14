@@ -8,6 +8,7 @@ use AIArmada\AffiliateNetwork\Contracts\AffiliateReferenceReader;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
 use AIArmada\AffiliateNetwork\Features\Ledger\Api\ConversionSignalReader;
 use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
+use AIArmada\AffiliateNetwork\Features\Ledger\Api\MerchantReceivables;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\NotifyNetworkConversion;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
@@ -24,6 +25,7 @@ final class FeatureServiceProvider extends ServiceProvider
 
         $app->tag([Queries\LedgerAffiliateReferences::class], AffiliateReferenceReader::class);
         $app->bind(LedgerApi::class, EloquentLedgerApi::class);
+        $app->bind(MerchantReceivables::class, Queries\MerchantReceivablesQuery::class);
         $app->bind(ConversionSignalReader::class, EloquentLedgerApi::class);
 
         config([

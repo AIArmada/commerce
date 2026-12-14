@@ -6,11 +6,12 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Queries;
 
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
+use AIArmada\AffiliateNetwork\Features\Ledger\Api\MerchantReceivables;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 
-final class MerchantReceivablesQuery
+final class MerchantReceivablesQuery implements MerchantReceivables
 {
     /**
      * @return array{unbilled: array<string, array{site_id: string, currency: string, legs: int, commission_minor: int, fee_minor: int, payout_minor: int}>, outstanding: array<string, array{site_id: string, currency: string, statements: int, commission_minor: int, fee_minor: int, payout_minor: int}>}

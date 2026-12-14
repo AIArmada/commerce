@@ -9,9 +9,9 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\MarkMerchantStatementPaid;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
+use AIArmada\AffiliateNetwork\Features\Ledger\Api\MerchantReceivables;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
-use AIArmada\AffiliateNetwork\Features\Ledger\Queries\MerchantReceivablesQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
@@ -146,11 +146,11 @@ it('voids only the authorized statement while preserving unrelated creator legs'
     ]));
     config(['affiliate-network.owner.include_global' => true]);
 
-    $merchantReceivables = OwnerContext::withOwner($merchant, fn (): array => app(MerchantReceivablesQuery::class)->execute());
-    $otherReceivables = OwnerContext::withOwner($other, fn (): array => app(MerchantReceivablesQuery::class)->execute());
-    $creatorReceivables = OwnerContext::withOwner($creator, fn (): array => app(MerchantReceivablesQuery::class)->execute());
+    $merchantReceivables = OwnerContext::withOwner($merchant, fn (): array => app(MerchantReceivables::class)->execute());
+    $otherReceivables = OwnerContext::withOwner($other, fn (): array => app(MerchantReceivables::class)->execute());
+    $creatorReceivables = OwnerContext::withOwner($creator, fn (): array => app(MerchantReceivables::class)->execute());
 
-    $globalReceivables = OwnerContext::withOwner(null, fn (): array => app(MerchantReceivablesQuery::class)->execute());
+    $globalReceivables = OwnerContext::withOwner(null, fn (): array => app(MerchantReceivables::class)->execute());
 
     expect($globalReceivables['outstanding'])->toHaveCount(1)
         ->and($globalReceivables['outstanding'][$globalStatement->site_id . '|MYR']['commission_minor'])->toBe(9000)
