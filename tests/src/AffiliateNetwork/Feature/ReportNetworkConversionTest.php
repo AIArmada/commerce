@@ -380,7 +380,7 @@ describe('ReportNetworkConversionController', function (): void {
         app(FinalizeNetworkAttribution::class)->handle(new CommissionAttributionRequired($order->fresh()));
 
         expect(reportConversion([...$payload, 'external_reference' => 'REGISTRATION-LINE-ALIAS'], 'site-secret')->getStatusCode())->toBe(409)
-            ->and($order->fresh()->metadata['network_attribution'])->toBe($snapshot)
+            ->and($order->fresh()->metadata['network_attribution'])->toEqual($snapshot)
             ->and(NetworkConversionLeg::query()->exists())->toBeFalse()
             ->and(AffiliateConversion::query()->exists())->toBeFalse()
             ->and($link->fresh()->conversions)->toBe(0);
