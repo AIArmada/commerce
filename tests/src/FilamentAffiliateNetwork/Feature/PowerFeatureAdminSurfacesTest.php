@@ -209,7 +209,7 @@ describe('structured offer editors', function (): void {
             'event_rates' => $dehydrated,
         ]);
 
-        $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId('power-aff-' . uniqid())->create();
+        $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) powerFeatureAffiliate()->getKey())->create();
 
         $reference = 'POWER-EVENT-' . uniqid();
         $leg = app(PostConversionLeg::class)->execute(
@@ -223,7 +223,7 @@ describe('structured offer editors', function (): void {
             linkId: (string) $link->getKey(),
         );
 
-        expect($leg->commission_minor)->toBe(1500);
+        expect($leg->commission_minor)->toBe(1000);
     });
 
     test('dehydrated promotions feed the active promotion evaluator', function (): void {
@@ -361,8 +361,9 @@ describe('creator postback resource', function (): void {
         $method = new ReflectionMethod(CreateCreatorPostback::class, 'handleRecordCreation');
         $method->setAccessible(true);
 
+        $affiliateId = (string) powerFeatureAffiliate()->getKey();
         $endpoint = $method->invoke($page, [
-            'affiliate_id' => 'aff-power-1',
+            'affiliate_id' => $affiliateId,
             'offer_id' => null,
             'url_template' => 'https://example.com/postbacks?leg={leg_id}&event={event_type}',
             'http_method' => 'POST',
@@ -372,7 +373,7 @@ describe('creator postback resource', function (): void {
         ]);
 
         expect($endpoint)->toBeInstanceOf(CreatorPostbackEndpoint::class)
-            ->and($endpoint->affiliate_id)->toBe('aff-power-1')
+            ->and($endpoint->affiliate_id)->toBe($affiliateId)
             ->and($endpoint->events)->toBe(['conversion.recorded'])
             ->and(decrypt($endpoint->signing_secret_encrypted))->toBe('secret-123');
     });

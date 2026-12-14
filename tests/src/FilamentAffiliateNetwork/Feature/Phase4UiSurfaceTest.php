@@ -245,6 +245,8 @@ describe('legs relation manager settlement actions', function (): void {
         $action->call(['data' => [
             'adjustment_reference' => 'ADJ-1',
             'delta_revenue_minor' => -2000,
+            'new_commission_minor' => 800,
+            'commission_evidence_reference' => 'MERCHANT-ADJ-1',
             'reason' => 'partial refund',
         ]]);
 

@@ -50,13 +50,13 @@ final readonly class ExternalCommissionOutcome
         ];
     }
 
-    /** @param array<string, mixed> $value */
+    /** @param  array<string, mixed>  $value */
     public static function fromArray(array $value): self
     {
-        foreach (['site_id', 'external_reference', 'event_type', 'currency', 'evidence_reference'] as $key) {
-            if (! is_string($value[$key] ?? null)) {
-                throw new InvalidArgumentException('Invalid external commission evidence.');
-            }
+        if (! is_string($value['site_id'] ?? null) || ! is_string($value['external_reference'] ?? null)
+            || ! is_string($value['event_type'] ?? null) || ! is_string($value['currency'] ?? null)
+            || ! is_string($value['evidence_reference'] ?? null)) {
+            throw new InvalidArgumentException('Invalid external commission evidence.');
         }
 
         if (! is_int($value['commission_minor'] ?? null)) {

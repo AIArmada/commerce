@@ -38,7 +38,6 @@ function notificationOffer(string $domain): AffiliateOffer
 describe('network notifications', function (): void {
     beforeEach(function (): void {
         Queue::fake();
-        app()->instance(AffiliateIdentityResolver::class, new UserKeyIdentityDriver);
 
         $this->app->register(LivewireServiceProvider::class);
         $this->app->register(CommunicationsServiceProvider::class);
@@ -46,6 +45,7 @@ describe('network notifications', function (): void {
         $this->artisan('migrate', ['--database' => 'testing']);
 
         config(['communications.owner.enabled' => false]);
+        app()->instance(AffiliateIdentityResolver::class, new UserKeyIdentityDriver);
     });
 
     test('applying notifies the site owner', function (): void {

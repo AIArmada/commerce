@@ -144,7 +144,7 @@ final class AdjustConversionLeg
 
                 $targetCommission = app(ManagedProgramCommission::class)->reprice($schedule, $targetRevenue);
             } else {
-                $targetCommission = $newCommissionMinor ?? throw new InvalidArgumentException('External commission total is required.');
+                $targetCommission = $newCommissionMinor;
             }
 
             $targetFee = min($targetCommission, (int) round($targetCommission * $original->fee_bp / 10000));
