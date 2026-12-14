@@ -5,6 +5,9 @@
             <x-filament::input.wrapper>
                 <x-filament::input id="claim-scope" wire:model="scopeReference" required maxlength="191" />
             </x-filament::input.wrapper>
+            @error('scopeReference')
+                <p class="text-sm text-danger-600">{{ $message }}</p>
+            @enderror
             <x-filament::button type="submit">Load claims</x-filament::button>
         </form>
     </x-filament::section>
@@ -27,7 +30,7 @@
             </div>
             <div class="mt-4 flex gap-2">
                 @if($this->cursor !== null)
-                    <x-filament::button wire:click="loadScope" color="gray">First page</x-filament::button>
+                    <x-filament::button wire:click="firstPage" color="gray">First page</x-filament::button>
                 @endif
                 @if(count($claims) === 50)
                     <x-filament::button wire:click="nextPage('{{ $claims[49]->id }}')" color="gray">Next page</x-filament::button>

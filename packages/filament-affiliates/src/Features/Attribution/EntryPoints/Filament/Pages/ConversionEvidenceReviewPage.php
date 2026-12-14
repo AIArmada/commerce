@@ -71,12 +71,24 @@ final class ConversionEvidenceReviewPage extends Page
     {
         abort_unless(static::canAccess(), 403);
 
-        app(ConversionEvidenceClaims::class)->listForScope($this->scopeReference, limit: 1);
+        try {
+            app(ConversionEvidenceClaims::class)->listForScope($this->scopeReference, limit: 1);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['scopeReference' => $exception->getMessage()]);
+        }
+
         $this->activeScope = $this->scopeReference;
         $this->cursor = null;
-        $this->claimId = null;
-        $this->expectedVersion = null;
-        $this->actionReference = null;
+        $this->clearSelection();
+    }
+
+    public function firstPage(): void
+    {
+        abort_unless(static::canAccess() && $this->activeScope !== null, 403);
+
+        app(ConversionEvidenceClaims::class)->listForScope($this->activeScope, limit: 1);
+        $this->cursor = null;
+        $this->clearSelection();
     }
 
     public function nextPage(string $afterId): void
@@ -85,9 +97,18 @@ final class ConversionEvidenceReviewPage extends Page
 
         app(ConversionEvidenceClaims::class)->listForScope($this->activeScope, $afterId, 1);
         $this->cursor = $afterId;
+        $this->clearSelection();
+    }
+
+    private function clearSelection(): void
+    {
         $this->claimId = null;
         $this->expectedVersion = null;
         $this->actionReference = null;
+        $this->reviewAction = '';
+        $this->evidenceReference = '';
+        $this->reasonCode = '';
+        $this->resetValidation();
     }
 
     public function selectClaim(string $claimId): void
