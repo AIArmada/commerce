@@ -63,8 +63,9 @@ final readonly class ApplyConversionAccounting
                     ->firstOrFail();
                 $currency = mb_strtoupper((string) ($snapshot->commission_currency ?: $lockedAffiliate->currency ?: config('affiliates.currency.default', 'MYR')));
 
-                $balance = AffiliateBalance::query()->where('affiliate_id', $lockedAffiliate->reference->id)->where('currency', $currency)->lockForUpdate()->first()
-                    ?? self::createBalance($lockedAffiliate->reference->id, $currency);
+                $payer = $snapshot->payer_reference;
+                $balance = AffiliateBalance::query()->where('affiliate_id', $lockedAffiliate->reference->id)->where('payer_reference', $payer)->where('currency', $currency)->lockForUpdate()->first()
+                    ?? self::createBalance($lockedAffiliate->reference->id, $currency, $payer);
 
                 $lockedConversion = AffiliateConversion::query()
                     ->whereKey($conversion->getKey())
@@ -76,7 +77,8 @@ final readonly class ApplyConversionAccounting
                 if ($lockedConversion->owner_type !== $ownerType
                     || ($lockedConversion->owner_id === null ? null : (string) $lockedConversion->owner_id) !== $ownerId
                     || $lockedConversion->affiliate_id !== $lockedAffiliate->reference->id
-                    || $lockedCurrency !== $currency) {
+                    || $lockedCurrency !== $currency
+                    || $lockedConversion->payer_reference !== $payer) {
                     throw new LogicException('Conversion accounting owner changed while locking.');
                 }
 
@@ -95,6 +97,7 @@ final readonly class ApplyConversionAccounting
             || $adjustment->parent_conversion_id !== (string) $original->getKey()
             || $adjustment->affiliate_id !== $original->affiliate_id
             || $adjustment->commission_currency !== $original->commission_currency
+            || $adjustment->payer_reference !== $original->payer_reference
             || $adjustment->owner_id !== $original->owner_id
             || $adjustment->owner_type !== $original->owner_type) {
             throw new LogicException('Adjustment accounting requires the original posting identity.');
@@ -157,6 +160,10 @@ final readonly class ApplyConversionAccounting
             }
 
             foreach ($children as $child) {
+                if ($child->payer_reference !== $root->payer_reference) {
+                    throw new LogicException('Adjustment payer differs from the original obligation.');
+                }
+
                 $child->assertNotReservedByOpenPayout();
                 $this->assertWritten($child->forceFill([
                     'status' => $target::class,
@@ -291,6 +298,10 @@ final readonly class ApplyConversionAccounting
                 ->lockForUpdate()->get();
 
             if ($children->isNotEmpty()) {
+                if ($children->contains(static fn (AffiliateConversion $child): bool => $child->payer_reference !== $conversion->payer_reference)) {
+                    throw new LogicException('Adjustment payer differs from the original obligation.');
+                }
+
                 $this->transitionAdjustedRoot($conversion, $balance, $previousStatus, $children);
 
                 return;
@@ -406,14 +417,15 @@ final readonly class ApplyConversionAccounting
         return ConversionStatus::fromString($conversion->status, $conversion);
     }
 
-    private static function createBalance(string $affiliateId, string $currency): AffiliateBalance
+    private static function createBalance(string $affiliateId, string $currency, string $payer): AffiliateBalance
     {
         $connection = (new AffiliateBalance)->getConnection();
 
         try {
-            return $connection->transaction(static function () use ($affiliateId, $currency): AffiliateBalance {
+            return $connection->transaction(static function () use ($affiliateId, $currency, $payer): AffiliateBalance {
                 $balance = new AffiliateBalance([
                     'affiliate_id' => $affiliateId,
+                    'payer_reference' => $payer,
                     'available_minor' => 0,
                     'holding_minor' => 0,
                     'lifetime_earnings_minor' => 0,
@@ -429,14 +441,14 @@ final readonly class ApplyConversionAccounting
             }, 1);
         } catch (QueryException $exception) {
             // Concurrent first conversion in this currency: the unique
-            // (affiliate_id, currency) row already exists, so reuse it.
+            // (affiliate_id, payer_reference, currency) row already exists, so reuse it.
             // The nested savepoint keeps the caller's outer transaction
             // usable on PostgreSQL after the unique violation.
             if ((string) ($exception->errorInfo[0] ?? $exception->getCode()) !== '23505') {
                 throw $exception;
             }
 
-            return AffiliateBalance::query()->where('affiliate_id', $affiliateId)->where('currency', $currency)->lockForUpdate()->firstOrFail();
+            return AffiliateBalance::query()->where('affiliate_id', $affiliateId)->where('payer_reference', $payer)->where('currency', $currency)->lockForUpdate()->firstOrFail();
         }
     }
 }

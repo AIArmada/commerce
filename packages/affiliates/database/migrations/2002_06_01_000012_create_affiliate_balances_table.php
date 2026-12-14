@@ -15,6 +15,7 @@ return new class extends Migration
         Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('affiliate_id');
+            $table->string('payer_reference', 120);
             $table->string('currency', 3);
             $table->bigInteger('holding_minor')->default(0);
             $table->bigInteger('available_minor')->default(0);
@@ -23,7 +24,7 @@ return new class extends Migration
             $table->unsignedBigInteger('payout_sequence')->default(0);
             $table->timestampsTz();
 
-            $table->unique(['affiliate_id', 'currency']);
+            $table->unique(['affiliate_id', 'payer_reference', 'currency'], 'affiliate_balances_payer_currency_unique');
         });
     }
 };

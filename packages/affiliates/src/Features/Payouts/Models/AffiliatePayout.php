@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Payouts\Api\PayoutEventHistory;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutReservationReader;
 use AIArmada\Affiliates\Features\Payouts\States\PayoutStatus;
 use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
+use AIArmada\Affiliates\Support\PayerReference;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -23,12 +24,14 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use InvalidArgumentException;
+use LogicException;
 use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\ModelStates\HasStates;
 
 /**
  * @property string $id
  * @property string $reference
+ * @property string $payer_reference
  * @property string|null $affiliate_payout_operation_id
  * @property PayoutStatus $status
  * @property int $total_minor
@@ -64,6 +67,7 @@ class AffiliatePayout extends Model implements Auditable
 
     protected $fillable = [
         'reference',
+        'payer_reference',
         'affiliate_payout_operation_id',
         'status',
         'total_minor',
@@ -217,6 +221,8 @@ class AffiliatePayout extends Model implements Auditable
     protected static function booted(): void
     {
         static::creating(function (self $payout): void {
+            $payout->payer_reference = PayerReference::forRecord($payout->getAttribute('payer_reference'));
+
             if (! OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
                 return;
             }
@@ -251,6 +257,10 @@ class AffiliatePayout extends Model implements Auditable
         });
 
         static::saving(function (self $payout): void {
+            if ($payout->exists && $payout->isDirty('payer_reference')) {
+                throw new LogicException('Payout legal payer is immutable.');
+            }
+
             if (! $payout->exists || ! $payout->isDirty('currency')) {
                 return;
             }

@@ -44,6 +44,10 @@ return [
         'tables' => $tables,
     ],
 
+    'accounting' => [
+        'single_payer_reference' => env('AFFILIATES_SINGLE_PAYER_REFERENCE'),
+    ],
+
     'currency' => [
         'default' => env('AFFILIATES_DEFAULT_CURRENCY', 'MYR'),
         'percentage_scale' => env('AFFILIATES_PERCENTAGE_SCALE', 100), // basis points (100 = 1%)

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\Affiliates\Features\Conversions\Models;
 
 use AIArmada\Affiliates\Data\AffiliateConversionData;
+use AIArmada\Affiliates\Data\CommissionPayerContext;
 use AIArmada\Affiliates\Exceptions\OpenPayoutReservationException;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
@@ -13,6 +14,7 @@ use AIArmada\Affiliates\Features\Conversions\States\PendingConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use AIArmada\Affiliates\Features\Payouts\Api\PayoutAccountingReader;
+use AIArmada\Affiliates\Support\PayerReference;
 use AIArmada\CommerceSupport\Contracts\ExchangeRateProvider;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -32,6 +34,7 @@ use Spatie\ModelStates\HasStates;
 /**
  * @property string $id
  * @property string $affiliate_id
+ * @property string $payer_reference
  * @property string|null $affiliate_attribution_id
  * @property string|null $affiliate_payout_id
  * @property string $affiliate_code
@@ -92,6 +95,7 @@ class AffiliateConversion extends Model
 
     protected $fillable = [
         'affiliate_id',
+        'payer_reference',
         'affiliate_code',
         'affiliate_attribution_id',
         'affiliate_payout_id',
@@ -223,6 +227,10 @@ class AffiliateConversion extends Model
     protected static function booted(): void
     {
         static::updating(function (self $conversion): void {
+            if ($conversion->isDirty('payer_reference')) {
+                throw new LogicException('Conversion legal payer is immutable.');
+            }
+
             if ($conversion->isDirty(['participation_grant_id', 'accepted_external_leg_id']) || ($conversion->accepted_external_leg_id !== null && $conversion->isDirty(['affiliate_id', 'affiliate_program_id', 'affiliate_link_id', 'affiliate_promotion_code_id', 'source_scope', 'source_ref', 'external_reference', 'event_type', 'origin', 'idempotency_key', 'owner_id', 'owner_type', 'occurred_at']))) {
                 throw new LogicException('Accepted external participation identity is immutable.');
             }
@@ -252,7 +260,11 @@ class AffiliateConversion extends Model
         });
 
         static::saving(function (self $conversion): void {
-            if (! $conversion->isDirty(['affiliate_payout_id', 'affiliate_id', 'commission_currency'])
+            if (! $conversion->exists) {
+                $conversion->payer_reference = self::resolvePayer($conversion);
+            }
+
+            if (! $conversion->isDirty(['affiliate_payout_id', 'affiliate_id', 'commission_currency', 'payer_reference'])
                 || $conversion->affiliate_payout_id === null) {
                 return;
             }
@@ -263,6 +275,7 @@ class AffiliateConversion extends Model
                 $conversion->exists ? (string) $conversion->getKey() : null,
                 $conversion->affiliate_id,
                 $conversion->commission_currency,
+                $conversion->payer_reference,
                 spl_object_id($conversion->getConnection()),
             );
         });
@@ -358,6 +371,53 @@ class AffiliateConversion extends Model
     public function isPaid(): bool
     {
         return $this->paid_at !== null;
+    }
+
+    private static function resolvePayer(self $conversion): string
+    {
+        $parentId = match (true) {
+            $conversion->conversion_type === 'adjustment' => $conversion->parent_conversion_id,
+            $conversion->channel === 'upline' => $conversion->metadata['base_conversion'] ?? null,
+            default => null,
+        };
+
+        if ($conversion->conversion_type === 'adjustment' || $conversion->channel === 'upline') {
+            if (! is_string($parentId) || $parentId === '') {
+                throw new LogicException('Derived commission requires its original payer obligation.');
+            }
+
+            $parent = self::query()->withoutOwnerScope()->findOrFail($parentId);
+
+            if ($parent->commission_currency !== $conversion->commission_currency
+                || $parent->owner_type !== $conversion->owner_type
+                || (string) $parent->owner_id !== (string) $conversion->owner_id
+                || ($conversion->conversion_type === 'adjustment' && $parent->affiliate_id !== $conversion->affiliate_id)) {
+                throw new LogicException('Derived commission payer obligation does not match the original posting.');
+            }
+
+            $payer = PayerReference::validate($parent->payer_reference);
+        } else {
+            $payer = PayerReference::resolve(new CommissionPayerContext(
+                (string) $conversion->affiliate_id,
+                $conversion->affiliate_program_id,
+                $conversion->origin,
+                $conversion->source_scope,
+                $conversion->external_reference,
+                $conversion->conversion_type,
+                (string) $conversion->commission_currency,
+                $conversion->owner_type,
+                $conversion->owner_id === null ? null : (string) $conversion->owner_id,
+                $conversion->accepted_external_leg_id,
+            ));
+        }
+
+        $supplied = $conversion->getAttribute('payer_reference');
+
+        if ($supplied !== null && $supplied !== $payer) {
+            throw new LogicException('Conversion payer conflicts with the authoritative obligation.');
+        }
+
+        return $payer;
     }
 
     private static function resolveStatus(self $conversion): ConversionStatus

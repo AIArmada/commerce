@@ -6,17 +6,20 @@ namespace AIArmada\Affiliates\Features\Conversions\Models;
 
 use AIArmada\Affiliates\Features\Conversions\Api\BalanceSnapshot;
 use AIArmada\Affiliates\Models\Concerns\ScopesByAffiliateOwner;
+use AIArmada\Affiliates\Support\PayerReference;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use AIArmada\CommerceSupport\Support\MoneyFormatter;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use LogicException;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
  * @property string $id
  * @property string $affiliate_id
+ * @property string $payer_reference
  * @property string $currency
  * @property int $holding_minor
  * @property int $available_minor
@@ -35,6 +38,7 @@ class AffiliateBalance extends Model implements Auditable
 
     protected $fillable = [
         'affiliate_id',
+        'payer_reference',
         'currency',
         'holding_minor',
         'available_minor',
@@ -42,6 +46,19 @@ class AffiliateBalance extends Model implements Auditable
         'minimum_payout_minor',
         'payout_sequence',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $balance): void {
+            $balance->payer_reference = PayerReference::forRecord($balance->getAttribute('payer_reference'));
+        });
+
+        static::updating(function (self $balance): void {
+            if ($balance->isDirty(['affiliate_id', 'payer_reference', 'currency'])) {
+                throw new LogicException('Accounting balance identity is immutable.');
+            }
+        });
+    }
 
     public function getTable(): string
     {
@@ -59,6 +76,7 @@ class AffiliateBalance extends Model implements Auditable
             $this->lifetime_earnings_minor,
             $this->minimum_payout_minor,
             $this->payout_sequence,
+            $this->payer_reference,
         );
     }
 

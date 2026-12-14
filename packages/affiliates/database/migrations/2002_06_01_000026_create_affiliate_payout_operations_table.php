@@ -13,6 +13,7 @@ return new class extends Migration
         Schema::create(config('affiliates.database.tables.payout_operations', 'affiliate_payout_operations'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('affiliate_id');
+            $table->string('payer_reference', 120);
             $table->uuid('affiliate_payout_id')->nullable()->unique();
             $table->string('operation_key', 160)->unique();
             $table->string('status', 32)->default('claimed')->index();
@@ -29,7 +30,7 @@ return new class extends Migration
             $table->timestampsTz();
 
             $table->index(['affiliate_id', 'status']);
-            $table->unique(['affiliate_id', 'currency', 'payout_sequence'], 'affiliate_payout_operation_ccy_seq_unique');
+            $table->unique(['affiliate_id', 'payer_reference', 'currency', 'payout_sequence'], 'affiliate_payout_operation_ccy_seq_unique');
         });
     }
 };

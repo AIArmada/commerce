@@ -13,6 +13,7 @@ return new class extends Migration
         Schema::create(config('affiliates.database.tables.payouts', 'affiliate_payouts'), function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('reference')->unique();
+            $table->string('payer_reference', 120)->index();
             $table->uuid('affiliate_payout_operation_id')->nullable()->unique();
             $table->string('external_reference', 160)->nullable()->index();
             $table->string('status', 32)->default('draft')->index();

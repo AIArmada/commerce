@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Payouts\Models;
 
+use AIArmada\Affiliates\Support\PayerReference;
 use AIArmada\CommerceSupport\Traits\HasOwner;
 use AIArmada\CommerceSupport\Traits\HasOwnerScopeConfig;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use LogicException;
 
 /**
  * @property string $id
  * @property string $affiliate_id
+ * @property string $payer_reference
  * @property string|null $affiliate_payout_id
  * @property string $operation_key
  * @property string $status
@@ -42,6 +45,7 @@ final class AffiliatePayoutOperation extends Model
 
     protected $fillable = [
         'affiliate_id',
+        'payer_reference',
         'affiliate_payout_id',
         'operation_key',
         'status',
@@ -57,6 +61,19 @@ final class AffiliatePayoutOperation extends Model
     ];
 
     protected $hidden = ['provider_reference'];
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $operation): void {
+            $operation->payer_reference = PayerReference::forRecord($operation->getAttribute('payer_reference'));
+        });
+
+        static::updating(function (self $operation): void {
+            if ($operation->isDirty('payer_reference')) {
+                throw new LogicException('Payout operation legal payer is immutable.');
+            }
+        });
+    }
 
     public function getTable(): string
     {

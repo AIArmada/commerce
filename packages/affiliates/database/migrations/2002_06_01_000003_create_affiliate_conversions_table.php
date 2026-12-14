@@ -14,6 +14,7 @@ return new class extends Migration
         Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('affiliate_id')->index();
+            $table->string('payer_reference', 120)->index();
             $table->foreignUuid('affiliate_attribution_id')->nullable()->index();
             $table->foreignUuid('affiliate_payout_id')->nullable()->index();
             $table->string('affiliate_code', 64)->index();
@@ -60,6 +61,7 @@ return new class extends Migration
             $table->timestampsTz();
 
             $table->index(['affiliate_id', 'status'], 'affiliate_conversions_affiliate_status_idx');
+            $table->index(['affiliate_id', 'payer_reference', 'commission_currency', 'status'], 'affiliate_conversions_payer_status_idx');
             $table->index(['status', 'occurred_at'], 'affiliate_conversions_status_date_idx');
             $table->index(['subject_key', 'subject_instance'], 'affiliate_conversions_subject_idx');
             $table->index('external_reference', 'affiliate_conversions_external_ref_idx');
