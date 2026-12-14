@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimAccess;
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimAction;
+use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimNotificationRecord;
+use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimNotificationTransport;
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimNotifications;
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaims;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
@@ -63,5 +65,56 @@ it('persists retryable notification handoff exactly once per claim history event
         expect($notifications->pending('merchant-1'))->toEqual([$pending[1]]);
         $notifications->acknowledge('merchant-1', $pending[1]->eventId);
         expect($notifications->pending('merchant-1'))->toBe([]);
+    });
+});
+
+it('delivers only through an authorized host transport and retries unacknowledged records', function (): void {
+    OwnerContext::withOwner(null, function (): void {
+        $actor = 'customer';
+        $access = Mockery::mock(ConversionEvidenceClaimAccess::class);
+        $access->shouldReceive('actorReference')->andReturnUsing(function (string $scope, string $operation, ?string $claimant) use (&$actor): ?string {
+            if ($scope !== 'merchant-1') {
+                return null;
+            }
+
+            return match ($operation) {
+                'submit' => $actor === 'customer' ? $actor : null,
+                'list_notifications' => in_array($actor, ['worker', 'read-only-worker'], true) ? $actor : null,
+                'acknowledge_notification' => $actor === 'worker' ? $actor : null,
+                default => null,
+            };
+        });
+        app()->instance(ConversionEvidenceClaimAccess::class, $access);
+
+        $claims = app(ConversionEvidenceClaims::class);
+        $notifications = app(ConversionEvidenceClaimNotifications::class);
+        $deadline = CarbonImmutable::now()->addDay();
+        $claims->submit('merchant-1', 'invoice-1', 'service_paid', 5000, 'MYR', 'receipt-1', 'submission-1', $deadline);
+        $claims->submit('merchant-1', 'invoice-2', 'service_paid', 5000, 'MYR', 'receipt-2', 'submission-2', $deadline);
+
+        $actor = 'worker';
+        expect(fn () => $notifications->deliverPending('merchant-1'))->toThrow(RuntimeException::class);
+        $pending = $notifications->pending('merchant-1');
+        expect($pending)->toHaveCount(2);
+
+        $transport = Mockery::mock(ConversionEvidenceClaimNotificationTransport::class);
+        $attempts = [];
+        $transport->shouldReceive('deliver')->times(3)->andReturnUsing(function (ConversionEvidenceClaimNotificationRecord $notification) use (&$attempts, $pending): bool {
+            $attempts[] = $notification->eventId;
+
+            return $notification->eventId !== $pending[0]->eventId || count(array_filter($attempts, fn (string $id): bool => $id === $notification->eventId)) > 1;
+        });
+        app()->instance(ConversionEvidenceClaimNotificationTransport::class, $transport);
+
+        $actor = 'read-only-worker';
+        expect(fn () => $notifications->deliverPending('merchant-1'))->toThrow(AuthorizationException::class)
+            ->and($attempts)->toBe([]);
+
+        $actor = 'worker';
+        expect($notifications->deliverPending('merchant-1'))->toBe(1)
+            ->and($notifications->pending('merchant-1'))->toEqual([$pending[0]])
+            ->and($notifications->deliverPending('merchant-1'))->toBe(1)
+            ->and($notifications->deliverPending('merchant-1'))->toBe(0)
+            ->and($attempts)->toBe([$pending[0]->eventId, $pending[1]->eventId, $pending[0]->eventId]);
     });
 });

@@ -130,3 +130,15 @@ idempotent and never changes claim history or financial state. Notification
 records contain no receipt references, amounts or actor identities. The host
 owns recipient selection, channel consent, delivery and scheduling; no
 notification routes, recipient defaults or real provider are auto-enabled.
+
+For a scheduled or queued worker, bind ConversionEvidenceClaimNotificationTransport
+and call ConversionEvidenceClaimNotifications::deliverPending($scope, $limit)
+outside the originating claim transaction in an authorized owner/scope context.
+The transport must resolve recipients and consent from trusted host records,
+use eventId as its durable idempotency key, and return true only when delivery
+has been durably accepted (or explicitly suppressed under host policy). False
+leaves the record pending and skips subsequent records for that claim in the
+current batch; an exception propagates for host retry. The operation requires
+both listing and acknowledgment authorization and never acknowledges a failed
+transport call. The worker is explicitly scheduled by the host; no provider,
+recipient or paid notification is automatically activated.

@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Features\Attribution\Actions;
 
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimAccess;
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimNotificationRecord;
+use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimNotificationTransport;
 use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimNotifications;
 use AIArmada\Affiliates\Features\Attribution\Models\ConversionEvidenceClaimNotification;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -59,6 +60,36 @@ final class ManageConversionEvidenceClaimNotifications implements ConversionEvid
                 throw new RuntimeException('Claim notification acknowledgment was cancelled.');
             }
         }, attempts: 3);
+    }
+
+    public function deliverPending(string $scopeReference, int $limit = 50): int
+    {
+        $this->authorizedQuery($scopeReference, 'acknowledge_notification');
+
+        if (! app()->bound(ConversionEvidenceClaimNotificationTransport::class)) {
+            throw new RuntimeException('Claim notification delivery requires a host transport.');
+        }
+
+        $transport = app(ConversionEvidenceClaimNotificationTransport::class);
+        $delivered = 0;
+        $failedClaims = [];
+
+        foreach ($this->pending($scopeReference, $limit) as $notification) {
+            if (isset($failedClaims[$notification->claimId])) {
+                continue;
+            }
+
+            if (! $transport->deliver($notification)) {
+                $failedClaims[$notification->claimId] = true;
+
+                continue;
+            }
+
+            $this->acknowledge($scopeReference, $notification->eventId);
+            $delivered++;
+        }
+
+        return $delivered;
     }
 
     /** @return Builder<ConversionEvidenceClaimNotification> */
