@@ -15,6 +15,7 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->foreignUuid('affiliate_id');
             $table->foreignUuid('program_id')->nullable()->index();
+            $table->uuid('participation_grant_id')->nullable()->index();
             $table->string('destination_url');
             $table->string('tracking_url');
             $table->string('short_url')->nullable();

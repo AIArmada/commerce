@@ -89,12 +89,14 @@ final class CreateOfferLink
             $verifiedHost = $lockedSite->domain;
             $targetUrl = $this->resolveTargetUrl($offer, $verifiedHost, $options);
 
+            $grantId = null;
+
             if ($offer->managedProgramId !== null) {
                 if (! app()->bound(ManagedProgramCommission::class) || ! app()->bound(ManagedPromotionLinks::class)) {
                     throw AffiliatesNotInstalled::forFeature('managed promotion');
                 }
 
-                app(ManagedProgramCommission::class)->assertEligible($offer->managedProgramId, $lockedSite->ownerType, $lockedSite->ownerId, $affiliateId, $offer->currency, CarbonImmutable::now(), spl_object_id($connection), $offer->siteId, $offer->id, $offer->payoutOperator->value);
+                $grantId = app(ManagedProgramCommission::class)->assertEligible($offer->managedProgramId, $lockedSite->ownerType, $lockedSite->ownerId, $affiliateId, $offer->currency, CarbonImmutable::now(), spl_object_id($connection), $offer->siteId, $offer->id, $offer->payoutOperator->value);
             }
 
             $offerLink = AffiliateOfferLink::create([
@@ -109,9 +111,11 @@ final class CreateOfferLink
                 'metadata' => $options['metadata'] ?? null,
             ]);
 
-            $link = $this->createTrackedLink($offerLink, $offer, $affiliateId, $targetUrl, $options, $verifiedHost);
+            $link = $this->createTrackedLink($offerLink, $offer, $affiliateId, $targetUrl, $options, $verifiedHost, $grantId);
 
-            $offerLink->forceFill(['link_id' => $link->getKey()])->save();
+            if (! $offerLink->forceFill(['link_id' => $link->getKey()])->save()) {
+                throw new RuntimeException('Offer tracking link persistence was cancelled.');
+            }
             $offerLink->refresh();
             $offerLink->setRelation('link', $link);
 
@@ -151,6 +155,7 @@ final class CreateOfferLink
         string $targetUrl,
         array $options,
         string $verifiedHost,
+        ?string $grantId,
     ): Link {
         Validator::make($options, [
             'link_style' => ['sometimes', 'string', 'in:short,branded'],
@@ -189,6 +194,7 @@ final class CreateOfferLink
                     'sub_id_3' => $offerLink->sub_id_3,
                 ],
                 spl_object_id($offerLink->getConnection()),
+                $grantId,
             );
 
             $offerLink->forceFill(['canonical_tracking_link_id' => $managed['trackingLinkId']]);

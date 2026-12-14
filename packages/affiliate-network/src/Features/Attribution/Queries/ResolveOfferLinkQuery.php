@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Attribution\Queries;
 
-use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionLinks;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
@@ -44,8 +43,7 @@ final class ResolveOfferLinkQuery
         $link = $query->first();
 
         if ($link !== null && $link->canonical_tracking_link_id !== null
-            && ($link->link_id === null || ! app()->bound(ManagedPromotionLinks::class)
-                || ! app(ManagedPromotionLinks::class)->isActive($link->canonical_tracking_link_id, $link->affiliate_id, $link->link_id))) {
+            && ($link->link_id === null || ! $this->managedEligibility->allows($link->offer_id, $link->affiliate_id, $link->canonical_tracking_link_id, $link->link_id))) {
             $link->is_active = false;
         }
 
@@ -53,7 +51,7 @@ final class ResolveOfferLinkQuery
             $offer = $this->catalog->findOfferUnscoped($link->offer_id);
 
             if (! $link->is_active || $offer === null || ! $this->enrollments->allowsPromotionUnscoped($offer, $link->affiliate_id)
-                || ! $this->managedEligibility->allows($link->offer_id, $link->affiliate_id)) {
+                || ($offer->managedProgramId !== null && $link->canonical_tracking_link_id === null)) {
                 return null;
             }
         }

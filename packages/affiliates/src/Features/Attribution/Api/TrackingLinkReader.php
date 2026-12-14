@@ -14,7 +14,7 @@ interface TrackingLinkReader
 
     public function lockExternalReferral(string $linkId, string $affiliateId, string $programId, int $connectionIdentity): bool;
 
-    public function isActiveExternalReferral(string $linkId, string $affiliateId, string $publicLinkId): bool;
+    public function isActiveExternalReferral(string $linkId, string $affiliateId, string $publicLinkId, string $programId, ?string $grantId): bool;
 
     public function latestForDestination(string $affiliateId, string $destination): ?string;
 

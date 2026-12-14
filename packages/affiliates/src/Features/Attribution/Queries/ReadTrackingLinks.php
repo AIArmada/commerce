@@ -81,14 +81,15 @@ final readonly class ReadTrackingLinks implements TrackingLinkReader
             ->whereNotNull('external_referral_parameter')->lockForUpdate()->first() !== null;
     }
 
-    public function isActiveExternalReferral(string $linkId, string $affiliateId, string $publicLinkId): bool
+    public function isActiveExternalReferral(string $linkId, string $affiliateId, string $publicLinkId, string $programId, ?string $grantId): bool
     {
-        if (! Str::isUuid($linkId) || ! Str::isUuid($affiliateId) || ! Str::isUuid($publicLinkId)) {
+        if (! Str::isUuid($linkId) || ! Str::isUuid($affiliateId) || ! Str::isUuid($publicLinkId) || ! Str::isUuid($programId)) {
             return false;
         }
 
         $link = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
             ->whereKey($linkId)->where('affiliate_id', $affiliateId)
+            ->where('program_id', $programId)->where('participation_grant_id', $grantId)
             ->whereNotNull('external_referral_parameter')->whereNull('deactivated_at')->first();
 
         if ($link === null) {

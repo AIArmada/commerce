@@ -67,7 +67,8 @@ final class OfferLinkGate implements FallbackRedirectGateInterface, LinkGateInte
             return 'not_approved';
         }
 
-        if (! $this->managedEligibility->allows($offer->id, $offerLink->affiliateId)) {
+        if (($offer->managedProgramId !== null && $offerLink->canonicalTrackingLinkId === null)
+            || ! $this->managedEligibility->allows($offer->id, $offerLink->affiliateId, $offerLink->canonicalTrackingLinkId, $offerLink->canonicalTrackingLinkId === null ? null : $offerLink->linkId)) {
             return 'not_approved';
         }
 

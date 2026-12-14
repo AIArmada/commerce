@@ -18,11 +18,11 @@ final readonly class AffiliateManagedPromotionLinks implements ManagedPromotionL
         private AffiliateAccessGuard $access,
     ) {}
 
-    public function create(string $affiliateId, string $programId, string $destination, string $verifiedHost, string $parameter, array $attributes, int $connectionIdentity): array
+    public function create(string $affiliateId, string $programId, string $destination, string $verifiedHost, string $parameter, array $attributes, int $connectionIdentity, ?string $grantId): array
     {
         $this->access->assertConnection($connectionIdentity);
         $attributes['program_id'] = $programId;
-        $link = $this->administration->createForExternalReferral($affiliateId, $destination, $verifiedHost, $parameter, $attributes);
+        $link = $this->administration->createForExternalReferral($affiliateId, $destination, $verifiedHost, $parameter, $attributes, $grantId);
 
         if ($link->publicLinkId === null) {
             throw new LogicException('Managed tracking link is missing its public link.');
@@ -31,9 +31,9 @@ final readonly class AffiliateManagedPromotionLinks implements ManagedPromotionL
         return ['trackingLinkId' => $link->id, 'publicLinkId' => $link->publicLinkId];
     }
 
-    public function isActive(string $trackingLinkId, string $affiliateId, string $publicLinkId): bool
+    public function isActive(string $trackingLinkId, string $affiliateId, string $publicLinkId, string $programId, ?string $grantId): bool
     {
-        return $this->reader->isActiveExternalReferral($trackingLinkId, $affiliateId, $publicLinkId);
+        return $this->reader->isActiveExternalReferral($trackingLinkId, $affiliateId, $publicLinkId, $programId, $grantId);
     }
 
     public function delete(string $trackingLinkId): bool

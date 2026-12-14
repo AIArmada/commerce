@@ -31,9 +31,9 @@ final readonly class ManageTrackingLinks implements TrackingLinkAdministration
         return $this->data($this->creator->handle($affiliateId, $destinationUrl, $attributes));
     }
 
-    public function createForExternalReferral(string $affiliateId, string $destinationUrl, string $verifiedHost, string $parameter, array $attributes = []): TrackingLinkData
+    public function createForExternalReferral(string $affiliateId, string $destinationUrl, string $verifiedHost, string $parameter, array $attributes = [], ?string $grantId = null): TrackingLinkData
     {
-        return $this->data($this->creator->handle($affiliateId, $destinationUrl, $attributes, $verifiedHost, $parameter));
+        return $this->data($this->creator->handle($affiliateId, $destinationUrl, $attributes, $verifiedHost, $parameter, $grantId));
     }
 
     public function update(string $linkId, array $attributes): TrackingLinkData

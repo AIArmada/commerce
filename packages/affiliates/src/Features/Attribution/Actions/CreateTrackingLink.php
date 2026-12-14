@@ -9,11 +9,13 @@ use AIArmada\Affiliates\Features\Attribution\Data\TrackingLinkSubjectData;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Support\AffiliateLinkDestination;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationReader;
 use AIArmada\Affiliates\Features\Programs\Api\TrackingProgramGuard;
 use AIArmada\Links\Actions\CreatePublicLink;
 use AIArmada\Links\Actions\GenerateLinkUrl;
 use AIArmada\Links\LinksServiceProvider;
 use AIArmada\Links\Models\Link;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
@@ -27,9 +29,13 @@ final readonly class CreateTrackingLink
     public function __construct(private TrackingProgramGuard $programs) {}
 
     /** @param array<string, mixed> $attributes */
-    public function handle(string $affiliateId, string $destinationUrl, array $attributes = [], ?string $verifiedHost = null, ?string $externalParameter = null): AffiliateLink
+    public function handle(string $affiliateId, string $destinationUrl, array $attributes = [], ?string $verifiedHost = null, ?string $externalParameter = null, ?string $grantId = null): AffiliateLink
     {
         $programId = Arr::get($attributes, 'program_id');
+
+        if ($grantId !== null && ($externalParameter === null || ! is_string($programId))) {
+            throw new InvalidArgumentException('Delegated tracking requires an external program referral.');
+        }
 
         $params = Arr::get($attributes, 'params', []);
 
@@ -86,7 +92,7 @@ final readonly class CreateTrackingLink
             throw new LogicException('Tracking link creation requires a shared database connection.');
         }
 
-        return $connection->transaction(function () use ($affiliateId, $connection, $destinationUrl, $attributes, $programId, $params, $subjectMetadata, $allowedHosts, $externalParameter): AffiliateLink {
+        return $connection->transaction(function () use ($affiliateId, $connection, $destinationUrl, $attributes, $programId, $params, $subjectMetadata, $allowedHosts, $externalParameter, $grantId): AffiliateLink {
             $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id($connection))
                 ?? throw new ModelNotFoundException('Affiliate not found.');
             if (! $affiliate->canBeAttributed) {
@@ -94,7 +100,11 @@ final readonly class CreateTrackingLink
             }
 
             if (is_string($programId)) {
-                $this->programs->lockForTracking($programId, spl_object_id($connection));
+                if ($grantId !== null) {
+                    app(ProgramParticipationReader::class)->lockIssued($grantId, $affiliateId, $programId, CarbonImmutable::now(), spl_object_id($connection));
+                } else {
+                    $this->programs->lockForTracking($programId, spl_object_id($connection));
+                }
             }
 
             $affiliateLink = new AffiliateLink([
@@ -117,6 +127,8 @@ final readonly class CreateTrackingLink
                 'external_referral_parameter' => $externalParameter,
                 'deactivated_at' => Arr::get($attributes, 'deactivated_at'),
             ]);
+
+            $affiliateLink->forceFill(['participation_grant_id' => $grantId]);
 
             if (! $affiliateLink->save()) {
                 throw new RuntimeException('Affiliate tracking link creation was vetoed.');

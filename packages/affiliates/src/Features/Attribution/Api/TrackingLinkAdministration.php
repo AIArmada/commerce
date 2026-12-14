@@ -13,7 +13,7 @@ interface TrackingLinkAdministration
     public function update(string $linkId, array $attributes): TrackingLinkData;
 
     /** @param array<string, mixed> $attributes */
-    public function createForExternalReferral(string $affiliateId, string $destinationUrl, string $verifiedHost, string $parameter, array $attributes = []): TrackingLinkData;
+    public function createForExternalReferral(string $affiliateId, string $destinationUrl, string $verifiedHost, string $parameter, array $attributes = [], ?string $grantId = null): TrackingLinkData;
 
     public function delete(string $linkId): bool;
 

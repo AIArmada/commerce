@@ -10,9 +10,9 @@ interface ManagedPromotionLinks
      * @param  array<string, mixed>  $attributes
      * @return array{trackingLinkId: string, publicLinkId: string}
      */
-    public function create(string $affiliateId, string $programId, string $destination, string $verifiedHost, string $parameter, array $attributes, int $connectionIdentity): array;
+    public function create(string $affiliateId, string $programId, string $destination, string $verifiedHost, string $parameter, array $attributes, int $connectionIdentity, ?string $grantId): array;
 
-    public function isActive(string $trackingLinkId, string $affiliateId, string $publicLinkId): bool;
+    public function isActive(string $trackingLinkId, string $affiliateId, string $publicLinkId, string $programId, ?string $grantId): bool;
 
     public function delete(string $trackingLinkId): bool;
 }
