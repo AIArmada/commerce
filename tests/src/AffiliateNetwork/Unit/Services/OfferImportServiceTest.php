@@ -268,7 +268,7 @@ describe('SyncSiteOffers', function (): void {
             ->and($offer->fresh()->source)->toBe(OfferSource::Mirrored);
     });
 
-    test('sync never silently unlocks a manual offer when rates agree', function (): void {
+    test('managed offer rates follow canonical program updates', function (): void {
         $rule = AffiliateCommissionRule::create([
             'program_id' => $this->program->getKey(),
             'name' => 'Agree rule',
@@ -284,8 +284,8 @@ describe('SyncSiteOffers', function (): void {
 
         $offer = AffiliateOffer::query()->where('site_id', $this->site->getKey())->first();
 
-        app(UpdateOffer::class)->execute($offer, ['rate_base_bp' => 2500]);
-        expect($offer->fresh()->source)->toBe(OfferSource::Manual);
+        expect(fn () => app(UpdateOffer::class)->execute($offer, ['rate_base_bp' => 2500]))
+            ->toThrow(ValidationException::class);
 
         $rule->update(['commission_value' => 2500]);
         $result = $this->importer->execute($this->site->toRecord(), (string) $this->program->getKey());
@@ -293,7 +293,7 @@ describe('SyncSiteOffers', function (): void {
         expect($result['locked'])->toBe(0);
         expect($result['updated'])->toBe(1);
         expect($offer->fresh()->rate_base_bp)->toBe(2500);
-        expect($offer->fresh()->source)->toBe(OfferSource::Manual);
+        expect($offer->fresh()->source)->toBe(OfferSource::Mirrored);
     });
 
     test('counts failed subjects without aborting the sync', function (): void {
