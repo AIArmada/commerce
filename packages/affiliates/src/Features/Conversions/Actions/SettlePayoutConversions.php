@@ -70,6 +70,10 @@ final readonly class SettlePayoutConversions implements PayoutConversionSettleme
             throw new PayoutCompletionBlockedException('Payout reservation operation is missing.');
         }
 
+        if ($operation !== null && ($operation->payerReference !== $payout->payerReference || mb_strtoupper($operation->currency) !== mb_strtoupper($payout->currency))) {
+            throw new PayoutCompletionBlockedException('Payout reservation legal payer or currency does not match its payout.');
+        }
+
         if ($operation?->fundsReleased === true) {
             if ($query->exists()) {
                 throw new PayoutCompletionBlockedException('Released payout still has linked conversions.');
@@ -90,6 +94,7 @@ final readonly class SettlePayoutConversions implements PayoutConversionSettleme
         if ($operation !== null && $operation->sequence !== null) {
             $currency = mb_strtoupper($operation->currency);
             $matching = (clone $approved)->where('affiliate_id', $operation->affiliateId)
+                ->where('payer_reference', $operation->payerReference)
                 ->whereRaw('UPPER(commission_currency) = ?', [$currency]);
 
             if ($operation->payoutId !== $payoutId
@@ -101,7 +106,7 @@ final readonly class SettlePayoutConversions implements PayoutConversionSettleme
             }
 
             $balance = AffiliateBalance::query()->where('affiliate_id', $operation->affiliateId)
-                ->where('currency', $currency)->lockForUpdate()->first();
+                ->where('currency', $currency)->where('payer_reference', $operation->payerReference)->lockForUpdate()->first();
 
             if (! $balance instanceof AffiliateBalance) {
                 throw new PayoutCompletionBlockedException('Payout release refused: reserved balance is missing.');
@@ -127,6 +132,10 @@ final readonly class SettlePayoutConversions implements PayoutConversionSettleme
             $payout->ownerId,
             spl_object_id((new AffiliateConversion)->getConnection()),
         );
+
+        if (array_diff($summary->payerReferences, [$payout->payerReference]) !== [] || array_diff($summary->currencies, [mb_strtoupper($payout->currency)]) !== []) {
+            throw new PayoutCompletionBlockedException('Payout links conversions outside its legal payer or currency.');
+        }
 
         if ($summary->foreignOwnerCount !== 0) {
             throw new PayoutCompletionBlockedException('Payout links conversions outside its owner scope.');
