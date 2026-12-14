@@ -33,6 +33,7 @@ use RuntimeException;
  * @property int|null $max_clicks
  * @property int $total_clicks
  * @property int $human_clicks
+ * @property int $counted_clicks
  * @property CarbonImmutable|null $expires_at
  * @property CarbonImmutable|null $deactivated_at
  * @property CarbonImmutable|null $first_clicked_at
@@ -63,6 +64,7 @@ final class Link extends Model
         'max_clicks',
         'total_clicks',
         'human_clicks',
+        'counted_clicks',
         'expires_at',
         'deactivated_at',
         'first_clicked_at',
@@ -75,6 +77,7 @@ final class Link extends Model
     protected $attributes = [
         'total_clicks' => 0,
         'human_clicks' => 0,
+        'counted_clicks' => 0,
         'require_signature' => false,
     ];
 
@@ -86,6 +89,7 @@ final class Link extends Model
         'max_clicks' => 'integer',
         'total_clicks' => 'integer',
         'human_clicks' => 'integer',
+        'counted_clicks' => 'integer',
         'expires_at' => 'immutable_datetime',
         'deactivated_at' => 'immutable_datetime',
         'first_clicked_at' => 'immutable_datetime',
@@ -122,7 +126,7 @@ final class Link extends Model
 
     public function hasReachedClickLimit(): bool
     {
-        return $this->max_clicks !== null && $this->human_clicks >= $this->max_clicks;
+        return $this->max_clicks !== null && $this->counted_clicks >= $this->max_clicks;
     }
 
     public function cloakedUrl(): string

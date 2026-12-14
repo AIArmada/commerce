@@ -83,7 +83,7 @@ result is auto-approved.
 | `CreateOfferLink` | `execute(string $offerId, string $affiliateId, array $options = []): AffiliateOfferLink` |
 | `CreateCreativeLink` | `execute(string $creativeId, string $affiliateId, array $options = []): AffiliateOfferLink` |
 | `DeactivateOfferLink` | `execute(string $linkId): void` |
-| `IncrementLinkClicks` | `execute(string $linkId): void` |
+| `SynchronizeLinkClicks` | `execute(string $publicLinkId, string $subjectType, string $subjectId, string $clickId): void` — project the persisted Links human-click total without incrementing on replay. |
 | `RecordLinkCounters` | `execute(string $linkId, int $revenueDeltaMinor, int $conversionDelta = 1): void` |
 | `RecountLinkCounters` | `execute(string $linkId, int $conversions, int $revenueMinor): void` |
 | `DeleteOfferLinks` | `execute(string $offerId): void` |

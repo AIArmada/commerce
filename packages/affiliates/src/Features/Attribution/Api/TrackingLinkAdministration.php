@@ -22,7 +22,7 @@ interface TrackingLinkAdministration
 
     public function setEnabled(string $linkId, bool $enabled): void;
 
-    public function recordClick(string $linkId): void;
+    public function synchronizeClicks(string $linkId, string $publicLinkId, string $clickId): void;
 
     public function recordConversion(string $linkId): void;
 }

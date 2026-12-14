@@ -39,7 +39,9 @@ use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
 use AIArmada\Links\Actions\GenerateLinkUrl;
+use AIArmada\Links\Actions\RecordLinkClick;
 use AIArmada\Links\Data\LinkGateContext;
+use AIArmada\Links\Events\LinkClicked;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -157,6 +159,17 @@ test('managed creative links use one canonical affiliate tracking link and the c
         ->and($link->link->parameters)->toHaveKey('anl')
         ->and(app(CreativePayloadQuery::class)->execute((string) $creative->getKey(), (string) $link->getKey())['tracking_url'])->toBe($url)
         ->and(app(CreativePayloadQuery::class)->execute((string) $creative->getKey(), (string) $link->getKey())['embed_code'])->toContain(htmlspecialchars($url, ENT_QUOTES, 'UTF-8'));
+    config(['links.features.tracking.bots.count' => true]);
+    $click = RecordLinkClick::run($link->link, ['user_agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36']);
+    RecordLinkClick::run($link->link, ['user_agent' => 'Googlebot/2.1 (+http://www.google.com/bot.html)']);
+    event(new LinkClicked($link->link, $click));
+    event(new LinkClicked($link->link, $click));
+
+    expect($canonical->fresh()->clicks)->toBe(1)
+        ->and($link->fresh()->clicks)->toBe(1)
+        ->and($link->link->fresh()->human_clicks)->toBe(1)
+        ->and($link->link->fresh()->counted_clicks)->toBe(2);
+
     $creative->update(['is_active' => false]);
     expect(fn () => app(CreateCreativeLink::class)->execute((string) $creative->getKey(), (string) $this->affiliate->getKey()))->toThrow(RuntimeException::class);
 });

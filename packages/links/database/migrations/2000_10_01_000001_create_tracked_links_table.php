@@ -25,6 +25,7 @@ return new class extends Migration
             $table->unsignedInteger('max_clicks')->nullable();
             $table->unsignedBigInteger('total_clicks')->default(0);
             $table->unsignedBigInteger('human_clicks')->default(0);
+            $table->unsignedBigInteger('counted_clicks')->default(0);
             $table->timestampTz('expires_at')->nullable();
             $table->timestampTz('deactivated_at')->nullable();
             $table->timestampTz('first_clicked_at')->nullable();

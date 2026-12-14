@@ -121,8 +121,12 @@ final class RecordLinkClick
 
                 $locked->total_clicks++;
 
-                if (! $isBot || (bool) config('links.features.tracking.bots.count', false)) {
+                if (! $isBot) {
                     $locked->human_clicks++;
+                }
+
+                if (! $isBot || (bool) config('links.features.tracking.bots.count', false)) {
+                    $locked->counted_clicks++;
                 }
 
                 if ($locked->first_clicked_at === null || $locked->first_clicked_at->greaterThan($click->occurred_at)) {

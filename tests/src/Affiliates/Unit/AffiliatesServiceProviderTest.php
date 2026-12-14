@@ -8,7 +8,7 @@ use AIArmada\Affiliates\AffiliatesServiceProvider;
 use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
 use AIArmada\Affiliates\Events\AffiliateProgramJoined;
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
-use AIArmada\Affiliates\Features\Attribution\EntryPoints\Listeners\IncrementAffiliateLinkClicks;
+use AIArmada\Affiliates\Features\Attribution\EntryPoints\Listeners\SynchronizeAffiliateLinkClicks;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Listeners\VoucherIntegrationRegistrar;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\CaptureAffiliateReferralFromPath;
 use AIArmada\Affiliates\Features\Attribution\EntryPoints\Middleware\HydratePublicAffiliateReferralContext;
@@ -170,7 +170,7 @@ it('registers exactly one affiliate link click listener through the application 
 
     expect(array_values(array_filter(
         $listeners,
-        static fn (mixed $listener): bool => $listener === IncrementAffiliateLinkClicks::class,
+        static fn (mixed $listener): bool => $listener === SynchronizeAffiliateLinkClicks::class,
     )))->toHaveCount(1);
 });
 

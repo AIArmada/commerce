@@ -13,13 +13,13 @@ use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\Links\Events\LinkClicked;
 use Illuminate\Support\Str;
 
-final readonly class IncrementAffiliateLinkClicks
+final readonly class SynchronizeAffiliateLinkClicks
 {
     public function __construct(private TrackingLinkAdministration $links) {}
 
     public function handle(LinkClicked $event): void
     {
-        if ($event->click->is_bot
+        if (! $event->click->exists || $event->click->is_bot
             || $event->link->subject_type !== (new AffiliateLink)->getMorphClass()
             || $event->link->subject_id === null
             || ! Str::isUuid($event->link->subject_id)
@@ -39,7 +39,7 @@ final readonly class IncrementAffiliateLinkClicks
 
         if ($affiliate !== null && $affiliate->canBeAttributed) {
             $owner = OwnerContext::fromTypeAndIdOrFail($affiliate->reference->ownerType, $affiliate->reference->ownerId);
-            OwnerContext::withOwner($owner, fn () => $this->links->recordClick((string) $link->getKey()));
+            OwnerContext::withOwner($owner, fn () => $this->links->synchronizeClicks((string) $link->getKey(), (string) $event->link->getKey(), (string) $event->click->getKey()));
         }
     }
 }

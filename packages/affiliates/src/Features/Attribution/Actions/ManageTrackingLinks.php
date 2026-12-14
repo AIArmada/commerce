@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\LinkConversionReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Links\Actions\DeleteLink;
 use AIArmada\Links\Actions\DetachLinkSubject;
+use AIArmada\Links\Actions\ReadHumanClickCount;
 use AIArmada\Links\LinksServiceProvider;
 use AIArmada\Links\Models\Link;
 use Carbon\CarbonImmutable;
@@ -124,9 +125,20 @@ final readonly class ManageTrackingLinks implements TrackingLinkAdministration
         }, attempts: 3);
     }
 
-    public function recordClick(string $linkId): void
+    public function synchronizeClicks(string $linkId, string $publicLinkId, string $clickId): void
     {
-        AffiliateLink::query()->whereKey($linkId)->increment('clicks');
+        $link = AffiliateLink::query()->find($linkId);
+
+        if ($link === null) {
+            return;
+        }
+
+        $this->assertSharedConnection($link);
+        $count = app(ReadHumanClickCount::class)->handle($publicLinkId, $link->getMorphClass(), $linkId, $clickId);
+
+        if ($count !== null) {
+            AffiliateLink::query()->whereKey($linkId)->where('clicks', '<', $count)->update(['clicks' => $count]);
+        }
     }
 
     public function recordConversion(string $linkId): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\ProgramStatus;
+use AIArmada\Affiliates\Features\Attribution\Actions\CreateTrackingLink;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
@@ -14,6 +15,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateDirectory;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\States\Active;
+use AIArmada\Links\Actions\RecordLinkClick;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -108,21 +110,15 @@ describe('AffiliateLink Model', function (): void {
         expect(AffiliateLink::query()->find($link->id))->not->toBeNull();
     });
 
-    it('increments clicks and conversions independently', function (): void {
-        $link = AffiliateLink::create([
-            'affiliate_id' => $this->affiliate->id,
-            'destination_url' => 'https://example.com/product',
-            'tracking_url' => 'https://track.example.com/go/' . $this->affiliate->code,
-            'clicks' => 0,
-            'conversions' => 0,
-        ]);
+    it('projects persisted clicks and records conversions independently', function (): void {
+        config(['affiliates.links.allowed_hosts' => ['example.com']]);
+        $link = app(CreateTrackingLink::class)->handle((string) $this->affiliate->id, 'https://example.com/product');
+        $tracked = $link->trackedLink()->firstOrFail();
 
-        app(TrackingLinkAdministration::class)->recordClick((string) $link->getKey());
-        $link->refresh();
+        RecordLinkClick::run($tracked, ['user_agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36']);
+        expect($link->refresh()->clicks)->toBe(1);
 
-        expect($link->clicks)->toBe(1);
-
-        app(TrackingLinkAdministration::class)->recordClick((string) $link->getKey());
+        RecordLinkClick::run($tracked, ['user_agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36']);
         $link->refresh();
 
         expect($link->clicks)->toBe(2)
