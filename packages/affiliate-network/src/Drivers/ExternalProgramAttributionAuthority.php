@@ -18,6 +18,11 @@ final class ExternalProgramAttributionAuthority implements ProgramAttributionAut
         throw AffiliatesNotInstalled::forFeature('managed source event verification');
     }
 
+    public function assertManagedEventClaim(VerifiedManagedEvent $event): void
+    {
+        throw AffiliatesNotInstalled::forFeature('managed source event verification');
+    }
+
     public function verifyManagedCorrection(string $siteId, string $externalReference, string $eventType, string $correctionReference, string $operation): VerifiedManagedCorrection
     {
         throw AffiliatesNotInstalled::forFeature('managed source correction verification');

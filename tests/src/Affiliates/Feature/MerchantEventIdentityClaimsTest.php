@@ -27,12 +27,17 @@ function merchantIdentityEvidence(string $reference, ?string $localOrderId = nul
 
 test('remote event identity permits exact replay but not a different reference scope or amount', function (): void {
     $claims = app(MerchantEventIdentityClaims::class);
+    expect(fn () => $claims->assertClaimed(merchantIdentityEvidence('remote-reference')))->toThrow(MerchantEventIdentityConflict::class)
+        ->and(MerchantEventIdentity::query()->exists())->toBeFalse();
+
     $claims->assertOrClaim(merchantIdentityEvidence('remote-reference'));
+    $claims->assertClaimed(merchantIdentityEvidence('remote-reference'));
     $claims->assertOrClaim(merchantIdentityEvidence('remote-reference'));
 
     expect(fn () => $claims->assertOrClaim(merchantIdentityEvidence('another-reference')))->toThrow(MerchantEventIdentityConflict::class)
         ->and(fn () => $claims->assertOrClaim(merchantIdentityEvidence('remote-reference', site: 'site-b')))->toThrow(MerchantEventIdentityConflict::class)
         ->and(fn () => $claims->assertOrClaim(merchantIdentityEvidence('remote-reference', revenue: 5001)))->toThrow(MerchantEventIdentityConflict::class)
+        ->and(fn () => $claims->assertClaimed(merchantIdentityEvidence('remote-reference', revenue: 5001)))->toThrow(MerchantEventIdentityConflict::class)
         ->and(fn () => $claims->assertOrClaim(merchantIdentityEvidence('remote-reference', (string) Str::uuid())))->toThrow(MerchantEventIdentityConflict::class)
         ->and(MerchantEventIdentity::query()->count())->toBe(1);
 });

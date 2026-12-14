@@ -14,6 +14,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\MerchantCorrectionEvidenceVerif
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityClaims;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityConflict;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use LogicException;
@@ -58,6 +59,28 @@ final class AffiliateProgramAttributionAuthority implements ProgramAttributionAu
         }
 
         return $verified;
+    }
+
+    public function assertManagedEventClaim(VerifiedManagedEvent $event): void
+    {
+        try {
+            app(MerchantEventIdentityClaims::class)->assertClaimed(new VerifiedMerchantEvent(
+                $event->provider,
+                $event->providerEventId,
+                $event->siteId,
+                $event->externalReference,
+                $event->eventType,
+                $event->revenueMinor,
+                $event->currency,
+                $event->occurredAt,
+                $event->engineTouchAt,
+                $event->networkClickId,
+                $event->redemptionReference,
+                $event->localOrderId,
+            ));
+        } catch (MerchantEventIdentityConflict $exception) {
+            throw new CommercialEventConflict($exception->getMessage(), previous: $exception);
+        }
     }
 
     public function verifyManagedCorrection(string $siteId, string $externalReference, string $eventType, string $correctionReference, string $operation): VerifiedManagedCorrection

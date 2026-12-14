@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Contracts\NotificationDispatcher;
+use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Data\ApplicationStatus;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\NetworkLegSnapshot;
@@ -15,6 +16,7 @@ use AIArmada\AffiliateNetwork\Events\ApplicationSubmitted;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
 use AIArmada\AffiliateNetwork\Events\OfferCreated;
 use AIArmada\AffiliateNetwork\Events\OfferUpdated;
+use AIArmada\AffiliateNetwork\Exceptions\CommercialEventConflict;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RevokeOfferCoupon;
@@ -33,6 +35,8 @@ use AIArmada\Affiliates\Contracts\MerchantLedger;
 use AIArmada\Affiliates\Data\ExternalConversion;
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Enums\ProgramStatus;
+use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliatePromotionCode;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -292,9 +296,30 @@ test('managed promotion assets retain the issuing grant across merchant and crea
         ->and($coupons->forSite($site->id, $pass->code)?->id)->toBe($pass->id);
 
     $occurredAt = CarbonImmutable::now()->startOfSecond();
+    $verifyEvent = static function (VerifiedManagedEvent $event): void {
+        $verifier = Mockery::mock(MerchantEventEvidenceVerifier::class);
+        $verifier->shouldReceive('verify')->once()->with($event->siteId, $event->externalReference, $event->eventType)->andReturn(new VerifiedMerchantEvent(
+            $event->provider,
+            $event->providerEventId,
+            $event->siteId,
+            $event->externalReference,
+            $event->eventType,
+            $event->revenueMinor,
+            $event->currency,
+            $event->occurredAt,
+            $event->engineTouchAt,
+            $event->networkClickId,
+            $event->redemptionReference,
+            $event->localOrderId,
+        ));
+        app()->instance(MerchantEventEvidenceVerifier::class, $verifier);
+        app(ProgramAttributionAuthority::class)->verifyManagedEvent($event->siteId, $event->externalReference, $event->eventType, $event->revenueMinor, $event->currency, $event->occurredAt, $event->networkClickId, $event->redemptionReference);
+    };
     $future = $occurredAt->addMinute();
     $futureRedemption = new VerifiedManagedRedemption('test-provider', 'delegated-future-redemption', 'delegated-future-evidence', $coupon->canonical_promotion_code_id, $site->id, $program->id, $affiliate->id, 'DELEGATED-FUTURE', 'purchase', 10000, 'MYR', $future, $future);
     $futureEvent = new VerifiedManagedEvent('test-source', 'delegated-future-event', $site->id, 'DELEGATED-FUTURE', 'purchase', 10000, 'MYR', $future, null, null, $futureRedemption->evidenceReference);
+
+    $verifyEvent($futureEvent);
 
     expect(fn () => OwnerContext::withOwner($creator, fn () => app(PostConversionLeg::class)->execute(
         $offer->id,
@@ -311,6 +336,7 @@ test('managed promotion assets retain the issuing grant across merchant and crea
 
     $supersededRedemption = new VerifiedManagedRedemption('test-provider', 'delegated-losing-redemption', 'delegated-losing-evidence', $pass->canonical_promotion_code_id, $site->id, $program->id, $affiliate->id, 'DELEGATED-ENGINE-WINS', 'purchase', 10000, 'MYR', $occurredAt, $occurredAt);
     $supersededEvent = new VerifiedManagedEvent('test-source', 'delegated-losing-event', $site->id, 'DELEGATED-ENGINE-WINS', 'purchase', 10000, 'MYR', $occurredAt, $occurredAt, null, $supersededRedemption->evidenceReference);
+    $verifyEvent($supersededEvent);
     $superseded = OwnerContext::withOwner($creator, fn () => app(PostConversionLeg::class)->execute(
         $offer->id,
         $affiliate->id,
@@ -331,6 +357,20 @@ test('managed promotion assets retain the issuing grant across merchant and crea
 
     $redemption = new VerifiedManagedRedemption('test-provider', 'delegated-redemption-1', 'delegated-evidence-1', $coupon->canonical_promotion_code_id, $site->id, $program->id, $affiliate->id, 'DELEGATED-ORDER-1', 'purchase', 10000, 'MYR', $occurredAt, $occurredAt);
     $event = new VerifiedManagedEvent('test-source', 'delegated-event-1', $site->id, 'DELEGATED-ORDER-1', 'purchase', 10000, 'MYR', $occurredAt, null, null, $redemption->evidenceReference);
+    expect(fn () => OwnerContext::withOwner($creator, fn () => app(PostConversionLeg::class)->execute(
+        $offer->id,
+        $affiliate->id,
+        10000,
+        'MYR',
+        'DELEGATED-ORDER-1',
+        couponCode: $coupon->code,
+        siteId: $site->id,
+        occurredAt: $occurredAt,
+        redemption: $redemption,
+        sourceEvidence: $event,
+    )))->toThrow(CommercialEventConflict::class, 'Merchant source event has not been independently claimed with these exact terms.');
+
+    $verifyEvent($event);
     $leg = OwnerContext::withOwner($creator, fn () => app(PostConversionLeg::class)->execute(
         $offer->id,
         $affiliate->id,

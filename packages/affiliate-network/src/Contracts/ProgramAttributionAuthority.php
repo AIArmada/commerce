@@ -12,6 +12,8 @@ interface ProgramAttributionAuthority
 {
     public function verifyManagedEvent(string $siteId, string $externalReference, string $eventType, int $revenueMinor, ?string $currency, CarbonImmutable $occurredAt, ?string $clickId, ?string $redemptionReference): VerifiedManagedEvent;
 
+    public function assertManagedEventClaim(VerifiedManagedEvent $event): void;
+
     public function verifyManagedCorrection(string $siteId, string $externalReference, string $eventType, string $correctionReference, string $operation): VerifiedManagedCorrection;
 
     /** @return array{attribution_winner: string, attribution_decision_reason: string} */

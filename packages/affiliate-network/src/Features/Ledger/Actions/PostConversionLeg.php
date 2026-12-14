@@ -93,6 +93,10 @@ final class PostConversionLeg
 
         $this->affiliateProfileGuard->assertCanWriteFor($affiliateId);
 
+        if ($sourceEvidence !== null) {
+            app(ProgramAttributionAuthority::class)->assertManagedEventClaim($sourceEvidence);
+        }
+
         $existing = $this->findByIdempotencyKey($idempotencyKey);
 
         if ($existing instanceof NetworkConversionLeg) {

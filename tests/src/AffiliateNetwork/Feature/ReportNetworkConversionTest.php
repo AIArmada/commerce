@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedCorrection;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedEvent;
@@ -499,7 +500,7 @@ describe('ReportNetworkConversionController', function (): void {
         );
         $verifier = Mockery::mock(MerchantEventEvidenceVerifier::class);
         $replayEvidence = $evidence;
-        $verifier->shouldReceive('verify')->with($site->id, 'MANAGED-TIE', 'purchase')->times(6)->andReturnUsing(function () use (&$replayEvidence): VerifiedMerchantEvent {
+        $verifier->shouldReceive('verify')->with($site->id, 'MANAGED-TIE', 'purchase')->times(7)->andReturnUsing(function () use (&$replayEvidence): VerifiedMerchantEvent {
             return $replayEvidence;
         });
         $verifier->shouldReceive('verify')->with($site->id, 'MANAGED-TIE-2', 'purchase')->once()->andReturn(new VerifiedMerchantEvent(
@@ -542,6 +543,8 @@ describe('ReportNetworkConversionController', function (): void {
             $click->id,
             null,
         );
+
+        app(ProgramAttributionAuthority::class)->verifyManagedEvent($site->id, 'MANAGED-TIE', 'purchase', 5000, 'MYR', $occurredAt, $click->id, null);
 
         expect(fn () => app(RecordNetworkConversion::class)->execute(
             offerId: $offer->id,

@@ -31,4 +31,15 @@ final class ClaimMerchantEventIdentity implements MerchantEventIdentityClaims
             }
         });
     }
+
+    public function assertClaimed(VerifiedMerchantEvent $event): void
+    {
+        OwnerContext::withOwner(null, static function () use ($event): void {
+            $claim = MerchantEventIdentity::query()->where('identity_key', $event->identityKey())->first();
+
+            if ($claim === null || ! hash_equals($claim->terms_hash, $event->identityTermsHash())) {
+                throw new MerchantEventIdentityConflict('Merchant source event has not been independently claimed with these exact terms.');
+            }
+        });
+    }
 }
