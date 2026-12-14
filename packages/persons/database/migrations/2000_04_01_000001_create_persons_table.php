@@ -49,5 +49,11 @@ return new class extends Migration
             $grammar->wrap('slug'),
             $grammar->wrap('slug'),
         ));
+
+        $connection->statement(sprintf(
+            'CREATE INDEX %s ON %s ((md5(id::text) COLLATE "C"), id)',
+            $grammar->wrap('persons_md5_rank_idx'),
+            $grammar->wrapTable($tableName),
+        ));
     }
 };
