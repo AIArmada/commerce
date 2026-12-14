@@ -30,6 +30,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQu
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Event;
 
 function powerAffiliate(): Affiliate
@@ -95,6 +96,27 @@ describe('power feature: validation and locking window', function (): void {
             ->and($fresh->locked_at)->not->toBeNull();
 
         Event::assertDispatched(ConversionLocked::class);
+    });
+
+    test('maturity is rechecked after selecting candidate legs', function (): void {
+        $leg = powerPost(powerOffer(['locking_days' => 7]), powerAffiliate(), 'LOCK-RECHECK');
+        $asOf = CarbonImmutable::now()->addDays(8);
+        $rescheduled = false;
+
+        Event::listen(QueryExecuted::class, function (QueryExecuted $event) use ($leg, $asOf, &$rescheduled): void {
+            if ($rescheduled || ! str_starts_with($event->sql, 'select') || ! str_contains($event->sql, $leg->getTable()) || ! str_contains($event->sql, 'locks_at')) {
+                return;
+            }
+
+            $rescheduled = true;
+
+            NetworkConversionLeg::query()->whereKey($leg->getKey())->update(['locks_at' => $asOf->addDay()]);
+        });
+
+        expect(app(LockMaturedLegs::class)->execute($asOf))->not->toContain((string) $leg->getKey())
+            ->and($rescheduled)->toBeTrue()
+            ->and($leg->fresh()->status)->toBe(LegStatus::Pending)
+            ->and($leg->fresh()->fulfilled_at)->toBeNull();
     });
 
     test('the lock-matured-legs command locks matured legs', function (): void {
