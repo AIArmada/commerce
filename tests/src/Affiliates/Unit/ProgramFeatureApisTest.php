@@ -453,24 +453,26 @@ test('cross-owner participation requires an exact merchant grant and preserves b
     $otherScope = new ProgramParticipationScope('merchant-site', 'second-offer', 'affiliate-ledger');
     $otherGrant = OwnerContext::withOwner($merchant, fn (): string => $grants->issue($program->id, $affiliate->id, $otherScope));
 
-    expect(fn () => $join($otherScope))->toThrow(AuthorizationException::class)
-        ->and(fn () => OwnerContext::withOwner($merchant, fn (): bool => $grants->review($otherGrant, true)))->toThrow(ModelNotFoundException::class);
-
     expect($membership->isPending())->toBeTrue()
         ->and($join($scope)->id)->toBe($membership->id)
+        ->and($join($otherScope)->id)->toBe($membership->id)
         ->and(OwnerContext::withOwner($creator, fn (): bool => AffiliateProgram::query()->whereKey($program->id)->exists()))->toBeFalse()
         ->and(fn () => OwnerContext::withOwner($creator, fn (): bool => AffiliateProgramMembership::query()->findOrFail($membership->id)->update(['status' => MembershipStatus::Approved])))->toThrow(AuthorizationException::class)
         ->and(fn () => OwnerContext::withOwner($foreign, fn (): bool => $grants->review($grant, true)))->toThrow(ModelNotFoundException::class);
 
-    expect(OwnerContext::withOwner($merchant, fn (): bool => $grants->review($grant, true)))->toBeTrue()
+    expect(OwnerContext::withOwner($merchant, fn (): bool => $grants->review($otherGrant, true)))->toBeTrue()
+        ->and(OwnerContext::withOwner($merchant, fn (): bool => $grants->review($grant, false)))->toBeFalse()
         ->and($join($scope)->active)->toBeTrue()
         ->and(OwnerContext::withOwner($merchant, fn (): bool => $grants->revoke($grant)))->toBeTrue()
         ->and(OwnerContext::withOwner($merchant, fn (): bool => $grants->revoke($grant)))->toBeFalse()
         ->and(fn () => $join($scope))->toThrow(AuthorizationException::class)
-        ->and(fn () => $join($otherScope))->toThrow(AuthorizationException::class)
+        ->and($join($otherScope)->id)->toBe($membership->id)
+        ->and($join($otherScope)->active)->toBeTrue()
         ->and(OwnerContext::withOwner($creator, fn (): bool => $enrollment->leave($affiliate->id, $program->id)))->toBeTrue();
 
     $replacement = $join($otherScope);
     expect($replacement->id)->not->toBe($membership->id)
-        ->and($replacement->isPending())->toBeTrue();
+        ->and($replacement->isPending())->toBeTrue()
+        ->and(OwnerContext::withOwner($merchant, fn (): bool => $grants->revoke($otherGrant)))->toBeTrue()
+        ->and(fn () => $join($otherScope))->toThrow(AuthorizationException::class);
 });
