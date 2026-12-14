@@ -42,6 +42,7 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
         ?string $commissionCurrency = null,
         ?string $commissionEvidenceReference = null,
         ?string $networkClickId = null,
+        ?string $redemptionReference = null,
     ): NetworkPostbackResult {
         if (! $this->hasAttribution($linkCode, $couponCode)) {
             return new NetworkPostbackResult(false, error: 'no network attribution');
@@ -76,6 +77,10 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
 
         if ($networkClickId !== null) {
             $payload['network_click_id'] = $networkClickId;
+        }
+
+        if ($redemptionReference !== null) {
+            $payload['redemption_reference'] = $redemptionReference;
         }
 
         if ($commissionMinor !== null || $commissionCurrency !== null || $commissionEvidenceReference !== null) {

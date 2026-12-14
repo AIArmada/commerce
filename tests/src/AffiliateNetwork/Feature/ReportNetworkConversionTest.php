@@ -15,6 +15,8 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQu
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
+use AIArmada\Affiliates\Features\Attribution\Api\PromotionRedemptionVerifier;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedPromotionRedemption;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
@@ -47,7 +49,7 @@ function postbackRequest(array $payload, ?string $token): Request
         'attribution_decision_reason' => $decision->reason,
     ];
 
-    if (! in_array($payload['external_reference'] ?? '', ['MANAGED-TIE', 'CHECKOUT-LEG-DUPLICATE', 'MISSING-EXTERNAL-EVIDENCE'], true)) {
+    if (! in_array($payload['external_reference'] ?? '', ['MANAGED-TIE', 'CHECKOUT-LEG-DUPLICATE', 'MISSING-EXTERNAL-EVIDENCE', 'MANAGED-REDEMPTION', 'MANAGED-REDEMPTION-2'], true)) {
         $payload += [
             'commission_minor' => (int) round(($payload['revenue_minor'] ?? 0) * 0.15),
             'commission_currency' => 'MYR',
@@ -535,4 +537,57 @@ test('merchant postbacks preserve the transaction instant and reject conflicting
         ->and(NetworkConversionLeg::query()->sole()->occurred_at->equalTo($at))->toBeTrue()
         ->and(reportConversion($payload, 'site-secret')->getData(true)['duplicate'])->toBeTrue()
         ->and(reportConversion(array_replace($payload, ['occurred_at' => $at->addSecond()->toIso8601String()]), 'site-secret')->getStatusCode())->toBe(409);
+});
+
+test('managed coupon redemption requires independent single-use evidence and preserves canonical code identity', function (): void {
+    [$site, $offer, $affiliate] = postbackFixtures('managed-redemption.example');
+    $offer->update(['requires_approval' => false]);
+    manageNetworkOffer($offer, $affiliate);
+    $coupon = app(AssignOfferCoupon::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey(), 'MANAGED-CODE');
+    $at = CarbonImmutable::now()->startOfSecond();
+
+    $payload = [
+        'site' => 'managed-redemption.example',
+        'coupon_code' => $coupon->code,
+        'external_reference' => 'MANAGED-REDEMPTION',
+        'revenue_minor' => 5000,
+        'currency' => 'MYR',
+        'network_clicked_at' => $at->toIso8601String(),
+        'occurred_at' => $at->toIso8601String(),
+        'redemption_reference' => 'proof-1',
+    ];
+
+    expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(422)
+        ->and(NetworkConversionLeg::query()->count())->toBe(0);
+
+    $verified = fn (string $reference, string $order): VerifiedPromotionRedemption => new VerifiedPromotionRedemption(
+        provider: 'test-provider',
+        providerRedemptionId: 'single-redemption',
+        evidenceReference: $reference,
+        promotionCodeId: (string) $coupon->canonical_promotion_code_id,
+        scopeReference: (string) $site->getKey(),
+        programId: (string) $offer->fresh()->managed_program_id,
+        affiliateId: (string) $affiliate->getKey(),
+        externalReference: $order,
+        eventType: 'purchase',
+        revenueMinor: 5000,
+        currency: 'MYR',
+        occurredAt: $at,
+        redeemedAt: $at,
+    );
+
+    $verifier = Mockery::mock(PromotionRedemptionVerifier::class);
+    $verifier->shouldReceive('verify')->with((string) $site->getKey(), 'proof-1')->twice()->andReturn($verified('proof-1', 'MANAGED-REDEMPTION'));
+    $verifier->shouldReceive('verify')->with((string) $site->getKey(), 'proof-2')->once()->andReturn($verified('proof-2', 'MANAGED-REDEMPTION-2'));
+    app()->instance(PromotionRedemptionVerifier::class, $verifier);
+
+    expect(reportConversion([...$payload, 'revenue_minor' => 6000], 'site-secret')->getStatusCode())->toBe(422);
+    expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(200)
+        ->and(NetworkConversionLeg::query()->sole()->canonical_promotion_code_id)->toBe($coupon->canonical_promotion_code_id)
+        ->and(AffiliateConversion::query()->sole()->affiliate_promotion_code_id)->toBe($coupon->canonical_promotion_code_id)
+        ->and(reportConversion($payload, 'site-secret')->getData(true)['duplicate'])->toBeTrue()
+        ->and(reportConversion([...$payload, 'redemption_reference' => 'changed'], 'site-secret')->getStatusCode())->toBe(409)
+        ->and(reportConversion([...$payload, 'external_reference' => 'MANAGED-REDEMPTION-2', 'redemption_reference' => 'proof-2'], 'site-secret')->getStatusCode())->toBe(409)
+        ->and(NetworkConversionLeg::query()->count())->toBe(1)
+        ->and(AffiliateConversion::query()->count())->toBe(1);
 });

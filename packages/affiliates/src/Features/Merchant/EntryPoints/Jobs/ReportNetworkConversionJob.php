@@ -39,6 +39,7 @@ final class ReportNetworkConversionJob implements ShouldQueue
         public readonly ?string $commissionCurrency = null,
         public readonly ?string $commissionEvidenceReference = null,
         public readonly ?string $networkClickId = null,
+        public readonly ?string $redemptionReference = null,
     ) {}
 
     /** @return list<int> */
@@ -67,6 +68,7 @@ final class ReportNetworkConversionJob implements ShouldQueue
             commissionCurrency: $this->commissionCurrency,
             commissionEvidenceReference: $this->commissionEvidenceReference,
             networkClickId: $this->networkClickId,
+            redemptionReference: $this->redemptionReference,
         );
 
         if ($result->ok) {

@@ -13,7 +13,7 @@ are covered here.
 Every merchant endpoint accepts **either** a `link_code` **or** a
 `coupon_code` (`required_without` each other). Linkless conversion is a
 first-class path: a creator-assigned promo coupon drives attribution with no
-click.
+click. Managed programs require independent redemption evidence; the coupon string alone is not proof of an eligible transaction.
 
 ## Enable the merchant endpoints
 
@@ -86,8 +86,8 @@ Each request is authenticated with `$sites->matchesCatalogToken($site->id, $requ
 - `sub_id`/`sub_id_2`/`sub_id_3` ride onto the leg and outbound postbacks.
 - `engine_touch_at` is required and nullable: send `null` when the merchant
   engine has no touch.
-- `network_clicked_at` is required and must be the server-observed instant
-  captured with the network link code.
+- `network_clicked_at` is required as the merchant's observed instant. For managed link attribution, also send `network_click_id` from the canonical redirect's `an_click` parameter. The network uses the persisted human click and validates its attribution window, rather than trusting the supplied time.
+- For managed coupon attribution, send `redemption_reference`. The host must bind an independent Affiliates `PromotionRedemptionVerifier` which resolves the provider redemption, canonical code, site, program, affiliate, transaction reference, event type, amount, currency and occurrence times. No verifier is enabled by default. A provider redemption identity can be consumed only once; the original accepted event can be replayed with its original evidence reference. Where both a link and a coupon are supplied, both must resolve to the same target and both forms of evidence are required.
 - `occurred_at` is required: the actual transaction instant, not the delivery time. Send the same instant on every retry. It must not precede either attribution touch.
 - For a managed offer with explicit Affiliates integration, the server delegates attribution to the canonical Affiliates policy. Merchant winner/reason fields are not authoritative. Standalone Network requires the external program's verified `attribution_winner` (`engine` or `network`) and `attribution_decision_reason`. The Network records the selected authority's result rather than calculating attribution itself. Both timestamps must parse; touches more than five minutes in the future are
   rejected (`422`).
@@ -121,7 +121,7 @@ target must resolve through the link or coupon (`404`).
 
 ### Decisions and idempotency
 
-Reporting is idempotent on `(link|coupon, external_reference, event_type)`.
+Reporting is idempotent on `(site, external_reference, event_type)`.
 When fulfilled into merchant books, the canonical source reference is the link ID,
 `coupon:<site-id>:<normalized-code>` for coupon-only conversions, or
 `offer:<offer-id>` for direct offer conversions. Site-qualified coupon identity
@@ -291,6 +291,8 @@ $result = $client->report(
     commissionMinor: $approvedCommissionMinor,
     commissionCurrency: 'MYR',
     commissionEvidenceReference: $commissionEvidenceReference,
+    networkClickId: $verifiedClickId, // managed link reports only
+    redemptionReference: $verifiedRedemptionReference, // managed coupon reports only
 );
 
 $result->ok;        // bool
