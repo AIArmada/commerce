@@ -9,7 +9,7 @@ use InvalidArgumentException;
 
 final readonly class CommissionSchedule
 {
-    /** @param list<array{type: string, value: int}> $promotions */
+    /** @param  list<array{type: string, value: int}>  $promotions */
     public function __construct(
         public CommissionType $defaultType,
         public int $defaultValue,
@@ -63,7 +63,7 @@ final readonly class CommissionSchedule
         ];
     }
 
-    /** @param array<string, mixed> $terms */
+    /** @param  array<string, mixed>  $terms */
     public static function fromArray(array $terms): self
     {
         $defaultType = $terms['default_type'] ?? null;

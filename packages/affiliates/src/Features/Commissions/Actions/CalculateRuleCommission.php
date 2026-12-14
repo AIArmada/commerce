@@ -86,8 +86,8 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
         $schedule = new CommissionSchedule(
             defaultType: $defaultType,
             defaultValue: $defaultValue,
-            baseType: $rule?->commission_type ?? $defaultType,
-            baseValue: $rule?->commission_value ?? $defaultValue,
+            baseType: $rule->commission_type ?? $defaultType,
+            baseValue: $rule->commission_value ?? $defaultValue,
             tierRate: $this->selectVolumeRate($affiliate, $context, $occurredAt),
             promotions: $this->selectPromotions($affiliate, $context, $consumePromotions, $occurredAt),
             minimum: max(0, (int) config('affiliates.commissions.minimum_minor', 0)),
@@ -145,7 +145,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
     }
 
     /**
-     * @param array<string, mixed> $context
+     * @param  array<string, mixed>  $context
      * @return array{CommissionType, int}
      */
     private function defaultTerms(array $context, CarbonImmutable $occurredAt): array
@@ -225,7 +225,7 @@ final readonly class CalculateRuleCommission implements CommissionRuleCalculatio
     }
 
     /**
-     * @param array<string, mixed> $context
+     * @param  array<string, mixed>  $context
      * @return list<array{type: string, value: int}>
      */
     private function selectPromotions(AffiliateProfile $affiliate, array $context, bool $consumePromotions, CarbonImmutable $occurredAt): array
