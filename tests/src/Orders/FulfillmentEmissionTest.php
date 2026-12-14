@@ -72,6 +72,7 @@ it('attributes commission on fulfillment when the integration is enabled', funct
     $order->forceFill([
         'order_number' => 'ORD-FULFILL-003',
         'status' => Processing::class,
+        'paid_at' => now(),
         'currency' => 'USD',
         'subtotal' => 10000,
         'grand_total' => 10000,
