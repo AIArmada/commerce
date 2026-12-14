@@ -25,6 +25,7 @@ use AIArmada\Rewards\Enums\RewardProgramMode;
 use AIArmada\Rewards\Features\Enrollment\Actions\EnrollRewardMemberAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\TransitionRewardAwardAction;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneContribution;
 use AIArmada\Rewards\Features\Points\Queries\RewardPointLedger;
 use AIArmada\Rewards\Features\Programs\Actions\TransitionRewardProgramStatusAction;
 use AIArmada\Rewards\Tests\Ledgers\Support\FakeRewardSourceFactReader;
@@ -49,7 +50,7 @@ it('grants independently approved service vouchers and native points once and co
     $invitee = User::factory()->create();
     $staff = User::factory()->create();
     $recipientType = $referrer->getMorphClass();
-    config()->set('rewards.outcomes', ['referral_qualified']);
+    config()->set('rewards.outcomes', ['verified_service_incentive']);
     config()->set('rewards.recipient_types', [$recipientType]);
 
     $program = $this->newProgram($owner, [
@@ -83,13 +84,16 @@ it('grants independently approved service vouchers and native points once and co
 
     $businessKey = 'referrals:qualified:' . $invite->id . ':referrer';
     $reader = new FakeRewardSourceFactReader;
-    $reader->seed(RewardLedgerFixtures::fact($businessKey, (string) $referrer->getKey(), $at->toIso8601String(), 'referral_qualified', ['actorId' => (string) $invitee->getKey()]));
+    $reader->seed(RewardLedgerFixtures::fact($businessKey, (string) $referrer->getKey(), $at->toIso8601String(), 'verified_service_incentive', ['actorId' => (string) $invitee->getKey()]));
     app()->instance(RewardSourceFactReader::class, $reader);
 
     [$rewardProgram, $version] = OwnerContext::withOwner($owner, fn (): array => RewardLedgerFixtures::seedVersionedProgram(
         'verified-service-points',
-        RewardProgramMode::Points,
-        ['eligibility' => ['outcomes' => ['referral_qualified']]],
+        RewardProgramMode::Combined,
+        [
+            'eligibility' => ['outcomes' => ['verified_service_incentive']],
+            'milestones' => [['key' => 'two', 'target_count' => 2, 'window_days' => 30, 'reward' => ['type' => 'points', 'points' => 25, 'unit' => 'pts']]],
+        ],
         '2026-06-01T00:00:00Z',
         'service-share',
     ));
@@ -107,6 +111,7 @@ it('grants independently approved service vouchers and native points once and co
             ->and($first->invite->verified_service_approval_hash)->toBeString()
             ->and(ReferralReward::query()->count())->toBe(2)
             ->and(RewardAward::query()->count())->toBe(1)
+            ->and(RewardMilestoneContribution::query()->count())->toBe(0)
             ->and(Voucher::query()->count())->toBe(1)
             ->and(AffiliateConversion::query()->count())->toBe(0);
 

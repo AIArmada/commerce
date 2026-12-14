@@ -48,8 +48,11 @@ final class RewardsPointsFulfillment implements ReferralRewardFulfillment
             ? $fact->sharerId
             : $fact->actorId;
 
+        $serviceIncentive = str_starts_with($reward->qualificationBusinessKey ?? '', 'verified-service-incentive:');
+        $outcome = $serviceIncentive ? 'verified_service_incentive' : 'referral_qualified';
+
         if ($fact->sourceBusinessKey !== $businessKey
-            || $fact->outcome !== 'referral_qualified'
+            || $fact->outcome !== $outcome
             || ! $fact->isAttributed
             || ! $fact->isClaimedIdentity
             || ! $fact->isValid
@@ -64,6 +67,10 @@ final class RewardsPointsFulfillment implements ReferralRewardFulfillment
         $roleValue = $reward->side === 'referrer' ? 'sharer' : 'participant';
         $spec = $reward->spec;
         $familyKey = $spec['family_key'] ?? null;
+
+        if ($serviceIncentive && (! is_string($familyKey) || mb_trim($familyKey) === '')) {
+            return ReferralFulfillmentResult::failed('Verified service points require an explicit Rewards family.');
+        }
 
         if ($familyKey !== null && ! is_string($familyKey)) {
             return ReferralFulfillmentResult::failed('The frozen referral family_key must be a string.');

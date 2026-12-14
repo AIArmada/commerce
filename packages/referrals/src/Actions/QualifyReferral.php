@@ -183,6 +183,12 @@ final class QualifyReferral
                     throw new AuthorizationException('Verified service incentives require an active noncash program and distinct participants.');
                 }
 
+                foreach ([$referrerSpec, $refereeSpec] as $spec) {
+                    if (($spec['driver'] ?? null) === 'reward_points' && (! is_string($spec['family_key'] ?? null) || mb_trim($spec['family_key']) === '')) {
+                        throw new AuthorizationException('Verified service points require an explicit Rewards family.');
+                    }
+                }
+
                 $terms = hash('sha256', json_encode([
                     $program->id, $invite->id, $invite->referrer_type, $invite->referrer_id,
                     $invite->accepted_by_type, $invite->accepted_by_id, $program->currency, $referrerSpec, $refereeSpec,

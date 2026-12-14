@@ -188,8 +188,14 @@ the native Referrals fulfillment actions on the shared connection. It checks
 the outcome and currency, rejects self-referral, persists immutable event
 identity and terms, and deduplicates the commercial event across invites and
 provider identities. Points remain governed by the Rewards source fact,
-enrollment, accepted policy, funding and correction rails; a pending or held
-award is not a spendable points balance. Vouchers remain single-use,
+enrollment, accepted policy, funding and correction rails. Configure an explicit
+`family_key` for every service points side and the dedicated Rewards outcome
+`verified_service_incentive`. The trusted host fact reader must resolve that
+outcome from the current verified qualification, beneficiary and correction
+records, including within the shared transaction; do not reuse an ordinary
+registration fact or invent approval. The points API evaluates only points,
+not other reward components or milestones. A pending or held award is not a
+spendable points balance. Vouchers remain single-use,
 beneficiary-bound discounts governed by Vouchers.
 
 After an independently verified revenue reduction, invoke
