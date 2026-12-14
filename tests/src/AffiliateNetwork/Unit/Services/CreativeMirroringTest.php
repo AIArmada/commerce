@@ -19,6 +19,8 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Actions\SyncSiteOffers;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\UpdateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCreative;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Enums\CommissionRuleType;
 use AIArmada\Affiliates\Enums\MembershipStatus;
@@ -157,6 +159,34 @@ test('managed creative links use one canonical affiliate tracking link and the c
         ->and(app(CreativePayloadQuery::class)->execute((string) $creative->getKey(), (string) $link->getKey())['embed_code'])->toContain(htmlspecialchars($url, ENT_QUOTES, 'UTF-8'));
     $creative->update(['is_active' => false]);
     expect(fn () => app(CreateCreativeLink::class)->execute((string) $creative->getKey(), (string) $this->affiliate->getKey()))->toThrow(RuntimeException::class);
+});
+
+test('canonical promotion identity is persisted in the native conversion ledger', function (): void {
+    $this->importer->execute($this->site->toRecord(), $this->program->id);
+    $offer = AffiliateOffer::firstOrFail();
+    $offer->update(['requires_approval' => false]);
+    $offer = app(PublishOffer::class)->execute($offer);
+    $affiliateId = (string) $this->affiliate->getKey();
+    $link = app(CreateOfferLink::class)->execute((string) $offer->getKey(), $affiliateId);
+    $posting = app(PostConversionLeg::class)->execute(
+        (string) $offer->getKey(),
+        $affiliateId,
+        10000,
+        $offer->currency,
+        'CANONICAL-PROMOTION',
+        linkId: (string) $link->getKey(),
+    );
+
+    expect($posting->canonical_tracking_link_id)->toBe($link->canonical_tracking_link_id);
+    app(FulfillConversionLeg::class)->execute((string) $posting->getKey());
+    $conversion = AffiliateConversion::query()->where('external_reference', 'CANONICAL-PROMOTION')->sole();
+
+    expect($conversion->affiliate_link_id)->toBe($link->canonical_tracking_link_id)
+        ->and($conversion->affiliate_program_id)->toBe($this->program->getKey());
+
+    app(FulfillConversionLeg::class)->execute((string) $posting->getKey());
+    expect(AffiliateConversion::query()->where('external_reference', 'CANONICAL-PROMOTION')->count())->toBe(1)
+        ->and(AffiliateLink::query()->findOrFail($link->canonical_tracking_link_id)->conversions)->toBe(1);
 });
 
 test('revoking managed program membership blocks existing promotion links and coupons', function (): void {
