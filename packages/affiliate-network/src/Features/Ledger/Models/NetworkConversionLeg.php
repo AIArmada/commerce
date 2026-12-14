@@ -281,6 +281,7 @@ class NetworkConversionLeg extends Model implements Auditable
             linkId: $this->link_id,
             canonicalTrackingLinkId: $this->canonical_tracking_link_id,
             verifiedClickId: $this->verified_click_id,
+            localOrderId: $this->local_order_id,
             verifiedClickedAt: $this->verified_clicked_at,
             canonicalPromotionCodeId: $this->canonical_promotion_code_id,
             redemptionReference: $this->redemption_reference,

@@ -63,7 +63,7 @@ function postbackRequest(array $payload, ?string $token): Request
         'attribution_decision_reason' => $decision->reason,
     ];
 
-    if (! in_array($payload['external_reference'] ?? '', ['MANAGED-TIE', 'MANAGED-TIE-2', 'CHECKOUT-LEG-DUPLICATE', 'MISSING-EXTERNAL-EVIDENCE', 'MANAGED-REDEMPTION', 'MANAGED-REDEMPTION-2', 'MANAGED-PASS', 'MANAGED-PASS-2'], true)) {
+    if (! in_array($payload['external_reference'] ?? '', ['MANAGED-TIE', 'MANAGED-TIE-2', 'CHECKOUT-LEG-DUPLICATE', 'CHECKOUT-LEG-ALIAS', 'MISSING-EXTERNAL-EVIDENCE', 'MANAGED-REDEMPTION', 'MANAGED-REDEMPTION-2', 'MANAGED-PASS', 'MANAGED-PASS-2'], true)) {
         $payload += [
             'commission_minor' => (int) round(($payload['revenue_minor'] ?? 0) * 0.15),
             'commission_currency' => 'MYR',
@@ -216,9 +216,9 @@ describe('ReportNetworkConversionController', function (): void {
             ->and(AffiliateConversion::where('external_reference', 'ORDER-9')->count())->toBe(1);
     });
 
-    test('checkout-created leg duplicate postback returns the finalized decision', function (): void {
+    test('independently correlated native orders cannot be posted remotely and replay the finalized decision', function (): void {
         config(['affiliate-network.checkout.enabled' => true]);
-        [, $offer, $affiliate] = postbackFixtures('checkout-leg-duplicate.example');
+        [$site, $offer, $affiliate] = postbackFixtures('checkout-leg-duplicate.example');
         $offer->update(['requires_approval' => false]);
         manageNetworkOffer($offer, $affiliate);
         $link = app(CreateOfferLink::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey());
@@ -245,9 +245,47 @@ describe('ReportNetworkConversionController', function (): void {
             'metadata' => ['network_attribution' => $snapshot],
         ]);
         $event = new CommissionAttributionRequired($order);
+        $payload = [
+            'site' => $site->domain,
+            'link_code' => $link->link->slug,
+            'external_reference' => $externalReference,
+            'revenue_minor' => (int) $order->grand_total,
+            'occurred_at' => $order->paid_at->toIso8601String(),
+            'currency' => $order->currency,
+            'engine_touch_at' => $clickedAt->subMinute()->toIso8601String(),
+            'network_clicked_at' => $clickedAt->toIso8601String(),
+            'network_click_id' => $click->id,
+        ];
+        $localOrderId = (string) $order->getKey();
+        $verifiedOrderId = $localOrderId;
+        $verifier = Mockery::mock(MerchantEventEvidenceVerifier::class);
+        $verifier->shouldReceive('verify')->andReturnUsing(function (string $scope, string $reference, string $type) use ($order, $click, $clickedAt, &$verifiedOrderId): VerifiedMerchantEvent {
+            return new VerifiedMerchantEvent(
+                provider: 'test-source',
+                providerEventId: 'native-economic-event',
+                scopeReference: $scope,
+                externalReference: $reference,
+                eventType: $type,
+                revenueMinor: (int) $order->grand_total,
+                currency: $order->currency,
+                occurredAt: CarbonImmutable::instance($order->paid_at),
+                engineTouchAt: $clickedAt->subMinute(),
+                networkClickId: $click->id,
+                localOrderId: $verifiedOrderId,
+            );
+        });
+        app()->instance(MerchantEventEvidenceVerifier::class, $verifier);
+
+        expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(409)
+            ->and(reportConversion([...$payload, 'external_reference' => 'CHECKOUT-LEG-ALIAS'], 'site-secret')->getStatusCode())->toBe(409)
+            ->and(NetworkConversionLeg::query()->exists())->toBeFalse()
+            ->and(AffiliateConversion::query()->exists())->toBeFalse();
 
         app(RecordProvisionalNetworkConversion::class)->handle($event);
         $provisional = NetworkConversionLeg::query()->sole();
+
+        expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(409);
+
         $metadata = $order->fresh()->metadata;
         $metadata['attribution_winner'] = 'engine';
         $metadata['attribution_decision_reason'] = 'last_touch';
@@ -255,17 +293,12 @@ describe('ReportNetworkConversionController', function (): void {
         app(FinalizeNetworkAttribution::class)->handle(new CommissionAttributionRequired($order->fresh()));
 
         $finalized = $provisional->fresh();
-        $duplicate = reportConversion([
-            'site' => 'checkout-leg-duplicate.example',
-            'link_code' => $link->link->slug,
-            'external_reference' => $externalReference,
-            'revenue_minor' => (int) $finalized->revenue_minor,
-            'occurred_at' => $finalized->occurred_at->toIso8601String(),
-            'currency' => $finalized->revenue_currency,
-            'engine_touch_at' => $clickedAt->subMinute()->toIso8601String(),
-            'network_clicked_at' => $clickedAt->toIso8601String(),
-            'network_click_id' => $click->id,
-        ], 'site-secret')->getData(true);
+        $verifiedOrderId = null;
+        expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(409);
+
+        $verifiedOrderId = $localOrderId;
+        $duplicate = reportConversion($payload, 'site-secret')->getData(true);
+        $alias = reportConversion([...$payload, 'external_reference' => 'CHECKOUT-LEG-ALIAS'], 'site-secret')->getData(true);
 
         expect($finalized->status)->toBe(LegStatus::Superseded)
             ->and($finalized->commission_minor)->toBe(0)
@@ -273,7 +306,11 @@ describe('ReportNetworkConversionController', function (): void {
             ->and($finalized->metadata['attribution_winner'])->toBe('engine')
             ->and($finalized->metadata['attribution_decision_reason'])->toBe('last_touch')
             ->and($duplicate['duplicate'])->toBeTrue()
-            ->and($duplicate['decision'])->toBe(['attribution_winner' => 'engine', 'attribution_decision_reason' => 'last_touch']);
+            ->and($duplicate['decision'])->toBe(['attribution_winner' => 'engine', 'attribution_decision_reason' => 'last_touch'])
+            ->and($alias['duplicate'])->toBeTrue()
+            ->and($alias['conversion']['id'])->toBe($finalized->id)
+            ->and(NetworkConversionLeg::query()->count())->toBe(1)
+            ->and(AffiliateConversion::query()->exists())->toBeFalse();
     });
 
     test('profile-less merchant postback returns a clear 422 requirement', function (): void {

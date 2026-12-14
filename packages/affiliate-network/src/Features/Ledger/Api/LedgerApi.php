@@ -17,6 +17,8 @@ interface LedgerApi
 
     public function findLegByIdempotencyKeyUnscoped(string $idempotencyKey): ?NetworkLegSnapshot;
 
+    public function findLocalOrderLegUnscoped(string $localOrderId): ?NetworkLegSnapshot;
+
     public function findLegByLinkOrCouponUnscoped(
         ?string $linkId,
         ?string $couponCode,

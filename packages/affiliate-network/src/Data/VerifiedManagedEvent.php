@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Data;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 final readonly class VerifiedManagedEvent
@@ -21,9 +22,11 @@ final readonly class VerifiedManagedEvent
         public ?CarbonImmutable $engineTouchAt,
         public ?string $networkClickId,
         public ?string $redemptionReference,
+        public ?string $localOrderId = null,
     ) {
         if (mb_trim($provider) === '' || mb_strlen($provider) > 120
             || mb_trim($providerEventId) === '' || mb_strlen($providerEventId) > 255
+            || ($localOrderId !== null && ! Str::isUuid($localOrderId))
             || $revenueMinor < 0 || preg_match('/^[A-Z]{3}$/D', $currency) !== 1
             || ($engineTouchAt !== null && $engineTouchAt->startOfSecond()->gt($occurredAt))) {
             throw new InvalidArgumentException('Invalid verified managed source event.');

@@ -20,5 +20,6 @@ final readonly class VerifiedMerchantEvent
         public ?CarbonImmutable $engineTouchAt,
         public ?string $networkClickId = null,
         public ?string $redemptionReference = null,
+        public ?string $localOrderId = null,
     ) {}
 }

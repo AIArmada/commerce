@@ -128,6 +128,16 @@ final class EloquentLedgerApi implements ConversionSignalReader, LedgerApi
             ?->toSnapshot();
     }
 
+    public function findLocalOrderLegUnscoped(string $localOrderId): ?NetworkLegSnapshot
+    {
+        if (! Str::isUuid($localOrderId)) {
+            return null;
+        }
+
+        return NetworkConversionLeg::query()->withoutGlobalScopes()
+            ->where('local_order_id', $localOrderId)->whereNull('parent_leg_id')->first()?->toSnapshot();
+    }
+
     public function findLegByLinkOrCouponUnscoped(
         ?string $linkId,
         ?string $couponCode,

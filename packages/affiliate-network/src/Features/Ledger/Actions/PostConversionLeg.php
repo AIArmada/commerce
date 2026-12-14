@@ -17,6 +17,7 @@ use AIArmada\AffiliateNetwork\Data\RestrictionContext;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedEvent;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedRedemption;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
+use AIArmada\AffiliateNetwork\Exceptions\CommercialEventConflict;
 use AIArmada\AffiliateNetwork\Exceptions\RestrictionViolatedException;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
@@ -71,6 +72,10 @@ final class PostConversionLeg
         ?string $localOrderId = null,
         ?VerifiedManagedEvent $sourceEvidence = null,
     ): NetworkConversionLeg {
+        if ($sourceEvidence?->localOrderId !== null) {
+            throw new CommercialEventConflict('A verified native order must use the local commission attribution pipeline.');
+        }
+
         if ($localOrderId !== null && ($status !== LegStatus::Provisional || $verifiedClickId === null || $occurredAt === null)) {
             throw new InvalidArgumentException('Local checkout requires a provisional conversion with verified click and payment occurrence.');
         }
@@ -370,7 +375,7 @@ final class PostConversionLeg
                 }
 
                 if ($localOrderId !== null && NetworkConversionLeg::query()->withoutGlobalScopes()->where('local_order_id', $localOrderId)->exists()) {
-                    throw new InvalidArgumentException('Local order is already bound to a different commercial conversion.', previous: $exception);
+                    throw new CommercialEventConflict('Local order is already bound to a different commercial conversion.', previous: $exception);
                 }
 
                 throw $exception;
@@ -404,7 +409,7 @@ final class PostConversionLeg
             || ($existing->status !== LegStatus::Superseded && ! ExternalCommissionOutcome::matchesRecorded($existing->metadata['external_commission_outcome'] ?? null, $externalCommission))
             || $existing->revenue_minor !== max(0, $revenueMinor)
             || $existing->revenue_currency !== ($currency === null ? null : mb_strtoupper($currency))) {
-            throw new InvalidArgumentException('Conversion idempotency key is already bound to different terms.');
+            throw new CommercialEventConflict('Conversion idempotency key is already bound to different terms.');
         }
     }
 

@@ -49,5 +49,6 @@ final readonly class NetworkLegSnapshot
         public ?string $redemptionReference = null,
         public ?string $participationGrantId = null,
         public ?CarbonImmutable $participationAcceptedAt = null,
+        public ?string $localOrderId = null,
     ) {}
 }

@@ -9,6 +9,7 @@ use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Data\CommercialEventIdentity;
 use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\NetworkLegSnapshot;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliateProfileRequired;
 use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
 use AIArmada\AffiliateNetwork\Exceptions\RestrictionViolatedException;
@@ -161,6 +162,27 @@ final class ReportNetworkConversionController extends Controller
         $existing = $ledger->findLegByIdempotencyKeyUnscoped($idempotencyKey);
 
         if ($existing !== null) {
+            if ($existing->localOrderId !== null) {
+                try {
+                    $source = $authority->verifyManagedEvent(
+                        $site->id,
+                        $validated['external_reference'],
+                        $eventType,
+                        (int) $validated['revenue_minor'],
+                        $currency,
+                        $occurredAt,
+                        $validated['network_click_id'] ?? null,
+                        $validated['redemption_reference'] ?? null,
+                    );
+                } catch (InvalidArgumentException $exception) {
+                    return response()->json(['message' => $exception->getMessage()], 422);
+                }
+
+                if ($source->localOrderId !== $existing->localOrderId || $existing->status === LegStatus::Provisional) {
+                    return response()->json(['message' => 'Native order correlation is unverified or its attribution is not finalized.'], 409);
+                }
+            }
+
             if ($existing->offerId !== $offerId
                 || $existing->affiliateId !== $affiliateId
                 || $existing->siteId !== $site->id
@@ -175,18 +197,7 @@ final class ReportNetworkConversionController extends Controller
                 return response()->json(['message' => 'Commercial event already has different recorded terms.'], 409);
             }
 
-            return response()->json([
-                'ok' => true,
-                'duplicate' => true,
-                'network' => $link instanceof OfferLinkRecord
-                    ? $attribution->linkStats($link->id)
-                    : null,
-                'conversion' => $existing,
-                'decision' => [
-                    'attribution_winner' => $existing->metadata['attribution_winner'] ?? null,
-                    'attribution_decision_reason' => $existing->metadata['attribution_decision_reason'] ?? null,
-                ],
-            ]);
+            return $this->duplicateResponse($existing, $link, $attribution);
         }
 
         $verifiedClickId = null;
@@ -270,6 +281,24 @@ final class ReportNetworkConversionController extends Controller
                     $redemption?->evidenceReference,
                 );
 
+                if ($sourceEvidence->localOrderId !== null) {
+                    $local = $ledger->findLocalOrderLegUnscoped($sourceEvidence->localOrderId);
+
+                    if ($local === null || $local->status === LegStatus::Provisional
+                        || $local->siteId !== $site->id || $local->offerId !== $offerId
+                        || $local->affiliateId !== $affiliateId || $local->eventType !== $eventType
+                        || $local->linkId !== ($link instanceof OfferLinkRecord ? $link->id : null)
+                        || $local->couponCode !== ($coupon instanceof OfferCouponRecord ? $coupon->code : null)
+                        || $local->verifiedClickId !== $verifiedClickId
+                        || $local->redemptionReference !== $redemption?->evidenceReference
+                        || $local->revenueMinor !== (int) $validated['revenue_minor']
+                        || $local->revenueCurrency !== $currency || ! $local->occurredAt?->equalTo($occurredAt)) {
+                        return response()->json(['message' => 'Native order attribution is pending or conflicts with the verified commercial event.'], 409);
+                    }
+
+                    return $this->duplicateResponse($local, $link, $attribution);
+                }
+
                 $engineTouchAt = $sourceEvidence->engineTouchAt;
             }
 
@@ -333,6 +362,20 @@ final class ReportNetworkConversionController extends Controller
                 ? $attribution->linkStats($link->id)
                 : null,
             'conversion' => $leg->toSnapshot(),
+            'decision' => [
+                'attribution_winner' => $leg->metadata['attribution_winner'] ?? null,
+                'attribution_decision_reason' => $leg->metadata['attribution_decision_reason'] ?? null,
+            ],
+        ]);
+    }
+
+    private function duplicateResponse(NetworkLegSnapshot $leg, ?OfferLinkRecord $link, AttributionApi $attribution): JsonResponse
+    {
+        return response()->json([
+            'ok' => true,
+            'duplicate' => true,
+            'network' => $link instanceof OfferLinkRecord ? $attribution->linkStats($link->id) : null,
+            'conversion' => $leg,
             'decision' => [
                 'attribution_winner' => $leg->metadata['attribution_winner'] ?? null,
                 'attribution_decision_reason' => $leg->metadata['attribution_decision_reason'] ?? null,

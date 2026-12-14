@@ -7,6 +7,7 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliateProfileRequired;
 use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
+use AIArmada\AffiliateNetwork\Exceptions\CommercialEventConflict;
 use AIArmada\AffiliateNetwork\Exceptions\RestrictionViolatedException;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\OfferLinkRecord;
@@ -111,6 +112,8 @@ final class RecordProvisionalNetworkConversion
                 verifiedClickId: $attribution['click_id'],
                 localOrderId: (string) $order->getKey(),
             );
+        } catch (CommercialEventConflict $exception) {
+            throw $exception;
         } catch (AffiliateProfileRequired | CapExceededException | InvalidArgumentException | RestrictionViolatedException) {
             $this->orderAttribution->writeTouch($order, null);
 

@@ -43,6 +43,7 @@ final class AffiliateProgramAttributionAuthority implements ProgramAttributionAu
             $evidence->engineTouchAt,
             $evidence->networkClickId,
             $evidence->redemptionReference,
+            $evidence->localOrderId,
         );
 
         $verified->assertMatches($siteId, $externalReference, $eventType, $revenueMinor, $currency, $occurredAt, $clickId, $redemptionReference);
