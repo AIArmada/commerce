@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers;
 
+use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionCodes;
 use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Data\CommercialEventIdentity;
 use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
@@ -70,6 +71,7 @@ final class ReportNetworkConversionController extends Controller
             'occurred_at' => ['required', 'date'],
             'network_clicked_at' => ['required', 'date'],
             'network_click_id' => ['nullable', 'uuid'],
+            'redemption_reference' => ['nullable', 'string', 'max:120'],
             'attribution_winner' => ['nullable', 'string', 'in:engine,network'],
             'attribution_decision_reason' => ['nullable', 'string', 'max:64'],
         ]);
@@ -103,7 +105,7 @@ final class ReportNetworkConversionController extends Controller
             : null;
 
         $link = $linkCode === null ? null : $attribution->findLinkBySlugUnscoped($linkCode);
-        $coupon = $couponCode === null ? null : $attribution->resolveCouponForSite($site->id, $couponCode, $networkClickedAt);
+        $coupon = $couponCode === null ? null : $attribution->findCouponForSite($site->id, $couponCode);
 
         if ($linkCode !== null && ! $link instanceof OfferLinkRecord) {
             return response()->json(['message' => 'Link not found.'], 404);
@@ -167,6 +169,7 @@ final class ReportNetworkConversionController extends Controller
                 || $existing->revenueMinor !== (int) $validated['revenue_minor']
                 || ! $existing->occurredAt?->equalTo($occurredAt)
                 || $existing->revenueCurrency !== $currency
+                || $existing->redemptionReference !== ($validated['redemption_reference'] ?? null)
                 || (isset($existing->metadata['verified_network_click_id']) && $existing->metadata['verified_network_click_id'] !== ($validated['network_click_id'] ?? null))
                 || ($existing->status !== LegStatus::Superseded && ! ExternalCommissionOutcome::matchesRecorded($existing->metadata['external_commission_outcome'] ?? null, $externalCommission))) {
                 return response()->json(['message' => 'Commercial event already has different recorded terms.'], 409);
@@ -187,6 +190,7 @@ final class ReportNetworkConversionController extends Controller
         }
 
         $verifiedClickId = null;
+        $redemption = null;
 
         if ($offer->managedProgramId !== null) {
             $clickId = $validated['network_click_id'] ?? null;
@@ -194,23 +198,49 @@ final class ReportNetworkConversionController extends Controller
                 ? $attribution->verifiedManagedLinkTouch($link, $clickId)
                 : null;
 
-            if ($verifiedTouch === null || $verifiedTouch->startOfSecond()->greaterThan($occurredAt)) {
+            if ($link instanceof OfferLinkRecord && ($verifiedTouch === null || $verifiedTouch->startOfSecond()->greaterThan($occurredAt))) {
                 return response()->json(['message' => 'Managed conversion requires a verified human click on its canonical promotion.'], 422);
             }
 
             $ttlMinutes = $offer->cookieDays !== null
                 ? $offer->cookieDays * 1440
                 : (int) config('affiliate-network.cookies.ttl_minutes', 43200);
-            if ($ttlMinutes > 0 && $verifiedTouch->addMinutes($ttlMinutes)->lessThan($occurredAt)) {
+            if ($verifiedTouch !== null && $ttlMinutes > 0 && $verifiedTouch->addMinutes($ttlMinutes)->lessThan($occurredAt)) {
                 return response()->json(['message' => 'Managed promotion click is outside the attribution window.'], 422);
             }
 
-            $networkClickedAt = $verifiedTouch;
-            $verifiedClickId = $clickId;
-
-            if ($couponCode !== null && $attribution->resolveCouponForSite($site->id, $couponCode, $networkClickedAt) === null) {
-                return response()->json(['message' => 'Coupon was not valid at the verified click time.'], 422);
+            if ($verifiedTouch !== null) {
+                $networkClickedAt = $verifiedTouch;
+                $verifiedClickId = $clickId;
             }
+
+            if ($coupon instanceof OfferCouponRecord) {
+                $reference = $validated['redemption_reference'] ?? null;
+
+                try {
+                    $redemption = is_string($reference) && app()->bound(ManagedPromotionCodes::class)
+                        ? app(ManagedPromotionCodes::class)->verifyRedemption($site->id, $reference)
+                        : null;
+                } catch (InvalidArgumentException $exception) {
+                    return response()->json(['message' => $exception->getMessage()], 422);
+                }
+
+                if ($redemption === null || $coupon->canonicalPromotionCodeId === null
+                    || ! $redemption->matches($coupon->canonicalPromotionCodeId, $site->id, $offer->managedProgramId, $affiliateId, $validated['external_reference'], $eventType, (int) $validated['revenue_minor'], $currency, $occurredAt)
+                    || $attribution->resolveCouponForSite($site->id, $coupon->code, $redemption->redeemedAt) === null) {
+                    return response()->json(['message' => 'Managed coupon requires independently verified canonical redemption evidence.'], 422);
+                }
+
+                if ($verifiedTouch === null || $redemption->redeemedAt->gt($verifiedTouch)) {
+                    $networkClickedAt = $redemption->redeemedAt;
+                }
+            } elseif (isset($validated['redemption_reference'])) {
+                return response()->json(['message' => 'Redemption evidence requires a managed coupon.'], 422);
+            }
+        } elseif (isset($validated['redemption_reference'])) {
+            return response()->json(['message' => 'Redemption evidence requires a managed coupon.'], 422);
+        } elseif ($coupon instanceof OfferCouponRecord && $attribution->resolveCouponForSite($site->id, $coupon->code, $networkClickedAt) === null) {
+            return response()->json(['message' => 'Coupon not found.'], 404);
         }
 
         if (! $catalog->wasOfferActiveAt($offerId, $networkClickedAt)) {
@@ -260,6 +290,7 @@ final class ReportNetworkConversionController extends Controller
                 device: $validated['device'] ?? null,
                 occurredAt: $occurredAt,
                 externalCommission: $externalCommission,
+                redemption: $redemption,
             );
         } catch (AffiliateProfileRequired $exception) {
             return response()->json([

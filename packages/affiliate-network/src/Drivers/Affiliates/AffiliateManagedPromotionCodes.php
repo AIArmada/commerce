@@ -6,7 +6,9 @@ namespace AIArmada\AffiliateNetwork\Drivers\Affiliates;
 
 use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionCodes;
+use AIArmada\AffiliateNetwork\Data\VerifiedManagedRedemption;
 use AIArmada\Affiliates\Features\Attribution\Api\PromotionCodeAdministration;
+use AIArmada\Affiliates\Features\Attribution\Api\PromotionRedemptionVerifier;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
@@ -33,6 +35,35 @@ final readonly class AffiliateManagedPromotionCodes implements ManagedPromotionC
     {
         $this->access->assertConnection($connectionIdentity);
         $this->codes->revoke($id, $affiliateId, $programId, $siteId);
+    }
+
+    public function verifyRedemption(string $siteId, string $evidenceReference): ?VerifiedManagedRedemption
+    {
+        if (! app()->bound(PromotionRedemptionVerifier::class)) {
+            return null;
+        }
+
+        $verified = app(PromotionRedemptionVerifier::class)->verify($siteId, $evidenceReference);
+
+        if ($verified === null || $verified->scopeReference !== $siteId || $verified->evidenceReference !== $evidenceReference) {
+            return null;
+        }
+
+        return new VerifiedManagedRedemption(
+            $verified->provider,
+            $verified->providerRedemptionId,
+            $verified->evidenceReference,
+            $verified->promotionCodeId,
+            $verified->scopeReference,
+            $verified->programId,
+            $verified->affiliateId,
+            $verified->externalReference,
+            $verified->eventType,
+            $verified->revenueMinor,
+            $verified->currency,
+            $verified->occurredAt,
+            $verified->redeemedAt,
+        );
     }
 
     public function isActive(string $id, string $affiliateId, string $programId, string $siteId, string $code, CarbonImmutable $at): bool

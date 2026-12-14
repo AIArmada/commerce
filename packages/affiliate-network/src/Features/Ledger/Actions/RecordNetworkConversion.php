@@ -8,6 +8,7 @@ use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\Fulfillment;
 use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\VerifiedManagedRedemption;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
@@ -50,6 +51,7 @@ final class RecordNetworkConversion
         ?string $device = null,
         ?CarbonImmutable $occurredAt = null,
         ?ExternalCommissionOutcome $externalCommission = null,
+        ?VerifiedManagedRedemption $redemption = null,
     ): NetworkConversionLeg {
         if (mb_trim($externalReference) === '') {
             throw new InvalidArgumentException('Network conversions require a non-empty external reference.');
@@ -80,6 +82,7 @@ final class RecordNetworkConversion
             device: $device,
             occurredAt: $occurredAt,
             externalCommission: $externalCommission,
+            redemption: $redemption,
         ));
     }
 
@@ -106,6 +109,7 @@ final class RecordNetworkConversion
         ?string $device,
         ?CarbonImmutable $occurredAt,
         ?ExternalCommissionOutcome $externalCommission,
+        ?VerifiedManagedRedemption $redemption,
     ): NetworkConversionLeg {
         $leg = (new NetworkConversionLeg)->getConnection()->transaction(function () use (
             $offerId,
@@ -127,6 +131,7 @@ final class RecordNetworkConversion
             $device,
             $occurredAt,
             $externalCommission,
+            $redemption,
         ): NetworkConversionLeg {
             $leg = $this->postConversionLeg->execute(
                 offerId: $offerId,
@@ -148,6 +153,7 @@ final class RecordNetworkConversion
                 metadata: $metadata,
                 occurredAt: $occurredAt,
                 externalCommission: $externalCommission,
+                redemption: $redemption,
             );
 
             if ($linkId !== null && $linkId !== '' && $leg->wasRecentlyCreated) {

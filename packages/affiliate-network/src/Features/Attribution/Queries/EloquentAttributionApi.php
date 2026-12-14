@@ -63,6 +63,11 @@ final class EloquentAttributionApi implements AttributionApi
         return $this->links->bySlugUnscoped($slug, $requireActive)?->toRecord();
     }
 
+    public function findCouponForSite(string $siteId, string $code): ?OfferCouponRecord
+    {
+        return $this->coupons->findForSite($siteId, $code)?->toRecord();
+    }
+
     public function resolveCouponForSite(string $siteId, string $code, ?CarbonImmutable $at = null): ?OfferCouponRecord
     {
         return $this->coupons->forSite($siteId, $code, $at)?->toRecord();

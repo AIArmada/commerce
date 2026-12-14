@@ -10,6 +10,7 @@ use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Data\RestrictionContext;
+use AIArmada\AffiliateNetwork\Data\VerifiedManagedRedemption;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Exceptions\RestrictionViolatedException;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
@@ -59,6 +60,7 @@ final class PostConversionLeg
         ?string $channel = null,
         ?string $device = null,
         ?ExternalCommissionOutcome $externalCommission = null,
+        ?VerifiedManagedRedemption $redemption = null,
     ): NetworkConversionLeg {
         $reportedOccurrence = $occurredAt?->startOfSecond();
         $siteId ??= $this->catalog->findOfferUnscoped($offerId)?->siteId;
@@ -76,7 +78,7 @@ final class PostConversionLeg
         $existing = $this->findByIdempotencyKey($idempotencyKey);
 
         if ($existing instanceof NetworkConversionLeg) {
-            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission);
+            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption);
 
             return $existing;
         }
@@ -85,7 +87,7 @@ final class PostConversionLeg
         $connection = (new NetworkConversionLeg)->getConnection();
 
         try {
-            $leg = $connection->transaction(function () use ($affiliateId, $connection, $offerId, $idempotencyKey, $siteId, $revenueMinor, $currency, $externalReference, $eventType, $status, $linkId, $couponCode, $linkCode, $subId, $subId2, $subId3, $metadata, $occurredAt, $reportedOccurrence, $country, $channel, $device, $externalCommission): NetworkConversionLeg {
+            $leg = $connection->transaction(function () use ($affiliateId, $connection, $offerId, $idempotencyKey, $siteId, $revenueMinor, $currency, $externalReference, $eventType, $status, $linkId, $couponCode, $linkCode, $subId, $subId2, $subId3, $metadata, $occurredAt, $reportedOccurrence, $country, $channel, $device, $externalCommission, $redemption): NetworkConversionLeg {
                 $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
                 $offer = $this->catalog->lockOfferUnscoped($offerId, spl_object_id($connection));
 
@@ -102,7 +104,7 @@ final class PostConversionLeg
                 $existing = $this->findByIdempotencyKey($idempotencyKey);
 
                 if ($existing instanceof NetworkConversionLeg) {
-                    $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission);
+                    $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption);
 
                     return $existing;
                 }
@@ -118,6 +120,26 @@ final class PostConversionLeg
                     }
 
                     $canonicalTrackingLinkId = $promotion->canonicalTrackingLinkId;
+                }
+
+                $canonicalPromotionCodeId = null;
+
+                if ($offer->managedProgramId !== null && $couponCode !== null) {
+                    $coupon = $redemption === null ? null : $this->attribution->resolveCouponForSite($siteId, $couponCode, $redemption->redeemedAt);
+
+                    if ($redemption === null || $coupon === null || $coupon->offerId !== $offerId || $coupon->affiliateId !== $affiliateId
+                        || $coupon->canonicalPromotionCodeId === null
+                        || ! $redemption->matches($coupon->canonicalPromotionCodeId, $siteId, $offer->managedProgramId, $affiliateId, $externalReference, $eventType, $revenueMinor, $currency, $occurredAt)) {
+                        throw new InvalidArgumentException('Managed coupon conversion requires verified canonical redemption evidence.');
+                    }
+
+                    $canonicalPromotionCodeId = $coupon->canonicalPromotionCodeId;
+
+                    if (NetworkConversionLeg::query()->withoutGlobalScopes()->where('redemption_evidence_key', $redemption->key())->exists()) {
+                        throw new InvalidArgumentException('Promotion redemption evidence has already been consumed.');
+                    }
+                } elseif ($redemption !== null) {
+                    throw new InvalidArgumentException('Redemption evidence requires a managed coupon conversion.');
                 }
 
                 $this->assertRestrictions($offer, $revenueMinor, $currency, $country, $channel, $device);
@@ -188,6 +210,9 @@ final class PostConversionLeg
                 $attributes = [
                     'link_id' => $linkId,
                     'canonical_tracking_link_id' => $canonicalTrackingLinkId,
+                    'canonical_promotion_code_id' => $canonicalPromotionCodeId,
+                    'redemption_evidence_key' => $redemption?->key(),
+                    'redemption_reference' => $redemption?->evidenceReference,
                     'offer_id' => $offerId,
                     'managed_program_id' => $offer->managedProgramId,
                     'payout_operator' => $offer->payoutOperator,
@@ -231,10 +256,14 @@ final class PostConversionLeg
             $existing = $this->findByIdempotencyKey($idempotencyKey);
 
             if (! $existing instanceof NetworkConversionLeg) {
+                if ($redemption !== null && NetworkConversionLeg::query()->withoutGlobalScopes()->where('redemption_evidence_key', $redemption->key())->exists()) {
+                    throw new InvalidArgumentException('Promotion redemption evidence has already been consumed.', previous: $exception);
+                }
+
                 throw $exception;
             }
 
-            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission);
+            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption);
 
             return $existing;
         }
@@ -242,7 +271,7 @@ final class PostConversionLeg
         return $leg;
     }
 
-    private function assertReplayMatches(NetworkConversionLeg $existing, string $affiliateId, string $offerId, ?string $siteId, string $eventType, int $revenueMinor, ?string $currency, ?string $linkId, ?string $couponCode, ?CarbonImmutable $reportedOccurrence, ?ExternalCommissionOutcome $externalCommission): void
+    private function assertReplayMatches(NetworkConversionLeg $existing, string $affiliateId, string $offerId, ?string $siteId, string $eventType, int $revenueMinor, ?string $currency, ?string $linkId, ?string $couponCode, ?CarbonImmutable $reportedOccurrence, ?ExternalCommissionOutcome $externalCommission, ?VerifiedManagedRedemption $redemption): void
     {
         if ($existing->affiliate_id !== $affiliateId
             || $existing->offer_id !== $offerId
@@ -251,6 +280,8 @@ final class PostConversionLeg
             || $existing->link_id !== $linkId
             || ($reportedOccurrence !== null && ! $existing->occurred_at->equalTo($reportedOccurrence))
             || $existing->coupon_code !== $couponCode
+            || $existing->redemption_evidence_key !== $redemption?->key()
+            || $existing->redemption_reference !== $redemption?->evidenceReference
             || ($existing->status !== LegStatus::Superseded && ! ExternalCommissionOutcome::matchesRecorded($existing->metadata['external_commission_outcome'] ?? null, $externalCommission))
             || $existing->revenue_minor !== max(0, $revenueMinor)
             || $existing->revenue_currency !== ($currency === null ? null : mb_strtoupper($currency))) {

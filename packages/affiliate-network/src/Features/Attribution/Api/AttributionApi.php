@@ -18,6 +18,8 @@ interface AttributionApi
 
     public function findLinkBySlugUnscoped(string $slug, bool $requireActive = false): ?OfferLinkRecord;
 
+    public function findCouponForSite(string $siteId, string $code): ?OfferCouponRecord;
+
     public function resolveCouponForSite(string $siteId, string $code, ?CarbonImmutable $at = null): ?OfferCouponRecord;
 
     public function recordLinkCounters(string $linkId, int $revenueDeltaMinor, int $conversionDelta = 1): void;

@@ -165,6 +165,7 @@ final class AdjustConversionLeg
             $adjustment = NetworkConversionLeg::create([
                 'link_id' => $original->link_id,
                 'canonical_tracking_link_id' => $original->canonical_tracking_link_id,
+                'canonical_promotion_code_id' => $original->canonical_promotion_code_id,
                 'offer_id' => $original->offer_id,
                 'managed_program_id' => $original->managed_program_id,
                 'payout_operator' => $original->payout_operator,
