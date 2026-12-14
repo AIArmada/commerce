@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers;
 
+use AIArmada\AffiliateNetwork\Data\CommercialEventIdentity;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliateProfileRequired;
 use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
@@ -20,6 +21,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use InvalidArgumentException;
 
 final class ReportNetworkConversionController extends Controller
 {
@@ -121,13 +123,21 @@ final class ReportNetworkConversionController extends Controller
             return response()->json(['message' => 'Offer was not active at the click time.'], 410);
         }
 
-        $idempotencyKey = ($link instanceof OfferLinkRecord ? 'leg:link:' . $link->id : 'leg:coupon:' . ($coupon instanceof OfferCouponRecord ? $coupon->id : ''))
-            . ':' . $validated['external_reference']
-            . ':' . $eventType;
-
+        $idempotencyKey = CommercialEventIdentity::key($site->id, $validated['external_reference'], $eventType);
+        $currency = isset($validated['currency']) ? mb_strtoupper($validated['currency']) : null;
         $existing = $ledger->findLegByIdempotencyKeyUnscoped($idempotencyKey);
 
         if ($existing !== null) {
+            if ($existing->offerId !== $offerId
+                || $existing->affiliateId !== $affiliateId
+                || $existing->siteId !== $site->id
+                || $existing->linkId !== ($link instanceof OfferLinkRecord ? $link->id : null)
+                || $existing->couponCode !== ($coupon instanceof OfferCouponRecord ? $coupon->code : null)
+                || $existing->revenueMinor !== (int) $validated['revenue_minor']
+                || $existing->revenueCurrency !== $currency) {
+                return response()->json(['message' => 'Commercial event already has different recorded terms.'], 409);
+            }
+
             return response()->json([
                 'ok' => true,
                 'duplicate' => true,
@@ -136,13 +146,12 @@ final class ReportNetworkConversionController extends Controller
                     : null,
                 'conversion' => $existing,
                 'decision' => [
-                    'attribution_winner' => $existing->metadata['attribution_winner'] ?? 'network',
-                    'attribution_decision_reason' => $existing->metadata['attribution_decision_reason'] ?? 'engine_unattributed',
+                    'attribution_winner' => $existing->metadata['attribution_winner'] ?? null,
+                    'attribution_decision_reason' => $existing->metadata['attribution_decision_reason'] ?? null,
                 ],
             ]);
         }
 
-        $currency = isset($validated['currency']) ? mb_strtoupper($validated['currency']) : null;
         $status = $validated['attribution_winner'] === 'engine' ? LegStatus::Superseded : LegStatus::Posted;
         $decision = [
             'attribution_winner' => $validated['attribution_winner'],
@@ -175,19 +184,23 @@ final class ReportNetworkConversionController extends Controller
                 'error' => 'affiliate_profile_required',
                 'message' => $exception->getMessage(),
             ], 422);
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 409);
         } catch (CapExceededException | RestrictionViolatedException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         }
 
         return response()->json([
             'ok' => true,
-            'duplicate' => false,
+            'duplicate' => ! $leg->wasRecentlyCreated,
             'network' => $link instanceof OfferLinkRecord
                 ? $attribution->linkStats($link->id)
                 : null,
             'conversion' => $leg->toSnapshot(),
-            'decision' => $decision,
+            'decision' => [
+                'attribution_winner' => $leg->metadata['attribution_winner'] ?? null,
+                'attribution_decision_reason' => $leg->metadata['attribution_decision_reason'] ?? null,
+            ],
         ]);
     }
-
 }

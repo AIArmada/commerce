@@ -508,7 +508,7 @@ $leg = app(PostConversionLeg::class)->execute(
 ```
 
 `PostConversionLeg` is idempotent on the derived idempotency key
-(`leg:link:{id}:{reference}:{event}` or `leg:coupon:{id}:{reference}:{event}`).
+(`leg:` plus the SHA-256 digest of merchant site, external reference and event type). A second link or coupon cannot claim the same event.
 
 ### Creator commercial outcomes (derived at read time)
 
@@ -611,8 +611,8 @@ $adjustment = app(AdjustConversionLeg::class)->execute(
 $reversed = app(ReverseConversionLeg::class)->execute((string) $leg->getKey(), 'refund');
 
 // Attribution deciders
-app(ConfirmConversionLeg::class)->execute($leg, ['attribution_winner' => 'network']);
-app(SupersedeConversionLeg::class)->execute($leg, 'engine_won', ['attribution_winner' => 'engine']);
+app(ConfirmConversionLeg::class)->execute($leg, ['attribution_winner' => 'network', 'attribution_decision_reason' => 'network_last_touch']);
+app(SupersedeConversionLeg::class)->execute($leg, 'engine_won', ['attribution_winner' => 'engine', 'attribution_decision_reason' => 'last_touch']);
 
 // Explicit fulfillment (standalone hosts)
 app(FulfillConversionLeg::class)->execute((string) $leg->getKey(), 'PAYOUT-REG-1');

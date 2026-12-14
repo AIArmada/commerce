@@ -106,7 +106,7 @@ final class ChromeSmokeSeeder extends Seeder
             'site_id' => $site->getKey(),
             'affiliate_id' => (string) $affiliate->getKey(),
             'link_code' => $link->link->slug ?? Str::random(16),
-            'idempotency_key' => 'leg:link:' . $link->getKey() . ':CHROME-LEG-001:purchase',
+            'idempotency_key' => \AIArmada\AffiliateNetwork\Data\CommercialEventIdentity::key((string) $site->getKey(), 'CHROME-LEG-001', 'purchase'),
             'revenue_minor' => 89900,
             'revenue_currency' => 'MYR',
             'commission_minor' => 13485,

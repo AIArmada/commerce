@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 
+use AIArmada\AffiliateNetwork\Data\CommercialEventIdentity;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\RestrictionContext;
 use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
@@ -54,7 +55,13 @@ final class PostConversionLeg
         ?string $channel = null,
         ?string $device = null,
     ): NetworkConversionLeg {
-        $idempotencyKey = $this->idempotencyKey($linkId, $couponId, $offerId, $externalReference, $eventType);
+        $siteId ??= $this->catalog->findOfferUnscoped($offerId)?->siteId;
+
+        if ($siteId === null) {
+            throw new InvalidArgumentException('A commercial conversion requires an existing merchant site.');
+        }
+
+        $idempotencyKey = CommercialEventIdentity::key($siteId, $externalReference, $eventType);
 
         $this->affiliateProfileGuard->assertCanWriteFor($affiliateId);
 
@@ -62,7 +69,7 @@ final class PostConversionLeg
 
         if ($existing instanceof NetworkConversionLeg) {
             $resolvedSiteId = $siteId ?? $this->catalog->findOfferUnscoped($offerId)?->siteId;
-            $this->assertReplayMatches($existing, $affiliateId, $offerId, $resolvedSiteId, $eventType, $revenueMinor, $currency);
+            $this->assertReplayMatches($existing, $affiliateId, $offerId, $resolvedSiteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode);
 
             return $existing;
         }
@@ -85,7 +92,7 @@ final class PostConversionLeg
                 $existing = $this->findByIdempotencyKey($idempotencyKey);
 
                 if ($existing instanceof NetworkConversionLeg) {
-                    $this->assertReplayMatches($existing, $affiliateId, $offerId, $resolvedSiteId, $eventType, $revenueMinor, $currency);
+                    $this->assertReplayMatches($existing, $affiliateId, $offerId, $resolvedSiteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode);
 
                     return $existing;
                 }
@@ -168,7 +175,7 @@ final class PostConversionLeg
             }
 
             $resolvedSiteId = $siteId ?? $this->catalog->findOfferUnscoped($offerId)?->siteId;
-            $this->assertReplayMatches($existing, $affiliateId, $offerId, $resolvedSiteId, $eventType, $revenueMinor, $currency);
+            $this->assertReplayMatches($existing, $affiliateId, $offerId, $resolvedSiteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode);
 
             return $existing;
         }
@@ -176,12 +183,14 @@ final class PostConversionLeg
         return $leg;
     }
 
-    private function assertReplayMatches(NetworkConversionLeg $existing, string $affiliateId, string $offerId, ?string $resolvedSiteId, string $eventType, int $revenueMinor, ?string $currency): void
+    private function assertReplayMatches(NetworkConversionLeg $existing, string $affiliateId, string $offerId, ?string $resolvedSiteId, string $eventType, int $revenueMinor, ?string $currency, ?string $linkId, ?string $couponCode): void
     {
         if ($existing->affiliate_id !== $affiliateId
             || $existing->offer_id !== $offerId
             || $existing->site_id !== $resolvedSiteId
             || $existing->event_type !== $eventType
+            || $existing->link_id !== $linkId
+            || $existing->coupon_code !== $couponCode
             || $existing->revenue_minor !== max(0, $revenueMinor)
             || $existing->revenue_currency !== ($currency === null ? null : mb_strtoupper($currency))) {
             throw new InvalidArgumentException('Conversion idempotency key is already bound to different terms.');
@@ -194,15 +203,6 @@ final class PostConversionLeg
             ->withoutGlobalScopes()
             ->where('idempotency_key', $idempotencyKey)
             ->first();
-    }
-
-    private function idempotencyKey(?string $linkId, ?string $couponId, string $offerId, string $externalReference, string $eventType): string
-    {
-        $prefix = $linkId !== null && $linkId !== ''
-            ? 'leg:link:' . $linkId
-            : ($couponId !== null && $couponId !== '' ? 'leg:coupon:' . $couponId : 'leg:offer:' . $offerId);
-
-        return $prefix . ':' . $externalReference . ':' . $eventType;
     }
 
     private function assertRestrictions(

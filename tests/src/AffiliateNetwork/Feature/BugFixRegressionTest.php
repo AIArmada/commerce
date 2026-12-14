@@ -199,7 +199,7 @@ describe('bug fix regressions', function (): void {
             ->toBe(['conversions' => 1, 'revenue_minor' => 15000]);
     });
 
-    test('distinct coupons on one site keep separate idempotency keys', function (): void {
+    test('distinct coupons cannot claim the same merchant commercial event', function (): void {
         $site = bugFixSite('coupon-key.example');
         $offer = bugFixOffer($site, ['rate_base_bp' => 1000]);
         $affiliate = bugFixAffiliate();
@@ -227,17 +227,11 @@ describe('bug fix regressions', function (): void {
 
         expect($first->getStatusCode())->toBe(200)
             ->and($first->getData(true)['duplicate'])->toBeFalse()
-            ->and($second->getStatusCode())->toBe(200)
-            ->and($second->getData(true)['duplicate'])->toBeFalse();
+            ->and($second->getStatusCode())->toBe(409);
 
-        $keys = NetworkConversionLeg::query()->pluck('idempotency_key')->all();
-
-        expect($keys)->toHaveCount(2)
-            ->and($keys)->toContain('leg:coupon:' . $couponA->id . ':COUPON-DUP-REF:purchase')
-            ->and($keys)->toContain('leg:coupon:' . $couponB->id . ':COUPON-DUP-REF:purchase');
-
-        expect(bugFixReport(array_merge($base, ['coupon_code' => 'SAVE10A']))->getData(true)['duplicate'])->toBeTrue()
-            ->and(bugFixReport(array_merge($base, ['coupon_code' => 'SAVE10B']))->getData(true)['duplicate'])->toBeTrue();
+        expect(NetworkConversionLeg::query()->count())->toBe(1)
+            ->and(bugFixReport(array_merge($base, ['coupon_code' => 'SAVE10A']))->getData(true)['duplicate'])->toBeTrue()
+            ->and(bugFixReport(array_merge($base, ['coupon_code' => 'SAVE10B']))->getStatusCode())->toBe(409);
     });
 
     test('merchant SDK parses actual controller responses and enforces report restrictions', function (): void {

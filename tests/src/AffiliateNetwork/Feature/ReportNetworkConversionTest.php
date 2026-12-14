@@ -147,7 +147,8 @@ describe('ReportNetworkConversionController', function (): void {
         $second = reportConversion($payload, 'site-secret');
         expect($second->getData(true)['duplicate'])->toBeTrue();
 
-        expect($link->fresh()->conversions)->toBe(1)
+        expect(reportConversion(array_merge($payload, ['revenue_minor' => 6000]), 'site-secret')->getStatusCode())->toBe(409)
+            ->and($link->fresh()->conversions)->toBe(1)
             ->and(AffiliateConversion::where('external_reference', 'ORDER-9')->count())->toBe(1);
     });
 
@@ -182,7 +183,8 @@ describe('ReportNetworkConversionController', function (): void {
             'site' => 'checkout-leg-duplicate.example',
             'link_code' => $link->link->slug,
             'external_reference' => $externalReference,
-            'revenue_minor' => 9999,
+            'revenue_minor' => (int) $finalized->revenue_minor,
+            'currency' => $finalized->revenue_currency,
             'engine_touch_at' => $clickedAt->subMinute()->toIso8601String(),
             'network_clicked_at' => $clickedAt->toIso8601String(),
         ], 'site-secret')->getData(true);
@@ -300,7 +302,7 @@ describe('ReportNetworkConversionController', function (): void {
             'site' => 'decision-redeliver.example',
             'link_code' => $link->link->slug,
             'external_reference' => 'ORDER-FIRST-DECISION',
-            'revenue_minor' => 9999,
+            'revenue_minor' => 2500,
             'engine_touch_at' => $networkClickedAt->addMinute()->toIso8601String(),
             'network_clicked_at' => $networkClickedAt->toIso8601String(),
         ], 'site-secret')->getData(true);
