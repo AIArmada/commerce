@@ -83,6 +83,11 @@ final readonly class UpdatePayoutStatus
                         throw new PayoutCompletionBlockedException('Payout reservation binding is missing or mismatched.');
                     }
 
+                    if ($locked->external_reference !== null && $operation?->provider_reference !== null
+                        && $locked->external_reference !== $operation->provider_reference) {
+                        throw new PayoutCompletionBlockedException('Payout provider references conflict.');
+                    }
+
                     $providerOutstanding = $operation !== null && in_array($operation->status, ['submitting', 'submitted', 'unknown', 'reversing'], true);
 
                     if (($providerOutstanding || $providerLease !== null)
@@ -194,8 +199,11 @@ final readonly class UpdatePayoutStatus
             throw new LogicException('Payout reservation operation is missing.');
         }
 
+        if ($status === 'completed' && $payout->settlement_confirmation_key !== null) {
+            $operation->provider_reference = $payout->external_reference;
+        }
+
         if (! $operation->forceFill([
-            'provider_reference' => $payout->external_reference ?? $operation->provider_reference,
             'status' => $status,
             'completed_at' => $at,
             'lease_expires_at' => null,

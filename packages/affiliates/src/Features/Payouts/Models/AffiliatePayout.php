@@ -261,7 +261,7 @@ class AffiliatePayout extends Model implements Auditable
 
         static::saving(function (self $payout): void {
             if ($payout->exists && $payout->getRawOriginal('settlement_confirmation_key') !== null
-                && $payout->isDirty(['settlement_confirmation_key', 'settlement_evidence'])) {
+                && $payout->isDirty(['settlement_confirmation_key', 'settlement_evidence', 'external_reference'])) {
                 throw new LogicException('Verified payout settlement evidence is immutable.');
             }
 

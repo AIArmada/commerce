@@ -839,6 +839,9 @@ test('verified native payout settlement records immutable evidence and rejects i
         ->and($conversion->fresh()->status->equals(PaidConversion::class))->toBeTrue()
         ->and(fn (): bool => $completed->forceFill(['settlement_confirmation_key' => null])->save())
         ->toThrow(LogicException::class, 'settlement evidence is immutable');
+
+    expect(fn (): bool => $completed->fresh()->update(['external_reference' => 'reassigned-reference']))
+        ->toThrow(LogicException::class, 'settlement evidence is immutable');
 });
 
 test('native settlement rejects proof of a stale obligation snapshot', function (): void {
@@ -894,3 +897,19 @@ test('manual completion refuses settlement evidence contradicting the reserved p
         ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue()
         ->and($operation->fresh()->provider_reference)->toBe('known-reference');
 });
+
+test('terminal status changes refuse contradictory stored provider references', function (string $status): void {
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+    $payout->update(['external_reference' => 'payout-reference']);
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+    $operation->update(['provider_reference' => 'operation-reference']);
+
+    expect(fn (): object => app(UpdatePayoutStatus::class)->handle($payout, $status))
+        ->toThrow(PayoutCompletionBlockedException::class, 'provider references conflict')
+        ->and($payout->fresh()->status->equals(PendingPayout::class))->toBeTrue()
+        ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue()
+        ->and($conversion->fresh()->affiliate_payout_id)->toBe($payout->id)
+        ->and($operation->fresh()->provider_reference)->toBe('operation-reference');
+})->with(['completed', 'failed', 'cancelled']);
