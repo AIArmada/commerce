@@ -13,6 +13,7 @@ use AIArmada\Affiliates\Features\Payouts\Queries\PayoutOperationQuery;
 use AIArmada\Affiliates\Features\Payouts\Queries\PayoutRequestQuery;
 use AIArmada\Affiliates\Features\Payouts\States\FailedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\ProcessingPayout;
+use AIArmada\Affiliates\Support\PayoutRouting;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -46,6 +47,10 @@ final readonly class ReverseStripePayout implements PayoutReversal
                 $operation = PayoutOperationQuery::forPayout($payout, $payout->owner)->lockForUpdate()->first();
 
                 if (! $operation instanceof AffiliatePayoutOperation) {
+                    return ['result' => false];
+                }
+
+                if ($operation->payer_reference !== $payout->payer_reference || $operation->provider_method_type !== 'stripe_connect' || $operation->provider_route_reference === null) {
                     return ['result' => false];
                 }
 
@@ -91,7 +96,7 @@ final readonly class ReverseStripePayout implements PayoutReversal
             return $claim['result'];
         }
 
-        $cancelled = $this->processors->make('stripe_connect')->cancel($claim['request']);
+        $cancelled = PayoutRouting::processor($claim['request'], $this->processors)->cancel($claim['request']);
 
         return $connection->transaction(function () use ($payoutId, $claim, $cancelled): bool {
             $payout = AffiliatePayout::query()->withoutOwnerScope()->lockForUpdate()->findOrFail($payoutId);
@@ -105,6 +110,10 @@ final readonly class ReverseStripePayout implements PayoutReversal
 
                 if ($operation->status === 'reversed') {
                     return true;
+                }
+
+                if ($operation->payer_reference !== $claim['request']->payerReference || $operation->provider_route_reference !== $claim['request']->providerRouteReference) {
+                    return false;
                 }
 
                 if ($operation->status !== 'reversing' || $operation->lease_expires_at?->toISOString() !== $claim['lease']) {

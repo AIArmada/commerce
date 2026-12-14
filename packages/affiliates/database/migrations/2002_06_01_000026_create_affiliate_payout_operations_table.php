@@ -20,6 +20,9 @@ return new class extends Migration
             $table->unsignedBigInteger('amount_minor');
             $table->string('currency', 3);
             $table->unsignedBigInteger('payout_sequence')->nullable();
+            $table->string('provider_method_type', 64)->nullable();
+            $table->string('provider_route_reference', 120)->nullable();
+            $table->string('provider_method_fingerprint', 64)->nullable();
             $table->string('provider_reference')->nullable()->index();
             $table->string('last_error_code', 64)->nullable();
             $table->timestampTz('claimed_at');

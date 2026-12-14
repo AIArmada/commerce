@@ -54,6 +54,10 @@ final readonly class ReconcilePayout implements PayoutReconciliation
             $operation = PayoutOperationQuery::forPayout($locked, $locked->owner)->lockForUpdate()->first();
 
             if ($operation instanceof AffiliatePayoutOperation) {
+                if ($operation->payer_reference !== $locked->payer_reference) {
+                    return false;
+                }
+
                 if (in_array($operation->status, ['submitting', 'submitted', 'unknown', 'reversing'], true)
                     && $operation->lease_expires_at?->isFuture()) {
                     return false;

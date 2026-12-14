@@ -20,6 +20,7 @@ use AIArmada\Affiliates\Features\Payouts\States\CompletedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\FailedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\PendingPayout;
 use AIArmada\Affiliates\Features\Payouts\States\ProcessingPayout;
+use AIArmada\Affiliates\Support\PayoutRouting;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -78,6 +79,10 @@ final readonly class ProcessAffiliatePayout
 
                     if (! $operation instanceof AffiliatePayoutOperation) {
                         return ['error' => PayoutResult::failure('The payout operation is missing.', 'MISSING_PAYOUT_OPERATION')];
+                    }
+
+                    if ($operation->payer_reference !== $locked->payer_reference) {
+                        return ['error' => PayoutResult::unknown('PAYOUT_PAYER_MISMATCH')];
                     }
 
                     if ($locked->external_reference !== null && $operation->provider_reference !== null
@@ -170,6 +175,18 @@ final readonly class ProcessAffiliatePayout
                         return ['error' => PayoutResult::failure('The payout is not processable.', 'PAYOUT_NOT_PROCESSABLE')];
                     }
 
+                    $methodType = $method->type->value;
+                    $fingerprint = hash('sha256', json_encode([$method->getKey(), $method->details], JSON_THROW_ON_ERROR));
+                    $route = PayoutRouting::route($locked->payer_reference, $methodType);
+
+                    if ($operation->provider_route_reference !== null) {
+                        if ($operation->provider_route_reference !== $route || $operation->provider_method_type !== $methodType || $operation->provider_method_fingerprint !== $fingerprint) {
+                            return ['error' => PayoutResult::unknown('PAYOUT_PROVIDER_ROUTE_CONFLICT')];
+                        }
+                    } elseif (in_array($operation->status, ['submitting', 'submitted', 'unknown'], true) || $operation->provider_reference !== null || $locked->external_reference !== null) {
+                        return ['error' => PayoutResult::unknown('PAYOUT_PROVIDER_ROUTE_MISSING')];
+                    }
+
                     $locked = $this->updatePayoutStatus->handle(
                         $locked,
                         ProcessingPayout::value(),
@@ -177,6 +194,9 @@ final readonly class ProcessAffiliatePayout
                     );
                     $operation->refresh();
                     if (! $operation->forceFill([
+                        'provider_method_type' => $methodType,
+                        'provider_route_reference' => $route,
+                        'provider_method_fingerprint' => $fingerprint,
                         'status' => in_array($operation->status, ['submitting', 'unknown', 'submitted'], true) ? $operation->status : 'submitting',
                         'lease_expires_at' => CarbonImmutable::now()->addMinutes(5),
                     ])->save()) {
@@ -200,7 +220,7 @@ final readonly class ProcessAffiliatePayout
 
             /** @var AffiliatePayout $claimedPayout */
             $claimedPayout = $claim['payout'];
-            $processor = $this->factory->make($claim['processor_type']);
+            $processor = PayoutRouting::processor($claim['request'], $this->factory);
             $knownReference = $claim['request']->externalReference;
 
             if ($claim['reconcile']) {
@@ -312,6 +332,10 @@ final readonly class ProcessAffiliatePayout
                 $operation = PayoutOperationQuery::forPayout($locked, $locked->owner)->lockForUpdate()->first();
 
                 if (! $operation instanceof AffiliatePayoutOperation) {
+                    return null;
+                }
+
+                if ($operation->payer_reference !== $locked->payer_reference) {
                     return null;
                 }
 

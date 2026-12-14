@@ -23,6 +23,9 @@ use LogicException;
  * @property int $amount_minor
  * @property string $currency
  * @property int|null $payout_sequence
+ * @property string|null $provider_method_type
+ * @property string|null $provider_route_reference
+ * @property string|null $provider_method_fingerprint
  * @property string|null $provider_reference
  * @property string|null $last_error_code
  * @property Carbon $claimed_at
@@ -52,6 +55,9 @@ final class AffiliatePayoutOperation extends Model
         'amount_minor',
         'currency',
         'payout_sequence',
+        'provider_method_type',
+        'provider_route_reference',
+        'provider_method_fingerprint',
         'provider_reference',
         'last_error_code',
         'claimed_at',
@@ -69,6 +75,12 @@ final class AffiliatePayoutOperation extends Model
         });
 
         static::updating(function (self $operation): void {
+            foreach (['provider_method_type', 'provider_route_reference', 'provider_method_fingerprint'] as $field) {
+                if ($operation->getRawOriginal($field) !== null && $operation->isDirty($field)) {
+                    throw new LogicException('Claimed payout provider routing is immutable.');
+                }
+            }
+
             if ($operation->isDirty('payer_reference')) {
                 throw new LogicException('Payout operation legal payer is immutable.');
             }
