@@ -83,7 +83,7 @@ final readonly class AdministerProgramParticipation implements ProgramParticipat
                 return $existing->id;
             }
 
-            return AffiliateProgramParticipationGrant::query()->create([
+            $grant = AffiliateProgramParticipationGrant::query()->create([
                 'program_id' => $programId,
                 'program_owner_type' => $program->owner_type,
                 'program_owner_id' => $program->owner_id,
@@ -94,7 +94,13 @@ final readonly class AdministerProgramParticipation implements ProgramParticipat
                 'agreement_reference' => $scope->agreementReference,
                 'operator_reference' => $scope->operatorReference,
                 'expires_at' => $expiresAt,
-            ])->id;
+            ]);
+
+            if (! $grant->exists) {
+                throw new RuntimeException('Program participation issuance was cancelled.');
+            }
+
+            return $grant->id;
         }, attempts: 3);
     }
 
