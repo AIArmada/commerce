@@ -310,3 +310,14 @@ Exact-head CI: [run 49218767908](https://github.com/AIArmada/commerce/actions/ru
 ## Fulfillment integrity follow-up — 2026-12-14
 
 #130 `66e2f5b3` removes caller-supplied fulfillment/adjustment/reversal metadata from posting and confirmation, requires persisted fulfillment state before adapters can reuse a receipt, clears stale outcome metadata on new fulfillment, and blocks fulfillment when the merchant site is missing or unverified. Added a regression for a forged receipt, including a direct adapter call with forged metadata. This does not certify provider payment or settle the payer, custody, delegated authorization, or mixed-operator acceptance criteria. Current exact-head verification: [run 49223511692](https://github.com/AIArmada/commerce/actions/runs/49223511692).
+
+
+### 2026-12-14 — explicit operator, managed eligibility and independent payment verification (#130)
+
+- `66e2f5b3`: [CI 49223511692](https://github.com/AIArmada/commerce/actions/runs/49223511692) completed successfully; this is predecessor evidence, not certification of subsequent heads.
+- `aee03625`: payout operator is selected on the commercial offer and frozen per financial obligation; adjustments and reversals inherit it. Integration installation does not select the operator. Missing selected integrations fail closed. Same-runtime mixed operator and immutable selection regressions were added.
+- `c0431053`: managed promotion issuance and active link/coupon resolution consult locked canonical program membership/profile eligibility; suspended membership denies prior promotion use. This does not yet consolidate minting, tracking storage or independently verified touch evidence.
+- `6c232ba2`, `b945b610`, `f215d936`: corrected operator-specific standalone reconciliation and host fulfillment test fixtures. Run 49225016996 passed static and all Dune jobs, but shards 3/8 failed on these fixtures and subsequent jobs were canceled. New-head proof is required.
+- `9c6f92b3`, `bf5d2db6`: independently verified merchant payment must match the statement/site/currency/positive gross commission and unique provider transaction. Pay-when-paid rejects status alone. Both Filament settlement entry points require a verifier; no default provider or live custody/payment activation. Test-only verifier is not real provider proof. Zero/negative statements need separate reconciliation policy. Production provider selection, authorization and actual payment verification remain open.
+
+Remaining: delegated cross-owner canonical membership enrollment; canonical managed promotion minting/lifecycle and verified touch evidence; cross-authority economic-event arbitration, payer-specific ledger/credit settlement and actual creator payout reconciliation; full Q13–Q15 mode/consumer evidence and RIZQ verified upstream pin; exact-head CI. Q09/Q10 legal/custody and deployed-data decisions remain explicitly external gates.
