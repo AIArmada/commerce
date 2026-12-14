@@ -107,9 +107,6 @@ final readonly class ManageProgramEnrollment implements ProgramEnrollment
         return $connection->transaction(function () use ($affiliateId, $programId, $connection): bool {
             $affiliate = app(AffiliateProfileReader::class)->lock($affiliateId, spl_object_id((new AffiliateProgramMembership)->getConnection()))
                 ?? throw new ModelNotFoundException('Affiliate not found.');
-            $program = $this->resolveProgram($programId);
-            $this->assertSharedConnection($program);
-
             $membership = AffiliateProgramMembership::query()
                 ->where('affiliate_id', $affiliateId)
                 ->where('program_id', $programId)
@@ -120,9 +117,13 @@ final readonly class ManageProgramEnrollment implements ProgramEnrollment
                 return false;
             }
 
+            if ($membership->participation_grant_id === null) {
+                $program = $this->resolveProgram($programId);
+                $this->assertSharedConnection($program);
+            }
+
             $membership->delete();
             $affiliateReferenceId = $affiliate->reference->id;
-            $programId = (string) $program->getKey();
             $membershipId = (string) $membership->getKey();
             $connection->afterCommit(fn () => $this->events->dispatch(new AffiliateProgramLeft($affiliateReferenceId, $programId, $membershipId)));
 

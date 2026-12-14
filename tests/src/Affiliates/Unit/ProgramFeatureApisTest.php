@@ -13,6 +13,8 @@ use AIArmada\Affiliates\Features\Programs\Api\MembershipReviewApi;
 use AIArmada\Affiliates\Features\Programs\Api\MerchantCatalog;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramEnrollment;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationAdministration;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramTierManagement;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
@@ -406,4 +408,57 @@ test('automatic tier processing promotes to the highest eligible level without d
     expect($tiers->processUpgrades($this->program->id))->toBe(1)
         ->and($tiers->processUpgrades($this->program->id))->toBe(0)
         ->and(app(ProgramMembershipReader::class)->find($this->affiliate->id, $this->program->id)->tierId)->toBe($silver->id);
+});
+
+test('cross-owner participation requires an exact merchant grant and preserves both owner boundaries', function (): void {
+    config()->set('affiliates.owner.enabled', true);
+    config()->set('affiliates.owner.include_global', false);
+    config()->set('affiliates.owner.auto_assign_on_create', true);
+
+    $creator = User::factory()->create();
+    $merchant = User::factory()->create();
+    $foreign = User::factory()->create();
+    $affiliate = OwnerContext::withOwner($creator, fn (): Affiliate => Affiliate::create([
+        'code' => 'GRANT-' . uniqid(),
+        'name' => 'Granted Creator',
+        'status' => Active::class,
+        'commission_type' => CommissionType::Percentage,
+        'commission_rate' => 1000,
+        'currency' => 'USD',
+    ]));
+    $program = OwnerContext::withOwner($merchant, fn (): AffiliateProgram => AffiliateProgram::create([
+        'name' => 'Delegated Merchant Program',
+        'status' => ProgramStatus::Active,
+        'visibility' => ProgramVisibility::Private,
+        'requires_approval' => true,
+        'commission_type' => CommissionType::Percentage,
+    ]));
+    $scope = new ProgramParticipationScope('merchant-site', 'commercial-offer', 'affiliate-ledger');
+    $grants = app(ProgramParticipationAdministration::class);
+    $enrollment = app(ProgramEnrollment::class);
+    $join = fn (ProgramParticipationScope $participation): MembershipRecord => OwnerContext::withOwner($creator, fn (): MembershipRecord => $enrollment->join($affiliate->id, $program->id, $participation));
+
+    expect(fn () => $join($scope))->toThrow(AuthorizationException::class)
+        ->and(fn () => OwnerContext::withOwner($foreign, fn (): string => $grants->issue($program->id, $affiliate->id, $scope)))->toThrow(AuthorizationException::class);
+
+    $grant = OwnerContext::withOwner($merchant, fn (): string => $grants->issue($program->id, $affiliate->id, $scope));
+
+    expect(OwnerContext::withOwner($merchant, fn (): string => $grants->issue($program->id, $affiliate->id, $scope)))->toBe($grant)
+        ->and(fn () => $join(new ProgramParticipationScope('foreign-site', 'commercial-offer', 'affiliate-ledger')))->toThrow(AuthorizationException::class)
+        ->and(fn () => $join(new ProgramParticipationScope('merchant-site', 'foreign-offer', 'affiliate-ledger')))->toThrow(AuthorizationException::class)
+        ->and(fn () => $join(new ProgramParticipationScope('merchant-site', 'commercial-offer', 'host-manual')))->toThrow(AuthorizationException::class);
+
+    $membership = $join($scope);
+    expect($membership->isPending())->toBeTrue()
+        ->and($join($scope)->id)->toBe($membership->id)
+        ->and(OwnerContext::withOwner($creator, fn (): bool => AffiliateProgram::query()->whereKey($program->id)->exists()))->toBeFalse()
+        ->and(fn () => OwnerContext::withOwner($creator, fn (): bool => AffiliateProgramMembership::query()->findOrFail($membership->id)->update(['status' => MembershipStatus::Approved])))->toThrow(AuthorizationException::class)
+        ->and(fn () => OwnerContext::withOwner($foreign, fn (): bool => $grants->review($grant, true)))->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+
+    expect(OwnerContext::withOwner($merchant, fn (): bool => $grants->review($grant, true)))->toBeTrue()
+        ->and($join($scope)->active)->toBeTrue()
+        ->and(OwnerContext::withOwner($merchant, fn (): bool => $grants->revoke($grant)))->toBeTrue()
+        ->and(OwnerContext::withOwner($merchant, fn (): bool => $grants->revoke($grant)))->toBeFalse()
+        ->and(fn () => $join($scope))->toThrow(AuthorizationException::class)
+        ->and(OwnerContext::withOwner($creator, fn (): bool => $enrollment->leave($affiliate->id, $program->id)))->toBeTrue();
 });

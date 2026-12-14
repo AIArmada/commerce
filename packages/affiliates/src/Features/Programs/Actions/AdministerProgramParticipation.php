@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Programs\Actions;
 
+use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReader;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationAdministration;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramParticipationGrant;
+use AIArmada\Affiliates\Features\Programs\Support\ProgramParticipationContext;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
@@ -109,6 +112,54 @@ final readonly class AdministerProgramParticipation implements ProgramParticipat
             }
 
             return true;
+        }, attempts: 3);
+    }
+
+    public function review(string $grantId, bool $approved, ?string $reviewedBy = null): bool
+    {
+        $connection = (new AffiliateProgramParticipationGrant)->getConnection();
+
+        if ($connection !== (new AffiliateProgram)->getConnection() || $connection !== (new AffiliateProgramMembership)->getConnection()) {
+            throw new LogicException('Program participation review requires a shared database connection.');
+        }
+
+        return $connection->transaction(function () use ($grantId, $approved, $reviewedBy, $connection): bool {
+            $preview = AffiliateProgramParticipationGrant::query()->findOrFail($grantId);
+            OwnerWriteGuard::findOrFailForOwner(AffiliateProgram::class, $preview->program_id);
+            $creator = OwnerContext::fromTypeAndIdOrFail($preview->affiliate_owner_type, $preview->affiliate_owner_id);
+            $affiliate = OwnerContext::withOwner($creator, fn () => app(AffiliateProfileReader::class)->lock($preview->affiliate_id, spl_object_id($connection)));
+
+            if ($affiliate === null || $affiliate->reference->ownerType !== $preview->affiliate_owner_type
+                || $affiliate->reference->ownerId !== $preview->affiliate_owner_id) {
+                throw new AuthorizationException('Program participation affiliate identity changed.');
+            }
+
+            $program = OwnerWriteGuard::findOrFailForOwner(AffiliateProgram::class, $preview->program_id, lockForUpdate: true);
+            $grant = AffiliateProgramParticipationGrant::query()->lockForUpdate()->findOrFail($grantId);
+
+            if ($grant->revoked_at !== null || ($grant->expires_at !== null && ! $grant->expires_at->isFuture())) {
+                throw new AuthorizationException('Program participation grant is no longer active.');
+            }
+
+            if ($approved && (! $program->isActive() || ! $affiliate->canBeAttributed)) {
+                throw new AuthorizationException('Only active program participation can be approved.');
+            }
+
+            return OwnerContext::withOwner($creator, function () use ($grant, $program, $affiliate, $approved, $reviewedBy): bool {
+                $membership = AffiliateProgramMembership::query()
+                    ->where('program_id', $grant->program_id)
+                    ->where('affiliate_id', $grant->affiliate_id)
+                    ->whereNotNull('participation_grant_id')
+                    ->lockForUpdate()->firstOrFail();
+
+                return app(ProgramParticipationContext::class)->within($grant, fn (): bool => app(ReviewProgramMembership::class)->transition(
+                    $membership,
+                    $affiliate,
+                    $program,
+                    $approved ? MembershipStatus::Approved : MembershipStatus::Rejected,
+                    $reviewedBy,
+                ));
+            });
         }, attempts: 3);
     }
 }
