@@ -89,7 +89,7 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
         $claim = $this->find($scopeReference, $claimId);
         $this->actor($scopeReference, 'read', $claim->claimant_reference);
 
-        return $this->events($claim)->orderBy('version')->get()->map(fn (ConversionEvidenceClaimEvent $event): ConversionEvidenceClaimRecord => $this->record($claim, $event))->values()->all();
+        return array_values($this->events($claim)->orderBy('version')->get()->map(fn (ConversionEvidenceClaimEvent $event): ConversionEvidenceClaimRecord => $this->record($claim, $event))->all());
     }
 
     public function transition(string $scopeReference, string $claimId, ConversionEvidenceClaimAction $action, string $actionReference, int $expectedVersion, ?string $evidenceReference = null, ?string $reasonCode = null, ?CarbonImmutable $appealDeadline = null): ConversionEvidenceClaimRecord
@@ -217,7 +217,6 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
             ConversionEvidenceClaimAction::ProvideEvidence => 'pending',
             ConversionEvidenceClaimAction::Corroborate => 'corroborated',
             ConversionEvidenceClaimAction::Reject => 'rejected',
-            ConversionEvidenceClaimAction::Appeal => throw new InvalidArgumentException('Invalid appeal transition.'),
         };
     }
 
@@ -337,6 +336,6 @@ final class ManageConversionEvidenceClaims implements ConversionEvidenceClaims
             throw new RuntimeException('Claim history requires a shared connection.');
         }
 
-        return $connection->transaction($callback, attempts: 3);
+        return $connection->transaction(fn (): ConversionEvidenceClaimRecord => $callback(), attempts: 3);
     }
 }
