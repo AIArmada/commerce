@@ -7,6 +7,7 @@ namespace AIArmada\Affiliates\Features\Attribution\Actions;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityClaims;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityConflict;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedServiceAuthorization;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventIdentity;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventPosting;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantInvoiceLine;
@@ -96,10 +97,31 @@ final class ClaimMerchantEventIdentity implements MerchantEventIdentityClaims
         $this->assertPostingTransaction($event, $route, $connectionIdentity);
         $this->assertClaimed($event);
 
-        OwnerContext::withOwner(null, static function () use ($event, $route): void {
+        $existing = OwnerContext::withOwner(null, static fn (): ?MerchantEventPosting => MerchantEventPosting::query()->where('commercial_key', self::commercialKey($event))->first());
+
+        if ($existing !== null) {
+            self::assertRoute($existing, $event, $route);
+
+            return;
+        }
+
+        $approvalHash = null;
+        if ($event->requiresServiceAuthorization()) {
+            $approval = app()->bound(VerifiedServiceAuthorization::class)
+                ? app(VerifiedServiceAuthorization::class)->approvalReference($event, $route)
+                : null;
+
+            if ($approval === null || $approval === '' || $approval !== mb_trim($approval) || mb_strlen($approval) > 191 || preg_match('/[\x00-\x1F\x7F]/', $approval) === 1) {
+                throw new MerchantEventIdentityConflict('Verified service posting requires explicit host eligibility approval.');
+            }
+
+            $approvalHash = hash('sha256', json_encode([$event->identityKey(), $event->identityTermsHash(), $route, $approval], JSON_THROW_ON_ERROR));
+        }
+
+        OwnerContext::withOwner(null, static function () use ($event, $route, $approvalHash): void {
             $posting = MerchantEventPosting::query()->firstOrCreate(
                 ['commercial_key' => self::commercialKey($event)],
-                ['identity_key' => $event->identityKey(), 'route' => $route],
+                ['identity_key' => $event->identityKey(), 'route' => $route, 'service_approval_hash' => $approvalHash],
             );
 
             self::assertRoute($posting, $event, $route);
@@ -138,7 +160,8 @@ final class ClaimMerchantEventIdentity implements MerchantEventIdentityClaims
 
     private static function assertRoute(?MerchantEventPosting $posting, VerifiedMerchantEvent $event, string $route): void
     {
-        if ($posting === null || ! $posting->exists || $posting->identity_key !== $event->identityKey() || $posting->route !== $route) {
+        if ($posting === null || ! $posting->exists || $posting->identity_key !== $event->identityKey() || $posting->route !== $route
+            || ($event->requiresServiceAuthorization() && $posting->service_approval_hash === null)) {
             throw new MerchantEventIdentityConflict('Verified commercial event has no matching financial posting route.');
         }
     }

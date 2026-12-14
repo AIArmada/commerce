@@ -336,3 +336,14 @@ For itemized paid invoices, deposits, installments and milestones, the merchant'
 
 Affiliates owns the durable allocation registry. A retry of the same verified provider event does not consume the basis twice; another provider event claiming the same line/payment allocation is rejected. Different payment allocations are permitted only within the verified line's cumulative eligible amount and currency. A provider must correlate aliases across its source systems to the same canonical merchant scope and references; the registry cannot infer economic identity from similar invoice numbers. Native whole-order checkout cannot supply invoice allocations through the remote event path. Corrections do not reopen previously claimed gross basis: verified reversal/adjustment remains a separate workflow. This is an evidence identity and cap guard, not approval of a commission, cash payment, or a standalone customer dispute workflow.
 
+
+## Managed service eligibility approval
+
+Managed paid-service events and independently verified invoice allocations
+also require the host's Affiliates VerifiedServiceAuthorization binding.
+The canonical authority binds the selected financial route to an explicit
+opaque eligibility approval. Payment evidence, site authentication and a
+customer claim do not establish permission to compensate a referral. A
+missing or denied approval prevents a new managed financial route; historical
+accepted replays and corrections retain their original authority. External
+program operators retain responsibility for their own legal authorization.

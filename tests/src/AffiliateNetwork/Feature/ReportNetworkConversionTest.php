@@ -31,6 +31,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\PromotionRedemptionVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedInvoiceAllocation;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantCorrection;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedServiceAuthorization;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedPromotionRedemption;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventPosting;
@@ -1119,6 +1120,15 @@ test('managed invoice installments preserve the independently verified allocatio
         'commission_evidence_reference' => null,
     ], 'site-secret');
 
+    $denied = $report('INVOICE-DEPOSIT', 3000);
+    expect($denied->getStatusCode())->toBe(409)
+        ->and(NetworkConversionLeg::query()->count())->toBe(0)
+        ->and(AffiliateConversion::query()->count())->toBe(0);
+
+    $approval = Mockery::mock(VerifiedServiceAuthorization::class);
+    $approval->shouldReceive('approvalReference')->with(Mockery::type(VerifiedMerchantEvent::class), 'network')->twice()->andReturn('approved-invoice-policy');
+    app()->instance(VerifiedServiceAuthorization::class, $approval);
+
     expect($report('INVOICE-DEPOSIT', 3000)->getStatusCode())->toBe(200)
         ->and($report('INVOICE-DEPOSIT', 3000)->getData(true)['duplicate'])->toBeTrue()
         ->and($report('INVOICE-ALIAS', 3000)->getStatusCode())->toBe(409)
@@ -1181,6 +1191,10 @@ test('mixed service evidence requires the independently resolved canonical winni
 
         expect($post)->toThrow(MerchantEventIdentityConflict::class)
             ->and(AffiliateConversion::query()->count())->toBe(0);
+
+        $approval = Mockery::mock(VerifiedServiceAuthorization::class);
+        $approval->shouldReceive('approvalReference')->with(Mockery::type(VerifiedMerchantEvent::class), $engineWins ? 'engine' : 'network')->once()->andReturn('approved-mixed-service-policy');
+        app()->instance(VerifiedServiceAuthorization::class, $approval);
 
         $response = reportConversion([
             'site' => $site->domain,

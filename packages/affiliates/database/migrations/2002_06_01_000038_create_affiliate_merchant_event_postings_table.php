@@ -15,6 +15,7 @@ return new class extends Migration
             $table->string('commercial_key', 64)->unique();
             $table->string('identity_key', 64)->unique();
             $table->string('route', 32);
+            $table->string('service_approval_hash', 64)->nullable();
             $table->timestampsTz();
         });
     }

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Contracts\MerchantLedger;
 use AIArmada\Affiliates\Data\ExternalConversion;
+use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimAccess;
+use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaimAction;
+use AIArmada\Affiliates\Features\Attribution\Api\ConversionEvidenceClaims;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantCorrectionEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityClaims;
@@ -11,6 +14,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityConflict;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedInvoiceAllocation;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantCorrection;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedServiceAuthorization;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventPosting;
 use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
@@ -70,8 +74,36 @@ test('standalone verified service posting calculates native program commission a
             engineAttributionId: $attribution->id,
         );
         $verifier = Mockery::mock(MerchantEventEvidenceVerifier::class);
-        $verifier->shouldReceive('verify')->with('merchant-1', 'payment-1', 'installment_paid')->twice()->andReturn($event);
+        $verifier->shouldReceive('verify')->with('merchant-1', 'payment-1', 'installment_paid')->times(5)->andReturn($event);
         app()->instance(MerchantEventEvidenceVerifier::class, $verifier);
+
+        $actor = 'customer';
+        $access = Mockery::mock(ConversionEvidenceClaimAccess::class);
+        $access->shouldReceive('actorReference')->andReturnUsing(function () use (&$actor): string {
+            return $actor;
+        });
+        app()->instance(ConversionEvidenceClaimAccess::class, $access);
+        $evidenceClaims = app(ConversionEvidenceClaims::class);
+        $deadline = CarbonImmutable::now()->addDay();
+        $claim = $evidenceClaims->submit('merchant-1', 'payment-1', 'installment_paid', 6000, 'MYR', 'receipt-1', 'claim-1', $deadline);
+        $actor = 'reviewer';
+        $resolved = $evidenceClaims->transition('merchant-1', $claim->id, ConversionEvidenceClaimAction::Corroborate, 'review-1', 1, reasonCode: 'verified', appealDeadline: $deadline);
+
+        expect($resolved->reportedMinor)->toBe(6000)
+            ->and($resolved->verifiedRevenueMinor)->toBe(4000)
+            ->and(AffiliateConversion::query()->count())->toBe(0)
+            ->and(fn () => $posting->postVerifiedService('merchant-1', 'payment-1', 'installment_paid'))->toThrow(MerchantEventIdentityConflict::class)
+            ->and(MerchantEventPosting::query()->count())->toBe(0);
+
+        $approval = Mockery::mock(VerifiedServiceAuthorization::class);
+        $approval->shouldReceive('approvalReference')->with($event, 'engine')->once()->andReturnNull();
+        app()->instance(VerifiedServiceAuthorization::class, $approval);
+        expect(fn () => $posting->postVerifiedService('merchant-1', 'payment-1', 'installment_paid'))->toThrow(MerchantEventIdentityConflict::class)
+            ->and(AffiliateConversion::query()->count())->toBe(0);
+
+        $approved = Mockery::mock(VerifiedServiceAuthorization::class);
+        $approved->shouldReceive('approvalReference')->with($event, 'engine')->once()->andReturn('approved-service-policy-1');
+        app()->instance(VerifiedServiceAuthorization::class, $approved);
 
         $first = $posting->postVerifiedService('merchant-1', 'payment-1', 'installment_paid');
         $program->update(['default_commission_rate_basis_points' => 9000]);
@@ -81,7 +113,8 @@ test('standalone verified service posting calculates native program commission a
             ->and($second->id)->toBe($first->id)
             ->and($second->commissionMinor)->toBe(600)
             ->and(AffiliateConversion::query()->count())->toBe(1)
-            ->and(MerchantEventPosting::query()->sole()->route)->toBe('engine');
+            ->and(MerchantEventPosting::query()->sole()->route)->toBe('engine')
+            ->and(MerchantEventPosting::query()->sole()->service_approval_hash)->toBeString();
 
         $connection = (new AffiliateConversion)->getConnection();
         expect(fn () => $connection->transaction(fn () => app(MerchantEventIdentityClaims::class)->bindPosting($event, 'network', spl_object_id($connection))))->toThrow(MerchantEventIdentityConflict::class)

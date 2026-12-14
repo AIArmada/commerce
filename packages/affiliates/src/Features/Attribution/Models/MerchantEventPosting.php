@@ -13,12 +13,13 @@ use LogicException;
  * @property string $commercial_key
  * @property string $identity_key
  * @property string $route
+ * @property string|null $service_approval_hash
  */
 final class MerchantEventPosting extends Model
 {
     use HasUuids;
 
-    protected $fillable = ['commercial_key', 'identity_key', 'route'];
+    protected $fillable = ['commercial_key', 'identity_key', 'route', 'service_approval_hash'];
 
     public function getTable(): string
     {

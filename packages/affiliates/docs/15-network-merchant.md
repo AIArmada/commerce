@@ -135,3 +135,21 @@ Verified service refunds use `correctVerifiedService(scope, externalReference, e
 The independent correction verifier claims a globally unique correction identity and original commercial reference in the Affiliates authority. Both engine and managed Network corrections require the exact original winning route. A caller-supplied correction DTO cannot authorize a new managed adjustment or reversal without the matching independent claim.
 
 Customer account and merchant review interfaces can page through `listOwn(scope, afterId, limit)` and `listForScope(scope, afterId, limit)`. The host access binding must explicitly authorize `list_own` or `list_scope` (the latter is a merchant/reviewer-wide scope permission); each returned claim also requires `read` authorization. Use the last returned claim ID as the next cursor. The page limit is 1–100, and owner and merchant scope always remain exact. Claim submission and new transitions dispatch `AIArmada\\Affiliates\\Events\\ConversionEvidenceClaimChanged` after commit, with only owner, scope, claim ID, version, action and status. Exact retries do not dispatch another event. Hosts can subscribe for authenticated merchant/customer notification and use `(claimId, version)` as their delivery idempotency key. The immutable history supports reconciliation; this event alone is not a durable notification outbox. No address or receipt content is inferred or sent by the package.
+
+### Service and regulated-program eligibility
+
+Before a new verified service or invoice-allocation event binds a financial
+route, the canonical Affiliates authority requires a host-bound
+VerifiedServiceAuthorization approvalReference for the exact independently
+verified event and selected route. Missing, denied or invalid approvals fail
+closed; verifying a payment or corroborating a customer claim does not
+satisfy this requirement. The host must resolve the program, merchant scope,
+industry, jurisdiction, licensing, permitted compensation and disclosure
+from trusted records, default-deny unknown or regulated programs (including
+patient and legal-client referrals) and return an opaque, durable approval
+reference only after qualified approval. The policy must use local approved
+records, not external I/O in the acceptance transaction. The accepted route
+stores a hash bound to event terms, route and approval. Exact historical
+replays and refunds retain original authority; they do not create new
+eligibility. No reward or voucher workaround, real legal approval, or
+provider configuration is supplied by the package.
