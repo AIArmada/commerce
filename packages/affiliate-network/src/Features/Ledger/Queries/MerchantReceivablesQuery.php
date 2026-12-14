@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Ledger\Queries;
 
-use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
 use AIArmada\AffiliateNetwork\Features\Ledger\Api\MerchantReceivables;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
@@ -31,10 +30,9 @@ final class MerchantReceivablesQuery implements MerchantReceivables
         $rows = NetworkConversionLeg::query()
             ->withoutOwnerScope()
             ->whereHas('site')
-            ->where('status', LegStatus::Posted)
+            ->billable()
             ->whereNull('statement_id')
-            ->where(static fn ($query) => $query->whereNull('parent_leg_id')->orWhereNotNull('adjustment_sequence'))
-            ->selectRaw('site_id, commission_currency, COUNT(CASE WHEN parent_leg_id IS NULL THEN 1 END) as legs, SUM(commission_minor) as commission_minor, SUM(fee_minor) as fee_minor, SUM(payout_minor) as payout_minor')
+            ->selectRaw('site_id, commission_currency, COUNT(CASE WHEN parent_leg_id IS NULL THEN 1 END) as legs, SUM(COALESCE(statement_credit_commission_minor, commission_minor)) as commission_minor, SUM(COALESCE(statement_credit_fee_minor, fee_minor)) as fee_minor, SUM(COALESCE(statement_credit_payout_minor, payout_minor)) as payout_minor')
             ->groupBy('site_id', 'commission_currency')
             ->get();
 

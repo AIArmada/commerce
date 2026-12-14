@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Console;
 
-use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
@@ -38,11 +37,9 @@ final class GenerateMerchantStatementsCommand extends Command
 
         $leg = new NetworkConversionLeg;
         $site = new $siteModel;
-        $groups = $leg->getConnection()->table($leg->getTable() . ' as legs')
+        $groups = $leg->getConnection()->query()->fromSub(NetworkConversionLeg::query()->withoutGlobalScopes()->billable()->toBase(), 'legs')
             ->join($site->getTable() . ' as sites', 'sites.id', '=', 'legs.site_id')
-            ->where('legs.status', LegStatus::Posted->value)
             ->whereNull('legs.statement_id')
-            ->where(static fn ($query) => $query->whereNull('legs.parent_leg_id')->orWhereNotNull('legs.adjustment_sequence'))
             ->whereBetween('legs.occurred_at', [$periodStart, $periodEnd])
             ->select(['legs.site_id', 'legs.commission_currency', 'sites.owner_type', 'sites.owner_id'])
             ->distinct()

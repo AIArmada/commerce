@@ -96,6 +96,21 @@ final class ReverseConversionLeg
                 }
             }
 
+            $statementCredit = null;
+
+            foreach ([$locked, ...$adjustments] as $source) {
+                if (! $source->statement_recognized && $source->statement_id === null) {
+                    continue;
+                }
+
+                $statementCredit ??= ['revenue' => 0, 'commission' => 0, 'fee' => 0, 'payout' => 0];
+                $statementCredit['revenue'] -= $source->revenue_minor;
+                $statementCredit['commission'] -= $source->commission_minor;
+                $statementCredit['fee'] -= $source->fee_minor;
+                $statementCredit['payout'] -= $source->payout_minor;
+                $source->statement_recognized = true;
+            }
+
             foreach ($adjustments as $adjustment) {
                 if (! $adjustment->forceFill(['status' => LegStatus::Reversed])->save()) {
                     throw new RuntimeException('Conversion adjustment reversal was cancelled.');
@@ -130,6 +145,10 @@ final class ReverseConversionLeg
                 'fee_minor' => -$netFee,
                 'fee_bp' => $locked->fee_bp,
                 'payout_minor' => -$netPayout,
+                'statement_credit_revenue_minor' => $statementCredit['revenue'] ?? null,
+                'statement_credit_commission_minor' => $statementCredit['commission'] ?? null,
+                'statement_credit_fee_minor' => $statementCredit['fee'] ?? null,
+                'statement_credit_payout_minor' => $statementCredit['payout'] ?? null,
                 'tier_rate_bp' => $locked->tier_rate_bp,
                 'tier_min_volume_minor' => $locked->tier_min_volume_minor,
                 'external_reference' => $locked->external_reference,

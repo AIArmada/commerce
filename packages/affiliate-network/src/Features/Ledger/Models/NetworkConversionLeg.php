@@ -13,6 +13,7 @@ use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
 use AIArmada\CommerceSupport\Concerns\HasCommerceAudit;
 use AIArmada\CommerceSupport\Concerns\LogsCommerceActivity;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -59,6 +60,11 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property string|null $sub_id_2
  * @property string|null $sub_id_3
  * @property string|null $statement_id
+ * @property bool $statement_recognized
+ * @property int|null $statement_credit_revenue_minor
+ * @property int|null $statement_credit_commission_minor
+ * @property int|null $statement_credit_fee_minor
+ * @property int|null $statement_credit_payout_minor
  * @property array<string, mixed>|null $metadata
  * @property CarbonImmutable|null $locks_at
  * @property CarbonImmutable|null $locked_at
@@ -100,7 +106,7 @@ class NetworkConversionLeg extends Model implements Auditable
         return NetworkConversionLegFactory::new();
     }
 
-    protected $attributes = ['payout_operator' => 'host-manual'];
+    protected $attributes = ['payout_operator' => 'host-manual', 'statement_recognized' => false];
 
     protected $fillable = [
         'link_id',
@@ -140,6 +146,10 @@ class NetworkConversionLeg extends Model implements Auditable
         'sub_id_2',
         'sub_id_3',
         'statement_id',
+        'statement_credit_revenue_minor',
+        'statement_credit_commission_minor',
+        'statement_credit_fee_minor',
+        'statement_credit_payout_minor',
         'metadata',
         'locks_at',
         'locked_at',
@@ -174,6 +184,12 @@ class NetworkConversionLeg extends Model implements Auditable
     protected static function booted(): void
     {
         static::updating(function (self $leg): void {
+            if ($leg->isDirty(['statement_credit_revenue_minor', 'statement_credit_commission_minor', 'statement_credit_fee_minor', 'statement_credit_payout_minor'])
+                || ($leg->getOriginal('statement_recognized') && ! $leg->statement_recognized)
+                || ($leg->getOriginal('statement_recognized') && $leg->isDirty(['site_id', 'revenue_minor', 'revenue_currency', 'commission_minor', 'commission_currency', 'fee_minor', 'payout_minor', 'parent_leg_id', 'adjustment_sequence', 'occurred_at']))) {
+                throw new LogicException('Recognized merchant statement amounts are immutable.');
+            }
+
             $originalMetadata = $leg->getOriginal('metadata');
 
             if (($originalMetadata['source_event_evidence'] ?? null) !== ($leg->metadata['source_event_evidence'] ?? null)
@@ -199,6 +215,11 @@ class NetworkConversionLeg extends Model implements Auditable
     {
         return [
             'adjustment_sequence' => 'integer',
+            'statement_recognized' => 'boolean',
+            'statement_credit_revenue_minor' => 'integer',
+            'statement_credit_commission_minor' => 'integer',
+            'statement_credit_fee_minor' => 'integer',
+            'statement_credit_payout_minor' => 'integer',
             'revenue_minor' => 'integer',
             'commission_minor' => 'integer',
             'fee_minor' => 'integer',
@@ -218,6 +239,21 @@ class NetworkConversionLeg extends Model implements Auditable
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
+    public function scopeBillable(Builder $query): Builder
+    {
+        return $query->where(static fn (Builder $legs): Builder => $legs
+            ->where(static fn (Builder $originals): Builder => $originals
+                ->where(static fn (Builder $status): Builder => $status->where('status', LegStatus::Posted)
+                    ->orWhere(static fn (Builder $recognized): Builder => $recognized->where('status', LegStatus::Reversed)->where('statement_recognized', true)))
+                ->where(static fn (Builder $kind): Builder => $kind->whereNull('parent_leg_id')->orWhereNotNull('adjustment_sequence')))
+            ->orWhere(static fn (Builder $credits): Builder => $credits->where('status', LegStatus::Reversed)->whereNotNull('parent_leg_id')
+                ->whereNull('adjustment_sequence')->whereNotNull('statement_credit_commission_minor')));
     }
 
     public function paysOut(): bool

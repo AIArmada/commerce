@@ -55,6 +55,11 @@ return new class extends Migration
             $table->string('sub_id_2')->nullable();
             $table->string('sub_id_3')->nullable();
             $table->foreignUuid('statement_id')->nullable()->index();
+            $table->boolean('statement_recognized')->default(false);
+            $table->bigInteger('statement_credit_revenue_minor')->nullable();
+            $table->bigInteger('statement_credit_commission_minor')->nullable();
+            $table->bigInteger('statement_credit_fee_minor')->nullable();
+            $table->bigInteger('statement_credit_payout_minor')->nullable();
             $table->jsonb('metadata')->nullable();
             $table->timestampTz('locks_at')->nullable()->index();
             $table->timestampTz('locked_at')->nullable();

@@ -20,6 +20,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordNetworkConversion;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
+use AIArmada\AffiliateNetwork\Features\Ledger\Api\MerchantReceivables;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\LedgerReconciliationQuery;
@@ -306,6 +307,72 @@ describe('network ledger bridge', function (): void {
             ->toThrow(RuntimeException::class, 'Pay-when-paid')
             ->and($leg->fresh()->fulfilled_at)->toBeNull()
             ->and(AffiliateConversion::query()->where('external_reference', 'BRIDGE-CURRENCY-GATE')->count())->toBe(0);
+    });
+
+    test('reversals credit exactly the recognized merchant amounts without billing unrecognized reductions', function (): void {
+        $this->offer->forceFill(['network_fee_bp' => 2000])->save();
+        $leg = recordBridgeConversion($this->link, 10000, 'USD', 'BILLED-REVERSAL');
+        $generate = fn () => app(GenerateMerchantStatement::class)->execute(
+            (string) $this->site->getKey(),
+            'USD',
+            CarbonImmutable::now()->subDay(),
+            CarbonImmutable::now()->addDay(),
+        );
+        $invoice = $generate();
+        app(IssueMerchantStatement::class)->execute($invoice->id);
+
+        $adjustment = app(AdjustConversionLeg::class)->execute($leg->id, 'BEFORE-CREDIT', -4000, 'partial refund', newCommissionMinor: 600, commissionEvidenceReference: 'CREDIT-EVIDENCE');
+        $reversal = app(ReverseConversionLeg::class)->execute($leg->id, 'full refund');
+
+        expect($reversal->commission_minor)->toBe(-600)
+            ->and($reversal->statement_credit_commission_minor)->toBe(-1000)
+            ->and($reversal->statement_credit_fee_minor)->toBe(-200)
+            ->and($reversal->statement_credit_payout_minor)->toBe(-800)
+            ->and($adjustment->fresh()->statement_recognized)->toBeFalse()
+            ->and($invoice->fresh()->commission_minor)->toBe(1000);
+
+        $receivables = app(MerchantReceivables::class)->execute();
+
+        expect($receivables['unbilled'][$this->site->id . '|USD']['commission_minor'])->toBe(-1000)
+            ->and($receivables['outstanding'][$this->site->id . '|USD']['commission_minor'])->toBe(1000);
+
+        $credit = $generate();
+
+        expect($credit->commission_minor)->toBe(-1000)
+            ->and($credit->fee_minor)->toBe(-200)
+            ->and($credit->payout_minor)->toBe(-800)
+            ->and($credit->gross_revenue_minor)->toBe(-10000)
+            ->and($credit->leg_count)->toBe(0)
+            ->and($generate()->commission_minor)->toBe(0);
+
+        app(VoidMerchantStatement::class)->execute($invoice->id);
+        app(VoidMerchantStatement::class)->execute($credit->id);
+        $rebilled = $generate();
+
+        expect($rebilled->commission_minor)->toBe(0)
+            ->and($rebilled->fee_minor)->toBe(0)
+            ->and($rebilled->payout_minor)->toBe(0)
+            ->and($leg->fresh()->statement_id)->toBe($rebilled->id)
+            ->and($reversal->fresh()->statement_id)->toBe($rebilled->id)
+            ->and($adjustment->fresh()->statement_id)->toBeNull();
+    });
+
+    test('a reversal before statement recognition creates no merchant credit or charge', function (): void {
+        $leg = recordBridgeConversion($this->link, 10000, 'USD', 'UNBILLED-REVERSAL');
+        $reversal = app(ReverseConversionLeg::class)->execute($leg->id, 'full refund');
+
+        $statement = app(GenerateMerchantStatement::class)->execute(
+            (string) $this->site->getKey(),
+            'USD',
+            CarbonImmutable::now()->subDay(),
+            CarbonImmutable::now()->addDay(),
+        );
+
+        expect($reversal->statement_credit_commission_minor)->toBeNull()
+            ->and($statement->commission_minor)->toBe(0)
+            ->and($statement->leg_count)->toBe(0)
+            ->and($leg->fresh()->statement_id)->toBeNull()
+            ->and($reversal->fresh()->statement_id)->toBeNull();
     });
 
     test('statement transitions roll back cancelled persistence and emit issuance only once', function (): void {
