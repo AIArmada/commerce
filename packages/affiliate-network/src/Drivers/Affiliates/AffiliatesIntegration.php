@@ -7,6 +7,7 @@ namespace AIArmada\AffiliateNetwork\Drivers\Affiliates;
 use AIArmada\AffiliateNetwork\AffiliateNetworkServiceProvider;
 use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\ManagedProgramCommission;
+use AIArmada\AffiliateNetwork\Contracts\ManagedProgramEnrollment;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
@@ -20,6 +21,7 @@ use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionRegistration;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Affiliates\Features\Programs\Api\MerchantCatalog;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramEnrollment;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\Cart\Runtime\CartManagerInterface;
@@ -32,7 +34,7 @@ final class AffiliatesIntegration
 {
     public static function register(Application $app): void
     {
-        foreach ([MerchantIdentity::class, MerchantLedger::class, MerchantCatalog::class, AffiliateAccessGuard::class, AffiliateProfileReader::class, OrderCommissionRegistration::class, CommissionRuleCalculation::class, ProgramMembershipReader::class, ProgramReferenceReader::class] as $contract) {
+        foreach ([MerchantIdentity::class, MerchantLedger::class, MerchantCatalog::class, AffiliateAccessGuard::class, AffiliateProfileReader::class, OrderCommissionRegistration::class, CommissionRuleCalculation::class, ProgramEnrollment::class, ProgramMembershipReader::class, ProgramReferenceReader::class] as $contract) {
             if (! interface_exists($contract) || ! $app->bound($contract)) {
                 throw AffiliatesNotInstalled::forFeature('explicit Affiliates integration');
             }
@@ -49,6 +51,7 @@ final class AffiliatesIntegration
         $app->bind(AffiliateIdentityResolver::class, AffiliatesIdentityDriver::class);
         $app->bind(NetworkLedger::class, AffiliatesLedgerDriver::class);
         $app->bind(ManagedProgramCommission::class, AffiliateManagedProgramCommission::class);
+        $app->bind(ManagedProgramEnrollment::class, AffiliateManagedProgramEnrollment::class);
         $app->bind(ProgramAttributionAuthority::class, AffiliateProgramAttributionAuthority::class);
         $app->bind(AffiliateNetworkServiceProvider::LOCAL_READER_KEY, AffiliatesCatalogDriver::class);
         $app->tag([NetworkAffiliateRemovalGuard::class], AffiliateRemovalGuard::class);

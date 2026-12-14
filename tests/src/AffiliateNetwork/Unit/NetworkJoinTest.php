@@ -14,8 +14,12 @@ use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApplyToOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApproveApplication;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Queries\ApplicationStatusQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\Affiliates\Enums\MembershipStatus;
+use AIArmada\Affiliates\Enums\ProgramStatus;
+use AIArmada\Affiliates\Enums\ProgramVisibility;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -130,6 +134,34 @@ describe('network identity join', function (): void {
 
         expect($posted)->toBeNull()
             ->and(AffiliateConversion::query()->exists())->toBeFalse();
+    });
+
+    test('managed application enrolls in the canonical program without overriding its approval policy', function (): void {
+        [$offer] = networkJoinFixtures('join-managed.example');
+        $affiliate = createTestAffiliate();
+        $program = AffiliateProgram::create([
+            'name' => 'Managed enrollment',
+            'status' => ProgramStatus::Active,
+            'visibility' => ProgramVisibility::Public,
+            'requires_approval' => true,
+            'commission_type' => 'percentage',
+            'default_commission_rate_basis_points' => 1000,
+        ]);
+        $offer->update(['managed_program_id' => $program->getKey(), 'requires_approval' => false]);
+
+        $apply = app(ApplyToOffer::class);
+        $application = $apply->execute($offer->id, (string) $affiliate->getKey());
+        $membership = AffiliateProgramMembership::query()->sole();
+
+        expect($application->status)->toBe(ApplicationStatus::Approved)
+            ->and($membership->affiliate_id)->toBe($affiliate->getKey())
+            ->and($membership->program_id)->toBe($program->getKey())
+            ->and($membership->status)->toBe(MembershipStatus::Pending);
+
+        $membership->update(['status' => MembershipStatus::Suspended]);
+        expect($apply->execute($offer->id, (string) $affiliate->getKey())->getKey())->toBe($application->getKey())
+            ->and(AffiliateProgramMembership::query()->count())->toBe(1)
+            ->and($membership->fresh()->status)->toBe(MembershipStatus::Suspended);
     });
 
     test('existing merchant affiliates keep applying with their affiliate id', function (): void {

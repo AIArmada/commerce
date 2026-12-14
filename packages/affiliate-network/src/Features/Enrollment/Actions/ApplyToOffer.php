@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Features\Enrollment\Actions;
 
 use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
+use AIArmada\AffiliateNetwork\Contracts\ManagedProgramEnrollment;
 use AIArmada\AffiliateNetwork\Data\ApplicationStatus;
 use AIArmada\AffiliateNetwork\Data\OfferStatus;
 use AIArmada\AffiliateNetwork\Data\OfferVisibility;
 use AIArmada\AffiliateNetwork\Data\RestrictionContext;
 use AIArmada\AffiliateNetwork\Events\ApplicationApproved;
 use AIArmada\AffiliateNetwork\Events\ApplicationSubmitted;
+use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Exceptions\ApplicationAlreadySubmittedException;
 use AIArmada\AffiliateNetwork\Exceptions\RestrictionViolatedException;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
@@ -88,7 +90,7 @@ final class ApplyToOffer
         return $connection->transaction(function () use ($offer, $site, $affiliateId, $reason, $invitationToken, $connection, $owner, $affiliateOwner): AffiliateOfferApplication {
             OwnerContext::withOwner($affiliateOwner, fn () => $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection)));
 
-            return OwnerContext::withOwner($owner, function () use ($offer, $site, $affiliateId, $reason, $invitationToken, $connection): AffiliateOfferApplication {
+            return OwnerContext::withOwner($owner, function () use ($offer, $site, $affiliateId, $reason, $invitationToken, $connection, $affiliateOwner): AffiliateOfferApplication {
                 $invitation = $this->activeInvitation($offer, $affiliateId, $invitationToken);
 
                 if ($invitationToken !== null && $invitationToken !== '' && $invitation === null) {
@@ -103,7 +105,7 @@ final class ApplyToOffer
                     $invitation->update(['accepted_at' => CarbonImmutable::now()]);
                 }
 
-                return $connection->transaction(function () use ($offer, $site, $affiliateId, $reason, $invitation, $connection): AffiliateOfferApplication {
+                return $connection->transaction(function () use ($offer, $site, $affiliateId, $reason, $invitation, $connection, $affiliateOwner): AffiliateOfferApplication {
                     $existing = AffiliateOfferApplication::query()
                         ->where('offer_id', $offer->id)
                         ->where('affiliate_id', $affiliateId)
@@ -123,6 +125,8 @@ final class ApplyToOffer
                                 throw ApplicationAlreadySubmittedException::forOffer($offer->id);
                             }
 
+                            $this->joinManagedProgram($offer, $site, $affiliateId, $affiliateOwner, spl_object_id($connection));
+
                             $existing->update([
                                 'status' => ApplicationStatus::Pending,
                                 'reason' => $reason,
@@ -140,6 +144,8 @@ final class ApplyToOffer
 
                         return $existing;
                     }
+
+                    $this->joinManagedProgram($offer, $site, $affiliateId, $affiliateOwner, spl_object_id($connection));
 
                     $autoApprove = ! $offer->requiresApproval
                         || (bool) config('affiliate-network.applications.auto_approve', false)
@@ -206,6 +212,40 @@ final class ApplyToOffer
             'ownerType' => $site->ownerType,
             'ownerId' => $site->ownerId,
         ];
+    }
+
+    private function joinManagedProgram(OfferRecord $offer, SiteRecord $site, string $affiliateId, ?Model $affiliateOwner, int $connectionIdentity): void
+    {
+        $lockedOffer = $this->catalog->lockOfferUnscoped($offer->id, $connectionIdentity);
+        $lockedSite = $this->sites->lockSiteUnscoped($site->id, $connectionIdentity);
+
+        if ($lockedOffer === null || $lockedSite === null
+            || $lockedOffer->status !== OfferStatus::Published
+            || ! $lockedSite->isVerified()
+            || $lockedOffer->siteId !== $site->id
+            || $lockedOffer->managedProgramId !== $offer->managedProgramId
+            || $lockedSite->ownerType !== $site->ownerType
+            || (string) $lockedSite->ownerId !== (string) $site->ownerId
+            || $lockedOffer->visibility !== $offer->visibility
+            || $lockedOffer->requiresApproval !== $offer->requiresApproval) {
+            throw new RuntimeException('Offer or merchant scope changed during enrollment.');
+        }
+
+        if ($lockedOffer->managedProgramId === null) {
+            return;
+        }
+
+        if (! app()->bound(ManagedProgramEnrollment::class)) {
+            throw AffiliatesNotInstalled::forFeature('managed program enrollment');
+        }
+
+        OwnerContext::withOwner($affiliateOwner, fn () => app(ManagedProgramEnrollment::class)->join(
+            $lockedOffer->managedProgramId,
+            $affiliateId,
+            $lockedSite->ownerType,
+            $lockedSite->ownerId,
+            $connectionIdentity,
+        ));
     }
 
     private function activeInvitation(OfferRecord $offer, string $affiliateId, ?string $token): ?AffiliateOfferInvitation
