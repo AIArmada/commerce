@@ -64,7 +64,10 @@ final readonly class AffiliateManagedPromotionCodes implements ManagedPromotionC
     public function revoke(string $id, string $affiliateId, string $programId, string $siteId, int $connectionIdentity): void
     {
         $this->access->assertConnection($connectionIdentity);
-        $this->codes->revoke($id, $affiliateId, $programId, $siteId);
+        $identity = $this->identities->find($affiliateId) ?? throw new ModelNotFoundException('Promotion affiliate not found.');
+        $owner = OwnerContext::fromTypeAndIdOrFail($identity->ownerType, $identity->ownerId);
+
+        OwnerContext::withOwner($owner, fn () => $this->codes->revoke($id, $affiliateId, $programId, $siteId));
     }
 
     public function verifyRedemption(string $siteId, string $evidenceReference): ?VerifiedManagedRedemption

@@ -13,6 +13,7 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Platform\AffiliateProfileGuard;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 
@@ -122,7 +123,8 @@ final class AssignOfferCoupon
                 throw new RuntimeException('Coupon code is already assigned for this site.');
             }
 
-            $coupon = AffiliateOfferCoupon::create([
+            $merchant = OwnerContext::fromTypeAndIdOrFail($lockedSite->ownerType, $lockedSite->ownerId);
+            $coupon = OwnerContext::withOwner($merchant, fn (): AffiliateOfferCoupon => AffiliateOfferCoupon::create([
                 'offer_id' => $offer->id,
                 'site_id' => $offer->siteId,
                 'affiliate_id' => $affiliateId,
@@ -133,7 +135,7 @@ final class AssignOfferCoupon
                 'starts_at' => $startsAt,
                 'ends_at' => $endsAt,
                 'metadata' => $metadata,
-            ]);
+            ]));
 
             if (! $coupon->exists) {
                 throw new RuntimeException('Offer coupon persistence was cancelled.');

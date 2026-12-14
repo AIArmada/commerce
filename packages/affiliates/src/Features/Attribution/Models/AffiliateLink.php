@@ -84,6 +84,7 @@ class AffiliateLink extends Model implements Auditable
         return [
             'affiliate_id',
             'program_id',
+            'participation_grant_id',
             'destination_url',
             'tracking_url',
             'short_url',

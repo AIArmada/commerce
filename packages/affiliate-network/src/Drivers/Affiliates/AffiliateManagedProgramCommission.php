@@ -28,7 +28,7 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
 
     public function assertProgram(string $programId, ?string $ownerType, string | int | null $ownerId, int $connectionIdentity): void
     {
-        if (! $this->programs->existsForOwner($programId, $ownerType, $ownerId, $connectionIdentity)) {
+        if (($ownerType === null) !== ($ownerId === null) || ! $this->programs->existsForOwner($programId, $ownerType, $ownerId, $connectionIdentity)) {
             throw new InvalidArgumentException('The managed affiliate program does not belong to the merchant scope.');
         }
     }
@@ -43,7 +43,7 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
 
         $this->assertProgram($programId, $ownerType, $ownerId, $connectionIdentity);
 
-        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled
+        if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled && $ownerType !== null && $ownerId !== null
             && ($profile->reference->ownerType !== $ownerType || $profile->reference->ownerId !== ($ownerId === null ? null : (string) $ownerId))) {
             $eligible = $this->participation->lockEligible($affiliateId, $programId, new ProgramParticipationScope($siteId, $offerId, $operatorReference), $occurredAt, $connectionIdentity);
 

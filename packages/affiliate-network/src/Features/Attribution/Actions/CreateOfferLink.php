@@ -111,6 +111,10 @@ final class CreateOfferLink
                 'metadata' => $options['metadata'] ?? null,
             ]);
 
+            if (! $offerLink->exists) {
+                throw new RuntimeException('Offer tracking link creation was cancelled.');
+            }
+
             $link = $this->createTrackedLink($offerLink, $offer, $affiliateId, $targetUrl, $options, $verifiedHost, $grantId);
 
             if (! $offerLink->forceFill(['link_id' => $link->getKey()])->save()) {

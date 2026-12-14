@@ -8,9 +8,10 @@ use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\ManagedProgramCommission;
 use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionCodes;
 use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionLinks;
-use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
@@ -21,7 +22,7 @@ use InvalidArgumentException;
 
 final readonly class ManagedPromotionEligibility
 {
-    public function __construct(private CatalogApi $catalog, private SitesApi $sites, private AffiliateIdentityResolver $identities) {}
+    public function __construct(private CatalogApi $catalog, private SitesApi $sites, private AffiliateIdentityResolver $identities, private EnrollmentApi $enrollments) {}
 
     public function allows(string $offerId, string $affiliateId, ?string $trackingLinkId = null, ?string $publicLinkId = null): bool
     {
@@ -64,11 +65,16 @@ final readonly class ManagedPromotionEligibility
             $connection = (new AffiliateOfferLink)->getConnection();
 
             return OwnerContext::withOwner($owner, fn (): bool => $connection->transaction(function () use ($offer, $affiliateId, $connection, $check): bool {
+                $this->identities->lockForWrite($affiliateId, spl_object_id($connection));
                 $lockedOffer = $this->catalog->lockOfferUnscoped($offer->id, spl_object_id($connection));
                 $site = $this->sites->lockSiteUnscoped($offer->siteId, spl_object_id($connection));
                 if ($site === null || ! $site->isVerified() || $lockedOffer === null
                     || $lockedOffer->siteId !== $site->id || $lockedOffer->managedProgramId !== $offer->managedProgramId
                     || $lockedOffer->payoutOperator !== $offer->payoutOperator || ! $lockedOffer->isActiveAt(CarbonImmutable::now())) {
+                    return false;
+                }
+
+                if (! $this->enrollments->allowsPromotionUnscoped($lockedOffer, $affiliateId, spl_object_id($connection))) {
                     return false;
                 }
 

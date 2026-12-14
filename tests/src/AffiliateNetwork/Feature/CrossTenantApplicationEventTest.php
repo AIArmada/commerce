@@ -13,15 +13,29 @@ use AIArmada\AffiliateNetwork\Events\ApplicationSubmitted;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
 use AIArmada\AffiliateNetwork\Events\OfferCreated;
 use AIArmada\AffiliateNetwork\Events\OfferUpdated;
+use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
+use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
+use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RevokeOfferCoupon;
+use AIArmada\AffiliateNetwork\Features\Attribution\Queries\ResolveOfferCouponQuery;
+use AIArmada\AffiliateNetwork\Features\Attribution\Queries\ResolveOfferLinkQuery;
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\CreateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApplyToOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Enums\ProgramStatus;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliatePromotionCode;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateRemoval;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationAdministration;
+use AIArmada\Affiliates\Features\Programs\Api\ProgramParticipationScope;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 
@@ -170,5 +184,104 @@ describe('cross-tenant application flow', function (): void {
         expect($event->leg)->toBe($snapshot)
             ->and($event->counterRevenueMinor)->toBe(10000)
             ->and($event->currency)->toBe('MYR');
+    });
+});
+
+test('managed promotion assets retain the issuing grant across merchant and creator scopes', function (): void {
+    config([
+        'affiliate-network.owner.enabled' => true,
+        'affiliate-network.owner.include_global' => false,
+        'affiliates.owner.enabled' => true,
+        'affiliates.owner.include_global' => false,
+        'affiliates.owner.auto_assign_on_create' => true,
+    ]);
+
+    $merchant = User::factory()->create();
+    $creator = User::factory()->create();
+    $affiliate = OwnerContext::withOwner($creator, fn (): Affiliate => Affiliate::forceCreate([
+        'code' => 'PROMO-' . uniqid(),
+        'name' => 'Delegated promotion creator',
+        'status' => 'active',
+        'commission_type' => 'percentage',
+        'commission_rate' => 1000,
+        'currency' => 'MYR',
+        'owner_type' => $creator->getMorphClass(),
+        'owner_id' => (string) $creator->getKey(),
+    ]));
+
+    [$site, $program, $offer, $otherOffer] = OwnerContext::withOwner($merchant, function () use ($merchant): array {
+        $site = AffiliateSite::factory()->verified()->forOwner($merchant)->create(['domain' => 'delegated-promotion.example']);
+        $program = AffiliateProgram::create([
+            'name' => 'Merchant promotion program',
+            'status' => ProgramStatus::Active,
+            'commission_type' => CommissionType::Percentage,
+            'default_commission_rate_basis_points' => 1000,
+            'currency' => 'MYR',
+            'requires_approval' => false,
+            'visibility' => 'public',
+        ]);
+        $attributes = ['managed_program_id' => $program->id, 'currency' => 'MYR', 'payout_operator' => PayoutOperator::AffiliateLedger];
+        $offer = AffiliateOffer::factory()->published()->autoApprove()->forSite($site)->create($attributes);
+        $otherOffer = AffiliateOffer::factory()->published()->autoApprove()->forSite($site)->create($attributes);
+
+        return [$site, $program, $offer, $otherOffer];
+    });
+
+    $grants = app(ProgramParticipationAdministration::class);
+    $scope = new ProgramParticipationScope($site->id, $offer->id, $offer->payout_operator->value);
+    $otherScope = new ProgramParticipationScope($site->id, $otherOffer->id, $otherOffer->payout_operator->value);
+    $issue = fn (ProgramParticipationScope $participation): string => OwnerContext::withOwner($merchant, fn (): string => $grants->issue($program->id, $affiliate->id, $participation));
+
+    OwnerContext::withOwner($creator, function () use ($offer, $affiliate): void {
+        expect(fn () => app(ApplyToOffer::class)->execute($offer->id, $affiliate->id))->toThrow(AuthorizationException::class);
+    });
+
+    $grant = $issue($scope);
+    $otherGrant = $issue($otherScope);
+
+    [$link, $coupon, $pass, $otherLink] = OwnerContext::withOwner($creator, function () use ($offer, $otherOffer, $affiliate, $grant, $otherGrant, $program): array {
+        app(ApplyToOffer::class)->execute($offer->id, $affiliate->id);
+        app(ApplyToOffer::class)->execute($otherOffer->id, $affiliate->id);
+        $link = app(CreateOfferLink::class)->execute($offer->id, $affiliate->id);
+        $coupon = app(AssignOfferCoupon::class)->execute($offer->id, $affiliate->id, 'DELEGATED10');
+        $pass = app(AssignOfferCoupon::class)->issuePass($offer->id, $affiliate->id, CarbonImmutable::now()->addHour());
+        $otherLink = app(CreateOfferLink::class)->execute($otherOffer->id, $affiliate->id);
+
+        expect(AffiliateLink::query()->findOrFail($link->canonical_tracking_link_id)->participation_grant_id)->toBe($grant)
+            ->and(AffiliateLink::query()->findOrFail($otherLink->canonical_tracking_link_id)->participation_grant_id)->toBe($otherGrant)
+            ->and(AffiliatePromotionCode::query()->findOrFail($coupon->canonical_promotion_code_id)->participation_grant_id)->toBe($grant)
+            ->and(AffiliatePromotionCode::query()->findOrFail($pass->canonical_promotion_code_id)->participation_grant_id)->toBe($grant)
+            ->and(AffiliateProgram::query()->whereKey($program->id)->exists())->toBeFalse();
+
+        return [$link, $coupon, $pass, $otherLink];
+    });
+
+    $links = app(ResolveOfferLinkQuery::class);
+    $coupons = app(ResolveOfferCouponQuery::class);
+    $slug = $link->link->slug;
+    $otherSlug = $otherLink->link->slug;
+
+    expect($links->bySlugUnscoped($slug, true)?->id)->toBe($link->id)
+        ->and($coupons->forSite($site->id, $coupon->code)?->id)->toBe($coupon->id)
+        ->and($coupons->forSite($site->id, $pass->code)?->id)->toBe($pass->id);
+
+    expect(OwnerContext::withOwner($merchant, fn (): bool => $grants->revoke($grant)))->toBeTrue()
+        ->and($links->bySlugUnscoped($slug, true))->toBeNull()
+        ->and($coupons->forSite($site->id, $coupon->code))->toBeNull()
+        ->and($coupons->forSite($site->id, $pass->code))->toBeNull()
+        ->and($links->bySlugUnscoped($otherSlug, true)?->id)->toBe($otherLink->id);
+
+    $replacementGrant = $issue($scope);
+    expect($replacementGrant)->not->toBe($grant)
+        ->and($links->bySlugUnscoped($slug, true))->toBeNull()
+        ->and($coupons->forSite($site->id, $coupon->code))->toBeNull();
+
+    $replacement = OwnerContext::withOwner($creator, fn () => app(CreateOfferLink::class)->execute($offer->id, $affiliate->id));
+
+    expect($links->bySlugUnscoped($replacement->link->slug, true)?->id)->toBe($replacement->id);
+
+    OwnerContext::withOwner($merchant, fn () => app(RevokeOfferCoupon::class)->execute($coupon->id));
+    OwnerContext::withOwner($creator, function () use ($coupon): void {
+        expect(AffiliatePromotionCode::query()->findOrFail($coupon->canonical_promotion_code_id)->revoked_at)->not->toBeNull();
     });
 });

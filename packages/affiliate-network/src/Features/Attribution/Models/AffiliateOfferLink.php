@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use LogicException;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
@@ -114,6 +115,16 @@ class AffiliateOfferLink extends Model implements Auditable
     public function site(): BelongsTo
     {
         return $this->belongsTo(RelatedModelResolver::resolve('site'), 'site_id');
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(function (self $link): void {
+            if ($link->getOriginal('canonical_tracking_link_id') !== null
+                && $link->isDirty(['canonical_tracking_link_id', 'link_id', 'affiliate_id', 'offer_id', 'site_id'])) {
+                throw new LogicException('An issued managed offer link cannot change its canonical identity.');
+            }
+        });
     }
 
     protected function casts(): array
