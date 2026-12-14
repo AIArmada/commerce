@@ -154,7 +154,7 @@ final readonly class AdministerProgramParticipation implements ProgramParticipat
                 $membership = AffiliateProgramMembership::query()
                     ->where('program_id', $grant->program_id)
                     ->where('affiliate_id', $grant->affiliate_id)
-                    ->whereNotNull('participation_grant_id')
+                    ->where('participation_grant_id', $grant->id)
                     ->lockForUpdate()->firstOrFail();
 
                 return app(ProgramParticipationContext::class)->within($grant, fn (): bool => app(ReviewProgramMembership::class)->transition(
