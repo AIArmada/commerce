@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Drivers\Affiliates\NetworkOrderCommissionPipeline;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
@@ -16,7 +17,6 @@ use AIArmada\Affiliates\AffiliatesServiceProvider;
 use AIArmada\Affiliates\Features\Attribution\Api\CartAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Conversions\Actions\RecordAffiliateConversion;
-use AIArmada\AffiliateNetwork\Drivers\Affiliates\NetworkOrderCommissionPipeline;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionPipeline;
 use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RunOrderCommissionPipeline;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;

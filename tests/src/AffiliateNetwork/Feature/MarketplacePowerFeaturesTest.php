@@ -31,6 +31,8 @@ use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Attribution\Api\PromotionCodeAdministration;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliatePromotionCode;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Commerce\Tests\Fixtures\Models\User;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 
@@ -449,4 +451,23 @@ describe('power feature: linkless promo-code attribution', function (): void {
             'DUP10',
         ))->toThrow(RuntimeException::class);
     });
+});
+
+test('a merchant can assign a coupon to an independently owned creator only for its own offer', function (): void {
+    config(['affiliate-network.owner.enabled' => true, 'affiliates.owner.enabled' => true]);
+    $merchant = User::factory()->create();
+    $creator = User::factory()->create();
+    $stranger = User::factory()->create();
+    $offer = OwnerContext::withOwner($merchant, fn (): AffiliateOffer => marketplaceOffer(['requires_approval' => false]));
+    $affiliate = OwnerContext::withOwner($creator, fn (): Affiliate => marketplaceAffiliate());
+
+    expect(fn () => OwnerContext::withOwner($stranger, fn () => app(AssignOfferCoupon::class)->execute($offer->id, $affiliate->id, 'DENIED')))
+        ->toThrow(RuntimeException::class);
+
+    $coupon = OwnerContext::withOwner($merchant, fn (): AffiliateOfferCoupon => app(AssignOfferCoupon::class)->execute($offer->id, $affiliate->id, 'AUTHORIZED'));
+
+    expect($coupon->affiliate_id)->toBe($affiliate->id)
+        ->and($coupon->offer_id)->toBe($offer->id)
+        ->and(OwnerContext::withOwner($merchant, fn (): int => AffiliateOfferCoupon::query()->count()))->toBe(1)
+        ->and(OwnerContext::withOwner($stranger, fn (): int => AffiliateOfferCoupon::query()->count()))->toBe(0);
 });

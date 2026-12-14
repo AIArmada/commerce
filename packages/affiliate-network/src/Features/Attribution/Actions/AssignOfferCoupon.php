@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Attribution\Actions;
 
+use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\ManagedProgramCommission;
 use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionCodes;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
@@ -14,6 +15,7 @@ use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\AffiliateNetwork\Platform\AffiliateProfileGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 
@@ -24,6 +26,7 @@ final class AssignOfferCoupon
         private readonly SitesApi $sites,
         private readonly EnrollmentApi $enrollments,
         private readonly AffiliateProfileGuard $affiliateProfileGuard,
+        private readonly AffiliateIdentityResolver $identities,
     ) {}
 
     /** @param array<string, mixed>|null $metadata */
@@ -69,9 +72,21 @@ final class AssignOfferCoupon
             throw new RuntimeException('Affiliate is not approved for this offer.');
         }
 
+        $site = $this->sites->findByIdUnscoped($offer->siteId);
+        $scope = OwnerScopeConfigFactory::fromConfig('affiliate-network.owner');
+        $caller = OwnerContext::resolveConfigured($scope);
+
+        if ($scope->enabled) {
+            OwnerContext::assertResolvedOrExplicitGlobal($caller);
+        }
+
+        $merchantAssignment = $scope->enabled && ! $singleUse && $caller !== null && $site !== null
+            && $site->ownerType === $caller->getMorphClass()
+            && (string) $site->ownerId === (string) $caller->getKey();
+
         $connection = (new AffiliateOfferCoupon)->getConnection();
 
-        return $connection->transaction(function () use ($offer, $affiliateId, $normalized, $startsAt, $endsAt, $metadata, $singleUse, $connection): AffiliateOfferCoupon {
+        $issue = fn (): AffiliateOfferCoupon => $connection->transaction(function () use ($offer, $affiliateId, $normalized, $startsAt, $endsAt, $metadata, $singleUse, $connection, $merchantAssignment, $site): AffiliateOfferCoupon {
             $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
 
             $lockedOffer = $this->catalog->lockOfferUnscoped($offer->id, spl_object_id($connection));
@@ -79,6 +94,7 @@ final class AssignOfferCoupon
 
             if ($lockedOffer === null || $lockedSite === null || ! $lockedSite->isVerified()
                 || $lockedOffer->siteId !== $lockedSite->id || $lockedOffer->managedProgramId !== $offer->managedProgramId
+                || ($merchantAssignment && ($lockedSite->ownerType !== $site?->ownerType || (string) $lockedSite->ownerId !== (string) $site?->ownerId))
                 || ! $lockedOffer->isActiveAt(CarbonImmutable::now())) {
                 throw new RuntimeException('Promotion offer or site changed during issuance.');
             }
@@ -143,5 +159,14 @@ final class AssignOfferCoupon
 
             return $coupon;
         });
+
+        if (! $merchantAssignment) {
+            return $issue();
+        }
+
+        $identity = $this->identities->find($affiliateId) ?? throw new RuntimeException('Affiliate identity is unavailable.');
+        $creator = OwnerContext::fromTypeAndIdOrFail($identity->ownerType, $identity->ownerId);
+
+        return OwnerContext::withOwner($creator, $issue);
     }
 }
