@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
+
+use AIArmada\AffiliateNetwork\Contracts\ManagedProgramCommission;
+use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
+use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
+use AIArmada\AffiliateNetwork\Features\Sites\Api\SiteRecord;
+use Carbon\CarbonImmutable;
+
+final readonly class ResolveManagedCommission
+{
+    public function __construct(private EnrollmentApi $enrollments) {}
+
+    /** @return array{commission: int, feeBp: int, fee: int, payout: int} */
+    public function execute(OfferRecord $offer, SiteRecord $site, string $affiliateId, int $revenueMinor, string $currency, string $eventType, CarbonImmutable $occurredAt, bool $commit, int $connectionIdentity): array
+    {
+        if (! app()->bound(ManagedProgramCommission::class)) {
+            throw AffiliatesNotInstalled::forFeature('managed program commission');
+        }
+
+        $commission = app(ManagedProgramCommission::class)->resolve($offer, $site, $affiliateId, $revenueMinor, $currency, $eventType, $occurredAt, $commit, $connectionIdentity);
+        $deal = $this->enrollments->activeDealFor($offer->id, $affiliateId, $occurredAt);
+        $feeBp = max(0, min(10000, $deal?->networkFeeBp ?? $offer->networkFeeBp ?? (int) config('affiliate-network.fees.default_bp', 0)));
+        $fee = min($commission, (int) round($commission * $feeBp / 10000));
+
+        return ['commission' => $commission, 'feeBp' => $feeBp, 'fee' => $fee, 'payout' => $commission - $fee];
+    }
+}

@@ -57,7 +57,8 @@ it('syncs a program catalog for a site by domain', function (): void {
     $offer = AffiliateOffer::query()->where('site_id', $site->getKey())->first();
 
     expect($offer)->not->toBeNull()
-        ->and($offer->external_program_id)->toBe((string) $program->getKey())
+        ->and($offer->managed_program_id)->toBe((string) $program->getKey())
+        ->and($offer->external_program_id)->toBeNull()
         ->and($offer->subject_key)->toBe('SYNC-A')
         ->and($site->fresh()->sync_status)->toBe(SiteSyncStatus::Ok);
 });
@@ -89,7 +90,8 @@ it('syncs inside the site owner context when owner scoping is enabled', function
     $siteRow = AffiliateSite::withoutOwnerScope()->whereKey($site->getKey())->first();
 
     expect($offer)->not->toBeNull()
-        ->and($offer->external_program_id)->toBe((string) $program->getKey())
+        ->and($offer->managed_program_id)->toBe((string) $program->getKey())
+        ->and($offer->external_program_id)->toBeNull()
         ->and($siteRow->sync_status)->toBe(SiteSyncStatus::Ok);
 });
 

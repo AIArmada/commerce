@@ -27,6 +27,7 @@ final class PostConversionLeg
         private readonly EnrollmentApi $enrollments,
         private readonly AffiliateProfileGuard $affiliateProfileGuard,
         private readonly ReserveConversionFunding $funding,
+        private readonly ResolveManagedCommission $managed,
     ) {}
 
     /**
@@ -98,19 +99,42 @@ final class PostConversionLeg
                 $pricingCurrency = $this->pricingCurrency($offer, $site?->budgetCurrency);
                 $resolvedCurrency = mb_strtoupper((string) ($currency ?? $pricingCurrency ?? config('affiliate-network.currency.default', 'MYR')));
 
-                [$commission, $feeBp, $tierRateBp, $tierMinVolume] = $this->resolveCommission(
-                    $offer,
-                    $affiliateId,
-                    max(0, $revenueMinor),
-                    $resolvedCurrency,
-                    $pricingCurrency,
-                    $eventType,
-                    $occurredAt,
-                    $metadata,
-                );
+                if ($offer->managedProgramId !== null) {
+                    if ($site === null) {
+                        throw new InvalidArgumentException('Managed conversion requires a merchant site.');
+                    }
 
-                $fee = min($commission, (int) round($commission * $feeBp / 10000));
-                $payout = $commission - $fee;
+                    $allocation = $this->managed->execute(
+                        $offer,
+                        $site,
+                        $affiliateId,
+                        max(0, $revenueMinor),
+                        $resolvedCurrency,
+                        $eventType,
+                        $occurredAt,
+                        in_array($status, [LegStatus::Pending, LegStatus::Posted], true),
+                        spl_object_id($connection),
+                    );
+                    $commission = $allocation['commission'];
+                    $feeBp = $allocation['feeBp'];
+                    $fee = $allocation['fee'];
+                    $payout = $allocation['payout'];
+                    $tierRateBp = $tierMinVolume = null;
+                } else {
+                    [$commission, $feeBp, $tierRateBp, $tierMinVolume] = $this->resolveCommission(
+                        $offer,
+                        $affiliateId,
+                        max(0, $revenueMinor),
+                        $resolvedCurrency,
+                        $pricingCurrency,
+                        $eventType,
+                        $occurredAt,
+                        $metadata,
+                    );
+
+                    $fee = min($commission, (int) round($commission * $feeBp / 10000));
+                    $payout = $commission - $fee;
+                }
 
                 [$effectiveStatus, $locksAt, $lockedAt] = $this->lockingWindow($status, $offer, $site?->defaultLockingDays, $occurredAt);
 

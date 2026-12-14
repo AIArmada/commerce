@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\Affiliates\Features\Programs\Queries;
 
+use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramCommissionTerms;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
@@ -11,6 +12,7 @@ use AIArmada\CommerceSupport\Support\LikeSearch;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
@@ -20,7 +22,7 @@ use RuntimeException;
 
 final readonly class ProgramReferenceQuery implements ProgramReferenceReader
 {
-    public function commissionTerms(string $id, int $connectionIdentity): ProgramCommissionTerms
+    public function commissionTerms(string $id, int $connectionIdentity, ?CarbonImmutable $at = null): ProgramCommissionTerms
     {
         $connection = (new AffiliateProgram)->getConnection();
         $this->assertSharedConnection($connectionIdentity);
@@ -35,7 +37,16 @@ final readonly class ProgramReferenceQuery implements ProgramReferenceReader
 
         $program = AffiliateProgram::query()->sharedLock()->findOrFail($id);
 
-        return new ProgramCommissionTerms($program->commission_type, $program->default_commission_rate_basis_points);
+        $at ??= CarbonImmutable::now();
+
+        return new ProgramCommissionTerms(
+            $program->commission_type,
+            $program->default_commission_rate_basis_points,
+            mb_strtoupper((string) ($program->getAttribute('currency') ?? config('affiliates.currency.default', 'MYR'))),
+            $program->status === ProgramStatus::Active
+                && ($program->starts_at === null || $program->starts_at->lessThanOrEqualTo($at))
+                && ($program->ends_at === null || $program->ends_at->greaterThanOrEqualTo($at)),
+        );
     }
 
     public function assertReadable(string $id): void

@@ -60,6 +60,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property int|null $per_affiliate_conversion_cap
  * @property int|null $monthly_payout_cap_minor
  * @property int|null $total_payout_cap_minor
+ * @property string|null $managed_program_id
  * @property string|null $external_program_id
  * @property string|null $subject_type
  * @property string|null $subject_key
@@ -133,6 +134,7 @@ class AffiliateOffer extends Model implements Auditable
         'ends_at',
         'published_at',
         'archived_at',
+        'managed_program_id',
         'external_program_id',
         'subject_type',
         'subject_key',
@@ -423,6 +425,7 @@ class AffiliateOffer extends Model implements Auditable
             perAffiliateConversionCap: $this->per_affiliate_conversion_cap,
             monthlyPayoutCapMinor: $this->monthly_payout_cap_minor,
             totalPayoutCapMinor: $this->total_payout_cap_minor,
+            managedProgramId: $this->managed_program_id,
             externalProgramId: $this->external_program_id,
             subjectType: $this->subject_type,
             subjectKey: $this->subject_key,

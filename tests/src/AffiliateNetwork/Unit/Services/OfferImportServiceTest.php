@@ -18,6 +18,7 @@ use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionRule;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
 
 beforeEach(function (): void {
     $this->site = AffiliateSite::factory()->verified()->create([
@@ -62,7 +63,8 @@ describe('SyncSiteOffers', function (): void {
         expect($offer->rate_base_bp)->toBe(2000);
         expect($offer->rate_fixed_minor)->toBeNull();
         expect($offer->subject_key)->toBe('WIDGET-1');
-        expect($offer->external_program_id)->toBe((string) $this->program->getKey());
+        expect($offer->managed_program_id)->toBe((string) $this->program->getKey());
+        expect($offer->external_program_id)->toBeNull();
         expect($offer->source_checksum)->not->toBeNull();
 
         $second = $this->importer->execute($this->site->toRecord(), (string) $this->program->getKey());
@@ -198,7 +200,7 @@ describe('SyncSiteOffers', function (): void {
 
         $this->importer->execute($this->site->toRecord(), (string) $this->program->getKey());
 
-        $manual = AffiliateOffer::query()->where('site_id', $this->site->getKey())->whereNull('external_program_id')->first();
+        $manual = AffiliateOffer::query()->where('site_id', $this->site->getKey())->whereNull('managed_program_id')->whereNull('external_program_id')->first();
         expect($manual->rate_base_bp)->toBe(500);
     });
 
@@ -245,10 +247,10 @@ describe('SyncSiteOffers', function (): void {
         expect(AffiliateOffer::query()->where('site_id', $site->getKey())->where('subject_key', 'REMOTE-1')->exists())->toBeTrue();
     });
 
-    test('sync holds operator-overridden rates and unlock re-applies catalog rates', function (): void {
-        $rule = AffiliateCommissionRule::create([
+    test('managed offers cannot override canonical commission terms', function (): void {
+        AffiliateCommissionRule::create([
             'program_id' => $this->program->getKey(),
-            'name' => 'Lock rule',
+            'name' => 'Managed rule',
             'rule_type' => CommissionRuleType::Product,
             'priority' => 90,
             'conditions' => ['product_id' => ['in' => ['LOCK-1']]],
@@ -258,32 +260,12 @@ describe('SyncSiteOffers', function (): void {
         ]);
 
         $this->importer->execute($this->site->toRecord(), (string) $this->program->getKey());
+        $offer = AffiliateOffer::query()->where('site_id', $this->site->getKey())->firstOrFail();
 
-        $offer = AffiliateOffer::query()->where('site_id', $this->site->getKey())->first();
-        expect($offer->source)->toBe(OfferSource::Mirrored);
-
-        app(UpdateOffer::class)->execute($offer, ['rate_base_bp' => 3000]);
-        expect($offer->fresh()->source)->toBe(OfferSource::Manual);
-
-        $rule->update(['commission_value' => 2500]);
-        $held = $this->importer->execute($this->site->toRecord(), (string) $this->program->getKey());
-
-        expect($held['locked'])->toBe(1);
-        expect($held['updated'])->toBe(0);
-        expect($offer->fresh()->rate_base_bp)->toBe(3000);
-        expect($offer->fresh()->source)->toBe(OfferSource::Manual);
-
-        $again = $this->importer->execute($this->site->toRecord(), (string) $this->program->getKey());
-        expect($again['locked'])->toBe(0);
-        expect($again['skipped'])->toBe(1);
-
-        $offer->fresh()->update(['source' => OfferSource::Mirrored]);
-        $rule->update(['commission_value' => 3500]);
-        $released = $this->importer->execute($this->site->toRecord(), (string) $this->program->getKey());
-
-        expect($released['updated'])->toBe(1);
-        expect($offer->fresh()->rate_base_bp)->toBe(3500);
-        expect($offer->fresh()->source)->toBe(OfferSource::Mirrored);
+        expect(fn () => app(UpdateOffer::class)->execute($offer, ['rate_base_bp' => 3000]))
+            ->toThrow(ValidationException::class)
+            ->and($offer->fresh()->rate_base_bp)->toBe(1000)
+            ->and($offer->fresh()->source)->toBe(OfferSource::Mirrored);
     });
 
     test('sync never silently unlocks a manual offer when rates agree', function (): void {

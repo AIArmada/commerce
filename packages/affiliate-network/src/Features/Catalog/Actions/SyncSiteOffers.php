@@ -55,7 +55,7 @@ final class SyncSiteOffers
         $created = $updated = $skipped = $locked = $failed = 0;
         $maxSubjects = max(1, (int) config('affiliate-network.sync.max_subjects', 500));
 
-        $existingBySubject = $this->existingBySubject($site, (string) ($snapshot['program_id'] ?? ''));
+        $existingBySubject = $this->existingBySubject($site, (string) ($snapshot['program_id'] ?? ''), $source);
         $subjects = is_array($snapshot['subjects'] ?? null) ? $snapshot['subjects'] : [];
 
         foreach (array_slice($subjects, 0, $maxSubjects) as $subject) {
@@ -159,7 +159,7 @@ final class SyncSiteOffers
     /**
      * @return array<string, AffiliateOffer>
      */
-    private function existingBySubject(SiteRecord $site, string $programId): array
+    private function existingBySubject(SiteRecord $site, string $programId, string $source): array
     {
         if ($programId === '') {
             return [];
@@ -167,7 +167,7 @@ final class SyncSiteOffers
 
         return AffiliateOffer::query()
             ->where('site_id', $site->id)
-            ->where('external_program_id', $programId)
+            ->where($source === 'local' ? 'managed_program_id' : 'external_program_id', $programId)
             ->get()
             ->keyBy(static fn (AffiliateOffer $offer): string => (string) $offer->subject_key)
             ->all();
@@ -248,7 +248,8 @@ final class SyncSiteOffers
             'source' => 'mirrored',
             'landing_url' => $url,
             'source_url' => $url,
-            'external_program_id' => (string) ($snapshot['program_id'] ?? ''),
+            'managed_program_id' => $source === 'local' ? (string) ($snapshot['program_id'] ?? '') : null,
+            'external_program_id' => $source === 'remote' ? (string) ($snapshot['program_id'] ?? '') : null,
             'subject_type' => $subject['subject_type'] ?? null,
             'subject_key' => $subjectKey,
             'source_checksum' => $checksum,

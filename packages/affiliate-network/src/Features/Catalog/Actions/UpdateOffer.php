@@ -71,6 +71,7 @@ final class UpdateOffer
             'ends_at' => ['sometimes', 'nullable', 'date'],
             'published_at' => ['sometimes', 'nullable', 'date'],
             'archived_at' => ['sometimes', 'nullable', 'date'],
+            'managed_program_id' => ['sometimes', 'nullable', 'uuid'],
             'external_program_id' => ['sometimes', 'nullable', 'string', 'max:255'],
             'subject_type' => ['sometimes', 'nullable', 'string', 'max:255'],
             'subject_key' => ['sometimes', 'nullable', 'string', 'max:255'],
@@ -78,6 +79,28 @@ final class UpdateOffer
             'creatives_checksum' => ['sometimes', 'nullable', 'string', 'max:64'],
             'last_synced_at' => ['sometimes', 'nullable', 'date'],
         ])->validate();
+
+        if ((array_key_exists('managed_program_id', $validated) && $validated['managed_program_id'] !== $offer->managed_program_id)
+            || ($offer->managed_program_id !== null && (
+                (array_key_exists('site_id', $validated) && (string) $validated['site_id'] !== $offer->site_id)
+                || ($validated['external_program_id'] ?? null) !== null
+            ))) {
+            throw ValidationException::withMessages(['managed_program_id' => 'A managed offer cannot change program authority or merchant.']);
+        }
+
+        if ($offer->managed_program_id !== null && ! $fromCatalogSync) {
+            foreach ([...AffiliateOffer::rateBlockColumns(), 'event_rates', 'source'] as $column) {
+                if (array_key_exists($column, $validated)) {
+                    $offer->fill([$column => $validated[$column]]);
+
+                    if ($offer->isDirty($column)) {
+                        throw ValidationException::withMessages([$column => 'Managed commission terms belong to the affiliate program.']);
+                    }
+
+                    unset($validated[$column]);
+                }
+            }
+        }
 
         if (array_key_exists('locking_days', $validated) && $validated['locking_days'] === null) {
             $validated['locking_days'] = 0;

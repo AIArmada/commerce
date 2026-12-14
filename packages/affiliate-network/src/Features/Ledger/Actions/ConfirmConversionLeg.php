@@ -21,6 +21,7 @@ final class ConfirmConversionLeg
         private readonly SitesApi $sites,
         private readonly ResolveLegOwnerQuery $owners,
         private readonly ReserveConversionFunding $funding,
+        private readonly ResolveManagedCommission $managed,
     ) {}
 
     /**
@@ -49,8 +50,8 @@ final class ConfirmConversionLeg
                 return $locked;
             }
 
-            $offer = $this->catalog->findOfferUnscoped((string) $locked->offer_id);
-            $site = $locked->site_id === null ? null : $this->sites->findByIdUnscoped((string) $locked->site_id);
+            $offer = $this->catalog->lockOfferUnscoped((string) $locked->offer_id, spl_object_id($connection));
+            $site = $locked->site_id === null ? null : $this->sites->lockSiteUnscoped((string) $locked->site_id, spl_object_id($connection));
 
             $lockingDays = $this->lockingDays($offer?->lockingDays, $site?->defaultLockingDays);
             $occurredAt = $locked->occurred_at ?? CarbonImmutable::now();
@@ -58,6 +59,30 @@ final class ConfirmConversionLeg
 
             if ($locked->site_id === null) {
                 throw new InvalidArgumentException('Conversion confirmation requires a merchant site.');
+            }
+
+            if ($offer?->managedProgramId !== null) {
+                if ($site === null) {
+                    throw new InvalidArgumentException('Managed conversion requires a merchant site.');
+                }
+
+                $allocation = $this->managed->execute(
+                    $offer,
+                    $site,
+                    (string) $locked->affiliate_id,
+                    $locked->revenue_minor,
+                    $locked->commission_currency,
+                    $locked->event_type,
+                    $occurredAt,
+                    true,
+                    spl_object_id($connection),
+                );
+                $locked->forceFill([
+                    'commission_minor' => $allocation['commission'],
+                    'fee_minor' => $allocation['fee'],
+                    'fee_bp' => $allocation['feeBp'],
+                    'payout_minor' => $allocation['payout'],
+                ]);
             }
 
             $this->funding->execute(

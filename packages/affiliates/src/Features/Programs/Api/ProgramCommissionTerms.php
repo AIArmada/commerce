@@ -11,5 +11,7 @@ final readonly class ProgramCommissionTerms
     public function __construct(
         public CommissionType $type,
         public int $value,
+        public string $currency,
+        public bool $active,
     ) {}
 }
