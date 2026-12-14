@@ -8,8 +8,10 @@ use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityClaims;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityConflict;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventIdentity;
+use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventPosting;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantInvoiceLine;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use InvalidArgumentException;
 use RuntimeException;
 
 final class ClaimMerchantEventIdentity implements MerchantEventIdentityClaims
@@ -85,6 +87,34 @@ final class ClaimMerchantEventIdentity implements MerchantEventIdentityClaims
             if ($claim === null || ! hash_equals($claim->terms_hash, $event->identityTermsHash())
                 || $claim->allocation_key !== $event->invoiceAllocation?->allocationKey($event->scopeReference)) {
                 throw new MerchantEventIdentityConflict('Merchant source event has not been independently claimed with these exact terms.');
+            }
+        });
+    }
+
+    public function bindPosting(VerifiedMerchantEvent $event, string $route, int $connectionIdentity): void
+    {
+        if ($event->localOrderId !== null || ! in_array($route, ['engine', 'network'], true)) {
+            throw new InvalidArgumentException('Remote posting requires a canonical attribution route.');
+        }
+
+        $connection = (new MerchantEventIdentity)->getConnection();
+
+        if (spl_object_id($connection) !== $connectionIdentity || $connection !== (new MerchantEventPosting)->getConnection()
+            || $connection->transactionLevel() === 0) {
+            throw new RuntimeException('Merchant event posting requires the shared acceptance transaction.');
+        }
+
+        $this->assertClaimed($event);
+
+        OwnerContext::withOwner(null, static function () use ($event, $route): void {
+            $commercialKey = hash('sha256', json_encode([$event->scopeReference, $event->externalReference, $event->eventType], JSON_THROW_ON_ERROR));
+            $posting = MerchantEventPosting::query()->firstOrCreate(
+                ['commercial_key' => $commercialKey],
+                ['identity_key' => $event->identityKey(), 'route' => $route],
+            );
+
+            if (! $posting->exists || $posting->identity_key !== $event->identityKey() || $posting->route !== $route) {
+                throw new MerchantEventIdentityConflict('Verified commercial event already has a different source or financial posting route.');
             }
         });
     }

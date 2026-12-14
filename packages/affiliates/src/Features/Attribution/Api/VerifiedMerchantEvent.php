@@ -22,6 +22,7 @@ final readonly class VerifiedMerchantEvent
         public ?string $redemptionReference = null,
         public ?string $localOrderId = null,
         public ?VerifiedInvoiceAllocation $invoiceAllocation = null,
+        public ?string $engineAttributionId = null,
     ) {}
 
     public function assertAllocation(): void
@@ -62,6 +63,7 @@ final readonly class VerifiedMerchantEvent
             $this->networkClickId,
             $this->redemptionReference,
             $this->invoiceAllocation?->toArray(),
+            $this->engineAttributionId,
         ], JSON_THROW_ON_ERROR));
     }
 }

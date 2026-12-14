@@ -7,6 +7,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityConflict;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedInvoiceAllocation;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventIdentity;
+use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventPosting;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantInvoiceLine;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
@@ -122,4 +123,28 @@ test('itemized payment events fail closed without matching eligible allocation e
         ->and(fn () => new VerifiedInvoiceAllocation('invoice', 'line', 'payment', 1000, 1001, 2000))->toThrow(InvalidArgumentException::class)
         ->and(MerchantEventIdentity::query()->exists())->toBeFalse()
         ->and(MerchantInvoiceLine::query()->exists())->toBeFalse();
+});
+
+test('verified remote economic events bind one immutable financial route within acceptance', function (): void {
+    $claims = app(MerchantEventIdentityClaims::class);
+    $event = merchantIdentityEvidence('remote-reference');
+    $claims->assertOrClaim($event);
+    $connection = (new MerchantEventPosting)->getConnection();
+
+    $connection->transaction(function () use ($claims, $event, $connection): void {
+        $claims->bindPosting($event, 'engine', spl_object_id($connection));
+        $claims->bindPosting($event, 'engine', spl_object_id($connection));
+
+        expect(fn () => $claims->bindPosting($event, 'network', spl_object_id($connection)))->toThrow(MerchantEventIdentityConflict::class);
+    });
+
+    $alias = new VerifiedMerchantEvent('other-provider', 'other-event', 'site-a', 'remote-reference', 'purchase', 5000, 'MYR', $event->occurredAt, null);
+    $claims->assertOrClaim($alias);
+
+    expect(fn () => $connection->transaction(fn () => $claims->bindPosting($alias, 'network', spl_object_id($connection))))->toThrow(MerchantEventIdentityConflict::class)
+        ->and(MerchantEventPosting::query()->count())->toBe(1);
+
+    $posting = MerchantEventPosting::query()->sole();
+    expect(fn () => $posting->update(['route' => 'network']))->toThrow(LogicException::class)
+        ->and(fn () => $posting->delete())->toThrow(LogicException::class);
 });

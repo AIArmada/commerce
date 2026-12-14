@@ -50,6 +50,7 @@ final class AffiliateProgramAttributionAuthority implements ProgramAttributionAu
             $evidence->redemptionReference,
             $evidence->localOrderId,
             $evidence->invoiceAllocation?->toArray(),
+            $evidence->engineAttributionId,
         );
 
         $verified->assertMatches($siteId, $externalReference, $eventType, $revenueMinor, $currency, $occurredAt, $clickId, $redemptionReference);
@@ -66,24 +67,39 @@ final class AffiliateProgramAttributionAuthority implements ProgramAttributionAu
     public function assertManagedEventClaim(VerifiedManagedEvent $event): void
     {
         try {
-            app(MerchantEventIdentityClaims::class)->assertClaimed(new VerifiedMerchantEvent(
-                $event->provider,
-                $event->providerEventId,
-                $event->siteId,
-                $event->externalReference,
-                $event->eventType,
-                $event->revenueMinor,
-                $event->currency,
-                $event->occurredAt,
-                $event->engineTouchAt,
-                $event->networkClickId,
-                $event->redemptionReference,
-                $event->localOrderId,
-                $event->invoiceAllocation === null ? null : VerifiedInvoiceAllocation::fromArray($event->invoiceAllocation),
-            ));
+            app(MerchantEventIdentityClaims::class)->assertClaimed($this->sourceEvent($event));
         } catch (MerchantEventIdentityConflict $exception) {
             throw new CommercialEventConflict($exception->getMessage(), previous: $exception);
         }
+    }
+
+    public function bindManagedPosting(VerifiedManagedEvent $event, int $connectionIdentity): void
+    {
+        try {
+            app(MerchantEventIdentityClaims::class)->bindPosting($this->sourceEvent($event), 'network', $connectionIdentity);
+        } catch (MerchantEventIdentityConflict $exception) {
+            throw new CommercialEventConflict($exception->getMessage(), previous: $exception);
+        }
+    }
+
+    private function sourceEvent(VerifiedManagedEvent $event): VerifiedMerchantEvent
+    {
+        return new VerifiedMerchantEvent(
+            $event->provider,
+            $event->providerEventId,
+            $event->siteId,
+            $event->externalReference,
+            $event->eventType,
+            $event->revenueMinor,
+            $event->currency,
+            $event->occurredAt,
+            $event->engineTouchAt,
+            $event->networkClickId,
+            $event->redemptionReference,
+            $event->localOrderId,
+            $event->invoiceAllocation === null ? null : VerifiedInvoiceAllocation::fromArray($event->invoiceAllocation),
+            $event->engineAttributionId,
+        );
     }
 
     public function verifyManagedCorrection(string $siteId, string $externalReference, string $eventType, string $correctionReference, string $operation): VerifiedManagedCorrection
