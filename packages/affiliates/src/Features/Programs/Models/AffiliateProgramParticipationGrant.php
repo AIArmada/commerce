@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $operator_reference
  * @property CarbonImmutable|null $expires_at
  * @property CarbonImmutable|null $revoked_at
+ * @property CarbonImmutable|null $created_at
  */
 final class AffiliateProgramParticipationGrant extends Model
 {
@@ -46,6 +47,7 @@ final class AffiliateProgramParticipationGrant extends Model
     protected $casts = [
         'expires_at' => 'immutable_datetime',
         'revoked_at' => 'immutable_datetime',
+        'created_at' => 'immutable_datetime',
     ];
 
     public function getTable(): string
@@ -56,7 +58,7 @@ final class AffiliateProgramParticipationGrant extends Model
     protected static function booted(): void
     {
         static::updating(function (self $grant): void {
-            if ($grant->isDirty(['program_id', 'program_owner_type', 'program_owner_id', 'affiliate_id', 'affiliate_owner_type', 'affiliate_owner_id', 'scope_reference', 'agreement_reference', 'operator_reference', 'expires_at'])
+            if ($grant->isDirty(['program_id', 'program_owner_type', 'program_owner_id', 'affiliate_id', 'affiliate_owner_type', 'affiliate_owner_id', 'scope_reference', 'agreement_reference', 'operator_reference', 'expires_at', 'created_at'])
                 || ($grant->getOriginal('revoked_at') !== null && $grant->isDirty('revoked_at'))) {
                 throw new AuthorizationException('Program participation grant identity and terminal revocation are immutable.');
             }
