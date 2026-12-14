@@ -21,6 +21,7 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventPosting;
 use AIArmada\Affiliates\Features\Conversions\Api\ConversionMaturity;
 use AIArmada\Affiliates\Features\Conversions\Api\VerifiedServicePosting;
+use AIArmada\Affiliates\Features\Conversions\EntryPoints\Jobs\ReconcileVerifiedServicePayment;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
@@ -98,7 +99,7 @@ test('standalone verified service posting calculates native program commission a
             engineAttributionId: $attribution->id,
         );
         $verifier = Mockery::mock(MerchantEventEvidenceVerifier::class);
-        $verifier->shouldReceive('verify')->with('merchant-1', 'payment-1', 'installment_paid')->times(5)->andReturn($event);
+        $verifier->shouldReceive('verify')->with('merchant-1', 'payment-1', 'installment_paid')->times(6)->andReturn($event, $event, $event, null, $event, $event);
         app()->instance(MerchantEventEvidenceVerifier::class, $verifier);
 
         $actor = 'customer';
@@ -129,7 +130,12 @@ test('standalone verified service posting calculates native program commission a
         $approved->shouldReceive('approvalReference')->with($event, 'engine')->once()->andReturn('approved-service-policy-1');
         app()->instance(VerifiedServiceAuthorization::class, $approved);
 
-        $first = $posting->postVerifiedService('merchant-1', 'payment-1', 'installment_paid');
+        $job = ReconcileVerifiedServicePayment::forCurrentOwner('merchant-1', 'payment-1', 'installment_paid');
+        expect(fn () => $job->handle($posting))->toThrow(InvalidArgumentException::class)
+            ->and(AffiliateConversion::query()->count())->toBe(0);
+        $job->handle($posting);
+
+        $first = app(MerchantLedger::class)->findPosting(VerifiedServicePosting::SOURCE, 'merchant-1', 'payment-1', 'installment_paid') ?? throw new RuntimeException('Reconciled service posting missing.');
         $program->update(['default_commission_rate_basis_points' => 9000]);
         $second = $posting->postVerifiedService('merchant-1', 'payment-1', 'installment_paid');
 

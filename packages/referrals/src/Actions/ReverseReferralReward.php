@@ -68,6 +68,10 @@ final class ReverseReferralReward
 
                 $metadata = array_replace($metadata, $result->metadata);
             } else {
+                if ($invite->verified_service_identity === null) {
+                    throw new LogicException('Only fulfilled referral rewards can be reversed outside verified service reconciliation.');
+                }
+
                 $metadata['reversed_before_fulfillment'] = true;
             }
 

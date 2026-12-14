@@ -186,3 +186,36 @@ failures with the original commercial reference, occurrence, attribution and
 payload. Validation/authorization failures still fail permanently. Use a
 persistent queue and failed-job reconciliation in production; this does not
 verify a physical POS vendor or guarantee recovery of unsubmitted events.
+
+
+### Physical-service evidence and durable retry
+
+For physical merchants, `ResolvePhysicalServiceEvidence` implements
+`MerchantEventEvidenceVerifier` from two separately bound host readers:
+`PhysicalServicePaymentEvidenceReader` and
+`PhysicalServiceAttributionEvidenceReader`. The payment reader obtains
+settled canonical payment and invoice-allocation data from independent
+provider/accounting records. The attribution reader resolves the matching
+POS, invoice, manual review or QR/customer-confirmation evidence. A reported
+customer amount, QR code or merchant confirmation alone cannot establish
+payment. QR requires a recorded customer confirmation; both readers must
+match scope, event and reference, and the payment must match its allocation.
+The host must implement actual provider authentication, allocation
+reconciliation, independent verification and current correction discovery.
+References are opaque; do not transmit diagnosis, treatment or privileged
+service details.
+
+Explicitly bind the verifier and both readers only after configuring their
+trusted sources. For a standalone engine merchant, enqueue
+`dispatch(ReconcileVerifiedServicePayment::forCurrentOwner($scope, $reference, $eventType))`
+after recording the durable source event; pass a verified correction reference
+as the fourth argument for refund reconciliation. The job captures the
+resolved owner identity, dispatches after commit, and re-resolves the
+persisted owner on each attempt. It sends only references, not caller amounts
+or commission, and retries the canonical posting/correction API with bounded
+backoff. A persistent queue and failed-job recovery are host responsibilities.
+The same event identity and eligibility gate apply on retries; a failed
+verification does not create an obligation. Integrated mixed-authority
+merchants must use the Network's accepted routing rather than forcing the
+standalone engine route. This adapter is provider-neutral; actual device/POS
+acceptance is not implied.
