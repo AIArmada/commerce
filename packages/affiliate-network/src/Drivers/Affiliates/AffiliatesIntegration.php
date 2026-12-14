@@ -8,6 +8,7 @@ use AIArmada\AffiliateNetwork\AffiliateNetworkServiceProvider;
 use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\Fulfillment;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
+use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\ReverseNetworkConversion;
 use AIArmada\Affiliates\Contracts\AffiliateRemovalGuard;
@@ -44,6 +45,7 @@ final class AffiliatesIntegration
         $app->bind(AffiliateIdentityResolver::class, AffiliatesIdentityDriver::class);
         $app->bind(NetworkLedger::class, AffiliatesLedgerDriver::class);
         $app->bind(Fulfillment::class, AffiliateLedgerFulfillmentDriver::class);
+        $app->bind(ProgramAttributionAuthority::class, AffiliateProgramAttributionAuthority::class);
         $app->bind(AffiliateNetworkServiceProvider::LOCAL_READER_KEY, AffiliatesCatalogDriver::class);
         $app->tag([NetworkAffiliateRemovalGuard::class], AffiliateRemovalGuard::class);
 

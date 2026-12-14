@@ -83,7 +83,7 @@ Each request is authenticated with `$sites->matchesCatalogToken($site->id, $requ
   engine has no touch.
 - `network_clicked_at` is required and must be the server-observed instant
   captured with the network link code.
-- The authenticated program authority must send `attribution_winner` (`engine` or `network`) and `attribution_decision_reason`. Affiliates determines these using its canonical policy; standalone external programs submit their own verified decision. Network records the result rather than calculating attribution. Both timestamps must parse; touches more than five minutes in the future are
+- With explicit Affiliates integration, the server delegates attribution to the canonical Affiliates policy. Merchant winner/reason fields are not authoritative. Standalone Network requires the external program's verified `attribution_winner` (`engine` or `network`) and `attribution_decision_reason`. The Network records the selected authority's result rather than calculating attribution itself. Both timestamps must parse; touches more than five minutes in the future are
   rejected (`422`).
 
 The Affiliates program authority decides on the observed instants: the newer touch wins, an absent

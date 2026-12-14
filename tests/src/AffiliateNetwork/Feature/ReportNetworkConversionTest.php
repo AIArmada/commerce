@@ -259,6 +259,30 @@ describe('ReportNetworkConversionController', function (): void {
             ->and(NetworkConversionLeg::query()->sole()->metadata['attribution_winner'])->toBe('network');
     });
 
+    test('managed program uses the Affiliates decision instead of a merchant asserted winner', function (): void {
+        [, , , $link] = postbackFixtures('managed-decision.example');
+        $touch = CarbonImmutable::now()->subMinute()->toIso8601String();
+
+        $response = reportConversion([
+            'site' => 'managed-decision.example',
+            'link_code' => $link->link->slug,
+            'external_reference' => 'MANAGED-TIE',
+            'revenue_minor' => 5000,
+            'engine_touch_at' => $touch,
+            'network_clicked_at' => $touch,
+            'attribution_winner' => 'network',
+            'attribution_decision_reason' => 'merchant_claim',
+        ], 'site-secret');
+
+        expect($response->getStatusCode())->toBe(200)
+            ->and($response->getData(true)['decision'])->toBe([
+                'attribution_winner' => 'engine',
+                'attribution_decision_reason' => 'last_touch',
+            ])
+            ->and(NetworkConversionLeg::query()->sole()->status)->toBe(LegStatus::Superseded)
+            ->and(AffiliateConversion::query()->exists())->toBeFalse();
+    });
+
     test('engine wins ties and supersedes the network leg without payable balance or fulfillment', function (): void {
         [, , , $link] = postbackFixtures('engine-wins.example');
         $touchAt = CarbonImmutable::now()->subMinutes(2);

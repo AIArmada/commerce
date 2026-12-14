@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers;
 
+use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Data\CommercialEventIdentity;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliateProfileRequired;
@@ -32,6 +33,7 @@ final class ReportNetworkConversionController extends Controller
         CatalogApi $catalog,
         LedgerApi $ledger,
         RecordNetworkConversion $recordConversion,
+        ProgramAttributionAuthority $authority,
     ): JsonResponse {
         $siteIdentifier = $request->input('site');
         $site = is_string($siteIdentifier) && mb_trim($siteIdentifier) !== ''
@@ -62,8 +64,8 @@ final class ReportNetworkConversionController extends Controller
             'device' => ['nullable', 'string', 'max:32'],
             'engine_touch_at' => ['present', 'nullable', 'date'],
             'network_clicked_at' => ['required', 'date'],
-            'attribution_winner' => ['required', 'string', 'in:engine,network'],
-            'attribution_decision_reason' => ['required', 'string', 'max:64'],
+            'attribution_winner' => ['nullable', 'string', 'in:engine,network'],
+            'attribution_decision_reason' => ['nullable', 'string', 'max:64'],
         ]);
 
         $networkClickedAt = CarbonImmutable::parse($validated['network_clicked_at']);
@@ -152,11 +154,18 @@ final class ReportNetworkConversionController extends Controller
             ]);
         }
 
-        $status = $validated['attribution_winner'] === 'engine' ? LegStatus::Superseded : LegStatus::Posted;
-        $decision = [
-            'attribution_winner' => $validated['attribution_winner'],
-            'attribution_decision_reason' => $validated['attribution_decision_reason'],
-        ];
+        try {
+            $decision = $authority->decide(
+                $engineTouchAt,
+                $networkClickedAt,
+                $validated['attribution_winner'] ?? null,
+                $validated['attribution_decision_reason'] ?? null,
+            );
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+
+        $status = $decision['attribution_winner'] === 'engine' ? LegStatus::Superseded : LegStatus::Posted;
 
         try {
             $leg = $recordConversion->execute(

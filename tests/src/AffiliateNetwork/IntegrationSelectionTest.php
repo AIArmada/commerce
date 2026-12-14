@@ -6,17 +6,21 @@ use AIArmada\AffiliateNetwork\AffiliateNetworkServiceProvider;
 use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\Fulfillment;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
+use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesIntegration;
+use AIArmada\AffiliateNetwork\Drivers\ExternalProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Drivers\HostManualFulfillmentDriver;
 use AIArmada\AffiliateNetwork\Drivers\UserKeyIdentityDriver;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionRegistration;
 use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RegisterOrderCommissionListener;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Application;
 
 test('installing affiliates does not enable the network integration', function (): void {
     expect(app(AffiliateIdentityResolver::class))->toBeInstanceOf(UserKeyIdentityDriver::class)
         ->and(app(Fulfillment::class))->toBeInstanceOf(HostManualFulfillmentDriver::class)
+        ->and(app(ProgramAttributionAuthority::class))->toBeInstanceOf(ExternalProgramAttributionAuthority::class)
         ->and(app()->bound(NetworkLedger::class))->toBeFalse()
         ->and(app()->bound(AffiliateNetworkServiceProvider::LOCAL_READER_KEY))->toBeFalse()
         ->and(app(OrderCommissionRegistration::class))->toBeInstanceOf(RegisterOrderCommissionListener::class);
@@ -25,4 +29,15 @@ test('installing affiliates does not enable the network integration', function (
 test('explicit integration fails closed without the engine contracts', function (): void {
     expect(fn () => AffiliatesIntegration::register(new Application))
         ->toThrow(AffiliatesNotInstalled::class);
+});
+
+test('standalone network requires the external program decision without calculating it', function (): void {
+    $authority = app(ProgramAttributionAuthority::class);
+    $touch = CarbonImmutable::now();
+
+    expect(fn () => $authority->decide(null, $touch, null, null))->toThrow(InvalidArgumentException::class)
+        ->and($authority->decide($touch, $touch, 'network', 'external_verified'))->toBe([
+            'attribution_winner' => 'network',
+            'attribution_decision_reason' => 'external_verified',
+        ]);
 });
