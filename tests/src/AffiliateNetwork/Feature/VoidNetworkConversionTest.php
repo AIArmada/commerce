@@ -54,6 +54,8 @@ function voidFixtures(string $domain, int $rateBp = 1500): array
 
 function reportForVoid(AffiliateOfferLink $link, string $reference, ?CarbonImmutable $engineTouchAt = null): void
 {
+    $clickedAt = CarbonImmutable::now()->subMinutes(10);
+    $decision = \AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision::resolve($engineTouchAt, $clickedAt, true);
     $request = Request::create('/api/affiliate-network/conversions', 'POST', [
         'site' => $link->site->domain,
         'link_code' => $link->link->slug,
@@ -61,7 +63,9 @@ function reportForVoid(AffiliateOfferLink $link, string $reference, ?CarbonImmut
         'revenue_minor' => 89900,
         'currency' => 'MYR',
         'engine_touch_at' => $engineTouchAt?->toIso8601String(),
-        'network_clicked_at' => CarbonImmutable::now()->subMinutes(10)->toIso8601String(),
+        'network_clicked_at' => $clickedAt->toIso8601String(),
+        'attribution_winner' => $decision->winner,
+        'attribution_decision_reason' => $decision->reason,
     ], [], [], ['HTTP_AUTHORIZATION' => 'Bearer site-secret']);
 
     $response = app()->call(ReportNetworkConversionController::class, ['request' => $request]);

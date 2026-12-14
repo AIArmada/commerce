@@ -6,6 +6,7 @@ namespace AIArmada\Affiliates\Drivers\Network;
 
 use AIArmada\Affiliates\Contracts\NetworkPostbackGateway;
 use AIArmada\Affiliates\Data\NetworkPostbackResult;
+use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -51,6 +52,8 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
 
         $prefix = mb_trim((string) config('affiliates.merchant.prefix', 'api/affiliate-network'), '/');
 
+        $attribution = AttributionDecision::resolve($engineTouchAt, $networkClickedAt, true);
+
         $payload = [
             'site' => $site,
             'link_code' => $linkCode !== '' ? $linkCode : null,
@@ -61,6 +64,8 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
             'currency' => $currency,
             'engine_touch_at' => $engineTouchAt?->toIso8601String(),
             'network_clicked_at' => $networkClickedAt->toIso8601String(),
+            'attribution_winner' => $attribution->winner,
+            'attribution_decision_reason' => $attribution->reason,
         ];
 
         foreach (['country' => $country, 'channel' => $channel, 'device' => $device] as $key => $value) {

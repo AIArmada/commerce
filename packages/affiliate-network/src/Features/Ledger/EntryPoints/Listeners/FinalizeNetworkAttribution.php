@@ -63,8 +63,12 @@ final class FinalizeNetworkAttribution
 
         $snapshot = $leg->toSnapshot();
 
-        $winner = $this->winner($metadata);
-        $reason = $this->reason($metadata, $winner);
+        $winner = $metadata['attribution_winner'] ?? null;
+        $reason = $metadata['attribution_decision_reason'] ?? null;
+
+        if (! in_array($winner, ['engine', 'network'], true) || ! is_string($reason) || $reason === '') {
+            return;
+        }
 
         $owner = $this->creatorOwner($snapshot->affiliateId);
 
@@ -101,34 +105,6 @@ final class FinalizeNetworkAttribution
         });
 
         $this->orderAttribution->writeDecision($order, $metadata, $winner, $reason);
-    }
-
-    /**
-     * @param  array<string, mixed>  $metadata
-     */
-    private function winner(array $metadata): string
-    {
-        $winner = $metadata['attribution_winner'] ?? null;
-
-        return $winner === 'engine' ? 'engine' : 'network';
-    }
-
-    /**
-     * @param  array<string, mixed>  $metadata
-     */
-    private function reason(array $metadata, string $winner): string
-    {
-        $reason = $metadata['attribution_decision_reason'] ?? null;
-
-        if (is_string($reason) && $reason !== '') {
-            return $reason;
-        }
-
-        if ($winner === 'engine') {
-            return 'engine_won';
-        }
-
-        return array_key_exists('engine_touch_at', $metadata) ? 'engine_abstained' : 'network_alone';
     }
 
     private function legModel(string $legId): NetworkConversionLeg

@@ -209,6 +209,7 @@ describe('attribution decision', function (): void {
         $provisional = NetworkConversionLeg::query()->sole();
         $metadata = $order->fresh()->metadata;
         $metadata['attribution_winner'] = 'network';
+        $metadata['attribution_decision_reason'] = 'network_last_touch';
         $order->update(['metadata' => $metadata]);
 
         app(FinalizeNetworkAttribution::class)->handle(new CommissionAttributionRequired($order->fresh()));
@@ -332,6 +333,7 @@ describe('attribution decision', function (): void {
         $metadata = $order->fresh()->metadata;
         $metadata['engine_touch_at'] = now()->subHour()->toIso8601String();
         $metadata['attribution_winner'] = 'network';
+        $metadata['attribution_decision_reason'] = 'network_last_touch';
         $order->update(['metadata' => $metadata]);
 
         config(['affiliate-network.notifications.enabled' => false]);
@@ -346,7 +348,7 @@ describe('attribution decision', function (): void {
 
         expect($leg->status)->toBe(LegStatus::Posted)
             ->and($leg->metadata['attribution_winner'])->toBe('network')
-            ->and($leg->metadata['attribution_decision_reason'])->toBe('engine_abstained')
+            ->and($leg->metadata['attribution_decision_reason'])->toBe('network_last_touch')
             ->and($leg->metadata['fulfilled'])->not->toBeNull()
             ->and($recordedLegId)->toBe($leg->getKey());
     });
@@ -364,6 +366,7 @@ describe('attribution decision', function (): void {
         $leg = NetworkConversionLeg::query()->sole();
         $metadata = $order->fresh()->metadata;
         $metadata['attribution_winner'] = 'network';
+        $metadata['attribution_decision_reason'] = 'network_last_touch';
         $order->update(['metadata' => $metadata]);
 
         config(['affiliate-network.notifications.enabled' => false]);
@@ -433,6 +436,7 @@ describe('attribution decision', function (): void {
             $metadata = OwnerContext::withOwner($orderOwner, fn (): array => $order->fresh()->metadata);
             $legId = $metadata['network_attribution']['leg_id'];
             $metadata['attribution_winner'] = $winner;
+            $metadata['attribution_decision_reason'] = 'last_touch';
             OwnerContext::withOwner($orderOwner, fn () => $order->update(['metadata' => $metadata]));
 
             OwnerContext::withOwner($orderOwner, fn () => app(FinalizeNetworkAttribution::class)
@@ -448,7 +452,7 @@ describe('attribution decision', function (): void {
         }
     });
 
-    test('finalizer confirms when the engine abstained or is absent', function (): void {
+    test('finalizer leaves a leg provisional without an explicit attribution decision', function (): void {
         decisionAttributionRequest('affiliate_network_link', $this->link);
 
         $order = Order::factory()->paid()->create();
@@ -462,8 +466,8 @@ describe('attribution decision', function (): void {
 
         $fresh = $order->fresh();
 
-        expect(NetworkConversionLeg::query()->first()->status)->toBe(LegStatus::Posted)
-            ->and($fresh->metadata['attribution_winner'])->toBe('network');
+        expect(NetworkConversionLeg::query()->first()->status)->toBe(LegStatus::Provisional)
+            ->and($fresh->metadata['attribution_winner'] ?? null)->toBeNull();
     });
 
     test('finalizer ignores legs that already finalized', function (): void {
@@ -471,6 +475,11 @@ describe('attribution decision', function (): void {
 
         $order = Order::factory()->paid()->create();
         app(RecordProvisionalNetworkConversion::class)->handle(new CommissionAttributionRequired($order));
+
+        $metadata = $order->fresh()->metadata;
+        $metadata['attribution_winner'] = 'network';
+        $metadata['attribution_decision_reason'] = 'engine_unattributed';
+        $order->update(['metadata' => $metadata]);
 
         $finalizer = app(FinalizeNetworkAttribution::class);
         $finalizer->handle(new CommissionAttributionRequired($order->fresh()));

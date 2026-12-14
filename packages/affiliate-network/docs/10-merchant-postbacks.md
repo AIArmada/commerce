@@ -68,7 +68,9 @@ Each request is authenticated with `$sites->matchesCatalogToken($site->id, $requ
   "channel": "web",
   "device": "mobile",
   "engine_touch_at": "2026-10-17T08:55:00+08:00",
-  "network_clicked_at": "2026-10-17T08:57:00+08:00"
+  "network_clicked_at": "2026-10-17T08:57:00+08:00",
+  "attribution_winner": "network",
+  "attribution_decision_reason": "network_last_touch"
 }
 ```
 
@@ -81,7 +83,7 @@ Each request is authenticated with `$sites->matchesCatalogToken($site->id, $requ
   engine has no touch.
 - `network_clicked_at` is required and must be the server-observed instant
   captured with the network link code.
-- Both timestamps must parse; touches more than five minutes in the future are
+- The authenticated program authority must send `attribution_winner` (`engine` or `network`) and `attribution_decision_reason`. Affiliates determines these using its canonical policy; standalone external programs submit their own verified decision. Network records the result rather than calculating attribution. Both timestamps must parse; touches more than five minutes in the future are
   rejected (`422`).
 
 The winner is decided on the reported instants: the newer touch wins, an absent
@@ -123,7 +125,7 @@ Redeliveries return `duplicate: true` with the original conversion and decision.
 A retry cannot change the winner even if it reports different touch times.
 Reasons: `last_touch` (both touches present, engine won),
 `network_last_touch` (network won on a later touch), `engine_unattributed`
-(engine reported `null`, network wins by default).
+(engine reported `null`, the verified network touch wins).
 
 Superseded legs remain in link conversion counters (matching local checkout
 accounting) but never enter `CreatorCommercialSummaryQuery` and are never fulfilled.

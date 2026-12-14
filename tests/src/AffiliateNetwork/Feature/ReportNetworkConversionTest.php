@@ -31,6 +31,17 @@ function postbackRequest(array $payload, ?string $token): Request
         'network_clicked_at' => CarbonImmutable::now()->subMinute()->toIso8601String(),
     ], $payload);
 
+    $decision = \AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision::resolve(
+        isset($payload['engine_touch_at']) ? CarbonImmutable::parse($payload['engine_touch_at']) : null,
+        CarbonImmutable::parse($payload['network_clicked_at']),
+        true,
+    );
+
+    $payload += [
+        'attribution_winner' => $decision->winner,
+        'attribution_decision_reason' => $decision->reason,
+    ];
+
     return Request::create('/api/affiliate-network/conversions', 'POST', $payload, [], [], $server);
 }
 

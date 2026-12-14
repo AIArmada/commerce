@@ -70,6 +70,8 @@ function auditReport(AffiliateOfferLink $link, array $overrides = []): JsonRespo
         'external_reference' => 'AUDIT-ORDER-1',
         'revenue_minor' => 10000,
         'currency' => 'MYR',
+        'attribution_winner' => 'network',
+        'attribution_decision_reason' => 'engine_unattributed',
         'engine_touch_at' => null,
         'network_clicked_at' => CarbonImmutable::now()->subMinute()->toIso8601String(),
     ], $overrides);

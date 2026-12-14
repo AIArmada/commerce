@@ -54,9 +54,9 @@ new OfferPerformanceMetrics(
     currency: string,
 );
 
-new CreatorBalanceSummary(
-    currency: string, pendingMinor: int, payableMinor: int, paidMinor: int,
-    reversedMinor: int, netPayableMinor: int,
+new CreatorCommercialSummary(
+    currency: string, pendingMinor: int, unfulfilledMinor: int, recordedFulfillmentMinor: int,
+    reversedMinor: int, postFulfillmentReversalMinor: int,
 );
 
 new RestrictionContext(
@@ -92,7 +92,7 @@ new NetworkLegSnapshot(
 ```
 
 Other DTOs: `NetworkConversionDraft`, `NetworkPostedConversion`,
-`AttributionDecision`, `CreatorPostbackResponse`, `FulfillmentReceipt`,
+`CreatorPostbackResponse`, `FulfillmentReceipt`,
 `FulfillmentResult`, `NotificationPayload`, `SiteCatalogEndpoint`,
 `SiteVerificationTarget`.
 

@@ -60,6 +60,8 @@ final class ReportNetworkConversionController extends Controller
             'device' => ['nullable', 'string', 'max:32'],
             'engine_touch_at' => ['present', 'nullable', 'date'],
             'network_clicked_at' => ['required', 'date'],
+            'attribution_winner' => ['required', 'string', 'in:engine,network'],
+            'attribution_decision_reason' => ['required', 'string', 'max:64'],
         ]);
 
         $networkClickedAt = CarbonImmutable::parse($validated['network_clicked_at']);
@@ -141,7 +143,11 @@ final class ReportNetworkConversionController extends Controller
         }
 
         $currency = isset($validated['currency']) ? mb_strtoupper($validated['currency']) : null;
-        $status = $this->winningStatus($engineTouchAt, $networkClickedAt);
+        $status = $validated['attribution_winner'] === 'engine' ? LegStatus::Superseded : LegStatus::Posted;
+        $decision = [
+            'attribution_winner' => $validated['attribution_winner'],
+            'attribution_decision_reason' => $validated['attribution_decision_reason'],
+        ];
 
         try {
             $leg = $recordConversion->execute(
@@ -158,7 +164,7 @@ final class ReportNetworkConversionController extends Controller
                 subId: $validated['sub_id'] ?? null,
                 subId2: $validated['sub_id_2'] ?? null,
                 subId3: $validated['sub_id_3'] ?? null,
-                metadata: $this->decisionMetadata($engineTouchAt, $networkClickedAt),
+                metadata: $decision,
                 couponId: $coupon instanceof OfferCouponRecord ? $coupon->id : null,
                 country: $validated['country'] ?? null,
                 channel: $validated['channel'] ?? null,
@@ -180,33 +186,8 @@ final class ReportNetworkConversionController extends Controller
                 ? $attribution->linkStats($link->id)
                 : null,
             'conversion' => $leg->toSnapshot(),
-            'decision' => $this->decisionMetadata($engineTouchAt, $networkClickedAt),
+            'decision' => $decision,
         ]);
     }
 
-    private function winningStatus(?CarbonImmutable $engineTouchAt, CarbonImmutable $networkClickedAt): LegStatus
-    {
-        if ($engineTouchAt !== null && $engineTouchAt->greaterThanOrEqualTo($networkClickedAt)) {
-            return LegStatus::Superseded;
-        }
-
-        return LegStatus::Posted;
-    }
-
-    /**
-     * @return array{attribution_winner: string, attribution_decision_reason: string}
-     */
-    private function decisionMetadata(?CarbonImmutable $engineTouchAt, CarbonImmutable $networkClickedAt): array
-    {
-        if ($engineTouchAt === null) {
-            return ['attribution_winner' => 'network', 'attribution_decision_reason' => 'engine_unattributed'];
-        }
-
-        $engineWins = $engineTouchAt->greaterThanOrEqualTo($networkClickedAt);
-
-        return [
-            'attribution_winner' => $engineWins ? 'engine' : 'network',
-            'attribution_decision_reason' => $engineWins ? 'last_touch' : 'network_last_touch',
-        ];
-    }
 }

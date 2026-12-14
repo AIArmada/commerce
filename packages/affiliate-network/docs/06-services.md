@@ -257,8 +257,7 @@ are dispatched through `NotificationDispatcher` when
 `OfferSource`, `OfferStatus`, `OfferVisibility`, `PostbackDeliveryStatus`,
 `PostbackEventType`, `SettlementStatus`, `SiteStatus`, `SiteSyncStatus`) plus
 `final readonly` DTOs: `NetworkAffiliate`, `NetworkConversionDraft`,
-`NetworkLegSnapshot`, `NetworkPostedConversion`, `AttributionDecision`,
-`CreatorCommercialSummary`, `CreatorPostbackResponse`, `FulfillmentReceipt`,
+`NetworkLegSnapshot`, `NetworkPostedConversion`, `CreatorCommercialSummary`, `CreatorPostbackResponse`, `FulfillmentReceipt`,
 `FulfillmentResult`, `MerchantStatementSummary`, `NotificationPayload`,
 `OfferDiscoveryFilter`, `OfferPerformanceMetrics`, `RestrictionContext`,
 `SiteCatalogEndpoint`, `SiteVerificationTarget`.

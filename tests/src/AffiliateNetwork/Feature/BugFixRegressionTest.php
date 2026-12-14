@@ -68,6 +68,8 @@ function bugFixOffer(AffiliateSite $site, array $attributes = []): AffiliateOffe
 function bugFixReport(array $payload): JsonResponse
 {
     $payload = array_merge([
+        'attribution_winner' => 'network',
+        'attribution_decision_reason' => 'engine_unattributed',
         'engine_touch_at' => null,
         'network_clicked_at' => CarbonImmutable::now()->subMinute()->toIso8601String(),
     ], $payload);

@@ -75,6 +75,8 @@ describe('Merchant SDK', function (): void {
                 && $request['revenue_minor'] === 89900
                 && $request['engine_touch_at'] === $engineTouchAt->toIso8601String()
                 && $request['network_clicked_at'] === $networkClickedAt->toIso8601String()
+                && $request['attribution_winner'] === 'network'
+                && $request['attribution_decision_reason'] === 'network_last_touch'
                 && $request->hasHeader('Authorization', 'Bearer site-secret');
         });
     });
