@@ -9,6 +9,7 @@ use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionCodes;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedRedemption;
 use AIArmada\Affiliates\Features\Attribution\Api\PromotionCodeAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\PromotionRedemptionVerifier;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedPromotionRedemption;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
@@ -29,6 +30,35 @@ final readonly class AffiliateManagedPromotionCodes implements ManagedPromotionC
         $this->access->assertConnection($connectionIdentity);
 
         return $this->codes->issue($affiliateId, $programId, $siteId, $code, $startsAt, $endsAt);
+    }
+
+    /** @return array{id: string, code: string} */
+    public function issuePass(string $affiliateId, string $programId, string $siteId, CarbonImmutable $expiresAt, int $connectionIdentity): array
+    {
+        $this->access->assertConnection($connectionIdentity);
+        $pass = $this->codes->issuePass($affiliateId, $programId, $siteId, $expiresAt);
+
+        return ['id' => $pass->id, 'code' => $pass->token];
+    }
+
+    public function claimRedemption(VerifiedManagedRedemption $redemption, int $connectionIdentity): void
+    {
+        $this->access->assertConnection($connectionIdentity);
+        $this->codes->claimVerifiedRedemption(new VerifiedPromotionRedemption(
+            $redemption->provider,
+            $redemption->providerRedemptionId,
+            $redemption->evidenceReference,
+            $redemption->promotionCodeId,
+            $redemption->siteId,
+            $redemption->programId,
+            $redemption->affiliateId,
+            $redemption->externalReference,
+            $redemption->eventType,
+            $redemption->revenueMinor,
+            $redemption->currency,
+            $redemption->occurredAt,
+            $redemption->redeemedAt,
+        ), $connectionIdentity);
     }
 
     public function revoke(string $id, string $affiliateId, string $programId, string $siteId, int $connectionIdentity): void

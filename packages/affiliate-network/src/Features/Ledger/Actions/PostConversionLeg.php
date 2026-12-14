@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 
+use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionCodes;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Data\CommercialEventIdentity;
 use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
@@ -173,6 +174,8 @@ final class PostConversionLeg
                     if (NetworkConversionLeg::query()->withoutGlobalScopes()->where('redemption_evidence_key', $redemption->key())->exists()) {
                         throw new InvalidArgumentException('Promotion redemption evidence has already been consumed.');
                     }
+
+                    app(ManagedPromotionCodes::class)->claimRedemption($redemption, spl_object_id($connection));
                 } elseif ($redemption !== null) {
                     throw new InvalidArgumentException('Redemption evidence requires a managed coupon conversion.');
                 }

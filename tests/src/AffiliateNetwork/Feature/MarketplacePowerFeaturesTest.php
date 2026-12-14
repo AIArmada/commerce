@@ -320,6 +320,29 @@ describe('power feature: linkless promo-code attribution', function (): void {
             ->and($code->fresh()->revoked_at)->not->toBeNull();
     });
 
+    test('managed passes are opaque, scoped, expiring and revocable native promotion codes', function (): void {
+        $offer = marketplaceOffer(['requires_approval' => false]);
+        $affiliate = marketplaceAffiliate();
+        manageNetworkOffer($offer, $affiliate);
+
+        $expires = CarbonImmutable::now()->addHour()->startOfSecond();
+        $pass = app(AssignOfferCoupon::class)->issuePass($offer->id, $affiliate->id, $expires);
+        $code = AffiliatePromotionCode::query()->findOrFail($pass->canonical_promotion_code_id);
+        $programId = (string) $offer->managed_program_id;
+        $codes = app(PromotionCodeAdministration::class);
+
+        expect($pass->code)->toMatch('/^[A-F0-9]{48}$/D')
+            ->and($code->single_use)->toBeTrue()
+            ->and($code->ends_at?->equalTo($expires))->toBeTrue()
+            ->and($codes->resolvePass($programId, $offer->site_id, $pass->code, CarbonImmutable::now())?->id)->toBe($code->id)
+            ->and($codes->resolvePass($programId, 'other-site', $pass->code, CarbonImmutable::now()))->toBeNull()
+            ->and($codes->resolvePass($programId, $offer->site_id, $pass->code, $expires->addSecond()))->toBeNull();
+
+        app(RevokeOfferCoupon::class)->execute($pass->id);
+
+        expect($codes->resolvePass($programId, $offer->site_id, $pass->code, CarbonImmutable::now()))->toBeNull();
+    });
+
     test('a coupon-only conversion records without a link', function (): void {
         $offer = marketplaceOffer(['requires_approval' => false]);
         $affiliate = marketplaceAffiliate();

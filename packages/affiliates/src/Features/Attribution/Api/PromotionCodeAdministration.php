@@ -10,11 +10,17 @@ interface PromotionCodeAdministration
 {
     public function issue(string $affiliateId, string $programId, string $scopeReference, string $code, ?CarbonImmutable $startsAt = null, ?CarbonImmutable $endsAt = null): string;
 
+    public function issuePass(string $affiliateId, string $programId, string $scopeReference, CarbonImmutable $expiresAt): PromotionPass;
+
+    public function resolvePass(string $programId, string $scopeReference, string $token, CarbonImmutable $at): ?PromotionPass;
+
+    public function claimVerifiedRedemption(VerifiedPromotionRedemption $evidence, int $connectionIdentity): void;
+
     public function revoke(string $id, string $affiliateId, string $programId, string $scopeReference): void;
 
     public function assertProgramCanBeRemoved(string $programId, int $connectionIdentity): void;
 
-    public function lockReference(string $id, string $affiliateId, string $programId, string $scopeReference, int $connectionIdentity): bool;
+    public function lockForConversion(string $id, string $affiliateId, string $programId, string $scopeReference, string $externalReference, string $eventType, string $postingKey, int $connectionIdentity): bool;
 
     public function isActive(string $id, string $affiliateId, string $programId, string $scopeReference, string $code, CarbonImmutable $at): bool;
 }

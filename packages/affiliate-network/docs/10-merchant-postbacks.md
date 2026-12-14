@@ -13,7 +13,7 @@ are covered here.
 Every merchant endpoint accepts **either** a `link_code` **or** a
 `coupon_code` (`required_without` each other). Linkless conversion is a
 first-class path: a creator-assigned promo coupon drives attribution with no
-click. Managed programs require independent redemption evidence; the coupon string alone is not proof of an eligible transaction.
+click. Managed programs require independent redemption evidence; the coupon string alone is not proof of an eligible transaction. A managed offer can issue a time-limited opaque one-time pass through `AssignOfferCoupon::issuePass()`, which delegates issuance to Affiliates. Encode the returned promotion token in a QR or other channel. Send that token as `coupon_code` with independently verified redemption and source-event evidence. The canonical code row claims exactly one event/redemption pair, and canonical conversion posting is reserved to one idempotency key. An issuance or scan is not a payable conversion. Standalone Network does not generate managed passes.
 
 ## Enable the merchant endpoints
 

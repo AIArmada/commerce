@@ -34,13 +34,25 @@ final class AssignOfferCoupon
         ?CarbonImmutable $endsAt = null,
         ?array $metadata = null,
     ): AffiliateOfferCoupon {
-        $this->affiliateProfileGuard->assertCanWriteFor($affiliateId);
-
         $normalized = mb_strtoupper(mb_trim($code));
 
         if (preg_match('/^[A-Z0-9_-]{1,64}$/', $normalized) !== 1) {
             throw new RuntimeException('Coupon codes must be alphanumeric with hyphens or underscores, at most 64 characters.');
         }
+
+        return $this->assign($offerId, $affiliateId, $normalized, $startsAt, $endsAt, $metadata, false);
+    }
+
+    /** @param array<string, mixed>|null $metadata */
+    public function issuePass(string $offerId, string $affiliateId, CarbonImmutable $expiresAt, ?array $metadata = null): AffiliateOfferCoupon
+    {
+        return $this->assign($offerId, $affiliateId, '', CarbonImmutable::now()->startOfSecond(), $expiresAt->startOfSecond(), $metadata, true);
+    }
+
+    /** @param array<string, mixed>|null $metadata */
+    private function assign(string $offerId, string $affiliateId, string $normalized, ?CarbonImmutable $startsAt, ?CarbonImmutable $endsAt, ?array $metadata, bool $singleUse): AffiliateOfferCoupon
+    {
+        $this->affiliateProfileGuard->assertCanWriteFor($affiliateId);
 
         $offer = $this->catalog->findOfferUnscoped($offerId);
 
@@ -58,7 +70,7 @@ final class AssignOfferCoupon
 
         $connection = (new AffiliateOfferCoupon)->getConnection();
 
-        return $connection->transaction(function () use ($offer, $affiliateId, $normalized, $startsAt, $endsAt, $metadata, $connection): AffiliateOfferCoupon {
+        return $connection->transaction(function () use ($offer, $affiliateId, $normalized, $startsAt, $endsAt, $metadata, $singleUse, $connection): AffiliateOfferCoupon {
             $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
 
             $lockedOffer = $this->catalog->lockOfferUnscoped($offer->id, spl_object_id($connection));
@@ -78,6 +90,10 @@ final class AssignOfferCoupon
             $canonicalPromotionCodeId = null;
             $canonicalProgramId = null;
 
+            if ($singleUse && $offer->managedProgramId === null) {
+                throw new RuntimeException('Pass issuance requires a canonical managed program.');
+            }
+
             if ($offer->managedProgramId !== null) {
                 if (! app()->bound(ManagedProgramCommission::class) || ! app()->bound(ManagedPromotionCodes::class)) {
                     throw AffiliatesNotInstalled::forFeature('managed promotion');
@@ -85,7 +101,15 @@ final class AssignOfferCoupon
 
                 app(ManagedProgramCommission::class)->assertEligible($offer->managedProgramId, $lockedSite->ownerType, $lockedSite->ownerId, $affiliateId, $offer->currency, CarbonImmutable::now(), spl_object_id($connection));
                 $canonicalProgramId = $offer->managedProgramId;
-                $canonicalPromotionCodeId = app(ManagedPromotionCodes::class)->issue($affiliateId, $canonicalProgramId, $offer->siteId, $normalized, $startsAt, $endsAt, spl_object_id($connection));
+                $codes = app(ManagedPromotionCodes::class);
+
+                if ($singleUse) {
+                    $pass = $codes->issuePass($affiliateId, $canonicalProgramId, $offer->siteId, $endsAt ?? throw new RuntimeException('Pass expiration is required.'), spl_object_id($connection));
+                    $canonicalPromotionCodeId = $pass['id'];
+                    $normalized = $pass['code'];
+                } else {
+                    $canonicalPromotionCodeId = $codes->issue($affiliateId, $canonicalProgramId, $offer->siteId, $normalized, $startsAt, $endsAt, spl_object_id($connection));
+                }
             }
 
             $exists = AffiliateOfferCoupon::query()

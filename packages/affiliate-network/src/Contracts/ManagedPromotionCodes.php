@@ -11,6 +11,11 @@ interface ManagedPromotionCodes
 {
     public function issue(string $affiliateId, string $programId, string $siteId, string $code, ?CarbonImmutable $startsAt, ?CarbonImmutable $endsAt, int $connectionIdentity): string;
 
+    /** @return array{id: string, code: string} */
+    public function issuePass(string $affiliateId, string $programId, string $siteId, CarbonImmutable $expiresAt, int $connectionIdentity): array;
+
+    public function claimRedemption(VerifiedManagedRedemption $redemption, int $connectionIdentity): void;
+
     public function revoke(string $id, string $affiliateId, string $programId, string $siteId, int $connectionIdentity): void;
 
     public function verifyRedemption(string $siteId, string $evidenceReference): ?VerifiedManagedRedemption;

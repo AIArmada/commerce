@@ -51,7 +51,7 @@ function postbackRequest(array $payload, ?string $token): Request
         'attribution_decision_reason' => $decision->reason,
     ];
 
-    if (! in_array($payload['external_reference'] ?? '', ['MANAGED-TIE', 'MANAGED-TIE-2', 'CHECKOUT-LEG-DUPLICATE', 'MISSING-EXTERNAL-EVIDENCE', 'MANAGED-REDEMPTION', 'MANAGED-REDEMPTION-2'], true)) {
+    if (! in_array($payload['external_reference'] ?? '', ['MANAGED-TIE', 'MANAGED-TIE-2', 'CHECKOUT-LEG-DUPLICATE', 'MISSING-EXTERNAL-EVIDENCE', 'MANAGED-REDEMPTION', 'MANAGED-REDEMPTION-2', 'MANAGED-PASS', 'MANAGED-PASS-2'], true)) {
         $payload += [
             'commission_minor' => (int) round(($payload['revenue_minor'] ?? 0) * 0.15),
             'commission_currency' => 'MYR',
@@ -670,6 +670,68 @@ test('managed coupon redemption requires independent single-use evidence and pre
         ->and(reportConversion($payload, 'site-secret')->getData(true)['duplicate'])->toBeTrue()
         ->and(reportConversion([...$payload, 'redemption_reference' => 'changed'], 'site-secret')->getStatusCode())->toBe(409)
         ->and(reportConversion([...$payload, 'external_reference' => 'MANAGED-REDEMPTION-2', 'redemption_reference' => 'proof-2'], 'site-secret')->getStatusCode())->toBe(409)
+        ->and(NetworkConversionLeg::query()->count())->toBe(1)
+        ->and(AffiliateConversion::query()->count())->toBe(1);
+});
+
+test('managed promotion passes accept one verified event and never make a scan payable', function (): void {
+    [$site, $offer, $affiliate] = postbackFixtures('managed-pass.example');
+    $offer->update(['requires_approval' => false]);
+    manageNetworkOffer($offer, $affiliate);
+    $pass = app(AssignOfferCoupon::class)->issuePass($offer->id, $affiliate->id, CarbonImmutable::now()->addHour());
+    $at = CarbonImmutable::now()->startOfSecond();
+
+    expect(NetworkConversionLeg::query()->exists())->toBeFalse()
+        ->and(AffiliateConversion::query()->exists())->toBeFalse();
+
+    $redemptionVerifier = Mockery::mock(PromotionRedemptionVerifier::class);
+    $sourceVerifier = Mockery::mock(MerchantEventEvidenceVerifier::class);
+    foreach (['MANAGED-PASS' => 'pass-proof-1', 'MANAGED-PASS-2' => 'pass-proof-2'] as $reference => $proof) {
+        $redemptionVerifier->shouldReceive('verify')->with($site->id, $proof)->once()->andReturn(new VerifiedPromotionRedemption(
+            provider: 'test-redemption',
+            providerRedemptionId: $proof,
+            evidenceReference: $proof,
+            promotionCodeId: (string) $pass->canonical_promotion_code_id,
+            scopeReference: $site->id,
+            programId: (string) $offer->managed_program_id,
+            affiliateId: $affiliate->id,
+            externalReference: $reference,
+            eventType: 'purchase',
+            revenueMinor: 5000,
+            currency: 'MYR',
+            occurredAt: $at,
+            redeemedAt: $at,
+        ));
+    }
+    $sourceVerifier->shouldReceive('verify')->with($site->id, 'MANAGED-PASS', 'purchase')->once()->andReturn(new VerifiedMerchantEvent(
+        provider: 'test-source',
+        providerEventId: 'pass-event-1',
+        scopeReference: $site->id,
+        externalReference: 'MANAGED-PASS',
+        eventType: 'purchase',
+        revenueMinor: 5000,
+        currency: 'MYR',
+        occurredAt: $at,
+        engineTouchAt: null,
+        redemptionReference: 'pass-proof-1',
+    ));
+    app()->instance(PromotionRedemptionVerifier::class, $redemptionVerifier);
+    app()->instance(MerchantEventEvidenceVerifier::class, $sourceVerifier);
+
+    $payload = [
+        'site' => $site->domain,
+        'coupon_code' => $pass->code,
+        'external_reference' => 'MANAGED-PASS',
+        'revenue_minor' => 5000,
+        'currency' => 'MYR',
+        'network_clicked_at' => $at->toIso8601String(),
+        'occurred_at' => $at->toIso8601String(),
+        'redemption_reference' => 'pass-proof-1',
+    ];
+
+    expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(200)
+        ->and(reportConversion($payload, 'site-secret')->getData(true)['duplicate'])->toBeTrue()
+        ->and(reportConversion([...$payload, 'external_reference' => 'MANAGED-PASS-2', 'redemption_reference' => 'pass-proof-2'], 'site-secret')->getStatusCode())->toBe(422)
         ->and(NetworkConversionLeg::query()->count())->toBe(1)
         ->and(AffiliateConversion::query()->count())->toBe(1);
 });

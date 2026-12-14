@@ -86,3 +86,7 @@ contains its merchant ID, type, name, description, nullable absolute
 `asset_url`, nullable `destination_url`, dimensions, tracking code, and
 metadata. No affiliate-specific HTML is exported. Only active public programs
 are readable. See [Program catalog](14-catalog.md) for the required contract.
+
+## Scoped one-time promotion passes
+
+`PromotionCodeAdministration::issuePass($affiliateId, $programId, $scopeReference, $expiresAt)` issues a random opaque token with an explicit future expiry and the same native program and membership checks as ordinary promotion codes. The returned `PromotionPass` is safe to encode as a QR token without embedding affiliate or customer data. Within an authorized owner context, `resolvePass($programId, $scopeReference, $token, $at)` verifies scope, eligibility, expiration and revocation; resolving a token does not record a conversion or consume the pass. The host obtains a `VerifiedPromotionRedemption` from its independent verifier and calls `claimVerifiedRedemption($evidence, $connectionIdentity)` within the commercial transaction. Exactly one event and redemption identity can claim the pass. Canonical external ledger posting must match that claim and reserves the pass to one posting idempotency key. Revocation never clears historical claims. Real merchant/payment verification must still be implemented by the host; a scan alone is not proof of sale.

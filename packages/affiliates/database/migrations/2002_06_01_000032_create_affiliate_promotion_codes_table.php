@@ -16,6 +16,10 @@ return new class extends Migration
             $table->uuid('program_id')->index();
             $table->string('scope_reference', 120);
             $table->string('code', 64);
+            $table->boolean('single_use')->default(false);
+            $table->string('claimed_event_key', 64)->nullable()->unique();
+            $table->string('claimed_redemption_key', 64)->nullable()->unique();
+            $table->string('posting_key', 64)->nullable()->unique();
             $table->timestampTz('starts_at')->nullable();
             $table->timestampTz('ends_at')->nullable();
             $table->timestampTz('revoked_at')->nullable();

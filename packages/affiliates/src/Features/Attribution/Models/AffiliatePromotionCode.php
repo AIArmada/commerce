@@ -17,6 +17,10 @@ use LogicException;
  * @property string $program_id
  * @property string $scope_reference
  * @property string $code
+ * @property bool $single_use
+ * @property string|null $claimed_event_key
+ * @property string|null $claimed_redemption_key
+ * @property string|null $posting_key
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable|null $starts_at
  * @property CarbonImmutable|null $ends_at
@@ -27,7 +31,9 @@ final class AffiliatePromotionCode extends Model
     use HasUuids;
     use ScopesByAffiliateOwner;
 
-    protected $fillable = ['affiliate_id', 'program_id', 'scope_reference', 'code', 'starts_at', 'ends_at', 'revoked_at'];
+    protected $attributes = ['single_use' => false];
+
+    protected $fillable = ['affiliate_id', 'program_id', 'scope_reference', 'code', 'starts_at', 'ends_at', 'revoked_at', 'single_use'];
 
     public function getTable(): string
     {
@@ -41,8 +47,10 @@ final class AffiliatePromotionCode extends Model
         });
 
         static::updating(function (self $code): void {
-            if ($code->isDirty(['affiliate_id', 'program_id', 'scope_reference', 'code', 'starts_at', 'ends_at'])
-                || ($code->getOriginal('revoked_at') !== null && $code->isDirty('revoked_at'))) {
+            if ($code->isDirty(['affiliate_id', 'program_id', 'scope_reference', 'code', 'starts_at', 'ends_at', 'single_use'])
+                || ($code->getOriginal('revoked_at') !== null && $code->isDirty('revoked_at'))
+                || ($code->getOriginal('claimed_event_key') !== null && $code->isDirty(['claimed_event_key', 'claimed_redemption_key']))
+                || ($code->getOriginal('posting_key') !== null && $code->isDirty('posting_key'))) {
                 throw new LogicException('An issued promotion code and its revocation are immutable.');
             }
         });
@@ -51,6 +59,7 @@ final class AffiliatePromotionCode extends Model
     protected function casts(): array
     {
         return [
+            'single_use' => 'boolean',
             'created_at' => 'immutable_datetime',
             'starts_at' => 'immutable_datetime',
             'ends_at' => 'immutable_datetime',
@@ -62,6 +71,7 @@ final class AffiliatePromotionCode extends Model
     {
         return $this->created_at->startOfSecond()->lte($at)
             && $this->revoked_at === null
+            && (! $this->single_use || $this->claimed_event_key === null)
             && ($this->starts_at === null || $this->starts_at->lte($at))
             && ($this->ends_at === null || $this->ends_at->gte($at));
     }
