@@ -7,6 +7,7 @@ use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Enums\ProgramVisibility;
 use AIArmada\Affiliates\Events\AffiliateProgramJoined;
+use AIArmada\Affiliates\Events\AffiliateProgramLeft;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\MembershipRecord;
 use AIArmada\Affiliates\Features\Programs\Api\MembershipReviewApi;
@@ -475,4 +476,26 @@ test('cross-owner participation requires an exact merchant grant and preserves b
         ->and($replacement->isPending())->toBeTrue()
         ->and(OwnerContext::withOwner($merchant, fn (): bool => $grants->revoke($otherGrant)))->toBeTrue()
         ->and(fn () => $join($otherScope))->toThrow(AuthorizationException::class);
+});
+
+
+test('cancelled program enrollment cannot report a membership', function (): void {
+    Event::fake([AffiliateProgramJoined::class]);
+    $affiliateId = $this->affiliate->id;
+    AffiliateProgramMembership::creating(fn (AffiliateProgramMembership $membership): bool => $membership->affiliate_id !== $affiliateId);
+
+    expect(fn () => app(ProgramEnrollment::class)->join($affiliateId, $this->program->id))->toThrow(RuntimeException::class, 'Program enrollment was cancelled.')
+        ->and(app(ProgramMembershipReader::class)->find($affiliateId, $this->program->id))->toBeNull();
+    Event::assertNotDispatched(AffiliateProgramJoined::class);
+});
+
+test('cancelled program relinquishment preserves membership', function (): void {
+    $enrollment = app(ProgramEnrollment::class);
+    $membership = $enrollment->join($this->affiliate->id, $this->program->id);
+    Event::fake([AffiliateProgramLeft::class]);
+    AffiliateProgramMembership::deleting(fn (AffiliateProgramMembership $model): bool => $model->id !== $membership->id);
+
+    expect(fn () => $enrollment->leave($this->affiliate->id, $this->program->id))->toThrow(RuntimeException::class, 'Program relinquishment was cancelled.')
+        ->and(app(ProgramMembershipReader::class)->find($this->affiliate->id, $this->program->id)?->id)->toBe($membership->id);
+    Event::assertNotDispatched(AffiliateProgramLeft::class);
 });
