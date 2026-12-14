@@ -90,3 +90,27 @@ are readable. See [Program catalog](14-catalog.md) for the required contract.
 ## Scoped one-time promotion passes
 
 `PromotionCodeAdministration::issuePass($affiliateId, $programId, $scopeReference, $expiresAt)` issues a random opaque token with an explicit future expiry and the same native program and membership checks as ordinary promotion codes. The returned `PromotionPass` is safe to encode as a QR token without embedding affiliate or customer data. Within an authorized owner context, `resolvePass($programId, $scopeReference, $token, $at)` verifies scope, eligibility, expiration and revocation; resolving a token does not record a conversion or consume the pass. The host obtains a `VerifiedPromotionRedemption` from its independent verifier and calls `claimVerifiedRedemption($evidence, $connectionIdentity)` within the commercial transaction. Exactly one event and redemption identity can claim the pass. Canonical external ledger posting must match that claim and reserves the pass to one posting idempotency key. Revocation never clears historical claims. Real merchant/payment verification must still be implemented by the host; a scan alone is not proof of sale.
+
+
+## Host-registered conversion evidence claims
+
+The Attribution feature provides ConversionEvidenceClaimController for hosts
+that need customer, merchant and independent-review HTTP workflows. No claim
+routes are automatically exposed. Register its submit, own, scope, show,
+history and transition actions inside the host's authenticated, rate-limited
+and owner-resolving route group. Use the scope route parameter for the
+authorized merchant reference and constrain the claim parameter to UUIDs;
+register collection routes before individual claim routes.
+
+Bind ConversionEvidenceClaimAccess to enforce operation-specific access and
+separation of claimant, merchant and independent reviewer. Bind
+ConversionEvidenceClaimDeadlines to a host policy that authorizes the scope
+and returns stable, server-controlled deadlines for each actor and idempotency
+reference, including retries after expiry. There is no default deadline policy
+and the controller rejects client-supplied response and appeal deadlines.
+Claims use opaque evidence references, not receipt uploads. Host-specific
+evidence storage, retention, authentication, route registration and notification
+delivery remain host responsibilities. Use the after-commit
+ConversionEvidenceClaimChanged event for delivery; consumers should deduplicate
+by claim ID and version. Corroboration still requires an independently configured
+MerchantEventEvidenceVerifier; it never creates a financial obligation.
