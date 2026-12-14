@@ -66,6 +66,21 @@ final readonly class ReadTrackingLinks implements TrackingLinkReader
             && AffiliateLink::query()->where('affiliate_id', $affiliateId)->whereKey($linkId)->exists();
     }
 
+    public function lockExternalReferral(string $linkId, string $affiliateId, string $programId, int $connectionIdentity): bool
+    {
+        if (spl_object_id((new AffiliateLink)->getConnection()) !== $connectionIdentity) {
+            throw new LogicException('External referral posting requires a shared database connection.');
+        }
+
+        if (! Str::isUuid($linkId) || ! Str::isUuid($affiliateId) || ! Str::isUuid($programId)) {
+            return false;
+        }
+
+        return AffiliateLink::query()->whereKey($linkId)
+            ->where('affiliate_id', $affiliateId)->where('program_id', $programId)
+            ->whereNotNull('external_referral_parameter')->lockForUpdate()->first() !== null;
+    }
+
     public function isActiveExternalReferral(string $linkId, string $affiliateId, string $publicLinkId): bool
     {
         if (! Str::isUuid($linkId) || ! Str::isUuid($affiliateId) || ! Str::isUuid($publicLinkId)) {

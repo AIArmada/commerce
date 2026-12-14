@@ -15,6 +15,7 @@ return new class extends Migration
         Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('link_id')->nullable()->index();
+            $table->uuid('canonical_tracking_link_id')->nullable()->index();
             $table->foreignUuid('offer_id')->index();
             $table->string('payout_operator', 32)->default('host-manual');
             $table->uuid('managed_program_id')->nullable()->index();

@@ -23,5 +23,6 @@ final readonly class NetworkConversionDraft
         public array $metadata = [],
         public string $eventType = 'purchase',
         public ?string $managedProgramId = null,
+        public ?string $canonicalTrackingLinkId = null,
     ) {}
 }

@@ -66,6 +66,7 @@ final class AffiliateLedgerFulfillmentDriver implements Fulfillment
             occurredAt: $leg->occurredAt ?? throw new RuntimeException('A commercial event requires an occurrence time.'),
             eventType: $leg->eventType,
             managedProgramId: $leg->managedProgramId,
+            canonicalTrackingLinkId: $leg->canonicalTrackingLinkId,
             metadata: [
                 'gross_commission_minor' => $leg->commissionMinor,
                 'network_fee_minor' => $leg->feeMinor,

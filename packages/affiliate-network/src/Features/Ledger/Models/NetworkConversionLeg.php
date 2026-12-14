@@ -22,6 +22,7 @@ use OwenIt\Auditing\Contracts\Auditable;
 
 /**
  * @property string $id
+ * @property string|null $canonical_tracking_link_id
  * @property string|null $link_id
  * @property string $offer_id
  * @property PayoutOperator $payout_operator
@@ -94,6 +95,7 @@ class NetworkConversionLeg extends Model implements Auditable
 
     protected $fillable = [
         'link_id',
+        'canonical_tracking_link_id',
         'offer_id',
         'payout_operator',
         'managed_program_id',
@@ -154,8 +156,8 @@ class NetworkConversionLeg extends Model implements Auditable
     protected static function booted(): void
     {
         static::updating(function (self $leg): void {
-            if ($leg->isDirty('payout_operator')) {
-                throw new LogicException('A conversion cannot change its payout operator.');
+            if ($leg->isDirty(['payout_operator', 'canonical_tracking_link_id'])) {
+                throw new LogicException('A conversion cannot change its payout operator or canonical tracking link.');
             }
         });
     }
@@ -195,6 +197,7 @@ class NetworkConversionLeg extends Model implements Auditable
         return new NetworkLegSnapshot(
             id: (string) $this->getKey(),
             linkId: $this->link_id,
+            canonicalTrackingLinkId: $this->canonical_tracking_link_id,
             offerId: (string) $this->offer_id,
             payoutOperator: $this->payout_operator,
             managedProgramId: $this->managed_program_id,

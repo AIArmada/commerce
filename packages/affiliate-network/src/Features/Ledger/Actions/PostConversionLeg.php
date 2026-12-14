@@ -12,6 +12,7 @@ use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Data\RestrictionContext;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Exceptions\RestrictionViolatedException;
+use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
@@ -31,6 +32,7 @@ final class PostConversionLeg
         private readonly AffiliateProfileGuard $affiliateProfileGuard,
         private readonly ReserveConversionFunding $funding,
         private readonly ResolveManagedCommission $managed,
+        private readonly AttributionApi $attribution,
     ) {}
 
     /**
@@ -105,6 +107,19 @@ final class PostConversionLeg
                     return $existing;
                 }
 
+                $canonicalTrackingLinkId = null;
+
+                if ($offer->managedProgramId !== null && $linkId !== null) {
+                    $promotion = $this->attribution->findLinkByIdUnscoped($linkId);
+
+                    if ($promotion === null || $promotion->offerId !== $offerId || $promotion->affiliateId !== $affiliateId
+                        || $promotion->siteId !== $siteId || $promotion->canonicalTrackingLinkId === null) {
+                        throw new InvalidArgumentException('Managed conversion requires a matching canonical promotion link.');
+                    }
+
+                    $canonicalTrackingLinkId = $promotion->canonicalTrackingLinkId;
+                }
+
                 $this->assertRestrictions($offer, $revenueMinor, $currency, $country, $channel, $device);
 
                 $pricingCurrency = $this->pricingCurrency($offer, $site?->budgetCurrency);
@@ -172,6 +187,7 @@ final class PostConversionLeg
 
                 $attributes = [
                     'link_id' => $linkId,
+                    'canonical_tracking_link_id' => $canonicalTrackingLinkId,
                     'offer_id' => $offerId,
                     'managed_program_id' => $offer->managedProgramId,
                     'payout_operator' => $offer->payoutOperator,

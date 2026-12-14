@@ -32,6 +32,7 @@ final class AffiliatesLedgerDriver implements NetworkLedger
             commissionMinor: $draft->commissionMinor,
             eventType: $draft->eventType,
             programId: $draft->managedProgramId,
+            affiliateLinkId: $draft->canonicalTrackingLinkId,
             occurredAt: $draft->occurredAt,
             metadata: array_merge($draft->metadata, [
                 'offer_id' => $draft->offerId,
