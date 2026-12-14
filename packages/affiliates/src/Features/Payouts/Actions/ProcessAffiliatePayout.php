@@ -334,7 +334,7 @@ final readonly class ProcessAffiliatePayout
                     return null;
                 }
 
-                if ($operation->payer_reference !== $locked->payer_reference) {
+                if (! PayoutOperationQuery::matchesPayout($locked, $operation)) {
                     return null;
                 }
 

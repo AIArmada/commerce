@@ -261,6 +261,11 @@ class AffiliatePayout extends Model implements Auditable
                 throw new LogicException('Payout legal payer is immutable.');
             }
 
+            if ($payout->exists && $payout->getRawOriginal('affiliate_payout_operation_id') !== null
+                && $payout->isDirty(['affiliate_payout_operation_id', 'payee_type', 'payee_id', 'total_minor', 'conversion_count', 'currency', 'owner_type', 'owner_id'])) {
+                throw new LogicException('Bound payout reservation identity is immutable.');
+            }
+
             if (! $payout->exists || ! $payout->isDirty('currency')) {
                 return;
             }

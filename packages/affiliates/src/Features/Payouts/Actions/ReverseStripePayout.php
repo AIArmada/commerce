@@ -50,7 +50,7 @@ final readonly class ReverseStripePayout implements PayoutReversal
                     return ['result' => false];
                 }
 
-                if ($operation->payer_reference !== $payout->payer_reference || $operation->provider_method_type !== 'stripe_connect' || $operation->provider_route_reference === null) {
+                if (! PayoutOperationQuery::matchesPayout($payout, $operation) || $operation->provider_method_type !== 'stripe_connect' || $operation->provider_route_reference === null) {
                     return ['result' => false];
                 }
 
@@ -108,7 +108,7 @@ final readonly class ReverseStripePayout implements PayoutReversal
                     return false;
                 }
 
-                if ($operation->payer_reference !== $payout->payer_reference || $operation->provider_method_type !== 'stripe_connect' || $operation->provider_route_reference === null) {
+                if (! PayoutOperationQuery::matchesPayout($payout, $operation) || $operation->provider_method_type !== 'stripe_connect' || $operation->provider_route_reference === null) {
                     return false;
                 }
 

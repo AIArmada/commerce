@@ -71,6 +71,10 @@ final readonly class UpdatePayoutStatus
 
                 if ($newStatus->equals(CompletedPayout::class) || $newStatus->equals(FailedPayout::class) || $newStatus->equals(CancelledPayout::class)) {
                     $operation = PayoutOperationQuery::forPayout($locked, $owner)->lockForUpdate()->first();
+                    if (! PayoutOperationQuery::matchesPayout($locked, $operation)) {
+                        throw new PayoutCompletionBlockedException('Payout reservation binding is missing or mismatched.');
+                    }
+
                     $providerOutstanding = $operation !== null && in_array($operation->status, ['submitting', 'submitted', 'unknown', 'reversing'], true);
 
                     if (($providerOutstanding || $providerLease !== null)

@@ -521,6 +521,47 @@ test('the gate fails legibly when the affiliate is missing', function (): void {
         ->toThrow(PayoutCompletionBlockedException::class, 'missing or outside the payout owner scope');
 });
 
+test('bound payout and reservation identities cannot be reassigned', function (): void {
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+
+    expect(fn (): bool => $payout->update(['affiliate_payout_operation_id' => null]))
+        ->toThrow(LogicException::class, 'reservation identity is immutable')
+        ->and(fn (): bool => $payout->fresh()->update(['total_minor' => 1]))
+        ->toThrow(LogicException::class, 'reservation identity is immutable')
+        ->and(fn (): bool => $operation->update(['affiliate_payout_id' => null]))
+        ->toThrow(LogicException::class, 'operation identity is immutable')
+        ->and(fn (): bool => $operation->fresh()->update(['amount_minor' => 1]))
+        ->toThrow(LogicException::class, 'reservation terms are immutable');
+
+    expect($payout->fresh()->affiliate_payout_operation_id)->toBe($operation->id)
+        ->and($operation->fresh()->affiliate_payout_id)->toBe($payout->id)
+        ->and($operation->fresh()->amount_minor)->toBe(5000);
+});
+
+test('terminal payout transitions refuse a broken reservation binding', function (string $status, bool $detachPayout): void {
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+
+    if ($detachPayout) {
+        DB::table($payout->getTable())->where('id', $payout->id)->update(['affiliate_payout_operation_id' => null]);
+    } else {
+        DB::table($operation->getTable())->where('id', $operation->id)->update(['affiliate_payout_id' => null]);
+    }
+
+    expect(fn (): object => app(UpdatePayoutStatus::class)->handle($payout, $status))
+        ->toThrow(PayoutCompletionBlockedException::class, 'reservation binding')
+        ->and(app(PayoutReconciliation::class)->reconcile($payout->id, $status, ['reference' => 'verified-reference']))->toBeFalse()
+        ->and($payout->fresh()->status->equals(PendingPayout::class))->toBeTrue()
+        ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue()
+        ->and($conversion->fresh()->affiliate_payout_id)->toBe($payout->id)
+        ->and(AffiliateBalance::query()->where('affiliate_id', $affiliate->id)->where('currency', 'USD')->firstOrFail()->available_minor)->toBe(0);
+})->with(['completed', 'failed', 'cancelled'])->with([true, false]);
+
 test('a missing reserved balance rolls back payout failure without unlinking conversions', function (bool $reconcile): void {
     $affiliate = createCompletionGuardAffiliate();
     $conversion = recordCompletionGuardConversion($affiliate);

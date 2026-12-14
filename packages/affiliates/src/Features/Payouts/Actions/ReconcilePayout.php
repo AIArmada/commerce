@@ -53,10 +53,11 @@ final readonly class ReconcilePayout implements PayoutReconciliation
 
             $operation = PayoutOperationQuery::forPayout($locked, $locked->owner)->lockForUpdate()->first();
 
+            if (! PayoutOperationQuery::matchesPayout($locked, $operation)) {
+                return false;
+            }
+
             if ($operation instanceof AffiliatePayoutOperation) {
-                if ($operation->payer_reference !== $locked->payer_reference) {
-                    return false;
-                }
 
                 if (in_array($operation->status, ['submitting', 'submitted', 'unknown', 'reversing'], true)
                     && $operation->lease_expires_at?->isFuture()) {
@@ -64,11 +65,6 @@ final readonly class ReconcilePayout implements PayoutReconciliation
                 }
 
                 if (in_array($operation->status, ['reversing', 'reversed'], true)) {
-                    return false;
-                }
-
-                if ($operation->affiliate_payout_id !== null
-                    && $operation->affiliate_payout_id !== (string) $locked->getKey()) {
                     return false;
                 }
             }

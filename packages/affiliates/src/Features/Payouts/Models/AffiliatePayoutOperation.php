@@ -81,6 +81,15 @@ final class AffiliatePayoutOperation extends Model
                 }
             }
 
+            if ($operation->getRawOriginal('affiliate_payout_id') !== null && $operation->isDirty('affiliate_payout_id')) {
+                throw new LogicException('Bound payout operation identity is immutable.');
+            }
+
+            if ($operation->getRawOriginal('payout_sequence') !== null
+                && $operation->isDirty(['affiliate_id', 'operation_key', 'amount_minor', 'currency', 'payout_sequence', 'owner_type', 'owner_id'])) {
+                throw new LogicException('Claimed payout reservation terms are immutable.');
+            }
+
             if ($operation->isDirty('payer_reference')) {
                 throw new LogicException('Payout operation legal payer is immutable.');
             }
