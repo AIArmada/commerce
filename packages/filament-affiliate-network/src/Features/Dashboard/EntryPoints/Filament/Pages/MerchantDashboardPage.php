@@ -17,6 +17,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\MerchantReceivablesQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
+use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
 use AIArmada\FilamentAffiliateNetwork\Platform\NetworkAdminAccess;
 use BackedEnum;
 use Filament\Pages\Page;
@@ -184,17 +185,17 @@ final class MerchantDashboardPage extends Page
 
     public function getPendingLegsCount(): int
     {
-        return $this->memoizedCounts['pending_legs'] ??= NetworkConversionLeg::query()
+        return $this->memoizedCounts['pending_legs'] ??= OwnerScopeOverride::withoutIncludeGlobal(fn (): int => NetworkConversionLeg::query()
             ->withoutOwnerScope()
             ->whereHas('site')
             ->where('status', LegStatus::Pending)
             ->whereNull('parent_leg_id')
-            ->count();
+            ->count());
     }
 
     public function getOpenStatementsCount(): int
     {
-        return $this->memoizedCounts['open_statements'] ??= MerchantStatement::query()
+        return $this->memoizedCounts['open_statements'] ??= MerchantStatement::query()->forOwner()
             ->where('status', SettlementStatus::Issued)
             ->count();
     }

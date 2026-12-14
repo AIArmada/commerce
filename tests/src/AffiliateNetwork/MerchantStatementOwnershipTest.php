@@ -140,11 +140,21 @@ it('voids only the authorized statement while preserving unrelated creator legs'
 
     OwnerContext::withOwner($other, fn () => app(IssueMerchantStatement::class)->execute((string) $otherStatement->getKey()));
 
+    $globalStatement = OwnerContext::withOwner(null, fn (): MerchantStatement => MerchantStatement::factory()->issued()->create([
+        'commission_minor' => 9000,
+        'currency' => 'MYR',
+    ]));
+    config(['affiliate-network.owner.include_global' => true]);
+
     $merchantReceivables = OwnerContext::withOwner($merchant, fn (): array => app(MerchantReceivablesQuery::class)->execute());
     $otherReceivables = OwnerContext::withOwner($other, fn (): array => app(MerchantReceivablesQuery::class)->execute());
     $creatorReceivables = OwnerContext::withOwner($creator, fn (): array => app(MerchantReceivablesQuery::class)->execute());
 
-    expect($merchantReceivables['unbilled'])->toHaveCount(1)
+    $globalReceivables = OwnerContext::withOwner(null, fn (): array => app(MerchantReceivablesQuery::class)->execute());
+
+    expect($globalReceivables['outstanding'])->toHaveCount(1)
+        ->and($globalReceivables['outstanding'][$globalStatement->site_id . '|MYR']['commission_minor'])->toBe(9000)
+        ->and($merchantReceivables['unbilled'])->toHaveCount(1)
         ->and($merchantReceivables['unbilled'][$statement->site_id . '|MYR']['commission_minor'])->toBe(1000)
         ->and($merchantReceivables['outstanding'])->toBe([])
         ->and($otherReceivables['unbilled'])->toBe([])
