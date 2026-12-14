@@ -176,27 +176,21 @@ final class RecordNetworkConversion
                 $this->attribution->recordLinkCounters($linkId, $this->counterRevenue($leg), 1);
             }
 
+            if ($leg->wasRecentlyCreated && $leg->status === LegStatus::Posted) {
+                $site = $leg->site_id === null ? null : $this->sites->findByIdUnscoped($leg->site_id);
+
+                if ($site !== null && ! $site->requireSettledForPayout && $this->fulfillment->fulfillsAutomatically($leg->payout_operator)) {
+                    $this->fulfillConversionLeg->execute((string) $leg->getKey());
+                    $leg->refresh();
+                }
+            }
+
             return $leg;
         });
 
-        if (! $leg->wasRecentlyCreated) {
-            return $leg;
+        if ($leg->wasRecentlyCreated && $leg->status !== LegStatus::Provisional) {
+            $this->dispatchRecorded($leg);
         }
-
-        if ($leg->status === LegStatus::Provisional) {
-            return $leg;
-        }
-
-        if ($leg->status === LegStatus::Posted) {
-            $site = $leg->site_id === null ? null : $this->sites->findByIdUnscoped((string) $leg->site_id);
-
-            if ($site !== null && ! $site->requireSettledForPayout && $this->fulfillment->fulfillsAutomatically($leg->payout_operator)) {
-                $this->fulfillConversionLeg->execute((string) $leg->getKey());
-                $leg = $leg->refresh();
-            }
-        }
-
-        $this->dispatchRecorded($leg);
 
         return $leg;
     }

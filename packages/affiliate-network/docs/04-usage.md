@@ -744,3 +744,5 @@ A fulfillment receipt is a handoff acknowledgement, not cash evidence. A host th
 ### Local order commission execution
 
 Local commission attribution is executed through a single ordered pipeline under the canonical owner-scoped order lock. The Affiliates handler records the decision; explicitly enabled Network integration decorates the pipeline with its provisional and finalization stages. Both direct attribution event delivery and fulfillment replay honor the immutable order completion marker. A thrown stage rolls back the same-database decision and accounting writes. Registration-line attribution remains owned by its dedicated checkout step. Independent remote event arbitration is a separate acceptance requirement.
+
+Automatic same-runtime Affiliate ledger fulfillment is part of the commercial acceptance transaction. If it throws before a durable handoff, the new commercial leg, funding reservation and link counters roll back together. The identical report can then retry without leaving an accepted but unfulfilled event merely because its first request failed. Deferred pay-when-paid and explicit manual handoffs retain their own settlement gates.
