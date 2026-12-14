@@ -8,6 +8,8 @@ use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityClaims;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedServiceAuthorization;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Referrals\Actions\Results\ReferralQualificationResult;
 use AIArmada\Referrals\Contracts\VerifiedServiceIncentiveAuthorization;
 use AIArmada\Referrals\Enums\ReferralInviteStatus;
@@ -41,6 +43,12 @@ final class QualifyReferral
 
     public function verifiedService(string $inviteId, string $scopeReference, string $externalReference, string $eventType): ReferralQualificationResult
     {
+        foreach ([$scopeReference, $externalReference] as $reference) {
+            if ($reference === '' || $reference !== mb_trim($reference) || mb_strlen($reference) > 120 || preg_match('/[\x00-\x1F\x7F]/', $reference) === 1) {
+                throw new InvalidArgumentException('Verified service incentive requires bounded commercial references.');
+            }
+        }
+
         if (! interface_exists(MerchantEventEvidenceVerifier::class) || ! app()->bound(MerchantEventEvidenceVerifier::class)) {
             throw new AuthorizationException('Verified service incentives require an independent payment verifier.');
         }
@@ -89,6 +97,14 @@ final class QualifyReferral
                 ->whereKey($resolvedInvite->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            if ($service !== null) {
+                $owner = OwnerContext::resolveConfigured(OwnerScopeConfigFactory::fromConfig('referrals.owner'));
+                OwnerContext::assertResolvedOrExplicitGlobal($owner);
+                if ($program->getAttribute('owner_type') !== $owner?->getMorphClass() || $program->getAttribute('owner_id') !== ($owner === null ? null : (string) $owner->getKey())) {
+                    throw new AuthorizationException('Verified service incentives require the exact program owner.');
+                }
+            }
 
             if ($service === null && ($program->qualifier_outcome === 'verified_service_paid'
                 || $invite->verified_service_identity !== null || str_starts_with($businessKey, 'verified-service-incentive:'))) {

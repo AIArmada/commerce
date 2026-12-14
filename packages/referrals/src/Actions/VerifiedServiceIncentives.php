@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace AIArmada\Referrals\Actions;
 
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantCorrectionEvidenceVerifier;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\Referrals\Actions\Results\ReferralQualificationResult;
 use AIArmada\Referrals\Enums\ReferralRewardStatus;
 use AIArmada\Referrals\Support\ReferralDatabase;
 use AIArmada\Referrals\Support\ReferralProgramGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use InvalidArgumentException;
 use LogicException;
 
 final class VerifiedServiceIncentives
@@ -43,6 +46,12 @@ final class VerifiedServiceIncentives
 
     public function reverse(string $inviteId, string $scopeReference, string $externalReference, string $eventType, string $correctionReference, string $operation): ReferralQualificationResult
     {
+        foreach ([$scopeReference, $externalReference, $correctionReference] as $reference) {
+            if ($reference === '' || $reference !== mb_trim($reference) || mb_strlen($reference) > 120 || preg_match('/[\x00-\x1F\x7F]/', $reference) === 1) {
+                throw new InvalidArgumentException('Verified service incentive correction requires bounded commercial references.');
+            }
+        }
+
         if (! in_array($operation, ['adjust', 'void'], true) || ! interface_exists(MerchantCorrectionEvidenceVerifier::class) || ! app()->bound(MerchantCorrectionEvidenceVerifier::class)) {
             throw new AuthorizationException('Verified service incentive reversal requires independent correction verification.');
         }
@@ -60,6 +69,13 @@ final class VerifiedServiceIncentives
         return ReferralDatabase::connection()->transaction(function () use ($inviteId, $scopeReference, $externalReference, $eventType, $correction): ReferralQualificationResult {
             $guard = app(ReferralProgramGuard::class);
             $invite = $guard->invite($inviteId, true);
+            $program = $guard->program($invite->program_id);
+            $owner = OwnerContext::resolveConfigured(OwnerScopeConfigFactory::fromConfig('referrals.owner'));
+            OwnerContext::assertResolvedOrExplicitGlobal($owner);
+
+            if ($program->getAttribute('owner_type') !== $owner?->getMorphClass() || $program->getAttribute('owner_id') !== ($owner === null ? null : (string) $owner->getKey())) {
+                throw new AuthorizationException('Verified service incentive correction requires the exact program owner.');
+            }
 
             if ($invite->qualification_business_key !== QualifyReferral::serviceBusinessKey($scopeReference, $externalReference, $eventType)
                 || $invite->verified_service_identity !== $correction->originalIdentityKey()

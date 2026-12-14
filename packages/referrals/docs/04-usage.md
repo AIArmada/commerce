@@ -161,3 +161,49 @@ The host defines what counts as the first valid registration and ensures it repo
 ## Expiry, revocation, and reversal
 
 Schedule `php artisan referrals:expire-invites` to transition due pending or accepted invites to `Expired`. The command reads deterministic bounded pages of owner tuples before writing, honours custom owner columns and explicit-global records, skips stale owners with a report, and locks each due invite inside its owner pass. `RevokeReferralInvite` is limited to pending and accepted invites. `ReverseReferralReward` delegates to the rail, stores the reversal result, clears `rewarded_at` when returning a rewarded invite to `Qualified`, and does not make the reversed reward available for fulfilment again.
+
+
+## Verified paid-service incentives (optional Affiliates integration)
+
+An explicitly configured referral program with qualifier outcome
+`verified_service_paid` can issue **noncash** `reward_points` or
+`voucher` benefits. It cannot issue manual or affiliate-cash benefits.
+The ordinary qualification entry point refuses this outcome and the reserved
+`verified-service-incentive:` business-key namespace.
+
+Install Affiliates and the chosen native reward package. Configure the
+independent `MerchantEventEvidenceVerifier`, `VerifiedServiceAuthorization`
+for the distinct `incentive` route, and
+`VerifiedServiceIncentiveAuthorization`. The last contract binds the
+independently verified event to the accepted invite, referral program and
+hash of its exact frozen beneficiary and reward terms. It must return an
+opaque, separately approved reference to host records confirming eligibility,
+funding, disclosure, and any legal/privacy/risk approvals. No default
+authorization or incentive program is installed.
+
+Within a trusted resolved merchant owner context, call
+`app(VerifiedServiceIncentives::class)->grant($inviteId, $scope, $reference, $eventType)`.
+The action independently verifies payment, qualifies the invite and executes
+the native Referrals fulfillment actions on the shared connection. It checks
+the outcome and currency, rejects self-referral, persists immutable event
+identity and terms, and deduplicates the commercial event across invites and
+provider identities. Points remain governed by the Rewards source fact,
+enrollment, accepted policy, funding and correction rails; a pending or held
+award is not a spendable points balance. Vouchers remain single-use,
+beneficiary-bound discounts governed by Vouchers.
+
+After an independently verified revenue reduction, invoke
+`app(VerifiedServiceIncentives::class)->reverse($inviteId, $scope, $reference, $eventType, $correctionReference, 'adjust')`
+(or `'void'` for a verified full void). This fixed-benefit policy cancels the
+entire incentive on any verified decrease, including a partial refund. Hosts
+must disclose this rule before promotion and approve it with the frozen terms.
+Unfulfilled rewards are terminally reversed without issuing a benefit;
+fulfilled rewards go through the native correction or expiry rail. A consumed
+voucher's historical redemption is not erased, and its actual economic
+recovery remains a merchant obligation. Replays cannot grant again. No
+financial commission or cash settlement is created by this integration.
+
+The host must provide current trusted payment/correction records and invoke
+the reconciliation action reliably, including after offline sync. Actual
+merchant/provider configuration and approved incentive terms are deployment
+acceptance gates, not supplied by the package.
