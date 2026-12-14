@@ -76,18 +76,20 @@ class MerchantStatementFactory extends Factory
 
     public function paid(): static
     {
-        $transactionId = Str::uuid()->toString();
+        return $this->state(function (array $attributes): array {
+            $transactionId = Str::uuid()->toString();
 
-        return $this->state(fn (array $attributes) => [
-            'status' => SettlementStatus::Paid,
-            'issued_at' => CarbonImmutable::now()->subDays(10),
-            'due_at' => CarbonImmutable::now()->addDays(20),
-            'paid_at' => CarbonImmutable::now(),
-            'payment_reference' => 'PAY-' . Str::upper(Str::random(8)),
-            'payment_confirmation_key' => hash('sha256', json_encode(['test-provider', $transactionId], JSON_THROW_ON_ERROR)),
-            'payment_provider' => 'test-provider',
-            'payment_transaction_id' => $transactionId,
-        ]);
+            return [
+                'status' => SettlementStatus::Paid,
+                'issued_at' => CarbonImmutable::now()->subDays(10),
+                'due_at' => CarbonImmutable::now()->addDays(20),
+                'paid_at' => CarbonImmutable::now(),
+                'payment_reference' => 'PAY-' . Str::upper(Str::random(8)),
+                'payment_confirmation_key' => hash('sha256', json_encode(['test-provider', $transactionId], JSON_THROW_ON_ERROR)),
+                'payment_provider' => 'test-provider',
+                'payment_transaction_id' => $transactionId,
+            ];
+        });
     }
 
     public function void(): static

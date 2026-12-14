@@ -164,7 +164,7 @@ final class ReverseConversionLeg
             $this->voidLedgerPosting($locked, $reason);
 
             return [$companion, $locked];
-        });
+        }, attempts: 3);
 
         if ($reversal->wasRecentlyCreated) {
             event(new ConversionReversed($original->toSnapshot(), $reversal->toSnapshot(), $reason));

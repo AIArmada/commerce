@@ -79,3 +79,10 @@ test('issued statement terms and verified settlement evidence cannot be rewritte
         ->and(fn () => app(MarkMerchantStatementPaid::class)->execute((string) $paid->getKey(), 'WIRE-IMMUTABLE'))
         ->toThrow(InvalidArgumentException::class, 'Recorded settlement lacks independent payment confirmation.');
 });
+
+test('paid fixtures allocate distinct valid confirmation identities per statement', function (): void {
+    $statements = MerchantStatement::factory()->paid()->count(2)->create(['commission_minor' => 1000]);
+
+    expect($statements->pluck('payment_confirmation_key')->unique()->count())->toBe(2)
+        ->and($statements->every(fn (MerchantStatement $statement): bool => $statement->hasConfirmedPayment()))->toBeTrue();
+});

@@ -110,7 +110,7 @@ final class GenerateMerchantStatement
                     }
 
                     return $statement->refresh();
-                });
+                }, attempts: 3);
             } catch (UniqueConstraintViolationException $exception) {
                 if ($attempt >= 3) {
                     throw $exception;

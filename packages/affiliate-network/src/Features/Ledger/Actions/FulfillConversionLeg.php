@@ -12,6 +12,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLegOwnerQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use LogicException;
 use RuntimeException;
 
 final class FulfillConversionLeg
@@ -75,7 +76,7 @@ final class FulfillConversionLeg
             }
 
             return $leg->refresh();
-        });
+        }, attempts: 3);
     }
 
     private function fulfillAdjustments(NetworkConversionLeg $root): void
@@ -106,7 +107,13 @@ final class FulfillConversionLeg
 
     private function settlementAllows(NetworkConversionLeg $leg): bool
     {
-        $site = $leg->site_id === null ? null : $this->sites->findByIdUnscoped((string) $leg->site_id);
+        $connection = $leg->getConnection();
+
+        if ((new MerchantStatement)->getConnection() !== $connection) {
+            throw new LogicException('Conversion settlement requires a shared database connection.');
+        }
+
+        $site = $leg->site_id === null ? null : $this->sites->lockSiteUnscoped($leg->site_id, spl_object_id($connection));
 
         if ($site === null || ! $site->isVerified()) {
             return false;
@@ -118,7 +125,7 @@ final class FulfillConversionLeg
 
         $statement = $leg->statement_id === null
             ? null
-            : MerchantStatement::query()->withoutGlobalScopes()->whereKey($leg->statement_id)->first();
+            : MerchantStatement::query()->withoutGlobalScopes()->whereKey($leg->statement_id)->sharedLock()->first();
 
         return $statement instanceof MerchantStatement && $statement->site_id === $leg->site_id
             && $statement->currency === $leg->commission_currency && $statement->hasConfirmedPayment();
