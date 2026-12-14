@@ -22,4 +22,25 @@ final readonly class VerifiedMerchantEvent
         public ?string $redemptionReference = null,
         public ?string $localOrderId = null,
     ) {}
+
+    public function identityKey(): string
+    {
+        return hash('sha256', json_encode([$this->provider, $this->providerEventId], JSON_THROW_ON_ERROR));
+    }
+
+    public function identityTermsHash(): string
+    {
+        return hash('sha256', json_encode([
+            $this->scopeReference,
+            $this->localOrderId,
+            $this->localOrderId === null ? $this->externalReference : null,
+            $this->eventType,
+            $this->revenueMinor,
+            mb_strtoupper($this->currency),
+            $this->occurredAt->utc()->startOfSecond()->toIso8601String(),
+            $this->engineTouchAt?->utc()->toISOString(),
+            $this->networkClickId,
+            $this->redemptionReference,
+        ], JSON_THROW_ON_ERROR));
+    }
 }

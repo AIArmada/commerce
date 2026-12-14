@@ -8,9 +8,12 @@ use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedCorrection;
 use AIArmada\AffiliateNetwork\Data\VerifiedManagedEvent;
 use AIArmada\AffiliateNetwork\Drivers\ExternalProgramAttributionAuthority;
+use AIArmada\AffiliateNetwork\Exceptions\CommercialEventConflict;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantCorrectionEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
+use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityClaims;
+use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityConflict;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use LogicException;
@@ -47,6 +50,12 @@ final class AffiliateProgramAttributionAuthority implements ProgramAttributionAu
         );
 
         $verified->assertMatches($siteId, $externalReference, $eventType, $revenueMinor, $currency, $occurredAt, $clickId, $redemptionReference);
+
+        try {
+            app(MerchantEventIdentityClaims::class)->assertOrClaim($evidence);
+        } catch (MerchantEventIdentityConflict $exception) {
+            throw new CommercialEventConflict($exception->getMessage(), previous: $exception);
+        }
 
         return $verified;
     }

@@ -294,6 +294,11 @@ describe('ReportNetworkConversionController', function (): void {
 
         $finalized = $provisional->fresh();
         $verifiedOrderId = null;
+        expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(409)
+            ->and(reportConversion([...$payload, 'external_reference' => 'CHECKOUT-LEG-ALIAS'], 'site-secret')->getStatusCode())->toBe(409)
+            ->and(NetworkConversionLeg::query()->count())->toBe(1);
+
+        $verifiedOrderId = (string) Order::factory()->paid()->create()->getKey();
         expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(409);
 
         $verifiedOrderId = $localOrderId;

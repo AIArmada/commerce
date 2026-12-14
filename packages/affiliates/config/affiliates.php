@@ -29,6 +29,7 @@ $tables = [
     'creative_asset_cleanups' => $tablePrefix . 'creative_asset_cleanups',
     'links' => $tablePrefix . 'links',
     'promotion_codes' => $tablePrefix . 'promotion_codes',
+    'merchant_event_identities' => $tablePrefix . 'merchant_event_identities',
     'commission_rules' => $tablePrefix . 'commission_rules',
     'volume_tiers' => $tablePrefix . 'volume_tiers',
     'commission_promotions' => $tablePrefix . 'commission_promotions',

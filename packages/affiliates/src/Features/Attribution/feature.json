@@ -6,7 +6,8 @@
     "store:affiliate-tracking-rate-limit",
     "table:affiliate_touchpoints",
     "table:affiliate_links",
-    "table:affiliate_promotion_codes"
+    "table:affiliate_promotion_codes",
+    "table:affiliate_merchant_event_identities"
   ],
   "exports": [
     "FeatureServiceProvider.php",

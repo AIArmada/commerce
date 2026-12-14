@@ -12,6 +12,7 @@ use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\NetworkLegSnapshot;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliateProfileRequired;
 use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
+use AIArmada\AffiliateNetwork\Exceptions\CommercialEventConflict;
 use AIArmada\AffiliateNetwork\Exceptions\RestrictionViolatedException;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\OfferCouponRecord;
@@ -174,6 +175,8 @@ final class ReportNetworkConversionController extends Controller
                         $validated['network_click_id'] ?? null,
                         $validated['redemption_reference'] ?? null,
                     );
+                } catch (CommercialEventConflict $exception) {
+                    return response()->json(['message' => $exception->getMessage()], 409);
                 } catch (InvalidArgumentException $exception) {
                     return response()->json(['message' => $exception->getMessage()], 422);
                 }
@@ -309,6 +312,8 @@ final class ReportNetworkConversionController extends Controller
                 $validated['attribution_decision_reason'] ?? null,
                 $offer->managedProgramId !== null,
             );
+        } catch (CommercialEventConflict $exception) {
+            return response()->json(['message' => $exception->getMessage()], 409);
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         }
