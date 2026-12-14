@@ -9,7 +9,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\Repor
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\FinalizeNetworkAttribution;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\RecordProvisionalNetworkConversion;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
-use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorBalancesQuery;
+use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -258,7 +258,7 @@ describe('ReportNetworkConversionController', function (): void {
             'network_clicked_at' => $touchAt->toIso8601String(),
         ], 'site-secret')->getData(true);
         $leg = NetworkConversionLeg::query()->sole();
-        $balances = app(CreatorBalancesQuery::class)->for((string) $link->affiliate_id);
+        $balances = app(CreatorCommercialSummaryQuery::class)->for((string) $link->affiliate_id);
 
         expect($payload['decision'])->toBe(['attribution_winner' => 'engine', 'attribution_decision_reason' => 'last_touch'])
             ->and($leg->status)->toBe(LegStatus::Superseded)
@@ -266,8 +266,8 @@ describe('ReportNetworkConversionController', function (): void {
             ->and($leg->metadata['attribution_decision_reason'])->toBe('last_touch')
             ->and($link->fresh()->conversions)->toBe(1)
             ->and($link->fresh()->revenue)->toBe(7000)
-            ->and($balances['MYR']->netPayableMinor)->toBe(0)
-            ->and($balances['MYR']->payableMinor)->toBe(0)
+            ->and($balances['MYR']->postFulfillmentReversalMinor)->toBe(0)
+            ->and($balances['MYR']->unfulfilledMinor)->toBe(0)
             ->and($leg->metadata['fulfilled'] ?? null)->toBeNull()
             ->and(AffiliateConversion::where('external_reference', 'ORDER-ENGINE-WINS')->exists())->toBeFalse();
     });

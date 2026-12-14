@@ -136,7 +136,7 @@ result is auto-approved.
 |---|---|
 | `OfferDiscoveryQuery` | `execute(OfferDiscoveryFilter $filter): OfferDiscoveryPage` |
 | `OfferMetricsQuery` | `forOffer(OfferRecord $offer, int $windowDays = 30): OfferPerformanceMetrics`; `batch(array $offers, int $windowDays = 30): array<string, OfferPerformanceMetrics>` |
-| `CreatorBalancesQuery` | `for(string $affiliateId): array<string, CreatorBalanceSummary>` |
+| `CreatorCommercialSummaryQuery` | `for(string $affiliateId): array<string, CreatorCommercialSummary>` |
 | `LedgerReconciliationQuery` | `reconcileLink(string $linkId): array`; `reconcileOffer(string $offerId): array`; `computeCounters(string $linkId): array` |
 | `MerchantReceivablesQuery` | `execute(): array` |
 | `ResolveLegOwnerQuery` | `forLeg(NetworkConversionLeg $leg): ?Model` |
@@ -258,7 +258,7 @@ are dispatched through `NotificationDispatcher` when
 `PostbackEventType`, `SettlementStatus`, `SiteStatus`, `SiteSyncStatus`) plus
 `final readonly` DTOs: `NetworkAffiliate`, `NetworkConversionDraft`,
 `NetworkLegSnapshot`, `NetworkPostedConversion`, `AttributionDecision`,
-`CreatorBalanceSummary`, `CreatorPostbackResponse`, `FulfillmentReceipt`,
+`CreatorCommercialSummary`, `CreatorPostbackResponse`, `FulfillmentReceipt`,
 `FulfillmentResult`, `MerchantStatementSummary`, `NotificationPayload`,
 `OfferDiscoveryFilter`, `OfferPerformanceMetrics`, `RestrictionContext`,
 `SiteCatalogEndpoint`, `SiteVerificationTarget`.
@@ -268,7 +268,6 @@ are dispatched through `NotificationDispatcher` when
 | Before | After |
 |---|---|
 | `Actions\RecordNetworkConversion::run($link, ...)` | `Features\Ledger\Actions\RecordNetworkConversion::execute(string $offerId, string $affiliateId, ...)` |
-| `Services\CreatorBalances::for(...)` | `Features\Ledger\Queries\CreatorBalancesQuery::for(...)` |
 | `Services\NetworkLedgerReconciliationService` | `Features\Ledger\Queries\LedgerReconciliationQuery` and `ReconcileOfferLedger` |
 | `Enums\{OfferStatus,SiteStatus,…}` | `Data\{OfferStatus,SiteStatus,…}` |
 | `Models\*` | `Features\<Feature>\Models\*` |

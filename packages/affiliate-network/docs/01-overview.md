@@ -97,7 +97,7 @@ The monorepo root's `vendor/bin/dune architecture` enforces those boundaries mec
 | **Catalog** | `affiliate_network_{offers,offer_categories,offer_creatives}` | `CreateOffer`, `UpdateOffer`, `PublishOffer`, `SyncSiteOffers`, `OfferDiscoveryQuery`, `OfferMetricsQuery`, `CatalogApi` |
 | **Enrollment** | `affiliate_network_{offer_applications,offer_invitations,offer_deals}` | `ApplyToOffer`, `ApproveApplication`, `InviteAffiliateToOffer`, `UpsertOfferDeal`, `EnrollmentApi` |
 | **Attribution** | `affiliate_network_{offer_links,offer_coupons}` | `CreateOfferLink`, `CreateCreativeLink`, `AssignOfferCoupon`, `AttributionApi` |
-| **Ledger** | `affiliate_network_{conversion_legs,merchant_statements}` | `RecordNetworkConversion`, `PostConversionLeg`, `LockMaturedLegs`, `GenerateMerchantStatement`, `CreatorBalancesQuery`, `LedgerApi` |
+| **Ledger** | `affiliate_network_{conversion_legs,merchant_statements}` | `RecordNetworkConversion`, `PostConversionLeg`, `LockMaturedLegs`, `GenerateMerchantStatement`, `CreatorCommercialSummaryQuery`, `LedgerApi` |
 | **Postbacks** | `affiliate_network_{creator_postbacks,postback_deliveries}` | `ConfigureCreatorPostback`, `EnqueueCreatorPostbacks`, `DeliverCreatorPostback`, `PostbacksApi` |
 
 ### The thirteen models

@@ -252,7 +252,7 @@ Methods: `paysOut(): bool`, `toSnapshot(): NetworkLegSnapshot`.
 `adjustment_sequence` orders signed adjustments per root. Adjustments settle
 through the root's merchant posting, never as independent conversions. A full
 reversal marks the root and adjustments reversed, and its compensating leg
-carries the negative net payout. `CreatorBalancesQuery` treats only that
+carries the negative net payout. `CreatorCommercialSummaryQuery` treats only that
 reversal companion of a fulfilled root as a clawback.
 
 ---

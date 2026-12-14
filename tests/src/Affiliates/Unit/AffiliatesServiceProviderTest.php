@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\AffiliateNetworkServiceProvider;
 use AIArmada\AffiliateNetwork\Drivers\Affiliates\NetworkOrderCommissionRegistration;
 use AIArmada\Affiliates\AffiliatesServiceProvider;
 use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
@@ -223,6 +224,7 @@ it('registers one engine conversion listener across affiliate-network checkout g
     config()->set('affiliates.cookies.enabled', false);
     config()->set('affiliates.public_pages.enabled', false);
 
+    app()->register(AffiliateNetworkServiceProvider::class);
     app()->bind(OrderCommissionRegistration::class, fn (): OrderCommissionRegistration => new NetworkOrderCommissionRegistration(new RegisterOrderCommissionListener));
 
     $cases = [

@@ -26,7 +26,7 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
-use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorBalancesQuery;
+use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use Carbon\CarbonImmutable;
@@ -108,7 +108,7 @@ describe('power feature: validation and locking window', function (): void {
         expect($leg->fresh()->status)->toBe(LegStatus::Posted);
     });
 
-    test('creator balances expose pending, payable, paid and clawback buckets', function (): void {
+    test('creator commercial outcomes distinguish pending, unfulfilled, recorded fulfillment and reversals', function (): void {
         $affiliate = powerAffiliate();
 
         $pendingOffer = powerOffer(['locking_days' => 5]);
@@ -121,13 +121,13 @@ describe('power feature: validation and locking window', function (): void {
         app(FulfillConversionLeg::class)->execute((string) $reverseTarget->getKey());
         app(ReverseConversionLeg::class)->execute((string) $reverseTarget->getKey(), 'refund');
 
-        $balances = app(CreatorBalancesQuery::class)->for((string) $affiliate->getKey())['MYR'];
+        $balances = app(CreatorCommercialSummaryQuery::class)->for((string) $affiliate->getKey())['MYR'];
 
         expect($pending->fresh()->status)->toBe(LegStatus::Pending)
             ->and($balances->pendingMinor)->toBe($pending->payout_minor)
-            ->and($balances->paidMinor)->toBe($posted->payout_minor)
+            ->and($balances->recordedFulfillmentMinor)->toBe($posted->payout_minor)
             ->and($balances->reversedMinor)->toBe(0)
-            ->and($balances->netPayableMinor)->toBe($balances->payableMinor - $reverseTarget->payout_minor);
+            ->and($balances->postFulfillmentReversalMinor)->toBe(-$reverseTarget->payout_minor);
     });
 });
 

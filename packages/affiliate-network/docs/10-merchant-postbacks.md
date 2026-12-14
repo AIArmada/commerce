@@ -126,8 +126,8 @@ Reasons: `last_touch` (both touches present, engine won),
 (engine reported `null`, network wins by default).
 
 Superseded legs remain in link conversion counters (matching local checkout
-accounting) but never enter `CreatorBalancesQuery` and are never fulfilled.
-Only posted legs pay.
+accounting) but never enter `CreatorCommercialSummaryQuery` and are never fulfilled.
+Only posted legs may be fulfilled; a fulfillment receipt is not confirmation of payment.
 
 ## `POST /conversions/void`
 

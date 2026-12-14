@@ -510,20 +510,20 @@ $leg = app(PostConversionLeg::class)->execute(
 `PostConversionLeg` is idempotent on the derived idempotency key
 (`leg:link:{id}:{reference}:{event}` or `leg:coupon:{id}:{reference}:{event}`).
 
-### Creator balances (derived at read time)
+### Creator commercial outcomes (derived at read time)
 
 ```php
-use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorBalancesQuery;
+use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
 
-$balances = app(CreatorBalancesQuery::class)->for($affiliateId);
-// array<string, CreatorBalanceSummary> keyed by currency
+$balances = app(CreatorCommercialSummaryQuery::class)->for($affiliateId);
+// array<string, CreatorCommercialSummary> keyed by currency
 
 $usd = $balances['USD'];
 $usd->pendingMinor;      // pending legs
-$usd->payableMinor;      // posted, unfulfilled
-$usd->paidMinor;         // posted, fulfilled
+$usd->unfulfilledMinor;      // posted, unfulfilled
+$usd->recordedFulfillmentMinor;         // posted, fulfillment recorded (not proof of payment)
 $usd->reversedMinor;     // reversed legs
-$usd->netPayableMinor;   // payable + clawbacks from reversed fulfilled legs
+$usd->postFulfillmentReversalMinor;   // compensating reversals after a recorded fulfillment
 ```
 
 No balance rows are persisted; every number is computed from legs.
