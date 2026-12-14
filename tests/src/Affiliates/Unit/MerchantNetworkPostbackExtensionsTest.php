@@ -162,6 +162,21 @@ describe('Merchant SDK integration helpers', function (): void {
         expect(fn () => $job->handle(app(NetworkPostbackGateway::class)))->toThrow(RuntimeException::class);
     });
 
+    test('queued offline recovery retries the unchanged commercial reference on temporary rejection', function (int $status): void {
+        configureMerchant();
+        Http::fakeSequence()->push(['message' => 'retry later'], $status)->push(['ok' => true, 'duplicate' => true], 200);
+
+        $at = CarbonImmutable::parse('2026-10-17T01:00:00+00:00');
+        $job = new ReportNetworkConversionJob('link123', 'OFFLINE-REPLAY', 1000, $at, $at->addMinute(), eventType: 'service_paid', networkClickId: (string) Str::uuid());
+
+        expect(fn () => $job->handle(app(NetworkPostbackGateway::class)))->toThrow(RuntimeException::class);
+        $job->handle(app(NetworkPostbackGateway::class));
+
+        Http::assertSentCount(2);
+        $requests = Http::recorded();
+        expect($requests[0][0]->data())->toBe($requests[1][0]->data());
+    })->with([408, 425, 429, 503]);
+
     test('queued reports fail permanently for client validation failures', function (): void {
         configureMerchant();
         Http::fake(['*' => Http::response(['message' => 'invalid'], 422)]);

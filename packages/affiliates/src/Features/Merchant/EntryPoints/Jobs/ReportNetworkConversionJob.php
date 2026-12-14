@@ -78,6 +78,7 @@ final class ReportNetworkConversionJob implements ShouldQueue
         $exception = new RuntimeException($result->error ?? 'Network postback failed.');
 
         if (($result->status !== null && $result->status >= 500 && $result->status < 600)
+            || in_array($result->status, [408, 425, 429], true)
             || ($result->status === null && $result->error === 'network transport failed')) {
             throw $exception;
         }

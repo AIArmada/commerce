@@ -167,3 +167,22 @@ obligation whose authority validates the exact posting. The Network-only
 commercial ledger remains independent and does not implicitly create an
 Affiliates obligation. Generic externally computed non-service outcomes
 remain subject to their existing posting authority.
+
+### Host eligibility policy and offline replay
+
+Hosts may explicitly bind `VerifiedServiceAuthorization` to
+`EvaluateVerifiedServiceEligibility` and supply a trusted
+`VerifiedServiceEligibilityReader`. This optional policy denies unknown
+industry or jurisdiction, missing funding/disclosure/program/risk approval,
+unresolved risk, unapproved privacy, mismatched event terms or route, and
+regulated medical/legal/other programs without a separately recorded legal
+approval. It also recognizes a separate noncash incentive route; a cash
+approval is not incentive authorization. Approval references must come from
+authorized host records, not merchant request fields. A legal reference is
+not itself evidence of qualified legal clearance supplied by this package.
+
+Queued remote reports retry HTTP 408, 425, 429 and 5xx responses and transport
+failures with the original commercial reference, occurrence, attribution and
+payload. Validation/authorization failures still fail permanently. Use a
+persistent queue and failed-job reconciliation in production; this does not
+verify a physical POS vendor or guarantee recovery of unsubmitted events.
