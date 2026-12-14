@@ -461,3 +461,8 @@ Remaining: exact-head runtime and concurrent correction verification, all-ingres
 - `9d71e1ce`: shared-connection settlement locks and deadlock retries for fulfillment, reversal and statement generation; distinct valid paid fixture confirmation identities. Current head `9d71e1cea522fc8aa54ff2b4fae082726a9bb2a7`: [CI 49282075689](https://github.com/AIArmada/commerce/actions/runs/49282075689) pending. Exact-head verification remains open.
 
 This is source hardening, not full payer-specific accounting. A scalar site budget is not a legal payer account; credit allocations, partial settlement, issued/paid reversal credits, actual provider reconciliation and payer-separated creator balances remain open. No live payment activation, compatibility, backfill or destructive data rollout. Q09/Q10 require approved external decisions; Q07/Q08 and Q12–Q15 remain incomplete.
+
+### Dependency-free merchant HTTP proof (2026-12-14)
+
+- `1fd7fe2d`: extend the isolated affiliate consumer CI job with PostgreSQL 19 and a clean Network-only Laravel runtime. A separate Python standard-library client reports an authenticated commercial event, exact replay, conflicting replay, partial correction, conflicting correction and reversal. Assert three commercial rows, no Affiliates tables or handoff, and restoration of fixture funding. This is a loopback test with synthetic external outcomes and site credentials, not a real merchant or independently verified provider. Exact-head [CI 49282808117](https://github.com/AIArmada/commerce/actions/runs/49282808117) pending.
+- The new proof does not establish managed merchant source evidence, production HTTPS, external provider confirmation, or native RIZQ adoption. Those remain Q07–Q09/Q15 acceptance gates.
