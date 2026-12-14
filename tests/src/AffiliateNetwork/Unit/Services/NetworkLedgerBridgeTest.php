@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\Contracts\MerchantPaymentVerifier;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\MerchantStatementSummary;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
+use AIArmada\AffiliateNetwork\Data\VerifiedMerchantPayment;
 use AIArmada\AffiliateNetwork\Events\MerchantStatementIssued;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
@@ -287,6 +290,53 @@ describe('network ledger bridge', function (): void {
         expect($adjustment->fulfilled_at)->not->toBeNull()
             ->and($balance->fresh()->holding_minor)->toBe(600)
             ->and(AffiliateConversion::query()->where('parent_conversion_id', $root->getKey())->count())->toBe(1);
+    });
+
+    test('partial merchant receipts do not unlock creator earnings until full settlement', function (): void {
+        $this->site->update(['require_settled_for_payout' => true]);
+        $leg = recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-PARTIAL');
+        $statement = app(GenerateMerchantStatement::class)->execute(
+            (string) $this->site->getKey(),
+            'USD',
+            CarbonImmutable::now()->subDay(),
+            CarbonImmutable::now()->addDay(),
+        );
+        app(IssueMerchantStatement::class)->execute($statement->id);
+        app()->instance(MerchantPaymentVerifier::class, new class implements MerchantPaymentVerifier
+        {
+            public function verify(MerchantStatementSummary $statement, string $reference): ?VerifiedMerchantPayment
+            {
+                return new VerifiedMerchantPayment(
+                    $statement->id,
+                    $statement->siteId,
+                    'provider',
+                    $reference,
+                    $reference,
+                    $reference === 'FIRST' ? 400 : 600,
+                    $statement->currency,
+                    CarbonImmutable::now()->startOfSecond(),
+                );
+            }
+        });
+
+        $action = app(RecordMerchantPayment::class);
+        $partial = $action->execute($statement->id, 'FIRST');
+
+        expect($partial->status)->toBe(SettlementStatus::Issued)
+            ->and($partial->received_minor)->toBe(400)
+            ->and($leg->fresh()->fulfilled_at)->toBeNull()
+            ->and(AffiliateConversion::query()->where('external_reference', 'BRIDGE-PARTIAL')->count())->toBe(0);
+
+        expect(fn () => app(FulfillConversionLeg::class)->execute((string) $leg->getKey()))
+            ->toThrow(RuntimeException::class, 'Pay-when-paid');
+
+        $paid = $action->execute($statement->id, 'SECOND');
+        $action->execute($statement->id, 'FIRST');
+
+        expect($paid->hasConfirmedPayment())->toBeTrue()
+            ->and($leg->fresh()->fulfilled_at)->not->toBeNull()
+            ->and(AffiliateConversion::query()->where('external_reference', 'BRIDGE-PARTIAL')->count())->toBe(1)
+            ->and($paid->payments()->count())->toBe(2);
     });
 
     test('a paid statement in another currency cannot authorize creator fulfillment', function (): void {
