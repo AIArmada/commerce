@@ -8,7 +8,9 @@
     "table:affiliate_links",
     "table:affiliate_promotion_codes",
     "table:affiliate_merchant_event_identities",
-    "table:affiliate_merchant_invoice_lines"
+    "table:affiliate_merchant_invoice_lines",
+    "table:affiliate_conversion_evidence_claims",
+    "table:affiliate_conversion_evidence_claim_events"
   ],
   "exports": [
     "FeatureServiceProvider.php",

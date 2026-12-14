@@ -36,6 +36,7 @@ final class FeatureServiceProvider extends ServiceProvider
         $app->bind(Api\TrackingLinkAdministration::class, Actions\ManageTrackingLinks::class);
         $app->bind(Api\PromotionCodeAdministration::class, Actions\ManagePromotionCodes::class);
         $app->bind(Api\MerchantEventIdentityClaims::class, Actions\ClaimMerchantEventIdentity::class);
+        $app->bind(Api\ConversionEvidenceClaims::class, Actions\ManageConversionEvidenceClaims::class);
         $app->tag([Actions\ManagePromotionCodes::class], AffiliateRemovalGuard::class);
         $app->bind(Api\TrackingLinkReader::class, Queries\ReadTrackingLinks::class);
     }
