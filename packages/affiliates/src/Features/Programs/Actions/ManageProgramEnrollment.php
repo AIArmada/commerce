@@ -137,8 +137,10 @@ final readonly class ManageProgramEnrollment implements ProgramEnrollment
 
     private function projectExisting(AffiliateProgramMembership $membership, ?AffiliateProgramParticipationGrant $grant): MembershipRecord
     {
-        if ($membership->participation_grant_id !== $grant?->id) {
-            throw new AuthorizationException('Program membership belongs to a different participation grant.');
+        if ($grant !== null) {
+            app(ProgramParticipationQuery::class)->assertMembershipOrigin($membership, $grant);
+        } elseif ($membership->participation_grant_id !== null) {
+            throw new AuthorizationException('Delegated program membership requires an active participation grant.');
         }
 
         return $this->memberships->project($membership);
