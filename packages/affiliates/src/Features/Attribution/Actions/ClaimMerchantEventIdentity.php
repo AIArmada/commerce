@@ -62,7 +62,7 @@ final class ClaimMerchantEventIdentity implements MerchantEventIdentityClaims
                     throw new MerchantEventIdentityConflict('Verified source event identity is already bound to different economic or attribution terms.');
                 }
 
-                if ($claim->wasRecentlyCreated && $allocation !== null && $line !== null) {
+                if ($claim->wasRecentlyCreated && $allocation !== null) {
                     if ($allocation->eligibleMinor > $line->eligible_minor - $line->claimed_minor) {
                         throw new MerchantEventIdentityConflict('Verified invoice allocations exceed the eligible line total.');
                     }
