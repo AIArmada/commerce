@@ -165,7 +165,6 @@ describe('network ledger bridge', function (): void {
                 revenueMinor: 10000,
                 currency: 'USD',
                 externalReference: 'SAME-ORDER',
-
                 couponCode: $coupon->code,
             );
         };

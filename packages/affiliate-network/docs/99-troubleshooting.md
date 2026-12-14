@@ -148,10 +148,7 @@ leg, use a distinct `event_type` or reference.
 
 ### Creator balance looks wrong
 
-Balances derive from legs at read time. `superseded` and `reversed` legs never
-enter `payableMinor`. A reversal companion of a fulfilled leg appears in
-`netPayableMinor` as a clawback offset. Run reconciliation before assuming
-counters drifted.
+Commercial summaries derive from scoped legs at read time. `superseded` and `reversed` legs never enter `unfulfilledMinor`. A reversal companion of a fulfilled leg appears in `postFulfillmentReversalMinor`. A recorded fulfillment is not evidence of creator payment. Use the Affiliates balance and payout APIs for integrated creator financial balances. Run commercial reconciliation before assuming counters drifted.
 
 ## Caps and restrictions
 

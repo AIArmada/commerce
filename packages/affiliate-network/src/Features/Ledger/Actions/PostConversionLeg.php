@@ -42,7 +42,6 @@ final class PostConversionLeg
         string $eventType = 'purchase',
         LegStatus $status = LegStatus::Posted,
         ?string $linkId = null,
-
         ?string $couponCode = null,
         ?string $siteId = null,
         ?string $linkCode = null,
@@ -68,8 +67,7 @@ final class PostConversionLeg
         $existing = $this->findByIdempotencyKey($idempotencyKey);
 
         if ($existing instanceof NetworkConversionLeg) {
-            $resolvedSiteId = $siteId;
-            $this->assertReplayMatches($existing, $affiliateId, $offerId, $resolvedSiteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode);
+            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode);
 
             return $existing;
         }
@@ -81,18 +79,17 @@ final class PostConversionLeg
             $leg = $connection->transaction(function () use ($affiliateId, $connection, $offerId, $idempotencyKey, $siteId, $revenueMinor, $currency, $externalReference, $eventType, $status, $linkId, $couponCode, $linkCode, $subId, $subId2, $subId3, $metadata, $occurredAt, $country, $channel, $device): NetworkConversionLeg {
                 $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
                 $offer = $this->catalog->lockOfferUnscoped($offerId, spl_object_id($connection));
-                $resolvedSiteId = $siteId;
-
-                if ($offer !== null && $offer->siteId !== $resolvedSiteId) {
+    
+                if ($offer === null || $offer->siteId !== $siteId) {
                     throw new InvalidArgumentException('Conversion site does not match the offer site.');
                 }
 
-                $site = $this->sites->lockSiteUnscoped($resolvedSiteId, spl_object_id($connection));
+                $site = $this->sites->lockSiteUnscoped($siteId, spl_object_id($connection));
 
                 $existing = $this->findByIdempotencyKey($idempotencyKey);
 
                 if ($existing instanceof NetworkConversionLeg) {
-                    $this->assertReplayMatches($existing, $affiliateId, $offerId, $resolvedSiteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode);
+                    $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode);
 
                     return $existing;
                 }
@@ -123,7 +120,7 @@ final class PostConversionLeg
                 $attributes = [
                     'link_id' => $linkId,
                     'offer_id' => $offerId,
-                    'site_id' => $resolvedSiteId,
+                    'site_id' => $siteId,
                     'affiliate_id' => $affiliateId,
                     'link_code' => $linkCode,
                     'idempotency_key' => $idempotencyKey,
@@ -174,8 +171,7 @@ final class PostConversionLeg
                 throw $exception;
             }
 
-            $resolvedSiteId = $siteId;
-            $this->assertReplayMatches($existing, $affiliateId, $offerId, $resolvedSiteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode);
+            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode);
 
             return $existing;
         }
@@ -183,11 +179,11 @@ final class PostConversionLeg
         return $leg;
     }
 
-    private function assertReplayMatches(NetworkConversionLeg $existing, string $affiliateId, string $offerId, ?string $resolvedSiteId, string $eventType, int $revenueMinor, ?string $currency, ?string $linkId, ?string $couponCode): void
+    private function assertReplayMatches(NetworkConversionLeg $existing, string $affiliateId, string $offerId, ?string $siteId, string $eventType, int $revenueMinor, ?string $currency, ?string $linkId, ?string $couponCode): void
     {
         if ($existing->affiliate_id !== $affiliateId
             || $existing->offer_id !== $offerId
-            || $existing->site_id !== $resolvedSiteId
+            || $existing->site_id !== $siteId
             || $existing->event_type !== $eventType
             || $existing->link_id !== $linkId
             || $existing->coupon_code !== $couponCode

@@ -526,7 +526,7 @@ $usd->reversedMinor;     // reversed legs
 $usd->postFulfillmentReversalMinor;   // compensating reversals after a recorded fulfillment
 ```
 
-No balance rows are persisted; every number is computed from legs.
+No creator balance is represented by this summary. Every number is computed from commercial legs within the active owner scope. Read actual creator balances and payout status from the Affiliates engine in integrated operation.
 
 ---
 
