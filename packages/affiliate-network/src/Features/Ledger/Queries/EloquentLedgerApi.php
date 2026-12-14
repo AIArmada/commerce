@@ -53,6 +53,10 @@ final class EloquentLedgerApi implements ConversionSignalReader, LedgerApi
 
         if ($linkId !== null && $linkId !== '') {
             $query->where('link_id', $linkId);
+
+            if ($couponCode !== null && $couponCode !== '') {
+                $query->where('coupon_code', mb_strtoupper(mb_trim($couponCode)));
+            }
         } elseif ($couponCode !== null && $couponCode !== '' && $siteId !== null) {
             $query->whereNull('link_id')->where('coupon_code', mb_strtoupper(mb_trim($couponCode)));
         } elseif ($offerId !== null && $offerId !== '') {

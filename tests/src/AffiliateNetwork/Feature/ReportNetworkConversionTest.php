@@ -7,7 +7,9 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
+use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\AdjustNetworkConversionController;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\ReportNetworkConversionController;
+use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\VoidNetworkConversionController;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\FinalizeNetworkAttribution;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\RecordProvisionalNetworkConversion;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
@@ -734,4 +736,30 @@ test('managed promotion passes accept one verified event and never make a scan p
         ->and(reportConversion([...$payload, 'external_reference' => 'MANAGED-PASS-2', 'redemption_reference' => 'pass-proof-2'], 'site-secret')->getStatusCode())->toBe(422)
         ->and(NetworkConversionLeg::query()->count())->toBe(1)
         ->and(AffiliateConversion::query()->count())->toBe(1);
+
+    $correction = [
+        'site' => $site->domain,
+        'coupon_code' => $pass->code,
+        'external_reference' => 'MANAGED-PASS',
+    ];
+    $server = ['HTTP_AUTHORIZATION' => 'Bearer site-secret'];
+    $adjustment = app()->call(AdjustNetworkConversionController::class, [
+        'request' => Request::create('/api/affiliate-network/conversions/adjust', 'POST', [
+            ...$correction,
+            'adjustment_reference' => 'PASS-ADJUST',
+            'delta_revenue_minor' => -500,
+            'reason' => 'partial refund',
+        ], [], [], $server),
+    ]);
+    expect($adjustment->getStatusCode())->toBe(200);
+
+    $reverse = fn () => app()->call(VoidNetworkConversionController::class, [
+        'request' => Request::create('/api/affiliate-network/conversions/void', 'POST', [
+            ...$correction,
+            'reason' => 'refund',
+        ], [], [], $server),
+    ]);
+    expect($reverse()->getStatusCode())->toBe(200)
+        ->and($reverse()->getData(true)['duplicate'])->toBeTrue()
+        ->and(NetworkConversionLeg::query()->where('status', LegStatus::Reversed)->count())->toBe(3);
 });

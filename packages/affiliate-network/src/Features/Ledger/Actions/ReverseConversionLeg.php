@@ -15,8 +15,8 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 final class ReverseConversionLeg
 {
@@ -44,7 +44,7 @@ final class ReverseConversionLeg
 
     private function reverse(string $legId, string $reason): NetworkConversionLeg
     {
-        [$reversal, $original] = DB::transaction(function () use ($legId, $reason): array {
+        [$reversal, $original] = (new NetworkConversionLeg)->getConnection()->transaction(function () use ($legId, $reason): array {
             $locked = NetworkConversionLeg::query()
                 ->withoutGlobalScopes()
                 ->whereKey($legId)
@@ -80,10 +80,14 @@ final class ReverseConversionLeg
             $netPayout = $netCommission - $netFee;
 
             foreach ($adjustments as $adjustment) {
-                $adjustment->forceFill(['status' => LegStatus::Reversed])->save();
+                if (! $adjustment->forceFill(['status' => LegStatus::Reversed])->save()) {
+                    throw new RuntimeException('Conversion adjustment reversal was cancelled.');
+                }
             }
 
-            $locked->forceFill(['status' => LegStatus::Reversed])->save();
+            if (! $locked->forceFill(['status' => LegStatus::Reversed])->save()) {
+                throw new RuntimeException('Conversion reversal was cancelled.');
+            }
 
             $companion = NetworkConversionLeg::create([
                 'link_id' => $locked->link_id,
@@ -134,7 +138,9 @@ final class ReverseConversionLeg
             return [$companion, $locked];
         });
 
-        event(new ConversionReversed($original->toSnapshot(), $reversal->toSnapshot(), $reason));
+        if ($reversal->wasRecentlyCreated) {
+            event(new ConversionReversed($original->toSnapshot(), $reversal->toSnapshot(), $reason));
+        }
 
         return $reversal;
     }

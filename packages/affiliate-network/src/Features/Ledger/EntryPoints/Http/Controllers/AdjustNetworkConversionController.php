@@ -65,7 +65,7 @@ final class AdjustNetworkConversionController extends Controller
             : null;
 
         $link = $linkCode === null ? null : $attribution->findLinkBySlugUnscoped($linkCode);
-        $coupon = $couponCode === null ? null : $attribution->resolveCouponForSite($site->id, $couponCode);
+        $coupon = $couponCode === null ? null : $attribution->findCouponForSite($site->id, $couponCode);
 
         if ($link instanceof OfferLinkRecord && $link->siteId !== null && $link->siteId !== $site->id) {
             return response()->json(['message' => 'Link not found.'], 404);
