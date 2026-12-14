@@ -164,7 +164,9 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             }
 
             if (! $this->fraud->analyzeConversion((string) $conversion->getKey())->allowed) {
-                $conversion->update(['status' => RejectedConversion::class]);
+                if (! $conversion->update(['status' => RejectedConversion::class])) {
+                    throw new RuntimeException('External conversion fraud rejection was cancelled.');
+                }
             }
 
             $this->accounting->handle($conversion);

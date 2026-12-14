@@ -12,6 +12,7 @@ use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerWriteGuard;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
+use LogicException;
 
 final readonly class AdministerConversion implements ConversionAdministration
 {
@@ -73,6 +74,11 @@ final readonly class AdministerConversion implements ConversionAdministration
             }
 
             $conversion->status->transitionTo($target);
+
+            if (! $conversion->refresh()->status->equals($target)) {
+                throw new LogicException('Conversion status transition was cancelled.');
+            }
+
             $this->accounting->handle($conversion, $previous);
 
             return true;

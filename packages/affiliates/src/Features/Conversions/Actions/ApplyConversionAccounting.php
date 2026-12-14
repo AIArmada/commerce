@@ -113,17 +113,17 @@ final readonly class ApplyConversionAccounting
                 throw new LogicException('Adjustment would overdraw the holding balance.');
             }
 
-            $balance->increment('holding_minor', $delta);
-            $adjustment->forceFill(['held_minor' => $delta])->save();
+            $this->assertWritten($balance->increment('holding_minor', $delta));
+            $this->assertWritten($adjustment->forceFill(['held_minor' => $delta])->save());
         } elseif ($status->equals(ApprovedConversion::class)) {
-            $balance->increment('available_minor', $delta);
+            $this->assertWritten($balance->increment('available_minor', $delta));
         } else {
             throw new LogicException('Invalid status for adjustment accounting.');
         }
 
-        $balance->forceFill([
+        $this->assertWritten($balance->forceFill([
             'lifetime_earnings_minor' => max(0, (int) $balance->lifetime_earnings_minor + $delta),
-        ])->save();
+        ])->save());
     }
 
     /**
@@ -148,24 +148,24 @@ final readonly class ApplyConversionAccounting
             }
 
             if ($target->equals(ApprovedConversion::class)) {
-                $balance->decrement('holding_minor', $held);
-                $balance->increment('available_minor', $net);
-                $balance->forceFill(['lifetime_earnings_minor' => max(0, (int) $balance->lifetime_earnings_minor + $net - $held)])->save();
+                $this->assertWritten($balance->decrement('holding_minor', $held));
+                $this->assertWritten($balance->increment('available_minor', $net));
+                $this->assertWritten($balance->forceFill(['lifetime_earnings_minor' => max(0, (int) $balance->lifetime_earnings_minor + $net - $held)])->save());
             } elseif ($terminal) {
-                $balance->decrement('holding_minor', $held);
-                $balance->forceFill(['lifetime_earnings_minor' => max(0, (int) $balance->lifetime_earnings_minor - $held)])->save();
+                $this->assertWritten($balance->decrement('holding_minor', $held));
+                $this->assertWritten($balance->forceFill(['lifetime_earnings_minor' => max(0, (int) $balance->lifetime_earnings_minor - $held)])->save());
             }
 
             foreach ($children as $child) {
                 $child->assertNotReservedByOpenPayout();
-                $child->forceFill([
+                $this->assertWritten($child->forceFill([
                     'status' => $target::class,
                     'held_minor' => $target->equals(QualifiedConversion::class) ? $child->held_minor : 0,
-                ])->save();
+                ])->save());
             }
 
             if ($target->equals(QualifiedConversion::class) === false) {
-                $root->forceFill(['held_minor' => 0])->save();
+                $this->assertWritten($root->forceFill(['held_minor' => 0])->save());
             }
 
             return;
@@ -177,11 +177,11 @@ final readonly class ApplyConversionAccounting
             foreach ($children as $child) {
                 $child->assertNotReservedByOpenPayout();
                 $net += (int) $child->commission_minor;
-                $child->forceFill(['status' => $target::class, 'held_minor' => 0])->save();
+                $this->assertWritten($child->forceFill(['status' => $target::class, 'held_minor' => 0])->save());
             }
 
-            $balance->decrement('available_minor', $net);
-            $balance->forceFill(['lifetime_earnings_minor' => max(0, (int) $balance->lifetime_earnings_minor - $net)])->save();
+            $this->assertWritten($balance->decrement('available_minor', $net));
+            $this->assertWritten($balance->forceFill(['lifetime_earnings_minor' => max(0, (int) $balance->lifetime_earnings_minor - $net)])->save());
 
             return;
         }
@@ -196,56 +196,56 @@ final readonly class ApplyConversionAccounting
 
                 $child->assertNotReservedByOpenPayout();
                 $net += (int) $child->commission_minor;
-                $child->update(['status' => PaidConversion::class]);
+                $this->assertWritten($child->update(['status' => PaidConversion::class]));
             }
 
             if ($net < 0 || (int) $balance->available_minor < $net) {
                 throw new InvalidArgumentException('Adjusted conversion exceeds available payout funds.');
             }
 
-            $balance->decrement('available_minor', $net);
+            $this->assertWritten($balance->decrement('available_minor', $net));
         }
     }
 
     private function addToHolding(AffiliateBalance $balance, int $amountMinor): void
     {
-        $balance->increment('holding_minor', $amountMinor);
-        $balance->increment('lifetime_earnings_minor', $amountMinor);
+        $this->assertWritten($balance->increment('holding_minor', $amountMinor));
+        $this->assertWritten($balance->increment('lifetime_earnings_minor', $amountMinor));
     }
 
     private function releaseFromHolding(AffiliateBalance $balance, int $amountMinor): void
     {
         $releaseAmount = min(max(0, $amountMinor), max(0, $balance->holding_minor));
-        $balance->decrement('holding_minor', $releaseAmount);
-        $balance->increment('available_minor', $releaseAmount);
+        $this->assertWritten($balance->decrement('holding_minor', $releaseAmount));
+        $this->assertWritten($balance->increment('available_minor', $releaseAmount));
     }
 
     private function deductFromAvailable(AffiliateBalance $balance, int $amountMinor): void
     {
         $deductAmount = min(max(0, $amountMinor), max(0, $balance->available_minor));
-        $balance->decrement('available_minor', $deductAmount);
+        $this->assertWritten($balance->decrement('available_minor', $deductAmount));
     }
 
     private function voidFromHolding(AffiliateBalance $balance, int $amountMinor): void
     {
         $voidAmount = min(max(0, $amountMinor), max(0, $balance->holding_minor));
-        $balance->decrement('holding_minor', $voidAmount);
-        $balance->decrement('lifetime_earnings_minor', min(max(0, $amountMinor), max(0, $balance->lifetime_earnings_minor)));
+        $this->assertWritten($balance->decrement('holding_minor', $voidAmount));
+        $this->assertWritten($balance->decrement('lifetime_earnings_minor', min(max(0, $amountMinor), max(0, $balance->lifetime_earnings_minor))));
     }
 
     private function voidFromAvailable(AffiliateBalance $balance, int $amountMinor): void
     {
         $voidAmount = min(max(0, $amountMinor), max(0, $balance->available_minor));
-        $balance->decrement('available_minor', $voidAmount);
-        $balance->decrement('lifetime_earnings_minor', min(max(0, $amountMinor), max(0, $balance->lifetime_earnings_minor)));
+        $this->assertWritten($balance->decrement('available_minor', $voidAmount));
+        $this->assertWritten($balance->decrement('lifetime_earnings_minor', min(max(0, $amountMinor), max(0, $balance->lifetime_earnings_minor))));
     }
 
     private function clawbackFromAvailable(AffiliateBalance $balance, int $amountMinor): void
     {
         $amountMinor = max(0, $amountMinor);
 
-        $balance->decrement('available_minor', $amountMinor);
-        $balance->decrement('lifetime_earnings_minor', min($amountMinor, max(0, $balance->lifetime_earnings_minor)));
+        $this->assertWritten($balance->decrement('available_minor', $amountMinor));
+        $this->assertWritten($balance->decrement('lifetime_earnings_minor', min($amountMinor, max(0, $balance->lifetime_earnings_minor))));
     }
 
     private function applyCreationAccounting(AffiliateConversion $conversion, AffiliateBalance $balance): void
@@ -259,21 +259,21 @@ final readonly class ApplyConversionAccounting
         $status = $this->resolveStatus($conversion);
 
         if ($status->equals(ApprovedConversion::class)) {
-            $balance->increment('available_minor', $conversion->commission_minor);
-            $balance->increment('lifetime_earnings_minor', $conversion->commission_minor);
+            $this->assertWritten($balance->increment('available_minor', $conversion->commission_minor));
+            $this->assertWritten($balance->increment('lifetime_earnings_minor', $conversion->commission_minor));
 
             return;
         }
 
         if ($status->equals(PendingConversion::class) || $status->equals(QualifiedConversion::class)) {
             $this->addToHolding($balance, $conversion->commission_minor);
-            $conversion->forceFill(['held_minor' => (int) $conversion->commission_minor])->save();
+            $this->assertWritten($conversion->forceFill(['held_minor' => (int) $conversion->commission_minor])->save());
 
             return;
         }
 
         if ($status->equals(PaidConversion::class)) {
-            $balance->increment('lifetime_earnings_minor', $conversion->commission_minor);
+            $this->assertWritten($balance->increment('lifetime_earnings_minor', $conversion->commission_minor));
         }
     }
 
@@ -328,16 +328,16 @@ final readonly class ApplyConversionAccounting
                 $remainingMinor = $commissionMinor - $releasedActual;
 
                 if ($remainingMinor > 0) {
-                    $balance->increment('available_minor', $remainingMinor);
+                    $this->assertWritten($balance->increment('available_minor', $remainingMinor));
                 }
 
                 $lifetimeCatchUp = $commissionMinor - $heldMinor;
 
                 if ($lifetimeCatchUp > 0) {
-                    $balance->increment('lifetime_earnings_minor', $lifetimeCatchUp);
+                    $this->assertWritten($balance->increment('lifetime_earnings_minor', $lifetimeCatchUp));
                 }
 
-                $conversion->forceFill(['held_minor' => 0])->save();
+                $this->assertWritten($conversion->forceFill(['held_minor' => 0])->save());
             }
 
             if ($newStatus->equals(RejectedConversion::class)) {
@@ -377,7 +377,7 @@ final readonly class ApplyConversionAccounting
             $this->reportHoldingShortfall($conversion, 'void', $heldMinor, $voidedActual);
         }
 
-        $conversion->forceFill(['held_minor' => 0])->save();
+        $this->assertWritten($conversion->forceFill(['held_minor' => 0])->save());
     }
 
     private function reportHoldingShortfall(AffiliateConversion $conversion, string $operation, int $requestedMinor, int $appliedMinor): void
@@ -394,6 +394,13 @@ final readonly class ApplyConversionAccounting
         HoldingShortfallDetected::dispatch((string) $conversion->getKey(), (string) $conversion->affiliate_id, $conversion->commission_currency, $operation, $requestedMinor, $appliedMinor);
     }
 
+    private function assertWritten(int | bool $written): void
+    {
+        if ($written !== 1 && $written !== true) {
+            throw new LogicException('Conversion accounting persistence was cancelled.');
+        }
+    }
+
     private function resolveStatus(AffiliateConversion $conversion): ConversionStatus
     {
         return ConversionStatus::fromString($conversion->status, $conversion);
@@ -404,14 +411,22 @@ final readonly class ApplyConversionAccounting
         $connection = (new AffiliateBalance)->getConnection();
 
         try {
-            return $connection->transaction(static fn (): AffiliateBalance => AffiliateBalance::create([
-                'affiliate_id' => $affiliateId,
-                'available_minor' => 0,
-                'holding_minor' => 0,
-                'lifetime_earnings_minor' => 0,
-                'minimum_payout_minor' => PayoutMinimums::forCurrency($currency),
-                'currency' => $currency,
-            ]), 1);
+            return $connection->transaction(static function () use ($affiliateId, $currency): AffiliateBalance {
+                $balance = new AffiliateBalance([
+                    'affiliate_id' => $affiliateId,
+                    'available_minor' => 0,
+                    'holding_minor' => 0,
+                    'lifetime_earnings_minor' => 0,
+                    'minimum_payout_minor' => PayoutMinimums::forCurrency($currency),
+                    'currency' => $currency,
+                ]);
+
+                if (! $balance->save()) {
+                    throw new LogicException('Conversion balance creation was cancelled.');
+                }
+
+                return $balance;
+            }, 1);
         } catch (QueryException $exception) {
             // Concurrent first conversion in this currency: the unique
             // (affiliate_id, currency) row already exists, so reuse it.
@@ -421,7 +436,7 @@ final readonly class ApplyConversionAccounting
                 throw $exception;
             }
 
-            return AffiliateBalance::query()->where('affiliate_id', $affiliateId)->where('currency', $currency)->firstOrFail();
+            return AffiliateBalance::query()->where('affiliate_id', $affiliateId)->where('currency', $currency)->lockForUpdate()->firstOrFail();
         }
     }
 }
