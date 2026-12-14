@@ -26,10 +26,29 @@ it('reconciles physical service payment and independent attribution evidence wit
     $verifier = new ResolvePhysicalServiceEvidence($payments, $attributions);
 
     $makePayment = static fn (bool $settled = true, string $scope = 'merchant-1', int $eligible = 4000, ?VerifiedInvoiceAllocation $item = null): PhysicalServicePaymentEvidence => new PhysicalServicePaymentEvidence(
-        'pos-provider', 'allocation-event-1', $scope, 'payment-1', 'installment_paid', 5000, $eligible, 'MYR', $at, 'provider-record-1', $settled, $item,
+        'pos-provider',
+        'allocation-event-1',
+        $scope,
+        'payment-1',
+        'installment_paid',
+        5000,
+        $eligible,
+        'MYR',
+        $at,
+        'provider-record-1',
+        $settled,
+        $item,
     );
     $makeTouch = static fn (bool $verified = true, string $scope = 'merchant-1', ?string $confirmation = 'customer-confirmation-1', ?string $evidence = 'independent-attribution-1'): PhysicalServiceAttributionEvidence => new PhysicalServiceAttributionEvidence(
-        $scope, 'payment-1', 'installment_paid', $channel, $evidence ?? '', $verified, $at->subMinute(), 'canonical-attribution-1', customerConfirmationReference: $confirmation,
+        $scope,
+        'payment-1',
+        'installment_paid',
+        $channel,
+        $evidence ?? '',
+        $verified,
+        $at->subMinute(),
+        'canonical-attribution-1',
+        customerConfirmationReference: $confirmation,
     );
 
     expect($verifier->verify('merchant-1', 'payment-1', 'installment_paid'))->toBeNull();
