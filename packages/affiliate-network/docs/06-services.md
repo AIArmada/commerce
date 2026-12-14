@@ -209,7 +209,7 @@ use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksApi;
 
 | Contract | Methods |
 |---|---|
-| `AffiliateIdentityResolver` | `find(string): ?NetworkAffiliate`, `findAccessible(string): ?NetworkAffiliate`, `lockForWrite(string): void`, `findIdForVerifiedEmail(string): ?string`, `requiresMerchantProfile(): bool`, `hasMerchantProfile(string): bool` |
+| `AffiliateIdentityResolver` | `find(string): ?NetworkAffiliate`, `findAccessible(string): ?NetworkAffiliate`, `lockForWrite(string): void`, `requiresMerchantProfile(): bool`, `hasMerchantProfile(string): bool` |
 | `NetworkLedger` | `post(NetworkConversionDraft): ?NetworkPostedConversion`, `findPosted(string, string, string $eventType): ?NetworkPostedConversion`, `voidPosting(string, string, string, string $eventType): ?NetworkPostedConversion`, `adjustPosting(sourceRef, externalReference, adjustmentReference, deltaRevenueMinor, deltaCommissionMinor, reason, eventType): ?NetworkPostedConversion`, `rowsForLink(string): array`, `postingsForExternalReference(string): array` |
 | `Fulfillment` | `fulfillsAutomatically(): bool`, `fulfill(NetworkLegSnapshot, ?string $reference = null): FulfillmentResult` |
 | `CatalogReader` | `snapshot(SiteCatalogEndpoint, string $programId): array`, `programIds(SiteCatalogEndpoint): array` |
@@ -222,7 +222,7 @@ use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksApi;
 ## Drivers
 
 - `Drivers/Affiliates\{AffiliatesIdentityDriver, AffiliatesLedgerDriver, AffiliatesCatalogDriver, AffiliateLedgerFulfillmentDriver}` — bound when the affiliates engine is active.
-- `Drivers/UserKeyIdentityDriver` — standalone identity fallback (stable `creator-{hash}` handles).
+- `Drivers/UserKeyIdentityDriver` — explicit standalone identity adapter (stable `creator-{hash}` handles).
 - `Drivers/HttpCreatorPostbackDriver` — SSRF-guarded outbound creator callbacks.
 - `Drivers/HttpSiteContentDriver`, `Drivers/NativeDnsDriver`, `Drivers/RemoteCatalogHttpDriver` — verification and catalog HTTP/DNS.
 - `Drivers/HostManualFulfillmentDriver`, `Drivers/CommunicationsNotificationDriver` — standalone fulfillment and optional notifications.

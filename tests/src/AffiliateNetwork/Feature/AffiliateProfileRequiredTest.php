@@ -137,7 +137,7 @@ describe('affiliate profile requirement for network writes', function (): void {
         });
     });
 
-    test('combined installs keep user fallback writes when network owner mode is off', function (): void {
+    test('combined installs require canonical profiles even when owner scoping is off', function (): void {
         config([
             'affiliate-network.owner.enabled' => false,
             'affiliates.owner.enabled' => false,
@@ -146,13 +146,12 @@ describe('affiliate profile requirement for network writes', function (): void {
         $actor = affiliateProfileRequiredUser('Owner Off Creator');
         [, $offer] = affiliateProfileRequiredFixtures($actor, 'owner-off.example');
 
-        OwnerContext::withOwner($actor, function () use ($actor, $offer): void {
-            $application = app(ApplyToOffer::class)->execute($offer->id, (string) $actor->getKey());
-            $link = app(CreateOfferLink::class)->execute($offer->id, (string) $actor->getKey());
-
-            expect($application->affiliate_id)->toBe((string) $actor->getKey())
-                ->and($link->affiliate_id)->toBe((string) $actor->getKey());
-        });
+        expect(fn () => OwnerContext::withOwner($actor, fn () => app(ApplyToOffer::class)
+            ->execute($offer->id, (string) $actor->getKey())))
+            ->toThrow(AffiliateProfileRequired::class)
+            ->and(fn () => OwnerContext::withOwner($actor, fn () => app(CreateOfferLink::class)
+                ->execute($offer->id, (string) $actor->getKey())))
+            ->toThrow(AffiliateProfileRequired::class);
 
         expect(Affiliate::query()->withoutOwnerScope()->whereKey($actor->getKey())->exists())->toBeFalse();
     });

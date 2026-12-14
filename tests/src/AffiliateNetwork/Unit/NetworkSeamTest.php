@@ -111,17 +111,6 @@ final class FakeAffiliateIdentities implements AffiliateIdentityResolver
 
     public function lockForWrite(string $affiliateId, int $connectionIdentity): void {}
 
-    public function findIdForVerifiedEmail(string $email): ?string
-    {
-        foreach ($this->affiliates as $affiliate) {
-            if ($affiliate->email === $email) {
-                return $affiliate->id;
-            }
-        }
-
-        return null;
-    }
-
     public function requiresMerchantProfile(): bool
     {
         return false;
@@ -307,6 +296,10 @@ describe('Network seam', function (): void {
     test('commission math stays in the network ledger', function (): void {
         [, $offer] = seamFixtures('seam-math.example');
 
+        app()->instance(AffiliateIdentityResolver::class, new FakeAffiliateIdentities([
+            'aff-1' => new NetworkAffiliate(id: 'aff-1', code: 'SEAM1', handle: 'seam-one'),
+        ]));
+
         $link = AffiliateOfferLink::factory()
             ->forOffer($offer)
             ->forAffiliateId('aff-1')
@@ -331,6 +324,10 @@ describe('Network seam', function (): void {
 
     test('fixed-rate offers post the fixed commission', function (): void {
         [$site] = seamFixtures('seam-fixed.example');
+
+        app()->instance(AffiliateIdentityResolver::class, new FakeAffiliateIdentities([
+            'aff-1' => new NetworkAffiliate(id: 'aff-1', code: 'SEAM1', handle: 'seam-one'),
+        ]));
         $offer = AffiliateOffer::factory()->published()->forSite($site)->create([
             'landing_url' => 'https://seam-fixed.example/landing',
             'requires_approval' => false,
@@ -365,6 +362,10 @@ describe('Network seam', function (): void {
 
     test('reconciliation runs standalone on legs', function (): void {
         [, $offer] = seamFixtures('seam-reconcile.example');
+
+        app()->instance(AffiliateIdentityResolver::class, new FakeAffiliateIdentities([
+            'aff-1' => new NetworkAffiliate(id: 'aff-1', code: 'SEAM1', handle: 'seam-one'),
+        ]));
         $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId('aff-1')->create();
 
         app(RecordNetworkConversion::class)->execute(
@@ -385,6 +386,10 @@ describe('Network seam', function (): void {
 
     test('reconciliation runs against a fake ledger', function (): void {
         [, $offer] = seamFixtures('seam-reconcile-fake.example');
+
+        app()->instance(AffiliateIdentityResolver::class, new FakeAffiliateIdentities([
+            'aff-1' => new NetworkAffiliate(id: 'aff-1', code: 'SEAM1', handle: 'seam-one'),
+        ]));
         $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId('aff-1')->create(['currency' => 'MYR']);
 
         app(RecordNetworkConversion::class)->execute(
