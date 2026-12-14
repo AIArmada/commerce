@@ -11,6 +11,7 @@ use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ConfirmConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\PostConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordNetworkConversion;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
@@ -19,10 +20,15 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\LedgerReconciliationQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Enums\MembershipStatus;
+use AIArmada\Affiliates\Enums\ProgramStatus;
+use AIArmada\Affiliates\Features\Commissions\Models\AffiliateCommissionPromotion;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\RejectedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\States\Active as AffiliateActive;
 use Illuminate\Support\Facades\Event;
 
@@ -461,4 +467,88 @@ it('binds a conversion replay to its original revenue currency', function (): vo
         ->toThrow(InvalidArgumentException::class, 'Conversion idempotency key is already bound to different terms.');
 
     expect($first->fresh()->revenue_currency)->toBe('MYR');
+});
+
+it('commits canonical managed commission and reserves funding atomically only once', function (): void {
+    $affiliate = Affiliate::create([
+        'code' => 'MANAGED-' . uniqid(),
+        'name' => 'Managed Creator',
+        'status' => AffiliateActive::class,
+        'commission_type' => CommissionType::Percentage,
+        'commission_rate' => 1000,
+        'currency' => 'MYR',
+    ]);
+    $program = AffiliateProgram::create([
+        'name' => 'Managed Program',
+        'status' => ProgramStatus::Active,
+        'commission_type' => CommissionType::Percentage,
+        'default_commission_rate_basis_points' => 2500,
+        'currency' => 'MYR',
+        'requires_approval' => false,
+    ]);
+    AffiliateProgramMembership::create([
+        'program_id' => $program->getKey(),
+        'affiliate_id' => $affiliate->getKey(),
+        'status' => MembershipStatus::Approved,
+        'applied_at' => now()->subMinutes(2),
+        'approved_at' => now()->subMinute(),
+    ]);
+    $promotion = AffiliateCommissionPromotion::create([
+        'program_id' => $program->getKey(),
+        'name' => 'Single-use commission',
+        'bonus_type' => 'flat',
+        'bonus_value' => 200,
+        'starts_at' => now()->subDay(),
+        'ends_at' => now()->addDay(),
+        'max_uses' => 1,
+        'current_uses' => 0,
+    ]);
+    $site = AffiliateSite::factory()->verified()->create([
+        'prepaid_balance_minor' => 1000,
+        'budget_currency' => 'MYR',
+    ]);
+    $offer = AffiliateOffer::factory()->published()->forSite($site)->create([
+        'managed_program_id' => $program->getKey(),
+        'requires_approval' => false,
+        'rate_base_bp' => 1000,
+        'rate_fixed_minor' => null,
+        'currency' => 'MYR',
+        'network_fee_bp' => 2000,
+    ]);
+    $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) $affiliate->getKey())->create();
+
+    $leg = postBooksLeg($link, 10000, 'MYR', 'MANAGED-ATOMIC', LegStatus::Provisional);
+
+    expect($leg->commission_minor)->toBe(2700)
+        ->and($promotion->fresh()->current_uses)->toBe(0)
+        ->and($site->fresh()->prepaid_balance_minor)->toBe(1000);
+
+    $confirm = app(ConfirmConversionLeg::class);
+
+    expect(fn () => $confirm->execute($leg))->toThrow(CapExceededException::class)
+        ->and($leg->fresh()->status)->toBe(LegStatus::Provisional)
+        ->and($promotion->fresh()->current_uses)->toBe(0)
+        ->and($site->fresh()->prepaid_balance_minor)->toBe(1000);
+
+    $site->update(['prepaid_balance_minor' => 5000]);
+    $confirmed = $confirm->execute($leg);
+    $confirm->execute($leg);
+
+    expect($confirmed->status)->toBe(LegStatus::Posted)
+        ->and($confirmed->commission_minor)->toBe(2700)
+        ->and($confirmed->fee_minor)->toBe(540)
+        ->and($confirmed->payout_minor)->toBe(2160)
+        ->and($promotion->fresh()->current_uses)->toBe(1)
+        ->and($site->fresh()->prepaid_balance_minor)->toBe(2300);
+
+    $fulfill = app(FulfillConversionLeg::class);
+    $fulfill->execute((string) $leg->getKey());
+    $fulfill->execute((string) $leg->getKey());
+
+    $conversion = AffiliateConversion::query()->where('external_reference', 'MANAGED-ATOMIC')->sole();
+
+    expect($conversion->affiliate_program_id)->toBe($program->getKey())
+        ->and($conversion->commission_minor)->toBe(2160)
+        ->and($promotion->fresh()->current_uses)->toBe(1)
+        ->and($site->fresh()->prepaid_balance_minor)->toBe(2300);
 });
