@@ -39,7 +39,7 @@ final class ProgramParticipationContext
         return $this->grant !== null
             && $this->grant->program_id === $membership->program_id
             && $this->grant->affiliate_id === $membership->affiliate_id
-            && ($membership->exists || $membership->participation_grant_id === $this->grant->id)
+            && $membership->participation_grant_id === $this->grant->id
             && $this->grant->getConnection() === $membership->getConnection()
             && $membership->getConnection()->transactionLevel() > 0;
     }
