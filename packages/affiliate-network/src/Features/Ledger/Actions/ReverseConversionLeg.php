@@ -80,7 +80,7 @@ final class ReverseConversionLeg
             $netFee = (int) $locked->fee_minor + (int) $adjustments->sum('fee_minor');
             $netPayout = $netCommission - $netFee;
 
-            if ($remote && $locked->managed_program_id !== null && $sourceCorrection === null) {
+            if (($remote || $locked->source_event_key !== null) && $locked->managed_program_id !== null && $sourceCorrection === null) {
                 throw new InvalidArgumentException('Managed remote reversal requires verified source correction.');
             }
 

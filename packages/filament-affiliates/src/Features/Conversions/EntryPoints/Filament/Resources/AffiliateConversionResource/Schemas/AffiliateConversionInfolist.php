@@ -82,6 +82,15 @@ final class AffiliateConversionInfolist
                     ]),
                 ]),
 
+            Section::make('Delegated Obligation')
+                ->visible(fn (AffiliateConversion $record): bool => $record->participation_grant_id !== null)
+                ->schema([
+                    Grid::make(2)->schema([
+                        TextEntry::make('participation_grant_id')->label('Participation Grant')->copyable(),
+                        TextEntry::make('accepted_external_leg_id')->label('Accepted Commercial Leg')->copyable(),
+                    ]),
+                ]),
+
             Section::make('Amounts')
                 ->schema([
                     Grid::make(4)->schema([

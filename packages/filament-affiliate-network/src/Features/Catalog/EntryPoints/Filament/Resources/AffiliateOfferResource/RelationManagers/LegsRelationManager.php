@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers;
 
+use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\LockMaturedLegs;
@@ -94,6 +96,28 @@ final class LegsRelationManager extends RelationManager
                     ->color('info')
                     ->sortable(),
 
+                TextColumn::make('payout_operator')
+                    ->label('Payout operator')
+                    ->formatStateUsing(fn (PayoutOperator $state): string => $state->value)
+                    ->badge()
+                    ->toggleable(),
+
+                TextColumn::make('participation_grant_id')
+                    ->label('Participation grant')
+                    ->copyable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('participation_accepted_at')
+                    ->label('Accepted at')
+                    ->dateTime()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('fulfilled_at')
+                    ->label('Ledger handoff')
+                    ->dateTime()
+                    ->placeholder('Not handed off')
+                    ->toggleable(),
+
                 TextColumn::make('status')
                     ->badge()
                     ->color(fn (LegStatus | string $state): string => $state instanceof LegStatus ? $state->color() : (LegStatus::tryFrom((string) $state)?->color() ?? 'gray'))
@@ -138,7 +162,10 @@ final class LegsRelationManager extends RelationManager
                     ])
                     ->action(function (NetworkConversionLeg $record, array $data): void {
                         try {
-                            app(ReverseConversionLeg::class)->execute((string) $record->getKey(), (string) $data['reason']);
+                            $correction = $record->managed_program_id !== null && $record->source_event_key !== null
+                                ? app(ProgramAttributionAuthority::class)->verifyManagedCorrection($record->site_id ?? throw new InvalidArgumentException('Missing merchant site.'), $record->external_reference, $record->event_type, 'void', 'reverse')
+                                : null;
+                            app(ReverseConversionLeg::class)->execute((string) $record->getKey(), (string) $data['reason'], $correction);
                         } catch (InvalidArgumentException $exception) {
                             throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
                         }
@@ -177,6 +204,9 @@ final class LegsRelationManager extends RelationManager
                     ])
                     ->action(function (NetworkConversionLeg $record, array $data): void {
                         try {
+                            $correction = $record->managed_program_id !== null && $record->source_event_key !== null
+                                ? app(ProgramAttributionAuthority::class)->verifyManagedCorrection($record->site_id ?? throw new InvalidArgumentException('Missing merchant site.'), $record->external_reference, $record->event_type, (string) $data['adjustment_reference'], 'adjust')
+                                : null;
                             app(AdjustConversionLeg::class)->execute(
                                 (string) $record->getKey(),
                                 (string) $data['adjustment_reference'],
@@ -184,6 +214,7 @@ final class LegsRelationManager extends RelationManager
                                 (string) $data['reason'],
                                 newCommissionMinor: isset($data['new_commission_minor']) ? (int) $data['new_commission_minor'] : null,
                                 commissionEvidenceReference: $data['commission_evidence_reference'] ?? null,
+                                sourceCorrection: $correction,
                             );
                         } catch (CapExceededException | InvalidArgumentException $exception) {
                             throw ValidationException::withMessages(['delta_revenue_minor' => $exception->getMessage()]);

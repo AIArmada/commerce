@@ -105,7 +105,7 @@ final class AdjustConversionLeg
                 ->first();
 
             if ($existing instanceof NetworkConversionLeg) {
-                if (($remote && $original->managed_program_id !== null && ! isset($existing->metadata['source_correction_evidence']))
+                if ((($remote || $original->source_event_key !== null) && $original->managed_program_id !== null && ! isset($existing->metadata['source_correction_evidence']))
                     || ($sourceCorrection !== null && $existing->source_event_key !== $sourceCorrection->key())) {
                     throw new InvalidArgumentException('Adjustment reference does not match verified source correction.');
                 }
@@ -137,7 +137,7 @@ final class AdjustConversionLeg
             $targetRevenue = $newRevenueMinor ?? $currentRevenue + (int) $deltaRevenueMinor;
             $delta = $targetRevenue - $currentRevenue;
 
-            if ($remote && $original->managed_program_id !== null && $sourceCorrection === null) {
+            if (($remote || $original->source_event_key !== null) && $original->managed_program_id !== null && $sourceCorrection === null) {
                 throw new InvalidArgumentException('Managed remote adjustment requires verified source correction.');
             }
 
