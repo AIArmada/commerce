@@ -7,7 +7,9 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Data\FulfillmentReceipt;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
+use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
@@ -18,9 +20,17 @@ final readonly class PropagateLedgerAdjustment
 {
     public function __construct(private SitesApi $sites, private ?NetworkLedger $ledger = null) {}
 
-    public function available(): bool
+    public function available(PayoutOperator $operator): bool
     {
-        return $this->ledger !== null;
+        if ($operator === PayoutOperator::HostManual) {
+            return false;
+        }
+
+        if ($this->ledger === null) {
+            throw AffiliatesNotInstalled::forFeature('selected payout operator');
+        }
+
+        return true;
     }
 
     /**
@@ -29,11 +39,12 @@ final readonly class PropagateLedgerAdjustment
      */
     public function execute(NetworkConversionLeg $root, NetworkConversionLeg $adjustment): void
     {
-        if ($this->ledger === null || $adjustment->fulfilled_at !== null) {
+        if (! $this->available($root->payout_operator) || $adjustment->fulfilled_at !== null) {
             return;
         }
 
         if ($root->fulfilled_at === null || $root->status !== LegStatus::Posted
+            || $adjustment->payout_operator !== $root->payout_operator
             || $adjustment->parent_leg_id !== (string) $root->getKey()
             || $adjustment->status !== LegStatus::Posted) {
             throw new RuntimeException('Adjustment fulfillment requires its fulfilled posted root.');
@@ -67,7 +78,8 @@ final readonly class PropagateLedgerAdjustment
             throw new RuntimeException('Adjustment metadata is incomplete.');
         }
 
-        $posted = $this->ledger->adjustPosting(
+        $ledger = $this->ledger ?? throw AffiliatesNotInstalled::forFeature('selected payout operator');
+        $posted = $ledger->adjustPosting(
             $root->site_id ?? throw new RuntimeException('A commercial event requires a merchant site.'),
             (string) $root->external_reference,
             $reference,

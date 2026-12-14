@@ -7,6 +7,7 @@ use AIArmada\AffiliateNetwork\Data\ApplicationStatus;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\NetworkLegSnapshot;
 use AIArmada\AffiliateNetwork\Data\NotificationPayload;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Events\ApplicationApproved;
 use AIArmada\AffiliateNetwork\Events\ApplicationSubmitted;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
@@ -161,6 +162,7 @@ describe('cross-tenant application flow', function (): void {
             subId: null,
             subId2: null,
             subId3: null,
+            payoutOperator: PayoutOperator::HostManual,
         );
 
         $event = new NetworkConversionRecorded($snapshot, 10000, 'MYR');

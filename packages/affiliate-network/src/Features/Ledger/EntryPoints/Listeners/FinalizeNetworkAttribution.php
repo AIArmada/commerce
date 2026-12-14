@@ -93,7 +93,7 @@ final class FinalizeNetworkAttribution
             if ($confirmed->status === LegStatus::Posted
                 && $site !== null
                 && ! $site->requireSettledForPayout
-                && $this->fulfillment->fulfillsAutomatically()) {
+                && $this->fulfillment->fulfillsAutomatically($confirmed->payout_operator)) {
                 $confirmed = $this->fulfillConversionLeg->execute((string) $confirmed->getKey());
             }
 

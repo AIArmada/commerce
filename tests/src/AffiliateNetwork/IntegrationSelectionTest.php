@@ -7,9 +7,10 @@ use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\Fulfillment;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesIntegration;
 use AIArmada\AffiliateNetwork\Drivers\ExternalProgramAttributionAuthority;
-use AIArmada\AffiliateNetwork\Drivers\HostManualFulfillmentDriver;
+use AIArmada\AffiliateNetwork\Drivers\PayoutFulfillmentRouter;
 use AIArmada\AffiliateNetwork\Drivers\UserKeyIdentityDriver;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionRegistration;
@@ -19,7 +20,8 @@ use Illuminate\Contracts\Foundation\Application;
 
 test('installing affiliates does not enable the network integration', function (): void {
     expect(app(AffiliateIdentityResolver::class))->toBeInstanceOf(UserKeyIdentityDriver::class)
-        ->and(app(Fulfillment::class))->toBeInstanceOf(HostManualFulfillmentDriver::class)
+        ->and(app(Fulfillment::class))->toBeInstanceOf(PayoutFulfillmentRouter::class)
+        ->and(app(Fulfillment::class)->fulfillsAutomatically(PayoutOperator::HostManual))->toBeFalse()
         ->and(app(ProgramAttributionAuthority::class))->toBeInstanceOf(ExternalProgramAttributionAuthority::class)
         ->and(app()->bound(NetworkLedger::class))->toBeFalse()
         ->and(app()->bound(AffiliateNetworkServiceProvider::LOCAL_READER_KEY))->toBeFalse()

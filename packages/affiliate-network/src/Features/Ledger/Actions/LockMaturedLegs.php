@@ -112,13 +112,9 @@ final class LockMaturedLegs
 
     private function fulfillIfEligible(string $legId): void
     {
-        if (! $this->fulfillment->fulfillsAutomatically()) {
-            return;
-        }
-
         $leg = NetworkConversionLeg::query()->withoutGlobalScopes()->whereKey($legId)->first();
 
-        if (! $leg instanceof NetworkConversionLeg) {
+        if (! $leg instanceof NetworkConversionLeg || ! $this->fulfillment->fulfillsAutomatically($leg->payout_operator)) {
             return;
         }
 

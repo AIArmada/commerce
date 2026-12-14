@@ -14,9 +14,9 @@ use AIArmada\AffiliateNetwork\Data\NetworkConversionDraft;
 use AIArmada\AffiliateNetwork\Data\NetworkPostedConversion;
 use AIArmada\AffiliateNetwork\Data\OfferVisibility;
 use AIArmada\AffiliateNetwork\Data\SiteCatalogEndpoint;
-use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliateLedgerFulfillmentDriver;
 use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesCatalogDriver;
 use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesIdentityDriver;
+use AIArmada\AffiliateNetwork\Drivers\PayoutFulfillmentRouter;
 use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesLedgerDriver;
 use AIArmada\AffiliateNetwork\Drivers\RemoteCatalogHttpDriver;
 use AIArmada\AffiliateNetwork\Drivers\UserKeyIdentityDriver;
@@ -531,7 +531,7 @@ describe('Network seam', function (): void {
         expect(app()->bound(AffiliateIdentityResolver::class))->toBeTrue()
             ->and(app(AffiliateIdentityResolver::class))->toBeInstanceOf(AffiliatesIdentityDriver::class)
             ->and(app(NetworkLedger::class))->toBeInstanceOf(AffiliatesLedgerDriver::class)
-            ->and(app(Fulfillment::class))->toBeInstanceOf(AffiliateLedgerFulfillmentDriver::class)
+            ->and(app(Fulfillment::class))->toBeInstanceOf(PayoutFulfillmentRouter::class)
             ->and(app()->bound(AffiliateNetworkServiceProvider::LOCAL_READER_KEY))->toBeTrue()
             ->and(app(AffiliateNetworkServiceProvider::LOCAL_READER_KEY))->toBeInstanceOf(AffiliatesCatalogDriver::class)
             ->and(app(AffiliateIdentityResolver::class)->ownerTable()?->table)->toBe((new Affiliate)->getTable());

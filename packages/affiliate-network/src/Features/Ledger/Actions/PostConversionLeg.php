@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 
+use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Data\CommercialEventIdentity;
 use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Data\RestrictionContext;
+use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Exceptions\RestrictionViolatedException;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
@@ -90,6 +93,10 @@ final class PostConversionLeg
 
                 $site = $this->sites->lockSiteUnscoped($siteId, spl_object_id($connection));
 
+                if ($offer->payoutOperator === PayoutOperator::AffiliateLedger && ! app()->bound(NetworkLedger::class)) {
+                    throw AffiliatesNotInstalled::forFeature('selected payout operator');
+                }
+
                 $existing = $this->findByIdempotencyKey($idempotencyKey);
 
                 if ($existing instanceof NetworkConversionLeg) {
@@ -167,6 +174,7 @@ final class PostConversionLeg
                     'link_id' => $linkId,
                     'offer_id' => $offerId,
                     'managed_program_id' => $offer->managedProgramId,
+                    'payout_operator' => $offer->payoutOperator,
                     'site_id' => $siteId,
                     'affiliate_id' => $affiliateId,
                     'link_code' => $linkCode,

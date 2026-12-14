@@ -15,7 +15,7 @@ use AIArmada\AffiliateNetwork\Contracts\SiteContentClient;
 use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliatesIntegration;
 use AIArmada\AffiliateNetwork\Drivers\CommunicationsNotificationDriver;
 use AIArmada\AffiliateNetwork\Drivers\ExternalProgramAttributionAuthority;
-use AIArmada\AffiliateNetwork\Drivers\HostManualFulfillmentDriver;
+use AIArmada\AffiliateNetwork\Drivers\PayoutFulfillmentRouter;
 use AIArmada\AffiliateNetwork\Drivers\HttpCreatorPostbackDriver;
 use AIArmada\AffiliateNetwork\Drivers\HttpSiteContentDriver;
 use AIArmada\AffiliateNetwork\Drivers\NativeDnsDriver;
@@ -74,7 +74,7 @@ final class AffiliateNetworkServiceProvider extends PackageServiceProvider
         $this->app->register(Features\Sites\FeatureServiceProvider::class);
 
         $this->app->bind(AffiliateIdentityResolver::class, UserKeyIdentityDriver::class);
-        $this->app->bind(Fulfillment::class, HostManualFulfillmentDriver::class);
+        $this->app->bind(Fulfillment::class, PayoutFulfillmentRouter::class);
         $this->app->bind(ProgramAttributionAuthority::class, ExternalProgramAttributionAuthority::class);
         $this->app->bind(NotificationDispatcher::class, CommunicationsNotificationDriver::class);
         $this->app->bind(SiteContentClient::class, HttpSiteContentDriver::class);

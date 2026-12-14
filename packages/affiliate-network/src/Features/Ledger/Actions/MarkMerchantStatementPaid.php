@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 
-use AIArmada\AffiliateNetwork\Contracts\Fulfillment;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
@@ -19,7 +19,6 @@ final class MarkMerchantStatementPaid
 {
     public function __construct(
         private readonly SitesApi $sites,
-        private readonly Fulfillment $fulfillment,
         private readonly FulfillConversionLeg $fulfillConversionLeg,
     ) {}
 
@@ -72,7 +71,7 @@ final class MarkMerchantStatementPaid
     {
         $site = $this->sites->findByIdUnscoped((string) $statement->site_id);
 
-        if ($site === null || ! $site->requireSettledForPayout || ! $this->fulfillment->fulfillsAutomatically()) {
+        if ($site === null || ! $site->requireSettledForPayout) {
             return;
         }
 
@@ -81,6 +80,7 @@ final class MarkMerchantStatementPaid
             ->where('statement_id', $statement->getKey())
             ->where('site_id', $statement->site_id)
             ->where('status', LegStatus::Posted)
+            ->where('payout_operator', PayoutOperator::AffiliateLedger)
             ->where(static fn ($query) => $query->whereNull('parent_leg_id')->orWhereNotNull('adjustment_sequence'))
             ->whereNull('fulfilled_at')
             ->pluck('id')

@@ -7,7 +7,9 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Events\ConversionReversed;
+use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
@@ -87,6 +89,7 @@ final class ReverseConversionLeg
                 'link_id' => $locked->link_id,
                 'offer_id' => $locked->offer_id,
                 'managed_program_id' => $locked->managed_program_id,
+                'payout_operator' => $locked->payout_operator,
                 'site_id' => $locked->site_id,
                 'affiliate_id' => $locked->affiliate_id,
                 'link_code' => $locked->link_code,
@@ -142,12 +145,14 @@ final class ReverseConversionLeg
 
     private function voidLedgerPosting(NetworkConversionLeg $leg, string $reason): void
     {
-        if ($this->ledger === null) {
+        if ($leg->payout_operator !== PayoutOperator::AffiliateLedger) {
             return;
         }
 
+        $ledger = $this->ledger ?? throw AffiliatesNotInstalled::forFeature('selected payout operator');
+
         $siteId = $leg->site_id ?? throw new InvalidArgumentException('A commercial event requires a merchant site.');
 
-        $this->ledger->voidPosting($siteId, (string) $leg->external_reference, $reason, (string) $leg->event_type);
+        $ledger->voidPosting($siteId, (string) $leg->external_reference, $reason, (string) $leg->event_type);
     }
 }

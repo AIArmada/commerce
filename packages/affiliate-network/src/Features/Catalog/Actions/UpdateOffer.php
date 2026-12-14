@@ -7,6 +7,7 @@ namespace AIArmada\AffiliateNetwork\Features\Catalog\Actions;
 use AIArmada\AffiliateNetwork\Data\OfferSource;
 use AIArmada\AffiliateNetwork\Data\OfferStatus;
 use AIArmada\AffiliateNetwork\Data\OfferVisibility;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Events\OfferUpdated;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
@@ -71,6 +72,7 @@ final class UpdateOffer
             'ends_at' => ['sometimes', 'nullable', 'date'],
             'published_at' => ['sometimes', 'nullable', 'date'],
             'archived_at' => ['sometimes', 'nullable', 'date'],
+            'payout_operator' => ['sometimes', 'required', Rule::enum(PayoutOperator::class)],
             'managed_program_id' => ['sometimes', 'nullable', 'uuid'],
             'external_program_id' => ['sometimes', 'nullable', 'string', 'max:255'],
             'subject_type' => ['sometimes', 'nullable', 'string', 'max:255'],

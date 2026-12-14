@@ -9,19 +9,24 @@ use AIArmada\AffiliateNetwork\Data\FulfillmentReceipt;
 use AIArmada\AffiliateNetwork\Data\FulfillmentResult;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\NetworkLegSnapshot;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use RuntimeException;
 
 final class HostManualFulfillmentDriver implements Fulfillment
 {
-    public function fulfillsAutomatically(): bool
+    public function fulfillsAutomatically(PayoutOperator $operator): bool
     {
         return false;
     }
 
     public function fulfill(NetworkLegSnapshot $leg, ?string $reference = null): FulfillmentResult
     {
+        if ($leg->payoutOperator !== PayoutOperator::HostManual) {
+            throw new InvalidArgumentException('Conversion does not select host-manual fulfillment.');
+        }
+
         if ($leg->status !== LegStatus::Posted) {
             throw new RuntimeException('Only posted legs can be fulfilled.');
         }

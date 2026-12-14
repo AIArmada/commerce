@@ -7,10 +7,13 @@ use AIArmada\AffiliateNetwork\Contracts\Fulfillment;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\NetworkPostedConversion;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Drivers\Affiliates\AffiliateLedgerFulfillmentDriver;
 use AIArmada\AffiliateNetwork\Drivers\HostManualFulfillmentDriver;
+use AIArmada\AffiliateNetwork\Drivers\PayoutFulfillmentRouter;
 use AIArmada\AffiliateNetwork\Drivers\UserKeyIdentityDriver;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliateProfileRequired;
+use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
@@ -53,7 +56,7 @@ function makeAffiliate(string $code = 'FUL'): Affiliate
 describe('fulfillment', function (): void {
     test('host fulfillment records runs idempotently', function (): void {
         $affiliateId = (string) makeAffiliate('FULHOST')->getKey();
-        $link = fulfillmentLink($affiliateId);
+        $link = fulfillmentLink($affiliateId, ['payout_operator' => PayoutOperator::HostManual]);
         $leg = app(PostConversionLeg::class)->execute(
             offerId: (string) $link->offer_id,
             affiliateId: $affiliateId,
@@ -62,8 +65,6 @@ describe('fulfillment', function (): void {
             externalReference: 'FUL-1',
             externalCommission: externalNetworkCommission((string) $link->offer_id, 'FUL-1', 1000, 'MYR'),
         );
-
-        app()->instance(Fulfillment::class, new HostManualFulfillmentDriver);
 
         $first = app(FulfillConversionLeg::class)->execute((string) $leg->getKey(), 'RUN-42');
         $second = app(FulfillConversionLeg::class)->execute((string) $leg->getKey(), 'RUN-99');
@@ -77,9 +78,7 @@ describe('fulfillment', function (): void {
     test('standalone recording leaves a posted leg unfulfilled until the host records a run', function (): void {
         app()->instance(AffiliateIdentityResolver::class, new UserKeyIdentityDriver);
         $affiliateId = (string) User::factory()->create()->getKey();
-        $link = fulfillmentLink($affiliateId);
-
-        app()->instance(Fulfillment::class, new HostManualFulfillmentDriver);
+        $link = fulfillmentLink($affiliateId, ['payout_operator' => PayoutOperator::HostManual]);
 
         $leg = app(RecordNetworkConversion::class)->execute(
             offerId: (string) $link->offer_id,
@@ -90,7 +89,7 @@ describe('fulfillment', function (): void {
             externalCommission: externalNetworkCommission((string) $link->offer_id, 'FUL-HOST-1', 1000, 'MYR'),
         );
 
-        expect(app(Fulfillment::class)->fulfillsAutomatically())->toBeFalse()
+        expect(app(Fulfillment::class)->fulfillsAutomatically($leg->payout_operator))->toBeFalse()
             ->and($leg->metadata['fulfilled'] ?? null)->toBeNull();
 
         $fulfilled = app(FulfillConversionLeg::class)->execute((string) $leg->getKey(), 'HOST-PAYOUT-1');
@@ -100,8 +99,7 @@ describe('fulfillment', function (): void {
 
     test('host fulfillment requires a posted leg and a non-empty reference', function (): void {
         $affiliateId = (string) makeAffiliate('FULGUARD')->getKey();
-        $link = fulfillmentLink($affiliateId);
-        $host = new HostManualFulfillmentDriver;
+        $link = fulfillmentLink($affiliateId, ['payout_operator' => PayoutOperator::HostManual]);
 
         $posted = app(PostConversionLeg::class)->execute(
             offerId: (string) $link->offer_id,
@@ -245,14 +243,57 @@ describe('fulfillment', function (): void {
         app(FulfillConversionLeg::class)->execute((string) $leg->getKey());
     })->throws(RuntimeException::class);
 
-    test('suite binds the engine fulfillment adapter', function (): void {
-        expect(app(Fulfillment::class))->toBeInstanceOf(AffiliateLedgerFulfillmentDriver::class);
+    test('mixed payout operators remain immutable after an offer changes', function (): void {
+        $affiliate = makeAffiliate('MIXED');
+        $manual = fulfillmentLink((string) $affiliate->getKey(), ['payout_operator' => PayoutOperator::HostManual]);
+        $automatic = fulfillmentLink((string) $affiliate->getKey(), ['payout_operator' => PayoutOperator::AffiliateLedger]);
+
+        $record = static fn (AffiliateOfferLink $link, string $reference): NetworkConversionLeg => app(RecordNetworkConversion::class)->execute(
+            offerId: (string) $link->offer_id,
+            affiliateId: (string) $link->affiliate_id,
+            revenueMinor: 10000,
+            currency: 'MYR',
+            externalReference: $reference,
+            externalCommission: externalNetworkCommission((string) $link->offer_id, $reference, 1000, 'MYR'),
+        );
+
+        $manualLeg = $record($manual, 'MIXED-MANUAL');
+        $automaticLeg = $record($automatic, 'MIXED-AUTO');
+
+        expect($manualLeg->payout_operator)->toBe(PayoutOperator::HostManual)
+            ->and($manualLeg->fulfilled_at)->toBeNull()
+            ->and($automaticLeg->payout_operator)->toBe(PayoutOperator::AffiliateLedger)
+            ->and($automaticLeg->fulfilled_at)->not->toBeNull()
+            ->and(AffiliateConversion::query()->where('external_reference', 'MIXED-MANUAL')->exists())->toBeFalse()
+            ->and(AffiliateConversion::query()->where('external_reference', 'MIXED-AUTO')->count())->toBe(1);
+
+        AffiliateOffer::query()->whereKey($manual->offer_id)->update(['payout_operator' => PayoutOperator::AffiliateLedger]);
+        $fulfilled = app(FulfillConversionLeg::class)->execute((string) $manualLeg->getKey(), 'MANUAL-EVIDENCE');
+
+        expect($fulfilled->metadata['fulfilled']['adapter'])->toBe('host-manual')
+            ->and(AffiliateConversion::query()->where('external_reference', 'MIXED-MANUAL')->exists())->toBeFalse();
+        expect(fn () => $fulfilled->update(['payout_operator' => PayoutOperator::AffiliateLedger]))
+            ->toThrow(LogicException::class);
+    });
+
+    test('the selected ledger operator cannot fall back to host manual', function (): void {
+        $router = new PayoutFulfillmentRouter(new HostManualFulfillmentDriver);
+
+        expect($router->fulfillsAutomatically(PayoutOperator::HostManual))->toBeFalse();
+        expect(fn () => $router->fulfillsAutomatically(PayoutOperator::AffiliateLedger))
+            ->toThrow(AffiliatesNotInstalled::class);
+    });
+
+    test('suite binds the explicit payout router', function (): void {
+        expect(app(Fulfillment::class))->toBeInstanceOf(PayoutFulfillmentRouter::class)
+            ->and(app(Fulfillment::class)->fulfillsAutomatically(PayoutOperator::AffiliateLedger))->toBeTrue()
+            ->and(app(Fulfillment::class)->fulfillsAutomatically(PayoutOperator::HostManual))->toBeFalse();
     });
 });
 
 test('does not acknowledge fulfillment when its receipt cannot be persisted', function (): void {
     $affiliateId = (string) makeAffiliate('VETO')->getKey();
-    $link = fulfillmentLink($affiliateId);
+    $link = fulfillmentLink($affiliateId, ['payout_operator' => PayoutOperator::HostManual]);
     $leg = app(PostConversionLeg::class)->execute(
         offerId: (string) $link->offer_id,
         affiliateId: $affiliateId,
@@ -261,7 +302,6 @@ test('does not acknowledge fulfillment when its receipt cannot be persisted', fu
         externalReference: 'FUL-VETO',
         externalCommission: externalNetworkCommission((string) $link->offer_id, 'FUL-VETO', 1000, 'MYR'),
     );
-    app()->instance(Fulfillment::class, new HostManualFulfillmentDriver);
     NetworkConversionLeg::saving(static fn (): bool => false);
 
     expect(fn () => app(FulfillConversionLeg::class)->execute((string) $leg->getKey(), 'VETO'))

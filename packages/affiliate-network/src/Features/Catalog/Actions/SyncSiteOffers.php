@@ -6,6 +6,7 @@ namespace AIArmada\AffiliateNetwork\Features\Catalog\Actions;
 
 use AIArmada\AffiliateNetwork\Contracts\CatalogReader;
 use AIArmada\AffiliateNetwork\Data\OfferStatus;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Data\OfferVisibility;
 use AIArmada\AffiliateNetwork\Data\SiteSyncStatus;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
@@ -286,6 +287,7 @@ final class SyncSiteOffers
             return 'updated';
         }
 
+        $data['payout_operator'] = $source === 'local' ? PayoutOperator::AffiliateLedger : PayoutOperator::HostManual;
         $offer = $this->createOffer->execute($site, $data);
         $this->syncCreatives->execute($offer, $creatives);
 

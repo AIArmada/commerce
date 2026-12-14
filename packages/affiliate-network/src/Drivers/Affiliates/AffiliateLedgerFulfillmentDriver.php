@@ -11,6 +11,7 @@ use AIArmada\AffiliateNetwork\Data\FulfillmentResult;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\NetworkConversionDraft;
 use AIArmada\AffiliateNetwork\Data\NetworkLegSnapshot;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Platform\LedgerSourceRef;
 use Carbon\CarbonImmutable;
 use RuntimeException;
@@ -21,13 +22,17 @@ final class AffiliateLedgerFulfillmentDriver implements Fulfillment
         private readonly NetworkLedger $ledger,
     ) {}
 
-    public function fulfillsAutomatically(): bool
+    public function fulfillsAutomatically(PayoutOperator $operator): bool
     {
-        return true;
+        return $operator === PayoutOperator::AffiliateLedger;
     }
 
     public function fulfill(NetworkLegSnapshot $leg, ?string $reference = null): FulfillmentResult
     {
+        if ($leg->payoutOperator !== PayoutOperator::AffiliateLedger) {
+            throw new RuntimeException('Conversion does not select Affiliate ledger fulfillment.');
+        }
+
         if ($leg->status !== LegStatus::Posted) {
             throw new RuntimeException('Only posted legs can be fulfilled.');
         }

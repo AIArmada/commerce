@@ -6,6 +6,7 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Models;
 
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\NetworkLegSnapshot;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Database\Factories\NetworkConversionLegFactory;
 use AIArmada\AffiliateNetwork\Platform\RelatedModelResolver;
 use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
@@ -16,12 +17,14 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use LogicException;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
  * @property string $id
  * @property string|null $link_id
  * @property string $offer_id
+ * @property PayoutOperator $payout_operator
  * @property string|null $managed_program_id
  * @property string|null $site_id
  * @property string $affiliate_id
@@ -87,9 +90,12 @@ class NetworkConversionLeg extends Model implements Auditable
         return NetworkConversionLegFactory::new();
     }
 
+    protected $attributes = ['payout_operator' => 'host-manual'];
+
     protected $fillable = [
         'link_id',
         'offer_id',
+        'payout_operator',
         'managed_program_id',
         'site_id',
         'affiliate_id',
@@ -145,6 +151,15 @@ class NetworkConversionLeg extends Model implements Auditable
         return $this->belongsTo(RelatedModelResolver::resolve('site'), 'site_id');
     }
 
+    protected static function booted(): void
+    {
+        static::updating(function (self $leg): void {
+            if ($leg->isDirty('payout_operator')) {
+                throw new LogicException('A conversion cannot change its payout operator.');
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
@@ -157,6 +172,7 @@ class NetworkConversionLeg extends Model implements Auditable
             'tier_rate_bp' => 'integer',
             'tier_min_volume_minor' => 'integer',
             'status' => LegStatus::class,
+            'payout_operator' => PayoutOperator::class,
             'metadata' => 'array',
             'occurred_at' => 'immutable_datetime',
             'locks_at' => 'immutable_datetime',
@@ -180,6 +196,7 @@ class NetworkConversionLeg extends Model implements Auditable
             id: (string) $this->getKey(),
             linkId: $this->link_id,
             offerId: (string) $this->offer_id,
+            payoutOperator: $this->payout_operator,
             managedProgramId: $this->managed_program_id,
             siteId: $this->site_id,
             affiliateId: (string) $this->affiliate_id,

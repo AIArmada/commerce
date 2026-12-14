@@ -211,7 +211,7 @@ use AIArmada\AffiliateNetwork\Features\Postbacks\Api\PostbacksApi;
 |---|---|
 | `AffiliateIdentityResolver` | `find(string): ?NetworkAffiliate`, `findAccessible(string): ?NetworkAffiliate`, `lockForWrite(string): void`, `requiresMerchantProfile(): bool`, `hasMerchantProfile(string): bool` |
 | `NetworkLedger` | `post(NetworkConversionDraft): ?NetworkPostedConversion`, `findPosted(siteId, externalReference, eventType): ?NetworkPostedConversion`, `voidPosting(siteId, externalReference, reason, eventType): ?NetworkPostedConversion`, `adjustPosting(siteId, externalReference, adjustmentReference, deltaRevenueMinor, deltaCommissionMinor, reason, eventType): ?NetworkPostedConversion`, `rowsForLink(string): array`, `postingsForExternalReference(string): array` |
-| `Fulfillment` | `fulfillsAutomatically(): bool`, `fulfill(NetworkLegSnapshot, ?string $reference = null): FulfillmentResult` |
+| `Fulfillment` | `fulfillsAutomatically(PayoutOperator): bool`, `fulfill(NetworkLegSnapshot, ?string $reference = null): FulfillmentResult` |
 | `CatalogReader` | `snapshot(SiteCatalogEndpoint, string $programId): array`, `programIds(SiteCatalogEndpoint): array` |
 | `DnsResolver` | `getTxtRecords(string $hostname): array` |
 | `SiteContentClient` | `fetch(string $domain, string $path): ?string` |
@@ -280,3 +280,5 @@ are dispatched through `NotificationDispatcher` when
 There are no aliases or compatibility shims. Update imports directly.
 
 `UpsertOfferDeal` serializes concurrent submissions on the owning offer row, including when no active deal exists. The offer and deal must share the same database connection. Existing dated deal records are not collapsed or constrained by a new uniqueness policy.
+
+Payout operator is an explicit offer setting (`host-manual` or `affiliate-ledger`), copied onto each financial leg and inherited by adjustments and reversals. Changing an offer affects new obligations only. Local managed catalog sync selects `affiliate-ledger`; external catalog sync selects `host-manual`. Merely enabling the Affiliates integration does not change an existing obligation's operator. A selected but unavailable ledger fails closed. Fulfillment receipts record a handoff or operator evidence, not independent confirmation of cash payment.

@@ -32,7 +32,7 @@ final class FulfillConversionLeg
             ->firstOrFail();
 
         return OwnerContext::withOwner($this->owners->forLeg($preview), function () use ($preview, $legId, $reference): NetworkConversionLeg {
-            if ($preview->adjustment_sequence !== null && $preview->parent_leg_id !== null && $this->propagation->available()) {
+            if ($preview->adjustment_sequence !== null && $preview->parent_leg_id !== null && $this->propagation->available($preview->payout_operator)) {
                 $this->fulfill($preview->parent_leg_id, $reference, deferIfIneligible: true);
 
                 return $preview->refresh();
@@ -81,7 +81,7 @@ final class FulfillConversionLeg
 
     private function fulfillAdjustments(NetworkConversionLeg $root): void
     {
-        if (! $this->propagation->available() || $root->parent_leg_id !== null || $root->status !== LegStatus::Posted) {
+        if (! $this->propagation->available($root->payout_operator) || $root->parent_leg_id !== null || $root->status !== LegStatus::Posted) {
             return;
         }
 
@@ -130,6 +130,10 @@ final class FulfillConversionLeg
         unset($metadata['fulfilled'], $metadata['unfulfillable'], $metadata['reconciliation_required']);
 
         if ($result->receipt !== null) {
+            if ($result->receipt->adapter !== $leg->payout_operator->value || $result->receipt->legId !== (string) $leg->getKey()) {
+                throw new RuntimeException('Fulfillment receipt does not match the selected payout operator and leg.');
+            }
+
             $metadata['fulfilled'] = $result->receipt->toArray();
 
             if (! $leg->forceFill([

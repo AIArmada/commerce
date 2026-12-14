@@ -38,6 +38,7 @@ return new class extends Migration
             $table->jsonb('restrictions')->nullable();
             $table->jsonb('metadata')->nullable();
 
+            $table->string('payout_operator', 32)->default('host-manual');
             $table->uuid('managed_program_id')->nullable()->index();
             $table->string('external_program_id')->nullable()->index();
             $table->string('subject_type', 64)->nullable();

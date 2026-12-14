@@ -7,6 +7,7 @@ namespace AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filamen
 use AIArmada\AffiliateNetwork\Data\OfferSource;
 use AIArmada\AffiliateNetwork\Data\OfferStatus;
 use AIArmada\AffiliateNetwork\Data\OfferVisibility;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Data\SiteStatus;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOfferCategory;
@@ -115,6 +116,16 @@ final class AffiliateOfferForm
                             ->options(self::sourceOptions())
                             ->default(OfferSource::Manual->value)
                             ->helperText('Editing any rate field flips this to manual; sync then holds rates back until you switch it back.'),
+
+                        Select::make('payout_operator')
+                            ->label('Payout operator')
+                            ->options([
+                                PayoutOperator::HostManual->value => 'Host manual',
+                                PayoutOperator::AffiliateLedger->value => 'Affiliates ledger',
+                            ])
+                            ->default(PayoutOperator::HostManual->value)
+                            ->required()
+                            ->helperText('Applies to new conversion obligations; existing obligations retain their operator.'),
 
                         TextInput::make('network_fee_bp')
                             ->label('Network fee (bp)')

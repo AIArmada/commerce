@@ -38,6 +38,7 @@ final readonly class NetworkLegSnapshot
         public ?string $subId,
         public ?string $subId2,
         public ?string $subId3,
+        public PayoutOperator $payoutOperator,
         public array $metadata = [],
         public ?CarbonImmutable $occurredAt = null,
         public ?string $managedProgramId = null,
