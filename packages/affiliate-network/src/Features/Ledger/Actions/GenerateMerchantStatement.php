@@ -67,6 +67,10 @@ final class GenerateMerchantStatement
                         'payout_minor' => 0,
                     ]);
 
+                    if (! $statement->exists) {
+                        throw new LogicException('Merchant statement creation was cancelled.');
+                    }
+
                     $query = NetworkConversionLeg::query()
                         ->withoutGlobalScopes()
                         ->where('site_id', $siteId)
@@ -95,13 +99,15 @@ final class GenerateMerchantStatement
                         ->selectRaw('COALESCE(SUM(payout_minor), 0) AS payout_minor')
                         ->first();
 
-                    $statement->forceFill([
+                    if (! $statement->forceFill([
                         'leg_count' => (int) ($totals->leg_count ?? 0),
                         'gross_revenue_minor' => (int) ($totals->gross_revenue_minor ?? 0),
                         'commission_minor' => (int) ($totals->commission_minor ?? 0),
                         'fee_minor' => (int) ($totals->fee_minor ?? 0),
                         'payout_minor' => (int) ($totals->payout_minor ?? 0),
-                    ])->save();
+                    ])->save()) {
+                        throw new LogicException('Merchant statement totals persistence was cancelled.');
+                    }
 
                     return $statement->refresh();
                 });

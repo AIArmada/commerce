@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\SettlementStatus;
+use AIArmada\AffiliateNetwork\Events\MerchantStatementIssued;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RecordLinkCounters;
@@ -15,7 +17,9 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\MarkMerchantStatementPaid;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordNetworkConversion;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\VoidMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\LedgerReconciliationQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
@@ -301,6 +305,48 @@ describe('network ledger bridge', function (): void {
             ->toThrow(RuntimeException::class, 'Pay-when-paid')
             ->and($leg->fresh()->fulfilled_at)->toBeNull()
             ->and(AffiliateConversion::query()->where('external_reference', 'BRIDGE-CURRENCY-GATE')->count())->toBe(0);
+    });
+
+    test('statement transitions roll back cancelled persistence and emit issuance only once', function (): void {
+        $this->site->update(['require_settled_for_payout' => true]);
+        $leg = recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-STATEMENT-VETO');
+        $generate = fn () => app(GenerateMerchantStatement::class)->execute(
+            (string) $this->site->getKey(),
+            'USD',
+            CarbonImmutable::now()->subDay(),
+            CarbonImmutable::now()->addDay(),
+        );
+        $veto = true;
+        MerchantStatement::saving(static function (MerchantStatement $candidate) use (&$veto): bool {
+            return ! ($veto && $candidate->exists);
+        });
+
+        expect($generate)->toThrow(LogicException::class, 'Merchant statement totals persistence was cancelled.')
+            ->and(MerchantStatement::query()->count())->toBe(0)
+            ->and($leg->fresh()->statement_id)->toBeNull();
+
+        $veto = false;
+        $statement = $generate();
+        $veto = true;
+        Event::fake([MerchantStatementIssued::class]);
+
+        expect(fn () => app(IssueMerchantStatement::class)->execute((string) $statement->getKey()))
+            ->toThrow(RuntimeException::class, 'Merchant statement issuance was cancelled.')
+            ->and($statement->fresh()->status)->toBe(SettlementStatus::Draft);
+
+        Event::assertNotDispatched(MerchantStatementIssued::class);
+
+        expect(fn () => app(VoidMerchantStatement::class)->execute((string) $statement->getKey()))
+            ->toThrow(LogicException::class, 'Merchant statement void was cancelled.')
+            ->and($leg->fresh()->statement_id)->toBe($statement->getKey())
+            ->and($statement->fresh()->status)->toBe(SettlementStatus::Draft);
+
+        $veto = false;
+        app(IssueMerchantStatement::class)->execute((string) $statement->getKey());
+        app(IssueMerchantStatement::class)->execute((string) $statement->getKey());
+
+        Event::assertDispatchedTimes(MerchantStatementIssued::class, 1);
+        expect($statement->fresh()->status)->toBe(SettlementStatus::Issued);
     });
 
     test('adjustments before merchant settlement are fulfilled with the root at its net payout', function (): void {

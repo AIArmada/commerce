@@ -36,7 +36,9 @@ final class VoidMerchantStatement
                 ->where('site_id', $statement->site_id)
                 ->update(['statement_id' => null]);
 
-            $statement->forceFill(['status' => SettlementStatus::Void])->save();
+            if (! $statement->forceFill(['status' => SettlementStatus::Void])->save()) {
+                throw new LogicException('Merchant statement void was cancelled.');
+            }
 
             return $statement;
         });
