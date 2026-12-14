@@ -33,6 +33,7 @@ final class AffiliatesLedgerDriver implements NetworkLedger
             eventType: $draft->eventType,
             programId: $draft->managedProgramId,
             affiliateLinkId: $draft->canonicalTrackingLinkId,
+            affiliatePromotionCodeId: $draft->canonicalPromotionCodeId,
             occurredAt: $draft->occurredAt,
             metadata: array_merge($draft->metadata, [
                 'offer_id' => $draft->offerId,

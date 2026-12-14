@@ -17,6 +17,7 @@ use LogicException;
  * @property string $program_id
  * @property string $scope_reference
  * @property string $code
+ * @property CarbonImmutable $created_at
  * @property CarbonImmutable|null $starts_at
  * @property CarbonImmutable|null $ends_at
  * @property CarbonImmutable|null $revoked_at
@@ -50,6 +51,7 @@ final class AffiliatePromotionCode extends Model
     protected function casts(): array
     {
         return [
+            'created_at' => 'immutable_datetime',
             'starts_at' => 'immutable_datetime',
             'ends_at' => 'immutable_datetime',
             'revoked_at' => 'immutable_datetime',
@@ -58,7 +60,8 @@ final class AffiliatePromotionCode extends Model
 
     public function isActiveAt(CarbonImmutable $at): bool
     {
-        return $this->revoked_at === null
+        return $this->created_at->startOfSecond()->lte($at)
+            && $this->revoked_at === null
             && ($this->starts_at === null || $this->starts_at->lte($at))
             && ($this->ends_at === null || $this->ends_at->gte($at));
     }

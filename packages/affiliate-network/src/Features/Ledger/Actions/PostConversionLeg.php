@@ -282,6 +282,8 @@ final class PostConversionLeg
             || $existing->coupon_code !== $couponCode
             || $existing->redemption_evidence_key !== $redemption?->key()
             || $existing->redemption_reference !== $redemption?->evidenceReference
+            || ($redemption !== null && ($existing->canonical_promotion_code_id === null || $existing->managed_program_id === null || $siteId === null
+                || ! $redemption->matches($existing->canonical_promotion_code_id, $siteId, $existing->managed_program_id, $affiliateId, $existing->external_reference, $eventType, $revenueMinor, $currency, $existing->occurred_at)))
             || ($existing->status !== LegStatus::Superseded && ! ExternalCommissionOutcome::matchesRecorded($existing->metadata['external_commission_outcome'] ?? null, $externalCommission))
             || $existing->revenue_minor !== max(0, $revenueMinor)
             || $existing->revenue_currency !== ($currency === null ? null : mb_strtoupper($currency))) {

@@ -24,5 +24,6 @@ final readonly class NetworkConversionDraft
         public string $eventType = 'purchase',
         public ?string $managedProgramId = null,
         public ?string $canonicalTrackingLinkId = null,
+        public ?string $canonicalPromotionCodeId = null,
     ) {}
 }

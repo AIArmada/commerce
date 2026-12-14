@@ -67,6 +67,7 @@ final class AffiliateLedgerFulfillmentDriver implements Fulfillment
             eventType: $leg->eventType,
             managedProgramId: $leg->managedProgramId,
             canonicalTrackingLinkId: $leg->canonicalTrackingLinkId,
+            canonicalPromotionCodeId: $leg->canonicalPromotionCodeId,
             metadata: [
                 'gross_commission_minor' => $leg->commissionMinor,
                 'network_fee_minor' => $leg->feeMinor,

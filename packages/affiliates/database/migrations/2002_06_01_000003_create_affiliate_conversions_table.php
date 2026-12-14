@@ -40,6 +40,7 @@ return new class extends Migration
             $table->decimal('commission_rate_to_base', 20, 8)->nullable();
             $table->string('commission_rate_base', 3)->nullable();
             $table->uuid('affiliate_link_id')->nullable()->index();
+            $table->uuid('affiliate_promotion_code_id')->nullable()->index();
             $table->string('source_scope', 120)->nullable()->index();
             $table->string('source_ref', 120)->nullable()->index();
             $table->uuid('sharer_user_id')->nullable()->index();

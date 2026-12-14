@@ -86,6 +86,19 @@ final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, Prom
         }, attempts: 3);
     }
 
+    public function lockReference(string $id, string $affiliateId, string $programId, string $scopeReference, int $connectionIdentity): bool
+    {
+        $this->assertConnection($connectionIdentity);
+
+        if (! Str::isUuid($id) || ! Str::isUuid($affiliateId) || ! Str::isUuid($programId)) {
+            return false;
+        }
+
+        return AffiliatePromotionCode::query()->where('affiliate_id', $affiliateId)
+            ->where('program_id', $programId)->where('scope_reference', $scopeReference)
+            ->whereKey($id)->lockForUpdate()->first() !== null;
+    }
+
     public function isActive(string $id, string $affiliateId, string $programId, string $scopeReference, string $code, CarbonImmutable $at): bool
     {
         if (! Str::isUuid($id) || ! Str::isUuid($affiliateId) || ! Str::isUuid($programId)) {

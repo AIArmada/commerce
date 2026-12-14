@@ -29,5 +29,6 @@ final readonly class ExternalConversion
         public string $eventType = 'purchase',
         public ?string $programId = null,
         public ?string $affiliateLinkId = null,
+        public ?string $affiliatePromotionCodeId = null,
     ) {}
 }
