@@ -10,6 +10,7 @@ use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SiteRecord;
 use Carbon\CarbonImmutable;
+use InvalidArgumentException;
 
 final readonly class ResolveManagedCommission
 {
@@ -22,7 +23,8 @@ final readonly class ResolveManagedCommission
             throw AffiliatesNotInstalled::forFeature('managed program commission');
         }
 
-        $commission = app(ManagedProgramCommission::class)->resolve($offer, $site, $affiliateId, $revenueMinor, $currency, $eventType, $occurredAt, $commit, $connectionIdentity);
+        $programId = $offer->managedProgramId ?? throw new InvalidArgumentException('A managed program reference is required.');
+        $commission = app(ManagedProgramCommission::class)->resolve($programId, $site->ownerType, $site->ownerId, $offer->subjectType, $offer->subjectKey, $affiliateId, $revenueMinor, $currency, $eventType, $occurredAt, $commit, $connectionIdentity);
         $deal = $this->enrollments->activeDealFor($offer->id, $affiliateId, $occurredAt);
         $feeBp = max(0, min(10000, $deal->networkFeeBp ?? $offer->networkFeeBp ?? (int) config('affiliate-network.fees.default_bp', 0)));
         $fee = min($commission, (int) round($commission * $feeBp / 10000));

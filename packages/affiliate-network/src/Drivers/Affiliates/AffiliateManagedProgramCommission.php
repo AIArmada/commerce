@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Drivers\Affiliates;
 
 use AIArmada\AffiliateNetwork\Contracts\ManagedProgramCommission;
-use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
-use AIArmada\AffiliateNetwork\Features\Sites\Api\SiteRecord;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramMembershipReader;
 use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
@@ -21,17 +19,16 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
         private CommissionRuleCalculation $commissions,
     ) {}
 
-    public function assertProgram(string $programId, SiteRecord $site, int $connectionIdentity): void
+    public function assertProgram(string $programId, ?string $ownerType, ?string $ownerId, int $connectionIdentity): void
     {
-        if (! $this->programs->existsForOwner($programId, $site->ownerType, $site->ownerId, $connectionIdentity)) {
+        if (! $this->programs->existsForOwner($programId, $ownerType, $ownerId, $connectionIdentity)) {
             throw new InvalidArgumentException('The managed affiliate program does not belong to the merchant scope.');
         }
     }
 
-    public function resolve(OfferRecord $offer, SiteRecord $site, string $affiliateId, int $revenueMinor, string $currency, string $eventType, CarbonImmutable $occurredAt, bool $commit, int $connectionIdentity): int
+    public function resolve(string $programId, ?string $ownerType, ?string $ownerId, ?string $subjectType, ?string $subjectKey, string $affiliateId, int $revenueMinor, string $currency, string $eventType, CarbonImmutable $occurredAt, bool $commit, int $connectionIdentity): int
     {
-        $programId = $offer->managedProgramId ?? throw new InvalidArgumentException('A managed program reference is required.');
-        $this->assertProgram($programId, $site, $connectionIdentity);
+        $this->assertProgram($programId, $ownerType, $ownerId, $connectionIdentity);
 
         $terms = $this->programs->commissionTerms($programId, $connectionIdentity, $occurredAt);
         $membership = $this->memberships->find($affiliateId, $programId);
@@ -45,14 +42,14 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
         $context = [
             'program_id' => $programId,
             'event_type' => $eventType,
-            'subject_type' => $offer->subjectType,
-            'subject_key' => $offer->subjectKey,
+            'subject_type' => $subjectType,
+            'subject_key' => $subjectKey,
         ];
 
-        if ($offer->subjectType === 'product') {
-            $context['product_id'] = $offer->subjectKey;
-        } elseif ($offer->subjectType === 'category') {
-            $context['category_id'] = $offer->subjectKey;
+        if ($subjectType === 'product') {
+            $context['product_id'] = $subjectKey;
+        } elseif ($subjectType === 'category') {
+            $context['category_id'] = $subjectKey;
         }
 
         $result = $commit

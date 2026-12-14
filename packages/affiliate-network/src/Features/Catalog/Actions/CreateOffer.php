@@ -98,7 +98,7 @@ final class CreateOffer
                 throw AffiliatesNotInstalled::forFeature('managed program offer');
             }
 
-            app(ManagedProgramCommission::class)->assertProgram($validated['managed_program_id'], $site, spl_object_id((new AffiliateOffer)->getConnection()));
+            app(ManagedProgramCommission::class)->assertProgram($validated['managed_program_id'], $site->ownerType, $site->ownerId, spl_object_id((new AffiliateOffer)->getConnection()));
         }
 
         $status = $this->resolveStatus($validated['status'] ?? null);
