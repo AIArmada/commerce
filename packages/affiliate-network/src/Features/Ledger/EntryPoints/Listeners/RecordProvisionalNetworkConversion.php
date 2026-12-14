@@ -45,6 +45,10 @@ final class RecordProvisionalNetworkConversion
 
         $metadata = is_array($order->metadata) ? $order->metadata : [];
 
+        if (data_get($metadata, 'payment_data.affiliate_commission.strategy') === 'registration_lines') {
+            return;
+        }
+
         $stored = $metadata['network_attribution'] ?? null;
 
         if (is_array($stored) && is_string($stored['leg_id'] ?? null) && $stored['leg_id'] !== '') {
