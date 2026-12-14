@@ -43,6 +43,8 @@ final readonly class NetworkLegSnapshot
         public ?CarbonImmutable $occurredAt = null,
         public ?string $managedProgramId = null,
         public ?string $canonicalTrackingLinkId = null,
+        public ?string $verifiedClickId = null,
+        public ?CarbonImmutable $verifiedClickedAt = null,
         public ?string $canonicalPromotionCodeId = null,
         public ?string $redemptionReference = null,
     ) {}

@@ -170,7 +170,7 @@ final class ReportNetworkConversionController extends Controller
                 || ! $existing->occurredAt?->equalTo($occurredAt)
                 || $existing->revenueCurrency !== $currency
                 || $existing->redemptionReference !== ($validated['redemption_reference'] ?? null)
-                || (isset($existing->metadata['verified_network_click_id']) && $existing->metadata['verified_network_click_id'] !== ($validated['network_click_id'] ?? null))
+                || $existing->verifiedClickId !== ($validated['network_click_id'] ?? null)
                 || ($existing->status !== LegStatus::Superseded && ! ExternalCommissionOutcome::matchesRecorded($existing->metadata['external_commission_outcome'] ?? null, $externalCommission))) {
                 return response()->json(['message' => 'Commercial event already has different recorded terms.'], 409);
             }
@@ -237,8 +237,8 @@ final class ReportNetworkConversionController extends Controller
             } elseif (isset($validated['redemption_reference'])) {
                 return response()->json(['message' => 'Redemption evidence requires a managed coupon.'], 422);
             }
-        } elseif (isset($validated['redemption_reference'])) {
-            return response()->json(['message' => 'Redemption evidence requires a managed coupon.'], 422);
+        } elseif (isset($validated['redemption_reference']) || isset($validated['network_click_id'])) {
+            return response()->json(['message' => 'Canonical promotion evidence requires a managed offer.'], 422);
         } elseif ($coupon instanceof OfferCouponRecord && $attribution->resolveCouponForSite($site->id, $coupon->code, $networkClickedAt) === null) {
             return response()->json(['message' => 'Coupon not found.'], 404);
         }
@@ -284,13 +284,14 @@ final class ReportNetworkConversionController extends Controller
                 subId: $validated['sub_id'] ?? null,
                 subId2: $validated['sub_id_2'] ?? null,
                 subId3: $validated['sub_id_3'] ?? null,
-                metadata: $verifiedClickId === null ? $decision : [...$decision, 'verified_network_click_id' => $verifiedClickId, 'verified_network_clicked_at' => $networkClickedAt->toIso8601String()],
+                metadata: $decision,
                 country: $validated['country'] ?? null,
                 channel: $validated['channel'] ?? null,
                 device: $validated['device'] ?? null,
                 occurredAt: $occurredAt,
                 externalCommission: $externalCommission,
                 redemption: $redemption,
+                verifiedClickId: $verifiedClickId,
             );
         } catch (AffiliateProfileRequired $exception) {
             return response()->json([

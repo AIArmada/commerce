@@ -28,6 +28,7 @@ final readonly class RecordOrderAttribution
      *     offer_id: string,
      *     site_id: string|null,
      *     clicked_at: string|null,
+     *     click_id: string,
      *     sub1: string|null,
      *     sub2: string|null,
      *     sub3: string|null

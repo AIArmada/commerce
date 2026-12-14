@@ -12,6 +12,7 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Api\OfferCouponRecord;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\OfferLinkRecord;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Platform\ScopesByBelongsToOwner;
+use AIArmada\Links\Models\Link;
 use AIArmada\Links\Models\LinkClick;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
@@ -45,10 +46,18 @@ final class EloquentAttributionApi implements AttributionApi
             return null;
         }
 
+        $public = Link::query()->withoutOwnerScope()->whereKey($link->linkId)
+            ->where('subject_id', $link->canonicalTrackingLinkId)->first();
+
+        if ($public === null || $public->subject_type === null) {
+            return null;
+        }
+
         return LinkClick::query()->withoutOwnerScope()
             ->whereKey($clickId)
             ->where('link_id', $link->linkId)
             ->where('subject_id', $link->canonicalTrackingLinkId)
+            ->where('subject_type', $public->subject_type)
             ->where('is_bot', false)
             ->first()?->occurred_at;
     }

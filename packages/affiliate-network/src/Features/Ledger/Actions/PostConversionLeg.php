@@ -61,6 +61,7 @@ final class PostConversionLeg
         ?string $device = null,
         ?ExternalCommissionOutcome $externalCommission = null,
         ?VerifiedManagedRedemption $redemption = null,
+        ?string $verifiedClickId = null,
     ): NetworkConversionLeg {
         $reportedOccurrence = $occurredAt?->startOfSecond();
         $siteId ??= $this->catalog->findOfferUnscoped($offerId)?->siteId;
@@ -78,7 +79,7 @@ final class PostConversionLeg
         $existing = $this->findByIdempotencyKey($idempotencyKey);
 
         if ($existing instanceof NetworkConversionLeg) {
-            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption);
+            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption, $verifiedClickId);
 
             return $existing;
         }
@@ -87,7 +88,7 @@ final class PostConversionLeg
         $connection = (new NetworkConversionLeg)->getConnection();
 
         try {
-            $leg = $connection->transaction(function () use ($affiliateId, $connection, $offerId, $idempotencyKey, $siteId, $revenueMinor, $currency, $externalReference, $eventType, $status, $linkId, $couponCode, $linkCode, $subId, $subId2, $subId3, $metadata, $occurredAt, $reportedOccurrence, $country, $channel, $device, $externalCommission, $redemption): NetworkConversionLeg {
+            $leg = $connection->transaction(function () use ($affiliateId, $connection, $offerId, $idempotencyKey, $siteId, $revenueMinor, $currency, $externalReference, $eventType, $status, $linkId, $couponCode, $linkCode, $subId, $subId2, $subId3, $metadata, $occurredAt, $reportedOccurrence, $country, $channel, $device, $externalCommission, $redemption, $verifiedClickId): NetworkConversionLeg {
                 $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
                 $offer = $this->catalog->lockOfferUnscoped($offerId, spl_object_id($connection));
 
@@ -104,12 +105,13 @@ final class PostConversionLeg
                 $existing = $this->findByIdempotencyKey($idempotencyKey);
 
                 if ($existing instanceof NetworkConversionLeg) {
-                    $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption);
+                    $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption, $verifiedClickId);
 
                     return $existing;
                 }
 
                 $canonicalTrackingLinkId = null;
+                $verifiedTouch = null;
 
                 if ($offer->managedProgramId !== null && $linkId !== null) {
                     $promotion = $this->attribution->findLinkByIdUnscoped($linkId);
@@ -120,6 +122,16 @@ final class PostConversionLeg
                     }
 
                     $canonicalTrackingLinkId = $promotion->canonicalTrackingLinkId;
+
+                    if ($verifiedClickId !== null) {
+                        $verifiedTouch = $this->attribution->verifiedManagedLinkTouch($promotion, $verifiedClickId);
+
+                        if ($verifiedTouch === null || $verifiedTouch->startOfSecond()->gt($occurredAt)) {
+                            throw new InvalidArgumentException('Managed conversion click evidence is invalid.');
+                        }
+                    }
+                } elseif ($verifiedClickId !== null) {
+                    throw new InvalidArgumentException('Verified click evidence requires a managed promotion link.');
                 }
 
                 $canonicalPromotionCodeId = null;
@@ -210,6 +222,8 @@ final class PostConversionLeg
                 $attributes = [
                     'link_id' => $linkId,
                     'canonical_tracking_link_id' => $canonicalTrackingLinkId,
+                    'verified_click_id' => $verifiedClickId,
+                    'verified_clicked_at' => $verifiedTouch,
                     'canonical_promotion_code_id' => $canonicalPromotionCodeId,
                     'redemption_evidence_key' => $redemption?->key(),
                     'redemption_reference' => $redemption?->evidenceReference,
@@ -263,7 +277,7 @@ final class PostConversionLeg
                 throw $exception;
             }
 
-            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption);
+            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission, $redemption, $verifiedClickId);
 
             return $existing;
         }
@@ -271,13 +285,14 @@ final class PostConversionLeg
         return $leg;
     }
 
-    private function assertReplayMatches(NetworkConversionLeg $existing, string $affiliateId, string $offerId, ?string $siteId, string $eventType, int $revenueMinor, ?string $currency, ?string $linkId, ?string $couponCode, ?CarbonImmutable $reportedOccurrence, ?ExternalCommissionOutcome $externalCommission, ?VerifiedManagedRedemption $redemption): void
+    private function assertReplayMatches(NetworkConversionLeg $existing, string $affiliateId, string $offerId, ?string $siteId, string $eventType, int $revenueMinor, ?string $currency, ?string $linkId, ?string $couponCode, ?CarbonImmutable $reportedOccurrence, ?ExternalCommissionOutcome $externalCommission, ?VerifiedManagedRedemption $redemption, ?string $verifiedClickId): void
     {
         if ($existing->affiliate_id !== $affiliateId
             || $existing->offer_id !== $offerId
             || $existing->site_id !== $siteId
             || $existing->event_type !== $eventType
             || $existing->link_id !== $linkId
+            || $existing->verified_click_id !== $verifiedClickId
             || ($reportedOccurrence !== null && ! $existing->occurred_at->equalTo($reportedOccurrence))
             || $existing->coupon_code !== $couponCode
             || $existing->redemption_evidence_key !== $redemption?->key()

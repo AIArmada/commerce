@@ -209,12 +209,21 @@ describe('ReportNetworkConversionController', function (): void {
         manageNetworkOffer($offer, $affiliate);
         $link = app(CreateOfferLink::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey());
         $clickedAt = CarbonImmutable::now()->subMinutes(3);
+        $click = LinkClick::create([
+            'link_id' => $link->link_id,
+            'subject_type' => $link->link->subject_type,
+            'subject_id' => $link->canonical_tracking_link_id,
+            'occurred_at' => $clickedAt,
+            'is_bot' => false,
+        ]);
         $externalReference = 'CHECKOUT-LEG-DUPLICATE';
         $snapshot = [
             'link_code' => (string) $link->trackedSlug(),
             'affiliate_id' => (string) $link->affiliate_id,
             'offer_id' => (string) $link->offer_id,
             'clicked_at' => $clickedAt->toIso8601String(),
+            'click_id' => $click->id,
+            'site_id' => $link->site_id,
         ];
         $snapshot['signature'] = AttributionCookie::signature($snapshot);
         $order = Order::factory()->paid()->create([
@@ -241,6 +250,7 @@ describe('ReportNetworkConversionController', function (): void {
             'currency' => $finalized->revenue_currency,
             'engine_touch_at' => $clickedAt->subMinute()->toIso8601String(),
             'network_clicked_at' => $clickedAt->toIso8601String(),
+            'network_click_id' => $click->id,
         ], 'site-secret')->getData(true);
 
         expect($finalized->status)->toBe(LegStatus::Superseded)
@@ -353,7 +363,7 @@ describe('ReportNetworkConversionController', function (): void {
                 'attribution_decision_reason' => AttributionDecision::resolve(CarbonImmutable::parse($touch), CarbonImmutable::parse($touch), true)->reason,
             ])
             ->and(NetworkConversionLeg::query()->sole()->status)->toBe(LegStatus::Superseded)
-            ->and(NetworkConversionLeg::query()->sole()->metadata['verified_network_click_id'])->toBe($click->id)
+            ->and(NetworkConversionLeg::query()->sole()->verified_click_id)->toBe($click->id)
             ->and(AffiliateConversion::query()->exists())->toBeFalse();
     });
 

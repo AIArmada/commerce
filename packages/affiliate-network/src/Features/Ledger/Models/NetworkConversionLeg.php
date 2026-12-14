@@ -26,6 +26,8 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property string|null $redemption_evidence_key
  * @property string|null $redemption_reference
  * @property string|null $canonical_tracking_link_id
+ * @property string|null $verified_click_id
+ * @property CarbonImmutable|null $verified_clicked_at
  * @property string|null $link_id
  * @property string $offer_id
  * @property PayoutOperator $payout_operator
@@ -99,6 +101,8 @@ class NetworkConversionLeg extends Model implements Auditable
     protected $fillable = [
         'link_id',
         'canonical_tracking_link_id',
+        'verified_click_id',
+        'verified_clicked_at',
         'canonical_promotion_code_id',
         'redemption_evidence_key',
         'redemption_reference',
@@ -162,7 +166,7 @@ class NetworkConversionLeg extends Model implements Auditable
     protected static function booted(): void
     {
         static::updating(function (self $leg): void {
-            if ($leg->isDirty(['payout_operator', 'canonical_tracking_link_id', 'canonical_promotion_code_id', 'redemption_evidence_key', 'redemption_reference'])) {
+            if ($leg->isDirty(['payout_operator', 'canonical_tracking_link_id', 'verified_click_id', 'verified_clicked_at', 'canonical_promotion_code_id', 'redemption_evidence_key', 'redemption_reference'])) {
                 throw new LogicException('A conversion cannot change its payout operator or canonical tracking link.');
             }
         });
@@ -183,6 +187,7 @@ class NetworkConversionLeg extends Model implements Auditable
             'payout_operator' => PayoutOperator::class,
             'metadata' => 'array',
             'occurred_at' => 'immutable_datetime',
+            'verified_clicked_at' => 'immutable_datetime',
             'locks_at' => 'immutable_datetime',
             'locked_at' => 'immutable_datetime',
             'fulfilled_at' => 'immutable_datetime',
@@ -204,6 +209,8 @@ class NetworkConversionLeg extends Model implements Auditable
             id: (string) $this->getKey(),
             linkId: $this->link_id,
             canonicalTrackingLinkId: $this->canonical_tracking_link_id,
+            verifiedClickId: $this->verified_click_id,
+            verifiedClickedAt: $this->verified_clicked_at,
             canonicalPromotionCodeId: $this->canonical_promotion_code_id,
             redemptionReference: $this->redemption_reference,
             offerId: (string) $this->offer_id,

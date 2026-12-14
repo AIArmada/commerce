@@ -52,6 +52,7 @@ final class RecordNetworkConversion
         ?CarbonImmutable $occurredAt = null,
         ?ExternalCommissionOutcome $externalCommission = null,
         ?VerifiedManagedRedemption $redemption = null,
+        ?string $verifiedClickId = null,
     ): NetworkConversionLeg {
         if (mb_trim($externalReference) === '') {
             throw new InvalidArgumentException('Network conversions require a non-empty external reference.');
@@ -83,6 +84,7 @@ final class RecordNetworkConversion
             occurredAt: $occurredAt,
             externalCommission: $externalCommission,
             redemption: $redemption,
+            verifiedClickId: $verifiedClickId,
         ));
     }
 
@@ -110,6 +112,7 @@ final class RecordNetworkConversion
         ?CarbonImmutable $occurredAt,
         ?ExternalCommissionOutcome $externalCommission,
         ?VerifiedManagedRedemption $redemption,
+        ?string $verifiedClickId,
     ): NetworkConversionLeg {
         $leg = (new NetworkConversionLeg)->getConnection()->transaction(function () use (
             $offerId,
@@ -132,6 +135,7 @@ final class RecordNetworkConversion
             $occurredAt,
             $externalCommission,
             $redemption,
+            $verifiedClickId,
         ): NetworkConversionLeg {
             $leg = $this->postConversionLeg->execute(
                 offerId: $offerId,
@@ -154,6 +158,7 @@ final class RecordNetworkConversion
                 occurredAt: $occurredAt,
                 externalCommission: $externalCommission,
                 redemption: $redemption,
+                verifiedClickId: $verifiedClickId,
             );
 
             if ($linkId !== null && $linkId !== '' && $leg->wasRecentlyCreated) {

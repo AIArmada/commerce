@@ -24,47 +24,62 @@ use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Cart\Testing\InMemoryStorage;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Links\Models\Link;
+use AIArmada\Links\Models\LinkClick;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
 use AIArmada\Orders\Models\Order;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
+
+function decisionRecordedClick(AffiliateOfferLink $link, string $clickedAt): LinkClick
+{
+    $tracked = Link::query()->withoutOwnerScope()->findOrFail($link->link_id);
+    $owner = OwnerContext::fromTypeAndIdOrFail($tracked->owner_type, $tracked->owner_id);
+
+    return OwnerContext::withOwner($owner, fn (): LinkClick => LinkClick::create([
+        'link_id' => $tracked->id,
+        'subject_type' => $tracked->subject_type,
+        'subject_id' => $tracked->subject_id,
+        'owner_type' => $tracked->owner_type,
+        'owner_id' => $tracked->owner_id,
+        'occurred_at' => CarbonImmutable::parse($clickedAt),
+        'is_bot' => false,
+    ]));
+}
 
 function decisionAttributionRequest(string $cookieName, AffiliateOfferLink $link, ?string $clickedAt = null): void
 {
-    $value = encrypt(json_encode([
+    $clickedAt ??= now()->toIso8601String();
+    $click = decisionRecordedClick($link, $clickedAt);
+    $value = AttributionCookie::encode([
         'code' => $link->link->slug,
         'affiliate_id' => $link->affiliate_id,
         'offer_id' => $link->offer_id,
-        'clicked_at' => $clickedAt ?? now()->toIso8601String(),
-    ], JSON_THROW_ON_ERROR));
+        'clicked_at' => $clickedAt,
+        'click_id' => $click->id,
+    ]);
 
     app()->instance('request', Request::create('/', 'GET', [], [$cookieName => $value]));
 }
 
-/**
- * @return array{link_code: string, affiliate_id: string, offer_id: string, clicked_at: string, signature: string}
- */
+/** @return array<string, mixed> */
 function decisionNetworkAttributionSnapshot(AffiliateOfferLink $link, string $clickedAt): array
 {
-    $snapshot = [
+    $click = decisionRecordedClick($link, $clickedAt);
+
+    return AttributionCookie::sign([
         'link_code' => (string) $link->trackedSlug(),
         'affiliate_id' => (string) $link->affiliate_id,
         'offer_id' => (string) $link->offer_id,
+        'site_id' => $link->site_id,
         'clicked_at' => $clickedAt,
-    ];
-
-    return [
-        ...$snapshot,
+        'click_id' => $click->id,
         'sub1' => null,
         'sub2' => null,
         'sub3' => null,
-        'signature' => AttributionCookie::signature([
-            'link_code' => $snapshot['link_code'],
-            'affiliate_id' => $snapshot['affiliate_id'],
-            'offer_id' => $snapshot['offer_id'],
-            'clicked_at' => $snapshot['clicked_at'],
-        ]),
-    ];
+    ]);
 }
 
 describe('attribution decision', function (): void {
@@ -252,6 +267,19 @@ describe('attribution decision', function (): void {
         expect($order->fresh()->metadata['network_touch_at'])->toBeNull()
             ->and(NetworkConversionLeg::query()->exists())->toBeFalse()
             ->and($this->link->fresh()->conversions)->toBe(0);
+    });
+
+    test('even a signed snapshot cannot invent canonical click evidence', function (): void {
+        $snapshot = decisionNetworkAttributionSnapshot($this->link, now()->subMinute()->toIso8601String());
+        $snapshot['click_id'] = (string) Str::uuid();
+        $snapshot = AttributionCookie::sign($snapshot);
+        app()->instance('request', Request::create('/orders/replay', 'GET'));
+
+        $order = Order::factory()->paid()->create(['metadata' => ['network_attribution' => $snapshot]]);
+        app(RecordProvisionalNetworkConversion::class)->handle(new CommissionAttributionRequired($order));
+
+        expect(NetworkConversionLeg::query()->exists())->toBeFalse()
+            ->and($order->fresh()->metadata['network_touch_at'])->toBeNull();
     });
 
     test('provisional rejects a durable snapshot with a tampered click time', function (): void {
