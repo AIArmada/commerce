@@ -85,7 +85,7 @@ final class CreateOfferLink
                 $lockedSite = $this->sites->lockSiteUnscoped($offer->siteId, spl_object_id($connection));
 
                 if ($lockedOffer === null || $lockedSite === null || ! $lockedSite->isVerified()
-                    || $lockedOffer->siteId !== $lockedSite->id || $lockedOffer->managedProgramId !== $offer->managedProgramId
+                    || $lockedOffer->siteId !== $lockedSite->id || $lockedOffer->managedProgramId === null || $lockedOffer->managedProgramId !== $offer->managedProgramId
                     || ! $lockedOffer->isActiveAt(CarbonImmutable::now())) {
                     throw new RuntimeException('Managed promotion offer or site changed during issuance.');
                 }
