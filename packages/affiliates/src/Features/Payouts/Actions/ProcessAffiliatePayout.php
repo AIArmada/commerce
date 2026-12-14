@@ -81,7 +81,11 @@ final readonly class ProcessAffiliatePayout
                     }
 
                     if ($locked->status->equals(CompletedPayout::class)) {
-                        return ['error' => PayoutResult::success((string) ($locked->external_reference ?? $operation->provider_reference ?? $locked->id))];
+                        $reference = $locked->external_reference ?? $operation->provider_reference;
+
+                        return ['error' => $reference !== null && mb_trim($reference) !== ''
+                            ? PayoutResult::success($reference)
+                            : PayoutResult::unknown('MISSING_PROVIDER_REFERENCE')];
                     }
 
                     if ($locked->status->equals(FailedPayout::class)) {
@@ -201,7 +205,7 @@ final readonly class ProcessAffiliatePayout
                 if ($status === 'completed') {
                     return $this->recordResult(
                         $claimedPayout,
-                        PayoutResult::success((string) ($providerStatus->externalReference ?? $knownReference ?? $claimedPayout->id)),
+                        PayoutResult::success((string) ($providerStatus->externalReference ?? $knownReference)),
                         leaseExpiresAt: $claim['lease_expires_at'],
                         knownReference: $knownReference,
                     );
@@ -272,8 +276,12 @@ final readonly class ProcessAffiliatePayout
         ?string $leaseExpiresAt = null,
         ?string $knownReference = null,
     ): PayoutResult {
+        if ($result->getStatus() === 'completed' && mb_trim((string) $result->externalReference) === '') {
+            $result = PayoutResult::unknown('MISSING_PROVIDER_REFERENCE', $knownReference);
+        }
+
         $connection = $payout->getConnection();
-        $connection->transaction(function () use ($payout, $result, $notes, $leaseExpiresAt, $knownReference): bool {
+        $recorded = $connection->transaction(function () use ($payout, $result, $notes, $leaseExpiresAt, $knownReference): bool {
             $lockedQuery = AffiliatePayout::query();
 
             if (OwnerScopeConfigFactory::fromConfig('affiliates.owner')->enabled) {
@@ -407,7 +415,7 @@ final readonly class ProcessAffiliatePayout
             });
         }, attempts: 3);
 
-        return $result;
+        return $recorded ? $result : PayoutResult::unknown('PAYOUT_RESULT_NOT_RECORDED');
     }
 
     private function ownerContext(AffiliatePayout $payout): ?Model

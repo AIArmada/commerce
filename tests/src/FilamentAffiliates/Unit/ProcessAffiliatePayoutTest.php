@@ -430,3 +430,30 @@ test('completion-blocked reconciliation keeps the known provider reference', fun
         ->and($payout->fresh()->external_reference)->toBe('provider-ref-known')
         ->and(AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id)->fresh()->provider_reference)->toBe('provider-ref-known');
 });
+
+test('provider completion without a provider reference cannot mark conversions paid', function (bool $reconcile): void {
+    $affiliate = createProcessPayoutAffiliate();
+    $payout = createProcessPayout($affiliate);
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+    useFakeSuccessProcessor();
+    $processor = Mockery::mock(ProcessAffiliatePayoutFakeSuccessProcessor::class)->makePartial();
+
+    if ($reconcile) {
+        $payout->forceFill(['status' => ProcessingPayout::class])->save();
+        $operation->forceFill(['status' => 'unknown', 'lease_expires_at' => null])->save();
+        $processor->shouldReceive('getStatus')->once()->andReturn(new PayoutStatusResult('completed'));
+        $processor->shouldNotReceive('process');
+    } else {
+        $processor->shouldReceive('process')->once()->andReturn(PayoutResult::success('   '));
+    }
+
+    app()->instance(ProcessAffiliatePayoutFakeSuccessProcessor::class, $processor);
+    $result = app(ProcessAffiliatePayout::class)->handle($payout);
+
+    expect($result->isUnknown())->toBeTrue()
+        ->and($result->failureCode)->toBe('MISSING_PROVIDER_REFERENCE')
+        ->and($payout->fresh()->status->equals(ProcessingPayout::class))->toBeTrue()
+        ->and($operation->fresh()->status)->toBe('unknown')
+        ->and($operation->fresh()->funds_released_at)->toBeNull()
+        ->and(AffiliateConversion::query()->where('affiliate_payout_id', $payout->id)->firstOrFail()->status->equals(ApprovedConversion::class))->toBeTrue();
+})->with([false, true]);
