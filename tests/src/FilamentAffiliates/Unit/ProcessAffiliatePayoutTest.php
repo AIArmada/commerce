@@ -265,7 +265,7 @@ test('provider submission refuses drift from the reserved conversions', function
     $conversion = AffiliateConversion::query()->forOwner()->where('affiliate_payout_id', $payout->id)->firstOrFail();
 
     match ($drift) {
-        'payout_amount' => $payout->update(['total_minor' => 10000]),
+        'payout_amount' => DB::table($payout->getTable())->where('id', $payout->id)->update(['total_minor' => 10000]),
         'conversion_amount' => DB::table($conversion->getTable())->where('id', $conversion->id)->update(['commission_minor' => 10000]),
         'detached' => DB::table($conversion->getTable())->where('id', $conversion->id)->update(['affiliate_payout_id' => null]),
         'status' => DB::table($conversion->getTable())->where('id', $conversion->id)->update(['status' => ReversedConversion::value()]),
