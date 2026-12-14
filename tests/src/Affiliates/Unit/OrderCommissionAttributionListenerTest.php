@@ -325,6 +325,7 @@ it('records zero-value conversions for free orders without phantom money', funct
     $order = Order::factory()->create([
         'order_number' => 'ORD-LISTENER-FREE-001',
         'status' => OrderProcessing::class,
+        'paid_at' => now(),
         'subtotal' => 0,
         'discount_total' => 0,
         'shipping_total' => 0,
@@ -483,4 +484,24 @@ it('rolls back conversion recording when fraud rejection cannot be persisted', f
 
     expect(AffiliateConversion::query()->count())->toBe(0)
         ->and(AffiliateBalance::query()->where('affiliate_id', $affiliate->id)->sum('lifetime_earnings_minor'))->toBe(0);
+});
+
+it('does not attribute an unpaid order even when a raw attribution event is dispatched', function (): void {
+    $affiliate = createTestAffiliate();
+    $cart = app('cart')->getCurrentCart();
+    app(CartAttribution::class)->attach((string) $affiliate->getKey(), $cart);
+    $cart->add('unpaid-attribution-item', 'Order item', 100.00, 1);
+    $order = Order::factory()->create(['metadata' => ['cart_id' => $cart->getId()]]);
+
+    event(new CommissionAttributionRequired($order));
+
+    expect($order->fresh()->commission_attributed_at)->toBeNull()
+        ->and(AffiliateConversion::query()->count())->toBe(0);
+
+    $order->forceFill(['status' => OrderProcessing::class, 'paid_at' => now()])->save();
+    event(new CommissionAttributionRequired($order));
+    event(new CommissionAttributionRequired($order));
+
+    expect($order->fresh()->commission_attributed_at)->not->toBeNull()
+        ->and(AffiliateConversion::query()->count())->toBe(1);
 });
