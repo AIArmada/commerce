@@ -84,8 +84,9 @@ final class VerifiedServiceIncentives
                 throw new AuthorizationException('Verified service correction does not match the original incentive.');
             }
 
-            if ($invite->verified_service_correction_key === $correction->referenceKey()
-                && $invite->verified_service_correction_hash !== $correction->termsHash()) {
+            if (($invite->verified_service_correction_key === $correction->referenceKey() || $invite->verified_service_correction_identity === $correction->identityKey())
+                && ($invite->verified_service_correction_key !== $correction->referenceKey() || $invite->verified_service_correction_identity !== $correction->identityKey()
+                    || $invite->verified_service_correction_hash !== $correction->termsHash())) {
                 throw new LogicException('Verified service incentive correction reference conflicts with accepted terms.');
             }
 
@@ -97,6 +98,7 @@ final class VerifiedServiceIncentives
             if ($invite->verified_service_correction_key === null) {
                 $invite->refresh();
                 $invite->forceFill([
+                    'verified_service_correction_identity' => $correction->identityKey(),
                     'verified_service_correction_key' => $correction->referenceKey(),
                     'verified_service_correction_hash' => $correction->termsHash(),
                 ]);

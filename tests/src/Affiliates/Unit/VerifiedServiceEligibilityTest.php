@@ -17,7 +17,7 @@ it('requires exact approved funding, disclosure, privacy, risk and regulated eli
     });
 
     $policy = new EvaluateVerifiedServiceEligibility($reader);
-    $make = static fn (string $industry, ?string $legal = null, bool $risk = true, bool $privacy = true, string $funding = 'fund-1', string $route = 'engine', ?string $terms = null): VerifiedServiceEligibility => new VerifiedServiceEligibility(
+    $make = static fn (string $industry, ?string $legal = null, bool $risk = true, bool $privacy = true, string $funding = 'fund-1', string $route = 'engine', ?string $terms = null, string $riskLevel = 'low', ?string $maker = null, ?string $checker = null): VerifiedServiceEligibility => new VerifiedServiceEligibility(
         $event->identityKey(),
         $terms ?? $event->identityTermsHash(),
         $route,
@@ -27,14 +27,17 @@ it('requires exact approved funding, disclosure, privacy, risk and regulated eli
         $funding,
         'disclosure-1',
         'independent-risk-review-1',
+        $riskLevel,
         $risk,
         $privacy,
         $legal,
+        $maker,
+        $checker,
     );
 
     expect($policy->approvalReference($event, 'engine'))->toBeNull();
 
-    foreach ([$make('unknown'), $make('medical'), $make('legal'), $make('other_regulated'), $make('ordinary', risk: false), $make('ordinary', privacy: false), $make('ordinary', funding: ''), $make('ordinary', terms: str_repeat('0', 64))] as $denied) {
+    foreach ([$make('unknown'), $make('medical'), $make('legal'), $make('other_regulated'), $make('ordinary', risk: false), $make('ordinary', privacy: false), $make('ordinary', funding: ''), $make('ordinary', terms: str_repeat('0', 64)), $make('ordinary', riskLevel: 'unknown'), $make('ordinary', riskLevel: 'high'), $make('ordinary', riskLevel: 'high', maker: 'same', checker: 'same')] as $denied) {
         $approval = $denied;
         expect($policy->approvalReference($event, 'engine'))->toBeNull();
     }
@@ -45,6 +48,9 @@ it('requires exact approved funding, disclosure, privacy, risk and regulated eli
         ->and($policy->approvalReference($event, 'engine'))->toBe($accepted)
         ->and($policy->approvalReference($event, 'network'))->toBeNull()
         ->and($policy->approvalReference($event, 'incentive'))->toBeNull();
+
+    $approval = $make('ordinary', riskLevel: 'high', maker: 'review-maker', checker: 'independent-checker');
+    expect($policy->approvalReference($event, 'engine'))->toBeString()->toHaveLength(64);
 
     $approval = $make('medical', route: 'incentive');
     expect($policy->approvalReference($event, 'incentive'))->toBeNull();

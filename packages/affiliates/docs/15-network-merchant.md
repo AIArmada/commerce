@@ -174,7 +174,8 @@ Hosts may explicitly bind `VerifiedServiceAuthorization` to
 `EvaluateVerifiedServiceEligibility` and supply a trusted
 `VerifiedServiceEligibilityReader`. This optional policy denies unknown
 industry or jurisdiction, missing funding/disclosure/program/risk approval,
-unresolved risk, unapproved privacy, mismatched event terms or route, and
+unresolved or unclassified risk, high-risk reviews without distinct maker and
+checker references, unapproved privacy, mismatched event terms or route, and
 regulated medical/legal/other programs without a separately recorded legal
 approval. It also recognizes a separate noncash incentive route; a cash
 approval is not incentive authorization. Approval references must come from

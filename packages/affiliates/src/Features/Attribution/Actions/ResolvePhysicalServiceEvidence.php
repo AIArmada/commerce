@@ -46,7 +46,7 @@ final readonly class ResolvePhysicalServiceEvidence implements MerchantEventEvid
             || $touch->scopeReference !== $scopeReference || $touch->externalReference !== $externalReference || $touch->eventType !== $eventType
             || ! in_array($touch->channel, ['pos', 'invoice', 'manual', 'qr'], true)
             || ! $this->reference($touch->evidenceReference) || $touch->evidenceReference === $payment->evidenceReference
-            || ($touch->channel === 'qr' && $touch->customerConfirmationReference === null)
+            || ($touch->channel === 'qr' && ($touch->customerConfirmationReference === null || $touch->customerConfirmationReference === $payment->evidenceReference))
             || (($touch->engineTouchAt === null) !== ($touch->engineAttributionId === null))
             || ($touch->engineTouchAt !== null && $touch->engineTouchAt > $payment->occurredAt)) {
             return null;

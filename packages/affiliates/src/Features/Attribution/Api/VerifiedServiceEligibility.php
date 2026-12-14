@@ -16,8 +16,11 @@ final readonly class VerifiedServiceEligibility
         public string $fundingReference,
         public string $disclosureReference,
         public string $riskReviewReference,
+        public string $riskLevel,
         public bool $riskCleared,
         public bool $privacyApproved,
         public ?string $legalApprovalReference = null,
+        public ?string $riskMakerReference = null,
+        public ?string $riskCheckerReference = null,
     ) {}
 }

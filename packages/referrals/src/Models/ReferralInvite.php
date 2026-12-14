@@ -35,6 +35,7 @@ use LogicException;
  * @property int|null $verified_service_revenue_minor
  * @property string|null $verified_service_currency
  * @property string|null $verified_service_approval_hash
+ * @property string|null $verified_service_correction_identity
  * @property string|null $verified_service_correction_key
  * @property string|null $verified_service_correction_hash
  * @property CarbonImmutable|null $qualified_at
@@ -83,7 +84,7 @@ class ReferralInvite extends Model
                 }
             }
 
-            foreach (['accepted_by_type', 'accepted_by_id', 'qualification_business_key', 'accepted_at', 'qualified_at', 'expired_at', 'revoked_at', 'verified_service_identity', 'verified_service_terms', 'verified_service_revenue_minor', 'verified_service_currency', 'verified_service_approval_hash', 'verified_service_correction_key', 'verified_service_correction_hash'] as $attribute) {
+            foreach (['accepted_by_type', 'accepted_by_id', 'qualification_business_key', 'accepted_at', 'qualified_at', 'expired_at', 'revoked_at', 'verified_service_identity', 'verified_service_terms', 'verified_service_revenue_minor', 'verified_service_currency', 'verified_service_approval_hash', 'verified_service_correction_identity', 'verified_service_correction_key', 'verified_service_correction_hash'] as $attribute) {
                 if ($invite->getRawOriginal($attribute) !== null && $invite->isDirty($attribute)) {
                     throw new LogicException(sprintf('Referral invite lifecycle attribute [%s] cannot be changed after it is set.', $attribute));
                 }

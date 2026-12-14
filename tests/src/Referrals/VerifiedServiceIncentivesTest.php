@@ -124,11 +124,13 @@ it('grants independently approved service vouchers and native points once and co
 
         $correction = new VerifiedMerchantCorrection('pos', 'refund-event-1', 'pos', 'service-event-1', 'merchant-1', 'invoice-1', 'service_paid', 'refund-1', 'adjust', 10000, 9000, 'MYR', $at);
         $corrections = Mockery::mock(MerchantCorrectionEvidenceVerifier::class);
-        $corrections->shouldReceive('verify')->with('merchant-1', 'invoice-1', 'service_paid', 'refund-1', 'adjust')->twice()->andReturn($correction);
+        $alias = new VerifiedMerchantCorrection('pos', 'different-refund-event', 'pos', 'service-event-1', 'merchant-1', 'invoice-1', 'service_paid', 'refund-1', 'adjust', 10000, 9000, 'MYR', $at);
+        $corrections->shouldReceive('verify')->with('merchant-1', 'invoice-1', 'service_paid', 'refund-1', 'adjust')->times(3)->andReturn($correction, $correction, $alias);
         app()->instance(MerchantCorrectionEvidenceVerifier::class, $corrections);
 
         $reversed = $incentives->reverse($invite->id, 'merchant-1', 'invoice-1', 'service_paid', 'refund-1', 'adjust');
         $incentives->reverse($invite->id, 'merchant-1', 'invoice-1', 'service_paid', 'refund-1', 'adjust');
+        expect(fn () => $incentives->reverse($invite->id, 'merchant-1', 'invoice-1', 'service_paid', 'refund-1', 'adjust'))->toThrow(LogicException::class);
         $incentives->grant($invite->id, 'merchant-1', 'invoice-1', 'service_paid');
 
         expect($reversed->invite->verified_service_correction_hash)->toBe($correction->termsHash())

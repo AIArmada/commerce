@@ -24,11 +24,21 @@ final readonly class EvaluateVerifiedServiceEligibility implements VerifiedServi
             || $approval->termsHash !== $event->identityTermsHash() || $approval->route !== $route
             || preg_match('/^[A-Z]{2}$/D', $approval->jurisdiction) !== 1
             || ! in_array($approval->industry, ['ordinary', 'medical', 'legal', 'other_regulated'], true)
+            || ! in_array($approval->riskLevel, ['low', 'high'], true)
             || ! $approval->riskCleared || ! $approval->privacyApproved) {
             return null;
         }
 
         $references = [$approval->programApprovalReference, $approval->fundingReference, $approval->disclosureReference, $approval->riskReviewReference];
+
+        if ($approval->riskLevel === 'high' || $approval->riskMakerReference !== null || $approval->riskCheckerReference !== null) {
+            if ($approval->riskMakerReference === $approval->riskCheckerReference) {
+                return null;
+            }
+
+            $references[] = $approval->riskMakerReference;
+            $references[] = $approval->riskCheckerReference;
+        }
 
         if ($approval->industry !== 'ordinary' || $approval->legalApprovalReference !== null) {
             $references[] = $approval->legalApprovalReference;
@@ -47,6 +57,7 @@ final readonly class EvaluateVerifiedServiceEligibility implements VerifiedServi
             $route,
             $approval->jurisdiction,
             $approval->industry,
+            $approval->riskLevel,
             $references,
         ], JSON_THROW_ON_ERROR));
     }

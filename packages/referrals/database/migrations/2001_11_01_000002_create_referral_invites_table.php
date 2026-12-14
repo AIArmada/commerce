@@ -25,6 +25,7 @@ return new class extends Migration
             $table->unsignedBigInteger('verified_service_revenue_minor')->nullable();
             $table->char('verified_service_currency', 3)->nullable();
             $table->char('verified_service_approval_hash', 64)->nullable();
+            $table->char('verified_service_correction_identity', 64)->nullable()->unique();
             $table->char('verified_service_correction_key', 64)->nullable();
             $table->char('verified_service_correction_hash', 64)->nullable();
             $table->timestampTz('accepted_at')->nullable();
