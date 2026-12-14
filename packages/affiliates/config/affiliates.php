@@ -30,6 +30,7 @@ $tables = [
     'links' => $tablePrefix . 'links',
     'promotion_codes' => $tablePrefix . 'promotion_codes',
     'merchant_event_identities' => $tablePrefix . 'merchant_event_identities',
+    'merchant_invoice_lines' => $tablePrefix . 'merchant_invoice_lines',
     'commission_rules' => $tablePrefix . 'commission_rules',
     'volume_tiers' => $tablePrefix . 'volume_tiers',
     'commission_promotions' => $tablePrefix . 'commission_promotions',

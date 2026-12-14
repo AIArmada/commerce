@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityClaims;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityConflict;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedInvoiceAllocation;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventIdentity;
+use AIArmada\Affiliates\Features\Attribution\Models\MerchantInvoiceLine;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
@@ -56,4 +58,68 @@ test('native aliases remain bound to the same order before any conversion exists
 
     expect(fn () => $claim->forceFill(['terms_hash' => str_repeat('a', 64)])->save())->toThrow(LogicException::class)
         ->and(fn () => $claim->delete())->toThrow(LogicException::class);
+});
+
+function invoiceAllocationEvidence(string $provider, string $eventId, string $allocation, int $eligible, int $limit = 10000, string $currency = 'MYR', string $line = 'line-1', string $scope = 'site-a'): VerifiedMerchantEvent
+{
+    return new VerifiedMerchantEvent(
+        provider: $provider,
+        providerEventId: $eventId,
+        scopeReference: $scope,
+        externalReference: $eventId,
+        eventType: 'installment_paid',
+        revenueMinor: $eligible,
+        currency: $currency,
+        occurredAt: CarbonImmutable::parse('2026-12-14T10:00:00Z'),
+        engineTouchAt: null,
+        invoiceAllocation: new VerifiedInvoiceAllocation('invoice-1', $line, $allocation, $eligible + 100, $eligible, $limit),
+    );
+}
+
+test('verified allocations cap cumulative invoice line value and reject duplicate cross-provider payment identities', function (): void {
+    $claims = app(MerchantEventIdentityClaims::class);
+    $deposit = invoiceAllocationEvidence('provider-a', 'deposit', 'allocation-1', 3000);
+    $balance = invoiceAllocationEvidence('provider-b', 'balance', 'allocation-2', 7000);
+
+    $claims->assertOrClaim($deposit);
+    $claims->assertOrClaim($deposit);
+    $claims->assertClaimed($deposit);
+
+    expect(fn () => $claims->assertOrClaim(invoiceAllocationEvidence('provider-b', 'duplicate', 'allocation-1', 3000)))->toThrow(MerchantEventIdentityConflict::class)
+        ->and(fn () => $claims->assertOrClaim(invoiceAllocationEvidence('provider-b', 'changed-limit', 'allocation-2', 7000, 11000)))->toThrow(MerchantEventIdentityConflict::class)
+        ->and(fn () => $claims->assertOrClaim(invoiceAllocationEvidence('provider-b', 'currency-drift', 'allocation-2', 7000, currency: 'USD')))->toThrow(MerchantEventIdentityConflict::class);
+
+    $claims->assertOrClaim($balance);
+    $claims->assertClaimed($balance);
+
+    expect(fn () => $claims->assertOrClaim(invoiceAllocationEvidence('provider-a', 'overpayment', 'allocation-3', 1)))->toThrow(MerchantEventIdentityConflict::class)
+        ->and(fn () => $claims->assertClaimed(invoiceAllocationEvidence('provider-a', 'overpayment', 'allocation-3', 1)))->toThrow(MerchantEventIdentityConflict::class)
+        ->and(MerchantEventIdentity::query()->count())->toBe(2)
+        ->and(MerchantInvoiceLine::query()->sole()->claimed_minor)->toBe(10000);
+
+    $claims->assertOrClaim(invoiceAllocationEvidence('provider-a', 'second-line', 'allocation-1', 4000, line: 'line-2'));
+    $claims->assertOrClaim(invoiceAllocationEvidence('provider-a', 'other-merchant', 'allocation-1', 4000, scope: 'site-b'));
+
+    expect(MerchantInvoiceLine::query()->count())->toBe(3)
+        ->and(MerchantEventIdentity::query()->count())->toBe(4);
+});
+
+test('itemized payment events fail closed without matching eligible allocation evidence', function (): void {
+    $claims = app(MerchantEventIdentityClaims::class);
+    $event = new VerifiedMerchantEvent(
+        provider: 'provider-a',
+        providerEventId: 'unallocated',
+        scopeReference: 'site-a',
+        externalReference: 'unallocated',
+        eventType: 'invoice_line_paid',
+        revenueMinor: 5000,
+        currency: 'MYR',
+        occurredAt: CarbonImmutable::parse('2026-12-14T10:00:00Z'),
+        engineTouchAt: null,
+    );
+
+    expect(fn () => $claims->assertOrClaim($event))->toThrow(MerchantEventIdentityConflict::class)
+        ->and(fn () => new VerifiedInvoiceAllocation('invoice', 'line', 'payment', 1000, 1001, 2000))->toThrow(InvalidArgumentException::class)
+        ->and(MerchantEventIdentity::query()->exists())->toBeFalse()
+        ->and(MerchantInvoiceLine::query()->exists())->toBeFalse();
 });

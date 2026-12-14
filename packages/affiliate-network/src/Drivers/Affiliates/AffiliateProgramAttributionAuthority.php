@@ -14,6 +14,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\MerchantCorrectionEvidenceVerif
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityClaims;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityConflict;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedInvoiceAllocation;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
@@ -48,6 +49,7 @@ final class AffiliateProgramAttributionAuthority implements ProgramAttributionAu
             $evidence->networkClickId,
             $evidence->redemptionReference,
             $evidence->localOrderId,
+            $evidence->invoiceAllocation?->toArray(),
         );
 
         $verified->assertMatches($siteId, $externalReference, $eventType, $revenueMinor, $currency, $occurredAt, $clickId, $redemptionReference);
@@ -77,6 +79,7 @@ final class AffiliateProgramAttributionAuthority implements ProgramAttributionAu
                 $event->networkClickId,
                 $event->redemptionReference,
                 $event->localOrderId,
+                $event->invoiceAllocation === null ? null : VerifiedInvoiceAllocation::fromArray($event->invoiceAllocation),
             ));
         } catch (MerchantEventIdentityConflict $exception) {
             throw new CommercialEventConflict($exception->getMessage(), previous: $exception);

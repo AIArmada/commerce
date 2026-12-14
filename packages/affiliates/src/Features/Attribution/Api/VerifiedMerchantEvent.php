@@ -21,7 +21,27 @@ final readonly class VerifiedMerchantEvent
         public ?string $networkClickId = null,
         public ?string $redemptionReference = null,
         public ?string $localOrderId = null,
+        public ?VerifiedInvoiceAllocation $invoiceAllocation = null,
     ) {}
+
+    public function assertAllocation(): void
+    {
+        $allocation = $this->invoiceAllocation;
+
+        if ($allocation === null) {
+            if (in_array($this->eventType, ['invoice_line_paid', 'deposit_paid', 'installment_paid', 'milestone_paid'], true)) {
+                throw new MerchantEventIdentityConflict('Itemized payment events require independently verified invoice allocation.');
+            }
+
+            return;
+        }
+
+        if ($this->localOrderId !== null || $this->revenueMinor !== $allocation->eligibleMinor
+            || $this->scopeReference === '' || $this->scopeReference !== mb_trim($this->scopeReference)
+            || preg_match('/^[A-Z]{3}$/D', mb_strtoupper($this->currency)) !== 1) {
+            throw new MerchantEventIdentityConflict('Invoice allocation does not match the independently verified merchant event.');
+        }
+    }
 
     public function identityKey(): string
     {
@@ -41,6 +61,7 @@ final readonly class VerifiedMerchantEvent
             $this->engineTouchAt?->utc()->toISOString(),
             $this->networkClickId,
             $this->redemptionReference,
+            $this->invoiceAllocation?->toArray(),
         ], JSON_THROW_ON_ERROR));
     }
 }

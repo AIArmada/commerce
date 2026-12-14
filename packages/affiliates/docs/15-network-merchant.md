@@ -111,3 +111,10 @@ Pair this with a public program and a catalog provider (see
 [Catalog](14-catalog.md)) so the marketplace can sync your offers, and read
 the network-side contract in
 [Merchant postbacks](../../affiliate-network/docs/10-merchant-postbacks.md).
+
+## Independently verified invoice allocations
+
+For itemized paid invoices, deposits, installments and milestones, the merchant's independent event verifier must supply canonical merchant-scoped invoice, line and payment-allocation references, the actual paid minor-unit amount, the eligible minor-unit allocation and the immutable eligible total for that line. The verified event revenue is the eligible allocation, not an unfiltered invoice total. The `invoice_line_paid`, `deposit_paid`, `installment_paid` and `milestone_paid` event types fail closed without this evidence.
+
+Affiliates owns the durable allocation registry. A retry of the same verified provider event does not consume the basis twice; another provider event claiming the same line/payment allocation is rejected. Different payment allocations are permitted only within the verified line's cumulative eligible amount and currency. A provider must correlate aliases across its source systems to the same canonical merchant scope and references; the registry cannot infer economic identity from similar invoice numbers. Native whole-order checkout cannot supply invoice allocations through the remote event path. Corrections do not reopen previously claimed gross basis: verified reversal/adjustment remains a separate workflow. This is an evidence identity and cap guard, not approval of a commission, cash payment, or a standalone customer dispute workflow.
+

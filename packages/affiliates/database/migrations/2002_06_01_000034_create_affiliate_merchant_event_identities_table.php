@@ -14,6 +14,7 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->string('identity_key', 64)->unique();
             $table->string('terms_hash', 64);
+            $table->string('allocation_key', 64)->nullable()->unique();
             $table->timestampsTz();
         });
     }

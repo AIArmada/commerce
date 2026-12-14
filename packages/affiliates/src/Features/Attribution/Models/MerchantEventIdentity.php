@@ -12,12 +12,13 @@ use LogicException;
  * @property string $id
  * @property string $identity_key
  * @property string $terms_hash
+ * @property string|null $allocation_key
  */
 final class MerchantEventIdentity extends Model
 {
     use HasUuids;
 
-    protected $fillable = ['identity_key', 'terms_hash'];
+    protected $fillable = ['identity_key', 'terms_hash', 'allocation_key'];
 
     public function getTable(): string
     {

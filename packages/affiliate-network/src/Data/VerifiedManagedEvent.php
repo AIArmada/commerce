@@ -23,6 +23,8 @@ final readonly class VerifiedManagedEvent
         public ?string $networkClickId,
         public ?string $redemptionReference,
         public ?string $localOrderId = null,
+        /** @var array{invoice_reference: string, line_reference: string, payment_allocation_reference: string, paid_minor: int, eligible_minor: int, line_eligible_minor: int}|null */
+        public ?array $invoiceAllocation = null,
     ) {
         if (mb_trim($provider) === '' || mb_strlen($provider) > 120
             || mb_trim($providerEventId) === '' || mb_strlen($providerEventId) > 255
@@ -74,13 +76,14 @@ final readonly class VerifiedManagedEvent
         return $recorded === $expected;
     }
 
-    /** @return array{provider: string, provider_event_id: string, engine_touch_at: string|null} */
+    /** @return array{provider: string, provider_event_id: string, engine_touch_at: string|null, invoice_allocation_hash?: string} */
     public function toArray(): array
     {
         return [
             'provider' => $this->provider,
             'provider_event_id' => $this->providerEventId,
             'engine_touch_at' => $this->engineTouchAt?->toIso8601String(),
+            ...($this->invoiceAllocation === null ? [] : ['invoice_allocation_hash' => hash('sha256', json_encode($this->invoiceAllocation, JSON_THROW_ON_ERROR))]),
         ];
     }
 }
