@@ -28,6 +28,7 @@ final readonly class VerifiedPayoutSettlement
             && $outcome === $this->outcome
             && in_array($outcome, ['completed', 'failed', 'cancelled'], true)
             && ($reference === null || $reference === $this->reference)
+            && ($subject->externalReference === null || $subject->externalReference === $this->reference)
             && $this->validIdentifier($this->provider, 120)
             && $this->validIdentifier($this->transactionId, 255)
             && $this->validIdentifier($this->reference, 160)

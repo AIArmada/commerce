@@ -30,7 +30,9 @@ final class VerifyPayoutSettlement
             return null;
         }
 
-        return app(PayoutSettlementVerifier::class)->verify($this->subject($payout, $operation), $outcome, $reference);
+        $subject = $this->subject($payout, $operation);
+
+        return app(PayoutSettlementVerifier::class)->verify($subject, $outcome, $reference ?? $subject->externalReference);
     }
 
     public function record(AffiliatePayout $payout, ?AffiliatePayoutOperation $operation, ?VerifiedPayoutSettlement $proof, string $outcome, ?string $reference): void
@@ -47,6 +49,7 @@ final class VerifyPayoutSettlement
         }
 
         $payout->forceFill([
+            'external_reference' => $proof->reference,
             'settlement_confirmation_key' => $proof->key(),
             'settlement_evidence' => [
                 'subject_fingerprint' => $proof->subject->fingerprint(),

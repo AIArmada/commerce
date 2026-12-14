@@ -834,6 +834,8 @@ test('verified native payout settlement records immutable evidence and rejects i
     expect($completed->status->equals(CompletedPayout::class))->toBeTrue()
         ->and($completed->settlement_confirmation_key)->not->toBeNull()
         ->and($completed->settlement_evidence['outcome'])->toBe('completed')
+        ->and($completed->external_reference)->toBe('fixture-' . $payout->id)
+        ->and(AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id)->provider_reference)->toBe($completed->external_reference)
         ->and($conversion->fresh()->status->equals(PaidConversion::class))->toBeTrue()
         ->and(fn (): bool => $completed->forceFill(['settlement_confirmation_key' => null])->save())
         ->toThrow(LogicException::class, 'settlement evidence is immutable');
@@ -873,4 +875,22 @@ test('the same independent transaction cannot settle two payouts', function (): 
         ->toThrow(PayoutCompletionBlockedException::class, 'already allocated')
         ->and($first->fresh()->status->equals(PaidConversion::class))->toBeTrue()
         ->and($second->fresh()->status->equals(ApprovedConversion::class))->toBeTrue();
+});
+
+test('manual completion refuses settlement evidence contradicting the reserved provider reference', function (): void {
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+    $operation = AffiliatePayoutOperation::query()->findOrFail($payout->affiliate_payout_operation_id);
+    $operation->update(['provider_reference' => 'known-reference']);
+    $verifier = Mockery::mock(PayoutSettlementVerifier::class);
+    $verifier->shouldReceive('verify')->once()->withArgs(fn (PayoutSettlementSubject $subject, string $outcome, ?string $reference): bool => $reference === 'known-reference')
+        ->andReturnUsing(fn (PayoutSettlementSubject $subject, string $outcome): VerifiedPayoutSettlement => new VerifiedPayoutSettlement($subject, $outcome, 'fixture', 'conflicting-tx', 'different-reference', CarbonImmutable::now()));
+    app()->instance(PayoutSettlementVerifier::class, $verifier);
+
+    expect(fn (): object => app(UpdatePayoutStatus::class)->handle($payout, 'completed'))
+        ->toThrow(PayoutCompletionBlockedException::class, 'Independent payout settlement evidence')
+        ->and($payout->fresh()->status->equals(PendingPayout::class))->toBeTrue()
+        ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue()
+        ->and($operation->fresh()->provider_reference)->toBe('known-reference');
 });

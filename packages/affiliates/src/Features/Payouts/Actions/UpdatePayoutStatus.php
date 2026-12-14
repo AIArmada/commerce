@@ -195,6 +195,7 @@ final readonly class UpdatePayoutStatus
         }
 
         if (! $operation->forceFill([
+            'provider_reference' => $payout->external_reference ?? $operation->provider_reference,
             'status' => $status,
             'completed_at' => $at,
             'lease_expires_at' => null,
