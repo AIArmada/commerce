@@ -6,9 +6,9 @@ namespace AIArmada\Affiliates\Features\Conversions\Api;
 
 interface BalanceReader
 {
-    public function find(string $affiliateId, string $currency): ?BalanceSnapshot;
+    public function find(string $affiliateId, string $currency, string $payerReference): ?BalanceSnapshot;
 
-    public function lock(string $affiliateId, string $currency, int $connectionIdentity): ?BalanceSnapshot;
+    public function lock(string $affiliateId, string $currency, string $payerReference, int $connectionIdentity): ?BalanceSnapshot;
 
     /** @return list<BalanceSnapshot> */
     public function forAffiliate(string $affiliateId): array;

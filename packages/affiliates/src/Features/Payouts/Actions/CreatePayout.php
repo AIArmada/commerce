@@ -79,11 +79,12 @@ final readonly class CreatePayout
                     throw new InvalidArgumentException('Only commercial-purpose conversions may be paid unless reward-award settlement is explicitly enabled.');
                 }
 
-                $balance = $this->reserveBalance($affiliate, $preview->totalMinor, $preview->currency, spl_object_id($connection));
+                $balance = $this->reserveBalance($affiliate, $preview->totalMinor, $preview->currency, $preview->payerReference, spl_object_id($connection));
                 $selection = $this->selection->manual($conversionIds, spl_object_id($connection));
 
                 if ($selection->affiliateId !== $preview->affiliateId
                     || $selection->currency !== $preview->currency
+                    || $selection->payerReference !== $preview->payerReference
                     || $selection->totalMinor !== $preview->totalMinor
                     || $selection->ownerType !== $preview->ownerType
                     || ($selection->ownerId === null ? null : (string) $selection->ownerId) !== ($preview->ownerId === null ? null : (string) $preview->ownerId)) {
@@ -133,14 +134,19 @@ final readonly class CreatePayout
                     throw new InvalidArgumentException('A payout can only be created as pending or processing.');
                 }
 
+                if (array_key_exists('payer_reference', $attributes) && $attributes['payer_reference'] !== $selection->payerReference) {
+                    throw new InvalidArgumentException('The payout legal payer must match the selected conversions.');
+                }
+
                 $sequence = $balance->payoutSequence + 1;
 
                 $operation = new AffiliatePayoutOperation([
                     'affiliate_id' => $selection->affiliateId,
-                    'operation_key' => sprintf('manual:%s:%s:%d', $selection->affiliateId, $currency, $sequence),
+                    'operation_key' => sprintf('manual:%s:%s:%s:%d', $selection->affiliateId, $currency, hash('sha256', $selection->payerReference), $sequence),
                     'status' => 'claimed',
                     'amount_minor' => $total,
                     'currency' => $currency,
+                    'payer_reference' => $selection->payerReference,
                     'payout_sequence' => $sequence,
                     'claimed_at' => CarbonImmutable::now(),
                     'lease_expires_at' => CarbonImmutable::now()->addMinutes(5),
@@ -157,6 +163,7 @@ final readonly class CreatePayout
                     'total_minor' => $total,
                     'conversion_count' => $selection->count,
                     'currency' => $currency,
+                    'payer_reference' => $selection->payerReference,
                     'metadata' => $this->payoutMetadata($attributes, $payoutOverride),
                     'payee_type' => $affiliate->awardRecipient->morphType,
                     'payee_id' => $affiliate->reference->id,
@@ -173,6 +180,7 @@ final readonly class CreatePayout
                     $affiliate->reference->id,
                     (string) $payout->getKey(),
                     $currency,
+                    $selection->payerReference,
                     $total,
                     $sequence,
                     $conversionIds,
@@ -274,9 +282,9 @@ final readonly class CreatePayout
         }
     }
 
-    private function reserveBalance(AffiliateProfile $affiliate, int $total, string $currency, int $connectionIdentity): BalanceSnapshot
+    private function reserveBalance(AffiliateProfile $affiliate, int $total, string $currency, string $payerReference, int $connectionIdentity): BalanceSnapshot
     {
-        $balance = $this->balances->lock($affiliate->reference->id, $currency, $connectionIdentity);
+        $balance = $this->balances->lock($affiliate->reference->id, $currency, $payerReference, $connectionIdentity);
 
         if ($balance === null || $balance->availableMinor < $total) {
             throw new InvalidArgumentException('Affiliate available balance does not cover the payout total.');
