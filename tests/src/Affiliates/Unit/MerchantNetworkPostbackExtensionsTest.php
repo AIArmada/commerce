@@ -36,6 +36,7 @@ describe('NetworkPostbackGateway extended payloads', function (): void {
             externalReference: 'COUPON-ORDER-1',
             revenueMinor: 12500,
             networkClickedAt: CarbonImmutable::parse('2026-10-17T01:00:00+00:00'),
+            occurredAt: CarbonImmutable::parse('2026-10-17T01:01:00+00:00'),
             currency: 'MYR',
             couponCode: 'SPRING10',
             eventType: 'subscription',
@@ -122,6 +123,7 @@ describe('NetworkPostbackGateway extended payloads', function (): void {
             externalReference: 'NO-ATTRIBUTION',
             revenueMinor: 1000,
             networkClickedAt: CarbonImmutable::now(),
+            occurredAt: CarbonImmutable::now(),
         );
 
         expect($result->ok)->toBeFalse()
@@ -152,7 +154,7 @@ describe('Merchant SDK integration helpers', function (): void {
         configureMerchant();
         Http::fake(['*' => Http::response(['message' => 'unavailable'], 503)]);
 
-        $job = new ReportNetworkConversionJob('link123', 'QUEUED-1', 1000, CarbonImmutable::now());
+        $job = new ReportNetworkConversionJob('link123', 'QUEUED-1', 1000, CarbonImmutable::now(), CarbonImmutable::now());
         expect(fn () => $job->handle(app(NetworkPostbackGateway::class)))->toThrow(RuntimeException::class);
     });
 
@@ -160,7 +162,7 @@ describe('Merchant SDK integration helpers', function (): void {
         configureMerchant();
         Http::fake(['*' => Http::response(['message' => 'invalid'], 422)]);
 
-        $job = (new ReportNetworkConversionJob('link123', 'QUEUED-2', 1000, CarbonImmutable::now()))->withFakeQueueInteractions();
+        $job = (new ReportNetworkConversionJob('link123', 'QUEUED-2', 1000, CarbonImmutable::now(), CarbonImmutable::now()))->withFakeQueueInteractions();
         $job->handle(app(NetworkPostbackGateway::class));
 
         $job->assertFailed();

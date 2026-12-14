@@ -12,6 +12,7 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
 final class RecordNetworkConversion
@@ -46,6 +47,7 @@ final class RecordNetworkConversion
         ?string $country = null,
         ?string $channel = null,
         ?string $device = null,
+        ?CarbonImmutable $occurredAt = null,
     ): NetworkConversionLeg {
         if (mb_trim($externalReference) === '') {
             throw new InvalidArgumentException('Network conversions require a non-empty external reference.');
@@ -74,6 +76,7 @@ final class RecordNetworkConversion
             country: $country,
             channel: $channel,
             device: $device,
+            occurredAt: $occurredAt,
         ));
     }
 
@@ -98,6 +101,7 @@ final class RecordNetworkConversion
         ?string $country,
         ?string $channel,
         ?string $device,
+        ?CarbonImmutable $occurredAt,
     ): NetworkConversionLeg {
         $leg = (new NetworkConversionLeg)->getConnection()->transaction(function () use (
             $offerId,
@@ -117,6 +121,7 @@ final class RecordNetworkConversion
             $country,
             $channel,
             $device,
+            $occurredAt,
         ): NetworkConversionLeg {
             $leg = $this->postConversionLeg->execute(
                 offerId: $offerId,

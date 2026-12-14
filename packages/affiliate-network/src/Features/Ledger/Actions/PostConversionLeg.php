@@ -54,6 +54,7 @@ final class PostConversionLeg
         ?string $channel = null,
         ?string $device = null,
     ): NetworkConversionLeg {
+        $reportedOccurrence = $occurredAt?->startOfSecond();
         $siteId ??= $this->catalog->findOfferUnscoped($offerId)?->siteId;
 
         if ($siteId === null) {
@@ -67,16 +68,16 @@ final class PostConversionLeg
         $existing = $this->findByIdempotencyKey($idempotencyKey);
 
         if ($existing instanceof NetworkConversionLeg) {
-            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode);
+            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence);
 
             return $existing;
         }
 
-        $occurredAt ??= CarbonImmutable::now();
+        $occurredAt = $reportedOccurrence ?? CarbonImmutable::now();
         $connection = (new NetworkConversionLeg)->getConnection();
 
         try {
-            $leg = $connection->transaction(function () use ($affiliateId, $connection, $offerId, $idempotencyKey, $siteId, $revenueMinor, $currency, $externalReference, $eventType, $status, $linkId, $couponCode, $linkCode, $subId, $subId2, $subId3, $metadata, $occurredAt, $country, $channel, $device): NetworkConversionLeg {
+            $leg = $connection->transaction(function () use ($affiliateId, $connection, $offerId, $idempotencyKey, $siteId, $revenueMinor, $currency, $externalReference, $eventType, $status, $linkId, $couponCode, $linkCode, $subId, $subId2, $subId3, $metadata, $occurredAt, $reportedOccurrence, $country, $channel, $device): NetworkConversionLeg {
                 $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
                 $offer = $this->catalog->lockOfferUnscoped($offerId, spl_object_id($connection));
 
@@ -89,7 +90,7 @@ final class PostConversionLeg
                 $existing = $this->findByIdempotencyKey($idempotencyKey);
 
                 if ($existing instanceof NetworkConversionLeg) {
-                    $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode);
+                    $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence);
 
                     return $existing;
                 }
@@ -188,7 +189,7 @@ final class PostConversionLeg
                 throw $exception;
             }
 
-            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode);
+            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence);
 
             return $existing;
         }
@@ -196,13 +197,14 @@ final class PostConversionLeg
         return $leg;
     }
 
-    private function assertReplayMatches(NetworkConversionLeg $existing, string $affiliateId, string $offerId, ?string $siteId, string $eventType, int $revenueMinor, ?string $currency, ?string $linkId, ?string $couponCode): void
+    private function assertReplayMatches(NetworkConversionLeg $existing, string $affiliateId, string $offerId, ?string $siteId, string $eventType, int $revenueMinor, ?string $currency, ?string $linkId, ?string $couponCode, ?CarbonImmutable $reportedOccurrence): void
     {
         if ($existing->affiliate_id !== $affiliateId
             || $existing->offer_id !== $offerId
             || $existing->site_id !== $siteId
             || $existing->event_type !== $eventType
             || $existing->link_id !== $linkId
+            || ($reportedOccurrence !== null && ! $existing->occurred_at?->equalTo($reportedOccurrence))
             || $existing->coupon_code !== $couponCode
             || $existing->revenue_minor !== max(0, $revenueMinor)
             || $existing->revenue_currency !== ($currency === null ? null : mb_strtoupper($currency))) {

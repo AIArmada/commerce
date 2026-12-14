@@ -29,6 +29,7 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
         string $externalReference,
         int $revenueMinor,
         CarbonImmutable $networkClickedAt,
+        CarbonImmutable $occurredAt,
         ?CarbonImmutable $engineTouchAt = null,
         ?string $currency = null,
         ?string $couponCode = null,
@@ -64,6 +65,7 @@ final class HttpNetworkPostbackGateway implements NetworkPostbackGateway
             'currency' => $currency,
             'engine_touch_at' => $engineTouchAt?->toIso8601String(),
             'network_clicked_at' => $networkClickedAt->toIso8601String(),
+            'occurred_at' => $occurredAt->toIso8601String(),
             'attribution_winner' => $attribution->winner,
             'attribution_decision_reason' => $attribution->reason,
         ];

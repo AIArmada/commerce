@@ -65,6 +65,7 @@ function reportForVoid(AffiliateOfferLink $link, string $reference, ?CarbonImmut
         'currency' => 'MYR',
         'engine_touch_at' => $engineTouchAt?->toIso8601String(),
         'network_clicked_at' => $clickedAt->toIso8601String(),
+        'occurred_at' => CarbonImmutable::now()->toIso8601String(),
         'attribution_winner' => $decision->winner,
         'attribution_decision_reason' => $decision->reason,
     ], [], [], ['HTTP_AUTHORIZATION' => 'Bearer site-secret']);

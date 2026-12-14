@@ -63,11 +63,13 @@ final class ReportNetworkConversionController extends Controller
             'channel' => ['nullable', 'string', 'max:64'],
             'device' => ['nullable', 'string', 'max:32'],
             'engine_touch_at' => ['present', 'nullable', 'date'],
+            'occurred_at' => ['required', 'date'],
             'network_clicked_at' => ['required', 'date'],
             'attribution_winner' => ['nullable', 'string', 'in:engine,network'],
             'attribution_decision_reason' => ['nullable', 'string', 'max:64'],
         ]);
 
+        $occurredAt = CarbonImmutable::parse($validated['occurred_at'])->startOfSecond();
         $networkClickedAt = CarbonImmutable::parse($validated['network_clicked_at']);
         $engineTouchAt = isset($validated['engine_touch_at'])
             ? CarbonImmutable::parse($validated['engine_touch_at'])
@@ -76,6 +78,12 @@ final class ReportNetworkConversionController extends Controller
         if ($networkClickedAt->greaterThan(CarbonImmutable::now()->addMinutes(5))
             || ($engineTouchAt !== null && $engineTouchAt->greaterThan(CarbonImmutable::now()->addMinutes(5)))) {
             return response()->json(['message' => 'Attribution touches cannot be more than five minutes in the future.'], 422);
+        }
+
+        if ($occurredAt->greaterThan(CarbonImmutable::now()->addMinutes(5))
+            || $networkClickedAt->greaterThan($occurredAt)
+            || ($engineTouchAt !== null && $engineTouchAt->greaterThan($occurredAt))) {
+            return response()->json(['message' => 'Transaction occurrence must not precede its attribution touches or be more than five minutes in the future.'], 422);
         }
 
         $eventType = is_string($validated['event_type'] ?? null) && $validated['event_type'] !== ''
@@ -136,6 +144,7 @@ final class ReportNetworkConversionController extends Controller
                 || $existing->linkId !== ($link instanceof OfferLinkRecord ? $link->id : null)
                 || $existing->couponCode !== ($coupon instanceof OfferCouponRecord ? $coupon->code : null)
                 || $existing->revenueMinor !== (int) $validated['revenue_minor']
+                || ! $existing->occurredAt?->equalTo($occurredAt)
                 || $existing->revenueCurrency !== $currency) {
                 return response()->json(['message' => 'Commercial event already has different recorded terms.'], 409);
             }
@@ -187,6 +196,7 @@ final class ReportNetworkConversionController extends Controller
                 country: $validated['country'] ?? null,
                 channel: $validated['channel'] ?? null,
                 device: $validated['device'] ?? null,
+                occurredAt: $occurredAt,
             );
         } catch (AffiliateProfileRequired $exception) {
             return response()->json([

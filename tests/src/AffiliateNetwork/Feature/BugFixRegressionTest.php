@@ -72,6 +72,7 @@ function bugFixReport(array $payload): JsonResponse
         'attribution_decision_reason' => 'engine_unattributed',
         'engine_touch_at' => null,
         'network_clicked_at' => CarbonImmutable::now()->subMinute()->toIso8601String(),
+        'occurred_at' => CarbonImmutable::now()->toIso8601String(),
     ], $payload);
 
     return app()->call(ReportNetworkConversionController::class, [
@@ -264,13 +265,13 @@ describe('bug fix regressions', function (): void {
         $clickedAt = CarbonImmutable::now()->subMinute();
         $code = $link->link->slug;
 
-        $blocked = $gateway->report($code, 'SDK-BLOCKED', 10000, $clickedAt, country: 'US', channel: 'social', device: 'mobile');
+        $blocked = $gateway->report($code, 'SDK-BLOCKED', 10000, $clickedAt, $clickedAt->addMinute(), country: 'US', channel: 'social', device: 'mobile');
 
         expect($blocked->ok)->toBeFalse()
             ->and($blocked->status)->toBe(422)
             ->and(NetworkConversionLeg::query()->where('external_reference', 'SDK-BLOCKED')->exists())->toBeFalse();
 
-        $reported = $gateway->report($code, 'SDK-ORDER', 10000, $clickedAt, currency: 'MYR', country: 'MY', channel: 'social', device: 'mobile');
+        $reported = $gateway->report($code, 'SDK-ORDER', 10000, $clickedAt, $clickedAt->addMinute(), currency: 'MYR', country: 'MY', channel: 'social', device: 'mobile');
 
         expect($reported->ok)->toBeTrue()
             ->and($reported->decision)->toBe(['winner' => 'network', 'reason' => 'engine_unattributed'])

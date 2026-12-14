@@ -74,6 +74,7 @@ function auditReport(AffiliateOfferLink $link, array $overrides = []): JsonRespo
         'attribution_decision_reason' => 'engine_unattributed',
         'engine_touch_at' => null,
         'network_clicked_at' => CarbonImmutable::now()->subMinute()->toIso8601String(),
+        'occurred_at' => CarbonImmutable::now()->toIso8601String(),
     ], $overrides);
 
     return app()->call(ReportNetworkConversionController::class, [

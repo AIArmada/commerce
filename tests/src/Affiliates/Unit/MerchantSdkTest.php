@@ -56,6 +56,7 @@ describe('Merchant SDK', function (): void {
             'ORDER-7',
             89900,
             $networkClickedAt,
+            $networkClickedAt->addMinute(),
             $engineTouchAt,
             'MYR',
         );
@@ -75,6 +76,7 @@ describe('Merchant SDK', function (): void {
                 && $request['revenue_minor'] === 89900
                 && $request['engine_touch_at'] === $engineTouchAt->toIso8601String()
                 && $request['network_clicked_at'] === $networkClickedAt->toIso8601String()
+                && $request['occurred_at'] === $networkClickedAt->addMinute()->toIso8601String()
                 && $request['attribution_winner'] === 'network'
                 && $request['attribution_decision_reason'] === 'network_last_touch'
                 && $request->hasHeader('Authorization', 'Bearer site-secret');
@@ -94,6 +96,7 @@ describe('Merchant SDK', function (): void {
             'ORDER-0',
             0,
             CarbonImmutable::parse('2026-10-17T01:00:00+00:00'),
+            CarbonImmutable::parse('2026-10-17T01:01:00+00:00'),
         );
 
         expect($result->ok)->toBeTrue();
@@ -117,6 +120,7 @@ describe('Merchant SDK', function (): void {
             'link123',
             'ORDER-7',
             100,
+            CarbonImmutable::now(),
             CarbonImmutable::now(),
         );
 
@@ -162,7 +166,7 @@ describe('Merchant SDK', function (): void {
     test('never sends merchant credentials over insecure HTTP', function (): void {
         config(['affiliates.merchant.network_url' => 'http://network.example', 'affiliates.merchant.site' => 'merchant.example', 'affiliates.merchant.token' => 'site-secret']);
         Http::fake();
-        expect(app(NetworkPostbackGateway::class)->report('link123', 'ORDER-7', 100, CarbonImmutable::now())->ok)->toBeFalse();
+        expect(app(NetworkPostbackGateway::class)->report('link123', 'ORDER-7', 100, CarbonImmutable::now(), CarbonImmutable::now())->ok)->toBeFalse();
         Http::assertNothingSent();
     });
 });

@@ -217,6 +217,7 @@ describe('Merchant portal self-service', function (): void {
             'attribution_decision_reason' => 'engine_unattributed',
             'engine_touch_at' => null,
             'network_clicked_at' => now()->toIso8601String(),
+            'occurred_at' => now()->toIso8601String(),
         ], [], [], ['HTTP_AUTHORIZATION' => 'Bearer site-secret']);
 
         $response = app()->call(ReportNetworkConversionController::class, ['request' => $request]);

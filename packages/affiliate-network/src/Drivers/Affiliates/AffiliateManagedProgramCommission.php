@@ -19,14 +19,14 @@ final readonly class AffiliateManagedProgramCommission implements ManagedProgram
         private CommissionRuleCalculation $commissions,
     ) {}
 
-    public function assertProgram(string $programId, ?string $ownerType, ?string $ownerId, int $connectionIdentity): void
+    public function assertProgram(string $programId, ?string $ownerType, string | int | null $ownerId, int $connectionIdentity): void
     {
         if (! $this->programs->existsForOwner($programId, $ownerType, $ownerId, $connectionIdentity)) {
             throw new InvalidArgumentException('The managed affiliate program does not belong to the merchant scope.');
         }
     }
 
-    public function resolve(string $programId, ?string $ownerType, ?string $ownerId, ?string $subjectType, ?string $subjectKey, string $affiliateId, int $revenueMinor, string $currency, string $eventType, CarbonImmutable $occurredAt, bool $commit, int $connectionIdentity): int
+    public function resolve(string $programId, ?string $ownerType, string | int | null $ownerId, ?string $subjectType, ?string $subjectKey, string $affiliateId, int $revenueMinor, string $currency, string $eventType, CarbonImmutable $occurredAt, bool $commit, int $connectionIdentity): int
     {
         $this->assertProgram($programId, $ownerType, $ownerId, $connectionIdentity);
 

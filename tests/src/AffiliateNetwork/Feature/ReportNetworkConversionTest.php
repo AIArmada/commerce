@@ -33,6 +33,7 @@ function postbackRequest(array $payload, ?string $token): Request
     $payload = array_merge([
         'engine_touch_at' => null,
         'network_clicked_at' => CarbonImmutable::now()->subMinute()->toIso8601String(),
+        'occurred_at' => CarbonImmutable::now()->toIso8601String(),
     ], $payload);
 
     $decision = AttributionDecision::resolve(
@@ -188,6 +189,7 @@ describe('ReportNetworkConversionController', function (): void {
             'link_code' => $link->link->slug,
             'external_reference' => $externalReference,
             'revenue_minor' => (int) $finalized->revenue_minor,
+            'occurred_at' => $finalized->occurred_at->toIso8601String(),
             'currency' => $finalized->revenue_currency,
             'engine_touch_at' => $clickedAt->subMinute()->toIso8601String(),
             'network_clicked_at' => $clickedAt->toIso8601String(),
