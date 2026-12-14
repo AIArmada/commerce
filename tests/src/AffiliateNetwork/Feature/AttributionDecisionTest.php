@@ -576,6 +576,8 @@ describe('attribution decision', function (): void {
     });
 
     test('the integrated order pipeline is decorated once', function (): void {
+        app()->instance(CartManagerInterface::class, mock(CartManagerInterface::class));
+
         expect(app(OrderCommissionPipeline::class))->toBeInstanceOf(NetworkOrderCommissionPipeline::class)
             ->and(Event::getRawListeners()[CommissionAttributionRequired::class])->toBe([RunOrderCommissionPipeline::class]);
     });

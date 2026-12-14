@@ -15,10 +15,13 @@ use AIArmada\AffiliateNetwork\Drivers\UserKeyIdentityDriver;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionPipeline;
 use AIArmada\Affiliates\Features\Conversions\EntryPoints\Listeners\RecordCommissionForOrder;
+use AIArmada\Cart\Runtime\CartManagerInterface;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Foundation\Application;
 
 test('installing affiliates does not enable the network integration', function (): void {
+    app()->instance(CartManagerInterface::class, mock(CartManagerInterface::class));
+
     expect(app(AffiliateIdentityResolver::class))->toBeInstanceOf(UserKeyIdentityDriver::class)
         ->and(app(Fulfillment::class))->toBeInstanceOf(PayoutFulfillmentRouter::class)
         ->and(app(Fulfillment::class)->fulfillsAutomatically(PayoutOperator::HostManual))->toBeFalse()
