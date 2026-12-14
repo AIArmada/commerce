@@ -134,6 +134,8 @@ final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, Prom
             || ! Str::isUuid($evidence->promotionCodeId) || ! Str::isUuid($evidence->affiliateId) || ! Str::isUuid($evidence->programId)
             || mb_trim($evidence->scopeReference) === '' || mb_trim($evidence->externalReference) === '' || mb_trim($evidence->eventType) === ''
             || mb_trim($evidence->provider) === '' || mb_trim($evidence->providerRedemptionId) === ''
+            || $evidence->revenueMinor < 0 || preg_match('/^[A-Z]{3}$/D', $evidence->currency) !== 1
+            || mb_trim($evidence->evidenceReference) === '' || mb_strlen($evidence->evidenceReference) > 120
             || $evidence->redeemedAt->gt($evidence->occurredAt)) {
             throw new InvalidArgumentException('Promotion redemption requires verified event identity and a shared active transaction.');
         }
@@ -155,8 +157,19 @@ final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, Prom
         $eventKey = self::eventKey($evidence->scopeReference, $evidence->externalReference, $evidence->eventType);
         $redemptionKey = hash('sha256', json_encode([$evidence->provider, $evidence->providerRedemptionId], JSON_THROW_ON_ERROR));
 
+        $terms = [
+            'revenue_minor' => $evidence->revenueMinor,
+            'currency' => $evidence->currency,
+            'occurred_at' => $evidence->occurredAt->utc()->startOfSecond()->toIso8601String(),
+            'redeemed_at' => $evidence->redeemedAt->utc()->startOfSecond()->toIso8601String(),
+            'evidence_reference' => $evidence->evidenceReference,
+        ];
+
         if ($promotion->claimed_event_key !== null) {
-            if ($promotion->claimed_event_key !== $eventKey || $promotion->claimed_redemption_key !== $redemptionKey) {
+            $recorded = $promotion->claimed_terms;
+
+            if ($promotion->claimed_event_key !== $eventKey || $promotion->claimed_redemption_key !== $redemptionKey
+                || $recorded === null || array_diff_assoc($terms, $recorded) !== [] || array_diff_assoc($recorded, $terms) !== []) {
                 throw new InvalidArgumentException('Promotion pass has already been claimed.');
             }
 
@@ -168,7 +181,7 @@ final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, Prom
         }
 
         try {
-            if (! $promotion->forceFill(['claimed_event_key' => $eventKey, 'claimed_redemption_key' => $redemptionKey])->save()) {
+            if (! $promotion->forceFill(['claimed_event_key' => $eventKey, 'claimed_redemption_key' => $redemptionKey, 'claimed_terms' => $terms])->save()) {
                 throw new RuntimeException('Promotion pass claim was cancelled.');
             }
         } catch (QueryException $exception) {
@@ -180,7 +193,7 @@ final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, Prom
         }
     }
 
-    public function lockForConversion(string $id, string $affiliateId, string $programId, string $scopeReference, string $externalReference, string $eventType, string $postingKey, int $connectionIdentity): bool
+    public function lockForConversion(string $id, string $affiliateId, string $programId, string $scopeReference, string $externalReference, string $eventType, int $revenueMinor, string $currency, CarbonImmutable $occurredAt, string $postingKey, int $connectionIdentity): bool
     {
         $this->assertConnection($connectionIdentity);
 
@@ -201,7 +214,11 @@ final readonly class ManagePromotionCodes implements AffiliateRemovalGuard, Prom
             return true;
         }
 
-        if ($promotion->claimed_event_key !== self::eventKey($scopeReference, $externalReference, $eventType)) {
+        $terms = $promotion->claimed_terms;
+
+        if ($promotion->claimed_event_key !== self::eventKey($scopeReference, $externalReference, $eventType)
+            || $terms === null || $terms['revenue_minor'] !== $revenueMinor || $terms['currency'] !== mb_strtoupper($currency)
+            || $terms['occurred_at'] !== $occurredAt->utc()->startOfSecond()->toIso8601String()) {
             return false;
         }
 

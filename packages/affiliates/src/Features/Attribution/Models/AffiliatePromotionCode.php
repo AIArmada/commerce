@@ -20,6 +20,7 @@ use LogicException;
  * @property bool $single_use
  * @property string|null $claimed_event_key
  * @property string|null $claimed_redemption_key
+ * @property array{revenue_minor: int, currency: string, occurred_at: string, redeemed_at: string, evidence_reference: string}|null $claimed_terms
  * @property string|null $posting_key
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable|null $starts_at
@@ -49,7 +50,7 @@ final class AffiliatePromotionCode extends Model
         static::updating(function (self $code): void {
             if ($code->isDirty(['affiliate_id', 'program_id', 'scope_reference', 'code', 'starts_at', 'ends_at', 'single_use'])
                 || ($code->getOriginal('revoked_at') !== null && $code->isDirty('revoked_at'))
-                || ($code->getOriginal('claimed_event_key') !== null && $code->isDirty(['claimed_event_key', 'claimed_redemption_key']))
+                || ($code->getOriginal('claimed_event_key') !== null && $code->isDirty(['claimed_event_key', 'claimed_redemption_key', 'claimed_terms']))
                 || ($code->getOriginal('posting_key') !== null && $code->isDirty('posting_key'))) {
                 throw new LogicException('An issued promotion code and its revocation are immutable.');
             }
@@ -60,6 +61,7 @@ final class AffiliatePromotionCode extends Model
     {
         return [
             'single_use' => 'boolean',
+            'claimed_terms' => 'array',
             'created_at' => 'immutable_datetime',
             'starts_at' => 'immutable_datetime',
             'ends_at' => 'immutable_datetime',

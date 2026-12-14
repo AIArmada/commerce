@@ -19,6 +19,7 @@ return new class extends Migration
             $table->boolean('single_use')->default(false);
             $table->string('claimed_event_key', 64)->nullable()->unique();
             $table->string('claimed_redemption_key', 64)->nullable()->unique();
+            $table->jsonb('claimed_terms')->nullable();
             $table->string('posting_key', 64)->nullable()->unique();
             $table->timestampTz('starts_at')->nullable();
             $table->timestampTz('ends_at')->nullable();

@@ -60,7 +60,7 @@ final class ConfirmConversionLeg
 
             $lockingDays = $this->lockingDays($offer?->lockingDays, $site?->defaultLockingDays);
             $occurredAt = $locked->occurred_at ?? CarbonImmutable::now();
-            unset($decisionMetadata['managed_commission_schedule'], $decisionMetadata['external_commission_outcome'], $decisionMetadata['fulfilled'], $decisionMetadata['unfulfillable'], $decisionMetadata['reconciliation_required'], $decisionMetadata['adjustment_reference'], $decisionMetadata['adjustment_reason'], $decisionMetadata['reverses_id'], $decisionMetadata['superseded_reason']);
+            unset($decisionMetadata['source_event_evidence'], $decisionMetadata['managed_commission_schedule'], $decisionMetadata['external_commission_outcome'], $decisionMetadata['fulfilled'], $decisionMetadata['unfulfillable'], $decisionMetadata['reconciliation_required'], $decisionMetadata['adjustment_reference'], $decisionMetadata['adjustment_reason'], $decisionMetadata['reverses_id'], $decisionMetadata['superseded_reason']);
             $metadata = array_merge($locked->metadata ?? [], $decisionMetadata);
 
             if ($offer === null || $offer->managedProgramId !== $locked->managed_program_id) {

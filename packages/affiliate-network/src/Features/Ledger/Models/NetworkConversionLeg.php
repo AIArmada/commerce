@@ -170,6 +170,12 @@ class NetworkConversionLeg extends Model implements Auditable
     protected static function booted(): void
     {
         static::updating(function (self $leg): void {
+            $originalMetadata = $leg->getOriginal('metadata');
+
+            if (($originalMetadata['source_event_evidence'] ?? null) !== ($leg->metadata['source_event_evidence'] ?? null)) {
+                throw new LogicException('Verified source event evidence is immutable.');
+            }
+
             if ($leg->isDirty(['payout_operator', 'canonical_tracking_link_id', 'local_order_id', 'source_event_key', 'verified_click_id', 'verified_clicked_at', 'canonical_promotion_code_id', 'redemption_evidence_key', 'redemption_reference'])) {
                 throw new LogicException('A conversion cannot change its payout operator, order binding or canonical promotion evidence.');
             }

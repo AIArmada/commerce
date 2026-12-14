@@ -20,7 +20,7 @@ interface PromotionCodeAdministration
 
     public function assertProgramCanBeRemoved(string $programId, int $connectionIdentity): void;
 
-    public function lockForConversion(string $id, string $affiliateId, string $programId, string $scopeReference, string $externalReference, string $eventType, string $postingKey, int $connectionIdentity): bool;
+    public function lockForConversion(string $id, string $affiliateId, string $programId, string $scopeReference, string $externalReference, string $eventType, int $revenueMinor, string $currency, CarbonImmutable $occurredAt, string $postingKey, int $connectionIdentity): bool;
 
     public function isActive(string $id, string $affiliateId, string $programId, string $scopeReference, string $code, CarbonImmutable $at): bool;
 }

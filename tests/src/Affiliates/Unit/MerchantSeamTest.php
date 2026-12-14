@@ -11,9 +11,12 @@ use AIArmada\Affiliates\Data\ExternalConversion;
 use AIArmada\Affiliates\Data\FraudFinding;
 use AIArmada\Affiliates\Data\PostedConversion;
 use AIArmada\Affiliates\Enums\CommissionType;
+use AIArmada\Affiliates\Enums\MembershipStatus;
 use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Enums\ProgramVisibility;
 use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
+use AIArmada\Affiliates\Features\Attribution\Api\PromotionCodeAdministration;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedPromotionRedemption;
 use AIArmada\Affiliates\Features\Conversions\Actions\ApplyConversionAccounting;
 use AIArmada\Affiliates\Features\Conversions\Actions\ExternalConversionLedger;
 use AIArmada\Affiliates\Features\Conversions\Actions\VoidAffiliateConversion;
@@ -29,6 +32,7 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateReferenceReader;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Programs\Api\MerchantCatalog;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
+use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeOverride;
@@ -97,6 +101,83 @@ describe('merchant seam', function (): void {
         expect($ledger->findPosted('marketplace', $draft->sourceRef)?->id)->toBe($first->id)
             ->and($ledger->findPosted('marketplace', 'missing'))->toBeNull()
             ->and($ledger->postingsForSourceRef('marketplace', $draft->sourceRef))->toHaveCount(1);
+    });
+
+    test('standalone promotion passes bind a verified event to one canonical posting and immutable transaction terms', function (): void {
+        $affiliate = createTestAffiliate();
+        $program = merchantSeamProgram(['currency' => 'MYR']);
+        AffiliateProgramMembership::create([
+            'affiliate_id' => $affiliate->id,
+            'program_id' => $program->id,
+            'status' => MembershipStatus::Approved,
+            'applied_at' => now()->subMinutes(2),
+            'approved_at' => now()->subMinute(),
+        ]);
+
+        $codes = app(PromotionCodeAdministration::class);
+        $pass = $codes->issuePass($affiliate->id, $program->id, 'standalone-merchant', CarbonImmutable::now()->addHour());
+        $at = CarbonImmutable::now()->startOfSecond();
+        $draft = merchantSeamDraft($affiliate->id, [
+            'source' => 'physical-store',
+            'sourceScope' => 'standalone-merchant',
+            'externalReference' => 'paid-invoice',
+            'programId' => $program->id,
+            'affiliatePromotionCodeId' => $pass->id,
+            'occurredAt' => $at,
+        ]);
+        $ledger = app(MerchantLedger::class);
+
+        expect($codes->resolvePass($program->id, 'standalone-merchant', $pass->token, $at)?->id)->toBe($pass->id)
+            ->and(AffiliateConversion::query()->count())->toBe(0)
+            ->and(fn () => $ledger->postExternalConversion($draft))->toThrow(InvalidArgumentException::class);
+
+        $evidence = new VerifiedPromotionRedemption(
+            provider: 'fixture-pos',
+            providerRedemptionId: 'redemption-standalone',
+            evidenceReference: 'proof-standalone',
+            promotionCodeId: $pass->id,
+            scopeReference: $draft->sourceScope,
+            programId: $program->id,
+            affiliateId: $affiliate->id,
+            externalReference: $draft->externalReference,
+            eventType: $draft->eventType,
+            revenueMinor: $draft->revenueMinor,
+            currency: $draft->currency,
+            occurredAt: $at,
+            redeemedAt: $at,
+        );
+        $connection = $affiliate->getConnection();
+        $connection->transaction(fn () => $codes->claimVerifiedRedemption($evidence, spl_object_id($connection)));
+
+        $changed = merchantSeamDraft($affiliate->id, [
+            'source' => $draft->source,
+            'sourceScope' => $draft->sourceScope,
+            'sourceRef' => $draft->sourceRef,
+            'externalReference' => $draft->externalReference,
+            'programId' => $program->id,
+            'affiliatePromotionCodeId' => $pass->id,
+            'occurredAt' => $at,
+            'revenueMinor' => $draft->revenueMinor + 1,
+        ]);
+
+        expect(fn () => $ledger->postExternalConversion($changed))->toThrow(InvalidArgumentException::class);
+
+        $posting = $ledger->postExternalConversion($draft);
+        $differentOrigin = merchantSeamDraft($affiliate->id, [
+            'source' => 'another-ingress',
+            'sourceScope' => $draft->sourceScope,
+            'sourceRef' => $draft->sourceRef,
+            'externalReference' => $draft->externalReference,
+            'programId' => $program->id,
+            'affiliatePromotionCodeId' => $pass->id,
+            'occurredAt' => $at,
+        ]);
+
+        expect($posting)->not->toBeNull()
+            ->and($ledger->postExternalConversion($draft)?->id)->toBe($posting->id)
+            ->and(fn () => $ledger->postExternalConversion($differentOrigin))->toThrow(InvalidArgumentException::class)
+            ->and($codes->resolvePass($program->id, 'standalone-merchant', $pass->token, $at))->toBeNull()
+            ->and(AffiliateConversion::query()->count())->toBe(1);
     });
 
     test('ledger rejects a changed tracking reference for the same merchant event', function (): void {

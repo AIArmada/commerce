@@ -132,7 +132,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
 
             if (is_string($attributes['affiliate_promotion_code_id'])
                 && (! is_string($attributes['affiliate_program_id'])
-                    || ! app(PromotionCodeAdministration::class)->lockForConversion($attributes['affiliate_promotion_code_id'], $reference->id, $attributes['affiliate_program_id'], $attributes['source_scope'], $attributes['external_reference'], $attributes['event_type'], $attributes['idempotency_key'], spl_object_id($connection)))) {
+                    || ! app(PromotionCodeAdministration::class)->lockForConversion($attributes['affiliate_promotion_code_id'], $reference->id, $attributes['affiliate_program_id'], $attributes['source_scope'], $attributes['external_reference'], $attributes['event_type'], $attributes['value_minor'], $attributes['commission_currency'], $attributes['occurred_at'], $attributes['idempotency_key'], spl_object_id($connection)))) {
                 throw new InvalidArgumentException('The external promotion code does not belong to the affiliate, program and scope.');
             }
 
