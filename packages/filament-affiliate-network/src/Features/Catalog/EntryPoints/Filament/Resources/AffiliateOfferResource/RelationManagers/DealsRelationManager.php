@@ -137,7 +137,7 @@ final class DealsRelationManager extends RelationManager
 
                         $owner = OwnerContext::fromTypeAndIdOrFail($site->ownerType, $site->ownerId);
                         OwnerContext::withOwner($owner, fn () => app(RevokeOfferDeal::class)->execute(
-                            AffiliateOfferDeal::query()->where('offer_id', $offer->getKey())->findOrFail($record->getKey()),
+                            AffiliateOfferDeal::query()->where('offer_id', $offer->getKey())->whereKey($record->getKey())->firstOrFail(),
                         ));
                     }),
             ])
