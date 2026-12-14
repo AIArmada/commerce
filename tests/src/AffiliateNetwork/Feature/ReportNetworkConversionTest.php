@@ -63,7 +63,7 @@ function postbackRequest(array $payload, ?string $token): Request
         'attribution_decision_reason' => $decision->reason,
     ];
 
-    if (! in_array($payload['external_reference'] ?? '', ['MANAGED-TIE', 'MANAGED-TIE-2', 'CHECKOUT-LEG-DUPLICATE', 'CHECKOUT-LEG-ALIAS', 'MISSING-EXTERNAL-EVIDENCE', 'MANAGED-REDEMPTION', 'MANAGED-REDEMPTION-2', 'MANAGED-PASS', 'MANAGED-PASS-2'], true)) {
+    if (! in_array($payload['external_reference'] ?? '', ['MANAGED-TIE', 'MANAGED-TIE-2', 'CHECKOUT-LEG-DUPLICATE', 'CHECKOUT-LEG-ALIAS', 'REGISTRATION-LINE-ORDER', 'REGISTRATION-LINE-ALIAS', 'MISSING-EXTERNAL-EVIDENCE', 'MANAGED-REDEMPTION', 'MANAGED-REDEMPTION-2', 'MANAGED-PASS', 'MANAGED-PASS-2'], true)) {
         $payload += [
             'commission_minor' => (int) round(($payload['revenue_minor'] ?? 0) * 0.15),
             'commission_currency' => 'MYR',
@@ -316,6 +316,74 @@ describe('ReportNetworkConversionController', function (): void {
             ->and($alias['conversion']['id'])->toBe($finalized->id)
             ->and(NetworkConversionLeg::query()->count())->toBe(1)
             ->and(AffiliateConversion::query()->exists())->toBeFalse();
+    });
+
+    test('registration-line entitlement cannot be replaced by native order or remote network attribution', function (): void {
+        config(['affiliate-network.checkout.enabled' => true]);
+        [$site, $offer, $affiliate] = postbackFixtures('registration-line.example');
+        $offer->update(['requires_approval' => false]);
+        manageNetworkOffer($offer, $affiliate);
+        $link = app(CreateOfferLink::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey());
+        $clickedAt = CarbonImmutable::now()->subMinutes(3);
+        $click = LinkClick::create([
+            'link_id' => $link->link_id,
+            'subject_type' => $link->link->subject_type,
+            'subject_id' => $link->canonical_tracking_link_id,
+            'occurred_at' => $clickedAt,
+            'is_bot' => false,
+        ]);
+        $snapshot = [
+            'link_code' => (string) $link->trackedSlug(),
+            'affiliate_id' => (string) $link->affiliate_id,
+            'offer_id' => (string) $link->offer_id,
+            'clicked_at' => $clickedAt->toIso8601String(),
+            'click_id' => $click->id,
+            'site_id' => $link->site_id,
+        ];
+        $snapshot['signature'] = AttributionCookie::signature($snapshot);
+        $order = Order::factory()->paid()->create([
+            'order_number' => 'REGISTRATION-LINE-ORDER',
+            'metadata' => [
+                'network_attribution' => $snapshot,
+                'payment_data' => ['affiliate_commission' => ['strategy' => 'registration_lines']],
+            ],
+        ]);
+        $payload = [
+            'site' => $site->domain,
+            'link_code' => $link->link->slug,
+            'external_reference' => $order->order_number,
+            'revenue_minor' => (int) $order->grand_total,
+            'occurred_at' => $order->paid_at->toIso8601String(),
+            'currency' => $order->currency,
+            'network_clicked_at' => $clickedAt->toIso8601String(),
+            'network_click_id' => $click->id,
+        ];
+        $verifier = Mockery::mock(MerchantEventEvidenceVerifier::class);
+        $verifier->shouldReceive('verify')->andReturnUsing(fn (string $scope, string $reference, string $type): VerifiedMerchantEvent => new VerifiedMerchantEvent(
+            provider: 'test-source',
+            providerEventId: 'registration-line-economic-event',
+            scopeReference: $scope,
+            externalReference: $reference,
+            eventType: $type,
+            revenueMinor: (int) $order->grand_total,
+            currency: $order->currency,
+            occurredAt: CarbonImmutable::instance($order->paid_at),
+            engineTouchAt: null,
+            networkClickId: $click->id,
+            localOrderId: (string) $order->getKey(),
+        ));
+        app()->instance(MerchantEventEvidenceVerifier::class, $verifier);
+
+        expect(reportConversion($payload, 'site-secret')->getStatusCode())->toBe(409);
+
+        app(RecordProvisionalNetworkConversion::class)->handle(new CommissionAttributionRequired($order));
+        app(FinalizeNetworkAttribution::class)->handle(new CommissionAttributionRequired($order->fresh()));
+
+        expect(reportConversion([...$payload, 'external_reference' => 'REGISTRATION-LINE-ALIAS'], 'site-secret')->getStatusCode())->toBe(409)
+            ->and($order->fresh()->metadata['network_attribution'])->toBe($snapshot)
+            ->and(NetworkConversionLeg::query()->exists())->toBeFalse()
+            ->and(AffiliateConversion::query()->exists())->toBeFalse()
+            ->and($link->fresh()->conversions)->toBe(0);
     });
 
     test('profile-less merchant postback returns a clear 422 requirement', function (): void {
