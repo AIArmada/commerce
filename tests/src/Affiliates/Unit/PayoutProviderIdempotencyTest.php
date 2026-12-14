@@ -127,3 +127,86 @@ test('stripe reversals are locally and remotely idempotent', function (): void {
 
     Http::assertSentCount(1);
 });
+
+test('stripe reconciliation requires the exact unreversed transfer terms', function (string $field, mixed $value, string $status): void {
+    config()->set('affiliates.payouts.stripe.secret_key', 'sk_test_secret');
+    $payout = createProviderPayout(PayoutMethodType::StripeConnect, ['stripe_account_id' => 'acct_123456']);
+    $payout->external_reference = 'tr_123';
+    $payout->save();
+    $processor = new StripeConnectProcessor;
+    $request = PayoutRequestQuery::fromPayout($payout);
+    $transfer = [
+        'id' => 'tr_123',
+        'object' => 'transfer',
+        'transfer_group' => $request->operationId,
+        'metadata' => ['payout_id' => $request->id, 'operation_id' => $request->operationId],
+        'destination' => 'acct_123456',
+        'amount' => $request->totalMinor - $processor->getFees($request->totalMinor, $request->currency),
+        'currency' => 'usd',
+        'reversed' => false,
+        'amount_reversed' => 0,
+    ];
+
+    data_set($transfer, $field, $value);
+    Http::fake(['api.stripe.com/*' => Http::response($transfer)]);
+
+    expect($processor->getStatus($request)->status)->toBe($status);
+})->with([
+    ['id', 'tr_123', 'completed'],
+    ['id', 'tr_other', 'unknown'],
+    ['transfer_group', 'other-operation', 'unknown'],
+    ['metadata.payout_id', 'other-payout', 'unknown'],
+    ['destination', 'acct_other', 'unknown'],
+    ['amount', 1, 'unknown'],
+    ['currency', 'eur', 'unknown'],
+    ['reversed', true, 'unknown'],
+    ['amount_reversed', 1, 'unknown'],
+]);
+
+test('paypal reconciliation verifies the individual payment instead of only the batch status', function (string $field, mixed $value, string $status): void {
+    config()->set('affiliates.payouts.paypal.client_id', 'client');
+    config()->set('affiliates.payouts.paypal.client_secret', 'secret');
+    $payout = createProviderPayout(PayoutMethodType::PayPal, ['email' => 'affiliate@example.test']);
+    $payout->external_reference = 'BATCH-1';
+    $payout->save();
+    $processor = new PayPalProcessor;
+    $request = PayoutRequestQuery::fromPayout($payout);
+    $senderId = mb_substr(hash('sha256', (string) $request->operationId), 0, 30);
+    $batch = [
+        'total_items' => 1,
+        'total_pages' => 1,
+        'batch_header' => [
+            'payout_batch_id' => 'BATCH-1',
+            'batch_status' => 'SUCCESS',
+            'sender_batch_header' => ['sender_batch_id' => $senderId],
+        ],
+        'items' => [[
+            'payout_batch_id' => 'BATCH-1',
+            'transaction_status' => 'SUCCESS',
+            'payout_item' => [
+                'sender_item_id' => $senderId,
+                'recipient_type' => 'EMAIL',
+                'receiver' => 'affiliate@example.test',
+                'amount' => ['value' => '99.00', 'currency' => 'USD'],
+            ],
+        ]],
+    ];
+
+    data_set($batch, $field, $value);
+    Http::fake([
+        'api-m.sandbox.paypal.com/v1/oauth2/token' => Http::response(['access_token' => 'token']),
+        'api-m.sandbox.paypal.com/v1/payments/payouts/BATCH-1' => Http::response($batch),
+    ]);
+
+    expect($processor->getStatus($request)->status)->toBe($status);
+})->with([
+    ['items.0.transaction_status', 'SUCCESS', 'completed'],
+    ['items.0.transaction_status', 'FAILED', 'failed'],
+    ['items.0.transaction_status', 'UNCLAIMED', 'unknown'],
+    ['items.0.payout_item.receiver', 'other@example.test', 'unknown'],
+    ['items.0.payout_item.amount.value', '1.00', 'unknown'],
+    ['items.0.payout_item.amount.currency', 'EUR', 'unknown'],
+    ['items.0.payout_item.sender_item_id', 'other-operation', 'unknown'],
+    ['batch_header.sender_batch_header.sender_batch_id', 'other-batch', 'unknown'],
+    ['total_items', 2, 'unknown'],
+]);

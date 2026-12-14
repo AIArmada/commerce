@@ -85,6 +85,10 @@ final readonly class ProcessAffiliatePayout
                         return ['error' => PayoutResult::unknown('PAYOUT_PAYER_MISMATCH')];
                     }
 
+                    if (! PayoutOperationQuery::matchesPayout($locked, $operation)) {
+                        return ['error' => PayoutResult::unknown('PAYOUT_RESERVATION_MISMATCH')];
+                    }
+
                     if ($locked->external_reference !== null && $operation->provider_reference !== null
                         && $locked->external_reference !== $operation->provider_reference) {
                         return ['error' => PayoutResult::unknown('PAYOUT_PROVIDER_REFERENCE_CONFLICT')];
@@ -229,7 +233,9 @@ final readonly class ProcessAffiliatePayout
                 if ($status === 'completed') {
                     return $this->recordResult(
                         $claimedPayout,
-                        PayoutResult::success((string) ($providerStatus->externalReference ?? $knownReference)),
+                        $providerStatus->externalReference !== null && mb_trim($providerStatus->externalReference) !== ''
+                            ? PayoutResult::success($providerStatus->externalReference)
+                            : PayoutResult::unknown('MISSING_PROVIDER_REFERENCE', $knownReference),
                         leaseExpiresAt: $claim['lease_expires_at'],
                         knownReference: $knownReference,
                     );

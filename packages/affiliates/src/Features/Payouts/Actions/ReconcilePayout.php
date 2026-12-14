@@ -58,7 +58,6 @@ final readonly class ReconcilePayout implements PayoutReconciliation
             }
 
             if ($operation instanceof AffiliatePayoutOperation) {
-
                 if (in_array($operation->status, ['submitting', 'submitted', 'unknown', 'reversing'], true)
                     && $operation->lease_expires_at?->isFuture()) {
                     return false;
