@@ -6,6 +6,8 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Queries;
 
 use AIArmada\AffiliateNetwork\Data\CreatorCommercialSummary;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
+use AIArmada\AffiliateNetwork\Features\Ledger\Models\CreatorPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 
 final class CreatorCommercialSummaryQuery
@@ -33,6 +35,12 @@ final class CreatorCommercialSummaryQuery
             ->toBase()
             ->pluck('reversal_minor', 'currency');
 
+        $paid = CreatorPayment::query()->withoutOwnerScope()
+            ->where('affiliate_id', $affiliateId)
+            ->whereIn('leg_id', (clone $legs)->whereNull('parent_leg_id')->where('payout_operator', PayoutOperator::HostManual)->select('id'))
+            ->selectRaw('currency, SUM(amount_minor) AS paid_minor')
+            ->groupBy('currency')->toBase()->pluck('paid_minor', 'currency');
+
         $summaries = [];
 
         foreach ($rows as $row) {
@@ -44,6 +52,7 @@ final class CreatorCommercialSummaryQuery
                 recordedFulfillmentMinor: (int) $row->recorded_fulfillment_minor,
                 reversedMinor: (int) $row->reversed_minor,
                 postFulfillmentReversalMinor: (int) ($reversals[$currency] ?? 0),
+                verifiedHostPaidMinor: (int) ($paid[$currency] ?? 0),
             );
         }
 

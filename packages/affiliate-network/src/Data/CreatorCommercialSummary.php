@@ -13,5 +13,6 @@ final readonly class CreatorCommercialSummary
         public int $recordedFulfillmentMinor,
         public int $reversedMinor,
         public int $postFulfillmentReversalMinor,
+        public int $verifiedHostPaidMinor,
     ) {}
 }

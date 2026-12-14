@@ -184,6 +184,11 @@ class NetworkConversionLeg extends Model implements Auditable
     protected static function booted(): void
     {
         static::updating(function (self $leg): void {
+            if ($leg->isDirty(['affiliate_id', 'site_id', 'offer_id', 'commission_currency', 'payout_minor', 'parent_leg_id', 'occurred_at'])
+                && CreatorPayment::query()->withoutOwnerScope()->where('leg_id', $leg->getKey())->exists()) {
+                throw new LogicException('Creator payment obligation identity is immutable.');
+            }
+
             if ($leg->isDirty(['statement_credit_revenue_minor', 'statement_credit_commission_minor', 'statement_credit_fee_minor', 'statement_credit_payout_minor'])
                 || ($leg->getOriginal('statement_recognized') && ! $leg->statement_recognized)
                 || ($leg->getOriginal('statement_recognized') && $leg->isDirty(['site_id', 'revenue_minor', 'revenue_currency', 'commission_minor', 'commission_currency', 'fee_minor', 'payout_minor', 'parent_leg_id', 'adjustment_sequence', 'occurred_at']))) {
@@ -207,6 +212,12 @@ class NetworkConversionLeg extends Model implements Auditable
 
             if ($leg->isDirty('participation_accepted_at') && ($leg->participation_grant_id === null || $leg->getOriginal('participation_accepted_at') !== null || $leg->getOriginal('status') !== LegStatus::Provisional || ! in_array($leg->status, [LegStatus::Pending, LegStatus::Posted], true) || $leg->participation_accepted_at === null)) {
                 throw new LogicException('Delegated acceptance time can only be recorded once on confirmation.');
+            }
+        });
+
+        static::deleting(function (self $leg): void {
+            if (CreatorPayment::query()->withoutOwnerScope()->where('leg_id', $leg->getKey())->exists()) {
+                throw new LogicException('A conversion with verified creator payments cannot be deleted.');
             }
         });
     }

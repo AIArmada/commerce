@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace AIArmada\FilamentAffiliateNetwork\Features\Catalog\EntryPoints\Filament\Resources\AffiliateOfferResource\RelationManagers;
 
+use AIArmada\AffiliateNetwork\Contracts\CreatorPaymentVerifier;
 use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\LockMaturedLegs;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\RecordCreatorPayment;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\ReverseConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\CommerceSupport\Filament\Concerns\VerifiesRelationManagerOwnerContext;
@@ -147,6 +149,25 @@ final class LegsRelationManager extends RelationManager
                     }),
             ])
             ->actions([
+                Action::make('record_creator_payment')
+                    ->label('Record verified creator payment')
+                    ->authorize(fn (): bool => NetworkAdminAccess::allows())
+                    ->icon('heroicon-o-banknotes')
+                    ->visible(fn (NetworkConversionLeg $record): bool => $record->status === LegStatus::Posted && $record->parent_leg_id === null && $record->payout_operator === PayoutOperator::HostManual && app()->bound(CreatorPaymentVerifier::class))
+                    ->form([
+                        TextInput::make('reference')
+                            ->label('Independent payment reference')
+                            ->required()
+                            ->maxLength(255),
+                    ])
+                    ->action(function (NetworkConversionLeg $record, array $data): void {
+                        try {
+                            app(RecordCreatorPayment::class)->execute($record->id, (string) $data['reference']);
+                        } catch (InvalidArgumentException $exception) {
+                            throw ValidationException::withMessages(['reference' => $exception->getMessage()]);
+                        }
+                    }),
+
                 Action::make('reverse')
                     ->label('Reverse')
                     ->authorize(fn (): bool => NetworkAdminAccess::allows())
