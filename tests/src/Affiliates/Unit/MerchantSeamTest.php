@@ -514,4 +514,34 @@ describe('merchant seam', function (): void {
 
         expect($conversion->status->equals(RejectedConversion::class))->toBeTrue();
     });
+
+    test('external ledger corrections refuse orphaned owner identities', function (string $correction): void {
+        config()->set('affiliates.owner.enabled', true);
+        config()->set('affiliates.owner.include_global', false);
+
+        $owner = User::query()->create([
+            'name' => 'Correction Owner',
+            'email' => 'correction-owner-' . uniqid() . '@example.com',
+            'password' => 'secret',
+        ]);
+        $affiliate = OwnerContext::withOwner($owner, fn (): Affiliate => createTestAffiliate());
+        $draft = merchantSeamDraft((string) $affiliate->getKey());
+        $ledger = app(MerchantLedger::class);
+        $posted = OwnerContext::withOwner(null, fn (): ?PostedConversion => $ledger->postExternalConversion($draft));
+
+        expect($posted)->not->toBeNull();
+        $conversion = AffiliateConversion::query()->withoutOwnerScope()->findOrFail($posted->id);
+        $originalStatus = $conversion->status->getMorphClass();
+        $conversion->getConnection()->table($conversion->getTable())->where('id', $posted->id)->update([
+            'owner_id' => (string) Str::uuid(),
+        ]);
+
+        expect(fn () => OwnerContext::withOwner(null, fn () => match ($correction) {
+            'void' => $ledger->voidPosted($draft->source, $draft->sourceScope, $draft->externalReference, 'refund'),
+            'adjust' => $ledger->adjustPosted($draft->source, $draft->sourceScope, $draft->externalReference, 'adjustment-1', -100, -10, 'refund'),
+        }))->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+
+        expect(AffiliateConversion::query()->withoutOwnerScope()->findOrFail($posted->id)->status->getMorphClass())->toBe($originalStatus)
+            ->and(AffiliateConversion::query()->withoutOwnerScope()->where('parent_conversion_id', $posted->id)->count())->toBe(0);
+    })->with(['void', 'adjust']);
 });
