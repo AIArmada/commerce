@@ -85,7 +85,7 @@ final class ConfirmConversionLeg
                     true,
                     spl_object_id($connection),
                 );
-                if ($allocation['grantId'] !== $locked->participation_grant_id || ($allocation['grantId'] !== null && ! $this->enrollments->allowsPromotionUnscoped($offer, $locked->affiliate_id, spl_object_id($connection)))) {
+                if ($allocation['grantId'] !== $locked->participation_grant_id || ($allocation['grantId'] !== null && ($occurredAt->gt(CarbonImmutable::now()) || ! $this->enrollments->allowsPromotionUnscoped($offer, $locked->affiliate_id, spl_object_id($connection))))) {
                     throw new InvalidArgumentException('Conversion participation changed before confirmation.');
                 }
 

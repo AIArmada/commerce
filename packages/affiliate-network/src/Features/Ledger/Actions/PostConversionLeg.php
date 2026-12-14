@@ -135,14 +135,14 @@ final class PostConversionLeg
 
                 $grantId = null;
 
-                if ($offer->managedProgramId !== null && $status !== LegStatus::Superseded) {
+                if ($offer->managedProgramId !== null && ($status !== LegStatus::Superseded || $sourceEvidence !== null || $redemption !== null)) {
                     if ($site === null || ! $site->isVerified() || ! app()->bound(ManagedProgramCommission::class)) {
                         throw new InvalidArgumentException('Managed conversion requires a verified merchant and commission authority.');
                     }
 
                     $grantId = app(ManagedProgramCommission::class)->assertEligible($offer->managedProgramId, $site->ownerType, $site->ownerId, $affiliateId, $currency, $occurredAt, spl_object_id($connection), $siteId, $offerId, $offer->payoutOperator->value);
 
-                    if ($grantId !== null && (! $this->enrollments->allowsPromotionUnscoped($offer, $affiliateId, spl_object_id($connection))
+                    if ($grantId !== null && ($occurredAt->gt(CarbonImmutable::now()) || ! $this->enrollments->allowsPromotionUnscoped($offer, $affiliateId, spl_object_id($connection))
                         || ($sourceEvidence === null && $localOrderId === null)
                         || ($linkId !== null && $verifiedClickId === null)
                         || ($linkId === null && $redemption === null))) {
@@ -163,7 +163,7 @@ final class PostConversionLeg
 
                     $canonicalTrackingLinkId = $promotion->canonicalTrackingLinkId;
 
-                    if ($status !== LegStatus::Superseded && (! app()->bound(ManagedPromotionLinks::class)
+                    if (($status !== LegStatus::Superseded || $sourceEvidence !== null || $grantId !== null) && (! app()->bound(ManagedPromotionLinks::class)
                         || ! app(ManagedPromotionLinks::class)->lockForConversion($canonicalTrackingLinkId, $affiliateId, $offer->managedProgramId, $grantId, spl_object_id($connection)))) {
                         throw new InvalidArgumentException('Managed conversion promotion does not match its issuing grant and program.');
                     }

@@ -274,6 +274,43 @@ test('managed promotion assets retain the issuing grant across merchant and crea
         ->and($coupons->forSite($site->id, $pass->code)?->id)->toBe($pass->id);
 
     $occurredAt = CarbonImmutable::now()->startOfSecond();
+    $future = $occurredAt->addMinute();
+    $futureRedemption = new VerifiedManagedRedemption('test-provider', 'delegated-future-redemption', 'delegated-future-evidence', $coupon->canonical_promotion_code_id, $site->id, $program->id, $affiliate->id, 'DELEGATED-FUTURE', 'purchase', 10000, 'MYR', $future, $future);
+    $futureEvent = new VerifiedManagedEvent('test-source', 'delegated-future-event', $site->id, 'DELEGATED-FUTURE', 'purchase', 10000, 'MYR', $future, null, null, $futureRedemption->evidenceReference);
+
+    expect(fn () => OwnerContext::withOwner($creator, fn () => app(PostConversionLeg::class)->execute(
+        $offer->id,
+        $affiliate->id,
+        10000,
+        'MYR',
+        'DELEGATED-FUTURE',
+        couponCode: $coupon->code,
+        siteId: $site->id,
+        occurredAt: $future,
+        redemption: $futureRedemption,
+        sourceEvidence: $futureEvent,
+    )))->toThrow(InvalidArgumentException::class);
+
+    $supersededRedemption = new VerifiedManagedRedemption('test-provider', 'delegated-losing-redemption', 'delegated-losing-evidence', $pass->canonical_promotion_code_id, $site->id, $program->id, $affiliate->id, 'DELEGATED-ENGINE-WINS', 'purchase', 10000, 'MYR', $occurredAt, $occurredAt);
+    $supersededEvent = new VerifiedManagedEvent('test-source', 'delegated-losing-event', $site->id, 'DELEGATED-ENGINE-WINS', 'purchase', 10000, 'MYR', $occurredAt, $occurredAt, null, $supersededRedemption->evidenceReference);
+    $superseded = OwnerContext::withOwner($creator, fn () => app(PostConversionLeg::class)->execute(
+        $offer->id,
+        $affiliate->id,
+        10000,
+        'MYR',
+        'DELEGATED-ENGINE-WINS',
+        status: LegStatus::Superseded,
+        couponCode: $pass->code,
+        siteId: $site->id,
+        occurredAt: $occurredAt,
+        redemption: $supersededRedemption,
+        sourceEvidence: $supersededEvent,
+    ));
+
+    expect($superseded->participation_grant_id)->toBe($grant)
+        ->and($superseded->participation_accepted_at)->toBeNull()
+        ->and($superseded->payout_minor)->toBe(0);
+
     $redemption = new VerifiedManagedRedemption('test-provider', 'delegated-redemption-1', 'delegated-evidence-1', $coupon->canonical_promotion_code_id, $site->id, $program->id, $affiliate->id, 'DELEGATED-ORDER-1', 'purchase', 10000, 'MYR', $occurredAt, $occurredAt);
     $event = new VerifiedManagedEvent('test-source', 'delegated-event-1', $site->id, 'DELEGATED-ORDER-1', 'purchase', 10000, 'MYR', $occurredAt, null, null, $redemption->evidenceReference);
     $leg = OwnerContext::withOwner($creator, fn () => app(PostConversionLeg::class)->execute(
