@@ -87,7 +87,7 @@ describe('power feature: validation and locking window', function (): void {
         expect($leg->status)->toBe(LegStatus::Pending)
             ->and($leg->locks_at)->not->toBeNull();
 
-        $locked = app(LockMaturedLegs::class)->execute(CarbonImmutable::now()->addDays(8));
+        $locked = CarbonImmutable::withTestNow(CarbonImmutable::now()->addDays(8), fn (): array => app(LockMaturedLegs::class)->execute());
 
         $fresh = $leg->fresh();
 
@@ -96,6 +96,15 @@ describe('power feature: validation and locking window', function (): void {
             ->and($fresh->locked_at)->not->toBeNull();
 
         Event::assertDispatched(ConversionLocked::class);
+    });
+
+    test('future maturity cutoffs cannot post or fulfill pending legs', function (): void {
+        $leg = powerPost(powerOffer(['locking_days' => 7]), powerAffiliate(), 'LOCK-FUTURE');
+
+        expect(fn () => app(LockMaturedLegs::class)->execute(CarbonImmutable::now()->addDays(8)))
+            ->toThrow(InvalidArgumentException::class, 'Maturity cutoff cannot be in the future.')
+            ->and($leg->fresh()->status)->toBe(LegStatus::Pending)
+            ->and($leg->fresh()->fulfilled_at)->toBeNull();
     });
 
     test('maturity is rechecked after selecting candidate legs', function (): void {
@@ -113,7 +122,7 @@ describe('power feature: validation and locking window', function (): void {
             NetworkConversionLeg::query()->whereKey($leg->getKey())->update(['locks_at' => $asOf->addDay()]);
         });
 
-        expect(app(LockMaturedLegs::class)->execute($asOf))->not->toContain((string) $leg->getKey())
+        expect(CarbonImmutable::withTestNow($asOf, fn (): array => app(LockMaturedLegs::class)->execute($asOf)))->not->toContain((string) $leg->getKey())
             ->and($rescheduled)->toBeTrue()
             ->and($leg->fresh()->status)->toBe(LegStatus::Pending)
             ->and($leg->fresh()->fulfilled_at)->toBeNull();
@@ -123,9 +132,11 @@ describe('power feature: validation and locking window', function (): void {
         $offer = powerOffer(['locking_days' => 3]);
         $leg = powerPost($offer, powerAffiliate(), 'LOCK-CMD', 20000);
 
-        $this->artisan('affiliate-network:lock-matured', [
-            '--as-of' => CarbonImmutable::now()->addDays(5)->toIso8601String(),
-        ])->assertSuccessful();
+        CarbonImmutable::withTestNow(CarbonImmutable::now()->addDays(5), function (): void {
+            $this->artisan('affiliate-network:lock-matured', [
+                '--as-of' => CarbonImmutable::now()->toIso8601String(),
+            ])->assertSuccessful();
+        });
 
         expect($leg->fresh()->status)->toBe(LegStatus::Posted);
     });

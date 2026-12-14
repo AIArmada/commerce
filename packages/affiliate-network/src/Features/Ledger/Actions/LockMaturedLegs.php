@@ -13,6 +13,8 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Queries\ResolveLegOwnerQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use Carbon\CarbonImmutable;
+use InvalidArgumentException;
+use LogicException;
 
 final class LockMaturedLegs
 {
@@ -29,6 +31,10 @@ final class LockMaturedLegs
     public function execute(?CarbonImmutable $asOf = null): array
     {
         $asOf ??= CarbonImmutable::now();
+
+        if ($asOf->isFuture()) {
+            throw new InvalidArgumentException('Maturity cutoff cannot be in the future.');
+        }
 
         $ids = NetworkConversionLeg::query()
             ->withoutGlobalScopes()
@@ -86,10 +92,12 @@ final class LockMaturedLegs
                 return null;
             }
 
-            $leg->forceFill([
+            if (! $leg->forceFill([
                 'status' => LegStatus::Posted,
                 'locked_at' => CarbonImmutable::now(),
-            ])->save();
+            ])->save()) {
+                throw new LogicException('Conversion maturity write was cancelled.');
+            }
 
             NetworkConversionLeg::query()->withoutGlobalScopes()
                 ->where('parent_leg_id', $leg->getKey())
