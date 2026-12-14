@@ -41,6 +41,8 @@ interface EnrollmentApi
 
     public function activeDealFor(string $offerId, string $affiliateId, ?CarbonImmutable $at = null): ?DealRateOverride;
 
+    public function lockedDealForAcceptance(string $offerId, string $affiliateId, CarbonImmutable $at, int $connectionIdentity): ?DealRateOverride;
+
     public function deleteForOffer(string $offerId): void;
 
     public function averageApprovalHoursForOffer(string $offerId, CarbonImmutable $since): ?float;

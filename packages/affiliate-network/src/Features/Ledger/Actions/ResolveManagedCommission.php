@@ -26,7 +26,7 @@ final readonly class ResolveManagedCommission
         $programId = $offer->managedProgramId ?? throw new InvalidArgumentException('A managed program reference is required.');
         $outcome = app(ManagedProgramCommission::class)->resolve($programId, $site->ownerType, $site->ownerId, $offer->subjectType, $offer->subjectKey, $affiliateId, $revenueMinor, $currency, $eventType, $occurredAt, $commit, $connectionIdentity, $offer->siteId, $offer->id, $offer->payoutOperator->value);
         $commission = $outcome['commission'];
-        $deal = $this->enrollments->activeDealFor($offer->id, $affiliateId, $occurredAt);
+        $deal = $this->enrollments->lockedDealForAcceptance($offer->id, $affiliateId, $occurredAt, $connectionIdentity);
         $feeBp = max(0, min(10000, $deal->networkFeeBp ?? $offer->networkFeeBp ?? (int) config('affiliate-network.fees.default_bp', 0)));
         $fee = min($commission, (int) round($commission * $feeBp / 10000));
 

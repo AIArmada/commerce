@@ -288,7 +288,7 @@ final class PostConversionLeg
                     }
 
                     $commission = $externalCommission->commissionMinor ?? 0;
-                    $deal = $this->enrollments->activeDealFor($offerId, $affiliateId, $occurredAt);
+                    $deal = $this->enrollments->lockedDealForAcceptance($offerId, $affiliateId, $occurredAt, spl_object_id($connection));
                     $feeBp = max(0, min(10000, $deal->networkFeeBp ?? $offer->networkFeeBp ?? (int) config('affiliate-network.fees.default_bp', 0)));
                     $fee = min($commission, (int) round($commission * $feeBp / 10000));
                     $payout = $commission - $fee;
@@ -392,8 +392,7 @@ final class PostConversionLeg
             || $existing->event_type !== $eventType
             || $existing->link_id !== $linkId
             || $existing->verified_click_id !== $verifiedClickId
-            || ($existing->participation_grant_id !== null && ($existing->local_order_id !== $localOrderId || $existing->source_event_key !== $sourceEvidence?->key()))
-            || ($localOrderId !== null && $existing->local_order_id !== $localOrderId)
+            || $existing->local_order_id !== $localOrderId
             || $existing->source_event_key !== $sourceEvidence?->key()
             || ($sourceEvidence !== null && ($existing->metadata['source_event_evidence'] ?? null) != $sourceEvidence->toArray())
             || ($reportedOccurrence !== null && ! $existing->occurred_at->equalTo($reportedOccurrence))

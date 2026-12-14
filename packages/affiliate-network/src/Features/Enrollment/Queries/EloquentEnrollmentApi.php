@@ -71,6 +71,11 @@ final class EloquentEnrollmentApi implements ApplicationSignalReader, Enrollment
         return $this->query->activeDealFor($offerId, $affiliateId, $at);
     }
 
+    public function lockedDealForAcceptance(string $offerId, string $affiliateId, CarbonImmutable $at, int $connectionIdentity): ?DealRateOverride
+    {
+        return $this->query->lockedDealForAcceptance($offerId, $affiliateId, $at, $connectionIdentity);
+    }
+
     public function deleteForOffer(string $offerId): void
     {
         $this->deleteOfferEnrollments->execute($offerId);

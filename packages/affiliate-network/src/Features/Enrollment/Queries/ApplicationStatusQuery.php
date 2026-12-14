@@ -162,9 +162,25 @@ final class ApplicationStatusQuery
 
     public function activeDealFor(string $offerId, string $affiliateId, ?CarbonImmutable $at = null): ?DealRateOverride
     {
-        $at ??= CarbonImmutable::now();
+        return $this->resolveDeal(AffiliateOfferDeal::query(), $offerId, $affiliateId, $at ?? CarbonImmutable::now());
+    }
 
-        $deals = AffiliateOfferDeal::query()
+    public function lockedDealForAcceptance(string $offerId, string $affiliateId, CarbonImmutable $at, int $connectionIdentity): ?DealRateOverride
+    {
+        $query = AffiliateOfferDeal::query()->withoutOwnerScope();
+        $connection = $query->getModel()->getConnection();
+
+        if (spl_object_id($connection) !== $connectionIdentity || $connection->transactionLevel() === 0) {
+            throw new LogicException('Commercial deal resolution requires a shared active transaction.');
+        }
+
+        return $this->resolveDeal($query->sharedLock(), $offerId, $affiliateId, $at);
+    }
+
+    /** @param Builder<AffiliateOfferDeal> $query */
+    private function resolveDeal(Builder $query, string $offerId, string $affiliateId, CarbonImmutable $at): ?DealRateOverride
+    {
+        $deals = $query
             ->where('offer_id', $offerId)
             ->where('affiliate_id', $affiliateId)
             ->where('is_active', true)

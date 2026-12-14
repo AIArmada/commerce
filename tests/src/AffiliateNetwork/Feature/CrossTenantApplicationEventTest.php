@@ -23,6 +23,7 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Queries\ResolveOfferLinkQuery
 use AIArmada\AffiliateNetwork\Features\Catalog\Actions\CreateOffer;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\ApplyToOffer;
+use AIArmada\AffiliateNetwork\Features\Enrollment\Actions\UpsertOfferDeal;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferApplication;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
@@ -262,6 +263,8 @@ test('managed promotion assets retain the issuing grant across merchant and crea
     $grant = $issue($scope);
     $otherGrant = $issue($otherScope);
 
+    OwnerContext::withOwner($merchant, fn () => app(UpsertOfferDeal::class)->execute($offer->id, $affiliate->id, ['network_fee_bp' => 2000]));
+
     [$link, $coupon, $pass, $otherLink] = OwnerContext::withOwner($creator, function () use ($offer, $otherOffer, $affiliate, $grant, $otherGrant, $program): array {
         app(ApplyToOffer::class)->execute($offer->id, $affiliate->id);
         app(ApplyToOffer::class)->execute($otherOffer->id, $affiliate->id);
@@ -343,7 +346,10 @@ test('managed promotion assets retain the issuing grant across merchant and crea
 
     expect($leg->participation_grant_id)->toBe($grant)
         ->and($leg->participation_accepted_at)->not->toBeNull()
-        ->and($leg->status)->toBe(LegStatus::Posted);
+        ->and($leg->status)->toBe(LegStatus::Posted)
+        ->and($leg->fee_bp)->toBe(2000)
+        ->and($leg->fee_minor)->toBe(200)
+        ->and($leg->payout_minor)->toBe(800);
 
     expect(fn () => app(MerchantLedger::class)->postExternalConversion(new ExternalConversion(
         source: 'marketplace',
