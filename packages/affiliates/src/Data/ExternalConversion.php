@@ -30,5 +30,7 @@ final readonly class ExternalConversion
         public ?string $programId = null,
         public ?string $affiliateLinkId = null,
         public ?string $affiliatePromotionCodeId = null,
+        public ?string $participationGrantId = null,
+        public ?string $acceptedLegId = null,
     ) {}
 }

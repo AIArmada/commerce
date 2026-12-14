@@ -6,23 +6,68 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Queries;
 
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\NetworkLegSnapshot;
+use AIArmada\AffiliateNetwork\Data\PayoutOperator;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\CheckOfferCaps;
 use AIArmada\AffiliateNetwork\Features\Ledger\Api\ConversionSignalReader;
 use AIArmada\AffiliateNetwork\Features\Ledger\Api\LedgerApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\MerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
+use LogicException;
 
 final class EloquentLedgerApi implements ConversionSignalReader, LedgerApi
 {
     public function __construct(
         private readonly CheckOfferCaps $caps,
+        private readonly SitesApi $sites,
     ) {}
 
     public function isOfferCapped(string $offerId, ?string $affiliateId = null, int $proposedPayoutMinor = 0): ?string
     {
         return $this->caps->checkReason($offerId, $affiliateId, $proposedPayoutMinor);
+    }
+
+    public function lockAcceptedParticipationLeg(string $legId, int $connectionIdentity): ?NetworkLegSnapshot
+    {
+        $connection = (new NetworkConversionLeg)->getConnection();
+
+        if (spl_object_id($connection) !== $connectionIdentity || $connection->transactionLevel() === 0 || (new MerchantStatement)->getConnection() !== $connection) {
+            throw new LogicException('Accepted participation handoff requires a shared active transaction.');
+        }
+
+        if (! Str::isUuid($legId)) {
+            return null;
+        }
+
+        $leg = NetworkConversionLeg::query()->withoutGlobalScopes()->whereKey($legId)
+            ->whereNull('parent_leg_id')->where('status', LegStatus::Posted)
+            ->where('payout_operator', PayoutOperator::AffiliateLedger)
+            ->whereNotNull('participation_grant_id')->whereNotNull('participation_accepted_at')
+            ->lockForUpdate()->first();
+
+        if ($leg === null || $leg->site_id === null || $leg->locked_at === null
+            || $leg->locked_at->gt(CarbonImmutable::now()) || ($leg->locks_at !== null && $leg->locks_at->gt(CarbonImmutable::now()))) {
+            return null;
+        }
+
+        $site = $this->sites->lockSiteUnscoped($leg->site_id, $connectionIdentity);
+
+        if ($site === null || ! $site->isVerified()) {
+            return null;
+        }
+
+        if ($site->requireSettledForPayout) {
+            $statement = $leg->statement_id === null ? null : MerchantStatement::query()->withoutGlobalScopes()->whereKey($leg->statement_id)->sharedLock()->first();
+
+            if ($statement === null || $statement->site_id !== $leg->site_id || ! $statement->hasConfirmedPayment()) {
+                return null;
+            }
+        }
+
+        return $leg->toSnapshot();
     }
 
     public function findLegByIdempotencyKeyUnscoped(string $idempotencyKey): ?NetworkLegSnapshot

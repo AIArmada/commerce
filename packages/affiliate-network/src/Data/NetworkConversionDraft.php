@@ -25,5 +25,7 @@ final readonly class NetworkConversionDraft
         public ?string $managedProgramId = null,
         public ?string $canonicalTrackingLinkId = null,
         public ?string $canonicalPromotionCodeId = null,
+        public ?string $participationGrantId = null,
+        public ?string $acceptedLegId = null,
     ) {}
 }

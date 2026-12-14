@@ -11,6 +11,8 @@ interface LedgerApi
 {
     public function isOfferCapped(string $offerId, ?string $affiliateId = null, int $proposedPayoutMinor = 0): ?string;
 
+    public function lockAcceptedParticipationLeg(string $legId, int $connectionIdentity): ?NetworkLegSnapshot;
+
     public function findLegByIdempotencyKeyUnscoped(string $idempotencyKey): ?NetworkLegSnapshot;
 
     public function findLegByLinkOrCouponUnscoped(

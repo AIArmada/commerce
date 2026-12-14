@@ -18,6 +18,8 @@ return new class extends Migration
             $table->foreignUuid('affiliate_payout_id')->nullable()->index();
             $table->string('affiliate_code', 64)->index();
             $table->uuid('affiliate_program_id')->nullable()->index();
+            $table->uuid('participation_grant_id')->nullable()->index();
+            $table->uuid('accepted_external_leg_id')->nullable()->index();
             $table->string('subject_type', 64)->nullable();
             $table->string('subject_key')->nullable();
             $table->uuid('subject_id')->nullable();

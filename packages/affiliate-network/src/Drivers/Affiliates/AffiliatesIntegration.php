@@ -23,6 +23,7 @@ use AIArmada\Affiliates\Features\Attribution\Api\PromotionCodeAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
+use AIArmada\Affiliates\Features\Conversions\Api\AcceptedExternalConversionAuthorization;
 use AIArmada\Affiliates\Features\Conversions\Api\OrderCommissionRegistration;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateAccessGuard;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
@@ -56,6 +57,7 @@ final class AffiliatesIntegration
 
         $app->bind(AffiliateIdentityResolver::class, AffiliatesIdentityDriver::class);
         $app->bind(NetworkLedger::class, AffiliatesLedgerDriver::class);
+        $app->bind(AcceptedExternalConversionAuthorization::class, AffiliateAcceptedExternalConversionAuthorization::class);
         $app->bind(ManagedProgramCommission::class, AffiliateManagedProgramCommission::class);
         $app->bind(ManagedProgramEnrollment::class, AffiliateManagedProgramEnrollment::class);
         $app->bind(ManagedPromotionCodes::class, AffiliateManagedPromotionCodes::class);

@@ -68,6 +68,8 @@ final class AffiliateLedgerFulfillmentDriver implements Fulfillment
             managedProgramId: $leg->managedProgramId,
             canonicalTrackingLinkId: $leg->canonicalTrackingLinkId,
             canonicalPromotionCodeId: $leg->canonicalPromotionCodeId,
+            participationGrantId: $leg->participationGrantId,
+            acceptedLegId: $leg->participationGrantId !== null ? $leg->id : null,
             metadata: [
                 'gross_commission_minor' => $leg->commissionMinor,
                 'network_fee_minor' => $leg->feeMinor,

@@ -66,6 +66,29 @@ final readonly class ProgramParticipationQuery implements ProgramParticipationRe
         );
     }
 
+    public function assertAccepted(string $grantId, AffiliateLifecycleReference $affiliate, string $programId, ProgramParticipationScope $scope, CarbonImmutable $occurredAt, CarbonImmutable $acceptedAt, int $connectionIdentity): void
+    {
+        $connection = (new AffiliateProgramParticipationGrant)->getConnection();
+
+        if (spl_object_id($connection) !== $connectionIdentity || $connection->transactionLevel() === 0
+            || ! Str::isUuid($grantId) || ! Str::isUuid($programId) || $affiliate->ownerType === null || $affiliate->ownerId === null
+            || $acceptedAt->lt($occurredAt) || $acceptedAt->gt(CarbonImmutable::now())) {
+            throw new AuthorizationException('Accepted participation requires an exact historical grant and active shared transaction.');
+        }
+
+        $grant = AffiliateProgramParticipationGrant::query()->withoutGlobalScope('program_owner')
+            ->whereKey($grantId)->where('program_id', $programId)->where('affiliate_id', $affiliate->id)
+            ->where('affiliate_owner_type', $affiliate->ownerType)->where('affiliate_owner_id', $affiliate->ownerId)
+            ->where('scope_reference', $scope->scopeReference)->where('agreement_reference', $scope->agreementReference)
+            ->where('operator_reference', $scope->operatorReference)->sharedLock()->first();
+
+        if ($grant === null || $grant->created_at === null || $grant->created_at->gt($occurredAt)
+            || ($grant->expires_at !== null && $grant->expires_at->lte($acceptedAt))
+            || ($grant->revoked_at !== null && $grant->revoked_at->lt($acceptedAt))) {
+            throw new AuthorizationException('Historical participation grant does not authorize the accepted obligation.');
+        }
+    }
+
     public function lockIssued(string $grantId, string $affiliateId, string $programId, CarbonImmutable $occurredAt, int $connectionIdentity): ProgramParticipationEligibility
     {
         $connection = (new AffiliateProgramParticipationGrant)->getConnection();

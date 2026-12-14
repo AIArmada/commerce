@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
 use AIArmada\Affiliates\Features\Attribution\Api\PromotionCodeAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
+use AIArmada\Affiliates\Features\Conversions\Api\AcceptedExternalConversionAuthorization;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
@@ -53,6 +54,10 @@ final readonly class ExternalConversionLedger implements MerchantLedger
 
     public function postExternalConversion(ExternalConversion $draft): ?PostedConversion
     {
+        if (($draft->participationGrantId === null) !== ($draft->acceptedLegId === null)) {
+            throw new InvalidArgumentException('Accepted external participation requires both grant and obligation identities.');
+        }
+
         if ($draft->commissionMinor < 0) {
             throw new InvalidArgumentException('External conversion commission must not be negative.');
         }
@@ -88,6 +93,8 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             'idempotency_key' => $idempotencyKey,
             'affiliate_id' => $reference->id,
             'affiliate_program_id' => $draft->programId,
+            'participation_grant_id' => $draft->participationGrantId,
+            'accepted_external_leg_id' => $draft->acceptedLegId,
             'affiliate_link_id' => $draft->affiliateLinkId,
             'affiliate_promotion_code_id' => $draft->affiliatePromotionCodeId,
             'affiliate_code' => $affiliate->code,
@@ -111,14 +118,20 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             'owner_id' => $reference->ownerId,
         ];
 
-        $conversion = OwnerContext::withOwner($owner, fn (): AffiliateConversion => $connection->transaction(function () use ($attributes, $connection, $reference): AffiliateConversion {
+        $conversion = OwnerContext::withOwner($owner, fn (): AffiliateConversion => $connection->transaction(function () use ($attributes, $connection, $reference, $draft): AffiliateConversion {
             $current = app(AffiliateProfileReader::class)->lock($reference->id, spl_object_id($connection));
 
             if ($current === null || ! $current->reference->matches($reference)) {
                 throw new RuntimeException('External conversion affiliate identity or owner changed.');
             }
 
-            if (is_string($attributes['affiliate_program_id'])) {
+            if ($draft->participationGrantId !== null) {
+                if (! app()->bound(AcceptedExternalConversionAuthorization::class)) {
+                    throw new InvalidArgumentException('Accepted external participation authority is not configured.');
+                }
+
+                app(AcceptedExternalConversionAuthorization::class)->assertAccepted($draft, $reference, spl_object_id($connection));
+            } elseif (is_string($attributes['affiliate_program_id'])) {
                 $programs = app(ProgramReferenceReader::class);
                 $programs->assertSharedConnection(spl_object_id($connection));
                 $programs->assertReadable($attributes['affiliate_program_id']);
@@ -126,13 +139,13 @@ final readonly class ExternalConversionLedger implements MerchantLedger
 
             if (is_string($attributes['affiliate_link_id'])
                 && (! is_string($attributes['affiliate_program_id'])
-                    || ! app(TrackingLinkReader::class)->lockExternalReferral($attributes['affiliate_link_id'], $reference->id, $attributes['affiliate_program_id'], spl_object_id($connection)))) {
+                    || ! app(TrackingLinkReader::class)->lockExternalReferral($attributes['affiliate_link_id'], $reference->id, $attributes['affiliate_program_id'], spl_object_id($connection), $draft->participationGrantId))) {
                 throw new InvalidArgumentException('The external referral does not belong to the affiliate and canonical program.');
             }
 
             if (is_string($attributes['affiliate_promotion_code_id'])
                 && (! is_string($attributes['affiliate_program_id'])
-                    || ! app(PromotionCodeAdministration::class)->lockForConversion($attributes['affiliate_promotion_code_id'], $reference->id, $attributes['affiliate_program_id'], $attributes['source_scope'], $attributes['external_reference'], $attributes['event_type'], $attributes['value_minor'], $attributes['commission_currency'], $attributes['occurred_at'], $attributes['idempotency_key'], spl_object_id($connection)))) {
+                    || ! app(PromotionCodeAdministration::class)->lockForConversion($attributes['affiliate_promotion_code_id'], $reference->id, $attributes['affiliate_program_id'], $attributes['source_scope'], $attributes['external_reference'], $attributes['event_type'], $attributes['value_minor'], $attributes['commission_currency'], $attributes['occurred_at'], $attributes['idempotency_key'], spl_object_id($connection), $draft->participationGrantId))) {
                 throw new InvalidArgumentException('The external promotion code does not belong to the affiliate, program and scope.');
             }
 
@@ -268,6 +281,8 @@ final readonly class ExternalConversionLedger implements MerchantLedger
                 'idempotency_key' => $key,
                 'affiliate_id' => $locked->affiliate_id,
                 'affiliate_program_id' => $locked->affiliate_program_id,
+                'participation_grant_id' => $locked->participation_grant_id,
+                'accepted_external_leg_id' => $locked->accepted_external_leg_id,
                 'affiliate_link_id' => $locked->affiliate_link_id,
                 'affiliate_promotion_code_id' => $locked->affiliate_promotion_code_id,
                 'affiliate_code' => $locked->affiliate_code,
@@ -359,7 +374,9 @@ final readonly class ExternalConversionLedger implements MerchantLedger
         try {
             $conversion = (new AffiliateConversion)->getConnection()->transaction(function () use ($attributes): AffiliateConversion {
                 $conversion = new AffiliateConversion;
-                $conversion->forceFill($attributes)->save();
+                if (! $conversion->forceFill($attributes)->save()) {
+                    throw new RuntimeException('External conversion posting was cancelled.');
+                }
 
                 return $conversion;
             }, attempts: 1);
@@ -394,7 +411,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             throw new InvalidArgumentException('External conversion occurrence time conflicts with an existing posting.');
         }
 
-        foreach (['origin', 'source_scope', 'source_ref', 'external_reference', 'affiliate_id', 'affiliate_program_id', 'affiliate_link_id', 'affiliate_promotion_code_id', 'conversion_type', 'event_type', 'owner_type', 'owner_id', 'value_minor', 'commission_minor', 'commission_currency'] as $field) {
+        foreach (['origin', 'source_scope', 'source_ref', 'external_reference', 'affiliate_id', 'affiliate_program_id', 'participation_grant_id', 'accepted_external_leg_id', 'affiliate_link_id', 'affiliate_promotion_code_id', 'conversion_type', 'event_type', 'owner_type', 'owner_id', 'value_minor', 'commission_minor', 'commission_currency'] as $field) {
             if ((string) $conversion->getAttribute($field) !== (string) $attributes[$field]) {
                 throw new InvalidArgumentException('External conversion idempotency key conflicts with an existing posting.');
             }
