@@ -7,9 +7,9 @@ namespace AIArmada\Affiliates\Features\Conversions\Api;
 final readonly class PayoutConversionSummary
 {
     /**
-     * @param list<string> $affiliateIds
-     * @param list<string> $payerReferences
-     * @param list<string> $currencies
+     * @param  list<string>  $affiliateIds
+     * @param  list<string>  $payerReferences
+     * @param  list<string>  $currencies
      */
     public function __construct(
         public array $affiliateIds,

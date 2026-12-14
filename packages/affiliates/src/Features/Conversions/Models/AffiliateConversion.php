@@ -238,8 +238,6 @@ class AffiliateConversion extends Model
 
         static::creating(function (self $conversion): void {
             self::stampConversionRate($conversion);
-
-
         });
 
         static::saving(function (self $conversion): void {
