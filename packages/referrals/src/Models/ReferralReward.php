@@ -83,8 +83,8 @@ class ReferralReward extends Model
                 $current = ReferralRewardStatus::from((string) $reward->getRawOriginal('status'));
                 $next = $reward->status;
                 $allowed = match ($current) {
-                    ReferralRewardStatus::Pending => [ReferralRewardStatus::Fulfilled, ReferralRewardStatus::Failed],
-                    ReferralRewardStatus::Failed => [ReferralRewardStatus::Fulfilled, ReferralRewardStatus::Failed],
+                    ReferralRewardStatus::Pending => [ReferralRewardStatus::Fulfilled, ReferralRewardStatus::Failed, ReferralRewardStatus::Reversed],
+                    ReferralRewardStatus::Failed => [ReferralRewardStatus::Fulfilled, ReferralRewardStatus::Failed, ReferralRewardStatus::Reversed],
                     ReferralRewardStatus::Fulfilled => [ReferralRewardStatus::Reversed],
                     ReferralRewardStatus::Reversed => [],
                 };

@@ -51,23 +51,26 @@ final class ReverseReferralReward
                 return ['reward' => $lockedReward, 'reversed' => false];
             }
 
-            if ($lockedReward->status !== ReferralRewardStatus::Fulfilled) {
-                throw new LogicException('Only fulfilled referral rewards can be reversed.');
+            $metadata = $lockedReward->metadata ?? [];
+
+            if ($lockedReward->status === ReferralRewardStatus::Fulfilled) {
+                $result = app(ReferralRewardFulfillment::class)->reverse(ReferralRewardContextMapper::map($lockedReward, $invite->qualification_business_key), $reason);
+
+                if (! $result->success) {
+                    throw new ReferralFulfillmentException($result->reason ?? 'The fulfilment adapter refused the reversal.');
+                }
+
+                if ($lockedReward->external_reference !== null
+                    && $result->externalReference !== null
+                    && $lockedReward->external_reference !== $result->externalReference) {
+                    throw new ReferralFulfillmentException('The reversal adapter returned a different external reference.');
+                }
+
+                $metadata = array_replace($metadata, $result->metadata);
+            } else {
+                $metadata['reversed_before_fulfillment'] = true;
             }
 
-            $result = app(ReferralRewardFulfillment::class)->reverse(ReferralRewardContextMapper::map($lockedReward, $invite->qualification_business_key), $reason);
-
-            if (! $result->success) {
-                throw new ReferralFulfillmentException($result->reason ?? 'The fulfilment adapter refused the reversal.');
-            }
-
-            if ($lockedReward->external_reference !== null
-                && $result->externalReference !== null
-                && $lockedReward->external_reference !== $result->externalReference) {
-                throw new ReferralFulfillmentException('The reversal adapter returned a different external reference.');
-            }
-
-            $metadata = array_replace($lockedReward->metadata ?? [], $result->metadata);
             $metadata['reversal_reason'] = $reason;
             $lockedReward->metadata = $metadata;
             $lockedReward->status = ReferralRewardStatus::Reversed;
