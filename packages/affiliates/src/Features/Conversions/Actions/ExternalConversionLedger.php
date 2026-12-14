@@ -214,10 +214,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             return null;
         }
 
-        $owner = $conversion->owner;
-        if ($conversion->owner_id !== null && $owner === null) {
-            throw new RuntimeException('External conversion owner no longer exists.');
-        }
+        $owner = OwnerContext::fromTypeAndIdOrFail($conversion->owner_type, $conversion->owner_id);
 
         OwnerContext::withOwner($owner, fn (): AffiliateConversion => $this->void->handle($conversion, $reason));
 
@@ -246,10 +243,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger
             return null;
         }
 
-        $owner = OwnerContext::fromTypeAndId($original->owner_type, $original->owner_id);
-        if ($original->owner_id !== null && $owner === null) {
-            throw new RuntimeException('External conversion owner no longer exists.');
-        }
+        $owner = OwnerContext::fromTypeAndIdOrFail($original->owner_type, $original->owner_id);
 
         $connection = $original->getConnection();
 
