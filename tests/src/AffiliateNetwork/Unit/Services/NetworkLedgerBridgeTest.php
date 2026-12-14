@@ -195,7 +195,10 @@ describe('network ledger bridge', function (): void {
             ->and($second->fresh()->status)->toBe(LegStatus::Posted)
             ->and(AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->firstOrFail()->holding_minor)->toBe(1000);
 
-        app(VoidAffiliateConversion::class)->handle($secondPosting, 'merchant refund');
+        expect(fn () => app(VoidAffiliateConversion::class)->handle($secondPosting, 'merchant refund'))
+            ->toThrow(InvalidArgumentException::class, 'Network reversal requires an accepted commercial correction.');
+
+        app(ReverseConversionLeg::class)->execute((string) $second->getKey(), 'merchant refund');
 
         expect($second->fresh()->status)->toBe(LegStatus::Reversed)
             ->and(AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->firstOrFail()->holding_minor)->toBe(0);
@@ -615,7 +618,7 @@ describe('network ledger bridge', function (): void {
     });
 
     test('reconciliation flags active merchant rows without a posted network leg', function (): void {
-        app(MerchantLedger::class)->postExternalConversion(new ExternalConversion(
+        $draft = new ExternalConversion(
             source: 'marketplace',
             sourceScope: (string) $this->site->getKey(),
             sourceRef: (string) $this->link->getKey(),
@@ -625,7 +628,27 @@ describe('network ledger bridge', function (): void {
             externalReference: 'BRIDGE-ORPHAN-1',
             commissionMinor: 500,
             occurredAt: CarbonImmutable::now(),
-        ));
+        );
+
+        expect(fn () => app(MerchantLedger::class)->postExternalConversion($draft))
+            ->toThrow(InvalidArgumentException::class, 'Network external posting requires an accepted commercial obligation.')
+            ->and(AffiliateConversion::query()->count())->toBe(0);
+
+        AffiliateConversion::create([
+            'affiliate_id' => $this->affiliate->id,
+            'affiliate_code' => $this->affiliate->code,
+            'origin' => 'marketplace',
+            'source_scope' => $this->site->id,
+            'source_ref' => $this->link->id,
+            'external_reference' => 'BRIDGE-ORPHAN-1',
+            'conversion_type' => 'external',
+            'event_type' => 'purchase',
+            'value_minor' => 10000,
+            'commission_minor' => 500,
+            'commission_currency' => 'CAD',
+            'status' => 'pending',
+            'occurred_at' => CarbonImmutable::now(),
+        ]);
 
         $report = app(LedgerReconciliationQuery::class)->reconcileLink((string) $this->link->getKey());
 
@@ -633,13 +656,19 @@ describe('network ledger bridge', function (): void {
             ->and($report['differences'])->toContain('merchant postings differ in CAD: legs 0/0 vs postings 1/500 (count/payout)');
     });
 
-    test('merchant reversal reverses the network leg once and clears its balance', function (): void {
+    test('only a commercial reversal reverses the network obligation and clears its balance', function (): void {
         recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-REVERSE-1');
 
         $leg = NetworkConversionLeg::query()->where('external_reference', 'BRIDGE-REVERSE-1')->firstOrFail();
         $conversion = AffiliateConversion::query()->where('external_reference', 'BRIDGE-REVERSE-1')->firstOrFail();
-        $firstCompanion = app(ReverseAffiliateConversion::class)->handle($conversion, 'merchant refund');
-        $secondCompanion = app(ReverseAffiliateConversion::class)->handle($conversion->fresh(), 'merchant refund');
+        expect($conversion->accepted_external_leg_id)->toBe($leg->id)
+            ->and(fn () => app(ReverseAffiliateConversion::class)->handle($conversion, 'merchant refund'))
+            ->toThrow(InvalidArgumentException::class, 'Network reversal requires an accepted commercial correction.')
+            ->and(fn () => app(MerchantLedger::class)->adjustPosted('marketplace', $this->site->id, 'BRIDGE-REVERSE-1', 'FORGED', -1000, -100, 'unverified adjustment'))
+            ->toThrow(InvalidArgumentException::class, 'Network adjustment requires an accepted commercial correction.');
+
+        $firstCompanion = app(ReverseConversionLeg::class)->execute($leg->id, 'merchant refund');
+        $secondCompanion = app(ReverseConversionLeg::class)->execute($leg->id, 'merchant refund');
         $balance = AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->first()->fresh();
 
         expect($firstCompanion->getKey())->toBe($secondCompanion->getKey())
@@ -653,6 +682,9 @@ describe('network ledger bridge', function (): void {
     test('cancelled native reversal writes leave both ledgers and creator balance unchanged', function (bool $cancelCompanion): void {
         $leg = recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-NATIVE-REVERSAL-CANCEL');
         $conversion = AffiliateConversion::query()->where('external_reference', 'BRIDGE-NATIVE-REVERSAL-CANCEL')->firstOrFail();
+        app(ConversionAdministration::class)->transition($conversion->id, 'approved');
+        app(ConversionAdministration::class)->transition($conversion->id, 'paid');
+        $conversion->refresh();
         $initial = $conversion->status::class;
         $cancel = true;
 
@@ -664,15 +696,15 @@ describe('network ledger bridge', function (): void {
             return null;
         });
 
-        expect(fn () => app(ReverseAffiliateConversion::class)->handle($conversion, 'merchant refund'))
+        expect(fn () => app(ReverseConversionLeg::class)->execute($leg->id, 'merchant refund'))
             ->toThrow(RuntimeException::class, $cancelCompanion ? 'Conversion reversal companion creation was cancelled.' : 'Conversion reversal was cancelled.')
             ->and($conversion->fresh()->status::class)->toBe($initial)
             ->and($leg->fresh()->status)->toBe(LegStatus::Posted)
             ->and(AffiliateConversion::query()->where('parent_conversion_id', $conversion->getKey())->count())->toBe(0)
-            ->and(AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->firstOrFail()->holding_minor)->toBe(1000);
+            ->and(AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->firstOrFail()->available_minor)->toBe(0);
 
         $cancel = false;
-        app(ReverseAffiliateConversion::class)->handle($conversion->fresh(), 'merchant refund');
+        app(ReverseConversionLeg::class)->execute($leg->id, 'merchant refund');
 
         expect($leg->fresh()->status)->toBe(LegStatus::Reversed);
     })->with([false, true]);
@@ -691,14 +723,14 @@ describe('network ledger bridge', function (): void {
             return null;
         });
 
-        expect(fn () => app(VoidAffiliateConversion::class)->handle($conversion, 'merchant cancellation'))
+        expect(fn () => app(ReverseConversionLeg::class)->execute($leg->id, 'merchant cancellation'))
             ->toThrow(RuntimeException::class, 'Conversion void was cancelled.')
             ->and($conversion->fresh()->status::class)->toBe($initial)
             ->and($leg->fresh()->status)->toBe(LegStatus::Posted)
             ->and(AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->firstOrFail()->holding_minor)->toBe(1000);
 
         $cancel = false;
-        app(VoidAffiliateConversion::class)->handle($conversion->fresh(), 'merchant cancellation');
+        app(ReverseConversionLeg::class)->execute($leg->id, 'merchant cancellation');
 
         expect($leg->fresh()->status)->toBe(LegStatus::Reversed);
     });
@@ -741,15 +773,19 @@ describe('network ledger bridge', function (): void {
         expect($this->site->fresh()->prepaid_balance_minor)->toBe(5000);
     });
 
-    test('merchant void mirrors a non-paid network posting reversal', function (): void {
+    test('a commercial reversal voids the matching non-paid native posting', function (): void {
         recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-VOID-1');
 
         $leg = NetworkConversionLeg::query()->where('external_reference', 'BRIDGE-VOID-1')->firstOrFail();
         $conversion = AffiliateConversion::query()->where('external_reference', 'BRIDGE-VOID-1')->firstOrFail();
 
-        app(VoidAffiliateConversion::class)->handle($conversion, 'merchant cancellation');
+        expect(fn () => app(VoidAffiliateConversion::class)->handle($conversion, 'merchant cancellation'))
+            ->toThrow(InvalidArgumentException::class, 'Network reversal requires an accepted commercial correction.');
+
+        app(ReverseConversionLeg::class)->execute($leg->id, 'merchant cancellation');
 
         expect($leg->fresh()->status)->toBe(LegStatus::Reversed)
+            ->and($conversion->fresh()->status->getValue())->toBe('rejected')
             ->and(NetworkConversionLeg::query()->where('metadata->reverses_id', (string) $leg->getKey())->count())->toBe(1);
     });
 });

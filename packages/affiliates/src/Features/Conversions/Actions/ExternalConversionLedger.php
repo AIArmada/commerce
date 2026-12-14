@@ -125,12 +125,16 @@ final readonly class ExternalConversionLedger implements MerchantLedger
                 throw new RuntimeException('External conversion affiliate identity or owner changed.');
             }
 
-            if ($draft->acceptedLegId !== null) {
-                if (! app()->bound(AcceptedExternalConversionAuthorization::class)) {
+            $authorization = app()->bound(AcceptedExternalConversionAuthorization::class)
+                ? app(AcceptedExternalConversionAuthorization::class)
+                : null;
+
+            if ($draft->acceptedLegId !== null || $authorization?->requiresAcceptedLeg($draft->source) === true) {
+                if ($authorization === null) {
                     throw new InvalidArgumentException('Accepted external participation authority is not configured.');
                 }
 
-                app(AcceptedExternalConversionAuthorization::class)->assertAccepted($draft, $reference, spl_object_id($connection));
+                $authorization->assertAccepted($draft, $reference, spl_object_id($connection));
             }
 
             if ($draft->participationGrantId === null && is_string($attributes['affiliate_program_id'])) {

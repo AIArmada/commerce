@@ -9,6 +9,8 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReference;
 
 interface AcceptedExternalConversionAuthorization
 {
+    public function requiresAcceptedLeg(string $source): bool;
+
     public function assertAccepted(ExternalConversion $draft, AffiliateLifecycleReference $affiliate, int $connectionIdentity): void;
 
     public function assertReversal(string $legId, string $affiliateId, int $connectionIdentity): void;

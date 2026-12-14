@@ -750,9 +750,9 @@ test('managed promotion passes accept one verified event and never make a scan p
     $initialStatus = $posting->status::class;
 
     expect($posting->accepted_external_leg_id)->toBe($acceptedLeg->id)
-        ->and(fn () => app(VoidAffiliateConversion::class)->handle($posting, 'unverified refund'))->toThrow(InvalidArgumentException::class, 'Managed reversal requires an accepted commercial correction.')
-        ->and(fn () => app(ReverseAffiliateConversion::class)->handle($posting, 'unverified refund'))->toThrow(InvalidArgumentException::class, 'Managed reversal requires an accepted commercial correction.')
-        ->and(fn () => app(MerchantLedger::class)->adjustPosted('marketplace', $site->id, 'MANAGED-PASS', 'FORGED', -500, -50, 'unverified adjustment'))->toThrow(InvalidArgumentException::class, 'Managed adjustment requires an accepted commercial correction.')
+        ->and(fn () => app(VoidAffiliateConversion::class)->handle($posting, 'unverified refund'))->toThrow(InvalidArgumentException::class, 'Network reversal requires an accepted commercial correction.')
+        ->and(fn () => app(ReverseAffiliateConversion::class)->handle($posting, 'unverified refund'))->toThrow(InvalidArgumentException::class, 'Network reversal requires an accepted commercial correction.')
+        ->and(fn () => app(MerchantLedger::class)->adjustPosted('marketplace', $site->id, 'MANAGED-PASS', 'FORGED', -500, -50, 'unverified adjustment'))->toThrow(InvalidArgumentException::class, 'Network adjustment requires an accepted commercial correction.')
         ->and($posting->fresh()->status::class)->toBe($initialStatus)
         ->and(AffiliateConversion::query()->count())->toBe(1)
         ->and(NetworkConversionLeg::query()->count())->toBe(1);

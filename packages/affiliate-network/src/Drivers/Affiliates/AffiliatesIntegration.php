@@ -13,11 +13,9 @@ use AIArmada\AffiliateNetwork\Contracts\ManagedPromotionLinks;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliatesNotInstalled;
-use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Listeners\ReverseNetworkConversion;
 use AIArmada\Affiliates\Contracts\AffiliateRemovalGuard;
 use AIArmada\Affiliates\Contracts\MerchantIdentity;
 use AIArmada\Affiliates\Contracts\MerchantLedger;
-use AIArmada\Affiliates\Events\AffiliateConversionReversed;
 use AIArmada\Affiliates\Features\Attribution\Api\ExternalReferralAuthorization;
 use AIArmada\Affiliates\Features\Attribution\Api\PromotionCodeAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
@@ -34,7 +32,6 @@ use AIArmada\Affiliates\Features\Programs\Api\ProgramReferenceReader;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
 use Illuminate\Contracts\Foundation\Application;
-use Illuminate\Support\Facades\Event;
 use LogicException;
 
 final class AffiliatesIntegration
@@ -71,7 +68,5 @@ final class AffiliatesIntegration
             OrderCommissionRegistration::class,
             static fn (OrderCommissionRegistration $registration): OrderCommissionRegistration => new NetworkOrderCommissionRegistration($registration),
         );
-
-        Event::listen(AffiliateConversionReversed::class, ReverseNetworkConversion::class);
     }
 }

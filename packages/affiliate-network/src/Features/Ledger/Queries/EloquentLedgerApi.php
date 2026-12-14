@@ -30,12 +30,12 @@ final class EloquentLedgerApi implements ConversionSignalReader, LedgerApi
         return $this->caps->checkReason($offerId, $affiliateId, $proposedPayoutMinor);
     }
 
-    public function lockAcceptedManagedLeg(string $legId, int $connectionIdentity): ?NetworkLegSnapshot
+    public function lockAcceptedCommercialLeg(string $legId, int $connectionIdentity): ?NetworkLegSnapshot
     {
         $connection = (new NetworkConversionLeg)->getConnection();
 
         if (spl_object_id($connection) !== $connectionIdentity || $connection->transactionLevel() === 0 || (new MerchantStatement)->getConnection() !== $connection) {
-            throw new LogicException('Accepted participation handoff requires a shared active transaction.');
+            throw new LogicException('Accepted commercial handoff requires a shared active transaction.');
         }
 
         if (! Str::isUuid($legId)) {
@@ -45,7 +45,6 @@ final class EloquentLedgerApi implements ConversionSignalReader, LedgerApi
         $leg = NetworkConversionLeg::query()->withoutGlobalScopes()->whereKey($legId)
             ->whereNull('parent_leg_id')->where('status', LegStatus::Posted)
             ->where('payout_operator', PayoutOperator::AffiliateLedger)
-            ->whereNotNull('managed_program_id')
             ->lockForUpdate()->first();
 
         if ($leg === null || ($leg->participation_grant_id !== null && $leg->participation_accepted_at === null) || $leg->site_id === null || $leg->locked_at === null
@@ -70,17 +69,17 @@ final class EloquentLedgerApi implements ConversionSignalReader, LedgerApi
         return $leg->toSnapshot();
     }
 
-    public function lockManagedCorrection(string $legId, string $affiliateId, ?string $adjustmentReference, int $connectionIdentity): ?NetworkLegSnapshot
+    public function lockCommercialCorrection(string $legId, string $affiliateId, ?string $adjustmentReference, int $connectionIdentity): ?NetworkLegSnapshot
     {
         $connection = (new NetworkConversionLeg)->getConnection();
 
         if (spl_object_id($connection) !== $connectionIdentity || $connection->transactionLevel() === 0 || (new MerchantStatement)->getConnection() !== $connection) {
-            throw new LogicException('Managed correction requires a shared active transaction.');
+            throw new LogicException('Commercial correction requires a shared active transaction.');
         }
 
         $root = NetworkConversionLeg::query()->withoutGlobalScopes()->whereKey($legId)
             ->whereNull('parent_leg_id')->where('affiliate_id', $affiliateId)
-            ->whereNotNull('managed_program_id')->where('payout_operator', PayoutOperator::AffiliateLedger)
+            ->where('payout_operator', PayoutOperator::AffiliateLedger)
             ->lockForUpdate()->first();
 
         if ($root === null || $root->site_id === null || $root->fulfilled_at === null
