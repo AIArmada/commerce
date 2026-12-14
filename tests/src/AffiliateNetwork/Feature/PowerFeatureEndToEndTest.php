@@ -66,6 +66,7 @@ function powerPost(AffiliateOffer $offer, Affiliate $affiliate, string $referenc
         revenueMinor: $revenue,
         currency: 'MYR',
         externalReference: $reference,
+        externalCommission: externalNetworkCommission((string) $offer->getKey(), $reference, $extra['commission_minor'] ?? (int) round($revenue / 10), 'MYR', $extra['event_type'] ?? 'purchase'),
         linkId: $extra['link_id'] ?? null,
         linkCode: $extra['link_code'] ?? null,
         couponCode: $extra['coupon_code'] ?? null,
@@ -323,8 +324,8 @@ describe('power feature: partial refund and multi-event CPA', function (): void 
         ]);
         $affiliate = powerAffiliate();
 
-        $purchase = powerPost($offer, $affiliate, 'MULTI-1', 0, ['event_type' => 'purchase']);
-        $subscription = powerPost($offer, $affiliate, 'MULTI-1', 0, ['event_type' => 'subscription']);
+        $purchase = powerPost($offer, $affiliate, 'MULTI-1', 0, ['event_type' => 'purchase', 'commission_minor' => 1000]);
+        $subscription = powerPost($offer, $affiliate, 'MULTI-1', 0, ['event_type' => 'subscription', 'commission_minor' => 250]);
 
         expect($purchase->getKey())->not->toBe($subscription->getKey())
             ->and($purchase->commission_minor)->toBe(1000)
@@ -392,6 +393,7 @@ describe('power feature: restrictions and promotions enforcement', function (): 
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'RESTRICT-1',
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), 'RESTRICT-1', 1000, 'MYR'),
         ))->not->toThrow(RestrictionViolatedException::class);
     });
 
@@ -406,10 +408,10 @@ describe('power feature: restrictions and promotions enforcement', function (): 
             ]],
         ]);
 
-        $leg = powerPost($offer, powerAffiliate(), 'PROMO-1', 10000);
+        $leg = powerPost($offer, powerAffiliate(), 'PROMO-1', 10000, ['commission_minor' => 1300]);
 
-        expect($leg->commission_minor)->toBe(1500)
-            ->and($leg->metadata['applied_promotion_id'])->toBe('bonus-1');
+        expect($leg->commission_minor)->toBe(1300)
+            ->and($leg->metadata)->not->toHaveKey('applied_promotion_id');
     });
 
     test('the catalog restriction evaluator flags a channel violation', function (): void {

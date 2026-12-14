@@ -37,6 +37,7 @@ describe('RecordNetworkConversion', function (): void {
             revenueMinor: 5000,
             currency: 'MYR',
             externalReference: 'REC-CONV-1',
+            externalCommission: externalNetworkCommission((string) $this->offer->id, 'REC-CONV-1', 500, 'MYR'),
             linkId: (string) $this->link->id,
         );
 
@@ -57,6 +58,7 @@ describe('RecordNetworkConversion', function (): void {
             revenueMinor: 0,
             currency: 'MYR',
             externalReference: 'REC-CONV-2',
+            externalCommission: externalNetworkCommission((string) $this->offer->id, 'REC-CONV-2', 0, 'MYR'),
             linkId: (string) $link->id,
         );
 
@@ -74,6 +76,7 @@ describe('RecordNetworkConversion', function (): void {
             revenueMinor: 5000,
             currency: 'MYR',
             externalReference: 'REC-CONV-3',
+            externalCommission: externalNetworkCommission((string) $this->offer->id, 'REC-CONV-3', 500, 'MYR'),
             linkId: (string) $this->link->id,
         );
 

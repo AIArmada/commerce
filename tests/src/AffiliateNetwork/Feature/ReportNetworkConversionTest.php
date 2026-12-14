@@ -48,6 +48,14 @@ function postbackRequest(array $payload, ?string $token): Request
         'attribution_decision_reason' => $decision->reason,
     ];
 
+    if (! in_array($payload['external_reference'] ?? '', ['MANAGED-TIE', 'CHECKOUT-LEG-DUPLICATE', 'MISSING-EXTERNAL-EVIDENCE'], true)) {
+        $payload += [
+            'commission_minor' => (int) round(($payload['revenue_minor'] ?? 0) * 0.15),
+            'commission_currency' => 'MYR',
+            'commission_evidence_reference' => 'EVID-' . ($payload['external_reference'] ?? 'unknown'),
+        ];
+    }
+
     return Request::create('/api/affiliate-network/conversions', 'POST', $payload, [], [], $server);
 }
 
@@ -110,6 +118,21 @@ function postbackFixtures(string $domain, int $rateBp = 1500, ?User $owner = nul
 }
 
 describe('ReportNetworkConversionController', function (): void {
+    test('rejects external outcomes without an explicit commission and evidence reference', function (): void {
+        [, , , $link] = postbackFixtures('missing-external-evidence.example');
+
+        $response = reportConversion([
+            'site' => 'missing-external-evidence.example',
+            'link_code' => $link->link->slug,
+            'external_reference' => 'MISSING-EXTERNAL-EVIDENCE',
+            'revenue_minor' => 10000,
+            'currency' => 'MYR',
+        ], 'site-secret');
+
+        expect($response->getStatusCode())->toBe(422)
+            ->and(NetworkConversionLeg::query()->exists())->toBeFalse();
+    });
+
     test('records counters and ledger conversion for valid site credentials', function (): void {
         [$site, $offer, $affiliate, $link] = postbackFixtures('postback.example');
 
@@ -180,7 +203,8 @@ describe('ReportNetworkConversionController', function (): void {
 
     test('checkout-created leg duplicate postback returns the finalized decision', function (): void {
         config(['affiliate-network.checkout.enabled' => true]);
-        [, , , $link] = postbackFixtures('checkout-leg-duplicate.example');
+        [, $offer, $affiliate, $link] = postbackFixtures('checkout-leg-duplicate.example');
+        manageNetworkOffer($offer, $affiliate);
         $clickedAt = CarbonImmutable::now()->subMinutes(3);
         $externalReference = 'CHECKOUT-LEG-DUPLICATE';
         $snapshot = [

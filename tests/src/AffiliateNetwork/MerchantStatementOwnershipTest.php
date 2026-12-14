@@ -87,12 +87,14 @@ it('voids only the authorized statement while preserving unrelated creator legs'
             ]);
         });
 
+        $reference = 'STMT-' . uniqid();
         $leg = OwnerContext::withOwner($creator, fn (): NetworkConversionLeg => app(PostConversionLeg::class)->execute(
             offerId: (string) $offer->getKey(),
             affiliateId: (string) $affiliate->getKey(),
             revenueMinor: 10000,
             currency: 'MYR',
-            externalReference: 'STMT-' . uniqid(),
+            externalReference: $reference,
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), $reference, 1000, 'MYR'),
         ));
 
         $statement = OwnerContext::withOwner($merchant, fn (): MerchantStatement => app(GenerateMerchantStatement::class)->execute(

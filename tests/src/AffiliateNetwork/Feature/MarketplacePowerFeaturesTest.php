@@ -198,6 +198,7 @@ describe('power feature: custom deals override conversion rates', function (): v
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'DEAL-1',
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), 'DEAL-1', 3000, 'MYR'),
         );
 
         expect($leg->commission_minor)->toBe(3000);
@@ -218,6 +219,7 @@ describe('power feature: custom deals override conversion rates', function (): v
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'DEAL-2',
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), 'DEAL-2', 1000, 'MYR'),
         );
 
         expect(AffiliateOfferDeal::query()->where('offer_id', $offer->getKey())->where('is_active', true)->exists())->toBeFalse()
@@ -255,6 +257,7 @@ describe('power feature: linkless promo-code attribution', function (): void {
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'COUPON-1',
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), 'COUPON-1', 1000, 'MYR'),
             couponCode: 'PROMO1',
         );
 

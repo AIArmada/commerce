@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 
+use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
@@ -59,6 +60,7 @@ final class ConfirmConversionLeg
 
             $lockingDays = $this->lockingDays($offer?->lockingDays, $site?->defaultLockingDays);
             $occurredAt = $locked->occurred_at ?? CarbonImmutable::now();
+            unset($decisionMetadata['managed_commission_schedule'], $decisionMetadata['external_commission_outcome']);
             $metadata = array_merge($locked->metadata ?? [], $decisionMetadata);
 
             if ($offer === null || $offer->managedProgramId !== $locked->managed_program_id) {
@@ -88,6 +90,23 @@ final class ConfirmConversionLeg
                     'fee_bp' => $allocation['feeBp'],
                     'payout_minor' => $allocation['payout'],
                 ]);
+            } else {
+                $outcome = $locked->metadata['external_commission_outcome'] ?? null;
+
+                if (! is_array($outcome)) {
+                    throw new InvalidArgumentException('An external conversion cannot be confirmed without an authoritative commission outcome.');
+                }
+
+                $external = ExternalCommissionOutcome::fromArray($outcome);
+                $external->assertEvent($siteId, $locked->external_reference, $locked->event_type);
+
+                if ($external->commissionMinor !== $locked->commission_minor || $external->currency !== $locked->commission_currency) {
+                    throw new InvalidArgumentException('External commission evidence does not match the provisional conversion.');
+                }
+            }
+
+            if ($locked->commission_minor > 0 && $site?->budgetCurrency !== null && mb_strtoupper($site->budgetCurrency) !== $locked->commission_currency) {
+                throw new InvalidArgumentException('Commission currency does not match merchant funding currency.');
             }
 
             $this->funding->execute(

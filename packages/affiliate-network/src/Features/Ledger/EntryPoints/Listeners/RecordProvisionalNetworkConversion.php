@@ -62,6 +62,14 @@ final class RecordProvisionalNetworkConversion
             return;
         }
 
+        $offer = $this->catalog->findOfferUnscoped($link->offerId);
+
+        if ($offer?->managedProgramId === null) {
+            $this->orderAttribution->writeTouch($order, null);
+
+            return;
+        }
+
         if (! $this->withinWindow($attribution['clicked_at'])) {
             $this->orderAttribution->writeTouch($order, null);
 

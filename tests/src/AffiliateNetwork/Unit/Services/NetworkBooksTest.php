@@ -48,7 +48,7 @@ function booksFixtures(array $offerAttributes = []): AffiliateOfferLink
     return AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId((string) createTestAffiliate()->getKey())->create();
 }
 
-function postBooksLeg(AffiliateOfferLink $link, int $revenueMinor, string $currency, string $reference, LegStatus $status = LegStatus::Posted): NetworkConversionLeg
+function postBooksLeg(AffiliateOfferLink $link, int $revenueMinor, string $currency, string $reference, LegStatus $status = LegStatus::Posted, ?int $commissionMinor = null): NetworkConversionLeg
 {
     return app(PostConversionLeg::class)->execute(
         offerId: (string) $link->offer_id,
@@ -56,6 +56,7 @@ function postBooksLeg(AffiliateOfferLink $link, int $revenueMinor, string $curre
         revenueMinor: $revenueMinor,
         currency: $currency,
         externalReference: $reference,
+        externalCommission: $link->offer->managed_program_id === null ? externalNetworkCommission((string) $link->offer_id, $reference, $commissionMinor ?? (int) round($revenueMinor / 10), (string) $link->offer->currency) : null,
         status: $status,
         linkId: (string) $link->getKey(),
     );
@@ -167,7 +168,7 @@ describe('ledger leg actions', function (): void {
             'volume_tiers' => [['min_volume_minor' => 0, 'rate_bp' => 5000, 'currency' => 'MYR']],
         ]);
 
-        $leg = postBooksLeg($link, 99999, 'MYR', 'BOOKS-FIXED');
+        $leg = postBooksLeg($link, 99999, 'MYR', 'BOOKS-FIXED', commissionMinor: 2500);
 
         expect($leg->commission_minor)->toBe(2500)
             ->and($leg->tier_rate_bp)->toBeNull();
@@ -182,14 +183,14 @@ describe('ledger leg actions', function (): void {
             ],
         ]);
 
-        $first = postBooksLeg($link, 60000, 'MYR', 'BOOKS-T1');
-        $second = postBooksLeg($link, 60000, 'MYR', 'BOOKS-T2');
+        $first = postBooksLeg($link, 60000, 'MYR', 'BOOKS-T1', commissionMinor: 6000);
+        $second = postBooksLeg($link, 60000, 'MYR', 'BOOKS-T2', commissionMinor: 12000);
 
         expect($first->commission_minor)->toBe(6000)
-            ->and($first->tier_rate_bp)->toBe(1000)
+            ->and($first->tier_rate_bp)->toBeNull()
             ->and($second->commission_minor)->toBe(12000)
-            ->and($second->tier_rate_bp)->toBe(2000)
-            ->and($second->tier_min_volume_minor)->toBe(100000);
+            ->and($second->tier_rate_bp)->toBeNull()
+            ->and($second->tier_min_volume_minor)->toBeNull();
     });
 
     test('currency mismatch does not earn a commission or inherit a tier', function (): void {
@@ -204,7 +205,7 @@ describe('ledger leg actions', function (): void {
 
         postBooksLeg($other, 500000, 'MYR', 'BOOKS-TX');
 
-        $leg = postBooksLeg($link, 60000, 'USD', 'BOOKS-T3');
+        $leg = postBooksLeg($link, 60000, 'USD', 'BOOKS-T3', commissionMinor: 0);
 
         expect($leg->commission_minor)->toBe(0)
             ->and($leg->tier_rate_bp)->toBeNull();
@@ -235,7 +236,7 @@ describe('ledger leg actions', function (): void {
         $link = booksFixtures();
         $link->offer->update(['currency' => 'USD']);
 
-        $leg = postBooksLeg($link, 12345, 'MYR', 'BOOKS-FX');
+        $leg = postBooksLeg($link, 12345, 'MYR', 'BOOKS-FX', commissionMinor: 0);
 
         expect($leg->revenue_minor)->toBe(12345)
             ->and($leg->revenue_currency)->toBe('MYR')
@@ -417,6 +418,7 @@ test('reversing a leg voids the merchant posting with balanced money', function 
         revenueMinor: 89900,
         currency: 'MYR',
         externalReference: 'VOID-E2E-1',
+        externalCommission: externalNetworkCommission((string) $offer->getKey(), 'VOID-E2E-1', 8990, 'MYR'),
         linkId: (string) $link->getKey(),
     );
 

@@ -211,12 +211,14 @@ describe('structured offer editors', function (): void {
 
         $link = AffiliateOfferLink::factory()->forOffer($offer)->forAffiliateId('power-aff-' . uniqid())->create();
 
+        $reference = 'POWER-EVENT-' . uniqid();
         $leg = app(PostConversionLeg::class)->execute(
             offerId: (string) $offer->getKey(),
             affiliateId: (string) $link->affiliate_id,
             revenueMinor: 10000,
             currency: 'MYR',
-            externalReference: 'POWER-EVENT-' . uniqid(),
+            externalReference: $reference,
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), $reference, 1000, 'MYR'),
             eventType: 'purchase',
             linkId: (string) $link->getKey(),
         );

@@ -6,6 +6,7 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers
 
 use AIArmada\AffiliateNetwork\Contracts\ProgramAttributionAuthority;
 use AIArmada\AffiliateNetwork\Data\CommercialEventIdentity;
+use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Exceptions\AffiliateProfileRequired;
 use AIArmada\AffiliateNetwork\Exceptions\CapExceededException;
@@ -55,6 +56,9 @@ final class ReportNetworkConversionController extends Controller
             'external_reference' => ['required', 'string', 'max:120'],
             'revenue_minor' => ['required', 'integer', 'min:0'],
             'currency' => ['nullable', 'string', 'size:3'],
+            'commission_minor' => ['nullable', 'integer', 'min:0'],
+            'commission_currency' => ['nullable', 'string', 'size:3'],
+            'commission_evidence_reference' => ['nullable', 'string', 'max:120'],
             'event_type' => ['nullable', 'string', 'max:64'],
             'sub_id' => ['nullable', 'string', 'max:255'],
             'sub_id_2' => ['nullable', 'string', 'max:255'],
@@ -140,6 +144,21 @@ final class ReportNetworkConversionController extends Controller
 
         $idempotencyKey = CommercialEventIdentity::key($site->id, $validated['external_reference'], $eventType);
         $currency = isset($validated['currency']) ? mb_strtoupper($validated['currency']) : null;
+        $externalCommission = null;
+        $hasExternalCommission = isset($validated['commission_minor']) || isset($validated['commission_currency']) || isset($validated['commission_evidence_reference']);
+
+        if ($hasExternalCommission) {
+            if ($offer->managedProgramId !== null || ! isset($validated['commission_minor'], $validated['commission_currency'], $validated['commission_evidence_reference'])) {
+                return response()->json(['message' => 'External commission evidence is incomplete or conflicts with managed program authority.'], 422);
+            }
+
+            try {
+                $externalCommission = new ExternalCommissionOutcome($site->id, $validated['external_reference'], $eventType, (int) $validated['commission_minor'], $validated['commission_currency'], $validated['commission_evidence_reference']);
+            } catch (InvalidArgumentException $exception) {
+                return response()->json(['message' => $exception->getMessage()], 422);
+            }
+        }
+
         $existing = $ledger->findLegByIdempotencyKeyUnscoped($idempotencyKey);
 
         if ($existing !== null) {
@@ -150,7 +169,8 @@ final class ReportNetworkConversionController extends Controller
                 || $existing->couponCode !== ($coupon instanceof OfferCouponRecord ? $coupon->code : null)
                 || $existing->revenueMinor !== (int) $validated['revenue_minor']
                 || ! $existing->occurredAt?->equalTo($occurredAt)
-                || $existing->revenueCurrency !== $currency) {
+                || $existing->revenueCurrency !== $currency
+                || ($existing->status !== LegStatus::Superseded && ($existing->metadata['external_commission_outcome'] ?? null) != $externalCommission?->toArray())) {
                 return response()->json(['message' => 'Commercial event already has different recorded terms.'], 409);
             }
 
@@ -182,6 +202,10 @@ final class ReportNetworkConversionController extends Controller
 
         $status = $decision['attribution_winner'] === 'engine' ? LegStatus::Superseded : LegStatus::Posted;
 
+        if ($status !== LegStatus::Superseded && $offer->managedProgramId === null && $externalCommission === null) {
+            return response()->json(['message' => 'External programs require a commission amount, currency and merchant evidence reference.'], 422);
+        }
+
         try {
             $leg = $recordConversion->execute(
                 offerId: $offerId,
@@ -202,6 +226,7 @@ final class ReportNetworkConversionController extends Controller
                 channel: $validated['channel'] ?? null,
                 device: $validated['device'] ?? null,
                 occurredAt: $occurredAt,
+                externalCommission: $externalCommission,
             );
         } catch (AffiliateProfileRequired $exception) {
             return response()->json([

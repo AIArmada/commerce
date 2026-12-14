@@ -73,6 +73,7 @@ describe('attribution decision', function (): void {
         $this->site = AffiliateSite::factory()->verified()->create();
         $this->offer = AffiliateOffer::factory()->published()->forSite($this->site)->create();
         $this->affiliate = createTestAffiliate();
+        manageNetworkOffer($this->offer, $this->affiliate);
         $this->link = AffiliateOfferLink::factory()
             ->forOffer($this->offer)
             ->forAffiliateId((string) $this->affiliate->getKey())
@@ -416,6 +417,7 @@ describe('attribution decision', function (): void {
                     'domain' => 'owner-finalizer-' . $winner . '.example',
                 ]);
                 $offer = AffiliateOffer::factory()->published()->forSite($site)->create();
+                manageNetworkOffer($offer, $affiliate);
                 $link = AffiliateOfferLink::factory()
                     ->forOffer($offer)
                     ->forAffiliateId((string) $affiliate->getKey())

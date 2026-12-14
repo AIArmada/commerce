@@ -581,3 +581,32 @@ function forget_filament_notifications(): void
     $mailbox->flush();
     $mailbox->pull();
 }
+
+function externalNetworkCommission(string $offerId, string $reference, int $commissionMinor, string $currency, string $eventType = 'purchase'): \AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome
+{
+    $offer = \AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer::query()->withoutGlobalScopes()->findOrFail($offerId);
+
+    return new \AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome((string) $offer->site_id, $reference, $eventType, $commissionMinor, $currency, 'EVID-' . substr(hash('sha256', $reference . ':' . $eventType), 0, 32));
+}
+
+function manageNetworkOffer(\AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer $offer, Affiliate $affiliate): void
+{
+    $program = \AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram::create([
+        'name' => 'Managed test program',
+        'status' => \AIArmada\Affiliates\Enums\ProgramStatus::Active,
+        'commission_type' => \AIArmada\Affiliates\Enums\CommissionType::Percentage,
+        'default_commission_rate_basis_points' => 1000,
+        'currency' => 'MYR',
+        'requires_approval' => false,
+    ]);
+
+    \AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership::create([
+        'program_id' => $program->getKey(),
+        'affiliate_id' => $affiliate->getKey(),
+        'status' => \AIArmada\Affiliates\Enums\MembershipStatus::Approved,
+        'applied_at' => now()->subMinutes(2),
+        'approved_at' => now()->subMinute(),
+    ]);
+
+    $offer->update(['managed_program_id' => $program->getKey(), 'currency' => 'MYR']);
+}

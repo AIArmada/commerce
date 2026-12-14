@@ -311,6 +311,7 @@ describe('Network seam', function (): void {
             revenueMinor: 89900,
             currency: 'MYR',
             externalReference: 'ORDER-1',
+            externalCommission: externalNetworkCommission((string) $offer->id, 'ORDER-1', 13485, 'MYR'),
             linkId: (string) $link->id,
         );
 
@@ -343,6 +344,7 @@ describe('Network seam', function (): void {
             revenueMinor: 99999,
             currency: null,
             externalReference: 'ORDER-2',
+            externalCommission: externalNetworkCommission((string) $offer->id, 'ORDER-2', 2500, 'MYR'),
             linkId: (string) $link->id,
         );
 
@@ -374,6 +376,7 @@ describe('Network seam', function (): void {
             revenueMinor: 5000,
             currency: 'MYR',
             externalReference: 'ORDER-3',
+            externalCommission: externalNetworkCommission((string) $offer->id, 'ORDER-3', 750, 'MYR'),
             linkId: (string) $link->getKey(),
         );
 
@@ -398,6 +401,7 @@ describe('Network seam', function (): void {
             revenueMinor: 5000,
             currency: 'MYR',
             externalReference: 'ORDER-4',
+            externalCommission: externalNetworkCommission((string) $offer->id, 'ORDER-4', 750, 'MYR'),
             linkId: (string) $link->getKey(),
         );
 

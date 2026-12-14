@@ -56,7 +56,7 @@ beforeEach(function (): void {
         ->create(['currency' => 'USD']);
 });
 
-function recordBridgeConversion(AffiliateOfferLink $link, int $revenueMinor, string $currency, string $reference, string $eventType = 'purchase'): NetworkConversionLeg
+function recordBridgeConversion(AffiliateOfferLink $link, int $revenueMinor, string $currency, string $reference, string $eventType = 'purchase', ?int $commissionMinor = null): NetworkConversionLeg
 {
     return app(RecordNetworkConversion::class)->execute(
         offerId: (string) $link->offer_id,
@@ -64,6 +64,7 @@ function recordBridgeConversion(AffiliateOfferLink $link, int $revenueMinor, str
         revenueMinor: $revenueMinor,
         currency: $currency,
         externalReference: $reference,
+        externalCommission: externalNetworkCommission((string) $link->offer_id, $reference, $commissionMinor ?? (int) round($revenueMinor / 10), (string) $link->offer->currency, $eventType),
         eventType: $eventType,
         linkId: (string) $link->getKey(),
     );
@@ -109,7 +110,7 @@ describe('network ledger bridge', function (): void {
     test('posts fixed commissions from the offer terms', function (): void {
         $this->offer->forceFill(['rate_base_bp' => null, 'rate_fixed_minor' => 500])->save();
 
-        recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-ORDER-2');
+        recordBridgeConversion($this->link, 10000, 'USD', 'BRIDGE-ORDER-2', commissionMinor: 500);
 
         $conversion = AffiliateConversion::query()
             ->where('origin', 'marketplace')
@@ -165,6 +166,7 @@ describe('network ledger bridge', function (): void {
                 revenueMinor: 10000,
                 currency: 'USD',
                 externalReference: 'SAME-ORDER',
+                externalCommission: externalNetworkCommission((string) $offer->getKey(), 'SAME-ORDER', 1000, 'USD'),
                 couponCode: $coupon->code,
             );
         };
@@ -359,12 +361,12 @@ describe('network ledger bridge', function (): void {
     test('currency mismatch against offer pricing currency keeps commission at zero', function (): void {
         $this->link->update(['currency' => null]);
 
-        recordBridgeConversion($this->link, 10000, 'MYR', 'BRIDGE-FX-1');
+        recordBridgeConversion($this->link, 10000, 'MYR', 'BRIDGE-FX-1', commissionMinor: 0);
 
         $leg = NetworkConversionLeg::query()->where('external_reference', 'BRIDGE-FX-1')->firstOrFail();
 
         expect($leg->commission_minor)->toBe(0)
-            ->and($leg->commission_currency)->toBe('MYR')
+            ->and($leg->commission_currency)->toBe('USD')
             ->and($this->link->fresh()->revenue)->toBe(10000);
     });
 

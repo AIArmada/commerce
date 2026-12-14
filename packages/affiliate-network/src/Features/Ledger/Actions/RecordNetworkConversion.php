@@ -6,6 +6,7 @@ namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 
 use AIArmada\AffiliateNetwork\Contracts\AffiliateIdentityResolver;
 use AIArmada\AffiliateNetwork\Contracts\Fulfillment;
+use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Events\NetworkConversionRecorded;
 use AIArmada\AffiliateNetwork\Features\Attribution\Api\AttributionApi;
@@ -48,6 +49,7 @@ final class RecordNetworkConversion
         ?string $channel = null,
         ?string $device = null,
         ?CarbonImmutable $occurredAt = null,
+        ?ExternalCommissionOutcome $externalCommission = null,
     ): NetworkConversionLeg {
         if (mb_trim($externalReference) === '') {
             throw new InvalidArgumentException('Network conversions require a non-empty external reference.');
@@ -77,6 +79,7 @@ final class RecordNetworkConversion
             channel: $channel,
             device: $device,
             occurredAt: $occurredAt,
+            externalCommission: $externalCommission,
         ));
     }
 
@@ -102,6 +105,7 @@ final class RecordNetworkConversion
         ?string $channel,
         ?string $device,
         ?CarbonImmutable $occurredAt,
+        ?ExternalCommissionOutcome $externalCommission,
     ): NetworkConversionLeg {
         $leg = (new NetworkConversionLeg)->getConnection()->transaction(function () use (
             $offerId,
@@ -122,6 +126,7 @@ final class RecordNetworkConversion
             $channel,
             $device,
             $occurredAt,
+            $externalCommission,
         ): NetworkConversionLeg {
             $leg = $this->postConversionLeg->execute(
                 offerId: $offerId,
@@ -142,6 +147,7 @@ final class RecordNetworkConversion
                 subId3: $subId3,
                 metadata: $metadata,
                 occurredAt: $occurredAt,
+                externalCommission: $externalCommission,
             );
 
             if ($linkId !== null && $linkId !== '' && $leg->wasRecentlyCreated) {

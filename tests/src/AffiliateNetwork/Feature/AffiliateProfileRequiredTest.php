@@ -127,6 +127,7 @@ describe('affiliate profile requirement for network writes', function (): void {
                 revenueMinor: 1200,
                 currency: 'MYR',
                 externalReference: 'PROFILE-POSTED-LEG',
+                externalCommission: externalNetworkCommission((string) $offer->getKey(), 'PROFILE-POSTED-LEG', 120, 'MYR'),
                 linkId: (string) $link->getKey(),
             );
 

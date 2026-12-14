@@ -75,6 +75,12 @@ function bugFixReport(array $payload): JsonResponse
         'occurred_at' => CarbonImmutable::now()->toIso8601String(),
     ], $payload);
 
+    $payload += [
+        'commission_minor' => (int) round($payload['revenue_minor'] / 10),
+        'commission_currency' => 'MYR',
+        'commission_evidence_reference' => 'EVID-' . $payload['external_reference'],
+    ];
+
     return app()->call(ReportNetworkConversionController::class, [
         'request' => Request::create('/api/affiliate-network/conversions', 'POST', $payload, [], [], [
             'HTTP_AUTHORIZATION' => 'Bearer site-secret',
@@ -122,6 +128,7 @@ describe('bug fix regressions', function (): void {
             'link_code' => $link->link->slug,
             'external_reference' => 'PENDING-LEG-1',
             'revenue_minor' => 89900,
+            'commission_minor' => 13485,
             'currency' => 'MYR',
         ]);
 
@@ -265,13 +272,13 @@ describe('bug fix regressions', function (): void {
         $clickedAt = CarbonImmutable::now()->subMinute();
         $code = $link->link->slug;
 
-        $blocked = $gateway->report($code, 'SDK-BLOCKED', 10000, $clickedAt, $clickedAt->addMinute(), country: 'US', channel: 'social', device: 'mobile');
+        $blocked = $gateway->report($code, 'SDK-BLOCKED', 10000, $clickedAt, $clickedAt->addMinute(), country: 'US', channel: 'social', device: 'mobile', commissionMinor: 1000, commissionCurrency: 'MYR', commissionEvidenceReference: 'EVID-SDK-BLOCKED');
 
         expect($blocked->ok)->toBeFalse()
             ->and($blocked->status)->toBe(422)
             ->and(NetworkConversionLeg::query()->where('external_reference', 'SDK-BLOCKED')->exists())->toBeFalse();
 
-        $reported = $gateway->report($code, 'SDK-ORDER', 10000, $clickedAt, $clickedAt->addMinute(), currency: 'MYR', country: 'MY', channel: 'social', device: 'mobile');
+        $reported = $gateway->report($code, 'SDK-ORDER', 10000, $clickedAt, $clickedAt->addMinute(), currency: 'MYR', country: 'MY', channel: 'social', device: 'mobile', commissionMinor: 1000, commissionCurrency: 'MYR', commissionEvidenceReference: 'EVID-SDK-ORDER');
 
         expect($reported->ok)->toBeTrue()
             ->and($reported->decision)->toBe(['winner' => 'network', 'reason' => 'engine_unattributed'])

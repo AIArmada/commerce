@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace AIArmada\AffiliateNetwork\Features\Ledger\Actions;
 
 use AIArmada\AffiliateNetwork\Data\CommercialEventIdentity;
+use AIArmada\AffiliateNetwork\Data\ExternalCommissionOutcome;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Data\RestrictionContext;
 use AIArmada\AffiliateNetwork\Exceptions\RestrictionViolatedException;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\CatalogApi;
 use AIArmada\AffiliateNetwork\Features\Catalog\Api\OfferRecord;
-use AIArmada\AffiliateNetwork\Features\Enrollment\Api\DealRateOverride;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Api\EnrollmentApi;
 use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Sites\Api\SitesApi;
@@ -53,6 +53,7 @@ final class PostConversionLeg
         ?string $country = null,
         ?string $channel = null,
         ?string $device = null,
+        ?ExternalCommissionOutcome $externalCommission = null,
     ): NetworkConversionLeg {
         $reportedOccurrence = $occurredAt?->startOfSecond();
         $siteId ??= $this->catalog->findOfferUnscoped($offerId)?->siteId;
@@ -61,6 +62,8 @@ final class PostConversionLeg
             throw new InvalidArgumentException('A commercial conversion requires an existing merchant site.');
         }
 
+        $externalCommission?->assertEvent($siteId, $externalReference, $eventType);
+
         $idempotencyKey = CommercialEventIdentity::key($siteId, $externalReference, $eventType);
 
         $this->affiliateProfileGuard->assertCanWriteFor($affiliateId);
@@ -68,7 +71,7 @@ final class PostConversionLeg
         $existing = $this->findByIdempotencyKey($idempotencyKey);
 
         if ($existing instanceof NetworkConversionLeg) {
-            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence);
+            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission);
 
             return $existing;
         }
@@ -77,7 +80,7 @@ final class PostConversionLeg
         $connection = (new NetworkConversionLeg)->getConnection();
 
         try {
-            $leg = $connection->transaction(function () use ($affiliateId, $connection, $offerId, $idempotencyKey, $siteId, $revenueMinor, $currency, $externalReference, $eventType, $status, $linkId, $couponCode, $linkCode, $subId, $subId2, $subId3, $metadata, $occurredAt, $reportedOccurrence, $country, $channel, $device): NetworkConversionLeg {
+            $leg = $connection->transaction(function () use ($affiliateId, $connection, $offerId, $idempotencyKey, $siteId, $revenueMinor, $currency, $externalReference, $eventType, $status, $linkId, $couponCode, $linkCode, $subId, $subId2, $subId3, $metadata, $occurredAt, $reportedOccurrence, $country, $channel, $device, $externalCommission): NetworkConversionLeg {
                 $this->affiliateProfileGuard->lockForWrite($affiliateId, spl_object_id($connection));
                 $offer = $this->catalog->lockOfferUnscoped($offerId, spl_object_id($connection));
 
@@ -90,7 +93,7 @@ final class PostConversionLeg
                 $existing = $this->findByIdempotencyKey($idempotencyKey);
 
                 if ($existing instanceof NetworkConversionLeg) {
-                    $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence);
+                    $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission);
 
                     return $existing;
                 }
@@ -100,7 +103,13 @@ final class PostConversionLeg
                 $pricingCurrency = $this->pricingCurrency($offer, $site?->budgetCurrency);
                 $resolvedCurrency = mb_strtoupper((string) ($currency ?? $pricingCurrency ?? config('affiliate-network.currency.default', 'MYR')));
 
-                unset($metadata['managed_commission_schedule']);
+                unset($metadata['managed_commission_schedule'], $metadata['external_commission_outcome']);
+
+                if ($offer->managedProgramId !== null && $externalCommission !== null) {
+                    throw new InvalidArgumentException('Managed programs cannot accept externally supplied commission amounts.');
+                }
+
+                $tierRateBp = $tierMinVolume = null;
 
                 if ($status === LegStatus::Superseded) {
                     $commission = $feeBp = $fee = $payout = 0;
@@ -128,19 +137,28 @@ final class PostConversionLeg
                     $metadata['managed_commission_schedule'] = $allocation['schedule'];
                     $tierRateBp = $tierMinVolume = null;
                 } else {
-                    [$commission, $feeBp, $tierRateBp, $tierMinVolume] = $this->resolveCommission(
-                        $offer,
-                        $affiliateId,
-                        max(0, $revenueMinor),
-                        $resolvedCurrency,
-                        $pricingCurrency,
-                        $eventType,
-                        $occurredAt,
-                        $metadata,
-                    );
+                    if ($externalCommission === null && $status !== LegStatus::Provisional) {
+                        throw new InvalidArgumentException('External programs require an authoritative commission outcome.');
+                    }
 
+                    if ($externalCommission !== null) {
+                        if ($pricingCurrency !== null && $externalCommission->currency !== mb_strtoupper($pricingCurrency)) {
+                            throw new InvalidArgumentException('External commission currency must match the agreed commercial currency.');
+                        }
+
+                        $resolvedCurrency = $externalCommission->currency;
+                        $metadata['external_commission_outcome'] = $externalCommission->toArray();
+                    }
+
+                    $commission = $externalCommission?->commissionMinor ?? 0;
+                    $deal = $this->enrollments->activeDealFor($offerId, $affiliateId, $occurredAt);
+                    $feeBp = max(0, min(10000, $deal->networkFeeBp ?? $offer->networkFeeBp ?? (int) config('affiliate-network.fees.default_bp', 0)));
                     $fee = min($commission, (int) round($commission * $feeBp / 10000));
                     $payout = $commission - $fee;
+                }
+
+                if ($commission > 0 && $site?->budgetCurrency !== null && mb_strtoupper($site->budgetCurrency) !== $resolvedCurrency) {
+                    throw new InvalidArgumentException('Commission currency does not match merchant funding currency.');
                 }
 
                 [$effectiveStatus, $locksAt, $lockedAt] = $this->lockingWindow($status, $offer, $site?->defaultLockingDays, $occurredAt);
@@ -192,7 +210,7 @@ final class PostConversionLeg
                 throw $exception;
             }
 
-            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence);
+            $this->assertReplayMatches($existing, $affiliateId, $offerId, $siteId, $eventType, $revenueMinor, $currency, $linkId, $couponCode, $reportedOccurrence, $externalCommission);
 
             return $existing;
         }
@@ -200,7 +218,7 @@ final class PostConversionLeg
         return $leg;
     }
 
-    private function assertReplayMatches(NetworkConversionLeg $existing, string $affiliateId, string $offerId, ?string $siteId, string $eventType, int $revenueMinor, ?string $currency, ?string $linkId, ?string $couponCode, ?CarbonImmutable $reportedOccurrence): void
+    private function assertReplayMatches(NetworkConversionLeg $existing, string $affiliateId, string $offerId, ?string $siteId, string $eventType, int $revenueMinor, ?string $currency, ?string $linkId, ?string $couponCode, ?CarbonImmutable $reportedOccurrence, ?ExternalCommissionOutcome $externalCommission): void
     {
         if ($existing->affiliate_id !== $affiliateId
             || $existing->offer_id !== $offerId
@@ -209,6 +227,7 @@ final class PostConversionLeg
             || $existing->link_id !== $linkId
             || ($reportedOccurrence !== null && ! $existing->occurred_at->equalTo($reportedOccurrence))
             || $existing->coupon_code !== $couponCode
+            || ($existing->status !== LegStatus::Superseded && ($existing->metadata['external_commission_outcome'] ?? null) != $externalCommission?->toArray())
             || $existing->revenue_minor !== max(0, $revenueMinor)
             || $existing->revenue_currency !== ($currency === null ? null : mb_strtoupper($currency))) {
             throw new InvalidArgumentException('Conversion idempotency key is already bound to different terms.');
@@ -242,206 +261,6 @@ final class PostConversionLeg
         if ($reason !== null) {
             throw RestrictionViolatedException::forOffer($offer->id, $reason);
         }
-    }
-
-    /**
-     * @param  array<string, mixed>  $metadata
-     * @return array{int, int, int|null, int|null} commission, fee bp, tier rate, tier floor
-     */
-    private function resolveCommission(
-        ?OfferRecord $offer,
-        string $affiliateId,
-        int $revenueMinor,
-        string $currency,
-        ?string $pricingCurrency,
-        string $eventType,
-        CarbonImmutable $occurredAt,
-        array &$metadata,
-    ): array {
-        $defaultFeeBp = max(0, (int) config('affiliate-network.fees.default_bp', 0));
-
-        if ($offer === null) {
-            return [0, $defaultFeeBp, null, null];
-        }
-
-        if ($pricingCurrency !== null && mb_strtoupper($pricingCurrency) !== mb_strtoupper($currency)) {
-            return [0, max(0, (int) ($offer->networkFeeBp ?? $defaultFeeBp)), null, null];
-        }
-
-        $offerFeeBp = $offer->networkFeeBp !== null ? max(0, (int) $offer->networkFeeBp) : $defaultFeeBp;
-
-        $deal = $this->enrollments->activeDealFor($offer->id, $affiliateId, $occurredAt);
-
-        if ($deal instanceof DealRateOverride) {
-            $feeBp = $deal->networkFeeBp !== null ? max(0, (int) $deal->networkFeeBp) : $offerFeeBp;
-
-            if ($deal->rateFixedMinor !== null) {
-                return $this->applyPromotion(max(0, (int) $deal->rateFixedMinor), $revenueMinor, $offer, $occurredAt, $feeBp, null, null, $metadata);
-            }
-
-            $tier = $this->matchingTier($deal->volumeTiers, $offer->id, $affiliateId, $revenueMinor, $currency);
-
-            if ($tier !== null) {
-                return $this->applyPromotion(
-                    (int) round($revenueMinor * $tier['rate_bp'] / 10000),
-                    $revenueMinor,
-                    $offer,
-                    $occurredAt,
-                    $feeBp,
-                    $tier['rate_bp'],
-                    $tier['min_volume_minor'],
-                    $metadata,
-                );
-            }
-
-            if ($deal->rateBaseBp !== null) {
-                return $this->applyPromotion(
-                    (int) round($revenueMinor * (int) $deal->rateBaseBp / 10000),
-                    $revenueMinor,
-                    $offer,
-                    $occurredAt,
-                    $feeBp,
-                    null,
-                    null,
-                    $metadata,
-                );
-            }
-        }
-
-        $eventRate = is_array($offer->eventRates) ? ($offer->eventRates[$eventType] ?? null) : null;
-
-        if (is_array($eventRate)) {
-            $fixed = isset($eventRate['rate_fixed_minor']) && is_numeric($eventRate['rate_fixed_minor'])
-                ? (int) $eventRate['rate_fixed_minor']
-                : null;
-            $baseBp = isset($eventRate['rate_base_bp']) && is_numeric($eventRate['rate_base_bp'])
-                ? (int) $eventRate['rate_base_bp']
-                : null;
-
-            if ($fixed !== null) {
-                return [max(0, $fixed), $offerFeeBp, null, null];
-            }
-
-            if ($baseBp !== null) {
-                return [(int) round($revenueMinor * $baseBp / 10000), $offerFeeBp, null, null];
-            }
-        }
-
-        if ($offer->rateFixedMinor !== null) {
-            $commission = max(0, (int) $offer->rateFixedMinor);
-        } else {
-            $tier = $this->matchingTier($offer->volumeTiers, $offer->id, $affiliateId, $revenueMinor, $currency);
-
-            if ($tier !== null) {
-                return $this->applyPromotion(
-                    (int) round($revenueMinor * $tier['rate_bp'] / 10000),
-                    $revenueMinor,
-                    $offer,
-                    $occurredAt,
-                    $offerFeeBp,
-                    $tier['rate_bp'],
-                    $tier['min_volume_minor'],
-                    $metadata,
-                );
-            }
-
-            if ($offer->rateBaseBp === null) {
-                return [0, $offerFeeBp, null, null];
-            }
-
-            $commission = (int) round($revenueMinor * (int) $offer->rateBaseBp / 10000);
-        }
-
-        return $this->applyPromotion($commission, $revenueMinor, $offer, $occurredAt, $offerFeeBp, null, null, $metadata);
-    }
-
-    /**
-     * @param  array<string, mixed>  $metadata
-     * @return array{int, int, int|null, int|null}
-     */
-    private function applyPromotion(
-        int $commission,
-        int $revenueMinor,
-        OfferRecord $offer,
-        CarbonImmutable $occurredAt,
-        int $feeBp,
-        ?int $tierRateBp,
-        ?int $tierMinVolume,
-        array &$metadata,
-    ): array {
-        $promotion = $this->catalog->evaluateActivePromotion($offer, $occurredAt);
-
-        if ($promotion === null) {
-            return [$commission, $feeBp, $tierRateBp, $tierMinVolume];
-        }
-
-        if (isset($promotion['override_rate_bp']) && is_numeric($promotion['override_rate_bp'])) {
-            $commission = (int) round($revenueMinor * ((int) $promotion['override_rate_bp'] / 10000));
-        } elseif (isset($promotion['bonus_rate_bp']) && is_numeric($promotion['bonus_rate_bp'])) {
-            $commission += (int) round($revenueMinor * ((int) $promotion['bonus_rate_bp'] / 10000));
-        } elseif (isset($promotion['bonus_fixed_minor']) && is_numeric($promotion['bonus_fixed_minor'])) {
-            $commission += max(0, (int) $promotion['bonus_fixed_minor']);
-        } elseif (isset($promotion['multiplier']) && is_numeric($promotion['multiplier'])) {
-            $commission = (int) round($commission * (float) $promotion['multiplier']);
-        }
-
-        $promotionId = $promotion['id'] ?? $promotion['promotion_id'] ?? null;
-
-        if (is_string($promotionId) && $promotionId !== '') {
-            $metadata['applied_promotion_id'] = $promotionId;
-        }
-
-        return [max(0, $commission), $feeBp, $tierRateBp, $tierMinVolume];
-    }
-
-    /**
-     * @param  array<int, mixed>|null  $tiers
-     * @return array{rate_bp: int, min_volume_minor: int}|null
-     */
-    private function matchingTier(
-        ?array $tiers,
-        string $offerId,
-        string $affiliateId,
-        int $revenueMinor,
-        string $currency,
-    ): ?array {
-        if (! is_array($tiers) || $tiers === []) {
-            return null;
-        }
-
-        $cumulative = (int) NetworkConversionLeg::query()
-            ->withoutGlobalScopes()
-            ->where('offer_id', $offerId)
-            ->where('affiliate_id', $affiliateId)
-            ->whereIn('status', [LegStatus::Posted, LegStatus::Reversed])
-            ->where('commission_currency', $currency)
-            ->sum('revenue_minor') + $revenueMinor;
-
-        $match = null;
-
-        foreach ($tiers as $tier) {
-            if (! is_array($tier)) {
-                continue;
-            }
-
-            $tierCurrency = isset($tier['currency']) ? mb_strtoupper((string) $tier['currency']) : $currency;
-
-            if ($tierCurrency !== $currency) {
-                continue;
-            }
-
-            $floor = (int) ($tier['min_volume_minor'] ?? 0);
-
-            if ($cumulative < $floor) {
-                continue;
-            }
-
-            if ($match === null || $floor > $match['min_volume_minor']) {
-                $match = ['rate_bp' => (int) ($tier['rate_bp'] ?? 0), 'min_volume_minor' => $floor];
-            }
-        }
-
-        return $match;
     }
 
     /**

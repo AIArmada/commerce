@@ -60,6 +60,7 @@ describe('fulfillment', function (): void {
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'FUL-1',
+            externalCommission: externalNetworkCommission((string) $link->offer_id, 'FUL-1', 1000, 'MYR'),
         );
 
         app()->instance(Fulfillment::class, new HostManualFulfillmentDriver);
@@ -86,6 +87,7 @@ describe('fulfillment', function (): void {
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'FUL-HOST-1',
+            externalCommission: externalNetworkCommission((string) $link->offer_id, 'FUL-HOST-1', 1000, 'MYR'),
         );
 
         expect(app(Fulfillment::class)->fulfillsAutomatically())->toBeFalse()
@@ -107,6 +109,7 @@ describe('fulfillment', function (): void {
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'FUL-HOST-GUARD',
+            externalCommission: externalNetworkCommission((string) $link->offer_id, 'FUL-HOST-GUARD', 1000, 'MYR'),
         );
 
         expect(fn () => $host->fulfill($posted->toSnapshot()))->toThrow(InvalidArgumentException::class);
@@ -117,6 +120,7 @@ describe('fulfillment', function (): void {
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'FUL-HOST-PROVISIONAL',
+            externalCommission: externalNetworkCommission((string) $link->offer_id, 'FUL-HOST-PROVISIONAL', 1000, 'MYR'),
             status: LegStatus::Provisional,
         );
 
@@ -133,6 +137,7 @@ describe('fulfillment', function (): void {
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'FUL-2',
+            externalCommission: externalNetworkCommission((string) $link->offer_id, 'FUL-2', 1000, 'MYR'),
         );
 
         $result = app(Fulfillment::class)->fulfill($leg->toSnapshot());
@@ -221,6 +226,7 @@ test('does not acknowledge fulfillment when its receipt cannot be persisted', fu
         revenueMinor: 10000,
         currency: 'MYR',
         externalReference: 'FUL-VETO',
+        externalCommission: externalNetworkCommission((string) $link->offer_id, 'FUL-VETO', 1000, 'MYR'),
     );
     app()->instance(Fulfillment::class, new HostManualFulfillmentDriver);
     NetworkConversionLeg::saving(static fn (): bool => false);

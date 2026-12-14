@@ -62,6 +62,9 @@ function reportForVoid(AffiliateOfferLink $link, string $reference, ?CarbonImmut
         'link_code' => $link->link->slug,
         'external_reference' => $reference,
         'revenue_minor' => 89900,
+        'commission_minor' => 13485,
+        'commission_currency' => 'MYR',
+        'commission_evidence_reference' => 'EVID-' . $reference,
         'currency' => 'MYR',
         'engine_touch_at' => $engineTouchAt?->toIso8601String(),
         'network_clicked_at' => $clickedAt->toIso8601String(),
@@ -140,6 +143,7 @@ function postVoidOwnedLeg(AffiliateOfferLink $link, User $creatorOwner, string $
         revenueMinor: 89900,
         currency: 'MYR',
         externalReference: $reference,
+        externalCommission: externalNetworkCommission((string) $link->offer_id, $reference, 13485, 'MYR'),
         linkId: (string) $link->getKey(),
     ));
 }
@@ -248,6 +252,7 @@ describe('VoidNetworkConversionController', function (): void {
             revenueMinor: 89900,
             currency: 'MYR',
             externalReference: 'ORDER-PROVISIONAL',
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), 'ORDER-PROVISIONAL', 13485, 'MYR'),
             status: LegStatus::Provisional,
             linkId: (string) $link->getKey(),
         );

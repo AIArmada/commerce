@@ -82,6 +82,7 @@ describe('network notifications', function (): void {
             revenueMinor: 10000,
             currency: 'MYR',
             externalReference: 'NOTIFY-NET-1',
+            externalCommission: externalNetworkCommission((string) $offer->getKey(), 'NOTIFY-NET-1', 1000, 'MYR'),
             linkId: (string) $link->getKey(),
         );
 

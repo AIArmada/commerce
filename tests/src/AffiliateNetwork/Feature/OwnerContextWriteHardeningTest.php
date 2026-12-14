@@ -70,6 +70,7 @@ function writeOwnerLeg(AffiliateOffer $offer, Affiliate $affiliate, string $refe
         revenueMinor: 10000,
         currency: 'MYR',
         externalReference: $reference,
+        externalCommission: externalNetworkCommission((string) $offer->getKey(), $reference, 1000, 'MYR'),
         linkId: $extra['link_id'] ?? null,
         linkCode: $extra['link_code'] ?? null,
         status: $extra['status'] ?? LegStatus::Posted,
