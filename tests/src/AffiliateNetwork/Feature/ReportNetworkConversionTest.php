@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\AffiliateNetwork\Data\LegStatus;
 use AIArmada\AffiliateNetwork\Features\Attribution\Actions\AssignOfferCoupon;
+use AIArmada\AffiliateNetwork\Features\Attribution\Actions\CreateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\EntryPoints\Http\Controllers\ReportNetworkConversionController;
@@ -13,12 +14,9 @@ use AIArmada\AffiliateNetwork\Features\Ledger\Models\NetworkConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Queries\CreatorCommercialSummaryQuery;
 use AIArmada\AffiliateNetwork\Features\Sites\Models\AffiliateSite;
 use AIArmada\AffiliateNetwork\Platform\AttributionCookie;
-use AIArmada\Affiliates\Enums\CommissionType;
-use AIArmada\Affiliates\Enums\ProgramStatus;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionDecision;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
-use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Commerce\Tests\Fixtures\Models\User;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Orders\Events\CommissionAttributionRequired;
@@ -203,8 +201,10 @@ describe('ReportNetworkConversionController', function (): void {
 
     test('checkout-created leg duplicate postback returns the finalized decision', function (): void {
         config(['affiliate-network.checkout.enabled' => true]);
-        [, $offer, $affiliate, $link] = postbackFixtures('checkout-leg-duplicate.example');
+        [, $offer, $affiliate] = postbackFixtures('checkout-leg-duplicate.example');
+        $offer->update(['requires_approval' => false]);
         manageNetworkOffer($offer, $affiliate);
+        $link = app(CreateOfferLink::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey());
         $clickedAt = CarbonImmutable::now()->subMinutes(3);
         $externalReference = 'CHECKOUT-LEG-DUPLICATE';
         $snapshot = [
@@ -312,15 +312,10 @@ describe('ReportNetworkConversionController', function (): void {
     });
 
     test('managed program uses the Affiliates decision instead of a merchant asserted winner', function (): void {
-        [, $offer, , $link] = postbackFixtures('managed-decision.example');
-        $program = AffiliateProgram::create([
-            'name' => 'Managed attribution program',
-            'status' => ProgramStatus::Active,
-            'commission_type' => CommissionType::Percentage,
-            'default_commission_rate_basis_points' => 1500,
-            'currency' => 'MYR',
-        ]);
-        $offer->update(['managed_program_id' => $program->id]);
+        [, $offer, $affiliate] = postbackFixtures('managed-decision.example');
+        $offer->update(['requires_approval' => false]);
+        manageNetworkOffer($offer, $affiliate);
+        $link = app(CreateOfferLink::class)->execute((string) $offer->getKey(), (string) $affiliate->getKey());
         $touch = CarbonImmutable::now()->subMinute()->toIso8601String();
 
         $response = reportConversion([
