@@ -694,3 +694,37 @@ test('completion refuses a reservation whose operation no longer points to its p
         ->and($payout->fresh()->status->equals(PendingPayout::class))->toBeTrue()
         ->and($conversion->fresh()->status->equals(ApprovedConversion::class))->toBeTrue();
 });
+
+
+test('a cancelled payout reservation write rolls back the operation and funds and can retry', function (string $stage): void {
+    $affiliate = createCompletionGuardAffiliate();
+    $conversion = recordCompletionGuardConversion($affiliate);
+    $balance = AffiliateBalance::query()->where('affiliate_id', $affiliate->id)->where('currency', 'USD')->firstOrFail();
+    $veto = true;
+
+    AffiliatePayoutOperation::saving(static function (AffiliatePayoutOperation $candidate) use ($stage, &$veto): bool {
+        return ! ($veto && (($stage === 'operation' && ! $candidate->exists)
+            || ($stage === 'reservation' && $candidate->exists && $candidate->isDirty('affiliate_payout_id'))));
+    });
+    AffiliatePayout::creating(static function () use ($stage, &$veto): bool {
+        return ! ($veto && $stage === 'payout');
+    });
+    AffiliateBalance::saving(static function (AffiliateBalance $candidate) use ($stage, &$veto): bool {
+        return ! ($veto && $stage === 'balance' && $candidate->isDirty('payout_sequence'));
+    });
+
+    expect(fn () => app(CreatePayout::class)->handle([$conversion->id]))
+        ->toThrow(LogicException::class, 'cancelled')
+        ->and(AffiliatePayout::query()->count())->toBe(0)
+        ->and(AffiliatePayoutOperation::query()->count())->toBe(0)
+        ->and($conversion->fresh()->affiliate_payout_id)->toBeNull()
+        ->and($balance->fresh()->available_minor)->toBe(5000)
+        ->and($balance->fresh()->payout_sequence)->toBe(0);
+
+    $veto = false;
+    $payout = app(CreatePayout::class)->handle([$conversion->id]);
+
+    expect($conversion->fresh()->affiliate_payout_id)->toBe($payout->id)
+        ->and($balance->fresh()->available_minor)->toBe(0)
+        ->and($balance->fresh()->payout_sequence)->toBe(1);
+})->with(['operation', 'payout', 'balance', 'reservation']);

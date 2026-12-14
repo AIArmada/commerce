@@ -146,7 +146,9 @@ final readonly class CreatePayout
                     'lease_expires_at' => CarbonImmutable::now()->addMinutes(5),
                 ]);
                 $operation->forceFill(['owner_type' => $ownerType, 'owner_id' => $ownerId]);
-                $operation->save();
+                if (! $operation->save()) {
+                    throw new LogicException('Payout operation persistence was cancelled.');
+                }
 
                 $payout = new AffiliatePayout([
                     'affiliate_payout_operation_id' => $operation->id,
@@ -162,7 +164,9 @@ final readonly class CreatePayout
                     'paid_at' => $attributes['paid_at'] ?? null,
                 ]);
                 $payout->forceFill(['owner_type' => $ownerType, 'owner_id' => $ownerId]);
-                $payout->save();
+                if (! $payout->save()) {
+                    throw new LogicException('Payout persistence was cancelled.');
+                }
 
                 $this->reservation->reserve(
                     $balance->id,
@@ -174,10 +178,12 @@ final readonly class CreatePayout
                     $conversionIds,
                 );
 
-                $operation->forceFill([
+                if (! $operation->forceFill([
                     'affiliate_payout_id' => $payout->id,
                     'status' => 'reserved',
-                ])->save();
+                ])->save()) {
+                    throw new LogicException('Payout reservation persistence was cancelled.');
+                }
 
                 return $payout;
             });

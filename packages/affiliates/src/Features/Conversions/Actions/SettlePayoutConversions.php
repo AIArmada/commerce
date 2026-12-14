@@ -107,7 +107,9 @@ final readonly class SettlePayoutConversions implements PayoutConversionSettleme
                 throw new PayoutCompletionBlockedException('Payout release refused: reserved balance is missing.');
             }
 
-            $balance->increment('available_minor', $operation->amountMinor);
+            if ($balance->increment('available_minor', $operation->amountMinor) !== 1) {
+                throw new PayoutCompletionBlockedException('Payout release refused: balance persistence was cancelled.');
+            }
         }
 
         if ($approved->update(['affiliate_payout_id' => null]) !== $expected) {

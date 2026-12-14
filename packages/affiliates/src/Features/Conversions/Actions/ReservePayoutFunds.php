@@ -58,9 +58,11 @@ final readonly class ReservePayoutFunds implements PayoutReservation
             throw new InvalidArgumentException('Payout reservation does not match the linked commission amount.');
         }
 
-        $balance->forceFill([
+        if (! $balance->forceFill([
             'available_minor' => $balance->available_minor - $amountMinor,
             'payout_sequence' => $sequence,
-        ])->save();
+        ])->save()) {
+            throw new LogicException('Payout balance reservation was cancelled.');
+        }
     }
 }
