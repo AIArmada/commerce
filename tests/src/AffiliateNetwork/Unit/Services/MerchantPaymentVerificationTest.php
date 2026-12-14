@@ -275,3 +275,28 @@ test('authorized credit allocation rejects cross merchant and currency and rolls
         ->and($credit->fresh()->availableCreditMinor())->toBe(0)
         ->and($action->execute($credit->id, $statement->id, 1000, 'FULL-CREDIT')->status)->toBe(SettlementStatus::CreditSettled);
 });
+
+test('credit authorization is outside allocation locks and cannot authorize changed statement terms', function (): void {
+    $credit = MerchantStatement::factory()->issued()->create(['commission_minor' => -1000]);
+    $statement = MerchantStatement::factory()->issued()->create(['site_id' => $credit->site_id, 'commission_minor' => 1000]);
+    $baseline = DB::transactionLevel();
+
+    app()->instance(MerchantCreditAuthorization::class, new class($baseline) implements MerchantCreditAuthorization
+    {
+        public function __construct(private readonly int $baseline) {}
+
+        public function authorize(MerchantStatementSummary $credit, MerchantStatementSummary $statement, int $amountMinor, string $reference): bool
+        {
+            expect(DB::transactionLevel())->toBe($this->baseline);
+            MerchantStatement::query()->whereKey($statement->id)->update(['commission_minor' => 1200]);
+
+            return true;
+        }
+    });
+
+    expect(fn () => app(AllocateMerchantCredit::class)->execute($credit->id, $statement->id, 400, 'STALE-AUTH'))
+        ->toThrow(InvalidArgumentException::class, 'no longer matches')
+        ->and(MerchantCreditAllocation::query()->count())->toBe(0)
+        ->and($credit->fresh()->credit_allocated_minor)->toBe(0)
+        ->and($statement->fresh()->credit_applied_minor)->toBe(0);
+});

@@ -36,16 +36,24 @@ final readonly class AllocateMerchantCredit
         $statement = $this->findStatement($statementId);
         $existing = MerchantCreditAllocation::query()->withoutOwnerScope()->where('reference', $reference)->first();
 
+        $creditPreview = $credit->toSummary();
+        $statementPreview = $statement->toSummary();
+        $creditOwner = [$credit->owner_type, $credit->owner_id];
+        $statementOwner = [$statement->owner_type, $statement->owner_id];
+        $authorized = false;
+
         if ($existing === null) {
             $this->assertTerms($credit, $statement);
 
-            if ($this->authorization?->authorize($credit->toSummary(), $statement->toSummary(), $amountMinor, $reference) !== true) {
+            if ($this->authorization?->authorize($creditPreview, $statementPreview, $amountMinor, $reference) !== true) {
                 throw new InvalidArgumentException('Merchant credit allocation requires independent authorization.');
             }
+
+            $authorized = true;
         }
 
         try {
-            return $connection->transaction(function () use ($creditId, $statementId, $amountMinor, $reference): MerchantStatement {
+            return $connection->transaction(function () use ($creditId, $statementId, $amountMinor, $reference, $authorized, $creditPreview, $statementPreview, $creditOwner, $statementOwner): MerchantStatement {
                 $ids = [$creditId, $statementId];
                 sort($ids, SORT_STRING);
                 $locked = [];
@@ -70,6 +78,12 @@ final readonly class AllocateMerchantCredit
                 }
 
                 $this->assertTerms($credit, $statement);
+
+                if (! $authorized || $credit->toSummary() != $creditPreview || $statement->toSummary() != $statementPreview
+                    || [$credit->owner_type, $credit->owner_id] !== $creditOwner
+                    || [$statement->owner_type, $statement->owner_id] !== $statementOwner) {
+                    throw new InvalidArgumentException('Merchant credit authorization no longer matches the locked statements.');
+                }
 
                 if ($credit->verifiedCreditTotal(asSource: true) !== $credit->credit_allocated_minor
                     || $statement->verifiedCreditTotal() !== $statement->credit_applied_minor
