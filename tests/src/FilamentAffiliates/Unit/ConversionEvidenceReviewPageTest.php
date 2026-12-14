@@ -86,7 +86,13 @@ it('renders and rehydrates the operator workflow without switching the active sc
     $deadlines->shouldReceive('appealDeadline')->once()->andReturn($deadline);
     app()->instance(ConversionEvidenceClaimDeadlines::class, $deadlines);
 
-    OwnerContext::withOwner(null, function () use (&$actor, $deadline): void {
+    config()->set('affiliates.owner.enabled', true);
+    config()->set('affiliates.owner.include_global', false);
+
+    $owner = OwnerContext::resolve();
+    expect($owner)->not->toBeNull();
+
+    OwnerContext::withOwner($owner, function () use (&$actor, $deadline): void {
         $claims = app(ConversionEvidenceClaims::class);
         $claim = $claims->submit('merchant-1', 'rendered-invoice', 'service_paid', 5000, 'MYR', 'receipt-1', 'submission-1', $deadline);
 
@@ -99,6 +105,7 @@ it('renders and rehydrates the operator workflow without switching the active sc
             ->set('scopeReference', 'merchant-1')
             ->call('loadScope')
             ->assertHasNoErrors()
+            ->assertSet('activeScope', 'merchant-1')
             ->assertSee('rendered-invoice')
             ->call('selectClaim', $claim->id)
             ->assertSee('Immutable claim history')
