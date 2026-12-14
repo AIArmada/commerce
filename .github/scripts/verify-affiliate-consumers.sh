@@ -158,6 +158,9 @@ PHP
       mkdir -p config
       printf '%s\n' '<?php return ["integrations" => ["affiliates" => ["enabled" => true]]];' > config/affiliate-network.php
       php affiliate-proof.php --enabled
+      if [[ "$mode" == both ]]; then
+        bash "$GITHUB_WORKSPACE/.github/scripts/verify-affiliate-managed-runtime.sh"
+      fi
     fi
   ) 2>&1 | tee "$evidence_dir/consumer-$mode.txt"
   status=$?
