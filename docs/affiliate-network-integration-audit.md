@@ -541,3 +541,21 @@ Explicit independent statement credit allocation is implemented, pending exact-h
 - `660a238c`: correct Pint blank-line diagnostic in fulfillment rollback regression. PHPStan and Rector had passed in run 49303620734; Pint failed before this correction. 
 
 Implementation checkpoint `660a238c3a0b82737903d3eb9a736833dcbfdcda`. Run 49302719718 on `f2aee84b` passed static analysis, Dune standalone/integration, independent consumer proof, PDF, Signals panel, geography seed and workflow validation; remaining jobs cancelled on supersession. Exact-head runtime acceptance still required. Next coordinated cutover: explicit approved payer identity from posting authority, immutable payer field on native conversion and all adjustments, balance keyed by affiliate/payer/currency, payer-aware balance readers and manual/scheduled selection, operation and payout reservation/release/settlement, provider routing and reconciliation; no derived payer from creator/merchant/source. Remaining all-ingress arbitration, independently verified creator settlement, full acceptance and RIZQ adoption; Q09/Q10 actual approvals outstanding.
+
+
+### 2026-12-14: payer-isolated accounting and standalone creator cash evidence
+
+Implementation candidate: `aac0b971e6edac34a74cca1d26599b3b9c81254a` (PR #130).
+
+- `316e9f8c`: strict credit authorization snapshot comparison.
+- `9fb99c9a`: immutable independently verified host-manual creator cash receipts, bounded partial receipts, original payer consistency, unique provider transaction identity, merchant cash gating, historical reversal handling and distinct commercial reporting; never equate a handoff with cash payment.
+- `524c139f`, `025218da`, `dd68e273`, `e4474019`: explicit payer authority; immutable payer reference on native conversion/balance/payout/operation; payer/currency balance partition, scoped selection/reservation/release/completion and reconciliation. Corrections and upline allocations inherit the persisted source obligation's payer. No inferred payer or implicit production default.
+- `8ed210df`: host-approved payer-specific provider routing, immutable operation routing fingerprint, refuse route drift, exact reversal route.
+- `5d9616f4`, `6a0e4fd2`: consumer API/UI cutover and multi-payer regression tests; missing payer rejected, mixed-payer batch rejected, same-currency balances independently reserved/released.
+- `77ce97f8`, `aac0b971`: Pint and fixture repairs; real persisted upline base obligations, explicit fixture payer, native model events preserved.
+
+Exact candidate [CI 49310927734](https://github.com/AIArmada/commerce/actions/runs/49310927734): 22 successes including aggregate CI, 2 optional skips, zero failures. All eight Pest shards, static analysis, PostgreSQL spatial/concurrency, both Signals capacity gates, Dune and independent affiliate consumer proof pass. Earlier run 49306051113 failed the existing Signals p95 threshold (136.439 ms versus 100 ms); threshold unchanged; current candidate passes.
+
+RIZQ consumer branch `refactor/native-affiliate-ownership` at `46df855c`: explicit Affiliates dependency, Composer-generated validated lock and exact candidate pin. Consumer integration run 49312232817 failed; application source migration and verification remain open. No merged release pin or production activation implied.
+
+Still open: independent native manual/external payout settlement evidence (distinct from verified standalone Network receipts), cross-authority all-ingress economic-event arbitration, RIZQ native identity/merchant/creator acceptance, real legal/provider approvals Q09 and deployed-data approvals Q10. These are not waived by green Commerce CI.
