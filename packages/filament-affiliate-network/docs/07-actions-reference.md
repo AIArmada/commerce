@@ -206,7 +206,7 @@ the same lifecycle actions as the statements resource:
 |---|---|---|
 | View | always | Link to `MerchantStatementResource` view page |
 | Issue | `draft` | `IssueMerchantStatement` |
-| Mark Paid | `draft`/`issued` | `MarkMerchantStatementPaid` with optional reference |
+| Mark Paid | `issued` | `MarkMerchantStatementPaid` with required reference |
 | Void | `draft`/`issued` | `VoidMerchantStatement` |
 
 ## CreatorPostbackResource (admin-only)
@@ -231,7 +231,7 @@ the result or a thrown exception into a Filament notification.
 | **Generate** (list header) | always | `GenerateMerchantStatement` for a chosen site/currency/period, inside the site owner context |
 | View | always | Infolist |
 | **Issue** | `draft` | `IssueMerchantStatement` (`issued_at`/`due_at`) |
-| **Mark Paid** | `draft`/`issued` | `MarkMerchantStatementPaid` with optional reference |
+| **Mark Paid** | `issued` | `MarkMerchantStatementPaid` with required reference |
 | **Void** | `draft`/`issued` | `VoidMerchantStatement` (detaches legs) |
 
 ```php
@@ -249,7 +249,7 @@ Action::make('mark_paid')
     ->visible(fn ($record): bool => in_array($record->status, [SettlementStatus::Draft, SettlementStatus::Issued], true))
     ->action(fn ($record, array $data) => app(MarkMerchantStatementPaid::class)->execute(
         (string) $record->getKey(),
-        $data['payment_reference'] ?? null,
+        $data['payment_reference'],
     ));
 
 Action::make('void')

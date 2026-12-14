@@ -23,8 +23,14 @@ final class MarkMerchantStatementPaid
         private readonly FulfillConversionLeg $fulfillConversionLeg,
     ) {}
 
-    public function execute(string $statementId, ?string $paymentReference = null): MerchantStatement
+    public function execute(string $statementId, string $paymentReference): MerchantStatement
     {
+        $paymentReference = mb_trim($paymentReference);
+
+        if ($paymentReference === '' || mb_strlen($paymentReference) > 255) {
+            throw new InvalidArgumentException('A nonempty payment reference of at most 255 characters is required.');
+        }
+
         $connection = (new MerchantStatement)->getConnection();
 
         if ($connection !== (new NetworkConversionLeg)->getConnection()) {
@@ -36,12 +42,16 @@ final class MarkMerchantStatementPaid
                 ? OwnerWriteGuard::findOrFailForOwner(MerchantStatement::class, $statementId, lockForUpdate: true)
                 : MerchantStatement::query()->whereKey($statementId)->lockForUpdate()->firstOrFail();
 
-            if ($statement->status === SettlementStatus::Void) {
-                throw new InvalidArgumentException('Void statements cannot be marked paid.');
+            if ($statement->status === SettlementStatus::Paid) {
+                if ($statement->payment_reference !== $paymentReference) {
+                    throw new InvalidArgumentException('Payment reference conflicts with the recorded settlement.');
+                }
+
+                return $statement;
             }
 
-            if ($statement->status === SettlementStatus::Paid) {
-                return $statement;
+            if ($statement->status !== SettlementStatus::Issued) {
+                throw new InvalidArgumentException('Only issued statements can be marked paid.');
             }
 
             $statement->forceFill([

@@ -111,17 +111,17 @@ final class MerchantStatementsTable
                     ->label('Mark Paid')
                     ->icon('heroicon-o-banknotes')
                     ->color('success')
-                    ->visible(fn (MerchantStatement $record): bool => in_array($record->status, [SettlementStatus::Draft, SettlementStatus::Issued], true))
+                    ->visible(fn (MerchantStatement $record): bool => $record->status === SettlementStatus::Issued)
                     ->form([
                         TextInput::make('payment_reference')
                             ->label('Payment reference')
                             ->maxLength(255)
-                            ->nullable(),
+                            ->required(),
                     ])
                     ->action(function (MerchantStatement $record, array $data): void {
                         $reference = is_string($data['payment_reference'] ?? null) && $data['payment_reference'] !== ''
                             ? $data['payment_reference']
-                            : null;
+                            : '';
 
                         app(MarkMerchantStatementPaid::class)->execute((string) $record->getKey(), $reference);
 

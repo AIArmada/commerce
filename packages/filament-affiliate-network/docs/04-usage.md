@@ -296,7 +296,7 @@ payout, period start/end, issued/due/paid.
 | **Generate** (header) | always | `GenerateMerchantStatement` for a chosen site/currency/period, inside the site's owner context |
 | View | always | Infolist |
 | **Issue** | `draft` | `IssueMerchantStatement` (`issued_at`/`due_at`) |
-| **Mark Paid** | `draft` or `issued` | `MarkMerchantStatementPaid` with optional payment reference (fulfils attached legs when the site requires settlement) |
+| **Mark Paid** | `issued` | `MarkMerchantStatementPaid` with required payment reference (fulfils attached legs when the site requires settlement) |
 | **Void** | `draft` or `issued` | `VoidMerchantStatement` (detaches legs) |
 
 ### Infolist

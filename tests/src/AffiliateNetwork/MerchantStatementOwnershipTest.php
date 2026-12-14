@@ -29,23 +29,25 @@ it('restricts merchant statement transitions to the actual statement owner', fun
     $statement = OwnerContext::withOwner($merchant, function () use ($merchant, $initial): MerchantStatement {
         $site = AffiliateSite::factory()->verified()->forOwner($merchant)->create();
 
-        return MerchantStatement::factory()->forSite($site)->forOwner($merchant)->create(['status' => $initial]);
+        return MerchantStatement::factory()->forSite($site)->forOwner($merchant)->create(['status' => $initial, 'payment_reference' => $initial === SettlementStatus::Paid ? 'WIRE-OWNER' : null]);
     });
     $id = (string) $statement->getKey();
 
-    expect(fn () => OwnerContext::withOwner($other, fn () => app($action)->execute($id)))
+    $arguments = $action === MarkMerchantStatementPaid::class ? [$id, 'WIRE-OWNER'] : [$id];
+
+    expect(fn () => OwnerContext::withOwner($other, fn () => app($action)->execute(...$arguments)))
         ->toThrow(AuthorizationException::class)
-        ->and(fn () => OwnerContext::withOwner(null, fn () => app($action)->execute($id)))
+        ->and(fn () => OwnerContext::withOwner(null, fn () => app($action)->execute(...$arguments)))
         ->toThrow(AuthorizationException::class)
         ->and(MerchantStatement::query()->withoutOwnerScope()->findOrFail($id)->status)->toBe($initial);
 
-    $result = OwnerContext::withOwner($merchant, fn () => app($action)->execute($id));
+    $result = OwnerContext::withOwner($merchant, fn () => app($action)->execute(...$arguments));
 
     expect($result->status)->toBe($expected);
 })->with([
     [IssueMerchantStatement::class, SettlementStatus::Draft, SettlementStatus::Issued],
     [IssueMerchantStatement::class, SettlementStatus::Issued, SettlementStatus::Issued],
-    [MarkMerchantStatementPaid::class, SettlementStatus::Draft, SettlementStatus::Paid],
+    [MarkMerchantStatementPaid::class, SettlementStatus::Issued, SettlementStatus::Paid],
     [MarkMerchantStatementPaid::class, SettlementStatus::Paid, SettlementStatus::Paid],
     [VoidMerchantStatement::class, SettlementStatus::Draft, SettlementStatus::Void],
 ]);

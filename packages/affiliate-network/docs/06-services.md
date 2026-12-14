@@ -109,7 +109,7 @@ result is auto-approved.
 | `CheckOfferCaps` | `checkReason(string $offerId, ?string $affiliateId = null, int $proposedPayoutMinor = 0, ?CarbonImmutable $at = null): ?string`; `check(...): void` |
 | `GenerateMerchantStatement` | `execute(string $siteId, string $currency, CarbonImmutable $periodStart, CarbonImmutable $periodEnd): MerchantStatement` |
 | `IssueMerchantStatement` | `execute(string $statementId): MerchantStatement`; `assertIssuable(MerchantStatement $statement): void` |
-| `MarkMerchantStatementPaid` | `execute(string $statementId, ?string $paymentReference = null): MerchantStatement` |
+| `MarkMerchantStatementPaid` | `execute(string $statementId, string $paymentReference): MerchantStatement` |
 | `VoidMerchantStatement` | `execute(string $statementId): MerchantStatement` |
 | `ReconcileOfferLedger` | `execute(string $offerId, bool $repairCounters = false): array` |
 | `RecordOrderAttribution` | `writeTouch(Order $order, ?string $clickedAt): void`; `writeAttribution(Order $order, array $attribution): void`; `writeDecision(Order $order, array $metadata, string $winner, string $reason): void` |

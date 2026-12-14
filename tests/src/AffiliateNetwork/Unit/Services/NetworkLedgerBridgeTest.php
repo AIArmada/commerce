@@ -274,6 +274,7 @@ describe('network ledger bridge', function (): void {
         expect($statement->leg_count)->toBe(1)
             ->and($statement->payout_minor)->toBe(600);
 
+        app(IssueMerchantStatement::class)->execute((string) $statement->getKey());
         app(MarkMerchantStatementPaid::class)->execute((string) $statement->getKey(), 'SETTLEMENT');
 
         expect($leg->fresh()->fulfilled_at)->not->toBeNull()
@@ -298,12 +299,13 @@ describe('network ledger bridge', function (): void {
             ->and($statementTwo->payout_minor)->toBe(200)
             ->and($adjustment->fresh()->fulfilled_at)->toBeNull();
 
-        $pay->execute((string) ($settleAdjustmentFirst ? $statementTwo : $statementOne)->getKey());
+        app(IssueMerchantStatement::class)->execute((string) $statementTwo->getKey());
+        $pay->execute((string) ($settleAdjustmentFirst ? $statementTwo : $statementOne)->getKey(), 'SETTLEMENT-FIRST');
 
         expect($adjustment->fresh()->fulfilled_at)->toBeNull()
             ->and($leg->fresh()->fulfilled_at !== null)->toBe(! $settleAdjustmentFirst);
 
-        $pay->execute((string) ($settleAdjustmentFirst ? $statementOne : $statementTwo)->getKey());
+        $pay->execute((string) ($settleAdjustmentFirst ? $statementOne : $statementTwo)->getKey(), 'SETTLEMENT-SECOND');
 
         expect($leg->fresh()->fulfilled_at)->not->toBeNull()
             ->and($adjustment->fresh()->fulfilled_at)->not->toBeNull();
@@ -316,7 +318,8 @@ describe('network ledger bridge', function (): void {
             ->and(AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->firstOrFail()->holding_minor)->toBe(1100);
 
         $statementThree = $generate->execute((string) $this->site->getKey(), 'USD', CarbonImmutable::now()->subDay(), CarbonImmutable::now()->addDay());
-        $pay->execute((string) $statementThree->getKey());
+        app(IssueMerchantStatement::class)->execute((string) $statementThree->getKey());
+        $pay->execute((string) $statementThree->getKey(), 'SETTLEMENT-THIRD');
 
         expect($after->fresh()->fulfilled_at)->not->toBeNull()
             ->and(AffiliateBalance::query()->where('affiliate_id', $this->affiliate->getKey())->where('currency', 'USD')->firstOrFail()->holding_minor)->toBe(1200);
