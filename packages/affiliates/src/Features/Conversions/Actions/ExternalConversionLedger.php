@@ -9,11 +9,13 @@ use AIArmada\Affiliates\Data\ExternalConversion;
 use AIArmada\Affiliates\Data\PostedConversion;
 use AIArmada\Affiliates\Events\AffiliateConversionRecorded;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionConversionReader;
+use AIArmada\Affiliates\Features\Attribution\Api\MerchantCorrectionEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityClaims;
 use AIArmada\Affiliates\Features\Attribution\Api\PromotionCodeAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkReader;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantCorrection;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionRuleCalculation;
 use AIArmada\Affiliates\Features\Commissions\Api\CommissionSchedule;
 use AIArmada\Affiliates\Features\Conversions\Api\AcceptedExternalConversionAuthorization;
@@ -183,6 +185,99 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
         }, attempts: 3);
     }
 
+    public function correctVerifiedService(string $scopeReference, string $externalReference, string $eventType, string $correctionReference): PostedConversion
+    {
+        foreach ([$scopeReference, $externalReference, $correctionReference] as $reference) {
+            if ($reference === '' || $reference !== mb_trim($reference) || mb_strlen($reference) > 120 || str_contains($reference, "\0")) {
+                throw new InvalidArgumentException('Verified service correction requires bounded commercial references.');
+            }
+        }
+
+        if (! app()->bound(MerchantCorrectionEvidenceVerifier::class)) {
+            throw new InvalidArgumentException('Verified service correction requires independent source verification.');
+        }
+
+        $evidence = app(MerchantCorrectionEvidenceVerifier::class)->verify($scopeReference, $externalReference, $eventType, $correctionReference, 'adjust');
+
+        if ($evidence === null || $evidence->scopeReference !== $scopeReference || $evidence->externalReference !== $externalReference
+            || $evidence->eventType !== $eventType || $evidence->correctionReference !== $correctionReference || $evidence->operation !== 'adjust'
+            || $evidence->newRevenueMinor < 0 || $evidence->newRevenueMinor >= $evidence->previousRevenueMinor
+            || mb_trim($evidence->provider) === '' || mb_trim($evidence->providerCorrectionId) === ''
+            || $evidence->occurredAt > CarbonImmutable::now()) {
+            throw new InvalidArgumentException('Verified service correction requires matching independent refund evidence.');
+        }
+
+        $owner = OwnerContext::resolveConfigured(OwnerScopeConfigFactory::fromConfig('affiliates.owner'));
+        OwnerContext::assertResolvedOrExplicitGlobal($owner);
+        $connection = (new AffiliateConversion)->getConnection();
+
+        return $connection->transaction(function () use ($owner, $evidence, $connection): PostedConversion {
+            $query = $this->queryPosted(VerifiedServicePosting::SOURCE, $evidence->scopeReference, $evidence->externalReference, $evidence->eventType)
+                ->where('owner_type', $owner?->getMorphClass())->where('owner_id', $owner?->getKey());
+            $preview = (clone $query)->firstOrFail();
+            app(AffiliateAccessGuard::class)->lockForWrite($preview->affiliate_id, spl_object_id($connection));
+            $original = $query->lockForUpdate()->firstOrFail();
+
+            if (($original->metadata['verified_service_provider'] ?? null) !== $evidence->originalProvider
+                || ($original->metadata['verified_service_provider_event_id'] ?? null) !== $evidence->originalProviderEventId
+                || $original->commission_currency !== $evidence->currency || $original->occurred_at === null
+                || $evidence->occurredAt < $original->occurred_at) {
+                throw new InvalidArgumentException('Verified service correction does not match the original payment.');
+            }
+
+            $key = self::correctionKey($evidence);
+            $terms = self::correctionTerms($evidence);
+            $existing = AffiliateConversion::query()->withoutOwnerScope()->where('verified_correction_key', $key)->first();
+
+            if ($existing !== null) {
+                if ($existing->parent_conversion_id !== $original->id || ($existing->metadata['verified_service_correction'] ?? null) !== $terms) {
+                    throw new InvalidArgumentException('Verified service correction is already bound to different terms.');
+                }
+
+                return self::toPostedConversion($existing);
+            }
+
+            $companions = AffiliateConversion::query()->where('parent_conversion_id', $original->id)
+                ->where('conversion_type', 'adjustment')->lockForUpdate()->get();
+            $currentRevenue = $original->value_minor + (int) $companions->sum('value_minor');
+            $currentCommission = $original->commission_minor + (int) $companions->sum('commission_minor');
+            $schedule = $original->metadata['verified_service_schedule'] ?? null;
+
+            if ($currentRevenue !== $evidence->previousRevenueMinor || ! is_array($schedule)) {
+                throw new InvalidArgumentException('Verified service correction conflicts with current revenue or original commission terms.');
+            }
+
+            $target = $evidence->newRevenueMinor === 0 ? 0 : CommissionSchedule::fromArray($schedule)->evaluate($evidence->newRevenueMinor)['final'];
+
+            return $this->adjust(
+                VerifiedServicePosting::SOURCE,
+                $evidence->scopeReference,
+                $evidence->externalReference,
+                $evidence->correctionReference,
+                $evidence->newRevenueMinor - $currentRevenue,
+                $target - $currentCommission,
+                'Independently verified service refund',
+                $evidence->eventType,
+                $evidence,
+            ) ?? throw new RuntimeException('Verified service correction could not be posted.');
+        }, attempts: 3);
+    }
+
+    private static function correctionKey(VerifiedMerchantCorrection $evidence): string
+    {
+        return hash('sha256', json_encode([$evidence->provider, $evidence->providerCorrectionId], JSON_THROW_ON_ERROR));
+    }
+
+    private static function correctionTerms(VerifiedMerchantCorrection $evidence): string
+    {
+        return hash('sha256', json_encode([
+            $evidence->provider, $evidence->providerCorrectionId, $evidence->originalProvider, $evidence->originalProviderEventId,
+            $evidence->scopeReference, $evidence->externalReference, $evidence->eventType, $evidence->correctionReference,
+            $evidence->operation, $evidence->previousRevenueMinor, $evidence->newRevenueMinor, $evidence->currency,
+            $evidence->occurredAt->utc()->toISOString(),
+        ], JSON_THROW_ON_ERROR));
+    }
+
     public function postExternalConversion(ExternalConversion $draft): ?PostedConversion
     {
         if ($draft->source === VerifiedServicePosting::SOURCE) {
@@ -348,6 +443,10 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
 
     public function voidPosted(string $source, string $sourceScope, string $externalReference, string $reason, string $eventType = 'purchase'): ?PostedConversion
     {
+        if ($source === VerifiedServicePosting::SOURCE) {
+            throw new InvalidArgumentException('Verified service refunds require the independent correction API.');
+        }
+
         $conversion = $this->queryPosted($source, $sourceScope, $externalReference, $eventType)->first();
 
         if (! $conversion instanceof AffiliateConversion) {
@@ -373,6 +472,24 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
         string $reason,
         string $eventType = 'purchase',
     ): ?PostedConversion {
+        if ($source === VerifiedServicePosting::SOURCE) {
+            throw new InvalidArgumentException('Verified service refunds require the independent correction API.');
+        }
+
+        return $this->adjust($source, $sourceScope, $externalReference, $adjustmentReference, $deltaRevenueMinor, $deltaCommissionMinor, $reason, $eventType);
+    }
+
+    private function adjust(
+        string $source,
+        string $sourceScope,
+        string $externalReference,
+        string $adjustmentReference,
+        int $deltaRevenueMinor,
+        int $deltaCommissionMinor,
+        string $reason,
+        string $eventType,
+        ?VerifiedMerchantCorrection $verifiedCorrection = null,
+    ): ?PostedConversion {
         if (mb_trim($adjustmentReference) === '') {
             throw new InvalidArgumentException('Adjustments require a non-empty reference.');
         }
@@ -387,7 +504,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
 
         $connection = $original->getConnection();
 
-        return OwnerContext::withOwner($owner, fn (): PostedConversion => $connection->transaction(function () use ($original, $adjustmentReference, $deltaRevenueMinor, $deltaCommissionMinor, $reason): PostedConversion {
+        return OwnerContext::withOwner($owner, fn (): PostedConversion => $connection->transaction(function () use ($original, $adjustmentReference, $deltaRevenueMinor, $deltaCommissionMinor, $reason, $verifiedCorrection): PostedConversion {
             $locked = AffiliateConversion::query()->whereKey($original->getKey())->lockForUpdate()->firstOrFail();
             $key = hash('sha256', implode('|', ['adjustment', (string) $locked->getKey(), $adjustmentReference]));
             $existing = AffiliateConversion::query()->where('idempotency_key', $key)->first();
@@ -395,7 +512,8 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
             if ($existing instanceof AffiliateConversion) {
                 if ($existing->parent_conversion_id !== (string) $locked->getKey()
                     || (int) $existing->value_minor !== $deltaRevenueMinor
-                    || (int) $existing->commission_minor !== $deltaCommissionMinor) {
+                    || (int) $existing->commission_minor !== $deltaCommissionMinor
+                    || ($verifiedCorrection !== null && ($existing->metadata['verified_service_correction'] ?? null) !== self::correctionTerms($verifiedCorrection))) {
                     throw new InvalidArgumentException('Adjustment reference conflicts with an existing posting.');
                 }
 
@@ -430,6 +548,7 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
 
             $adjustment = $this->createIdempotent([
                 'idempotency_key' => $key,
+                'verified_correction_key' => $verifiedCorrection === null ? null : self::correctionKey($verifiedCorrection),
                 'affiliate_id' => $locked->affiliate_id,
                 'affiliate_program_id' => $locked->affiliate_program_id,
                 'participation_grant_id' => $locked->participation_grant_id,
@@ -456,8 +575,12 @@ final readonly class ExternalConversionLedger implements MerchantLedger, Verifie
                 'status' => $locked->status->equals(PaidConversion::class) ? ApprovedConversion::class : $locked->status::class,
                 'owner_type' => $locked->owner_type,
                 'owner_id' => $locked->owner_id,
-                'occurred_at' => CarbonImmutable::now(),
-                'metadata' => ['adjustment_reference' => $adjustmentReference, 'adjustment_reason' => $reason],
+                'occurred_at' => $verifiedCorrection?->occurredAt ?? CarbonImmutable::now(),
+                'metadata' => [
+                    'adjustment_reference' => $adjustmentReference,
+                    'adjustment_reason' => $reason,
+                    ...($verifiedCorrection === null ? [] : ['verified_service_correction' => self::correctionTerms($verifiedCorrection)]),
+                ],
             ]);
 
             if ($adjustment->wasRecentlyCreated) {

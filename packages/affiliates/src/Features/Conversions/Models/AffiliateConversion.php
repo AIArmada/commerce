@@ -51,6 +51,7 @@ use Spatie\ModelStates\HasStates;
  * @property array<string, mixed>|null $commission_override
  * @property list<array<string, mixed>>|null $upline_levels
  * @property string|null $external_reference
+ * @property string|null $verified_correction_key
  * @property string|null $idempotency_key
  * @property string|null $performance_bonus_key
  * @property string $event_type
@@ -111,6 +112,7 @@ class AffiliateConversion extends Model
         'upline_levels',
         'external_reference',
         'idempotency_key',
+        'verified_correction_key',
         'performance_bonus_key',
         'conversion_type',
         'event_type',
@@ -228,6 +230,15 @@ class AffiliateConversion extends Model
     protected static function booted(): void
     {
         static::updating(function (self $conversion): void {
+            if ($conversion->isDirty('verified_correction_key')) {
+                throw new LogicException('Verified correction identity is immutable.');
+            }
+
+            if ($conversion->getOriginal('verified_correction_key') !== null && ($conversion->isDirty(['affiliate_id', 'parent_conversion_id', 'source_scope', 'source_ref', 'external_reference', 'event_type', 'origin', 'conversion_type', 'idempotency_key', 'owner_id', 'owner_type', 'occurred_at', 'value_minor', 'subtotal_minor', 'commission_minor', 'commission_currency'])
+                || ($conversion->metadata['verified_service_correction'] ?? null) !== ($conversion->getOriginal('metadata')['verified_service_correction'] ?? null))) {
+                throw new LogicException('Verified service correction terms are immutable.');
+            }
+
             if ($conversion->getOriginal('origin') === VerifiedServicePosting::SOURCE && $conversion->getOriginal('conversion_type') === 'external') {
                 if ($conversion->isDirty(['affiliate_id', 'affiliate_program_id', 'affiliate_link_id', 'source_scope', 'source_ref', 'external_reference', 'event_type', 'origin', 'conversion_type', 'idempotency_key', 'owner_id', 'owner_type', 'occurred_at', 'value_minor', 'subtotal_minor', 'commission_minor', 'commission_currency'])) {
                     throw new LogicException('Verified service posting identity and original financial terms are immutable.');

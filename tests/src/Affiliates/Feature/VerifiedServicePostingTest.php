@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Contracts\MerchantLedger;
 use AIArmada\Affiliates\Data\ExternalConversion;
+use AIArmada\Affiliates\Features\Attribution\Api\MerchantCorrectionEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventEvidenceVerifier;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityClaims;
 use AIArmada\Affiliates\Features\Attribution\Api\MerchantEventIdentityConflict;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedInvoiceAllocation;
+use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantCorrection;
 use AIArmada\Affiliates\Features\Attribution\Api\VerifiedMerchantEvent;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\MerchantEventPosting;
@@ -77,5 +79,24 @@ test('standalone verified service posting calculates native program commission a
         expect(fn () => $connection->transaction(fn () => app(MerchantEventIdentityClaims::class)->bindPosting($event, 'network', spl_object_id($connection))))->toThrow(MerchantEventIdentityConflict::class)
             ->and(fn () => app(MerchantLedger::class)->postExternalConversion(new ExternalConversion(VerifiedServicePosting::SOURCE, 'merchant-1', 'forged', $affiliate->id, 4000, 'MYR', 'payment-2', 9000, $at)))->toThrow(InvalidArgumentException::class)
             ->and(fn () => AffiliateConversion::query()->sole()->update(['commission_minor' => 9999]))->toThrow(LogicException::class);
+
+        expect(fn () => app(MerchantLedger::class)->adjustPosted(VerifiedServicePosting::SOURCE, 'merchant-1', 'payment-1', 'forged', -1000, -900, 'unverified', 'installment_paid'))->toThrow(InvalidArgumentException::class)
+            ->and(fn () => $posting->correctVerifiedService('merchant-1', 'payment-1', 'installment_paid', 'refund-1'))->toThrow(InvalidArgumentException::class);
+
+        $correctionAt = CarbonImmutable::now()->startOfSecond();
+        $refund = new VerifiedMerchantCorrection('pos', 'refund-event-1', 'pos', 'event-1', 'merchant-1', 'payment-1', 'installment_paid', 'refund-1', 'adjust', 4000, 3000, 'MYR', $correctionAt);
+        $full = new VerifiedMerchantCorrection('pos', 'refund-event-2', 'pos', 'event-1', 'merchant-1', 'payment-1', 'installment_paid', 'refund-2', 'adjust', 3000, 0, 'MYR', $correctionAt);
+        $corrections = Mockery::mock(MerchantCorrectionEvidenceVerifier::class);
+        $corrections->shouldReceive('verify')->with('merchant-1', 'payment-1', 'installment_paid', 'refund-1', 'adjust')->twice()->andReturn($refund);
+        $corrections->shouldReceive('verify')->with('merchant-1', 'payment-1', 'installment_paid', 'refund-2', 'adjust')->once()->andReturn($full);
+        app()->instance(MerchantCorrectionEvidenceVerifier::class, $corrections);
+
+        $adjustment = $posting->correctVerifiedService('merchant-1', 'payment-1', 'installment_paid', 'refund-1');
+        expect($adjustment->commissionMinor)->toBe(-150)
+            ->and($posting->correctVerifiedService('merchant-1', 'payment-1', 'installment_paid', 'refund-1')->id)->toBe($adjustment->id)
+            ->and($posting->correctVerifiedService('merchant-1', 'payment-1', 'installment_paid', 'refund-2')->commissionMinor)->toBe(-450)
+            ->and(AffiliateConversion::query()->count())->toBe(3)
+            ->and((int) AffiliateConversion::query()->sum('commission_minor'))->toBe(0)
+            ->and((int) AffiliateConversion::query()->sum('value_minor'))->toBe(0);
     });
 });

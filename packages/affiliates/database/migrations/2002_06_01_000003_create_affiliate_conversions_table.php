@@ -31,6 +31,7 @@ return new class extends Migration
             $table->jsonb('upline_levels')->nullable();
             $table->string('external_reference', 120)->nullable();
             $table->string('idempotency_key', 64)->nullable()->unique();
+            $table->string('verified_correction_key', 64)->nullable()->unique('affiliate_conversions_verified_correction_unique');
             $table->string('conversion_type', 64)->nullable();
             $table->string('event_type', 64)->default('purchase')->index();
             $table->foreignUuid('parent_conversion_id')->nullable()->index();
