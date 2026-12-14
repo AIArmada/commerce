@@ -219,6 +219,57 @@ describe('power feature: private offers and invitations', function (): void {
             ->and($invitation->fresh()->accepted_at)->not->toBeNull();
     });
 
+    test('an existing enrollment cannot consume another invitation', function (bool $requiresApproval): void {
+        $offer = marketplaceOffer(['requires_approval' => $requiresApproval]);
+        $affiliate = marketplaceAffiliate();
+        $other = marketplaceAffiliate();
+        $action = app(ApplyToOffer::class);
+        $application = $action->execute($offer->id, $affiliate->id);
+        $unrestricted = app(InviteAffiliateToOffer::class)->execute($offer->id);
+        $targeted = app(InviteAffiliateToOffer::class)->execute($offer->id, $affiliate->id);
+
+        expect(fn () => app(AcceptOfferInvitation::class)->execute($unrestricted->token, $affiliate->id))
+            ->toThrow(ApplicationAlreadySubmittedException::class)
+            ->and($unrestricted->fresh()->accepted_at)->toBeNull()
+            ->and($action->execute($offer->id, $affiliate->id)->id)->toBe($application->id)
+            ->and($targeted->fresh()->accepted_at)->toBeNull();
+
+        $accepted = app(AcceptOfferInvitation::class)->execute($unrestricted->token, $other->id);
+
+        expect($accepted->invitation_id)->toBe($unrestricted->id)
+            ->and($unrestricted->fresh()->accepted_at)->not->toBeNull();
+    })->with([true, false]);
+
+    test('private enrollment replay without a new token preserves the accepted invitation', function (): void {
+        $offer = marketplaceOffer(['visibility' => OfferVisibility::Private]);
+        $affiliate = marketplaceAffiliate();
+        $invitation = app(InviteAffiliateToOffer::class)->execute($offer->id, $affiliate->id);
+        $application = app(AcceptOfferInvitation::class)->execute($invitation->token, $affiliate->id);
+
+        expect(app(ApplyToOffer::class)->execute($offer->id, $affiliate->id)->id)->toBe($application->id)
+            ->and($application->fresh()->invitation_id)->toBe($invitation->id)
+            ->and(fn () => app(AcceptOfferInvitation::class)->execute($invitation->token, $affiliate->id))
+            ->toThrow(RuntimeException::class, 'Invitation is no longer valid.');
+    });
+
+    test('private reapplication consumes and binds only the new invitation after cooldown', function (): void {
+        $offer = marketplaceOffer(['visibility' => OfferVisibility::Private, 'requires_approval' => true]);
+        $affiliate = marketplaceAffiliate();
+        $first = app(InviteAffiliateToOffer::class)->execute($offer->id, $affiliate->id, autoApprove: false);
+        $application = app(AcceptOfferInvitation::class)->execute($first->token, $affiliate->id);
+        $application->update(['status' => ApplicationStatus::Rejected, 'rejected_at' => CarbonImmutable::now()->subDays(30)]);
+        $second = app(InviteAffiliateToOffer::class)->execute($offer->id, $affiliate->id, autoApprove: false);
+
+        $reapplied = app(AcceptOfferInvitation::class)->execute($second->token, $affiliate->id);
+
+        expect($reapplied->id)->toBe($application->id)
+            ->and($reapplied->status)->toBe(ApplicationStatus::Pending)
+            ->and($reapplied->invitation_id)->toBe($second->id)
+            ->and($reapplied->rejected_at)->toBeNull()
+            ->and($second->fresh()->accepted_at)->not->toBeNull()
+            ->and($first->fresh()->accepted_at)->not->toBeNull();
+    });
+
     test('revoking an invitation invalidates it', function (): void {
         $offer = marketplaceOffer(['visibility' => OfferVisibility::Private]);
         $affiliate = marketplaceAffiliate();
