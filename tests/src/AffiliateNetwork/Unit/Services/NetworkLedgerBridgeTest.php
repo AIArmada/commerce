@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\Contracts\MerchantCreditAuthorization;
 use AIArmada\AffiliateNetwork\Contracts\MerchantPaymentVerifier;
 use AIArmada\AffiliateNetwork\Contracts\NetworkLedger;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
@@ -15,6 +16,7 @@ use AIArmada\AffiliateNetwork\Features\Attribution\Actions\RecordLinkCounters;
 use AIArmada\AffiliateNetwork\Features\Attribution\Models\AffiliateOfferLink;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AdjustConversionLeg;
+use AIArmada\AffiliateNetwork\Features\Ledger\Actions\AllocateMerchantCredit;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\FulfillConversionLeg;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\GenerateMerchantStatement;
 use AIArmada\AffiliateNetwork\Features\Ledger\Actions\IssueMerchantStatement;
@@ -788,4 +790,36 @@ describe('network ledger bridge', function (): void {
             ->and($conversion->fresh()->status->getValue())->toBe('rejected')
             ->and(NetworkConversionLeg::query()->where('metadata->reverses_id', (string) $leg->getKey())->count())->toBe(1);
     });
+});
+
+test('credit settlement closes the merchant receivable without releasing cash-gated creator earnings', function (): void {
+    $this->site->update(['require_settled_for_payout' => true]);
+    $leg = recordBridgeConversion($this->link, 10000, 'USD', 'CREDIT-SETTLED-GATE');
+    $statement = app(GenerateMerchantStatement::class)->execute(
+        (string) $this->site->getKey(),
+        'USD',
+        CarbonImmutable::now()->subDay(),
+        CarbonImmutable::now()->addDay(),
+    );
+    app(IssueMerchantStatement::class)->execute($statement->id);
+    $credit = MerchantStatement::factory()->forSite($this->site)->issued()->create([
+        'currency' => 'USD',
+        'commission_minor' => -1000,
+    ]);
+
+    app()->instance(MerchantCreditAuthorization::class, new class implements MerchantCreditAuthorization
+    {
+        public function authorize(MerchantStatementSummary $credit, MerchantStatementSummary $statement, int $amountMinor, string $reference): bool
+        {
+            return true;
+        }
+    });
+
+    $settled = app(AllocateMerchantCredit::class)->execute($credit->id, $statement->id, 1000, 'CREDIT-GATE-AUTH');
+
+    expect($settled->hasConfirmedCreditSettlement())->toBeTrue()
+        ->and($settled->hasConfirmedPayment())->toBeFalse()
+        ->and($leg->fresh()->fulfilled_at)->toBeNull()
+        ->and(fn () => app(FulfillConversionLeg::class)->execute($leg->id))->toThrow(RuntimeException::class, 'Pay-when-paid')
+        ->and(AffiliateConversion::query()->where('external_reference', 'CREDIT-SETTLED-GATE')->count())->toBe(0);
 });

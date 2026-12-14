@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use AIArmada\AffiliateNetwork\Contracts\MerchantCreditAuthorization;
 use AIArmada\AffiliateNetwork\Data\LegStatus;
+use AIArmada\AffiliateNetwork\Data\MerchantStatementSummary;
 use AIArmada\AffiliateNetwork\Data\SettlementStatus;
 use AIArmada\AffiliateNetwork\Features\Catalog\Models\AffiliateOffer;
 use AIArmada\AffiliateNetwork\Features\Enrollment\Models\AffiliateOfferDeal;
@@ -77,6 +79,8 @@ describe('MerchantStatementResource', function (): void {
             ->and($table->getColumn('status'))->not->toBeNull()
             ->and($table->getAction('issue'))->not->toBeNull()
             ->and($table->getAction('record_payment'))->not->toBeNull()
+            ->and($table->getAction('allocate_credit'))->not->toBeNull()
+            ->and($table->getColumn('credit_applied_minor'))->not->toBeNull()
             ->and($table->getAction('void'))->not->toBeNull();
     });
 
@@ -293,4 +297,27 @@ describe('legs relation manager settlement actions', function (): void {
             ->and($record->monthlySpendCapMinor)->toBe(500000)
             ->and($record->prepaidBalanceMinor)->toBe(250000);
     });
+});
+
+test('statement table allocates authorized credit without marking cash paid', function (): void {
+    $site = phasefourSite();
+    $credit = MerchantStatement::factory()->forSite($site)->issued()->create(['commission_minor' => -1000]);
+    $statement = MerchantStatement::factory()->forSite($site)->issued()->create(['commission_minor' => 1000]);
+    app()->instance(MerchantCreditAuthorization::class, new class implements MerchantCreditAuthorization
+    {
+        public function authorize(MerchantStatementSummary $credit, MerchantStatementSummary $statement, int $amountMinor, string $reference): bool
+        {
+            return true;
+        }
+    });
+
+    $host = new PhasefourHostComponent;
+    $action = MerchantStatementsTable::configure(Table::make($host))->getAction('allocate_credit');
+    $action->livewire($host);
+    $action->record($statement);
+    $action->call(['data' => ['credit_statement_id' => $credit->id, 'amount_minor' => 1000, 'reference' => 'PANEL-CREDIT']]);
+
+    expect($statement->fresh()->status)->toBe(SettlementStatus::CreditSettled)
+        ->and($statement->fresh()->hasConfirmedPayment())->toBeFalse()
+        ->and($credit->fresh()->availableCreditMinor())->toBe(0);
 });

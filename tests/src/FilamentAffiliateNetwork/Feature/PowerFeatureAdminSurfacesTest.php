@@ -577,6 +577,8 @@ describe('affiliate site power actions', function (): void {
             ->and($table->getAction('view'))->not->toBeNull()
             ->and($table->getAction('issue'))->not->toBeNull()
             ->and($table->getAction('record_payment'))->not->toBeNull()
+            ->and($table->getAction('allocate_credit'))->not->toBeNull()
+            ->and($table->getColumn('credit_applied_minor'))->not->toBeNull()
             ->and($table->getAction('void'))->not->toBeNull();
 
         $host = new PowerFeatureHostComponent;
